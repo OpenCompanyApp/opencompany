@@ -43,7 +43,7 @@ final class GovernedPurge
      */
     public function request(User $actor, Workspace $workspace, PurgeArea $area, string $id): ApprovalRequest|AuthorizationDenied|null
     {
-        $workspace = $this->lockWorkspace($workspace->id);
+        $workspace = $this->policy->lockWorkspace($workspace->id);
         $root = $this->root($workspace, $area, $id);
         $principal = $this->principal($this->onBehalfOf->currentPrincipalId());
         $decision = $this->policy->decidePurge($actor, $workspace, $area, $root, $principal);
@@ -80,7 +80,7 @@ final class GovernedPurge
     {
         $principal = $this->principal($this->onBehalfOf->currentPrincipalId());
         DB::transaction(function () use ($actor, $workspace, $id, $principal): void {
-            $workspace = $this->lockWorkspace($workspace->id);
+            $workspace = $this->policy->lockWorkspace($workspace->id);
             $root = $this->files->query($workspace)->lockForUpdate()->find($id);
             if ($root === null) {
                 return; // A concurrent request completed this claim.
@@ -101,7 +101,7 @@ final class GovernedPurge
         $this->resolution->authorize($approval, $responder);
         assert($responder !== null);
         $result = DB::transaction(function () use ($approval, $status, $responder): bool|string|AuthorizationDenied {
-            $workspace = $this->lockWorkspace((string) $approval->workspace_id);
+            $workspace = $this->policy->lockWorkspace((string) $approval->workspace_id);
             $locked = ApprovalRequest::forWorkspace($workspace)->where('type', 'purge')->lockForUpdate()->findOrFail($approval->id);
             if ($locked->status !== 'pending') {
                 return $status === 'approved' && $locked->status === 'approved' && $locked->purge_completed_at === null
@@ -179,7 +179,7 @@ final class GovernedPurge
     private function finishApprovedFile(ApprovalRequest $approval): bool
     {
         $result = DB::transaction(function () use ($approval): bool|AuthorizationDenied {
-            $workspace = $this->lockWorkspace((string) $approval->workspace_id);
+            $workspace = $this->policy->lockWorkspace((string) $approval->workspace_id);
             $locked = ApprovalRequest::forWorkspace($workspace)->where('type', 'purge')->lockForUpdate()->findOrFail($approval->id);
             if ($locked->status !== 'approved' || $locked->purge_completed_at !== null) {
                 return false;
@@ -282,11 +282,6 @@ final class GovernedPurge
     private function approvalArea(ApprovalRequest $approval): PurgeArea
     {
         return PurgeArea::from($approval->tool_execution_context['area']);
-    }
-
-    private function lockWorkspace(string $id): Workspace
-    {
-        return Workspace::query()->lockForUpdate()->findOrFail($id);
     }
 
     private function answer(ApprovalRequest $approval, string $status, User $responder): void

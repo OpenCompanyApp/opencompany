@@ -22,7 +22,9 @@ test('requests and completes a Team purge through the approval detail', async ({
   await item.getByRole('button', { name: 'Purge', exact: true }).click()
   const accepted = page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith('/purge'))
   await trash.getByRole('button', { name: 'Confirm purge' }).click()
-  expect((await accepted).status()).toBe(202)
+  const acceptance = await accepted
+  expect(acceptance.status()).toBe(202)
+  const { decision_url: decisionUrl } = await acceptance.json()
   await expect(item.getByText('Purge approval pending')).toBeVisible()
   const link = item.getByRole('link', { name: 'View approval' })
   await link.click()
@@ -35,7 +37,21 @@ test('requests and completes a Team purge through the approval detail', async ({
   await context.clearCookies()
   await page.goto(url)
   await login(page, 'purge-approver@example.test')
-  await page.getByRole('button', { name: 'Approve', exact: true }).click()
+  const approve = page.getByRole('button', { name: 'Approve', exact: true })
+  await expect(approve).toBeVisible()
+  const csrf = (await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(csrf).toBeDefined()
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === decisionUrl)
+  const decided = page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === decisionUrl)
+  // Simulate a second decision arriving after the SPA submitted the first one.
+  const [duplicate] = await Promise.all([
+    submitted.then(request => context.request.post(request.url(), {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf!.value), Origin: new URL(request.url()).origin },
+      data: { decision: 'approved' },
+    })),
+    approve.click(),
+  ])
+  expect([duplicate.status(), (await decided).status()].sort()).toEqual([200, 409])
   await expect(page.getByRole('status').filter({ hasText: 'Purge complete' })).toBeVisible()
 
   await page.goto(`${workspaceUrl}/tables`)

@@ -47,7 +47,7 @@ final class WorkspaceFileTrash
         $this->policy->authorize($actor, $workspace, 'delete', 'file', $file);
 
         return DB::transaction(function () use ($actor, $workspace, $id, $recursive): int {
-            $this->lockWorkspace($workspace);
+            $this->policy->lockWorkspace($workspace->id);
             $root = WorkspaceFile::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
             $tree = $this->tree($workspace, $root, live: true);
             abort_if(! $recursive && $tree->count() > 1, 409, 'Set recursive=true to move a non-empty folder to trash.');
@@ -89,7 +89,7 @@ final class WorkspaceFileTrash
 
         try {
             return DB::transaction(function () use ($actor, $workspace, $id, $destination): WorkspaceFile {
-                $this->lockWorkspace($workspace);
+                $this->policy->lockWorkspace($workspace->id);
                 $root = $this->query($workspace)->lockForUpdate()->findOrFail($id);
                 abort_if($root->purge_started_at !== null, 409, 'Permanent removal has started for this entry.');
                 $metadata = $root->metadata ?? [];
@@ -127,11 +127,11 @@ final class WorkspaceFileTrash
     public function purgeExpired(Workspace $workspace, string $id): void
     {
         $claimed = DB::transaction(function () use ($workspace, $id): bool {
-            $this->lockWorkspace($workspace);
+            $workspace = $this->policy->lockWorkspace($workspace->id);
             $root = $this->query($workspace)->lockForUpdate()->find($id);
             if ($root === null
                 || $root->deleted_at?->gt(now()->subDays(TrashPolicy::RETENTION_DAYS))
-                || ! $this->policy->allowsRetentionPurge($workspace->refresh())) {
+                || ! $this->policy->allowsRetentionPurge($workspace)) {
                 return false;
             }
 
@@ -150,7 +150,7 @@ final class WorkspaceFileTrash
 
         if ($claimed) {
             DB::transaction(function () use ($workspace, $id): void {
-                $this->lockWorkspace($workspace);
+                $this->policy->lockWorkspace($workspace->id);
                 $root = $this->query($workspace)->whereNull('purge_approval_id')->lockForUpdate()->find($id);
                 if ($root !== null) {
                     $this->finishPurge($workspace, $root, null);
@@ -237,11 +237,5 @@ final class WorkspaceFileTrash
         }
 
         return $tree;
-    }
-
-    /** Serialize trash transitions with the existing HTTP hierarchy lock. */
-    private function lockWorkspace(Workspace $workspace): void
-    {
-        Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
     }
 }

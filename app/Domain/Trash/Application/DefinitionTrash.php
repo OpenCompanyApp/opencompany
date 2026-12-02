@@ -88,7 +88,7 @@ final class DefinitionTrash
     public function purgeExpired(Workspace $workspace, string $model, string $id): void
     {
         DB::transaction(function () use ($workspace, $model, $id): void {
-            $workspace = Workspace::query()->lockForUpdate()->findOrFail($workspace->id);
+            $workspace = $this->policy->lockWorkspace($workspace->id);
             $record = $this->query($workspace, $model)
                 ->where('deleted_at', '<=', now()->subDays(TrashPolicy::RETENTION_DAYS))
                 ->lockForUpdate()->find($id);

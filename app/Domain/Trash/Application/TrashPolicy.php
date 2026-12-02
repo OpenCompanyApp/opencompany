@@ -14,6 +14,7 @@ use App\Models\ApprovalRequest;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Shared policy and outcome logging for workspace trash. Agent mutations
@@ -69,6 +70,16 @@ final class TrashPolicy
         $principalDecision = $this->authorization->decide($principal, 'workspace.write', $subject, ['trash_operation' => 'purge'], workspace: $workspace);
 
         return $principalDecision->denied() ? $principalDecision : $actorDecision;
+    }
+
+    /**
+     * Serialize trash transitions and preset edits inside the caller's
+     * transaction. PostgreSQL must still allow foreign-key checks from
+     * concurrent ledger inserts, which can be waiting on the same ledger tail.
+     */
+    public function lockWorkspace(string $id): Workspace
+    {
+        return Workspace::query()->lock(DB::getDriverName() === 'pgsql' ? 'for no key update' : true)->findOrFail($id);
     }
 
     /** Retention can only purge in a preset that permits automatic purge. */
