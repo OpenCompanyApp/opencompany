@@ -1996,7 +1996,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/mcp-servers/connection-check": {
+    "/workspaces/{workspace}/mcp-servers/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2039,7 +2039,7 @@ export interface paths {
         patch: operations["updateMcpServer"];
         trace?: never;
     };
-    "/workspaces/{workspace}/mcp-servers/{server}/connection-check": {
+    "/workspaces/{workspace}/mcp-servers/{server}/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2060,7 +2060,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/mcp-servers/{server}/tool-discovery": {
+    "/workspaces/{workspace}/mcp-servers/{server}/discover-tools": {
         parameters: {
             query?: never;
             header?: never;
@@ -2123,7 +2123,7 @@ export interface paths {
         patch: operations["updateAiProvider"];
         trace?: never;
     };
-    "/workspaces/{workspace}/ai-providers/{provider}/connection-check": {
+    "/workspaces/{workspace}/ai-providers/{provider}/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2186,7 +2186,7 @@ export interface paths {
         patch: operations["updateWebProvider"];
         trace?: never;
     };
-    "/workspaces/{workspace}/web-providers/{provider}/connection-check": {
+    "/workspaces/{workspace}/web-providers/{provider}/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2249,7 +2249,7 @@ export interface paths {
         patch: operations["updateChatProvider"];
         trace?: never;
     };
-    "/workspaces/{workspace}/chat-providers/{provider}/connection-check": {
+    "/workspaces/{workspace}/chat-providers/{provider}/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2270,7 +2270,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/ai-providers/{provider}/model-discovery": {
+    "/workspaces/{workspace}/ai-providers/{provider}/refresh-models": {
         parameters: {
             query?: never;
             header?: never;
@@ -2312,7 +2312,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/installation/codex/connection-check": {
+    "/workspaces/{workspace}/installation/codex/check-connection": {
         parameters: {
             query?: never;
             header?: never;
@@ -2477,7 +2477,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/ollama/model-pulls": {
+    "/workspaces/{workspace}/ollama/pull-model": {
         parameters: {
             query?: never;
             header?: never;
@@ -2517,7 +2517,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/telegram/health-check": {
+    "/workspaces/{workspace}/telegram/check-health": {
         parameters: {
             query?: never;
             header?: never;
@@ -2537,7 +2537,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/telegram/profile-sync": {
+    "/workspaces/{workspace}/telegram/sync-profile": {
         parameters: {
             query?: never;
             header?: never;
@@ -2577,7 +2577,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/telegram/webhook/secret-rotation": {
+    "/workspaces/{workspace}/telegram/webhook/rotate-secret": {
         parameters: {
             query?: never;
             header?: never;
@@ -2617,7 +2617,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/telegram/repairs": {
+    "/workspaces/{workspace}/telegram/repair": {
         parameters: {
             query?: never;
             header?: never;
@@ -3266,6 +3266,26 @@ export interface paths {
         /** List routine run history */
         get: operations["listRoutineRuns"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /** Queue a manual routine run */
         post: operations["startRoutineRun"];
         delete?: never;
@@ -3317,7 +3337,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/routine-deletions": {
+    "/workspaces/{workspace}/routines/bulk-trash": {
         parameters: {
             query?: never;
             header?: never;
@@ -3340,7 +3360,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/routine-runs": {
+    "/workspaces/{workspace}/routines/bulk-run": {
         parameters: {
             query?: never;
             header?: never;
@@ -3406,7 +3426,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/developer/code-executions": {
+    "/workspaces/{workspace}/developer/execute-code": {
         parameters: {
             query?: never;
             header?: never;
@@ -4303,7 +4323,7 @@ export interface paths {
         patch: operations["updateWorkTask"];
         trace?: never;
     };
-    "/workspaces/{workspace}/tasks/{task}/transitions": {
+    "/workspaces/{workspace}/tasks/{task}/transition": {
         parameters: {
             query?: never;
             header?: never;
@@ -4483,7 +4503,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/approvals/{approval}/decision": {
+    "/workspaces/{workspace}/approvals/{approval}/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -5001,6 +5021,31 @@ export interface components {
          * @description Timestamp in UTC.
          */
         Timestamp: string;
+        NullableTimestamp: components["schemas"]["Timestamp"] | null;
+        ActorFields: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "human" | "agent";
+            name: string;
+            avatar_url: string | null;
+        };
+        PublicActor: components["schemas"]["ActorFields"];
+        CodeDiagnostic: {
+            type: string;
+            message: string;
+            line: number | null;
+            column: number | null;
+            suggestion: string | null;
+            retryable: boolean;
+            /** @enum {string} */
+            effect_status: "none" | "pending" | "denied" | "unknown" | "succeeded";
+        };
+        /** @description Short-lived URL redeemable without session cookies or a bearer token. Redemption rechecks the issuer's current access. */
+        DownloadGrant: {
+            /** Format: uri */
+            url: string;
+            expires_at: components["schemas"]["Timestamp"];
+        };
         /** @description Common codes are validation_failed, unauthenticated, forbidden, not_found, conflict, rate_limited, approval_required, and policy reason codes. Unexpected failures use server_error or service_unavailable. The HTTP layer also uses bad_request, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, csrf_mismatch, precondition_required, and http_error. */
         Error: {
             message: string;
@@ -5278,6 +5323,11 @@ export interface components {
             type: "approval_list";
             pending_count: number;
             items: components["schemas"]["TelegramApprovalItem"][];
+            /**
+             * Format: uri-reference
+             * @description First-party path to the authenticated approval queue.
+             */
+            web_url: string;
         };
         TelegramApprovalDetailPanel: {
             /**
@@ -5291,7 +5341,7 @@ export interface components {
             status: string;
             requester: string | null;
             responded_by: string | null;
-            responded_at: components["schemas"]["Timestamp"] | null;
+            responded_at: components["schemas"]["NullableTimestamp"];
             amount: string | null;
             tool: string;
             arguments: {
@@ -5308,7 +5358,7 @@ export interface components {
             priority: string;
             agent: string | null;
             source: string | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramTaskListPanel: {
             /**
@@ -5333,8 +5383,8 @@ export interface components {
             description: string;
             status: string;
             type: string;
-            started_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramTaskDetailPanel: {
             /**
@@ -5351,9 +5401,9 @@ export interface components {
             requester: string | null;
             channel: string | null;
             source: string | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            started_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
             elapsed_seconds: number | null;
             web_url: string;
             step_counts: components["schemas"]["TelegramStepCounts"];
@@ -5401,7 +5451,7 @@ export interface components {
             is_system: boolean;
             parent: string | null;
             author: string | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["NullableTimestamp"];
             type: string;
         };
         TelegramDocumentListPanel: {
@@ -5426,7 +5476,7 @@ export interface components {
             is_system: boolean;
             parent: string | null;
             author: string | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["NullableTimestamp"];
             content_format: string;
             content_excerpt: string | null;
             children_count: number;
@@ -5440,7 +5490,7 @@ export interface components {
             name: string;
             agent: string | null;
             is_active: boolean;
-            next_run_at: components["schemas"]["Timestamp"] | null;
+            next_run_at: components["schemas"]["NullableTimestamp"];
             consecutive_failures: number;
         };
         TelegramRoutineListPanel: {
@@ -5458,8 +5508,8 @@ export interface components {
             title: string | null;
             status: string;
             agent: string | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramRoutineDetailPanel: {
             /**
@@ -5471,7 +5521,7 @@ export interface components {
             name: string;
             agent: string | null;
             is_active: boolean;
-            next_run_at: components["schemas"]["Timestamp"] | null;
+            next_run_at: components["schemas"]["NullableTimestamp"];
             consecutive_failures: number;
             description: string | null;
             kind: string;
@@ -5479,7 +5529,7 @@ export interface components {
             notify: string | null;
             cron_expression: string | null;
             timezone: string | null;
-            last_run_at: components["schemas"]["Timestamp"] | null;
+            last_run_at: components["schemas"]["NullableTimestamp"];
             run_count: number;
             last_error: string | null;
             web_url: string;
@@ -5684,13 +5734,10 @@ export interface components {
             /** @description Only includes tasks visible to the caller. */
             awaiting_delegation_ids: components["schemas"]["Id"][];
             must_wait_for_approval: boolean;
-            /** Format: date-time */
-            last_seen_at: string | null;
-            /** Format: date-time */
-            sleeping_until: string | null;
+            last_seen_at: components["schemas"]["NullableTimestamp"];
+            sleeping_until: components["schemas"]["NullableTimestamp"];
             sleeping_reason: string | null;
-            /** Format: date-time */
-            bootstrapped_at: string | null;
+            bootstrapped_at: components["schemas"]["NullableTimestamp"];
             /** @description Whether the agent has an attached computer. */
             has_computer: boolean;
             created_at: components["schemas"]["Timestamp"];
@@ -5723,8 +5770,7 @@ export interface components {
             current_task?: string | null;
             must_wait_for_approval?: boolean;
             manager_id?: string | null;
-            /** Format: date-time */
-            sleeping_until?: string | null;
+            sleeping_until?: components["schemas"]["NullableTimestamp"];
             sleeping_reason?: string | null;
         };
         AgentParticipant: {
@@ -5783,10 +5829,8 @@ export interface components {
             step_count: number;
             completed_step_count: number;
             created_at: components["schemas"]["Timestamp"];
-            /** Format: date-time */
-            started_at: string | null;
-            /** Format: date-time */
-            completed_at: string | null;
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
         };
         AgentOverview: {
             identity: {
@@ -5885,12 +5929,7 @@ export interface components {
         ConfirmInput: {
             password: components["schemas"]["PasswordInput"];
         };
-        ChatParticipant: {
-            id: components["schemas"]["Id"];
-            name: string;
-            /** @enum {string} */
-            type: "human" | "agent";
-            avatar: string | null;
+        ChatParticipant: components["schemas"]["ActorFields"] & {
             agent_type: string | null;
             status: string | null;
             presence: string | null;
@@ -5903,8 +5942,7 @@ export interface components {
             id: components["schemas"]["Id"];
             content: string;
             author: components["schemas"]["ChatParticipant"] | null;
-            /** Format: date-time */
-            created_at: string;
+            created_at: components["schemas"]["Timestamp"];
         };
         ChatChannel: {
             id: components["schemas"]["Id"];
@@ -5938,7 +5976,7 @@ export interface components {
             id: components["schemas"]["Id"];
             name: string;
             mime_type: string;
-            size: number;
+            size_bytes: number;
             download_url: string;
         };
         ChatReaction: {
@@ -5951,11 +5989,9 @@ export interface components {
             channel_id: components["schemas"]["Id"];
             author: components["schemas"]["ChatParticipant"] | null;
             content: string;
-            /** Format: date-time */
-            created_at: string;
+            created_at: components["schemas"]["Timestamp"];
             reply_to_id: string | null;
-            /** Format: date-time */
-            pinned_at: string | null;
+            pinned_at: components["schemas"]["NullableTimestamp"];
             approval_id: string | null;
             run_id: string | null;
             attachments: components["schemas"]["ChatAttachment"][];
@@ -5966,9 +6002,13 @@ export interface components {
             meta: components["schemas"]["CursorMeta"];
         };
         ChatMessageInput: {
-            content: string;
+            content: string | null;
             reply_to_id?: string | null;
             attachment_ids?: components["schemas"]["Id"][];
+        } | {
+            content?: string;
+        } | {
+            attachment_ids: unknown;
         };
         ChatReactionInput: {
             emoji: string;
@@ -5976,11 +6016,6 @@ export interface components {
         ChatUploadInput: {
             /** Format: binary */
             file: string;
-        };
-        ChatDownloadLink: {
-            url: string;
-            /** Format: date-time */
-            expires_at: string;
         };
         ChatCompaction: {
             results: {
@@ -6016,22 +6051,17 @@ export interface components {
                 tokens_after: number | null;
                 messages_summarized: number | null;
                 compaction_count: number;
-                /** Format: date-time */
-                last_compacted_at: string | null;
-                /** Format: date-time */
-                circuit_open_until: string | null;
+                last_compacted_at: components["schemas"]["NullableTimestamp"];
+                circuit_open_until: components["schemas"]["NullableTimestamp"];
                 last_error: string | null;
             } | null;
             last_run: {
                 id: components["schemas"]["Id"];
                 title: string;
                 status: string;
-                /** Format: date-time */
-                started_at: string | null;
-                /** Format: date-time */
-                completed_at: string | null;
-                /** Format: date-time */
-                updated_at: string | null;
+                started_at: components["schemas"]["NullableTimestamp"];
+                completed_at: components["schemas"]["NullableTimestamp"];
+                updated_at: components["schemas"]["NullableTimestamp"];
                 /** @description Input token budget diagnostics, when recorded by this run. */
                 token_breakdown: ({
                     context_window?: number;
@@ -6100,10 +6130,8 @@ export interface components {
             trigger_message_id: string | null;
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
-            /** Format: date-time */
-            started_at: string | null;
-            /** Format: date-time */
-            completed_at: string | null;
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
             steps: components["schemas"]["ChatResponseStep"][];
             /** @description Token counters, execution timings, and an optional error with recognized credentials redacted. */
             result: {
@@ -6177,15 +6205,7 @@ export interface components {
             };
         };
         DocumentInputId: string;
-        DocumentAuthor: {
-            id: components["schemas"]["Id"];
-            /** @enum {string} */
-            type: "human" | "agent";
-            name: string;
-            avatar_url: string | null;
-        };
-        NullableDocumentAuthor: components["schemas"]["DocumentAuthor"] | null;
-        NullableDocumentTimestamp: components["schemas"]["Timestamp"] | null;
+        NullableDocumentAuthor: components["schemas"]["PublicActor"] | null;
         DocumentSummary: {
             id: components["schemas"]["Id"];
             title: string;
@@ -6195,9 +6215,9 @@ export interface components {
             color: string | null;
             icon: string | null;
             author: components["schemas"]["NullableDocumentAuthor"];
-            created_at: components["schemas"]["NullableDocumentTimestamp"];
-            updated_at: components["schemas"]["NullableDocumentTimestamp"];
-            deleted_at: components["schemas"]["NullableDocumentTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            deleted_at: components["schemas"]["NullableTimestamp"];
         };
         DocumentPage: {
             data: components["schemas"]["DocumentSummary"][];
@@ -6229,9 +6249,9 @@ export interface components {
             color: string | null;
             icon: string | null;
             author: components["schemas"]["NullableDocumentAuthor"];
-            created_at: components["schemas"]["NullableDocumentTimestamp"];
-            updated_at: components["schemas"]["NullableDocumentTimestamp"];
-            deleted_at: components["schemas"]["NullableDocumentTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            deleted_at: components["schemas"]["NullableTimestamp"];
             content: string;
             content_format: components["schemas"]["DocumentContentFormat"];
             version: components["schemas"]["DocumentVersionToken"];
@@ -6247,12 +6267,6 @@ export interface components {
             save_version?: boolean;
             change_description?: string | null;
         };
-        DocumentPreconditionProblem: {
-            message: string;
-            /** @enum {string} */
-            code: "precondition_failed" | "precondition_required";
-            document: components["schemas"]["Document"];
-        };
         DocumentComment: {
             id: components["schemas"]["Id"];
             document_id: components["schemas"]["Id"];
@@ -6261,9 +6275,9 @@ export interface components {
             author: components["schemas"]["NullableDocumentAuthor"];
             resolved: boolean;
             resolved_by: components["schemas"]["NullableDocumentAuthor"];
-            resolved_at: components["schemas"]["NullableDocumentTimestamp"];
-            created_at: components["schemas"]["NullableDocumentTimestamp"];
-            updated_at: components["schemas"]["NullableDocumentTimestamp"];
+            resolved_at: components["schemas"]["NullableTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
         };
         DocumentCommentPage: {
             data: components["schemas"]["DocumentComment"][];
@@ -6286,7 +6300,7 @@ export interface components {
             version_number: number;
             change_description: string | null;
             author: components["schemas"]["NullableDocumentAuthor"];
-            created_at: components["schemas"]["NullableDocumentTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         DocumentVersionPage: {
             data: components["schemas"]["DocumentVersion"][];
@@ -6301,7 +6315,7 @@ export interface components {
             /** Format: uri-reference */
             download_url: string;
             uploaded_by: components["schemas"]["NullableDocumentAuthor"];
-            created_at: components["schemas"]["NullableDocumentTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         DocumentAttachmentPage: {
             data: components["schemas"]["DocumentAttachment"][];
@@ -6314,18 +6328,6 @@ export interface components {
              */
             file: string;
         };
-        AttachmentDownloadGrant: {
-            /** Format: uri */
-            url: string;
-            expires_at: components["schemas"]["Timestamp"];
-        };
-        FileCalendarPerson: {
-            id: components["schemas"]["Id"];
-            name: string;
-            avatar_url: string | null;
-            /** @enum {string} */
-            type: "human" | "agent";
-        };
         WorkspaceFile: {
             id: components["schemas"]["Id"];
             name: string;
@@ -6337,9 +6339,9 @@ export interface components {
             mime_type: string | null;
             size_bytes: number | null;
             child_count: number | null;
-            owner: components["schemas"]["FileCalendarPerson"] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
+            owner: components["schemas"]["PublicActor"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
             download_url: string | null;
         };
         WorkspaceFilePage: {
@@ -6365,14 +6367,9 @@ export interface components {
             folder_id?: components["schemas"]["Id"] | null;
             description?: string | null;
         };
-        WorkActor: {
-            id: components["schemas"]["Id"];
-            name: string;
-            avatar: string | null;
-            /** @enum {string} */
-            type: "agent" | "human";
-            status: string | null;
+        WorkActor: components["schemas"]["ActorFields"] & {
             agent_type: string | null;
+            status: string | null;
         };
         WorkPurgeScope: {
             /** @enum {string} */
@@ -6381,7 +6378,7 @@ export interface components {
             item_name: string;
             /** @description Number of trash items covered, including the contents of a trashed folder batch. */
             item_count: number;
-            completed_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["NullableTimestamp"];
             /** @description Whether this viewer can finish an already approved file purge through the decision endpoint. */
             can_retry: boolean;
         };
@@ -6399,14 +6396,14 @@ export interface components {
             responder_id: components["schemas"]["Id"] | null;
             responder: components["schemas"]["WorkActor"] | null;
             channel_id: components["schemas"]["Id"] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            responded_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            responded_at: components["schemas"]["NullableTimestamp"];
             source: string | null;
             subject: string | null;
             scope: string | null;
             details: string | null;
             can_resolve: boolean;
-            expires_at: components["schemas"]["Timestamp"] | null;
+            expires_at: components["schemas"]["NullableTimestamp"];
             purge: components["schemas"]["WorkPurgeScope"] | null;
         };
         WorkPendingPurge: {
@@ -6417,17 +6414,12 @@ export interface components {
             decision_url: string;
             /** @description Eligible human workspace roles, excluding the requester. */
             approver_roles: ("owner" | "admin" | "approver")[];
-            /** @description Private approvals channel. On approval.updated for this approval ID, refresh approval_url. */
+            /** @description Private approvals channel. On approval.updated, refresh approval_url. */
             watch_channel: string;
         };
         CopyWorkspaceFileInput: {
             name?: string | null;
             folder_id?: components["schemas"]["Id"] | null;
-        };
-        WorkspaceFileDownloadUrl: {
-            /** Format: uri */
-            url: string;
-            expires_at: components["schemas"]["Timestamp"];
         };
         WorkspaceStorageDisk: {
             id: components["schemas"]["Id"];
@@ -6436,7 +6428,7 @@ export interface components {
             is_default: boolean;
             enabled: boolean;
             file_count: number;
-            created_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         WorkspaceStorageDiskPage: {
             data: components["schemas"]["WorkspaceStorageDisk"][];
@@ -6475,25 +6467,25 @@ export interface components {
             user_id: components["schemas"]["Id"];
             /** @enum {string} */
             status: "pending" | "accepted" | "declined" | "tentative";
-            user: components["schemas"]["FileCalendarPerson"] | null;
+            user: components["schemas"]["PublicActor"] | null;
         };
         CalendarEvent: {
             id: components["schemas"]["Id"];
             title: string;
             description: string | null;
             start_at: components["schemas"]["Timestamp"];
-            end_at: components["schemas"]["Timestamp"] | null;
+            end_at: components["schemas"]["NullableTimestamp"];
             all_day: boolean;
             location: string | null;
             color: string | null;
             recurrence_rule: string | null;
-            recurrence_end: components["schemas"]["Timestamp"] | null;
+            recurrence_end: components["schemas"]["NullableTimestamp"];
             is_occurrence: boolean;
             creator_id: components["schemas"]["Id"] | null;
-            creator: components["schemas"]["FileCalendarPerson"] | null;
+            creator: components["schemas"]["PublicActor"] | null;
             attendees: components["schemas"]["CalendarAttendee"][];
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
         };
         CalendarEventPage: {
             data: components["schemas"]["CalendarEvent"][];
@@ -6541,7 +6533,7 @@ export interface components {
             name: string | null;
             /** Format: uri */
             url: string;
-            created_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         CalendarSubscriptionPage: {
             data: components["schemas"]["CalendarSubscription"][];
@@ -6581,14 +6573,10 @@ export interface components {
             masked_key: string;
             scopes: components["schemas"]["GatewayKeyScopes"];
             created_by_user_id: string | null;
-            /** Format: date-time */
-            last_used_at: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-            /** Format: date-time */
-            revoked_at: string | null;
-            /** Format: date-time */
-            created_at: string | null;
+            last_used_at: components["schemas"]["NullableTimestamp"];
+            expires_at: components["schemas"]["NullableTimestamp"];
+            revoked_at: components["schemas"]["NullableTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         GatewayKeyPage: {
             data: components["schemas"]["GatewayKey"][];
@@ -6615,14 +6603,10 @@ export interface components {
             masked_key: string;
             scopes: components["schemas"]["GatewayKeyScopes"];
             created_by_user_id: string | null;
-            /** Format: date-time */
-            last_used_at: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-            /** Format: date-time */
-            revoked_at: string | null;
-            /** Format: date-time */
-            created_at: string | null;
+            last_used_at: components["schemas"]["NullableTimestamp"];
+            expires_at: components["schemas"]["NullableTimestamp"];
+            revoked_at: components["schemas"]["NullableTimestamp"];
+            created_at: components["schemas"]["NullableTimestamp"];
             /** @description New bearer credential shown only at creation. */
             key: string;
         };
@@ -6646,11 +6630,9 @@ export interface components {
             description: string | null;
             timeout: number;
             tools: components["schemas"]["McpToolSummary"][];
-            /** Format: date-time */
-            tools_discovered_at: string | null;
+            tools_discovered_at: components["schemas"]["NullableTimestamp"];
             tools_stale: boolean;
-            /** Format: date-time */
-            created_at: string | null;
+            created_at: components["schemas"]["NullableTimestamp"];
         };
         McpServerPage: {
             data: components["schemas"]["McpServer"][];
@@ -6745,10 +6727,8 @@ export interface components {
             authenticated: boolean;
             email: string | null;
             account_id: string | null;
-            /** Format: date-time */
-            expires_at: string | null;
-            /** Format: date-time */
-            updated_at: string | null;
+            expires_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
             expired: boolean;
             models: {
                 [key: string]: string;
@@ -6836,8 +6816,7 @@ export interface components {
             command_sync_status: string | null;
             profile_sync_status: string | null;
             pending_update_count: number | null;
-            /** Format: date-time */
-            last_health_checked_at: string | null;
+            last_health_checked_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramDiagnostics: {
             profile: components["schemas"]["TelegramBotProfile"];
@@ -6853,10 +6832,8 @@ export interface components {
             method: string | null;
             status: string;
             attempts: number;
-            /** Format: date-time */
-            created_at: string | null;
-            /** Format: date-time */
-            sent_at: string | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            sent_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramTestDelivery: {
             target: string;
@@ -6871,10 +6848,8 @@ export interface components {
             update_type: string | null;
             status: string;
             retry_count: number;
-            /** Format: date-time */
-            received_at: string | null;
-            /** Format: date-time */
-            processed_at: string | null;
+            received_at: components["schemas"]["NullableTimestamp"];
+            processed_at: components["schemas"]["NullableTimestamp"];
         };
         TelegramIntegrationReceiptPage: {
             data: components["schemas"]["TelegramIntegrationReceipt"][];
@@ -6933,8 +6908,7 @@ export interface components {
             email: string | null;
             avatar_url: string | null;
             presence: string | null;
-            /** Format: date-time */
-            last_seen_at: string | null;
+            last_seen_at: components["schemas"]["NullableTimestamp"];
             created_at: components["schemas"]["Timestamp"];
         };
         PersonPage: {
@@ -7318,6 +7292,10 @@ export interface components {
             data: components["schemas"]["RoutineRun"][];
             meta: components["schemas"]["CursorMeta"];
         };
+        RoutineDispatchCounts: {
+            triggered: number;
+            skipped: number;
+        };
         RoutineScriptRevision: {
             id: components["schemas"]["Id"];
             runtime: string | null;
@@ -7346,10 +7324,6 @@ export interface components {
         };
         RoutineDeletionCounts: {
             deleted: number;
-        };
-        RoutineDispatchCounts: {
-            triggered: number;
-            skipped: number;
         };
         RoutineSchedulePreview: {
             next_runs: components["schemas"]["Timestamp"][];
@@ -7411,16 +7385,6 @@ export interface components {
              */
             mode: "validate" | "execute";
         };
-        ConsoleDiagnostic: {
-            type: string;
-            message: string;
-            line: number | null;
-            column: number | null;
-            suggestion: string | null;
-            retryable: boolean;
-            /** @enum {string} */
-            effect_status: "none" | "pending" | "denied" | "unknown" | "succeeded";
-        };
         ConsoleExecution: {
             id: components["schemas"]["Id"];
             validated_only: boolean;
@@ -7431,7 +7395,7 @@ export interface components {
             execution_time_ms: number;
             cpu_time_ms: number | null;
             peak_memory_bytes: number | null;
-            error: components["schemas"]["ConsoleDiagnostic"] | null;
+            error: components["schemas"]["CodeDiagnostic"] | null;
         };
         SetupStatus: {
             required: boolean;
@@ -7652,11 +7616,6 @@ export interface components {
             /** @enum {string} */
             format: "csv" | "json";
         };
-        TableExportDownloadUrl: {
-            /** Format: uri */
-            url: string;
-            expires_at: components["schemas"]["Timestamp"];
-        };
         ListItem: {
             id: components["schemas"]["Id"];
             title: string;
@@ -7859,11 +7818,11 @@ export interface components {
             list_item_id: components["schemas"]["Id"] | null;
             /** @description Null when there is no parent task or the caller cannot see the parent. */
             parent_task_id: components["schemas"]["Id"] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
-            started_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
-            due_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
+            due_at: components["schemas"]["NullableTimestamp"];
             agent: components["schemas"]["WorkActor"] | null;
             requester: components["schemas"]["WorkActor"] | null;
             subtask_count: number;
@@ -7883,7 +7842,7 @@ export interface components {
             priority?: "low" | "normal" | "high" | "urgent";
             agent_id?: string | null;
             channel_id?: string | null;
-            due_at?: components["schemas"]["Timestamp"] | null;
+            due_at?: components["schemas"]["NullableTimestamp"];
             parent_task_id?: string | null;
             list_item_id?: string | null;
         };
@@ -7892,17 +7851,6 @@ export interface components {
             pending: number;
             active: number;
             completed: number;
-        };
-        WorkCodeError: {
-            type?: string;
-            message?: string;
-            line?: number | null;
-            column?: number | null;
-            suggestion?: string | null;
-            retryable?: boolean;
-            effect_status?: string | null;
-        } & {
-            [key: string]: unknown;
         };
         WorkBridgeCall: {
             path?: string;
@@ -7922,7 +7870,7 @@ export interface components {
             execution_id?: string;
             profile?: string;
             output?: string;
-            error?: components["schemas"]["WorkCodeError"] | null;
+            error?: components["schemas"]["CodeDiagnostic"] | null;
             result?: unknown;
             execution_time_ms?: number | null;
             cpu_time_ms?: number | null;
@@ -7954,10 +7902,10 @@ export interface components {
             /** @enum {string} */
             step_type: "action" | "decision" | "approval" | "sub_task" | "message";
             metadata: components["schemas"]["WorkStepMetadata"] | unknown[] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
-            started_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
         };
         WorkAgentRun: {
             id: components["schemas"]["Id"];
@@ -7970,12 +7918,12 @@ export interface components {
             status: "queued" | "running" | "waiting" | "retrying" | "completed" | "failed" | "cancelled";
             attempt_count: number;
             max_attempts: number;
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
-            started_at: components["schemas"]["Timestamp"] | null;
-            finished_at: components["schemas"]["Timestamp"] | null;
-            cancel_requested_at: components["schemas"]["Timestamp"] | null;
-            heartbeat_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            started_at: components["schemas"]["NullableTimestamp"];
+            finished_at: components["schemas"]["NullableTimestamp"];
+            cancel_requested_at: components["schemas"]["NullableTimestamp"];
+            heartbeat_at: components["schemas"]["NullableTimestamp"];
         };
         WorkTaskDetail: {
             id: components["schemas"]["Id"];
@@ -7994,11 +7942,11 @@ export interface components {
             list_item_id: components["schemas"]["Id"] | null;
             /** @description Null when there is no parent task or the caller cannot see the parent. */
             parent_task_id: components["schemas"]["Id"] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            updated_at: components["schemas"]["Timestamp"] | null;
-            started_at: components["schemas"]["Timestamp"] | null;
-            completed_at: components["schemas"]["Timestamp"] | null;
-            due_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            updated_at: components["schemas"]["NullableTimestamp"];
+            started_at: components["schemas"]["NullableTimestamp"];
+            completed_at: components["schemas"]["NullableTimestamp"];
+            due_at: components["schemas"]["NullableTimestamp"];
             agent: components["schemas"]["WorkActor"] | null;
             requester: components["schemas"]["WorkActor"] | null;
             subtask_count: number;
@@ -8034,7 +7982,7 @@ export interface components {
             priority?: "low" | "normal" | "high" | "urgent";
             agent_id?: string | null;
             channel_id?: string | null;
-            due_at?: components["schemas"]["Timestamp"] | null;
+            due_at?: components["schemas"]["NullableTimestamp"];
         };
         WorkTaskTransition: {
             /** @enum {string} */
@@ -8330,7 +8278,7 @@ export interface components {
         WorkspaceDiagnostics: {
             compaction: {
                 summary_count: number;
-                latest_at: components["schemas"]["Timestamp"] | null;
+                latest_at: components["schemas"]["NullableTimestamp"];
                 avg_compression_pct: number | null;
             };
             embedding: {
@@ -8343,7 +8291,7 @@ export interface components {
                 pending_jobs: number;
                 failed_jobs: number;
                 running_jobs: number;
-                oldest_open_at: components["schemas"]["Timestamp"] | null;
+                oldest_open_at: components["schemas"]["NullableTimestamp"];
                 worker_heartbeat: {
                     at: components["schemas"]["Timestamp"];
                     event: string;
@@ -8355,7 +8303,7 @@ export interface components {
                     job: string;
                     queue: string;
                     exception: string;
-                    failed_at: components["schemas"]["Timestamp"] | null;
+                    failed_at: components["schemas"]["NullableTimestamp"];
                     task_id: components["schemas"]["Id"] | null;
                     attempts: number;
                 }[];
@@ -8367,8 +8315,8 @@ export interface components {
                 items: {
                     name: string;
                     is_active: boolean;
-                    last_run_at: components["schemas"]["Timestamp"] | null;
-                    next_run_at: components["schemas"]["Timestamp"] | null;
+                    last_run_at: components["schemas"]["NullableTimestamp"];
+                    next_run_at: components["schemas"]["NullableTimestamp"];
                     run_count: number;
                     consecutive_failures: number;
                     last_error: string | null;
@@ -8382,7 +8330,7 @@ export interface components {
                     name: string;
                     enabled: boolean;
                     tool_count: number;
-                    tools_discovered_at: components["schemas"]["Timestamp"] | null;
+                    tools_discovered_at: components["schemas"]["NullableTimestamp"];
                     is_stale: boolean;
                 }[];
             };
@@ -8391,7 +8339,7 @@ export interface components {
                 items: {
                     name: string;
                     status: string | null;
-                    last_active: components["schemas"]["Timestamp"] | null;
+                    last_active: components["schemas"]["NullableTimestamp"];
                 }[];
             };
             logs: {
@@ -8499,9 +8447,9 @@ export interface components {
             scope: "once" | "run" | "task" | "until" | "always";
             run_id: components["schemas"]["Id"] | null;
             task_id: components["schemas"]["Id"] | null;
-            expires_at: components["schemas"]["Timestamp"] | null;
-            consumed_at: components["schemas"]["Timestamp"] | null;
-            revoked_at: components["schemas"]["Timestamp"] | null;
+            expires_at: components["schemas"]["NullableTimestamp"];
+            consumed_at: components["schemas"]["NullableTimestamp"];
+            revoked_at: components["schemas"]["NullableTimestamp"];
             granted_by_id: components["schemas"]["Id"] | null;
             reason: string | null;
             created_at: components["schemas"]["Timestamp"];
@@ -8579,14 +8527,14 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description The supplied version is stale. No changes were saved. */
+        /** @description The supplied version is stale. Refetch the document to read the current authorized content. */
         DocumentPreconditionFailed: {
             headers: {
                 ETag: components["headers"]["DocumentETag"];
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["DocumentPreconditionProblem"];
+                "application/json": components["schemas"]["Error"];
             };
         };
         /** @description An If-Match header is required for this content write. */
@@ -8596,7 +8544,7 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["DocumentPreconditionProblem"];
+                "application/json": components["schemas"]["Error"];
             };
         };
         /** @description Attachment bytes served with the stored MIME type. */
@@ -8615,6 +8563,10 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Issuer ID bound to the signature. */
+        DownloadGrantActor: components["schemas"]["Id"];
+        /** @description Issuer ID required when redeeming a signed URL. */
+        OptionalDownloadGrantActor: components["schemas"]["Id"];
         /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
         Csrf: string;
         /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
@@ -8636,7 +8588,6 @@ export interface components {
         /** @description The current document's strong ETag. */
         DocumentRestoreIfMatch: components["schemas"]["DocumentEntityTag"];
         AttachmentId: components["schemas"]["Id"];
-        AttachmentGrantActor: components["schemas"]["Id"];
         AttachmentGrantExpires: number;
         AttachmentGrantSignature: string;
     };
@@ -10393,8 +10344,8 @@ export interface operations {
     downloadChatAttachment: {
         parameters: {
             query?: {
-                /** @description Issuer ID included in a signed URL. */
-                actor?: components["schemas"]["Id"];
+                /** @description Issuer ID required when redeeming a signed URL. */
+                actor?: components["parameters"]["OptionalDownloadGrantActor"];
                 /** @description Expiration in Unix seconds included in a signed URL. */
                 expires?: number;
                 /** @description Signature included in a signed URL. */
@@ -10451,10 +10402,11 @@ export interface operations {
             /** @description Issue a short-lived URL for an attachment. */
             200: {
                 headers: {
+                    "Cache-Control": string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChatDownloadLink"];
+                    "application/json": components["schemas"]["DownloadGrant"];
                 };
             };
             401: components["responses"]["Error"];
@@ -11367,10 +11319,11 @@ export interface operations {
             /** @description A short-lived download URL for this attachment. */
             200: {
                 headers: {
+                    "Cache-Control": string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AttachmentDownloadGrant"];
+                    "application/json": components["schemas"]["DownloadGrant"];
                 };
             };
             401: components["responses"]["Error"];
@@ -11384,7 +11337,8 @@ export interface operations {
     redeemDocumentAttachmentDownloadUrl: {
         parameters: {
             query: {
-                actor: components["parameters"]["AttachmentGrantActor"];
+                /** @description Issuer ID bound to the signature. */
+                actor: components["parameters"]["DownloadGrantActor"];
                 expires: components["parameters"]["AttachmentGrantExpires"];
                 signature: components["parameters"]["AttachmentGrantSignature"];
             };
@@ -11510,6 +11464,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The existing folder with that name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceFile"];
+                };
+            };
             /** @description Resource created. */
             201: {
                 headers: {
@@ -11833,12 +11796,11 @@ export interface operations {
             /** @description The requested result. */
             200: {
                 headers: {
-                    /** @description Prevents caching the download credential. */
                     "Cache-Control": string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspaceFileDownloadUrl"];
+                    "application/json": components["schemas"]["DownloadGrant"];
                 };
             };
             401: components["responses"]["Error"];
@@ -11852,6 +11814,8 @@ export interface operations {
     redeemWorkspaceFileDownloadUrl: {
         parameters: {
             query: {
+                /** @description Issuer ID bound to the signature. */
+                actor: components["parameters"]["DownloadGrantActor"];
                 /** @description Expiry time in epoch seconds. */
                 expires: number;
                 /** @description Server-issued signature. */
@@ -15667,7 +15631,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["RoutineDispatchCounts"];
+                };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
@@ -17104,10 +17070,11 @@ export interface operations {
             /** @description Issue a signed table export URL. */
             200: {
                 headers: {
+                    "Cache-Control": string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TableExportDownloadUrl"];
+                    "application/json": components["schemas"]["DownloadGrant"];
                 };
             };
             401: components["responses"]["Error"];
@@ -17123,7 +17090,8 @@ export interface operations {
         parameters: {
             query: {
                 format: "csv" | "json";
-                actor: components["schemas"]["Id"];
+                /** @description Issuer ID bound to the signature. */
+                actor: components["parameters"]["DownloadGrantActor"];
                 expires: number;
                 signature: string;
             };

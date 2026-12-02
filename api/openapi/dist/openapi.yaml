@@ -2006,11 +2006,7 @@ paths:
       operationId: downloadChatAttachment
       description: Uploaded bytes are private. Send a session cookie or use the complete signed URL. Signed redemption rechecks the issuer's current channel access and staged-file ownership.
       parameters:
-        - name: actor
-          in: query
-          schema:
-            $ref: '#/components/schemas/Id'
-          description: Issuer ID included in a signed URL.
+        - $ref: '#/components/parameters/OptionalDownloadGrantActor'
         - name: expires
           in: query
           schema:
@@ -2081,10 +2077,16 @@ paths:
       responses:
         '200':
           description: Issue a short-lived URL for an attachment.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: ^(private, no-store|no-store, private)$
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ChatDownloadLink'
+                $ref: '#/components/schemas/DownloadGrant'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -2984,8 +2986,6 @@ paths:
       - $ref: '#/components/parameters/AttachmentId'
     post:
       operationId: createDocumentAttachmentDownloadUrl
-      x-error-codes:
-        - role_read_only
       summary: Issue a download URL that expires in five minutes
       tags:
         - Documents
@@ -2994,10 +2994,16 @@ paths:
       responses:
         '200':
           description: A short-lived download URL for this attachment.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: ^(private, no-store|no-store, private)$
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AttachmentDownloadGrant'
+                $ref: '#/components/schemas/DownloadGrant'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -3023,7 +3029,7 @@ paths:
       security: []
       description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl. Redemption rechecks the issuer's current read access to the document.
       parameters:
-        - $ref: '#/components/parameters/AttachmentGrantActor'
+        - $ref: '#/components/parameters/DownloadGrantActor'
         - $ref: '#/components/parameters/AttachmentGrantExpires'
         - $ref: '#/components/parameters/AttachmentGrantSignature'
       responses:
@@ -3162,6 +3168,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateFolderInput'
       responses:
+        '200':
+          description: The existing folder with that name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceFile'
         '201':
           description: Resource created.
           content:
@@ -3507,11 +3519,11 @@ paths:
               required: true
               schema:
                 type: string
-              description: Prevents caching the download credential.
+                pattern: ^(private, no-store|no-store, private)$
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkspaceFileDownloadUrl'
+                $ref: '#/components/schemas/DownloadGrant'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -3549,6 +3561,7 @@ paths:
       security: []
       description: Use the entire issued URL. An expired or invalid signature returns 403. A removed file or changed content returns 404.
       parameters:
+        - $ref: '#/components/parameters/DownloadGrantActor'
         - name: expires
           in: query
           schema:
@@ -4694,7 +4707,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/mcp-servers/connection-check:
+  /workspaces/{workspace}/mcp-servers/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -4817,7 +4830,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/mcp-servers/{server}/connection-check:
+  /workspaces/{workspace}/mcp-servers/{server}/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: server
@@ -4855,7 +4868,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/mcp-servers/{server}/tool-discovery:
+  /workspaces/{workspace}/mcp-servers/{server}/discover-tools:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: server
@@ -5007,7 +5020,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/ai-providers/{provider}/connection-check:
+  /workspaces/{workspace}/ai-providers/{provider}/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: provider
@@ -5166,7 +5179,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/web-providers/{provider}/connection-check:
+  /workspaces/{workspace}/web-providers/{provider}/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: provider
@@ -5325,7 +5338,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/chat-providers/{provider}/connection-check:
+  /workspaces/{workspace}/chat-providers/{provider}/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: provider
@@ -5371,7 +5384,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/ai-providers/{provider}/model-discovery:
+  /workspaces/{workspace}/ai-providers/{provider}/refresh-models:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: provider
@@ -5461,7 +5474,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/installation/codex/connection-check:
+  /workspaces/{workspace}/installation/codex/check-connection:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -5745,7 +5758,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/ollama/model-pulls:
+  /workspaces/{workspace}/ollama/pull-model:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -5876,7 +5889,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/telegram/health-check:
+  /workspaces/{workspace}/telegram/check-health:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -5907,7 +5920,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/telegram/profile-sync:
+  /workspaces/{workspace}/telegram/sync-profile:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -5975,7 +5988,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/telegram/webhook/secret-rotation:
+  /workspaces/{workspace}/telegram/webhook/rotate-secret:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -6043,7 +6056,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/telegram/repairs:
+  /workspaces/{workspace}/telegram/repair:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -7495,6 +7508,14 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/run:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
     post:
       operationId: startRoutineRun
       summary: Queue a manual routine run
@@ -7514,6 +7535,10 @@ paths:
       responses:
         '202':
           description: Accepted for background dispatch. Run history is available once the runtime records the run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineDispatchCounts'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -7611,7 +7636,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/routine-deletions:
+  /workspaces/{workspace}/routines/bulk-trash:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -7658,7 +7683,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/routine-runs:
+  /workspaces/{workspace}/routines/bulk-run:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -7787,7 +7812,7 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/developer/code-executions:
+  /workspaces/{workspace}/developer/execute-code:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
@@ -9020,10 +9045,16 @@ paths:
       responses:
         '200':
           description: Issue a signed table export URL.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: ^(private, no-store|no-store, private)$
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TableExportDownloadUrl'
+                $ref: '#/components/schemas/DownloadGrant'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -9061,11 +9092,7 @@ paths:
             enum:
               - csv
               - json
-        - name: actor
-          in: query
-          required: true
-          schema:
-            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/DownloadGrantActor'
         - name: expires
           in: query
           required: true
@@ -10182,7 +10209,7 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /workspaces/{workspace}/tasks/{task}/transitions:
+  /workspaces/{workspace}/tasks/{task}/transition:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: task
@@ -10580,7 +10607,7 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
-  /workspaces/{workspace}/approvals/{approval}/decision:
+  /workspaces/{workspace}/approvals/{approval}/decide:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - name: approval
@@ -11674,6 +11701,19 @@ components:
       name: opencompany-session
       description: Same-origin browser session. The installation can override the cookie name.
   parameters:
+    DownloadGrantActor:
+      name: actor
+      in: query
+      required: true
+      description: Issuer ID bound to the signature.
+      schema:
+        $ref: '#/components/schemas/Id'
+    OptionalDownloadGrantActor:
+      name: actor
+      in: query
+      description: Issuer ID required when redeeming a signed URL.
+      schema:
+        $ref: '#/components/schemas/Id'
     Csrf:
       name: X-XSRF-TOKEN
       in: header
@@ -11775,12 +11815,6 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Id'
-    AttachmentGrantActor:
-      name: actor
-      in: query
-      required: true
-      schema:
-        $ref: '#/components/schemas/Id'
     AttachmentGrantExpires:
       name: expires
       in: query
@@ -11832,14 +11866,14 @@ components:
             message: Too Many Attempts.
             code: rate_limited
     DocumentPreconditionFailed:
-      description: The supplied version is stale. No changes were saved.
+      description: The supplied version is stale. Refetch the document to read the current authorized content.
       headers:
         ETag:
           $ref: '#/components/headers/DocumentETag'
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/DocumentPreconditionProblem'
+            $ref: '#/components/schemas/Error'
     DocumentPreconditionRequired:
       description: An If-Match header is required for this content write.
       headers:
@@ -11848,7 +11882,7 @@ components:
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/DocumentPreconditionProblem'
+            $ref: '#/components/schemas/Error'
     AttachmentBytes:
       description: Attachment bytes served with the stored MIME type.
       headers:
@@ -11882,6 +11916,88 @@ components:
       format: date-time
       pattern: Z$
       description: Timestamp in UTC.
+    NullableTimestamp:
+      anyOf:
+        - $ref: '#/components/schemas/Timestamp'
+        - type: 'null'
+    ActorFields:
+      type: object
+      required:
+        - id
+        - type
+        - name
+        - avatar_url
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - human
+            - agent
+        name:
+          type: string
+        avatar_url:
+          type:
+            - string
+            - 'null'
+    PublicActor:
+      allOf:
+        - $ref: '#/components/schemas/ActorFields'
+      unevaluatedProperties: false
+    CodeDiagnostic:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - message
+        - line
+        - column
+        - suggestion
+        - retryable
+        - effect_status
+      properties:
+        type:
+          type: string
+        message:
+          type: string
+        line:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        column:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        suggestion:
+          type:
+            - string
+            - 'null'
+        retryable:
+          type: boolean
+        effect_status:
+          type: string
+          enum:
+            - none
+            - pending
+            - denied
+            - unknown
+            - succeeded
+    DownloadGrant:
+      description: Short-lived URL redeemable without session cookies or a bearer token. Redemption rechecks the issuer's current access.
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - expires_at
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
     Error:
       description: |
         Common codes are validation_failed, unauthenticated, forbidden, not_found, conflict, rate_limited, approval_required, and policy reason codes. Unexpected failures use server_error or service_unavailable. The HTTP layer also uses bad_request, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, csrf_mismatch, precondition_required, and http_error.
@@ -12752,6 +12868,7 @@ components:
         - type
         - pending_count
         - items
+        - web_url
       properties:
         type:
           type: string
@@ -12761,8 +12878,13 @@ components:
           minimum: 0
         items:
           type: array
+          maxItems: 10
           items:
             $ref: '#/components/schemas/TelegramApprovalItem'
+        web_url:
+          type: string
+          format: uri-reference
+          description: First-party path to the authenticated approval queue.
     TelegramApprovalDetailPanel:
       type: object
       additionalProperties: false
@@ -12804,9 +12926,7 @@ components:
             - string
             - 'null'
         responded_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         amount:
           type:
             - string
@@ -12860,9 +12980,7 @@ components:
             - string
             - 'null'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramTaskListPanel:
       type: object
       additionalProperties: false
@@ -12934,13 +13052,9 @@ components:
         type:
           type: string
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramTaskDetailPanel:
       type: object
       additionalProperties: false
@@ -12999,17 +13113,11 @@ components:
             - string
             - 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         elapsed_seconds:
           type:
             - number
@@ -13157,9 +13265,7 @@ components:
             - string
             - 'null'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         type:
           type: string
     TelegramDocumentListPanel:
@@ -13224,9 +13330,7 @@ components:
             - string
             - 'null'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         content_format:
           type: string
         content_excerpt:
@@ -13272,9 +13376,7 @@ components:
         is_active:
           type: boolean
         next_run_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         consecutive_failures:
           type: integer
           minimum: 0
@@ -13324,13 +13426,9 @@ components:
             - string
             - 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramRoutineDetailPanel:
       type: object
       additionalProperties: false
@@ -13369,9 +13467,7 @@ components:
         is_active:
           type: boolean
         next_run_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         consecutive_failures:
           type: integer
           minimum: 0
@@ -13397,9 +13493,7 @@ components:
             - string
             - 'null'
         last_run_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         run_count:
           type: integer
           minimum: 0
@@ -13912,27 +14006,15 @@ components:
         must_wait_for_approval:
           type: boolean
         last_seen_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         sleeping_until:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         sleeping_reason:
           type:
             - string
             - 'null'
         bootstrapped_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         has_computer:
           type: boolean
           description: Whether the agent has an attached computer.
@@ -14036,11 +14118,7 @@ components:
             - 'null'
           maxLength: 255
         sleeping_until:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         sleeping_reason:
           type:
             - string
@@ -14239,17 +14317,9 @@ components:
         created_at:
           $ref: '#/components/schemas/Timestamp'
         started_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
     AgentOverview:
       type: object
       additionalProperties: false
@@ -14564,42 +14634,27 @@ components:
         password:
           $ref: '#/components/schemas/PasswordInput'
     ChatParticipant:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - name
-        - type
-        - avatar
-        - agent_type
-        - status
-        - presence
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        name:
-          type: string
-        type:
-          type: string
-          enum:
-            - human
-            - agent
-        avatar:
-          type:
-            - string
-            - 'null'
-        agent_type:
-          type:
-            - string
-            - 'null'
-        status:
-          type:
-            - string
-            - 'null'
-        presence:
-          type:
-            - string
-            - 'null'
+      allOf:
+        - $ref: '#/components/schemas/ActorFields'
+        - type: object
+          required:
+            - agent_type
+            - status
+            - presence
+          properties:
+            agent_type:
+              type:
+                - string
+                - 'null'
+            status:
+              type:
+                - string
+                - 'null'
+            presence:
+              type:
+                - string
+                - 'null'
+      unevaluatedProperties: false
     ChatParticipantPage:
       type: object
       additionalProperties: false
@@ -14631,8 +14686,7 @@ components:
             - $ref: '#/components/schemas/ChatParticipant'
             - type: 'null'
         created_at:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/Timestamp'
     ChatChannel:
       type: object
       additionalProperties: false
@@ -14737,7 +14791,7 @@ components:
         - id
         - name
         - mime_type
-        - size
+        - size_bytes
         - download_url
       properties:
         id:
@@ -14746,7 +14800,7 @@ components:
           type: string
         mime_type:
           type: string
-        size:
+        size_bytes:
           type: integer
           minimum: 0
         download_url:
@@ -14792,17 +14846,13 @@ components:
         content:
           type: string
         created_at:
-          type: string
-          format: date-time
+          $ref: '#/components/schemas/Timestamp'
         reply_to_id:
           type:
             - string
             - 'null'
         pinned_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         approval_id:
           type:
             - string
@@ -14839,18 +14889,32 @@ components:
         - content
       properties:
         content:
-          type: string
+          type:
+            - string
+            - 'null'
           maxLength: 100000
         reply_to_id:
           type:
             - string
             - 'null'
+          maxLength: 255
         attachment_ids:
           type: array
           items:
             $ref: '#/components/schemas/Id'
+            maxLength: 255
           uniqueItems: true
           maxItems: 10
+      anyOf:
+        - properties:
+            content:
+              type: string
+              pattern: \S
+        - required:
+            - attachment_ids
+          properties:
+            attachment_ids:
+              minItems: 1
     ChatReactionInput:
       type: object
       additionalProperties: false
@@ -14870,18 +14934,6 @@ components:
         file:
           type: string
           format: binary
-    ChatDownloadLink:
-      type: object
-      additionalProperties: false
-      required:
-        - url
-        - expires_at
-      properties:
-        url:
-          type: string
-        expires_at:
-          type: string
-          format: date-time
     ChatCompaction:
       type: object
       additionalProperties: false
@@ -15015,15 +15067,9 @@ components:
             compaction_count:
               type: integer
             last_compacted_at:
-              type:
-                - string
-                - 'null'
-              format: date-time
+              $ref: '#/components/schemas/NullableTimestamp'
             circuit_open_until:
-              type:
-                - string
-                - 'null'
-              format: date-time
+              $ref: '#/components/schemas/NullableTimestamp'
             last_error:
               type:
                 - string
@@ -15050,20 +15096,11 @@ components:
             status:
               type: string
             started_at:
-              type:
-                - string
-                - 'null'
-              format: date-time
+              $ref: '#/components/schemas/NullableTimestamp'
             completed_at:
-              type:
-                - string
-                - 'null'
-              format: date-time
+              $ref: '#/components/schemas/NullableTimestamp'
             updated_at:
-              type:
-                - string
-                - 'null'
-              format: date-time
+              $ref: '#/components/schemas/NullableTimestamp'
             token_breakdown:
               type:
                 - object
@@ -15246,15 +15283,9 @@ components:
         updated_at:
           $ref: '#/components/schemas/Timestamp'
         started_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         steps:
           type: array
           items:
@@ -15469,35 +15500,9 @@ components:
       type: string
       minLength: 1
       maxLength: 255
-    DocumentAuthor:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - type
-        - name
-        - avatar_url
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        type:
-          type: string
-          enum:
-            - human
-            - agent
-        name:
-          type: string
-        avatar_url:
-          type:
-            - string
-            - 'null'
     NullableDocumentAuthor:
       anyOf:
-        - $ref: '#/components/schemas/DocumentAuthor'
-        - type: 'null'
-    NullableDocumentTimestamp:
-      anyOf:
-        - $ref: '#/components/schemas/Timestamp'
+        - $ref: '#/components/schemas/PublicActor'
         - type: 'null'
     DocumentSummary:
       type: object
@@ -15539,11 +15544,11 @@ components:
         author:
           $ref: '#/components/schemas/NullableDocumentAuthor'
         created_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         deleted_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
     DocumentPage:
       type: object
       additionalProperties: false
@@ -15659,11 +15664,11 @@ components:
         author:
           $ref: '#/components/schemas/NullableDocumentAuthor'
         created_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         deleted_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         content:
           type: string
         content_format:
@@ -15708,23 +15713,6 @@ components:
             - string
             - 'null'
           maxLength: 2000
-    DocumentPreconditionProblem:
-      type: object
-      additionalProperties: false
-      required:
-        - message
-        - code
-        - document
-      properties:
-        message:
-          type: string
-        code:
-          type: string
-          enum:
-            - precondition_failed
-            - precondition_required
-        document:
-          $ref: '#/components/schemas/Document'
     DocumentComment:
       type: object
       additionalProperties: false
@@ -15758,11 +15746,11 @@ components:
         resolved_by:
           $ref: '#/components/schemas/NullableDocumentAuthor'
         resolved_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         created_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
     DocumentCommentPage:
       type: object
       additionalProperties: false
@@ -15837,7 +15825,7 @@ components:
         author:
           $ref: '#/components/schemas/NullableDocumentAuthor'
         created_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
     DocumentVersionPage:
       type: object
       additionalProperties: false
@@ -15881,7 +15869,7 @@ components:
         uploaded_by:
           $ref: '#/components/schemas/NullableDocumentAuthor'
         created_at:
-          $ref: '#/components/schemas/NullableDocumentTimestamp'
+          $ref: '#/components/schemas/NullableTimestamp'
     DocumentAttachmentPage:
       type: object
       additionalProperties: false
@@ -15905,40 +15893,6 @@ components:
           type: string
           format: binary
           description: One file bounded by client-config uploads.max_file_size_bytes.
-    AttachmentDownloadGrant:
-      type: object
-      additionalProperties: false
-      required:
-        - url
-        - expires_at
-      properties:
-        url:
-          type: string
-          format: uri
-        expires_at:
-          $ref: '#/components/schemas/Timestamp'
-    FileCalendarPerson:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - name
-        - avatar_url
-        - type
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        name:
-          type: string
-        avatar_url:
-          anyOf:
-            - type: string
-            - type: 'null'
-        type:
-          type: string
-          enum:
-            - human
-            - agent
     WorkspaceFile:
       type: object
       additionalProperties: false
@@ -15994,16 +15948,12 @@ components:
             - type: 'null'
         owner:
           anyOf:
-            - $ref: '#/components/schemas/FileCalendarPerson'
+            - $ref: '#/components/schemas/PublicActor'
             - type: 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         download_url:
           anyOf:
             - type: string
@@ -16073,37 +16023,22 @@ components:
             - type: string
             - type: 'null'
     WorkActor:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - name
-        - avatar
-        - type
-        - status
-        - agent_type
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        name:
-          type: string
-        avatar:
-          type:
-            - string
-            - 'null'
-        type:
-          type: string
-          enum:
-            - agent
-            - human
-        status:
-          type:
-            - string
-            - 'null'
-        agent_type:
-          type:
-            - string
-            - 'null'
+      allOf:
+        - $ref: '#/components/schemas/ActorFields'
+        - type: object
+          required:
+            - agent_type
+            - status
+          properties:
+            agent_type:
+              type:
+                - string
+                - 'null'
+            status:
+              type:
+                - string
+                - 'null'
+      unevaluatedProperties: false
     WorkPurgeScope:
       type: object
       additionalProperties: false
@@ -16130,9 +16065,7 @@ components:
           minimum: 1
           description: Number of trash items covered, including the contents of a trashed folder batch.
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         can_retry:
           type: boolean
           description: Whether this viewer can finish an already approved file purge through the decision endpoint.
@@ -16207,13 +16140,9 @@ components:
             - $ref: '#/components/schemas/Id'
             - type: 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         responded_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         source:
           type:
             - string
@@ -16233,9 +16162,7 @@ components:
         can_resolve:
           type: boolean
         expires_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         purge:
           anyOf:
             - $ref: '#/components/schemas/WorkPurgeScope'
@@ -16269,7 +16196,7 @@ components:
           description: Eligible human workspace roles, excluding the requester.
         watch_channel:
           type: string
-          description: Private approvals channel. On approval.updated for this approval ID, refresh approval_url.
+          description: Private approvals channel. On approval.updated, refresh approval_url.
     CopyWorkspaceFileInput:
       type: object
       additionalProperties: false
@@ -16285,18 +16212,6 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Id'
             - type: 'null'
-    WorkspaceFileDownloadUrl:
-      type: object
-      additionalProperties: false
-      required:
-        - url
-        - expires_at
-      properties:
-        url:
-          type: string
-          format: uri
-        expires_at:
-          $ref: '#/components/schemas/Timestamp'
     WorkspaceStorageDisk:
       type: object
       additionalProperties: false
@@ -16323,9 +16238,7 @@ components:
           type: integer
           minimum: 0
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     WorkspaceStorageDiskPage:
       type: object
       additionalProperties: false
@@ -16465,7 +16378,7 @@ components:
             - tentative
         user:
           anyOf:
-            - $ref: '#/components/schemas/FileCalendarPerson'
+            - $ref: '#/components/schemas/PublicActor'
             - type: 'null'
     CalendarEvent:
       type: object
@@ -16499,9 +16412,7 @@ components:
         start_at:
           $ref: '#/components/schemas/Timestamp'
         end_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         all_day:
           type: boolean
         location:
@@ -16517,9 +16428,7 @@ components:
             - type: string
             - type: 'null'
         recurrence_end:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         is_occurrence:
           type: boolean
         creator_id:
@@ -16528,20 +16437,16 @@ components:
             - type: 'null'
         creator:
           anyOf:
-            - $ref: '#/components/schemas/FileCalendarPerson'
+            - $ref: '#/components/schemas/PublicActor'
             - type: 'null'
         attendees:
           type: array
           items:
             $ref: '#/components/schemas/CalendarAttendee'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     CalendarEventPage:
       type: object
       additionalProperties: false
@@ -16731,9 +16636,7 @@ components:
           type: string
           format: uri
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     CalendarSubscriptionPage:
       type: object
       additionalProperties: false
@@ -16850,25 +16753,13 @@ components:
             - string
             - 'null'
         last_used_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         expires_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         revoked_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         created_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
     GatewayKeyPage:
       type: object
       additionalProperties: false
@@ -16959,25 +16850,13 @@ components:
             - string
             - 'null'
         last_used_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         expires_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         revoked_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         created_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         key:
           type: string
           description: New bearer credential shown only at creation.
@@ -17057,17 +16936,11 @@ components:
           items:
             $ref: '#/components/schemas/McpToolSummary'
         tools_discovered_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         tools_stale:
           type: boolean
         created_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
     McpServerPage:
       type: object
       additionalProperties: false
@@ -17357,15 +17230,9 @@ components:
             - string
             - 'null'
         expires_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         expired:
           type: boolean
         models:
@@ -17651,10 +17518,7 @@ components:
             - integer
             - 'null'
         last_health_checked_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramDiagnostics:
       type: object
       additionalProperties: false
@@ -17705,15 +17569,9 @@ components:
         attempts:
           type: integer
         created_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         sent_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramTestDelivery:
       type: object
       additionalProperties: false
@@ -17765,15 +17623,9 @@ components:
         retry_count:
           type: integer
         received_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
         processed_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
+          $ref: '#/components/schemas/NullableTimestamp'
     TelegramIntegrationReceiptPage:
       type: object
       additionalProperties: false
@@ -17952,11 +17804,7 @@ components:
             - string
             - 'null'
         last_seen_at:
-          type:
-            - string
-            - 'null'
-          format: date-time
-          pattern: Z$
+          $ref: '#/components/schemas/NullableTimestamp'
         created_at:
           $ref: '#/components/schemas/Timestamp'
     PersonPage:
@@ -19033,6 +18881,19 @@ components:
             $ref: '#/components/schemas/RoutineRun'
         meta:
           $ref: '#/components/schemas/CursorMeta'
+    RoutineDispatchCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - triggered
+        - skipped
+      properties:
+        triggered:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
     RoutineScriptRevision:
       type: object
       additionalProperties: false
@@ -19131,19 +18992,6 @@ components:
         - deleted
       properties:
         deleted:
-          type: integer
-          minimum: 0
-    RoutineDispatchCounts:
-      type: object
-      additionalProperties: false
-      required:
-        - triggered
-        - skipped
-      properties:
-        triggered:
-          type: integer
-          minimum: 0
-        skipped:
           type: integer
           minimum: 0
     RoutineSchedulePreview:
@@ -19330,44 +19178,6 @@ components:
             - validate
             - execute
           default: execute
-    ConsoleDiagnostic:
-      type: object
-      additionalProperties: false
-      required:
-        - type
-        - message
-        - line
-        - column
-        - suggestion
-        - retryable
-        - effect_status
-      properties:
-        type:
-          type: string
-        message:
-          type: string
-        line:
-          type:
-            - integer
-            - 'null'
-        column:
-          type:
-            - integer
-            - 'null'
-        suggestion:
-          type:
-            - string
-            - 'null'
-        retryable:
-          type: boolean
-        effect_status:
-          type: string
-          enum:
-            - none
-            - pending
-            - denied
-            - unknown
-            - succeeded
     ConsoleExecution:
       type: object
       additionalProperties: false
@@ -19404,7 +19214,7 @@ components:
             - 'null'
         error:
           oneOf:
-            - $ref: '#/components/schemas/ConsoleDiagnostic'
+            - $ref: '#/components/schemas/CodeDiagnostic'
             - type: 'null'
     SetupStatus:
       type: object
@@ -20121,18 +19931,6 @@ components:
           enum:
             - csv
             - json
-    TableExportDownloadUrl:
-      type: object
-      additionalProperties: false
-      required:
-        - url
-        - expires_at
-      properties:
-        url:
-          type: string
-          format: uri
-        expires_at:
-          $ref: '#/components/schemas/Timestamp'
     ListItem:
       type: object
       additionalProperties: false
@@ -20962,25 +20760,15 @@ components:
             - $ref: '#/components/schemas/Id'
             - type: 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         due_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         agent:
           anyOf:
             - $ref: '#/components/schemas/WorkActor'
@@ -21054,9 +20842,7 @@ components:
           minLength: 1
           maxLength: 255
         due_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         parent_task_id:
           type:
             - string
@@ -21090,34 +20876,6 @@ components:
         completed:
           type: integer
           minimum: 0
-    WorkCodeError:
-      type: object
-      additionalProperties: true
-      properties:
-        type:
-          type: string
-        message:
-          type: string
-        line:
-          type:
-            - integer
-            - 'null'
-          minimum: 0
-        column:
-          type:
-            - integer
-            - 'null'
-          minimum: 0
-        suggestion:
-          type:
-            - string
-            - 'null'
-        retryable:
-          type: boolean
-        effect_status:
-          type:
-            - string
-            - 'null'
     WorkBridgeCall:
       type: object
       additionalProperties: true
@@ -21166,7 +20924,7 @@ components:
           type: string
         error:
           anyOf:
-            - $ref: '#/components/schemas/WorkCodeError'
+            - $ref: '#/components/schemas/CodeDiagnostic'
             - type: 'null'
         result: {}
         execution_time_ms:
@@ -21255,21 +21013,13 @@ components:
               items: {}
             - type: 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     WorkAgentRun:
       type: object
       additionalProperties: false
@@ -21326,29 +21076,17 @@ components:
           type: integer
           minimum: 0
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         finished_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         cancel_requested_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         heartbeat_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     WorkTaskDetail:
       type: object
       additionalProperties: false
@@ -21443,25 +21181,15 @@ components:
             - $ref: '#/components/schemas/Id'
             - type: 'null'
         created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         updated_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         started_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         completed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         due_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         agent:
           anyOf:
             - $ref: '#/components/schemas/WorkActor'
@@ -21578,9 +21306,7 @@ components:
           minLength: 1
           maxLength: 255
         due_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
     WorkTaskTransition:
       oneOf:
         - type: object
@@ -22699,9 +22425,7 @@ components:
               type: integer
               minimum: 0
             latest_at:
-              anyOf:
-                - $ref: '#/components/schemas/Timestamp'
-                - type: 'null'
+              $ref: '#/components/schemas/NullableTimestamp'
             avg_compression_pct:
               type:
                 - number
@@ -22748,9 +22472,7 @@ components:
               type: integer
               minimum: 0
             oldest_open_at:
-              anyOf:
-                - $ref: '#/components/schemas/Timestamp'
-                - type: 'null'
+              $ref: '#/components/schemas/NullableTimestamp'
             worker_heartbeat:
               anyOf:
                 - type: object
@@ -22797,9 +22519,7 @@ components:
                   exception:
                     type: string
                   failed_at:
-                    anyOf:
-                      - $ref: '#/components/schemas/Timestamp'
-                      - type: 'null'
+                    $ref: '#/components/schemas/NullableTimestamp'
                   task_id:
                     anyOf:
                       - $ref: '#/components/schemas/Id'
@@ -22843,13 +22563,9 @@ components:
                   is_active:
                     type: boolean
                   last_run_at:
-                    anyOf:
-                      - $ref: '#/components/schemas/Timestamp'
-                      - type: 'null'
+                    $ref: '#/components/schemas/NullableTimestamp'
                   next_run_at:
-                    anyOf:
-                      - $ref: '#/components/schemas/Timestamp'
-                      - type: 'null'
+                    $ref: '#/components/schemas/NullableTimestamp'
                   run_count:
                     type: integer
                     minimum: 0
@@ -22897,9 +22613,7 @@ components:
                   tool_count:
                     type: integer
                   tools_discovered_at:
-                    anyOf:
-                      - $ref: '#/components/schemas/Timestamp'
-                      - type: 'null'
+                    $ref: '#/components/schemas/NullableTimestamp'
                   is_stale:
                     type: boolean
         agents:
@@ -22929,9 +22643,7 @@ components:
                       - string
                       - 'null'
                   last_active:
-                    anyOf:
-                      - $ref: '#/components/schemas/Timestamp'
-                      - type: 'null'
+                    $ref: '#/components/schemas/NullableTimestamp'
         logs:
           type: array
           items:
@@ -23281,17 +22993,11 @@ components:
             - $ref: '#/components/schemas/Id'
             - type: 'null'
         expires_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         consumed_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         revoked_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
+          $ref: '#/components/schemas/NullableTimestamp'
         granted_by_id:
           anyOf:
             - $ref: '#/components/schemas/Id'
@@ -23690,9 +23396,6 @@ x-realtime:
       kind: private
       access: Workspace participant
       events:
-        App\Events\ApprovalCreated:
-          fields:
-            - 'refresh: true'
         approval.updated:
           description: Invalidate approval queries and refetch through the caller-scoped API.
           fields:
