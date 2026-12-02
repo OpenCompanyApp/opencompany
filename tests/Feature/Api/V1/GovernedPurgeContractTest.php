@@ -76,7 +76,7 @@ final class GovernedPurgeContractTest extends TestCase
                 ->assertJsonPath('approval.purge.item_count', 1)
                 ->assertJsonMissingPath('approval.tool_execution_context');
             $approval = $response->json('approval.id');
-            $response->assertJsonPath('decision_url', $this->url('/approvals/'.$approval.'/decision'));
+            $response->assertJsonPath('decision_url', $this->url('/approvals/'.$approval.'/decide'));
             $this->purge($record, $area, 202, $key)->assertExactJson($response->json());
             $this->purge($record, $area, 202)->assertJsonPath('approval.id', $approval);
             $this->assertDatabaseCount('approval_requests', 1);
@@ -358,8 +358,8 @@ final class GovernedPurgeContractTest extends TestCase
     private function decide(string $approval, string $decision, int $status, ?Workspace $workspace = null): TestResponse
     {
         return $this->assertOpenApi(
-            $this->postJson($this->url('/approvals/'.$approval.'/decision', $workspace), ['decision' => $decision]),
-            'POST', '/workspaces/{workspace}/approvals/{approval}/decision', $status,
+            $this->postJson($this->url('/approvals/'.$approval.'/decide', $workspace), ['decision' => $decision]),
+            'POST', '/workspaces/{workspace}/approvals/{approval}/decide', $status,
         );
     }
 

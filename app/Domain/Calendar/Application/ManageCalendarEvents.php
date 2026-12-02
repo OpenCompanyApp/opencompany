@@ -2,6 +2,7 @@
 
 namespace App\Domain\Calendar\Application;
 
+use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\CalendarEvent;
 use App\Models\User;
 use App\Models\Workspace;
@@ -9,6 +10,8 @@ use Carbon\Carbon;
 use Cron\CronExpression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Pagination\Cursor;
+use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,6 +26,80 @@ use Illuminate\Validation\ValidationException;
  */
 class ManageCalendarEvents
 {
+    public function __construct(private AuthorizationService $authorization) {}
+
+    /**
+     * Page the workspace inventory or the bounded recurrence expansion. The
+     * request adapter validates the opaque cursor before it reaches this query.
+     *
+     * @return CursorPaginator<int, CalendarEvent>
+     */
+    public function page(Workspace $workspace, ?Carbon $start, ?Carbon $end, ?string $participant, int $limit, ?string $cursor): CursorPaginator
+    {
+        if ($participant !== null) {
+            $this->assertParticipant($workspace, $participant);
+        }
+        if ($start === null) {
+            return $this->baseQuery($workspace, $participant)->orderBy('id')
+                ->cursorPaginate($limit, cursor: $cursor);
+        }
+
+        $position = Cursor::fromEncoded($cursor);
+        // Use the effective start rather than the stored series start.
+        $key = static fn (CalendarEvent $event) => [$event->start_at->format('Y-m-d H:i:s'), $event->id];
+        $events = $this->list($workspace, $start, $end, $participant)->sortBy($key);
+        $previous = $position?->pointsToPreviousItems() ?? false;
+        if ($position !== null) {
+            $boundary = [$position->parameter('start_at'), $position->parameter('id')];
+            $events = $events->filter(fn (CalendarEvent $event) => $previous
+                ? $key($event) < $boundary : $key($event) > $boundary);
+        }
+
+        return new CursorPaginator(
+            ($previous ? $events->reverse() : $events)->take($limit + 1)->values(),
+            $limit,
+            $position,
+            ['parameters' => ['start_at', 'id']],
+        );
+    }
+
+    /**
+     * Authorize and validate attendee references before accepting or replaying a create.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function authorizeCreate(Workspace $workspace, User $actor, array $input): void
+    {
+        $this->authorization->authorize($actor, 'workspace.write', $workspace, workspace: $workspace);
+        $this->assertAttendees($workspace, $input);
+    }
+
+    /**
+     * Persist the event and its attendee relations atomically after create authorization.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function createAuthorized(Workspace $workspace, User $actor, array $input): CalendarEvent
+    {
+        return DB::transaction(fn () => $this->create($workspace, $actor, $input));
+    }
+
+    /** Delete only an event resolved within the actor's workspace. */
+    public function deleteAuthorized(Workspace $workspace, User $actor, string $id): void
+    {
+        $event = $this->show($workspace, $id);
+        $this->authorization->authorize($actor, 'workspace.write', $event, workspace: $workspace);
+        $event->delete();
+    }
+
+    /** @param array<string, mixed> $input */
+    private function assertAttendees(Workspace $workspace, array $input): void
+    {
+        foreach ($input['attendeeIds'] ?? [] as $id) {
+            $this->assertParticipant($workspace, $id);
+        }
+    }
+
     /**
      * Return calendar events visible in the optional date/user range.
      *
@@ -135,12 +212,14 @@ class ManageCalendarEvents
      *
      * @param  array<string, mixed>  $input  Validated calendar fields from the API adapter.
      */
-    public function updateValidated(Workspace $workspace, string $id, array $input): CalendarEvent
+    public function updateValidated(Workspace $workspace, User $actor, string $id, array $input): CalendarEvent
     {
         abort_unless(Str::isUuid($id), 404);
 
-        return DB::transaction(function () use ($workspace, $id, $input) {
+        return DB::transaction(function () use ($workspace, $actor, $id, $input) {
             $event = CalendarEvent::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
+            $this->authorization->authorize($actor, 'workspace.write', $event, workspace: $workspace);
+            $this->assertAttendees($workspace, $input);
             $start = $input['startAt'] ?? $event->start_at;
             $end = array_key_exists('endAt', $input) ? $input['endAt'] : $event->end_at;
             if ($end !== null && Carbon::parse($end)->lt(Carbon::parse($start))) {

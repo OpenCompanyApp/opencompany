@@ -16,16 +16,17 @@ use openapi::assert_response as conforms;
 const COLLECTION: &str = "/workspaces/{workspace}/routines";
 const ROUTINE: &str = "/workspaces/{workspace}/routines/{routine}";
 const RUNS: &str = "/workspaces/{workspace}/routines/{routine}/runs";
+const START: &str = "/workspaces/{workspace}/routines/{routine}/run";
 const TRASH: &str = "/workspaces/{workspace}/routines/trash";
 const RESTORE: &str = "/workspaces/{workspace}/routines/{routine}/restore";
 const PURGE: &str = "/workspaces/{workspace}/routines/{routine}/purge";
-const DELETE_MANY: &str = "/workspaces/{workspace}/routine-deletions";
-const START_MANY: &str = "/workspaces/{workspace}/routine-runs";
+const DELETE_MANY: &str = "/workspaces/{workspace}/routines/bulk-trash";
+const START_MANY: &str = "/workspaces/{workspace}/routines/bulk-run";
 const SCHEDULE: &str = "/workspaces/{workspace}/routine-schedule-preview";
 const REVISIONS: &str = "/workspaces/{workspace}/routines/{routine}/script-revisions";
 const REVISION: &str = "/workspaces/{workspace}/routines/{routine}/script-revisions/{revision}";
 const CATALOG: &str = "/workspaces/{workspace}/developer/tool-catalog";
-const CONSOLE: &str = "/workspaces/{workspace}/developer/code-executions";
+const CONSOLE: &str = "/workspaces/{workspace}/developer/execute-code";
 const OWNER: &str = "routine-owner";
 
 fn acting(request: TestRequest, actor: &str) -> TestRequest {
@@ -171,12 +172,14 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
         .assert_status(200);
     let runs = format!("{first_url}/runs");
     for _ in 0..2 {
-        let start = acting(app.post(&runs), "runner")
+        let start = acting(app.post(format!("{first_url}/run")), "runner")
             .header("idempotency-key", "start-one")
             .await;
-        conforms(&start, "post", RUNS, 202);
+        conforms(&start, "post", START, 202)
+            .assert_json_path("triggered", 1)
+            .assert_json_path("skipped", 0);
     }
-    let batch = acting(app.post(format!("{base}/routine-runs")), "runner")
+    let batch = acting(app.post(format!("{base}/routines/bulk-run")), "runner")
         .header("idempotency-key", "start-many")
         .json(json!({"routine_ids": [first, paused]}))
         .await;
@@ -234,7 +237,7 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
         ROUTINE,
         204,
     );
-    let batch_delete = acting(app.post(format!("{base}/routine-deletions")), OWNER)
+    let batch_delete = acting(app.post(format!("{base}/routines/bulk-trash")), OWNER)
         .json(json!({"routine_ids": [builtin, paused]}))
         .await;
     conforms(&batch_delete, "post", DELETE_MANY, 200).assert_json_path("deleted", 1);
@@ -353,7 +356,7 @@ async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
     let catalog = acting(app.get(&catalog), OWNER).await;
     conforms(&catalog, "get", CATALOG, 200).assert_json_path("groups.0.code_namespace", "routine");
 
-    let url = format!("{base}/developer/code-executions");
+    let url = format!("{base}/developer/execute-code");
     let invoke = |body| acting(app.post(&url), OWNER).json(body);
     conforms(&invoke(json!({"mode": "bad"})).await, "post", CONSOLE, 422);
     if std::env::var_os("RUBY_ENGINE_BINARY").is_none() {
@@ -395,10 +398,12 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
     assert!(row.get("source").is_none());
     let revision_id = row["id"].as_str().unwrap();
 
-    let start = acting(app.post(format!("{url}/runs")), OWNER)
+    let start = acting(app.post(format!("{url}/run")), OWNER)
         .header("idempotency-key", "execute-script")
         .await;
-    conforms(&start, "post", RUNS, 202);
+    conforms(&start, "post", START, 202)
+        .assert_json_path("triggered", 1)
+        .assert_json_path("skipped", 0);
     let history = acting(app.get(format!("{url}/runs")), OWNER).await;
     conforms(&history, "get", RUNS, 200)
         .assert_json_path("data.0.status", "completed")
@@ -424,10 +429,10 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
         .update()
         .await
         .unwrap();
-    let queued = acting(app.post(format!("{url}/runs")), OWNER)
+    let queued = acting(app.post(format!("{url}/run")), OWNER)
         .header("idempotency-key", "delayed-script")
         .await;
-    conforms(&queued, "post", RUNS, 202);
+    conforms(&queued, "post", START, 202);
     let waiting = laravel::db::query!(
         "SELECT id FROM public.agent_runs WHERE workspace_id = {workspace} AND status = 'waiting'"
     )
@@ -589,18 +594,18 @@ async fn every_route_resolves_workspace_authority_before_the_operation(app: Appl
         ("post", RESTORE, "/routines/example/restore"),
         ("delete", PURGE, "/routines/example/purge"),
         ("get", RUNS, "/routines/example/runs"),
-        ("post", RUNS, "/routines/example/runs"),
+        ("post", START, "/routines/example/run"),
         ("get", REVISIONS, "/routines/example/script-revisions"),
         (
             "get",
             REVISION,
             "/routines/example/script-revisions/10000000-0000-4000-8000-000000000001",
         ),
-        ("post", DELETE_MANY, "/routine-deletions"),
-        ("post", START_MANY, "/routine-runs"),
+        ("post", DELETE_MANY, "/routines/bulk-trash"),
+        ("post", START_MANY, "/routines/bulk-run"),
         ("get", SCHEDULE, "/routine-schedule-preview"),
         ("get", CATALOG, "/developer/tool-catalog"),
-        ("post", CONSOLE, "/developer/code-executions"),
+        ("post", CONSOLE, "/developer/execute-code"),
     ];
     for (method, template, suffix) in operations {
         let path = format!("{base}{suffix}");

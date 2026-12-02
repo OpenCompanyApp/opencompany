@@ -216,6 +216,10 @@ paths:
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/routines/{routine}/run:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: routine, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
     post:
       operationId: "startRoutineRun"
       summary: "Queue a manual routine run"
@@ -227,6 +231,9 @@ paths:
       responses:
         '202':
           description: "Accepted for background dispatch. Run history is available once the runtime records the run."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RoutineDispatchCounts"}
         '401': {$ref: "../shared.yaml#/components/responses/Error"}
         '403': {$ref: "../shared.yaml#/components/responses/Error"}
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
@@ -289,7 +296,7 @@ paths:
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/routine-deletions:
+  /workspaces/{workspace}/routines/bulk-trash:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -318,7 +325,7 @@ paths:
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/routine-runs:
+  /workspaces/{workspace}/routines/bulk-run:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -399,7 +406,7 @@ paths:
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/developer/code-executions:
+  /workspaces/{workspace}/developer/execute-code:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -737,18 +744,6 @@ components:
       properties:
         code: {type: "string", minLength: 1, maxLength: 524288}
         mode: {type: "string", enum: ["validate", "execute"], default: "execute"}
-    ConsoleDiagnostic:
-      type: "object"
-      additionalProperties: false
-      required: ["type", "message", "line", "column", "suggestion", "retryable", "effect_status"]
-      properties:
-        type: {type: "string"}
-        message: {type: "string"}
-        line: {type: ["integer", "null"]}
-        column: {type: ["integer", "null"]}
-        suggestion: {type: ["string", "null"]}
-        retryable: {type: "boolean"}
-        effect_status: {type: "string", enum: ["none", "pending", "denied", "unknown", "succeeded"]}
     ConsoleExecution:
       type: "object"
       additionalProperties: false
@@ -765,5 +760,5 @@ components:
         peak_memory_bytes: {type: ["integer", "null"]}
         error:
           oneOf:
-            - {$ref: "#/components/schemas/ConsoleDiagnostic"}
+            - {$ref: "../shared.yaml#/components/schemas/CodeDiagnostic"}
             - {type: "null"}

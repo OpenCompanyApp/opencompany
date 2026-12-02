@@ -20,7 +20,7 @@ final class PendingPurgeResource extends V1Resource
         return [
             'approval' => new ApprovalResource($approval),
             'approval_url' => $url,
-            'decision_url' => $url.'/decision',
+            'decision_url' => $url.'/decide',
             'approver_roles' => ['owner', 'admin', 'approver'],
             'watch_channel' => 'workspace.'.$approval->workspace_id.'.approvals',
         ];

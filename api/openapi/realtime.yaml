@@ -77,8 +77,6 @@ channels:
     kind: private
     access: Workspace participant
     events:
-      'App\Events\ApprovalCreated':
-        fields: ['refresh: true']
       approval.updated:
         description: Invalidate approval queries and refetch through the caller-scoped API.
         fields: ['refresh: true']

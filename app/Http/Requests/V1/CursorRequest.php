@@ -27,6 +27,26 @@ class CursorRequest extends V1Request
         return (int) $this->validated('limit', 25);
     }
 
+    /** Check the stored timestamp format before using it as a SQL or occurrence boundary. */
+    public static function validTimestamp(mixed $value, bool $allowFraction = false): bool
+    {
+        if (! is_string($value) || str_starts_with($value, '0000-')
+            || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?$/D', $value) !== 1
+            || (! $allowFraction && strlen($value) !== 19)) {
+            return false;
+        }
+
+        $parts = date_parse($value);
+
+        return $parts['warning_count'] === 0 && $parts['error_count'] === 0;
+    }
+
+    /** Validate an opaque string backed by a PostgreSQL text column. */
+    public static function validId(mixed $value): bool
+    {
+        return is_string($value) && $value !== '' && strlen($value) <= 255 && ! str_contains($value, "\0");
+    }
+
     /**
      * Decode the transport cursor only after checking the direction and each
      * ordering value. A malformed cursor is a 422 before it can reach SQL.

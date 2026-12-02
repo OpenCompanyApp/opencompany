@@ -1031,11 +1031,11 @@ async function runTelegramAction(action: NonNullable<typeof telegramAction.value
 }
 
 const runTelegramHealthCheck = () => runTelegramAction('health', async () => {
-  const profile = await mutations.telegramProfile('health-check')
+  const profile = await mutations.telegramProfile('check-health')
   return `Telegram health is ${profile.health_status || 'unknown'}.`
 })
 const syncTelegramBotProfile = () => runTelegramAction('sync', async () => {
-  const profile = await mutations.telegramProfile('profile-sync')
+  const profile = await mutations.telegramProfile('sync-profile')
   return `Telegram commands ${profile.command_sync_status || 'synced'}; profile ${profile.profile_sync_status || 'synced'}.`
 })
 const sendTelegramTest = () => runTelegramAction('test', async () => {
@@ -1053,7 +1053,7 @@ const setupTelegramWebhook = () => {
 const rotateTelegramSecret = () => {
   if (!window.confirm('Rotate the live Telegram webhook secret and re-register the webhook now?')) return
   return runTelegramAction('rotate', async () => {
-    await mutations.telegramProfile('webhook/secret-rotation')
+    await mutations.telegramProfile('webhook/rotate-secret')
     return 'Telegram webhook secret rotated and registered.'
   })
 }

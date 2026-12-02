@@ -35,5 +35,5 @@ Route::prefix('channels/{channel}')->group(function (): void {
     });
 
     Route::post('attachments', [AttachmentController::class, 'store']);
-    Route::post('attachments/{attachment}/download-url', [AttachmentController::class, 'link']);
+    Route::post('attachments/{attachment}/download-url', [AttachmentController::class, 'link'])->withoutMiddleware('workspace.writer');
 });

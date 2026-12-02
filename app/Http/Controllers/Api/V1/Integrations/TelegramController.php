@@ -18,9 +18,7 @@ use App\Http\Resources\V1\Integrations\TelegramProfileResource;
 use App\Http\Resources\V1\Integrations\TelegramReceiptResource;
 use App\Http\Resources\V1\Integrations\TelegramTestDeliveryResource;
 use App\Models\IntegrationSetting;
-use App\Models\TelegramDelivery;
 use App\Models\TelegramIntegrationProfile;
-use App\Models\TelegramUpdateReceipt;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -111,9 +109,7 @@ class TelegramController
         $setting = $this->admin->setting();
 
         return new CursorResourceCollection(
-            TelegramUpdateReceipt::forWorkspace()->where('integration_setting_id', $setting->id)
-                ->whereNotNull('received_at')->orderByDesc('received_at')->orderByDesc('id')
-                ->cursorPaginate($request->limit(), ['*'], 'cursor', $this->cursor($request, 'received_at')),
+            $this->operations->pageReceipts($setting, $request->limit(), $this->cursor($request, 'received_at')),
             TelegramReceiptResource::class,
         );
     }
@@ -124,9 +120,7 @@ class TelegramController
         $setting = $this->admin->setting();
 
         return new CursorResourceCollection(
-            TelegramDelivery::forWorkspace()->where('integration_setting_id', $setting->id)
-                ->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
-                ->cursorPaginate($request->limit(), ['*'], 'cursor', $this->cursor($request, 'created_at')),
+            $this->operations->pageDeliveries($setting, $request->limit(), $this->cursor($request, 'created_at')),
             TelegramDeliveryResource::class,
         );
     }
@@ -135,8 +129,7 @@ class TelegramController
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($receipt), 404);
-        $row = TelegramUpdateReceipt::forWorkspace()
-            ->where('integration_setting_id', $this->admin->setting()->id)->findOrFail($receipt);
+        $row = $this->operations->receiptQuery($this->admin->setting())->findOrFail($receipt);
 
         return $replay->run($request, function () use ($row): Response {
             $this->operations->queueRecovery($row);
@@ -149,8 +142,7 @@ class TelegramController
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($delivery), 404);
-        $row = TelegramDelivery::forWorkspace()
-            ->where('integration_setting_id', $this->admin->setting()->id)->findOrFail($delivery);
+        $row = $this->operations->deliveryQuery($this->admin->setting())->findOrFail($delivery);
 
         return $replay->run($request, function () use ($row): Response {
             $this->operations->queueRecovery($row);
@@ -188,8 +180,7 @@ class TelegramController
     private function cursor(CursorRequest $request, string $timeKey): ?string
     {
         return $request->cursor([
-            $timeKey => static fn (mixed $value): bool => is_string($value)
-                && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) === 1,
+            $timeKey => CursorRequest::validTimestamp(...),
             'id' => static fn (mixed $value): bool => is_string($value) && Str::isUuid($value),
         ]);
     }

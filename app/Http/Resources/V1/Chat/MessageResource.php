@@ -24,7 +24,7 @@ class MessageResource extends V1Resource
             'channel_id' => (string) $message->channel_id,
             'author' => $message->author ? new ParticipantResource($message->author) : null,
             'content' => $message->content ?? '',
-            'created_at' => self::timestamp($message->created_at),
+            'created_at' => self::timestamp($message->created_at ?? $message->timestamp),
             'reply_to_id' => $message->reply_to_id,
             'pinned_at' => self::timestamp($pinnedAt),
             'run_id' => $message->agent_run_id,

@@ -185,8 +185,8 @@ pub(crate) async fn execute(client: &Client, request: Request, host: &impl Async
             result.error = error.map(|error| Diagnostic {
                 r#type: error.kind,
                 message: error.message,
-                line: error.line,
-                column: error.column,
+                line: error.line.filter(|position| *position >= 0),
+                column: error.column.filter(|position| *position >= 0),
                 suggestion: None,
                 retryable: false,
                 effect_status,

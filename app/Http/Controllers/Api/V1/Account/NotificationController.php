@@ -37,10 +37,9 @@ class NotificationController
 
     public function update(UpdateNotificationRequest $request, string $workspace, string $notification): NotificationResource
     {
-        $item = $this->notifications->inbox(workspace(), $request->actor())->findOrFail($notification);
-        $item->update($request->safe()->only(['is_read']));
-
-        return new NotificationResource($item->load(['actor' => WorkspaceNotifications::actorScope(workspace()->id)]));
+        return new NotificationResource($this->notifications->updateReadState(
+            workspace(), $request->actor(), $notification, $request->boolean('is_read'),
+        ));
     }
 
     public function markAllRead(EmptyRequest $request): Response

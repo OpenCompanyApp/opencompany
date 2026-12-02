@@ -43,14 +43,14 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
          VALUES ({id}, {workspace}, 'Review', '', 'access', 'pending', 'requester', CURRENT_TIMESTAMP)"
     ).insert().await.unwrap();
 
-    let other_record = format!("/api/v1/workspaces/{other}/approvals/{id}/decision");
+    let other_record = format!("/api/v1/workspaces/{other}/approvals/{id}/decide");
     acting(app.post(other_record), "approver")
         .json(json!({"decision":"approved"}))
         .await
         .assert_status(404);
 
-    const PATH: &str = "/workspaces/{workspace}/approvals/{approval}/decision";
-    let record = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decision");
+    const PATH: &str = "/workspaces/{workspace}/approvals/{approval}/decide";
+    let record = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
     for (actor, code) in [
         ("requester", "approval_self_resolution_forbidden"),
         ("member", "approval_role_required"),
@@ -161,8 +161,19 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     let steps = acting(app.get(format!("{path}/steps")), actor).await;
     assert_work(&steps, "get", "/tasks/{task}/steps", 200);
     assert_eq!(steps.json()["data"][0]["id"], step_id);
+    // A persisted diagnostic can predate the public projection and its defaults.
+    let legacy = json!({"code_meta": {"error": {"column": 4, "effectStatus": "denied"}}});
+    let step_key = laravel::str::Uuid::parse_str(&step_id).unwrap();
+    laravel::db::query!("UPDATE task_steps SET metadata = {legacy} WHERE id = {step_key}")
+        .statement()
+        .await
+        .unwrap();
     let shown = acting(app.get(&step_path), actor).await;
     openapi::assert_response(&shown, "get", STEP, 200);
+    assert_eq!(
+        shown.json()["metadata"]["code_meta"]["error"]["effect_status"],
+        "denied"
+    );
     let updated = acting(app.patch(&step_path), actor)
         .json(json!({"step_type":"decision"}))
         .await;
@@ -179,12 +190,12 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     // Exercise both the durable receipt and the direct transition path on
     // the default test thread stack.
     let start = || {
-        acting(app.post(format!("{path}/transitions")), actor)
+        acting(app.post(format!("{path}/transition")), actor)
             .header("Idempotency-Key", "start-task")
             .json(json!({"action":"start"}))
     };
     let started = start().await;
-    assert_work(&started, "post", "/tasks/{task}/transitions", 200);
+    assert_work(&started, "post", "/tasks/{task}/transition", 200);
     assert_eq!(started.json()["status"], "active");
     assert_eq!(start().await.json(), started.json());
 
@@ -193,10 +204,10 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
         ("resume", "active"),
         ("complete", "completed"),
     ] {
-        let response = acting(app.post(format!("{path}/transitions")), actor)
+        let response = acting(app.post(format!("{path}/transition")), actor)
             .json(json!({"action":action}))
             .await;
-        assert_work(&response, "post", "/tasks/{task}/transitions", 200);
+        assert_work(&response, "post", "/tasks/{task}/transition", 200);
         assert_eq!(response.json()["status"], state);
     }
     let shown = acting(app.get(&path), actor).await;
@@ -321,7 +332,7 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
     assert_work(&counts, "get", "/approvals/counts", 200);
     assert_eq!(counts.json()["total"], 0);
     acting(app.get(&path), outsider).await.assert_status(404);
-    acting(app.post(format!("{path}/decision")), outsider)
+    acting(app.post(format!("{path}/decide")), outsider)
         .json(json!({"decision":"approved"}))
         .await
         .assert_status(404);

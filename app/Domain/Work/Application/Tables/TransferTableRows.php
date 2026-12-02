@@ -74,6 +74,25 @@ final class TransferTableRows
         }
     }
 
+    /**
+     * Stream the JSON export without loading all rows into memory. The adapter
+     * supplies its public field projections so the service is transport-neutral.
+     */
+    public function writeJson(DataTable $table, callable $tableFields, callable $columnFields, callable $rowFields): void
+    {
+        $header = json_encode([
+            'table' => $tableFields(),
+            'columns' => $columnFields($table->columns()->get()),
+        ], JSON_THROW_ON_ERROR);
+        echo substr($header, 0, -1).',"rows":[';
+        $separator = '';
+        foreach ($table->rows()->lazyById() as $row) {
+            echo $separator.json_encode($rowFields($row), JSON_THROW_ON_ERROR);
+            $separator = ',';
+        }
+        echo ']}';
+    }
+
     /** Stream CSV without loading every row. JSON-valued cells use their JSON representation. */
     public function writeCsv(DataTable $table): void
     {

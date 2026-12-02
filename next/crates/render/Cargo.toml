@@ -1,0 +1,35 @@
+[package]
+name = "opencompany-render"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Document renderers for computerless agents: Typst to PDF, XLSX, charts and DOCX"
+
+[dependencies]
+base64 = "0.22"
+docx-rs = "0.4.22"
+fontdb = "0.23.0"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+resvg = { version = "0.47.0", default-features = false, features = ["raster-images", "text"] }
+rust_xlsxwriter = { version = "0.105.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tiny-skia = "0.12"
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts"] }
+typst = "0.15.1"
+typst-layout = "0.15.1"
+typst-pdf = "0.15.1"
+unicode-width = "0.2"
+
+[dev-dependencies]
+calamine = "0.39"
+lopdf = { version = "0.47", default-features = false }
+roxmltree = "0.21"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true

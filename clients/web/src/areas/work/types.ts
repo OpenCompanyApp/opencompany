@@ -18,7 +18,7 @@ export function avatarUser(actor: WorkActor): User {
     id: actor.id,
     name: actor.name,
     type: actor.type,
-    avatar: actor.avatar ?? undefined,
+    avatar: actor.avatar_url ?? undefined,
     agentType: actor.agent_type ?? undefined,
     status: actor.status ?? undefined,
   }

@@ -133,7 +133,7 @@ pub(crate) async fn list_events(
             listing.occurrences,
             &page_query,
             |item| (item.start_at, item.event.id.clone()),
-            |(_, id)| uuid(id).is_ok(),
+            |(start, id)| start.year() > 0 && uuid(id).is_ok(),
         )?;
         for occurrence in page.data {
             let event = by_id

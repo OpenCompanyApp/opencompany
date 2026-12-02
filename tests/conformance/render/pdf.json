@@ -1,0 +1,40 @@
+{
+  "format": "opencompany.render.pdf/v1",
+  "description": "Page count, visible text, embedded fonts, date and warnings of a finished PDF.",
+  "cases": [
+    {
+      "name": "dated-invoice",
+      "input": {
+        "source": "#let data = json(\"data.json\")\n= Invoice #data.number\n\nTotal: #data.total EUR\n#pagebreak()\n#include \"notes.typ\"",
+        "data": {
+          "number": "2026-0042",
+          "total": 117.5
+        },
+        "files": [
+          {
+            "path": "notes.typ",
+            "content": {
+              "text": "Payment terms."
+            }
+          }
+        ],
+        "creation_date": "2026-12-02T10:20:30"
+      },
+      "pages": 2,
+      "text": [
+        [
+          "Invoice 2026-0042",
+          "Total: 117.5 EUR"
+        ],
+        [
+          "Payment terms."
+        ]
+      ],
+      "fonts": [
+        "OpenSans-Regular"
+      ],
+      "creation_date": "D:20261202102030Z",
+      "warnings": []
+    }
+  ]
+}

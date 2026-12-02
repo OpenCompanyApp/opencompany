@@ -19,7 +19,7 @@ class MessagePreviewResource extends V1Resource
             'id' => (string) $messagePreview->id,
             'content' => \Illuminate\Support\Str::limit($messagePreview->content ?? '', 2000),
             'author' => $messagePreview->author ? new ParticipantResource($messagePreview->author) : null,
-            'created_at' => self::timestamp($messagePreview->created_at),
+            'created_at' => self::timestamp($messagePreview->created_at ?? $messagePreview->timestamp),
         ];
     }
 }

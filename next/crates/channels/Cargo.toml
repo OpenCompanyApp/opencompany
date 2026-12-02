@@ -11,8 +11,10 @@ repository.workspace = true
 workspace = true
 
 [features]
-default = ["telegram", "slack", "discord"]
+default = ["telegram", "slack", "discord", "teams", "google-chat"]
 slack = ["dep:form_urlencoded", "dep:hex", "dep:hmac", "dep:reqwest", "dep:sha2", "dep:url"]
+teams = ["dep:base64", "dep:form_urlencoded", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
+google-chat = ["dep:base64", "dep:httpdate", "dep:reqwest", "dep:ring", "dep:sha2", "dep:tokio", "dep:url"]
 telegram = ["dep:base64", "dep:ed25519-dalek", "dep:form_urlencoded", "dep:frankenstein", "dep:hex", "dep:hmac", "dep:pulldown-cmark", "dep:reqwest", "dep:sha2", "dep:subtle", "dep:time", "dep:unicode-width", "dep:url"]
 discord = ["dep:ed25519-dalek", "dep:hex", "dep:reqwest", "dep:subtle", "dep:time", "dep:url"]
 
@@ -28,6 +30,9 @@ form_urlencoded = { version = "1", optional = true }
 frankenstein = { version = "0.54", default-features = false, features = ["client-reqwest"], optional = true }
 hex = { version = "0.4", optional = true }
 hmac = { version = "0.12", optional = true }
+httpdate = { version = "1", optional = true }
+ring = { version = "0.17", optional = true }
+tokio = { version = "1", features = ["sync"], optional = true }
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls", "stream"], optional = true }
 sha2 = { version = "0.10", optional = true }

@@ -8,6 +8,9 @@ use App\Models\IntegrationSetting;
 use App\Models\Message;
 use App\Models\User;
 use App\Models\UserExternalIdentity;
+use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use App\Services\Integrations\IntegrationAccountResolver;
 use App\Services\Integrations\IntegrationIdentity;
 use Illuminate\Support\Collection;
@@ -52,15 +55,51 @@ class ManageIntegrationSettings
         ]);
     }
 
+    /** @return Builder<IntegrationSetting> Scoped account inventory for a catalog provider. */
+    public function accounts(string $provider): Builder
+    {
+        return IntegrationSetting::forWorkspace()->where('integration_id', IntegrationIdentity::rawId($provider));
+    }
+
+    /** Serialize the alias check and default selection across concurrent v1 account commands. */
+    public function createNamedAccount(string $provider, string $alias): IntegrationSetting
+    {
+        return DB::transaction(function () use ($provider, $alias): IntegrationSetting {
+            $this->lockWorkspaceAccounts();
+            abort_if($this->accounts($provider)->where('account_alias', $alias)->exists(), 409, 'This account alias is already in use.');
+
+            return $this->createAccount($provider, $alias);
+        });
+    }
+
+    /** Update the default or remove a scoped alias, returning 404 when it does not exist. */
+    public function changeNamedAccount(string $provider, string $alias, bool $delete): void
+    {
+        DB::transaction(function () use ($provider, $alias, $delete): void {
+            $this->lockWorkspaceAccounts();
+            $found = $delete ? $this->deleteAccount($provider, $alias) : $this->setDefaultAccount($provider, $alias);
+            abort_unless($found, 404);
+        });
+    }
+
+    private function lockWorkspaceAccounts(): void
+    {
+        $scope = Workspace::query()->whereKey(workspace()->id);
+        if (DB::getDriverName() === 'sqlite') {
+            $scope->update(['id' => DB::raw('id')]);
+
+            return;
+        }
+
+        $scope->lockForUpdate()->firstOrFail();
+    }
+
     /**
      * @return Collection<int, array<string, mixed>>
      */
     public function listAccounts(string $integrationId): Collection
     {
-        $integrationId = IntegrationIdentity::rawId($integrationId);
-
-        return IntegrationSetting::forWorkspace()
-            ->where('integration_id', $integrationId)
+        return $this->accounts($integrationId)
             ->orderByDesc('is_default')
             ->orderBy('account_alias')
             ->get()

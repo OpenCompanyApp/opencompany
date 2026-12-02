@@ -34,6 +34,17 @@ components:
       name: opencompany-session
       description: Same-origin browser session. The installation can override the cookie name.
   parameters:
+    DownloadGrantActor:
+      name: actor
+      in: query
+      required: true
+      description: Issuer ID bound to the signature.
+      schema: {$ref: '#/components/schemas/Id'}
+    OptionalDownloadGrantActor:
+      name: actor
+      in: query
+      description: Issuer ID required when redeeming a signed URL.
+      schema: {$ref: '#/components/schemas/Id'}
     Csrf:
       name: X-XSRF-TOKEN
       in: header
@@ -115,6 +126,42 @@ components:
       format: date-time
       pattern: 'Z$'
       description: Timestamp in UTC.
+    NullableTimestamp:
+      anyOf:
+        - {$ref: '#/components/schemas/Timestamp'}
+        - {type: 'null'}
+    ActorFields:
+      type: object
+      required: [id, type, name, avatar_url]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        type: {type: string, enum: [human, agent]}
+        name: {type: string}
+        avatar_url: {type: [string, 'null']}
+    PublicActor:
+      allOf:
+        - {$ref: '#/components/schemas/ActorFields'}
+      unevaluatedProperties: false
+    CodeDiagnostic:
+      type: "object"
+      additionalProperties: false
+      required: ["type", "message", "line", "column", "suggestion", "retryable", "effect_status"]
+      properties:
+        type: {type: "string"}
+        message: {type: "string"}
+        line: {type: ["integer", "null"], minimum: 0}
+        column: {type: ["integer", "null"], minimum: 0}
+        suggestion: {type: ["string", "null"]}
+        retryable: {type: "boolean"}
+        effect_status: {type: "string", enum: ["none", "pending", "denied", "unknown", "succeeded"]}
+    DownloadGrant:
+      description: Short-lived URL redeemable without session cookies or a bearer token. Redemption rechecks the issuer's current access.
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url: {type: string, format: uri}
+        expires_at: {$ref: '#/components/schemas/Timestamp'}
     Error:
       description: >
         Common codes are validation_failed, unauthenticated, forbidden, not_found,

@@ -9,9 +9,8 @@ name: Rust (next)
 on:
   push:
     branches: [main]
-    paths: ['next/**', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
   pull_request:
-    paths: ['next/**', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
+    paths: ['next/**', 'clients/web/**', 'package.json', 'package-lock.json', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
   workflow_dispatch:
 
 permissions:
@@ -85,3 +84,61 @@ jobs:
       - name: cargo test
         if: steps.members.outputs.any == 'true'
         run: cargo test --workspace --all-targets --locked
+
+  self-host-image:
+    name: Avok self-host image and Compose smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      AVOK_IMAGE: opencompany/avok:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        working-directory: next
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: next
+          key: avok-release
+      - name: Compile the release binary
+        working-directory: next
+        run: |
+          if ! command -v rake >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ruby rake
+          fi
+          bash scripts/prepare-ruby-engine.sh
+          cargo build --locked --release -p avok --bin avok
+          install -D -m 0555 target/release/avok "$RUNNER_TEMP/avok-binary/avok"
+      - name: Package the CI binary and SPA
+        run: |
+          docker buildx build --load --file next/Dockerfile --tag "$AVOK_IMAGE" \
+            --build-arg AVOK_BINARY=prebuilt \
+            --build-context prebuilt="$RUNNER_TEMP/avok-binary" .
+      - name: Execute mruby offline as the runtime user
+        run: timeout 30s python3 next/docker/smoke-mruby.py "$AVOK_IMAGE"
+      - name: Start the self-host stack and wait for health
+        run: |
+          umask 077
+          {
+            printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)"
+            printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+          } > next/.env
+          docker compose --env-file next/.env -f next/compose.yaml up --no-build --wait --wait-timeout 120
+      - name: Check migration reentry, SPA delivery and authenticated API
+        run: |
+          docker compose --env-file next/.env -f next/compose.yaml exec -T avok avok migrate --force
+          python3 next/docker/smoke-http.py http://127.0.0.1:8000
+      - name: Show container diagnostics
+        if: failure()
+        run: |
+          if [ -f next/.env ]; then
+            docker compose --env-file next/.env -f next/compose.yaml logs --no-color
+          fi
+      - name: Remove the disposable stack
+        if: always()
+        run: |
+          if [ -f next/.env ]; then
+            docker compose --env-file next/.env -f next/compose.yaml down --volumes
+            rm -f next/.env
+          fi

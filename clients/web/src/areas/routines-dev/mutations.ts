@@ -38,7 +38,7 @@ export function useRoutineMutations() {
     })
     const run = useMutation({
         mutationFn: async (target: Target) => {
-            await api.POST('/workspaces/{workspace}/routines/{routine}/runs', { params: { path: target, header: intentHeaders() } })
+            await api.POST('/workspaces/{workspace}/routines/{routine}/run', { params: { path: target, header: intentHeaders() } })
         },
         onSuccess: invalidate,
     })
@@ -46,7 +46,7 @@ export function useRoutineMutations() {
         mutationFn: async ({ workspace, ids }: Selection) => {
             let deleted = 0
             for (const routine_ids of routineBatches(ids)) {
-                const result = requireData(await api.POST('/workspaces/{workspace}/routine-deletions', {
+                const result = requireData(await api.POST('/workspaces/{workspace}/routines/bulk-trash', {
                     params: { path: { workspace } }, body: { routine_ids },
                 }))
                 deleted += result.deleted
@@ -60,7 +60,7 @@ export function useRoutineMutations() {
             let triggered = 0
             let skipped = 0
             for (const routine_ids of routineBatches(ids)) {
-                const result = requireData(await api.POST('/workspaces/{workspace}/routine-runs', {
+                const result = requireData(await api.POST('/workspaces/{workspace}/routines/bulk-run', {
                     params: { path: { workspace }, header: intentHeaders() }, body: { routine_ids },
                 }))
                 triggered += result.triggered
@@ -85,7 +85,7 @@ export function useCodeExecution() {
     const { api } = useRuntime()
     return useMutation({
         mutationFn: async ({ workspace, body }: Workspace & { body: CodeExecutionInput }) => requireData(
-            await api.POST('/workspaces/{workspace}/developer/code-executions', {
+            await api.POST('/workspaces/{workspace}/developer/execute-code', {
                 params: { path: { workspace } }, body,
             }),
         ),

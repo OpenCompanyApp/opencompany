@@ -8,12 +8,11 @@ use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
-use App\Http\Resources\V1\Docs\AttachmentDownloadGrantResource;
+use App\Http\Resources\V1\DownloadGrantResource;
 use App\Http\Resources\V1\Docs\DocumentAttachmentResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Carries attachment metadata and bytes without exposing the underlying storage URL. */
@@ -53,19 +52,13 @@ class DocumentAttachmentController
         return $this->attachments->download($this->attachments->query($request->actor(), $document)->findOrFail($attachment));
     }
 
-    public function grant(EmptyRequest $request, string $workspace, string $document, string $attachment): AttachmentDownloadGrantResource
+    public function grant(EmptyRequest $request, string $workspace, string $document, string $attachment): JsonResponse
     {
         $file = $this->attachments->query($request->actor(), $document)->findOrFail($attachment);
-        $expiration = now()->addMinutes(5)->startOfSecond();
-
-        return new AttachmentDownloadGrantResource([
-            'url' => URL::temporarySignedRoute('api.v1.docs.attachments.redeem', $expiration, [
-                'workspace' => $workspace,
-                'document' => $document,
-                'attachment' => $file->id,
-                'actor' => (string) $request->actor()->id,
-            ]),
-            'expires_at' => $expiration,
+        return DownloadGrantResource::issue('api.v1.docs.attachments.redeem', $request->actor(), [
+            'workspace' => $workspace,
+            'document' => $document,
+            'attachment' => $file->id,
         ]);
     }
 

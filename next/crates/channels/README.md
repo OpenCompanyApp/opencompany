@@ -235,3 +235,60 @@ exercise Slack. Setting
 `OPENCOMPANY_DISCORD_TEST_PUBLIC_KEY`, opts into a read-only `getMe` or
 `GET /users/@me` smoke test. The standard test suite uses fixture tokens and
 local responses.
+
+## Microsoft Teams
+
+The `teams` feature implements public-cloud Bot Framework Connector activities.
+Use `OpenIdKeys` for Microsoft metadata and rotating signing keys, and
+`ClientCredentials` for the Connector OAuth scope. An adapter serves one
+trusted connector service URL. Configure the full regional URL from the
+installation and keep that route with its conversation references. The JWT's
+service URL must match the activity and the configured connector, and the
+signing key must endorse `msteams`.
+
+Top-level sends use the conversation activities route. A destination with a
+thread ID uses the Teams reply-chain route. `SendOptions::reply_to` can reply
+to one activity when the destination has no thread. Calls support edit,
+delete and typing. Adaptive Cards use Execute actions with Submit fallbacks.
+Persist the callback receipt before returning the invoke response. The
+adapter enforces a 100 KiB activity limit. Stream and file operations are
+unavailable.
+
+[Bot Framework Connector authentication](https://learn.microsoft.com/bot-framework/rest-api/bot-framework-rest-connector-authentication)
+[Teams reply chains](https://learn.microsoft.com/microsoftteams/platform/bots/how-to/conversations/agent-chat-threads)
+
+## Google Chat
+
+The `google-chat` feature implements Google Chat API interaction webhooks.
+Choose `Audience::ProjectNumber` for the Chat system service account's JWTs,
+or `Audience::EndpointUrl` for Google OIDC ID tokens. Set the exact audience
+from the Chat app settings. Configure the bot's Chat user resource for
+membership events. Workspace Events Pub/Sub and Workspace add-on envelopes
+use separate webhook contracts.
+
+Use `synchronous_reply` to prepare a response to a verified interaction
+within Google's response window. For background delivery, use `Adapter::deliver`
+with a service-account `TokenSource` that returns tokens for `CHAT_BOT_SCOPE`.
+Store fully qualified space, message and thread resource names. Prefix an
+application-owned thread key with `key:`. Key-based sends can create a thread,
+and explicit thread names require an existing thread. Cards use `cardsV2`
+with text fallback. The adapter enforces a 32,000-byte message limit.
+Typing, streaming and file operations are unavailable.
+
+[Google Chat request verification](https://developers.google.com/workspace/chat/verify-requests-from-chat)
+[Google Chat message delivery](https://developers.google.com/workspace/chat/create-messages)
+
+### Teams and Google Chat conformance
+
+The two features are enabled by default. Local tests use Chatogrator
+message projections and signed RSA test vectors. Regenerate the recorded
+PHP projection with
+`RECORD_TEAMS_GOOGLE_CHAT_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/TeamsGoogleChatWireTest.php`.
+Run Rust tests from `next/` with `cargo test -p opencompany-channels --locked`
+and `cargo test -p opencompany-channels --features serde_json/arbitrary_precision --locked`.
+
+The opt-in Teams smoke test requests an OAuth token using
+`OPENCOMPANY_TEAMS_TEST_APP_ID`, `OPENCOMPANY_TEAMS_TEST_APP_SECRET` and an
+optional `OPENCOMPANY_TEAMS_TEST_TENANT`. The Google Chat smoke test reads a
+space with `OPENCOMPANY_GOOGLE_CHAT_TEST_ACCESS_TOKEN` and
+`OPENCOMPANY_GOOGLE_CHAT_TEST_SPACE`.

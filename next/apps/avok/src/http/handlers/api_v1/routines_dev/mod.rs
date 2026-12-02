@@ -230,10 +230,10 @@ pub(crate) async fn start(
     principal: Principal,
     Params(path): Params<Target>,
     request: Request,
-) -> laravel::Result<StatusCode> {
+) -> laravel::Result<(StatusCode, Json<Value>)> {
     let scope = workspace.scope();
     domain::definition(scope, &path.routine, false).await?;
-    replay::execute(
+    let result = replay::execute(
         scope,
         principal.id(),
         &request,
@@ -242,11 +242,14 @@ pub(crate) async fn start(
         Box::pin(async {
             let row = domain::definition(scope, &path.routine, false).await?;
             let run = Box::pin(domain::dispatch(scope, &row, Causality::root(), false)).await?;
-            Ok((Value::Null, run.into_iter().collect()))
+            Ok((
+                json!({"triggered": 1, "skipped": 0}),
+                run.into_iter().collect(),
+            ))
         }),
     )
     .await?;
-    Ok(StatusCode::ACCEPTED)
+    Ok((StatusCode::ACCEPTED, Json(result)))
 }
 
 /// Queue all active routines in one idempotent transaction.
