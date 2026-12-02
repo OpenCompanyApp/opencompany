@@ -20,6 +20,7 @@ areas!(
     me,
     realtime,
     setup,
+    tables_lists,
     workspaces
 );
 

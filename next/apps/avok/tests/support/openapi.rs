@@ -95,3 +95,27 @@ fn resolve(value: &Value) -> &Value {
             SPEC.pointer(pointer).expect("resolve bundled response")
         })
 }
+
+/// Enumerate tagged operations for area authorization coverage.
+#[allow(dead_code)]
+pub fn operations(tags: &[&str]) -> Vec<(&'static str, &'static str)> {
+    SPEC["paths"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .flat_map(|(path, methods)| {
+            methods
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter_map(move |(method, operation)| {
+                    operation["tags"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|tag| tag.as_str().is_some_and(|tag| tags.contains(&tag)))
+                        .then_some((method.as_str(), path.as_str()))
+                })
+        })
+        .collect()
+}
