@@ -71,23 +71,27 @@ pub(crate) async fn insert_approval(
 /// Settle a row already locked and authorized by the Work resolver.
 pub(crate) async fn claim(
     scope: &WorkspaceScope,
-    id: &str,
+    row: RuntimeApproval,
     responder: &str,
     status: &str,
+    decision_scope: Option<&str>,
 ) -> laravel::Result<RuntimeApproval> {
     let now = Timestamp::now();
-    WorkspaceScope::update::<RuntimeApproval>(
-        scope,
-        id.to_owned(),
-        ScopedChanges::default()
-            .set(RuntimeApproval::status, status)?
-            .set(RuntimeApproval::responded_by_id, Some(responder.to_owned()))?
-            .set(RuntimeApproval::responded_at, now)?
-            .set(RuntimeApproval::updated_at, now)?,
-    )
-    .await?;
+    let mut changes = ScopedChanges::default()
+        .set(RuntimeApproval::status, status)?
+        .set(RuntimeApproval::responded_by_id, Some(responder.to_owned()))?
+        .set(RuntimeApproval::responded_at, now)?
+        .set(RuntimeApproval::updated_at, now)?;
+    if let Some(decision_scope) = decision_scope {
+        let mut context = row
+            .tool_execution_context
+            .ok_or_else(|| laravel::Error::msg("Missing approval binding."))?;
+        context["decision_scope"] = Value::String(decision_scope.into());
+        changes = changes.set(RuntimeApproval::tool_execution_context, context)?;
+    }
+    WorkspaceScope::update::<RuntimeApproval>(scope, row.id.clone(), changes).await?;
     scope
-        .find::<RuntimeApproval>(id.to_owned())
+        .find::<RuntimeApproval>(row.id)
         .await?
         .ok_or_else(|| laravel::Error::msg("Approval could not be resolved."))
 }
@@ -154,6 +158,23 @@ pub(crate) async fn complete_purge(
     )
     .await?;
     row.purge_completed_at = Some(now);
+    Ok(())
+}
+
+/// Persist replay evidence together with the local tool write. This requires
+/// the workspace lock acquired when claiming the approval.
+pub(crate) async fn record_imported_outcome(
+    scope: &WorkspaceScope,
+    row: &mut RuntimeApproval,
+    context: Value,
+) -> laravel::Result<()> {
+    WorkspaceScope::update::<RuntimeApproval>(
+        scope,
+        row.id.clone(),
+        ScopedChanges::default().set(RuntimeApproval::tool_execution_context, context.clone())?,
+    )
+    .await?;
+    row.tool_execution_context = Some(context);
     Ok(())
 }
 

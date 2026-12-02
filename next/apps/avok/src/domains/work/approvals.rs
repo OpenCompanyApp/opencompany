@@ -2,24 +2,32 @@
 //! An approved record only resumes its existing exact-call binding. Runtime
 //! admission and dispatch re-evaluate the represented human and tool policy.
 
-use laravel::http::StatusCode;
+use laravel::{http::StatusCode, time::Timestamp};
 use opencompany_authz::{
     Decision, Effect, Request,
     facts::{Resource, ResourceKind},
     ledger::{EntryKind, LedgerEntry},
+    policy::ActionClass,
 };
 use serde_json::{Value, json};
 
 use super::{WorkAccess, conflict, purge, resolve_actor, timestamp};
 use crate::{
-    domains::{chat::not_found, events::EventRoute, runtime::approvals::resume_resolved_step},
+    domains::{
+        chat::{invalid, not_found},
+        events::EventRoute,
+        runtime::{approvals::resume_resolved_step, imported_approvals},
+        workspace_admin,
+    },
     http::{
         api_v1::{ErrorCode, problem},
         auth::{AuthorizationLedger, AuthorizedWorkspace},
     },
     models::{
-        runtime::{RuntimeApproval, find_approval},
+        runtime::{RuntimeApproval, find_approval, find_run},
         work::approvals as repository,
+        workspace_admin::grants::{self, GrantInput},
+        workspace_scope::WorkspaceScope,
     },
 };
 
@@ -56,15 +64,87 @@ fn policy(workspace: &AuthorizedWorkspace, actor: &str, approval: &RuntimeApprov
     )
 }
 
+/// Lifetime selected by a human for the server-pinned call. A one-time
+/// answer is bound to the existing step, never reusable by a different slot.
+#[derive(Clone, Copy, Default)]
+pub(crate) enum ExceptionScope {
+    #[default]
+    Once,
+    Run,
+    Task,
+    Until(Timestamp),
+    Always,
+}
+
+impl ExceptionScope {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Once => "once",
+            Self::Run => "run",
+            Self::Task => "task",
+            Self::Until(_) => "until",
+            Self::Always => "always",
+        }
+    }
+
+    /// Build a repeatable grant solely from persisted runtime facts. Legacy
+    /// approvals and descriptive cards have no definition pin to carry forward.
+    async fn grant(
+        self,
+        scope: &WorkspaceScope,
+        row: &RuntimeApproval,
+    ) -> laravel::Result<Option<(GrantInput, String)>> {
+        if matches!(self, Self::Once) {
+            return Ok(None);
+        }
+        let invalid_scope = || invalid("scope", "This approval cannot create that exception.");
+        let pin = row.pin().ok_or_else(invalid_scope)?;
+        if matches!(pin.action_class, ActionClass::Floor | ActionClass::Unknown)
+            || (matches!(self, Self::Always) && !pin.action_class.permits_always_exception())
+        {
+            return Err(invalid_scope());
+        }
+        let Some(run) = find_run(scope, row.run_id().ok_or_else(invalid_scope)?)
+            .await?
+            .filter(|run| {
+                run.agent_id.as_deref() == Some(row.requester_id.as_str())
+                    && run.channel_id == row.channel_id
+            })
+        else {
+            return Err(invalid_scope());
+        };
+        let expires_at = match self {
+            Self::Until(expiry) if expiry.as_second() > Timestamp::now().as_second() => {
+                Some(expiry)
+            }
+            Self::Until(_) => return Err(invalid("expires_at", "Choose a future expiry.")),
+            _ => None,
+        };
+        Ok(Some((
+            GrantInput {
+                tool_slug: pin.tool,
+                scope: self.as_str().into(),
+                run_id: matches!(self, Self::Run).then_some(run.id),
+                task_id: matches!(self, Self::Task).then_some(run.task_id),
+                expires_at,
+                reason: Some(format!("Approval {}", row.id)),
+            },
+            pin.digest,
+        )))
+    }
+}
+
 /// Authorize before claiming. Persist the ledger for both successful and
 /// refused attempts, even if a concurrent resolver already changed the row.
 pub(crate) async fn resolve(
     access: &WorkAccess<'_>,
     id: &str,
     status: &str,
+    exception: ExceptionScope,
 ) -> laravel::Result<RuntimeApproval> {
     let scope = access.scope();
     visible(access, id).await?;
+    access.principal.require_scope("approval.resolve")?;
     let responder = access.principal.id();
     let result = scope
         .serialize(async || {
@@ -118,11 +198,24 @@ pub(crate) async fn resolve(
                 return Ok(Err(conflict("This approval has expired.")));
             }
             if row.status != "pending" {
-                if status == "approved" && purge::file_in_progress(&row) {
+                if status == "approved"
+                    && matches!(exception, ExceptionScope::Once)
+                    && purge::file_in_progress(&row)
+                {
                     return Ok(Ok(row));
                 }
                 return Ok(Err(conflict("This approval has already been resolved.")));
             }
+            let grant = if status == "approved" {
+                match exception.grant(scope, &row).await {
+                    Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => {
+                        return Ok(Err(error));
+                    }
+                    result => result?,
+                }
+            } else {
+                None
+            };
             if row.kind == "purge"
                 && status == "approved"
                 && let Err(error) = Box::pin(purge::apply_approved(scope, &row)).await
@@ -132,9 +225,30 @@ pub(crate) async fn resolve(
                     _ => Err(error),
                 };
             }
-            let mut row = repository::claim(scope, id, responder, status).await?;
-            if row.kind == "purge" && status == "approved" && !purge::file_in_progress(&row) {
-                repository::complete_purge(scope, &mut row).await?;
+            let decision_scope = grant.as_ref().map(|_| exception.as_str());
+            let mut row = repository::claim(scope, row, responder, status, decision_scope).await?;
+            if let Some((input, pin)) = grant {
+                let grant =
+                    grants::issue_with_pin(scope, &row.requester_id, responder, input, Some(pin))
+                        .await?;
+                workspace_admin::change(
+                    &workspace,
+                    access.principal,
+                    "policy_grant.issue",
+                    "policy_grant",
+                    &grant.id.to_string(),
+                    json!({"approval_id":id, "agent_id":row.requester_id,
+                           "tool_slug":grant.tool_slug,"scope":grant.scope}),
+                )
+                .await?;
+            }
+            if row.kind == "purge" {
+                if status == "approved" && !purge::file_in_progress(&row) {
+                    repository::complete_purge(scope, &mut row).await?;
+                }
+            } else if let Some(context) = Box::pin(imported_approvals::execute(scope, &row)).await?
+            {
+                repository::record_imported_outcome(scope, &mut row, context).await?;
             }
             emit(access, &row, "resolved").await?;
             Ok(Ok(row))
@@ -198,15 +312,36 @@ pub(crate) async fn resource(
         .and_then(|value| value.get("approval_tool"))
         .and_then(Value::as_str)
         .map(redact)
-        .or_else(|| row.run_id().map(|_| "once".into()));
-    let detail = vfs.map(|data| {
-        let operation = data["operation"]
-            .as_str()
-            .map_or_else(|| "unknown".into(), redact);
-        let subject = subject.as_deref().unwrap_or("unknown");
-        let tool = scope.as_deref().unwrap_or("unknown");
-        format!("Operation: {operation}\nSubject: {subject}\nApproval tool: {tool}")
-    });
+        .or_else(|| {
+            row.run_id().map(|_| {
+                row.tool_execution_context
+                    .as_ref()
+                    .and_then(|context| context.get("decision_scope"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("once")
+                    .to_owned()
+            })
+        });
+    let detail = vfs
+        .map(|data| {
+            let operation = data["operation"]
+                .as_str()
+                .map_or_else(|| "unknown".into(), redact);
+            let subject = subject.as_deref().unwrap_or("unknown");
+            let tool = scope.as_deref().unwrap_or("unknown");
+            format!("Operation: {operation}\nSubject: {subject}\nApproval tool: {tool}")
+        })
+        .or_else(|| {
+            let disposition =
+                row.tool_execution_context.as_ref()?.get("execution")?["disposition"].as_str()?;
+            match disposition {
+                "posted" => Some("Approved message posted.".into()),
+                "denied" => Some("Current permissions denied the approved action.".into()),
+                "unavailable" => Some("The approved tool is unavailable for replay.".into()),
+                "invalid" => Some("The recorded tool inputs could not be replayed.".into()),
+                _ => None,
+            }
+        });
     let purge =
         purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
     Ok(json!({

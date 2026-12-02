@@ -63,6 +63,24 @@ impl RuntimeApproval {
             .parse()
             .ok()
     }
+    /// Legacy cards and native cards made before pinning can be approved once.
+    pub(crate) fn pin(&self) -> Option<CallPin> {
+        let pin: CallPin =
+            serde_json::from_value(self.tool_execution_context.as_ref()?.get("pin")?.clone())
+                .ok()?;
+        (pin.digest.len() == 64
+            && pin
+                .digest
+                .bytes()
+                .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+            && !pin.tool.is_empty()
+            && pin.tool.len() <= 64
+            && pin
+                .tool
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')))
+        .then_some(pin)
+    }
 }
 
 impl ScopedModel for RuntimeApproval {
@@ -71,6 +89,15 @@ impl ScopedModel for RuntimeApproval {
 
 impl WorkspaceOwned for RuntimeApproval {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
+/// Safe metadata from the trusted registry. The fingerprint includes the
+/// pinned definition, arguments and implicit target. Inputs never enter the grant.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct CallPin {
+    pub(crate) tool: String,
+    pub(crate) action_class: opencompany_authz::policy::ActionClass,
+    pub(crate) digest: String,
 }
 
 /// Load a Work decision through the runtime's workspace boundary.
@@ -100,12 +127,41 @@ pub fn approval_cards(
         .cursor_paginate(per_page)
 }
 
+/// Find the prior card for this fenced run position. The caller must
+/// validate the pin before accepting a decision from it.
+pub(crate) async fn approval_for_position(
+    scope: &WorkspaceScope,
+    run_id: Uuid,
+    call: &ToolPosition<'_>,
+) -> laravel::Result<Option<RuntimeApproval>> {
+    scope
+        .query::<RuntimeApproval>()
+        .filter(
+            RuntimeApproval::tool_execution_context
+                .path("runtime->run_id")
+                .eq(run_id.to_string()),
+        )
+        .filter(
+            RuntimeApproval::tool_execution_context
+                .path("runtime->surface")
+                .eq(call.surface),
+        )
+        .filter(
+            RuntimeApproval::tool_execution_context
+                .path("runtime->sequence")
+                .eq(call.sequence.to_string()),
+        )
+        .first()
+        .await
+}
+
 /// Request or reload the exact approval for one call. This operation never
 /// resolves an approval or stores cleartext tool arguments.
 pub(crate) async fn request_approval(
     scope: &WorkspaceScope,
     lease: Lease,
     call: ToolPosition<'_>,
+    pin: &CallPin,
 ) -> laravel::Result<Option<RuntimeApproval>> {
     scope
         .serialize(async || {
@@ -125,27 +181,9 @@ pub(crate) async fn request_approval(
                     "sequence": sequence,
                     "signature": call.signature,
                 },
+                "pin": pin,
             });
-            if let Some(row) = scope
-                .query::<RuntimeApproval>()
-                .filter(
-                    RuntimeApproval::tool_execution_context
-                        .path("runtime->run_id")
-                        .eq(run_id),
-                )
-                .filter(
-                    RuntimeApproval::tool_execution_context
-                        .path("runtime->surface")
-                        .eq(call.surface),
-                )
-                .filter(
-                    RuntimeApproval::tool_execution_context
-                        .path("runtime->sequence")
-                        .eq(sequence),
-                )
-                .first()
-                .await?
-            {
+            if let Some(row) = approval_for_position(scope, run.id, &call).await? {
                 // A reloaded definition or different input may not use a previous
                 // human decision at the same logical step.
                 if row
@@ -153,6 +191,13 @@ pub(crate) async fn request_approval(
                     .as_ref()
                     .and_then(|context| context.get("runtime"))
                     != binding.get("runtime")
+                    || row.requester_id != agent
+                    || row.channel_id != run.channel_id
+                    || row
+                        .tool_execution_context
+                        .as_ref()
+                        .and_then(|context| context.get("pin"))
+                        .is_some_and(|existing| Some(existing) != binding.get("pin"))
                 {
                     return Ok(None);
                 }

@@ -18,8 +18,7 @@ use app::{
         prompt::{FrameBudget, FrameInput},
         providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
         tools::{
-            Approval, ApprovalHook, CallSlot, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
-            ToolSpec,
+            Approval, ApprovalHook, RunBudgets, ToolContext, ToolPolicy, ToolRegistry, ToolSpec,
         },
         turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
         worker::{PreparedRun, ProcessAgentRun, RuntimeHost, RuntimeWorker},
@@ -214,9 +213,9 @@ impl ApprovalHook for LiveHost {
     async fn resolve(
         &self,
         _: &ToolContext<'_>,
-        _: &CallSlot,
         _: &ToolCall,
-        _: &str,
+        _: &app::models::runtime::ToolPosition<'_>,
+        _: &app::domains::runtime::tools::CallPin,
         _: &Decision,
     ) -> laravel::Result<Approval> {
         Ok(Approval::Denied)
