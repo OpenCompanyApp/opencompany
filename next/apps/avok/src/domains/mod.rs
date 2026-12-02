@@ -9,3 +9,4 @@ pub mod tables_lists;
 pub(crate) mod agents;
 pub(crate) mod people;
 pub(crate) mod workspace_admin;
+pub(crate) mod work;

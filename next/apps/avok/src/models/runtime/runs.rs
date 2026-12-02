@@ -64,6 +64,8 @@ pub struct RunTask {
     pub workspace_id: Uuid,
     pub status: String,
     pub title: String,
+    #[column("type")]
+    pub kind: String,
     pub source: Option<String>,
     pub priority: String,
     pub created_at: Option<Timestamp>,
@@ -74,6 +76,9 @@ pub struct RunTask {
     pub channel_id: Option<String>,
     pub trigger_message_id: Option<String>,
     pub parent_task_id: Option<Uuid>,
+    pub list_item_id: Option<String>,
+    pub context: Option<serde_json::Value>,
+    pub due_at: Option<Timestamp>,
     pub causality_id: Option<Uuid>,
     pub causality_depth: i16,
     pub started_at: Option<Timestamp>,
@@ -697,6 +702,32 @@ async fn resume_waiting(
             Ok(true)
         })
         .await
+}
+
+/// Settle queueable or parked work at a human's request. A live lease
+/// must drain through the worker; it may already be inside a side effect.
+pub(crate) async fn finish_from_work(
+    scope: &WorkspaceScope,
+    id: Uuid,
+    success: bool,
+    result: Option<serde_json::Value>,
+) -> laravel::Result<bool> {
+    scope.serialize(async || {
+        let Some(run) = find_run(scope, id).await? else { return Ok(false); };
+        if !matches!(run.status.as_str(), "queued" | "retrying" | "waiting")
+            || run.cancel_requested_at.is_some()
+        {
+            return Ok(false);
+        }
+        let task = task_for(scope, &run).await?;
+        if terminal(&task.status) { return Ok(false); }
+        let state = if success { RunState::Completed } else { RunState::Failed };
+        finish(scope, &run, &task, state, (!success).then_some("task_failed"), Timestamp::now()).await?;
+        WorkspaceScope::update::<RunTask>(
+            scope, task.id, ScopedChanges::default().set(RunTask::result, result)?,
+        ).await?;
+        Ok(true)
+    }).await
 }
 
 /// Finalize a live lease. Cancellation and externally changed task state take

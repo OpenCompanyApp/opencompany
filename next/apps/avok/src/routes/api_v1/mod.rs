@@ -24,6 +24,7 @@ areas!(
     setup,
     tables_lists,
     workspace_admin,
+    work,
     workspaces
 );
 

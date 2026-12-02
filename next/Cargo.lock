@@ -226,6 +226,7 @@ dependencies = [
  "opencompany-authz",
  "opencompany-stream",
  "percent-encoding",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",
