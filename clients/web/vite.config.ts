@@ -6,7 +6,8 @@ import tailwind from '@tailwindcss/vite'
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '')
     const target = env.SPA_DEV_BACKEND || 'http://opencompany.test'
-    const base = '/' + (env.VITE_SPA_BASE_PATH || '/').split('/').filter(Boolean).join('/')
+    const mount = '/' + (env.VITE_SPA_BASE_PATH || '/').split('/').filter(Boolean).join('/')
+    const base = mount === '/next' ? '/' : mount
     // Keep asset and router mount paths aligned in the deployed build.
     return {
         base: base === '/' ? base : base + '/',

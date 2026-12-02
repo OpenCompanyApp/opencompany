@@ -5,7 +5,9 @@ import { loadEnv } from 'vite'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const env = loadEnv('production', root, '')
-const mount = (env.VITE_SPA_BASE_PATH ?? '/').split('/').filter(Boolean)
+const configuredMount = (env.VITE_SPA_BASE_PATH ?? '/').split('/').filter(Boolean)
+// Match the root-mount compatibility rule in Vite and SpaLinks.
+const mount = configuredMount.join('/') === 'next' ? [] : configuredMount
 if (mount.some(segment => !/^[a-zA-Z0-9_-]+$/.test(segment)) || mount[0] === 'next') {
     throw new Error('Invalid SPA mount. /next is reserved for permanent redirects.')
 }

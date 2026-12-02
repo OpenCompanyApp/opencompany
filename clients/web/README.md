@@ -7,7 +7,7 @@ and Rust backends can serve the same build.
 ## Run locally
 
 - From the repository root, install with `npm ci`. Use `npm run build --workspace @opencompany/web` to build the SPA without PHP.
-- `dev wt up` and `dev up` build and serve the SPA. Open `/` on the worktree URL. Old `/next/…` addresses permanently redirect with their query string.
+- `dev wt up` and `dev up` build and serve the SPA. Open `/` on the worktree URL. Old `/next/…` addresses permanently redirect with their query string. A saved `/next` mount setting is treated as `/` at build time and by the PHP backend.
 - The workspace's `dev` script is Vite with a backend proxy. Set `SPA_DEV_BACKEND` to the backend origin and include the Vite origin's host and port in the backend's stateful domains for cookie auth.
 - The router gets its base from `GET /api/v1/client-config`. It defaults to `/`. Set both `SPA_BASE_PATH` on the backend and `VITE_SPA_BASE_PATH` at build time for installations using a different mount. The build publishes under that subdirectory of `public/`.
 - Run `npm run api:bundle` then `npm run api:types --workspace @opencompany/web` after editing an OpenAPI area. Commit both generated files. Regenerate on conflicts.

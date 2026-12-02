@@ -26,7 +26,7 @@ class AccountContractTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['sanctum.stateful' => ['localhost'], 'app.spa_base_path' => '/next']);
+        config(['sanctum.stateful' => ['localhost'], 'app.spa_base_path' => '/preview']);
         $this->withHeader('Origin', 'http://localhost');
         Storage::fake('public');
         Notification::fake();
@@ -38,7 +38,7 @@ class AccountContractTest extends TestCase
             ->assertJsonPath('auth.setup_required', true)
             ->assertJsonPath('auth.registration_open', false)
             ->assertJsonPath('realtime', null)
-            ->assertJsonPath('spa_base_path', '/next');
+            ->assertJsonPath('spa_base_path', '/preview');
 
         config(['broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'test-key']);
         $this->assertOpenApi($this->get('/api/v1/client-config'), 'GET', '/client-config', 200)
@@ -122,7 +122,7 @@ class AccountContractTest extends TestCase
         Notification::assertSentTo($user, VerifyEmail::class, function (VerifyEmail $mail) use ($user): bool {
             $url = $mail->toMail($user)->actionUrl;
             $this->assertStringContainsString('/email/verify/'.$user->id.'/', $url);
-            $this->get($url)->assertRedirect('/next/?verified=1');
+            $this->get($url)->assertRedirect('/preview/?verified=1');
 
             return $user->refresh()->hasVerifiedEmail();
         });
@@ -150,7 +150,7 @@ class AccountContractTest extends TestCase
         }
 
         $notification = Notification::sent($user, ResetPassword::class)->sole();
-        $this->assertStringContainsString('/next/reset-password/'.$notification->token.'?email=', $notification->toMail($user)->actionUrl);
+        $this->assertStringContainsString('/preview/reset-password/'.$notification->token.'?email=', $notification->toMail($user)->actionUrl);
         config(['app.spa_base_path' => '/']);
         $this->assertStringContainsString('/reset-password/test-token?email=', SpaLinks::passwordReset($user, 'test-token'));
         $this->assertSame('/invite/test-token', parse_url(SpaLinks::invitation('test-token'), PHP_URL_PATH));

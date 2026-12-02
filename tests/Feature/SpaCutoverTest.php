@@ -22,8 +22,11 @@ class SpaCutoverTest extends TestCase
         mkdir($public);
         file_put_contents($public.'/spa.html', '<div id="app"></div>');
         $this->app->usePublicPath($public);
+        // Upgrades can retain the old example setting in their local env.
+        config(['app.spa_base_path' => '/next/']);
 
         try {
+            $this->getJson('/api/v1/client-config')->assertJsonPath('spa_base_path', '/');
             foreach (['/', '/login', '/register', '/forgot-password', '/reset-password/token?email=a%2Bb%40example.test',
                 '/verify-email', '/confirm-password', '/setup', '/invite/token', '/create-workspace',
                 '/w/example/chat', '/w/example/docs?document=example'] as $path) {

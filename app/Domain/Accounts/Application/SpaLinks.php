@@ -10,7 +10,11 @@ class SpaLinks
 {
     public static function basePath(): string
     {
-        return '/'.trim((string) config('app.spa_base_path'), '/');
+        $mount = trim((string) config('app.spa_base_path'), '/');
+
+        // Existing installations can still have the former example's explicit
+        // /next setting. That path now only provides compatibility redirects.
+        return $mount === 'next' ? '/' : '/'.$mount;
     }
 
     /** Join a route relative to the configured SPA mount, including root at cutover. */
