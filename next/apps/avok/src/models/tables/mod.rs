@@ -77,6 +77,27 @@ pub struct DataTableRow {
     pub deleted_by: Option<String>,
 }
 
+/// Project an inserted row without issuing a database write.
+pub(crate) fn draft_row(
+    table_id: Uuid,
+    id: Uuid,
+    data: Value,
+    actor: &str,
+    at: DateTime,
+) -> DataTableRow {
+    DataTableRow {
+        __connection: Default::default(),
+        id,
+        table_id,
+        data,
+        created_by: Some(actor.to_owned()),
+        created_on: Some(at),
+        updated_on: Some(at),
+        deleted_at: None,
+        deleted_by: None,
+    }
+}
+
 impl ScopedModel for DataTableRow {
     type Owner = Through<DataTable>;
 }

@@ -120,7 +120,7 @@ impl<'a> Editor<'a> {
     }
 
     /// Evaluate resource and principal boundaries before making changes.
-    fn authorize(&self, id: String, class: ActionClass) -> Result<()> {
+    pub(crate) fn authorize(&self, id: String, class: ActionClass) -> Result<()> {
         let workspace_id = self.scope.id().to_string();
         let mut facts = self.facts.clone();
         let mut request = Request {

@@ -575,22 +575,15 @@ impl Run<'_, '_> {
                                 audit_key: None,
                                 change_set_id: Some(*change_set_id),
                             };
-                            match path.split('/').nth(1) {
-                                Some("docs") => {
-                                    let (applied, event) = prepare_write(actor, registry, input)
-                                        .await
-                                        .map_err(|error| super::mounts::domain_error(&path, error))?;
-                                    mutations.extend(event);
-                                    Ok(applied)
-                                }
-                                Some(mount @ ("tables" | "lists")) => Err(ShellError::new(
-                                    "not_staged",
-                                    format!("Shell writes to /{mount} are not yet staged. Use the {} tools directly.",
-                                        if mount == "tables" { "table" } else { "list" }),
-                                    json!({"path": path}),
-                                )),
-                                _ => Err(not_writable(&path)),
+                            if !matches!(path.split('/').nth(1), Some("docs" | "tables" | "lists"))
+                            {
+                                return Err(not_writable(&path));
                             }
+                            let (applied, event) = prepare_write(actor, registry, input)
+                                .await
+                                .map_err(|error| super::mounts::domain_error(&path, error))?;
+                            mutations.extend(event);
+                            Ok(applied)
                         })
                         .await
                     }
@@ -666,7 +659,7 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    /// Compare document bases, publish drafts and append the buffered audit
+    /// Compare scoped bases, publish drafts and append the buffered audit
     /// under one workspace write lock after shell execution.
     async fn finish(
         &mut self,
@@ -685,6 +678,10 @@ impl Run<'_, '_> {
                 } else if !self.mutations.is_empty() {
                     let change_set_id = self.change_set_id;
                     let drafts = std::mem::take(&mut *actor.drafts.lock().await);
+                    let records = match &actor.record_drafts {
+                        Some(records) => std::mem::take(&mut *records.lock().await),
+                        None => Default::default(),
+                    };
                     let mutations = std::mem::take(&mut self.mutations);
                     let count = mutations.len();
                     let publication = actor
@@ -694,6 +691,7 @@ impl Run<'_, '_> {
                                 return Err(laravel::Error::msg("VFS run ownership was lost."));
                             }
                             actor.recheck_domain_tools().await?;
+                            Box::pin(records.validate(actor)).await?;
                             let docs = crate::domains::docs::Documents::for_agent(
                                 actor.scope(),
                                 actor.agent,
@@ -702,6 +700,7 @@ impl Run<'_, '_> {
                             .await?
                             .for_run(actor.context.run.id, actor.causality());
                             Box::pin(drafts.publish(&docs)).await?;
+                            Box::pin(records.publish(actor)).await?;
                             for event in mutations {
                                 events.append_current(actor.scope(), event).await?;
                             }

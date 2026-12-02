@@ -430,10 +430,22 @@ pub(crate) async fn insert_row(
     creator: Option<&str>,
     now: DateTime,
 ) -> Result<DataTableRow> {
+    insert_row_at(scope, table, Uuid::new_v4(), data, creator, now).await
+}
+
+/// Insert a row under the ID allocated by a workspace-bound draft.
+pub(crate) async fn insert_row_at(
+    scope: &WorkspaceScope,
+    table: Uuid,
+    id: Uuid,
+    data: Value,
+    creator: Option<&str>,
+    now: DateTime,
+) -> Result<DataTableRow> {
     found(
         WorkspaceScope::create(
             scope,
-            Uuid::new_v4(),
+            id,
             table,
             ScopedChanges::default()
                 .set(DataTableRow::data, data)?

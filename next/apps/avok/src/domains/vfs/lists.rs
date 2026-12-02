@@ -2,6 +2,8 @@
 //! before untrusted path tokens are passed to the Lists service.
 
 use async_trait::async_trait;
+use laravel::str::Uuid;
+use opencompany_authz::policy::ActionClass;
 use serde_json::json;
 use vfs_shell::{Content, Entry, FileKind, ShellError};
 
@@ -19,10 +21,11 @@ use super::{
         Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
         not_writable, slug, suffix,
     },
+    records::staged_read_limit,
     tables::{count, workspace},
 };
 
-/// Read-only views of list records and their trash.
+/// List records and their trash with an invocation-local shell view.
 pub(super) struct ListsMount;
 
 const ROOT: &[&str] = &["projects", "by-id", "by-status", "by-assignee"];
@@ -50,7 +53,7 @@ impl Mount for ListsMount {
             item.alias = matches!(relative, "by-status" | "by-assignee" | "by-id");
             return Ok(item);
         }
-        let item = resolve(&view, path, relative).await?;
+        let item = resolve(actor, &view, path, relative).await?;
         Ok(list_entry(path, &item))
     }
 
@@ -75,9 +78,8 @@ impl Mount for ListsMount {
                 .collect());
         }
         if relative == "by-status" {
-            let rows = views::items(&view, None, None, false, DISCOVERY_LIMIT)
-                .await
-                .map_err(|error| domain_error(path, error))?;
+            let rows =
+                item_collection(actor, &view, path, None, None, false, DISCOVERY_LIMIT).await?;
             return Ok(rows
                 .into_iter()
                 .map(|row| row.status)
@@ -103,11 +105,18 @@ impl Mount for ListsMount {
                 .collect());
         }
         let (rows, aliases) = match relative {
-            "projects" => (projects(&view, path).await?, false),
+            "projects" => (projects(actor, &view, path).await?, false),
             "by-id" | ".trash" => (
-                views::items(&view, None, None, relative == ".trash", limit_value)
-                    .await
-                    .map_err(|error| domain_error(path, error))?,
+                item_collection(
+                    actor,
+                    &view,
+                    path,
+                    None,
+                    None,
+                    relative == ".trash",
+                    limit_value,
+                )
+                .await?,
                 true,
             ),
             _ if group_route(relative).is_some() => {
@@ -124,9 +133,8 @@ impl Mount for ListsMount {
                 } else {
                     None
                 };
-                let rows = views::items(&view, None, None, false, DISCOVERY_LIMIT)
-                    .await
-                    .map_err(|error| domain_error(path, error))?
+                let rows = item_collection(actor, &view, path, None, None, false, DISCOVERY_LIMIT)
+                    .await?
                     .into_iter()
                     .filter(|item| {
                         if group == "by-status" {
@@ -140,13 +148,19 @@ impl Mount for ListsMount {
                 (rows, true)
             }
             _ => {
-                let folder = resolve(&view, path, relative).await?;
+                let folder = resolve(actor, &view, path, relative).await?;
                 if !folder.is_folder || folder.deleted_at.is_some() {
                     return Err(not_readable(path));
                 }
-                (children(&view, path, &folder.id).await?, false)
+                (children(actor, &view, path, &folder.id).await?, false)
             }
         };
+        if let Some(journal) = &actor.record_drafts {
+            let mut journal = journal.lock().await;
+            for row in rows.iter().take(limit) {
+                journal.observe_item(row)?;
+            }
+        }
         let mut counts = std::collections::BTreeMap::new();
         for row in &rows {
             *counts.entry(slug(&row.title)).or_insert(0_u32) += 1;
@@ -189,7 +203,7 @@ impl Mount for ListsMount {
             return Err(not_readable(path));
         }
         let view = workspace(actor, path).await?;
-        let item = resolve(&view, path, relative).await?;
+        let item = resolve(actor, &view, path, relative).await?;
         if item.is_folder {
             return Err(not_readable(path));
         }
@@ -228,7 +242,7 @@ impl Mount for ListsMount {
                 _ => return Err(not_writable(path)),
             };
             actor.require_domain_tool("create_list_item", path).await?;
-            let parent = resolve(&view, path, project).await?;
+            let parent = resolve(actor, &view, path, project).await?;
             if !parent.is_folder {
                 return Err(not_writable(path));
             }
@@ -252,12 +266,19 @@ impl Mount for ListsMount {
                 collaborator_ids: Vec::new(),
                 is_folder: false,
             };
+            if let Some(journal) = &actor.record_drafts {
+                let item = items::draft_create(&editor, Uuid::new_v4().to_string(), &input)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                let item = journal.lock().await.create_item(item, input)?;
+                return Ok(changed(path, item, "created"));
+            }
             let item = items::create_item(&editor, input)
                 .await
                 .map_err(|error| domain_error(path, error))?;
             return Ok(changed(path, item, "created"));
         }
-        let item = resolve(&view, path, relative).await?;
+        let item = resolve(actor, &view, path, relative).await?;
         if item.is_folder {
             return Err(not_writable(path));
         }
@@ -287,8 +308,23 @@ impl Mount for ListsMount {
                 let (fields, body_version) = edit_front_matter(front, &item)?;
                 (fields, Some(body.into()), version.clone().or(body_version))
             }
+            Write::Overwrite { bytes, version } if live && actor.record_drafts.is_some() => {
+                let text = std::str::from_utf8(bytes)
+                    .map_err(|_| ShellError::invalid("List items require UTF-8 markdown."))?;
+                let (front, body) = front_matter(text)?;
+                let (fields, body_version) = edit_front_matter(front, &item)?;
+                (fields, Some(body.into()), version.clone().or(body_version))
+            }
             Write::Remove { .. } if live => {
                 actor.require_domain_tool("delete_list_item", path).await?;
+                if let Some(journal) = &actor.record_drafts {
+                    editor
+                        .authorize(item.id.clone(), ActionClass::Delete)
+                        .map_err(|error| domain_error(path, error))?;
+                    require_leaf(actor, &item, path).await?;
+                    let item = journal.lock().await.trash_item(item, true, actor.agent)?;
+                    return Ok(changed(path, item, "trashed"));
+                }
                 items::trash_item(&editor, &item.id)
                     .await
                     .map_err(|error| domain_error(path, error))?;
@@ -302,9 +338,17 @@ impl Mount for ListsMount {
                 let target = destination
                     .strip_prefix("/lists/")
                     .ok_or_else(|| not_writable(destination))?;
-                let parent = resolve(&view, destination, target).await?;
+                let parent = resolve(actor, &view, destination, target).await?;
                 if !parent.is_folder || item.parent_id.as_deref() != Some(&parent.id) {
                     return Err(not_writable(destination));
+                }
+                if let Some(journal) = &actor.record_drafts {
+                    editor
+                        .authorize(item.id.clone(), ActionClass::ReversibleEdit)
+                        .map_err(|error| domain_error(path, error))?;
+                    require_leaf(actor, &item, path).await?;
+                    let item = journal.lock().await.trash_item(item, false, actor.agent)?;
+                    return Ok(changed(destination, item, "restored"));
                 }
                 let revived = items::restore_item(&editor, &item.id)
                     .await
@@ -315,7 +359,7 @@ impl Mount for ListsMount {
         };
         actor.require_domain_tool("update_list_item", path).await?;
         let current = views::list_version(&item);
-        if matches!(write, Write::Content { .. }) && version.is_none() {
+        if matches!(write, Write::Content { .. } | Write::Overwrite { .. }) && version.is_none() {
             return Err(ShellError::invalid(
                 "Read the list item and pass its version.",
             ));
@@ -336,6 +380,13 @@ impl Mount for ListsMount {
             due_date: fields.due_date,
             ..Default::default()
         };
+        if let Some(journal) = &actor.record_drafts {
+            let staged = items::draft_update(&editor, item, edit.clone())
+                .await
+                .map_err(|error| domain_error(path, error))?;
+            let staged = journal.lock().await.edit_item(staged, edit)?;
+            return Ok(changed(path, staged, "updated"));
+        }
         let updated = items::update_item(&editor, &item.id, edit)
             .await
             .map_err(|error| domain_error(path, error))?;
@@ -348,42 +399,141 @@ fn group_route(relative: &str) -> Option<(&str, &str)> {
     (matches!(group, "by-status" | "by-assignee") && !token.contains('/')).then_some((group, token))
 }
 
-async fn projects(view: &WorkspaceView, path: &str) -> Result<Vec<ListItem>, ShellError> {
-    Ok(views::items(view, None, Some(true), false, DISCOVERY_LIMIT)
+async fn require_leaf(actor: &Binding<'_>, item: &ListItem, path: &str) -> Result<(), ShellError> {
+    items::require_leaf(actor.scope(), &item.id)
         .await
-        .map_err(|error| domain_error(path, error))?
+        .map_err(|error| {
+            if error.status().as_u16() == 409 {
+                staged_read_limit(path)
+            } else {
+                domain_error(path, error)
+            }
+        })
+}
+
+/// A staged list can be merged exactly when the live result fits the mount's
+/// discovery budget. Pending changes are never silently omitted from a page.
+async fn item_collection(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    path: &str,
+    parent: Option<&str>,
+    folder: Option<bool>,
+    trash: bool,
+    limit: u32,
+) -> Result<Vec<ListItem>, ShellError> {
+    let drafts = match &actor.record_drafts {
+        Some(journal) => journal.lock().await.item_drafts(),
+        None => Vec::new(),
+    };
+    let request = if drafts.is_empty() {
+        limit
+    } else {
+        DISCOVERY_LIMIT
+    };
+    let rows = views::items(view, parent, folder, trash, request)
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    if drafts.is_empty() {
+        return Ok(rows);
+    }
+    if rows.len() >= DISCOVERY_LIMIT as usize {
+        return Err(staged_read_limit(path));
+    }
+    let mut merged = rows
         .into_iter()
-        .filter(|folder| folder.parent_id.is_none())
-        .collect())
+        .map(|row| (row.id.clone(), row))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for row in drafts {
+        if row.deleted_at.is_some() == trash
+            && parent.is_none_or(|parent| row.parent_id.as_deref() == Some(parent))
+            && folder.is_none_or(|folder| row.is_folder == folder)
+        {
+            merged.insert(row.id.clone(), row);
+        } else {
+            merged.remove(&row.id);
+        }
+    }
+    let mut rows = merged.into_values().collect::<Vec<_>>();
+    rows.sort_unstable_by(|a, b| (a.position, &a.id).cmp(&(b.position, &b.id)));
+    rows.truncate(limit as usize);
+    Ok(rows)
+}
+
+async fn projects(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    path: &str,
+) -> Result<Vec<ListItem>, ShellError> {
+    Ok(
+        item_collection(actor, view, path, None, Some(true), false, DISCOVERY_LIMIT)
+            .await?
+            .into_iter()
+            .filter(|folder| folder.parent_id.is_none())
+            .collect(),
+    )
 }
 
 async fn children(
+    actor: &Binding<'_>,
     view: &WorkspaceView,
     path: &str,
     parent: &str,
 ) -> Result<Vec<ListItem>, ShellError> {
-    views::items(view, Some(parent), None, false, DISCOVERY_LIMIT)
-        .await
-        .map_err(|error| domain_error(path, error))
+    item_collection(
+        actor,
+        view,
+        path,
+        Some(parent),
+        None,
+        false,
+        DISCOVERY_LIMIT,
+    )
+    .await
 }
 
-async fn resolve(view: &WorkspaceView, path: &str, relative: &str) -> Result<ListItem, ShellError> {
+async fn resolve(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    path: &str,
+    relative: &str,
+) -> Result<ListItem, ShellError> {
     let (group, tail) = relative.split_once('/').ok_or_else(|| not_found(path))?;
     let mut parts = tail.split('/');
     let first = parts.next().ok_or_else(|| not_found(path))?;
     let id = first.strip_suffix(".md").unwrap_or(first);
     let mut item = match group {
-        "by-id" | ".trash" => views::item(view, id, group == ".trash")
-            .await
-            .map_err(|error| domain_error(path, error))?,
-        "projects" => named(projects(view, path).await?, first, path)?,
+        "by-id" | ".trash" => {
+            let trashed = group == ".trash";
+            let observed = match &actor.record_drafts {
+                Some(journal) => journal.lock().await.item(id, trashed, path),
+                None => None,
+            };
+            match observed {
+                Some(result) => result?,
+                None => views::item(view, id, trashed)
+                    .await
+                    .map_err(|error| domain_error(path, error))?,
+            }
+        }
+        "projects" => named(projects(actor, view, path).await?, first, path)?,
         _ => return Err(not_found(path)),
     };
     for part in parts {
         if !item.is_folder || item.deleted_at.is_some() {
             return Err(not_found(path));
         }
-        item = named(children(view, path, &item.id).await?, part, path)?;
+        if let Some(journal) = &actor.record_drafts {
+            journal.lock().await.observe_item(&item)?;
+        }
+        item = named(children(actor, view, path, &item.id).await?, part, path)?;
+    }
+    if let Some(journal) = &actor.record_drafts {
+        let mut journal = journal.lock().await;
+        journal.observe_item(&item)?;
+        return journal
+            .item(&item.id, item.deleted_at.is_some(), path)
+            .unwrap_or(Ok(item));
     }
     Ok(item)
 }

@@ -11,6 +11,7 @@ mod docs;
 mod host;
 mod lists;
 mod mounts;
+mod records;
 mod tables;
 mod tools;
 mod workspace;
@@ -28,6 +29,7 @@ pub(super) struct Binding<'a> {
     context: &'a ToolContext<'a>,
     agent: &'a str,
     events: crate::domains::events::EventLog,
+    record_drafts: Option<tokio::sync::Mutex<records::Journal>>,
     drafts: tokio::sync::Mutex<crate::domains::docs::overlay::Drafts>,
     tools: tokio::sync::Mutex<BTreeMap<String, String>>,
 }
@@ -48,6 +50,7 @@ impl<'a> Binding<'a> {
             context,
             agent,
             events,
+            record_drafts: tracking.then(Default::default),
             drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
                 context.scope,
                 tracking,

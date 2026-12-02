@@ -80,6 +80,16 @@ pub(crate) async fn children(
     query.order_by(ListItem::id.asc()).get().await
 }
 
+/// Detect any child regardless of trash state, including malformed legacy leaves.
+pub(crate) async fn has_children(scope: &WorkspaceScope, id: &str) -> Result<bool> {
+    Ok(scope
+        .query::<ListItem>()
+        .filter(ListItem::parent_id.eq(id))
+        .first()
+        .await?
+        .is_some())
+}
+
 pub(crate) async fn next_position(
     scope: &WorkspaceScope,
     parent: Option<&str>,
@@ -139,8 +149,63 @@ impl From<&ListItem> for ItemFields {
     }
 }
 
+/// Render the database fields of a new item without inserting it.
+pub(crate) fn draft_item(
+    scope: &WorkspaceScope,
+    id: String,
+    creator: &str,
+    folder: bool,
+    fields: ItemFields,
+    at: DateTime,
+) -> ListItem {
+    ListItem {
+        __connection: Default::default(),
+        id,
+        workspace_id: scope.id(),
+        creator_id: Some(creator.to_owned()),
+        is_folder: folder,
+        created_on: Some(at),
+        updated_on: Some(at),
+        deleted_at: None,
+        deleted_by: None,
+        trash_batch_id: None,
+        title: fields.title,
+        description: fields.description,
+        parent_id: fields.parent_id,
+        status: fields.status,
+        priority: fields.priority,
+        assignee_id: fields.assignee_id,
+        channel_id: fields.channel_id,
+        due_date: fields.due_date,
+        position: fields.position,
+        completed_at: fields.completed_at,
+        estimated_cost: fields.estimated_cost,
+    }
+}
+
+/// Apply domain-validated field values to a draft before publication.
+pub(crate) fn project_item(mut item: ListItem, fields: ItemFields, at: DateTime) -> ListItem {
+    item.title = fields.title;
+    item.description = fields.description;
+    item.parent_id = fields.parent_id;
+    item.status = fields.status;
+    item.priority = fields.priority;
+    item.assignee_id = fields.assignee_id;
+    item.channel_id = fields.channel_id;
+    item.due_date = fields.due_date;
+    item.position = fields.position;
+    item.completed_at = fields.completed_at;
+    item.estimated_cost = fields.estimated_cost;
+    item.updated_on = Some(at);
+    item
+}
+
 pub(crate) enum SaveItem<'a> {
-    New { creator: &'a str, folder: bool },
+    New {
+        creator: &'a str,
+        folder: bool,
+        id: Option<String>,
+    },
     Existing(&'a str),
 }
 
@@ -164,10 +229,14 @@ pub(crate) async fn save_item(
         .set(ListItem::estimated_cost, fields.estimated_cost)?
         .set(ListItem::updated_on, Some(now))?;
     match target {
-        SaveItem::New { creator, folder } => found(
+        SaveItem::New {
+            creator,
+            folder,
+            id,
+        } => found(
             WorkspaceScope::create(
                 scope,
-                Uuid::new_v4().to_string(),
+                id.unwrap_or_else(|| Uuid::new_v4().to_string()),
                 (),
                 changes
                     .set(ListItem::creator_id, Some(creator.to_owned()))?
@@ -643,6 +712,7 @@ pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime
                 SaveItem::New {
                     creator: owner,
                     folder: true,
+                    id: None,
                 },
                 fields("Office Move", None),
                 now,
@@ -665,6 +735,7 @@ pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime
             SaveItem::New {
                 creator: owner,
                 folder: false,
+                id: None,
             },
             fields("Book movers", Some(project.id)),
             now,

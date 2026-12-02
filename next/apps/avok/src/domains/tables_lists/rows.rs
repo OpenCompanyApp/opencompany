@@ -64,6 +64,30 @@ pub async fn create_row(editor: &Editor<'_>, table: Uuid, data: Cells) -> Result
     .await
 }
 
+/// Publish a staged row with its original virtual identity.
+pub(crate) async fn create_row_at(
+    editor: &Editor<'_>,
+    table: Uuid,
+    id: Uuid,
+    data: Cells,
+) -> Result<DataTableRow> {
+    let scope = editor.scope();
+    repository::lock_table(scope, table).await?;
+    editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
+    validate_cells(scope, table, &data).await?;
+    let row = repository::insert_row_at(
+        scope,
+        table,
+        id,
+        Value::Object(data),
+        Some(editor.actor),
+        now(),
+    )
+    .await?;
+    version_and_event(editor, None, &row, "created").await?;
+    Ok(row)
+}
+
 /// Atomically create rows for HTTP bulk create or an already decoded import.
 pub async fn create_rows(
     editor: &Editor<'_>,

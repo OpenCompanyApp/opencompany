@@ -1,0 +1,417 @@
+//! Sparse table and list snapshots owned by one shell invocation. Drafts are
+//! visible through the mount adapters and consume no database write locks.
+//! The ordered, typed journal is the input to publication or future review,
+//! CLI push, and batch adapters. A batch must bind bases before merging items.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use laravel::{Result as AppResult, str::Uuid};
+use serde::Serialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use vfs_shell::ShellError;
+
+use super::{Binding, mounts::not_found, tables::workspace};
+use crate::{
+    domains::tables_lists::{items, now, rows, views},
+    models::{
+        lists::ListItem,
+        tables::{DataTable, DataTableRow, draft_row},
+    },
+};
+
+type RowKey = (Uuid, Uuid);
+
+/// The first scoped observation and the most recent staged representation.
+struct Observed<T> {
+    base: Option<T>,
+    draft: Option<T>,
+}
+
+/// One in-memory journal across the row and item mounts. Only the publisher
+/// can consume it to run domain mutations as the original agent.
+#[derive(Default)]
+pub(super) struct Journal {
+    rows: BTreeMap<RowKey, Observed<DataTableRow>>,
+    items: BTreeMap<String, Observed<ListItem>>,
+    operations: Vec<Operation>,
+    bytes: usize,
+}
+
+enum Operation {
+    CreateRow(RowKey, rows::Cells),
+    EditRow(RowKey, rows::Cells),
+    TrashRow(RowKey, bool),
+    CreateItem(String, items::NewItem),
+    EditItem(String, items::ItemEdit),
+    TrashItem(String, bool),
+}
+
+impl Journal {
+    /// Return the current point view, including draft trash and canonical IDs.
+    pub(super) fn row(
+        &self,
+        key: RowKey,
+        trashed: bool,
+        path: &str,
+    ) -> Option<Result<DataTableRow, ShellError>> {
+        self.rows
+            .get(&key)
+            .map(|seen| point(seen, trashed, path, |r| r.deleted_at.is_some()))
+    }
+
+    pub(super) fn row_is_staged(&self, key: RowKey) -> bool {
+        self.rows.get(&key).is_some_and(|seen| seen.draft.is_some())
+    }
+
+    pub(super) fn item(
+        &self,
+        id: &str,
+        trashed: bool,
+        path: &str,
+    ) -> Option<Result<ListItem, ShellError>> {
+        self.items
+            .get(id)
+            .map(|seen| point(seen, trashed, path, |r| r.deleted_at.is_some()))
+    }
+
+    /// Retain the first read even if a later read observes another revision.
+    pub(super) fn observe_row(&mut self, row: &DataTableRow) -> Result<(), ShellError> {
+        let key = (row.table_id, row.id);
+        if !self.rows.contains_key(&key) {
+            self.reserve(row.data.to_string().len())?;
+            self.rows.insert(
+                key,
+                Observed {
+                    base: Some(row.clone()),
+                    draft: None,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    pub(super) fn observe_item(&mut self, row: &ListItem) -> Result<(), ShellError> {
+        if !self.items.contains_key(&row.id) {
+            self.reserve(row.description.len())?;
+            self.items.insert(
+                row.id.clone(),
+                Observed {
+                    base: Some(row.clone()),
+                    draft: None,
+                },
+            );
+        }
+        Ok(())
+    }
+
+    /// Only changed objects alter collection membership or ordering.
+    pub(super) fn table_drafts(&self, table: Uuid) -> Vec<DataTableRow> {
+        self.rows
+            .iter()
+            .filter(|((id, _), _)| *id == table)
+            .filter_map(|(_, seen)| seen.draft.clone())
+            .collect()
+    }
+
+    pub(super) fn item_drafts(&self) -> Vec<ListItem> {
+        self.items
+            .values()
+            .filter_map(|seen| seen.draft.clone())
+            .collect()
+    }
+
+    /// Stage an insert with a stable server-generated ID.
+    pub(super) fn create_row(
+        &mut self,
+        table: Uuid,
+        data: rows::Cells,
+        actor: &str,
+    ) -> Result<DataTableRow, ShellError> {
+        let id = Uuid::new_v4();
+        let row = draft_row(table, id, Value::Object(data.clone()), actor, now());
+        self.stage_row(row, Operation::CreateRow((table, id), data))
+    }
+
+    pub(super) fn edit_row(
+        &mut self,
+        mut row: DataTableRow,
+        data: rows::Cells,
+    ) -> Result<DataTableRow, ShellError> {
+        let key = (row.table_id, row.id);
+        let mut next = rows::cells(&row.data);
+        next.extend(data.clone());
+        row.data = Value::Object(next);
+        row.updated_on = Some(now());
+        self.stage_row(row, Operation::EditRow(key, data))
+    }
+
+    pub(super) fn trash_row(
+        &mut self,
+        mut row: DataTableRow,
+        trashed: bool,
+        actor: &str,
+    ) -> Result<DataTableRow, ShellError> {
+        let key = (row.table_id, row.id);
+        row.deleted_at = trashed.then(now);
+        row.deleted_by = trashed.then(|| actor.to_owned());
+        self.stage_row(row, Operation::TrashRow(key, trashed))
+    }
+
+    fn stage_row(&mut self, row: DataTableRow, op: Operation) -> Result<DataTableRow, ShellError> {
+        self.reserve(row.data.to_string().len().saturating_mul(2))?;
+        self.rows
+            .entry((row.table_id, row.id))
+            .or_insert(Observed {
+                base: None,
+                draft: None,
+            })
+            .draft = Some(row.clone());
+        self.operations.push(op);
+        Ok(row)
+    }
+
+    pub(super) fn create_item(
+        &mut self,
+        row: ListItem,
+        input: items::NewItem,
+    ) -> Result<ListItem, ShellError> {
+        let id = row.id.clone();
+        self.stage_item(row, Operation::CreateItem(id, input))
+    }
+
+    pub(super) fn edit_item(
+        &mut self,
+        row: ListItem,
+        input: items::ItemEdit,
+    ) -> Result<ListItem, ShellError> {
+        let id = row.id.clone();
+        self.stage_item(row, Operation::EditItem(id, input))
+    }
+
+    pub(super) fn trash_item(
+        &mut self,
+        mut row: ListItem,
+        trashed: bool,
+        actor: &str,
+    ) -> Result<ListItem, ShellError> {
+        let id = row.id.clone();
+        row.deleted_at = trashed.then(now);
+        row.deleted_by = trashed.then(|| actor.to_owned());
+        row.trash_batch_id = trashed.then(|| Uuid::new_v4().to_string());
+        self.stage_item(row, Operation::TrashItem(id, trashed))
+    }
+
+    fn stage_item(&mut self, row: ListItem, op: Operation) -> Result<ListItem, ShellError> {
+        self.reserve(row.description.len().saturating_mul(2))?;
+        self.items
+            .entry(row.id.clone())
+            .or_insert(Observed {
+                base: None,
+                draft: None,
+            })
+            .draft = Some(row.clone());
+        self.operations.push(op);
+        Ok(row)
+    }
+
+    fn reserve(&mut self, bytes: usize) -> Result<(), ShellError> {
+        self.bytes = self.bytes.saturating_add(bytes.saturating_add(256));
+        if self.bytes > 64 * 1024 * 1024 || self.rows.len() + self.items.len() > 10_000 {
+            return Err(ShellError::new(
+                "limit_exceeded",
+                "VFS record overlay exceeds its snapshot budget.",
+                json!({}),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Validate under the workspace lock before any mounts publish. Table
+    /// editors also use table locks directly, so acquire those in ID order
+    /// before comparing row snapshots. Hold them through publication.
+    pub(super) async fn validate(&self, actor: &Binding<'_>) -> AppResult<()> {
+        if self.rows.is_empty() && self.items.is_empty() {
+            return Ok(());
+        }
+        let view = workspace(actor, "/").await.map_err(abort)?;
+        let tables = self
+            .rows
+            .keys()
+            .map(|(table, _)| *table)
+            .collect::<BTreeSet<_>>();
+        let mut live = BTreeMap::<Uuid, DataTable>::new();
+        for table in tables {
+            let path = format!("/tables/by-id/{table}");
+            lock_existing(&view, table, &path).await?;
+            live.insert(table, views::live_table(&view, table).await?);
+        }
+        for (&(table, id), entry) in &self.rows {
+            let Some(base) = &entry.base else { continue };
+            let path = format!("/tables/by-id/{table}/rows/by-id/{id}.json");
+            let current =
+                optional(views::row(&view, &live[&table], id, base.deleted_at.is_some()).await)?;
+            compare(&path, base, current.as_ref())?;
+        }
+        for (id, entry) in &self.items {
+            let Some(base) = &entry.base else { continue };
+            let path = format!("/lists/by-id/{id}");
+            let current = optional(views::item(&view, id, base.deleted_at.is_some()).await)?;
+            compare(&path, base, current.as_ref())?;
+            if self
+                .operations
+                .iter()
+                .any(|op| matches!(op, Operation::TrashItem(key, _) if key == id))
+            {
+                // A leaf must remain a leaf even for malformed historical data.
+                items::require_leaf(actor.scope(), id)
+                    .await
+                    .map_err(|error| {
+                        if error.status().as_u16() == 409 {
+                            abort(ShellError::new(
+                                "conflict",
+                                "The list item's children changed.",
+                                json!({"path": path, "diff": {"children": "present"}}),
+                            ))
+                        } else {
+                            error
+                        }
+                    })?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Use normal governed domain APIs so change_records, versions and their
+    /// events are in the same transaction as the shell receipt.
+    pub(super) async fn publish(self, actor: &Binding<'_>) -> AppResult<()> {
+        if self.operations.is_empty() {
+            return Ok(());
+        }
+        let facts = actor.editor_facts("/").await.map_err(abort)?;
+        let editor = actor.editor(&facts);
+        for op in self.operations {
+            match op {
+                Operation::CreateRow((table, id), data) => {
+                    rows::create_row_at(&editor, table, id, data).await?;
+                }
+                Operation::EditRow((table, id), data) => {
+                    rows::update_row(&editor, table, id, data, rows::CellEdit::Merge, None).await?;
+                }
+                Operation::TrashRow((table, id), true) => {
+                    rows::trash_row(&editor, table, id, None).await?
+                }
+                Operation::TrashRow((table, id), false) => {
+                    rows::restore_row(&editor, table, id, None).await?;
+                }
+                Operation::CreateItem(id, input) => {
+                    items::create_item_at(&editor, input, None, Some(id)).await?;
+                }
+                Operation::EditItem(id, input) => {
+                    items::update_item(&editor, &id, input).await?;
+                }
+                Operation::TrashItem(id, true) => items::trash_item(&editor, &id).await?,
+                Operation::TrashItem(id, false) => {
+                    items::restore_item(&editor, &id).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn point<T: Clone>(
+    seen: &Observed<T>,
+    trashed: bool,
+    path: &str,
+    state: impl FnOnce(&T) -> bool,
+) -> Result<T, ShellError> {
+    seen.draft
+        .as_ref()
+        .or(seen.base.as_ref())
+        .filter(|row| state(row) == trashed)
+        .cloned()
+        .ok_or_else(|| not_found(path))
+}
+
+async fn lock_existing(
+    view: &crate::domains::workspace_view::WorkspaceView,
+    table: Uuid,
+    path: &str,
+) -> AppResult<()> {
+    if optional(views::lock_table(view, table).await)?.is_none() {
+        return Err(abort(ShellError::new(
+            "conflict",
+            "The table is no longer live.",
+            json!({"path": path, "diff": {"current": null}}),
+        )));
+    }
+    Ok(())
+}
+
+fn optional<T>(result: AppResult<T>) -> AppResult<Option<T>> {
+    match result {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.status().as_u16() == 404 => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+/// Preserve non-timestamp changes on historical rows too. A field delta
+/// includes visible, bounded before/after values and hashes for large values.
+fn compare<T: Serialize>(path: &str, before: &T, current: Option<&T>) -> AppResult<()> {
+    let before = serde_json::to_value(before)?;
+    let current = serde_json::to_value(current)?;
+    if before == current {
+        return Ok(());
+    }
+    let changes = before
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(field, old)| current.get(*field) != Some(*old))
+        .map(|(field, old)| {
+            (
+                field.clone(),
+                json!({"base": bounded(old), "current": current.get(field).map(bounded)}),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>();
+    Err(abort(ShellError::new(
+        "conflict",
+        "The record changed while the script was running.",
+        json!({"path": path, "diff": changes}),
+    )))
+}
+
+fn bounded(value: &Value) -> Value {
+    let bytes = value.to_string();
+    if bytes.len() <= 4096 {
+        value.clone()
+    } else {
+        json!({"sha256": hex::encode(Sha256::digest(bytes))})
+    }
+}
+
+pub(super) fn abort(error: ShellError) -> laravel::Error {
+    laravel::Error::new(if error.code == "conflict" { 409 } else { 422 }, error)
+}
+
+/// Drafts use a content-bound token because domain history is written at commit.
+pub(super) fn draft_row_version(row: &DataTableRow) -> String {
+    format!(
+        "staged:{}",
+        hex::encode(Sha256::digest(
+            json!([row.id, row.data, row.deleted_at]).to_string()
+        ))
+    )
+}
+
+/// Collection cursors cannot refer to invocation-local projections.
+pub(super) fn staged_read_limit(path: &str) -> ShellError {
+    ShellError::new(
+        "staged_read_limit",
+        "This staged collection does not fit in one read. Use point lookups or read it after the script commits.",
+        json!({"path": path}),
+    )
+}

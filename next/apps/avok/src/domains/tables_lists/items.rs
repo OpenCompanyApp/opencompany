@@ -65,6 +65,64 @@ pub(super) async fn create_locked(
     input: NewItem,
     estimated_cost: Option<Decimal>,
 ) -> Result<ListItem> {
+    create_item_at(editor, input, estimated_cost, None).await
+}
+
+/// Publish a staged item under its original virtual identity. The caller
+/// holds the workspace mutation lock for validation, publication and audit.
+pub(crate) async fn create_item_at(
+    editor: &Editor<'_>,
+    input: NewItem,
+    estimated_cost: Option<Decimal>,
+    id: Option<String>,
+) -> Result<ListItem> {
+    let scope = editor.scope();
+    let (fields, at) = prepare_create(editor, &input, estimated_cost).await?;
+    let item = repository::save_item(
+        scope,
+        SaveItem::New {
+            creator: editor.actor,
+            folder: input.is_folder,
+            id,
+        },
+        fields,
+        at,
+    )
+    .await?;
+    repository::replace_collaborators(scope, &item.id, &input.collaborator_ids).await?;
+    record_and_emit(
+        editor,
+        &item,
+        "created",
+        None,
+        Some(snapshot(scope, &item).await?),
+    )
+    .await?;
+    Ok(item)
+}
+
+/// Validate and render a prospective item without saving it.
+pub(crate) async fn draft_create(
+    editor: &Editor<'_>,
+    id: String,
+    input: &NewItem,
+) -> Result<ListItem> {
+    let (fields, at) = prepare_create(editor, input, None).await?;
+    Ok(repository::draft_item(
+        editor.scope(),
+        id,
+        editor.actor,
+        input.is_folder,
+        fields,
+        at,
+    ))
+}
+
+async fn prepare_create(
+    editor: &Editor<'_>,
+    input: &NewItem,
+    estimated_cost: Option<Decimal>,
+) -> Result<(ItemFields, laravel::time::civil::DateTime)> {
     let scope = editor.scope();
     editor.authorize(
         input
@@ -90,64 +148,55 @@ pub(super) async fn create_locked(
     } else {
         input
             .status
+            .clone()
             .unwrap_or_else(|| default_status(&statuses).to_owned())
     };
     let done = is_done(&statuses, &status)? && !input.is_folder;
     let priority = if input.is_folder {
         "medium".into()
     } else {
-        input.priority.unwrap_or_else(|| "medium".into())
+        input.priority.clone().unwrap_or_else(|| "medium".into())
     };
     validate_priority(&priority)?;
     let position =
         repository::next_position(scope, input.parent_id.as_deref(), input.is_folder, &status)
             .await?;
     let at = now();
-    let item = repository::save_item(
-        scope,
-        SaveItem::New {
-            creator: editor.actor,
-            folder: input.is_folder,
-        },
+    Ok((
         ItemFields {
-            title: input.title,
-            description: input.description.unwrap_or_default(),
-            parent_id: input.parent_id,
+            title: input.title.clone(),
+            description: input.description.clone().unwrap_or_default(),
+            parent_id: input.parent_id.clone(),
             status,
             priority,
-            assignee_id: input.assignee_id,
-            channel_id: input.channel_id,
+            assignee_id: input.assignee_id.clone(),
+            channel_id: input.channel_id.clone(),
             due_date: input.due_date,
             position,
             completed_at: done.then_some(at),
             estimated_cost,
         },
         at,
-    )
-    .await?;
-    repository::replace_collaborators(scope, &item.id, &input.collaborator_ids).await?;
-    record_and_emit(
-        editor,
-        &item,
-        "created",
-        None,
-        Some(snapshot(scope, &item).await?),
-    )
-    .await?;
-    Ok(item)
+    ))
 }
 
-/// Patch a live item and its optional collaborator replacement atomically.
-pub async fn update_item(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<ListItem> {
-    editor
-        .scope()
-        .serialize(async || update_locked(editor, id, edit).await)
-        .await
+/// Validate and render an edit against the current draft or live item.
+pub(crate) async fn draft_update(
+    editor: &Editor<'_>,
+    item: ListItem,
+    edit: ItemEdit,
+) -> Result<ListItem> {
+    let (fields, at) = prepare_update(editor, &item, edit).await?;
+    Ok(repository::project_item(item, fields, at))
 }
 
-async fn update_locked(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<ListItem> {
+async fn prepare_update(
+    editor: &Editor<'_>,
+    item: &ListItem,
+    edit: ItemEdit,
+) -> Result<(ItemFields, laravel::time::civil::DateTime)> {
     let scope = editor.scope();
-    let item = repository::item(scope, id, Some(false)).await?;
+    let id = item.id.as_str();
     editor.authorize(id.to_owned(), ActionClass::ReversibleEdit)?;
     if let Some(title) = &edit.title {
         validate_text("title", title, 255)?;
@@ -170,8 +219,7 @@ async fn update_locked(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<
     )
     .await?;
 
-    let previous = snapshot(scope, &item).await?;
-    let mut fields = ItemFields::from(&item);
+    let mut fields = ItemFields::from(item);
     let at = now();
     if let Some(status) = edit.status {
         fields.completed_at =
@@ -193,6 +241,22 @@ async fn update_locked(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<
     fields.channel_id = edit.channel_id.unwrap_or(fields.channel_id);
     fields.due_date = edit.due_date.unwrap_or(fields.due_date);
     fields.position = edit.position.unwrap_or(fields.position);
+    Ok((fields, at))
+}
+
+/// Patch a live item and its optional collaborator replacement atomically.
+pub async fn update_item(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<ListItem> {
+    editor
+        .scope()
+        .serialize(async || update_locked(editor, id, edit).await)
+        .await
+}
+
+async fn update_locked(editor: &Editor<'_>, id: &str, edit: ItemEdit) -> Result<ListItem> {
+    let scope = editor.scope();
+    let item = repository::item(scope, id, Some(false)).await?;
+    let (fields, at) = prepare_update(editor, &item, edit.clone()).await?;
+    let previous = snapshot(scope, &item).await?;
     let updated = repository::save_item(scope, SaveItem::Existing(id), fields, at).await?;
     if let Some(collaborators) = edit.collaborator_ids {
         repository::replace_collaborators(scope, id, &collaborators).await?;
@@ -227,6 +291,15 @@ pub(crate) async fn reorder(
             Ok(())
         })
         .await
+}
+
+/// Shell item drafts operate on leaves. Refuse an inconsistent legacy subtree
+/// whose mutations would otherwise extend beyond the staged records.
+pub(crate) async fn require_leaf(scope: &WorkspaceScope, id: &str) -> Result<()> {
+    if repository::has_children(scope, id).await? {
+        return Err(laravel::abort(409));
+    }
+    Ok(())
 }
 
 /// Trash a project and its live descendants as one attributed batch.
