@@ -1,0 +1,41 @@
+{
+    "channel_id": "3100000000000000002",
+    "channel": {
+        "id": "3100000000000000002",
+        "name": "deploy-release",
+        "type": 11
+    },
+    "application_id": "1100000000000000001",
+    "guild_id": "2900000000000000001",
+    "member": {
+        "user": {
+            "id": "3750000000000000001",
+            "username": "iris",
+            "global_name": "Iris & Forge",
+            "avatar": null,
+            "discriminator": "0",
+            "public_flags": 0
+        },
+        "roles": [],
+        "premium_since": null,
+        "pending": false,
+        "nick": null,
+        "mute": false,
+        "deaf": false,
+        "joined_at": "2026-11-02T15:00:00.000000+00:00",
+        "flags": 0
+    },
+    "token": "fixture-interaction-token",
+    "version": 1,
+    "app_permissions": "277025508352",
+    "locale": "en-US",
+    "guild_locale": "en-US",
+    "context": 0,
+    "id": "1200000000000000005",
+    "type": 2,
+    "data": {
+        "id": "1000000000000000001",
+        "name": "status",
+        "type": 1
+    }
+}

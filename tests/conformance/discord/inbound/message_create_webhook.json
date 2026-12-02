@@ -1,0 +1,32 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_CREATE",
+    "data": {
+        "id": "1300000000000000004",
+        "channel_id": "3100000000000000001",
+        "guild_id": "2900000000000000001",
+        "webhook_id": "1500000000000000001",
+        "application_id": "1600000000000000001",
+        "author": {
+            "id": "1500000000000000001",
+            "username": "CI",
+            "global_name": null,
+            "discriminator": "0000",
+            "avatar": null,
+            "public_flags": 0
+        },
+        "content": "Build 42 passed",
+        "timestamp": "2026-12-02T15:15:00.000000+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "components": [],
+        "embeds": [],
+        "pinned": false,
+        "type": 0,
+        "flags": 0
+    }
+}

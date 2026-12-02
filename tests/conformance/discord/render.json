@@ -1,0 +1,166 @@
+{
+    "plain_text": [
+        {
+            "content": "Deploy **release 1.2.0** to *production* with ~~rollback~~ ready; see [runbook](https://example.test/runbook) or `run.sh`.",
+            "php": "Deploy release 1.2.0 to production with rollback ready; see runbook or run.sh."
+        },
+        {
+            "content": "Ping <@!3750000000000000001> and <@1100000000000000002>, in <#3100000000000000001>, role <@&2900000000000000005>, emoji <:party:7200000000000000001> and <a:wave:7200000000000000002>, at <t:1796223600:F> or <t:1796223600>, spoiler ||secret||.",
+            "php": "Ping @3750000000000000001 and @1100000000000000002, in #3100000000000000001, role @&2900000000000000005, emoji :party: and :wave:, at (timestamp) or (timestamp), spoiler secret."
+        },
+        {
+            "content": "__underline__ ```js\nconsole.log(\"<@3750000000000000001>\");\n``` _italic_ [unclosed](https://example.test/a) [**both**](https://example.test/b)",
+            "php": "__underline__ ``js\nconsole.log(\"@3750000000000000001\");\n`` _italic_ unclosed both"
+        }
+    ],
+    "markdown": [
+        {
+            "markdown": "**✅ Approved**\n\n**Send status update**\nBy: Iris & Forge",
+            "php": "**✅ Approved**\n\n**Send status update**\nBy: Iris & Forge"
+        },
+        {
+            "markdown": "Hello @Iris & <@3750000000000000001>: *done* @everyone",
+            "php": "Hello <@Iris> & <@3750000000000000001>: *done* <@everyone>"
+        }
+    ],
+    "cards": [
+        {
+            "name": "task",
+            "card": {
+                "title": "Deploy release",
+                "subtitle": "Production",
+                "elements": [
+                    {
+                        "type": "section",
+                        "elements": [
+                            {
+                                "type": "text",
+                                "content": "Ship version 1.2.0 to production"
+                            },
+                            {
+                                "type": "text",
+                                "content": "Approves the pipeline run",
+                                "style": "muted"
+                            },
+                            {
+                                "type": "text",
+                                "content": "Owner: Forge",
+                                "style": "bold"
+                            },
+                            {
+                                "type": "divider"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "fields",
+                        "fields": {
+                            "Environment": "production",
+                            "Risk": "high"
+                        }
+                    },
+                    {
+                        "type": "divider"
+                    },
+                    {
+                        "type": "actions",
+                        "actions": [
+                            {
+                                "type": "button",
+                                "action_id": "deploy:approve",
+                                "label": "Approve"
+                            },
+                            {
+                                "type": "button",
+                                "action_id": "deploy:reject",
+                                "label": "Reject"
+                            },
+                            {
+                                "type": "link",
+                                "url": "https://example.test/deploys/1",
+                                "label": "Run details"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "php": {
+                "embeds": [
+                    {
+                        "color": 5793266,
+                        "title": "Deploy release",
+                        "description": "Production\nShip version 1.2.0 to production\n*Approves the pipeline run*\n**Owner: Forge**\n───────────────────────\n───────────────────────",
+                        "fields": [
+                            {
+                                "name": "Environment",
+                                "value": "production",
+                                "inline": true
+                            },
+                            {
+                                "name": "Risk",
+                                "value": "high",
+                                "inline": true
+                            }
+                        ]
+                    }
+                ],
+                "components": [
+                    {
+                        "type": 1,
+                        "components": [
+                            {
+                                "type": 2,
+                                "style": 2,
+                                "label": "Approve",
+                                "custom_id": "deploy:approve"
+                            },
+                            {
+                                "type": 2,
+                                "style": 2,
+                                "label": "Reject",
+                                "custom_id": "deploy:reject"
+                            },
+                            {
+                                "type": 2,
+                                "style": 5,
+                                "label": "Run details",
+                                "url": "https://example.test/deploys/1"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "record",
+            "card": {
+                "title": "Table row draft",
+                "elements": [
+                    {
+                        "type": "section",
+                        "elements": [
+                            {
+                                "type": "text",
+                                "content": "Confirm before OpenCompany creates this row."
+                            }
+                        ]
+                    },
+                    {
+                        "type": "card_link",
+                        "url": "https://example.test/tables/rows/9",
+                        "label": "Open the row"
+                    }
+                ]
+            },
+            "php": {
+                "embeds": [
+                    {
+                        "color": 5793266,
+                        "title": "Table row draft",
+                        "description": "Confirm before OpenCompany creates this row.\n[Open the row](https://example.test/tables/rows/9)"
+                    }
+                ]
+            }
+        }
+    ]
+}

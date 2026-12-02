@@ -1,0 +1,673 @@
+{
+    "keys": {
+        "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680",
+        "gateway_secret": "fixture-gateway-secret"
+    },
+    "cases": [
+        {
+            "name": "ping",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 1
+                }
+            },
+            "body_file": "inbound/ping.json",
+            "headers": {
+                "X-Signature-Ed25519": "335263ccbd9c47e034d4bf4f78b24b51b19a8ad59b4f2f5485dcd0057853bac865e4391a44b384205165144326015af7452a591ebcda55e9aae92c5286c8eb02",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "application_command",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 5
+                }
+            },
+            "dispatched": {
+                "slash_command": {
+                    "command": "/status",
+                    "text": "/status Iris",
+                    "userId": "3750000000000000001",
+                    "channelId": "3100000000000000001",
+                    "triggerId": "1200000000000000001",
+                    "interactionToken": "fixture-interaction-token",
+                    "threadId": "discord:2900000000000000001:3100000000000000001"
+                }
+            },
+            "body_file": "inbound/application_command.json",
+            "headers": {
+                "X-Signature-Ed25519": "9b22cad590bc5720a42f9f53e654ee27eba0dc07c4bb7ba6b782b8f3d1bddd9fbd1ecb8d5ce06dda377eb994970fcaa251de20d372c9a091ee09987835d76d0b",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "nested_command",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 5
+                }
+            },
+            "dispatched": {
+                "slash_command": {
+                    "command": "/oc",
+                    "text": "/oc",
+                    "userId": "3750000000000000001",
+                    "channelId": "3100000000000000001",
+                    "triggerId": "1200000000000000002",
+                    "interactionToken": "fixture-interaction-token",
+                    "threadId": "discord:2900000000000000001:3100000000000000001"
+                }
+            },
+            "body_file": "inbound/nested_command.json",
+            "headers": {
+                "X-Signature-Ed25519": "bd65aa924f18e2ef6d4ef2e82366559bc54a89f3b5b859f37f261b4b8e794c44888a44ebf1ed1e2c65e2dfadae56ae891bf72b34e2f9fa7a8830f1534a1d0d02",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "typed_options",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 5
+                }
+            },
+            "dispatched": {
+                "slash_command": {
+                    "command": "/tune",
+                    "text": "/tune 5 1 0.5",
+                    "userId": "3750000000000000001",
+                    "channelId": "3100000000000000001",
+                    "triggerId": "1200000000000000003",
+                    "interactionToken": "fixture-interaction-token",
+                    "threadId": "discord:2900000000000000001:3100000000000000001"
+                }
+            },
+            "body_file": "inbound/typed_options.json",
+            "headers": {
+                "X-Signature-Ed25519": "c25d6fe221876c1c07231566be3e5055f813dca7c8a61f39cc2f7da819e0645aaa8b5c1b7c4f0332a42b4480d37bb4946fcef144dd552b84844fa1cd32fa5907",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "dm_command",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 5
+                }
+            },
+            "dispatched": {
+                "slash_command": {
+                    "command": "/status",
+                    "text": "/status",
+                    "userId": "3750000000000000001",
+                    "channelId": "3400000000000000001",
+                    "triggerId": "1200000000000000004",
+                    "interactionToken": "fixture-interaction-token",
+                    "threadId": "discord:@me:3400000000000000001"
+                }
+            },
+            "body_file": "inbound/dm_command.json",
+            "headers": {
+                "X-Signature-Ed25519": "1c43d42b6aa808e87d1a6cd5e48b2fec1f7bedfa26c27ffea02f094e0c6ccbc5406fb284b8ef59786203d1681331a689c31cdea2d1f402e24bd8accb558ce604",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "thread_command",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 5
+                }
+            },
+            "dispatched": {
+                "slash_command": {
+                    "command": "/status",
+                    "text": "/status",
+                    "userId": "3750000000000000001",
+                    "channelId": "3100000000000000002",
+                    "triggerId": "1200000000000000005",
+                    "interactionToken": "fixture-interaction-token",
+                    "threadId": "discord:2900000000000000001:3100000000000000002"
+                }
+            },
+            "body_file": "inbound/thread_command.json",
+            "headers": {
+                "X-Signature-Ed25519": "9e89e546e2bc330a611ec328a8751a8ccb068a999e381e0bb09278082877c00ea9a04c8b618789b1eb20069269575284566bdf4f6a340abe1bc114d2410aa408",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "component_button",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 6
+                }
+            },
+            "dispatched": {
+                "action": {
+                    "actionId": "approve:fixture",
+                    "value": null,
+                    "values": null,
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "triggerId": "1200000000000000006",
+                    "interactionToken": "fixture-interaction-token",
+                    "componentType": 2,
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/component_button.json",
+            "headers": {
+                "X-Signature-Ed25519": "158b339dc614960d1f3663268ce53cf180faac437dd396e92ba2dccf37fca662fd600fb7aa87f628699be4a10c67cbc3abcc2b5539d84b759b488ad01c4ed108",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "component_select",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 6
+                }
+            },
+            "dispatched": {
+                "action": {
+                    "actionId": "assignee",
+                    "value": "iris",
+                    "values": [
+                        "iris",
+                        "forge"
+                    ],
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "triggerId": "1200000000000000007",
+                    "interactionToken": "fixture-interaction-token",
+                    "componentType": 3,
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/component_select.json",
+            "headers": {
+                "X-Signature-Ed25519": "b5e018df8b0bc76b11c56fadfaa6e8885e7d12641f7474646664fbcebda4c3078eb1f5329dd8d14bf9116c18a279d654ad8f598e47b71edaecca3afdd5fb5701",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "autocomplete",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 8,
+                    "data": {
+                        "choices": []
+                    }
+                }
+            },
+            "body_file": "inbound/autocomplete.json",
+            "headers": {
+                "X-Signature-Ed25519": "c07819eccc404fe921c32ab9d4bb4920f147f5036bfe71f552d8d6deeec05f2d45b6fdc2d96e522c25b79e537492f1c77b7819458e619b4858273185cd36ef0c",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "modal_submit",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 6
+                }
+            },
+            "dispatched": {
+                "modal_submit": {
+                    "callbackId": "issue:create",
+                    "values": {
+                        "title": "Fix login",
+                        "notes": "Fails **after** lunch"
+                    },
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "triggerId": "1200000000000000009",
+                    "interactionToken": "fixture-interaction-token",
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/modal_submit.json",
+            "headers": {
+                "X-Signature-Ed25519": "d4e2cd2f4e5d46d234f263614e0a1508a49cc9ee259d96e96769eb9bbdc068a816118a2ae5b634d5f1cc364e43cc6e513820a60729a71ac0dcd00b68ba0d600f",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "unknown_type",
+            "php": {
+                "status": 400,
+                "json": {
+                    "error": "Unknown interaction type"
+                }
+            },
+            "body_file": "inbound/unknown_type.json",
+            "headers": {
+                "X-Signature-Ed25519": "98831189fd9fdc496a46f446584a759fc2437e68c7c5f55aa3a929ef4b4b71ef8ea9f43826c8f9f7ac96bf2924a987f397e01b8daccaef55a527e34a0288b601",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "missing_headers",
+            "php": {
+                "status": 401,
+                "json": {
+                    "error": "Missing signature headers"
+                }
+            },
+            "body_file": "inbound/ping.json",
+            "received_at": 1796223600
+        },
+        {
+            "name": "bad_signature_format",
+            "php": {
+                "status": 401,
+                "json": {
+                    "error": "Invalid signature format"
+                }
+            },
+            "body_file": "inbound/ping.json",
+            "headers": {
+                "X-Signature-Ed25519": "abcd",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "wrong_key",
+            "php": {
+                "status": 401,
+                "json": {
+                    "error": "Invalid signature"
+                }
+            },
+            "body_file": "inbound/ping.json",
+            "headers": {
+                "X-Signature-Ed25519": "bc223b899b9f91fed2266b3506d27d3dc4279c2a4a8479310fc4248d98bf21e447a258e9244b607fc84ba01dfc02294444625339f00f2179005e141b72c74805",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "stale_timestamp",
+            "php": {
+                "status": 200,
+                "json": {
+                    "type": 1
+                }
+            },
+            "body_file": "inbound/ping.json",
+            "headers": {
+                "X-Signature-Ed25519": "3652ad6fcbb698732ec148d173ee145a1b5f4e81594b5eb4d62af7860c5f5d6c64cc8e8e354a5060b679650c94992fc9f93354f7015f74bd97c466800ab23800",
+                "X-Signature-Timestamp": "1796222200"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "invalid_json",
+            "php": {
+                "status": 400,
+                "json": {
+                    "error": "Invalid JSON"
+                }
+            },
+            "body": "{\"type\":",
+            "headers": {
+                "X-Signature-Ed25519": "73e343088d265cd29694d09e1fa4a7cc52be36d9d647e9be4661e7dc0bc913407d33368808f46b40cda5a0a88d13baebb2cf6cd5ad5ae10ffa43247f76c30207",
+                "X-Signature-Timestamp": "1796223600"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "gateway_bad_secret",
+            "php": {
+                "status": 401,
+                "json": {
+                    "error": "Unauthorized gateway request"
+                }
+            },
+            "body": "{\n    \"type\": \"gateway_event\",\n    \"event\": \"MESSAGE_CREATE\",\n    \"data\": []\n}",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "not-the-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_create",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message": {
+                    "thread_id": "discord:2900000000000000001:3100000000000000001",
+                    "formatted": "Please review **PR #42** ~~today~~ and ping <@!1100000000000000002> in <#3100000000000000001> about ||the delay|| at <t:1796223600:F>",
+                    "id": "1300000000000000001",
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "text": "Please review PR #42 today and ping @1100000000000000002 in #3100000000000000001 about the delay at (timestamp)",
+                    "isMention": false,
+                    "author": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2026-12-02T15:00:00.000000+00:00"
+                    }
+                }
+            },
+            "body_file": "inbound/message_create.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_create_thread",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message": {
+                    "thread_id": "discord:2900000000000000001:3100000000000000002",
+                    "formatted": "Logs attached",
+                    "id": "1300000000000000002",
+                    "threadId": "discord:2900000000000000001:3100000000000000002",
+                    "text": "Logs attached",
+                    "isMention": false,
+                    "author": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2026-12-02T15:05:00.000000+00:00"
+                    },
+                    "attachments": [
+                        {
+                            "type": "image",
+                            "url": "https://cdn.discordapp.com/attachments/3100000000000000002/1400000000000000001/deploy.png?ex=682c0f3d&is=682abebd&hm=2481f30dd67f503f54d020ae3b5533b9987fae4e55f2b4e3926e08a3fae4e55f2&",
+                            "name": "deploy.png",
+                            "mimeType": "image/png",
+                            "width": 640,
+                            "height": 480
+                        },
+                        {
+                            "type": "file",
+                            "url": "https://cdn.discordapp.com/attachments/3100000000000000002/1400000000000000002/build.log",
+                            "name": "build.log",
+                            "mimeType": "text/plain"
+                        }
+                    ]
+                }
+            },
+            "body_file": "inbound/message_create_thread.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_create_dm",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message": {
+                    "thread_id": "discord:@me:3400000000000000001",
+                    "formatted": "What is the status of GIN-2835?",
+                    "id": "1300000000000000003",
+                    "threadId": "discord:@me:3400000000000000001",
+                    "text": "What is the status of GIN-2835?",
+                    "isMention": false,
+                    "author": {
+                        "userId": "3750000000000000001",
+                        "userName": "iris",
+                        "fullName": "Iris & Forge",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2026-12-02T15:10:00.000000+00:00"
+                    }
+                }
+            },
+            "body_file": "inbound/message_create_dm.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_create_webhook",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message": {
+                    "thread_id": "discord:2900000000000000001:3100000000000000001",
+                    "formatted": "Build 42 passed",
+                    "id": "1300000000000000004",
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "text": "Build 42 passed",
+                    "isMention": false,
+                    "author": {
+                        "userId": "1500000000000000001",
+                        "userName": "CI",
+                        "fullName": "CI",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2026-12-02T15:15:00.000000+00:00"
+                    }
+                }
+            },
+            "body_file": "inbound/message_create_webhook.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_update",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message_edited": {
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "messageId": "1300000000000000001",
+                    "content": "Please review PR #42 **today**"
+                }
+            },
+            "body_file": "inbound/message_update.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "message_delete",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "message_deleted": {
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "messageId": "1300000000000000001"
+                }
+            },
+            "body_file": "inbound/message_delete.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "reaction_add",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "reaction_added": {
+                    "type": "reaction_added",
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "messageId": "1300000000000000001",
+                    "emoji": "👍",
+                    "rawEmoji": "👍",
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "3750000000000000001",
+                        "fullName": "3750000000000000001",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/reaction_add.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "reaction_add_custom",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "reaction_added": {
+                    "type": "reaction_added",
+                    "threadId": "discord:2900000000000000001:3100000000000000001",
+                    "messageId": "1300000000000000001",
+                    "emoji": "party",
+                    "rawEmoji": "party",
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "3750000000000000001",
+                        "fullName": "3750000000000000001",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/reaction_add_custom.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "reaction_remove",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "dispatched": {
+                "reaction_removed": {
+                    "type": "reaction_removed",
+                    "threadId": "discord:@me:3400000000000000001",
+                    "messageId": "1300000000000000003",
+                    "emoji": "👍",
+                    "rawEmoji": "👍",
+                    "user": {
+                        "userId": "3750000000000000001",
+                        "userName": "3750000000000000001",
+                        "fullName": "3750000000000000001",
+                        "isBot": false,
+                        "isMe": false
+                    }
+                }
+            },
+            "body_file": "inbound/reaction_remove.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        },
+        {
+            "name": "thread_create",
+            "php": {
+                "status": 204,
+                "json": null
+            },
+            "body_file": "inbound/thread_create.json",
+            "headers": {
+                "X-Gateway-Source": "discord-gateway",
+                "X-Gateway-Secret": "fixture-gateway-secret",
+                "Content-Type": "application/json"
+            },
+            "received_at": 1796223600
+        }
+    ]
+}

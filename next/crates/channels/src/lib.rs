@@ -12,9 +12,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 use thiserror::Error;
 
+#[cfg(feature = "discord")]
+pub mod discord;
 #[cfg(feature = "slack")]
 pub mod slack;
-
 #[cfg(feature = "telegram")]
 pub mod telegram;
 
