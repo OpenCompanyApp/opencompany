@@ -32,12 +32,17 @@ mod permissions;
 pub(crate) use permissions::tool_permission;
 
 mod journal;
+pub(crate) use journal::record_compaction_usage;
 pub use journal::{TurnUsage, save_journal};
+
+mod compaction;
+pub(crate) use compaction::{ConversationSummary, conversation_summary, save_summary};
 
 mod delegation;
 pub use delegation::{Delegation, check_delegation};
 
 mod identity;
+pub(crate) use identity::agent_brain;
 pub use identity::{AgentIdentity, agent_identity};
 
 mod events;

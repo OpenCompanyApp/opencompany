@@ -88,7 +88,20 @@ pub async fn save_journal(
             )
             .await?;
             if let Some(usage) = usage {
-                record_usage(scope, &run, usage, now).await?;
+                let purpose = if run.kind == "chat" {
+                    "chat_response"
+                } else {
+                    run.kind.as_str()
+                };
+                record_usage(
+                    scope,
+                    run.agent_id.as_deref(),
+                    Some(run.task_id.to_string()),
+                    purpose,
+                    usage,
+                    now,
+                )
+                .await?;
             }
             Ok(true)
         })
@@ -143,10 +156,30 @@ fn cost(value: Option<f64>) -> Option<Decimal> {
         .and_then(|value| format!("{value:.8}").parse().ok())
 }
 
+/// Record a completed channel summary turn, including provider usage when a
+/// newer compaction wins the eventual checkpoint.
+pub(crate) async fn record_compaction_usage(
+    scope: &WorkspaceScope,
+    agent: &str,
+    turn: TurnUsage<'_>,
+) -> laravel::Result<()> {
+    record_usage(
+        scope,
+        Some(agent),
+        None,
+        "compaction",
+        turn,
+        Timestamp::now(),
+    )
+    .await
+}
+
 /// Attribute normalized usage to the exact run, without storing prompts or responses.
 async fn record_usage(
     scope: &WorkspaceScope,
-    run: &AgentRun,
+    agent: Option<&str>,
+    task: Option<String>,
+    purpose: &str,
     turn: TurnUsage<'_>,
     now: Timestamp,
 ) -> laravel::Result<()> {
@@ -165,16 +198,9 @@ async fn record_usage(
         Uuid::new_v4(),
         (),
         ScopedChanges::default()
-            .set(UsageRow::agent_id, run.agent_id.clone())?
-            .set(UsageRow::task_id, run.task_id.to_string())?
-            .set(
-                UsageRow::purpose,
-                if run.kind == "chat" {
-                    "chat_response"
-                } else {
-                    run.kind.as_str()
-                },
-            )?
+            .set(UsageRow::agent_id, agent.map(str::to_owned))?
+            .set(UsageRow::task_id, task)?
+            .set(UsageRow::purpose, purpose)?
             .set(UsageRow::requested_provider, turn.requested_provider)?
             .set(UsageRow::requested_model, turn.requested_model)?
             .set(UsageRow::resolved_provider, turn.resolved_provider)?

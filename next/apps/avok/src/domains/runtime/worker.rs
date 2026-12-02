@@ -87,8 +87,19 @@ impl ProcessAgentRun {
         scope: &WorkspaceScope,
         trigger: &ChatTrigger<'_>,
     ) -> laravel::Result<Uuid> {
+        let run = Self::plan_chat(scope, trigger).await?;
+        Self::publish(scope, run).await?;
+        Ok(run)
+    }
+
+    /// Create a response task and dispatch key in the caller's transaction.
+    /// The caller can publish the queue delivery after the message commits.
+    pub(crate) async fn plan_chat(
+        scope: &WorkspaceScope,
+        trigger: &ChatTrigger<'_>,
+    ) -> laravel::Result<Uuid> {
         let task = runtime::ensure_chat_task(scope, trigger).await?;
-        Self::queue(scope, task, RunKind::Chat, Uuid::new_v4()).await
+        runtime::ensure_run(scope, task, RunKind::Chat, Uuid::new_v4()).await
     }
 
     /// Resolve a task to its unique run, then dispatch a physical delivery.

@@ -26,6 +26,7 @@ pub(super) fn register(router: &mut Router) {
             );
             router.put("/read", chat::mark_read);
             router.put("/typing", chat::typing);
+            router.post("/compact", chat::compact);
             router.get("/response-tasks", chat::response_tasks);
             router.post("/response-tasks/{task}/cancel", chat::cancel_response_task);
             router.get("/approval-cards", chat::approval_cards);
