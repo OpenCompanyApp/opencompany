@@ -22,7 +22,7 @@ export function asUser(participant: Participant): User {
     id: participant.id,
     name: participant.name,
     type: participant.type,
-    avatar: participant.avatar ?? undefined,
+    avatar: participant.avatar_url ?? undefined,
     status: participant.status ?? undefined,
     agentType: participant.agent_type ?? undefined,
   }

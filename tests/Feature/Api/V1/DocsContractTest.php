@@ -139,7 +139,7 @@ class DocsContractTest extends TestCase
         $original = $created->headers->get('ETag');
 
         $this->assertOpenApi($this->patchJson($url, ['content' => 'Blind']), 'PATCH', self::DOCUMENT, 428)
-            ->assertJsonPath('code', 'precondition_required')->assertJsonPath('document.content', '<p>Old</p>');
+            ->assertJsonPath('code', 'precondition_required')->assertHeader('ETag', $original)->assertJsonMissingPath('document');
         $this->assertOpenApi($this->patchJson($url, ['content' => 'Weak'], ['If-Match' => 'W/'.$original]), 'PATCH', self::DOCUMENT, 422)
             ->assertJsonValidationErrors('if_match');
         $saved = $this->assertOpenApi(
@@ -150,7 +150,7 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi(
             $this->patchJson($url, ['content' => 'Stale', 'save_version' => true], ['If-Match' => $original, 'Idempotency-Key' => (string) Str::uuid()]),
             'PATCH', self::DOCUMENT, 412,
-        )->assertJsonPath('code', 'precondition_failed')->assertJsonPath('document.content', 'New');
+        )->assertJsonPath('code', 'precondition_failed')->assertHeader('ETag', $saved->headers->get('ETag'))->assertJsonMissingPath('document');
 
         $first = $this->assertOpenApi($this->getJson($url.'/versions'), 'GET', self::VERSIONS, 200)
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.content_format', 'html')->json('data.0.id');
@@ -330,7 +330,7 @@ class DocsContractTest extends TestCase
             $foreignUrl = $this->operationUrl($path, $foreign->id, $foreignDoc->id);
             $this->assertOpenApi($this->json($method, $foreignUrl), $method, $path, 404)->assertJsonPath('code', 'not_found');
             $localUrl = $this->operationUrl($path, $this->workspace->id, $foreignDoc->id);
-            if ($method !== 'get') {
+            if ($method !== 'get' && ! str_ends_with($path, '/download-url')) {
                 $this->assertOpenApi($this->json($method, $localUrl), $method, $path, 403)->assertJsonPath('code', 'role_read_only');
             } elseif (str_contains($path, '{document}')) {
                 $this->assertOpenApi($this->json($method, $localUrl), $method, $path, 404)->assertJsonPath('code', 'not_found');

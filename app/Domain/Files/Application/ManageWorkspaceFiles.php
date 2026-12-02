@@ -2,12 +2,15 @@
 
 namespace App\Domain\Files\Application;
 
+use App\Domain\Authorization\Application\AuthorizationService;
+use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceDisk;
 use App\Models\WorkspaceFile;
 use App\Services\FileSystemService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -15,7 +18,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 /** Workspace file metadata and hierarchy operations shared by HTTP adapters. */
 class ManageWorkspaceFiles
 {
-    public function __construct(private FileSystemService $storage) {}
+    public function __construct(private FileSystemService $storage, private AuthorizationService $authorization) {}
 
     /** Tenant-scoped metadata lookup, optionally restricted to folders or downloadable files. */
     public function find(Workspace $workspace, string $id, ?bool $folder = null): WorkspaceFile
@@ -63,6 +66,58 @@ class ManageWorkspaceFiles
         if ($disk !== null) {
             WorkspaceDisk::forWorkspace($workspace)->findOrFail($disk);
         }
+    }
+
+    /** Check the destination policy and references before accepting or replaying a write. */
+    public function authorizeDestination(User $actor, Workspace $workspace, ?string $folder, ?string $disk): void
+    {
+        $this->checkDestination($workspace, $folder, $disk);
+        $target = $folder === null ? $workspace : $this->find($workspace, $folder, true);
+        $this->authorization->authorize($actor, 'workspace.write', $target, workspace: $workspace);
+    }
+
+    /** Write private bytes through the workspace storage service and translate name conflicts. */
+    public function upload(User $actor, Workspace $workspace, ?string $folder, UploadedFile $file, ?string $disk): WorkspaceFile
+    {
+        return $this->write(fn () => $this->storage->uploadFile($workspace->id, $folder, $file, $actor->id, $disk));
+    }
+
+    /** Ensure a folder under the authorized parent, preserving the model's creation flag. */
+    public function ensureFolder(User $actor, Workspace $workspace, ?string $folder, string $name, ?string $disk): WorkspaceFile
+    {
+        return $this->write(fn () => $this->storage->createFolder($workspace->id, $folder, $name, $actor->id, $disk));
+    }
+
+    /** Copy bytes under the authorized destination in the same workspace. */
+    public function copy(WorkspaceFile $source, ?string $folder, ?string $name): WorkspaceFile
+    {
+        return $this->write(fn () => $this->storage->copyFile($source, $folder, $name));
+    }
+
+    /** @param callable(): WorkspaceFile $operation */
+    private function write(callable $operation): WorkspaceFile
+    {
+        try {
+            return $operation();
+        } catch (UniqueConstraintViolationException $error) {
+            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+        }
+    }
+
+    /**
+     * Edit a file only after authorizing the scoped record and any new parent.
+     *
+     * @param array<string, mixed> $fields
+     */
+    public function updateAuthorized(User $actor, Workspace $workspace, string $id, array $fields): WorkspaceFile
+    {
+        $file = $this->find($workspace, $id);
+        $this->authorization->authorize($actor, 'workspace.write', $file, workspace: $workspace);
+        if (isset($fields['folder_id'])) {
+            $this->authorizeDestination($actor, $workspace, $fields['folder_id'], null);
+        }
+
+        return $this->update($file, $fields);
     }
 
     /**

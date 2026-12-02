@@ -130,6 +130,11 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateFolderInput"
       responses:
+        "200":
+          description: The existing folder with that name.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkspaceFile"}
         "201":
           description: Resource created.
           content:
@@ -432,13 +437,11 @@ paths:
           headers:
             Cache-Control:
               required: true
-              schema:
-                type: string
-              description: Prevents caching the download credential.
+              schema: {type: string, pattern: '^(private, no-store|no-store, private)$'}
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/WorkspaceFileDownloadUrl"
+                $ref: '../shared.yaml#/components/schemas/DownloadGrant'
         "401":
           $ref: ../shared.yaml#/components/responses/Error
         "403":
@@ -477,6 +480,7 @@ paths:
       description: Use the entire issued URL. An expired or invalid signature returns
         403. A removed file or changed content returns 404.
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/DownloadGrantActor'}
         - name: expires
           in: query
           schema:
@@ -1386,28 +1390,6 @@ paths:
           $ref: ../shared.yaml#/components/responses/Error
 components:
   schemas:
-    FileCalendarPerson:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - name
-        - avatar_url
-        - type
-      properties:
-        id:
-          $ref: ../shared.yaml#/components/schemas/Id
-        name:
-          type: string
-        avatar_url:
-          anyOf:
-            - type: string
-            - type: "null"
-        type:
-          type: string
-          enum:
-            - human
-            - agent
     WorkspaceFile:
       type: object
       additionalProperties: false
@@ -1463,16 +1445,10 @@ components:
             - type: "null"
         owner:
           anyOf:
-            - $ref: "#/components/schemas/FileCalendarPerson"
+            - $ref: "../shared.yaml#/components/schemas/PublicActor"
             - type: "null"
-        created_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
-        updated_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         download_url:
           anyOf:
             - type: string
@@ -1543,18 +1519,6 @@ components:
           anyOf:
             - $ref: ../shared.yaml#/components/schemas/Id
             - type: "null"
-    WorkspaceFileDownloadUrl:
-      type: object
-      additionalProperties: false
-      required:
-        - url
-        - expires_at
-      properties:
-        url:
-          type: string
-          format: uri
-        expires_at:
-          $ref: ../shared.yaml#/components/schemas/Timestamp
     WorkspaceStorageDisk:
       type: object
       additionalProperties: false
@@ -1580,10 +1544,7 @@ components:
         file_count:
           type: integer
           minimum: 0
-        created_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     StorageDiskOptions:
       type: object
       additionalProperties: false
@@ -1704,7 +1665,7 @@ components:
             - tentative
         user:
           anyOf:
-            - $ref: "#/components/schemas/FileCalendarPerson"
+            - $ref: "../shared.yaml#/components/schemas/PublicActor"
             - type: "null"
     AddCalendarAttendeeInput:
       type: object
@@ -1881,10 +1842,7 @@ components:
             - type: "null"
         start_at:
           $ref: ../shared.yaml#/components/schemas/Timestamp
-        end_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        end_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         all_day:
           type: boolean
         location:
@@ -1899,10 +1857,7 @@ components:
           anyOf:
             - type: string
             - type: "null"
-        recurrence_end:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        recurrence_end: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         is_occurrence:
           type: boolean
         creator_id:
@@ -1911,20 +1866,14 @@ components:
             - type: "null"
         creator:
           anyOf:
-            - $ref: "#/components/schemas/FileCalendarPerson"
+            - $ref: "../shared.yaml#/components/schemas/PublicActor"
             - type: "null"
         attendees:
           type: array
           items:
             $ref: "#/components/schemas/CalendarAttendee"
-        created_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
-        updated_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     CalendarSubscription:
       type: object
       additionalProperties: false
@@ -1943,10 +1892,7 @@ components:
         url:
           type: string
           format: uri
-        created_at:
-          anyOf:
-            - $ref: ../shared.yaml#/components/schemas/Timestamp
-            - type: "null"
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     CalendarSubscriptionInput:
       type: object
       additionalProperties: false

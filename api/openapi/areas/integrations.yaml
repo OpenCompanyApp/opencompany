@@ -165,7 +165,7 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/mcp-servers/connection-check:
+  /workspaces/{workspace}/mcp-servers/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -249,7 +249,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/mcp-servers/{server}/connection-check:
+  /workspaces/{workspace}/mcp-servers/{server}/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -274,7 +274,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/mcp-servers/{server}/tool-discovery:
+  /workspaces/{workspace}/mcp-servers/{server}/discover-tools:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -368,7 +368,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/ai-providers/{provider}/connection-check:
+  /workspaces/{workspace}/ai-providers/{provider}/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -463,7 +463,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/web-providers/{provider}/connection-check:
+  /workspaces/{workspace}/web-providers/{provider}/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -558,7 +558,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/chat-providers/{provider}/connection-check:
+  /workspaces/{workspace}/chat-providers/{provider}/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -584,7 +584,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/ai-providers/{provider}/model-discovery:
+  /workspaces/{workspace}/ai-providers/{provider}/refresh-models:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
@@ -644,7 +644,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/installation/codex/connection-check:
+  /workspaces/{workspace}/installation/codex/check-connection:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -844,7 +844,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/ollama/model-pulls:
+  /workspaces/{workspace}/ollama/pull-model:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -895,7 +895,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/health-check:
+  /workspaces/{workspace}/telegram/check-health:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -917,7 +917,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/profile-sync:
+  /workspaces/{workspace}/telegram/sync-profile:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -965,7 +965,7 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/webhook/secret-rotation:
+  /workspaces/{workspace}/telegram/webhook/rotate-secret:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -989,7 +989,7 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/test-deliveries:
+  /workspaces/{workspace}/telegram/send-test:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -1013,7 +1013,7 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/repairs:
+  /workspaces/{workspace}/telegram/repair:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
@@ -1427,10 +1427,10 @@ components:
         masked_key: {type: string}
         scopes: {$ref: "#/components/schemas/GatewayKeyScopes"}
         created_by_user_id: {type: [string, "null"]}
-        last_used_at: {type: [string, "null"], format: "date-time"}
-        expires_at: {type: [string, "null"], format: "date-time"}
-        revoked_at: {type: [string, "null"], format: "date-time"}
-        created_at: {type: [string, "null"], format: "date-time"}
+        last_used_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        revoked_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     GatewayKeyPage:
       type: object
       additionalProperties: false
@@ -1448,10 +1448,10 @@ components:
         masked_key: {type: string}
         scopes: {$ref: "#/components/schemas/GatewayKeyScopes"}
         created_by_user_id: {type: [string, "null"]}
-        last_used_at: {type: [string, "null"], format: "date-time"}
-        expires_at: {type: [string, "null"], format: "date-time"}
-        revoked_at: {type: [string, "null"], format: "date-time"}
-        created_at: {type: [string, "null"], format: "date-time"}
+        last_used_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        revoked_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         key: {type: string, description: "New bearer credential shown only at creation."}
     IssueGatewayKeyInput:
       type: object
@@ -1542,9 +1542,9 @@ components:
         description: {type: [string, "null"]}
         timeout: {type: integer}
         tools: {type: array, items: {$ref: "#/components/schemas/McpToolSummary"}}
-        tools_discovered_at: {type: [string, "null"], format: "date-time"}
+        tools_discovered_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         tools_stale: {type: boolean}
-        created_at: {type: [string, "null"], format: "date-time"}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     McpServerPage:
       type: object
       additionalProperties: false
@@ -1607,8 +1607,8 @@ components:
         authenticated: {type: boolean}
         email: {type: [string, "null"]}
         account_id: {type: [string, "null"]}
-        expires_at: {type: [string, "null"], format: "date-time"}
-        updated_at: {type: [string, "null"], format: "date-time"}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         expired: {type: boolean}
         models: {type: object, additionalProperties: {type: string}}
     CodexDeviceAttempt:
@@ -1703,7 +1703,7 @@ components:
         command_sync_status: {type: [string, "null"]}
         profile_sync_status: {type: [string, "null"]}
         pending_update_count: {type: [integer, "null"]}
-        last_health_checked_at: {type: [string, "null"], format: "date-time"}
+        last_health_checked_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramDiagnostics:
       type: object
       additionalProperties: false
@@ -1724,8 +1724,8 @@ components:
         update_type: {type: [string, "null"]}
         status: {type: string}
         retry_count: {type: integer}
-        received_at: {type: [string, "null"], format: "date-time"}
-        processed_at: {type: [string, "null"], format: "date-time"}
+        received_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        processed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramIntegrationDelivery:
       type: object
       additionalProperties: false
@@ -1737,8 +1737,8 @@ components:
         method: {type: [string, "null"]}
         status: {type: string}
         attempts: {type: integer}
-        created_at: {type: [string, "null"], format: "date-time"}
-        sent_at: {type: [string, "null"], format: "date-time"}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        sent_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramIntegrationReceiptPage:
       type: object
       additionalProperties: false

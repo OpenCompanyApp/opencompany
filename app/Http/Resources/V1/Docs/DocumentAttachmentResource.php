@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Docs;
 
+use App\Http\Resources\V1\ActorResource;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\DocumentAttachment;
 use Illuminate\Http\Request;
@@ -26,7 +27,7 @@ class DocumentAttachmentResource extends V1Resource
                 'document' => $attachment->document_id,
                 'attachment' => $attachment->id,
             ], absolute: false),
-            'uploaded_by' => $attachment->uploadedBy === null ? null : new DocumentAuthorResource($attachment->uploadedBy),
+            'uploaded_by' => $attachment->uploadedBy === null ? null : new ActorResource($attachment->uploadedBy),
             'created_at' => self::timestamp($attachment->created_at),
         ];
     }

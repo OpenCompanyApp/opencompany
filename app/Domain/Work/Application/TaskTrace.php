@@ -3,6 +3,7 @@
 namespace App\Domain\Work\Application;
 
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
+use App\Http\Resources\V1\CodeDiagnosticResource;
 use Illuminate\Support\Str;
 
 /**
@@ -36,7 +37,7 @@ final class TaskTrace
         if (is_array($metadata['code_meta'] ?? null)) {
             $code = self::snakeKeys($metadata['code_meta']);
             if (is_array($code['error'] ?? null)) {
-                $code['error'] = self::snakeKeys($code['error']);
+                $code['error'] = CodeDiagnosticResource::fields($code['error']);
             }
             if (is_array($code['effects'] ?? null)) {
                 $code['effects'] = self::snakeKeys($code['effects']);

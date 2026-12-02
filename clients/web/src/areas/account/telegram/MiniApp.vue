@@ -492,7 +492,16 @@
           </div>
 
           <div v-else-if="!loading && panelData" class="space-y-3">
-            <h2 class="text-sm font-semibold capitalize">{{ panelTitle }}</h2>
+            <template v-if="panelData.type === 'approval_list'">
+              <h2 class="text-sm font-semibold">Pending approvals ({{ panelData.pending_count }})</h2>
+              <p v-if="panelData.pending_count > panelData.items.length" class="text-sm text-[var(--tg-muted)]">
+                Showing the {{ panelData.items.length }} most recent approvals.
+              </p>
+              <a v-if="panelData.web_url" :href="panelData.web_url" class="inline-block text-sm font-medium underline">
+                Open approval queue
+              </a>
+            </template>
+            <h2 v-else class="text-sm font-semibold capitalize">{{ panelTitle }}</h2>
             <div v-if="panelItems.length" class="space-y-2">
               <component
                 :is="activePanel === 'notifications' ? 'div' : 'button'"

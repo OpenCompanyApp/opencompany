@@ -3,6 +3,7 @@
 namespace App\Domain\Docs\Application;
 
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Domain\Files\Application\RedeemDownloadGrant;
 use App\Models\Document;
 use App\Models\DocumentAttachment;
 use App\Models\User;
@@ -75,9 +76,9 @@ class DocumentAttachments
     /** Redeem a signed grant against the original actor's current access. */
     public function redeem(string $workspaceId, string $documentId, string $attachmentId, string $actorId): DocumentAttachment
     {
-        $document = Document::query()->where('workspace_id', $workspaceId)->findOrFail($documentId);
-        $actor = User::query()->findOrFail($actorId);
-        $this->authorization->authorize($actor, 'document.read', $document, workspace: $document->workspace);
+        [$workspace, $actor] = app(RedeemDownloadGrant::class)->issuer($workspaceId, $actorId);
+        $document = Document::query()->where('workspace_id', $workspace->id)->findOrFail($documentId);
+        $this->authorization->authorize($actor, 'document.read', $document, workspace: $workspace);
 
         return $document->attachments()->findOrFail($attachmentId);
     }

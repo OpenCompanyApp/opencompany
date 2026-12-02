@@ -15,7 +15,7 @@ class TelegramPanelResource extends V1Resource
     private const FIELDS = [
         'identity' => ['workspace', 'user', 'telegram'],
         'settings' => ['health_status', 'conversations', 'linked_identities_count', 'linked_identities', 'recent_lanes', 'available_agents', 'diagnostics'],
-        'approval_list' => ['pending_count', 'items'],
+        'approval_list' => ['pending_count', 'items', 'web_url'],
         'approval_detail' => ['id', 'title', 'description', 'status', 'requester', 'responded_by', 'responded_at', 'amount', 'tool', 'arguments', 'audit_id', 'web_url', 'actions'],
         'task_list' => ['active_count', 'pending_count', 'failed_count', 'items'],
         'task_detail' => ['id', 'title', 'description', 'status', 'priority', 'agent', 'requester', 'channel', 'source', 'created_at', 'started_at', 'completed_at', 'elapsed_seconds', 'web_url', 'step_counts', 'current_step', 'steps', 'actions'],

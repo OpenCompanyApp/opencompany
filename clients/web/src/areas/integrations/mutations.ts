@@ -43,12 +43,12 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
         params: { path: { workspace, provider }, query: { account } }, body,
       })), 'agent-models'),
     checkProvider: action(async (workspace, { kind, provider, account, body }: ProviderTarget & { body: Schema['ProviderSettingsInput'] }) => {
-      await api.POST(`${providerPath[kind]}/{provider}/connection-check` as const, {
+      await api.POST(`${providerPath[kind]}/{provider}/check-connection` as const, {
         params: { path: { workspace, provider }, query: { account } }, body,
       })
     }, false),
     discoverModels: action(async (workspace, provider: string) => requireData(await api.POST(
-      '/workspaces/{workspace}/ai-providers/{provider}/model-discovery', { params: { path: { workspace, provider }, header: intentHeaders() } },
+      '/workspaces/{workspace}/ai-providers/{provider}/refresh-models', { params: { path: { workspace, provider }, header: intentHeaders() } },
     )), 'agent-models'),
     addAccount: action(async (workspace, { kind, provider, alias }: ProviderTarget & { alias: string }) =>
       requireData(await api.POST(`${providerPath[kind]}/{provider}/accounts` as const, {
@@ -70,15 +70,15 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
     }),
     testMcp: action(async (workspace, { server, body }: { server?: string; body: Schema['McpConnectionOverrides'] }) => {
       if (server) {
-        await api.POST('/workspaces/{workspace}/mcp-servers/{server}/connection-check', { params: { path: { workspace, server } }, body })
+        await api.POST('/workspaces/{workspace}/mcp-servers/{server}/check-connection', { params: { path: { workspace, server } }, body })
       } else {
-        await api.POST('/workspaces/{workspace}/mcp-servers/connection-check', {
+        await api.POST('/workspaces/{workspace}/mcp-servers/check-connection', {
           params: { path: { workspace } }, body: { ...body, url: body.url ?? '' },
         })
       }
     }, false),
     discoverMcp: action(async (workspace, server: string) => requireData(await api.POST(
-      '/workspaces/{workspace}/mcp-servers/{server}/tool-discovery', { params: { path: { workspace, server }, header: intentHeaders() } },
+      '/workspaces/{workspace}/mcp-servers/{server}/discover-tools', { params: { path: { workspace, server }, header: intentHeaders() } },
     ))),
     updateGateway: action(async (workspace, body: Schema['GatewaySettings']) => requireData(await api.PUT(
       '/workspaces/{workspace}/ai-gateway/settings', { params: { path: { workspace } }, body },
@@ -96,23 +96,23 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       '/workspaces/{workspace}/installation/codex/device-attempts/{attempt}/poll', { params: { path: { workspace, attempt } } },
     )), 'agent-models'),
     checkCodex: action(async (workspace, _: void) => {
-      await api.POST('/workspaces/{workspace}/installation/codex/connection-check', { params: { path: { workspace } } })
+      await api.POST('/workspaces/{workspace}/installation/codex/check-connection', { params: { path: { workspace } } })
     }, false),
     disconnectCodex: action(async (workspace, _: void) => {
       await api.DELETE('/workspaces/{workspace}/installation/codex/connection', { params: { path: { workspace } } })
     }, 'agent-models'),
-    telegramProfile: action(async (workspace, command: 'health-check' | 'profile-sync' | 'webhook' | 'webhook/secret-rotation') => {
+    telegramProfile: action(async (workspace, command: 'check-health' | 'sync-profile' | 'webhook' | 'webhook/rotate-secret') => {
       const params = { path: { workspace } }
-      if (command === 'health-check') return requireData(await api.POST('/workspaces/{workspace}/telegram/health-check', { params }))
+      if (command === 'check-health') return requireData(await api.POST('/workspaces/{workspace}/telegram/check-health', { params }))
       const keyed = { ...params, header: intentHeaders() }
       if (command === 'webhook') return requireData(await api.PUT('/workspaces/{workspace}/telegram/webhook', { params: keyed }))
       return requireData(await api.POST(`/workspaces/{workspace}/telegram/${command}` as const, { params: keyed }))
     }),
     testTelegram: action(async (workspace, _: void) => requireData(await api.POST(
-      '/workspaces/{workspace}/telegram/test-deliveries', { params: { path: { workspace }, header: intentHeaders() } },
+      '/workspaces/{workspace}/telegram/send-test', { params: { path: { workspace }, header: intentHeaders() } },
     ))),
     repairTelegram: action(async (workspace, body: Schema['TelegramRepairInput']) => requireData(await api.POST(
-      '/workspaces/{workspace}/telegram/repairs', { params: { path: { workspace }, header: intentHeaders() }, body },
+      '/workspaces/{workspace}/telegram/repair', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     retryTelegram: action(async (workspace, delivery: string) => {
       await api.POST('/workspaces/{workspace}/telegram/deliveries/{delivery}/retry', { params: { path: { workspace, delivery }, header: intentHeaders() } })
@@ -124,7 +124,7 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       '/workspaces/{workspace}/memory/settings', { params: { path: { workspace } }, body },
     ))),
     pullOllama: action(async (workspace, { model, signal }: { model: string; signal: AbortSignal }) => {
-      const result = await api.POST('/workspaces/{workspace}/ollama/model-pulls', {
+      const result = await api.POST('/workspaces/{workspace}/ollama/pull-model', {
         params: { path: { workspace } }, body: { model }, parseAs: 'stream', signal,
       })
       const stream = requireData(result)

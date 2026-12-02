@@ -21,7 +21,7 @@ class AttachmentResource extends V1Resource
             'id' => (string) $attachment->id,
             'name' => $attachment->original_name,
             'mime_type' => $attachment->mime_type,
-            'size' => (int) $attachment->size,
+            'size_bytes' => (int) $attachment->size,
             'download_url' => route('api.v1.chat.attachments.download', [
                 'workspace' => workspace()->id,
                 'channel' => $channel,

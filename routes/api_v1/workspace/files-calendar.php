@@ -19,7 +19,7 @@ Route::post('files/{file}/restore', [FileController::class, 'restore']);
 Route::delete('files/{file}/purge', [FileController::class, 'purge']);
 Route::post('files/{file}/copy', [FileController::class, 'copy']);
 Route::get('files/{file}/download', [FileController::class, 'download'])->name('api.v1.files.download');
-Route::post('files/{file}/download-url', [FileController::class, 'downloadUrl']);
+Route::post('files/{file}/download-url', [FileController::class, 'downloadUrl'])->withoutMiddleware('workspace.writer');
 
 Route::get('calendar/events', [CalendarEventController::class, 'index']);
 Route::post('calendar/events', [CalendarEventController::class, 'store']);

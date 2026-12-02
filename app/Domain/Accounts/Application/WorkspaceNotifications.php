@@ -37,6 +37,15 @@ class WorkspaceNotifications
         };
     }
 
+    /** Change read state only in the actor's workspace inbox. */
+    public function updateReadState(Workspace $workspace, User $actor, string $id, bool $read): Notification
+    {
+        $item = $this->inbox($workspace, $actor)->findOrFail($id);
+        $item->update(['is_read' => $read]);
+
+        return $item->load(['actor' => self::actorScope($workspace->id)]);
+    }
+
     /** Mark this recipient's unread rows in a single idempotent update. */
     public function markAllRead(Workspace $workspace, User $recipient): void
     {
