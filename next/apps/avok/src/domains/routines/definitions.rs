@@ -298,7 +298,7 @@ pub(crate) async fn mutate_trash(
     id: &str,
     action: TrashAction,
 ) -> laravel::Result<()> {
-    let row = locked(scope, id, !matches!(action, TrashAction::Delete)).await?;
+    let row = Box::pin(locked(scope, id, !matches!(action, TrashAction::Delete))).await?;
     editable(&row)?;
     let gate = match action {
         TrashAction::Delete => ActionClass::Delete,
@@ -312,9 +312,10 @@ pub(crate) async fn mutate_trash(
             "This routine change requires approval.",
         ));
     }
+    // Keep scoped writes out of the trash command and its tenant transaction frame.
     let kind = match action {
         TrashAction::Delete => {
-            routines::save(
+            Box::pin(routines::save(
                 scope,
                 id,
                 RoutineWrite {
@@ -322,13 +323,13 @@ pub(crate) async fn mutate_trash(
                     ..Default::default()
                 },
                 false,
-            )
+            ))
             .await?;
             "routine.delete"
         }
         TrashAction::Restore => {
             let [next] = occurrences(&row.cron_expression, &row.timezone, Timestamp::now())?;
-            routines::save(
+            Box::pin(routines::save(
                 scope,
                 id,
                 RoutineWrite {
@@ -337,16 +338,16 @@ pub(crate) async fn mutate_trash(
                     ..Default::default()
                 },
                 false,
-            )
+            ))
             .await?;
             "routine.restore"
         }
         TrashAction::Purge => {
-            routines::purge(scope, id).await?;
+            Box::pin(routines::purge(scope, id)).await?;
             "routine.purge"
         }
     };
-    event(scope, kind, Some(actor), id).await
+    Box::pin(event(scope, kind, Some(actor), id)).await
 }
 
 /// Apply automatic retention only where the current preset permits purge.

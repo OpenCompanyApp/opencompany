@@ -69,7 +69,8 @@ pub(crate) async fn dispatch(
     });
     let task =
         routines::create_task(scope, routine, owner, &channel, number, causality, context).await?;
-    runtime::ensure_run(scope, task, kind, Uuid::new_v4())
+    // Keep runtime transaction state out of the parent slot or HTTP transaction.
+    Box::pin(runtime::ensure_run(scope, task, kind, Uuid::new_v4()))
         .await
         .map(Some)
 }
@@ -182,7 +183,7 @@ pub(crate) async fn tick(now: Timestamp) -> laravel::Result<usize> {
             match claim {
                 Ok(Some(run)) => {
                     dispatched += 1;
-                    if let Err(error) = ProcessAgentRun::publish(&scope, run).await {
+                    if let Err(error) = Box::pin(ProcessAgentRun::publish(&scope, run)).await {
                         // The scheduler's existing run reconciliation can publish
                         // this committed logical run if the transport is down.
                         first_error.get_or_insert(error);
@@ -265,7 +266,7 @@ async fn claim_slot(
         return Ok(None);
     }
     let chain = root.next(&events, Some(appended.id))?;
-    let run = match dispatch(scope, &routine, chain, true).await {
+    let run = match Box::pin(dispatch(scope, &routine, chain, true)).await {
         Ok(run) => run,
         Err(error) if error.status() == laravel::http::StatusCode::UNPROCESSABLE_ENTITY => {
             reject_slot(

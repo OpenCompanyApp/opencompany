@@ -80,10 +80,10 @@ pub(crate) async fn store(
         &request,
         &payload,
         StatusCode::CREATED,
-        async {
+        Box::pin(async {
             let row = domain::save(scope, principal.id(), &change, None).await?;
             Ok((resources::routine(scope, &row).await?, Vec::new()))
-        },
+        }),
     )
     .await?;
     Ok((StatusCode::CREATED, Json(result)))
@@ -157,7 +157,16 @@ async fn trash_action(
     let scope = workspace.scope();
     let preset = workspace.facts().workspace.preset;
     scope
-        .serialize(async || domain::mutate_trash(scope, principal.id(), preset, id, action).await)
+        .serialize(async || {
+            Box::pin(domain::mutate_trash(
+                scope,
+                principal.id(),
+                preset,
+                id,
+                action,
+            ))
+            .await
+        })
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -176,8 +185,14 @@ pub(crate) async fn bulk_delete(
             let rows = domain::selection(scope, &ids).await?;
             let mut deleted = 0;
             for row in rows.into_iter().filter(|row| row.kind != "builtin") {
-                domain::mutate_trash(scope, principal.id(), preset, &row.id, TrashAction::Delete)
-                    .await?;
+                Box::pin(domain::mutate_trash(
+                    scope,
+                    principal.id(),
+                    preset,
+                    &row.id,
+                    TrashAction::Delete,
+                ))
+                .await?;
                 deleted += 1;
             }
             Ok(deleted)
@@ -220,11 +235,11 @@ pub(crate) async fn start(
         &request,
         &Value::Null,
         StatusCode::ACCEPTED,
-        async {
+        Box::pin(async {
             let row = domain::definition(scope, &path.routine, false).await?;
-            let run = domain::dispatch(scope, &row, Causality::root(), false).await?;
+            let run = Box::pin(domain::dispatch(scope, &row, Causality::root(), false)).await?;
             Ok((Value::Null, run.into_iter().collect()))
-        },
+        }),
     )
     .await?;
     Ok(StatusCode::ACCEPTED)
@@ -245,19 +260,21 @@ pub(crate) async fn start_bulk(
         &request,
         &payload,
         StatusCode::ACCEPTED,
-        async {
+        Box::pin(async {
             let rows = domain::selection(scope, &ids).await?;
             let mut runs = Vec::new();
             let mut count = 0;
             for row in rows.iter().filter(|row| row.is_active) {
-                runs.extend(domain::dispatch(scope, row, Causality::root(), false).await?);
+                runs.extend(
+                    Box::pin(domain::dispatch(scope, row, Causality::root(), false)).await?,
+                );
                 count += 1;
             }
             Ok((
                 json!({"triggered": count, "skipped": rows.len() - count}),
                 runs,
             ))
-        },
+        }),
     )
     .await?;
     Ok((StatusCode::ACCEPTED, Json(result)))

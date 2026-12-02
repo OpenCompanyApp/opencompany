@@ -67,7 +67,6 @@ pub struct RunTask {
     pub source: Option<String>,
     pub priority: String,
     pub created_at: Option<Timestamp>,
-    pub context: Option<serde_json::Value>,
     pub result: Option<serde_json::Value>,
     pub description: Option<String>,
     pub requester_id: String,

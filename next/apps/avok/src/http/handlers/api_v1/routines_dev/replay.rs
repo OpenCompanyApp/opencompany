@@ -1,5 +1,6 @@
 //! Routine mutations use the shared v1 receipt and publish after it commits.
 
+use futures_util::future::BoxFuture;
 use laravel::{
     http::{Json, Request, StatusCode},
     str::Uuid,
@@ -13,13 +14,13 @@ use crate::{
 
 /// Hold the routine workspace fence inside the shared receipt transaction.
 /// A replay returns the persisted response and has no new runs to publish.
-pub(super) async fn execute(
+pub(super) async fn execute<'a>(
     scope: &WorkspaceScope,
     actor: &str,
     request: &Request,
     payload: &Value,
     status: StatusCode,
-    action: impl std::future::Future<Output = laravel::Result<(Value, Vec<Uuid>)>> + Send,
+    action: BoxFuture<'a, laravel::Result<(Value, Vec<Uuid>)>>,
 ) -> laravel::Result<Value> {
     let mut runs = Vec::new();
     let (_, Json(body)) = replay::command(scope, actor, request, payload, || {
@@ -31,7 +32,11 @@ pub(super) async fn execute(
     })
     .await?;
     for run in runs {
-        if ProcessAgentRun::publish(scope, run).await.is_err() {
+        // The sync queue can enter the full runtime in this HTTP request.
+        if Box::pin(ProcessAgentRun::publish(scope, run))
+            .await
+            .is_err()
+        {
             // The committed runtime row remains eligible for reconciliation.
             eprintln!("Routine run publication deferred to reconciliation.");
         }
