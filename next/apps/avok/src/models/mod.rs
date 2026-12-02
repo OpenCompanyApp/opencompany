@@ -13,6 +13,7 @@ pub mod docs;
 pub mod events;
 pub mod files;
 pub(crate) mod global_tables;
+pub mod integrations;
 pub mod lists;
 pub(crate) mod people;
 pub mod tables;

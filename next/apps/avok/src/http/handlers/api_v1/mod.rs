@@ -8,6 +8,7 @@ mod directory_page;
 pub(crate) mod docs;
 pub(crate) mod files_calendar;
 pub(crate) mod identity;
+pub(crate) mod integrations;
 pub(crate) mod people;
 mod replay;
 pub(crate) mod workspace_admin;

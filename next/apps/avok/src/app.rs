@@ -10,7 +10,7 @@ use laravel::{
     crypt::Encrypter,
     foundation::{Application, ApplicationBuilder},
 };
-use net::{NetPolicy, SafeClient};
+use net::SafeClient;
 
 use crate::{
     config,
@@ -39,16 +39,23 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .is_some_and(|value| value.eq_ignore_ascii_case("testing"));
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
+    let gateway_auth = http::middleware::gateway::Authenticate::from_env(&env);
     let event_log = EventLog::from_env(&env);
     let memory_defaults = MemoryDefaults::from_env(&env);
     let runtime_defaults = Arc::new(RuntimeDefaults::from_env(&env));
+    let codex = Arc::new(crate::domains::integrations::codex::Codex::from_env(&env)?);
     let agent_catalog = crate::domains::agents::catalog::AgentCatalog {
         catalog: opencompany_ai::Catalog::bundled()?,
         defaults: crate::domains::runtime::providers::ProviderDefaults::from_env(&env),
+        codex: Arc::clone(&codex),
     };
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
     let file_settings = config::files::FileSettings::from_env(&env);
+    let provider_network = crate::domains::integrations::providers::provider_policy(&env)?;
+    let ai_settings = crate::domains::integrations::providers::AiSettings::from_env(&env)?;
+    let mcp = crate::domains::integrations::mcp::Mcp::from_env(&env)?;
+    let memory = crate::domains::integrations::memory::Memory::from_env(&env)?;
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
     let admin_settings =
@@ -89,11 +96,19 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(spa)
                 .instance(client_settings)
                 .instance(admin_settings)
+                .instance(ai_settings)
+                .instance_as(Arc::clone(&codex))
+                .instance_as::<dyn CodexCredentials>(codex)
+                .instance(mcp)
+                .instance(memory)
                 .instance(event_log)
                 .instance(agent_catalog)
                 .instance(stream_gateway)
                 .instance(Accounts);
-            services.singleton(|_| async { Ok(SafeClient::new(NetPolicy::new())?) });
+            services.singleton(move |_| {
+                let policy = provider_network.clone();
+                async move { Ok(SafeClient::new(policy)?) }
+            });
             services.singleton(move |app| {
                 let defaults = Arc::clone(&runtime_defaults);
                 async move {
@@ -123,11 +138,12 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             auth.session::<Accounts>();
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
-        .with_routing(|routing, _| {
+        .with_routing(move |routing, _| {
             routing
                 .health("/up")
                 .api(routes::api_v1::register)
-                .routes(|router| {
+                .routes(move |router| {
+                    routes::gateway::register(router, gateway_auth);
                     router
                         .middleware((
                             laravel::cookie::EncryptCookies::default(),

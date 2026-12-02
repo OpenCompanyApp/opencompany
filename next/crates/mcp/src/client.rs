@@ -33,7 +33,9 @@
 //! per-server `timeout`: it bounds one JSON-RPC round trip, and when it passes the
 //! request is cancelled towards the server.
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
+
+use http::{HeaderName, HeaderValue};
 
 use rmcp::RoleClient;
 use rmcp::model::{
@@ -241,11 +243,22 @@ impl Authentication {
 }
 
 /// One MCP server as the application has it on record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Server {
     url: Url,
     authentication: Authentication,
+    headers: HashMap<HeaderName, HeaderValue>,
     timeout: Duration,
+}
+
+impl std::fmt::Debug for Server {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Server")
+            .field("url", &"<redacted>")
+            .field("authentication", &self.authentication)
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Server {
@@ -263,8 +276,54 @@ impl Server {
         Ok(Self {
             url,
             authentication,
+            headers: HashMap::new(),
             timeout: DEFAULT_REQUEST_TIMEOUT,
         })
+    }
+
+    /// Carry forward fixed headers from an existing server definition. Values
+    /// may contain credentials and are kept sensitive on outbound requests.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::ReservedHeader`] for names owned by the HTTP or MCP transport,
+    /// or for authorization supplied alongside another authentication method.
+    pub fn with_headers(
+        mut self,
+        mut headers: HashMap<HeaderName, HeaderValue>,
+    ) -> Result<Self, Error> {
+        for (name, value) in &mut headers {
+            if matches!(
+                name.as_str(),
+                "accept"
+                    | "content-type"
+                    | "host"
+                    | "connection"
+                    | "content-length"
+                    | "transfer-encoding"
+                    | "upgrade"
+                    | "proxy-authorization"
+                    | "proxy-connection"
+                    | "te"
+                    | "trailer"
+                    | "mcp-protocol-version"
+                    | "mcp-session-id"
+                    | "last-event-id"
+            ) || (name == http::header::AUTHORIZATION
+                && self.authentication != Authentication::None)
+            {
+                return Err(Error::ReservedHeader {
+                    name: name.to_string(),
+                });
+            }
+            value.set_sensitive(true);
+        }
+        self.headers = headers;
+        Ok(self)
+    }
+
+    pub(crate) fn headers(&self) -> &HashMap<HeaderName, HeaderValue> {
+        &self.headers
     }
 
     /// Sets the per-request timeout. A zero timeout means no request will be sent

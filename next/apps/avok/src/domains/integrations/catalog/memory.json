@@ -1,0 +1,115 @@
+{
+    "embeddingProviders": {
+        "openai": {
+            "name": "OpenAI",
+            "models": {
+                "text-embedding-3-small": "text-embedding-3-small (1536d)",
+                "text-embedding-3-large": "text-embedding-3-large (3072d)",
+                "text-embedding-ada-002": "text-embedding-ada-002 (1536d)"
+            }
+        },
+        "voyageai": {
+            "name": "VoyageAI",
+            "models": {
+                "voyage-3": "voyage-3",
+                "voyage-3-lite": "voyage-3-lite",
+                "voyage-code-3": "voyage-code-3"
+            }
+        },
+        "gemini": {
+            "name": "Gemini",
+            "models": {
+                "text-embedding-004": "text-embedding-004 (768d)"
+            }
+        },
+        "openrouter": {
+            "name": "OpenRouter",
+            "models": {
+                "openai/text-embedding-3-small": "text-embedding-3-small (1536d)",
+                "openai/text-embedding-3-large": "text-embedding-3-large (3072d)"
+            }
+        }
+    },
+    "ollamaEmbeddingModels": {
+        "snowflake-arctic-embed2": {
+            "name": "Snowflake Arctic Embed 2",
+            "size": "568M",
+            "parameters": "568M",
+            "memory": "~1.2 GB",
+            "dimensions": 1024,
+            "context": 8192,
+            "description": "State-of-the-art multilingual embedding model with 8K context. Best quality for retrieval across multiple languages."
+        },
+        "nomic-embed-text": {
+            "name": "Nomic Embed Text v1.5",
+            "size": "137M",
+            "parameters": "137M",
+            "memory": "~0.5 GB",
+            "dimensions": 768,
+            "context": 8192,
+            "description": "Efficient general-purpose model with Matryoshka dimension support (64-768d). Good balance of quality and speed."
+        },
+        "snowflake-arctic-embed:s": {
+            "name": "Snowflake Arctic Embed S",
+            "size": "33M",
+            "parameters": "33M",
+            "memory": "~0.2 GB",
+            "dimensions": 384,
+            "context": 512,
+            "description": "Ultra-lightweight model for large datasets. Smallest footprint with competitive accuracy. Best for constrained environments."
+        },
+        "mxbai-embed-large": {
+            "name": "MxBAI Embed Large",
+            "size": "335M",
+            "parameters": "335M",
+            "memory": "~1.2 GB",
+            "dimensions": 1024,
+            "context": 512,
+            "description": "High-quality model from Mixedbread AI. Strong benchmark performance, outperforms OpenAI ada-002."
+        }
+    },
+    "ollamaRerankingModels": {
+        "dengcao/Qwen3-Reranker-0.6B:Q8_0": {
+            "name": "Qwen3 Reranker 0.6B",
+            "size": "639 MB",
+            "parameters": "0.6B",
+            "memory": "~1 GB",
+            "description": "Lightweight reranker based on Qwen3 (Q8_0 quantization). Fast inference on CPU, good accuracy for most use cases."
+        },
+        "dengcao/Qwen3-Reranker-4B:Q4_K_M": {
+            "name": "Qwen3 Reranker 4B",
+            "size": "2.5 GB",
+            "parameters": "4B",
+            "memory": "~4 GB",
+            "description": "Mid-size reranker with stronger relevance judgments (Q4_K_M quantization). Good balance of quality and speed."
+        },
+        "dengcao/Qwen3-Reranker-8B:Q4_K_M": {
+            "name": "Qwen3 Reranker 8B",
+            "size": "5.0 GB",
+            "parameters": "8B",
+            "memory": "~7 GB",
+            "description": "Largest Qwen3 Reranker variant (Q4_K_M quantization). State-of-the-art accuracy, best for high-stakes retrieval."
+        }
+    },
+    "cloudRerankingProviders": {
+        "cohere": {
+            "name": "Cohere",
+            "models": {
+                "rerank-v3.5": "Rerank v3.5",
+                "rerank-english-v3.0": "Rerank English v3.0",
+                "rerank-multilingual-v3.0": "Rerank Multilingual v3.0"
+            }
+        },
+        "jina": {
+            "name": "Jina AI",
+            "models": {
+                "jina-reranker-v2-base-multilingual": "Jina Reranker v2 Multilingual"
+            }
+        }
+    },
+    "defaults": {
+        "memory_embedding_model": "openai:text-embedding-3-small",
+        "memory_summary_model": "anthropic:claude-sonnet-4-5-20250929",
+        "memory_reranking_model": "ollama:dengcao/Qwen3-Reranker-0.6B:Q8_0"
+    }
+}

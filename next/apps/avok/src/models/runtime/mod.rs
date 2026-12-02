@@ -27,15 +27,16 @@ pub(crate) async fn running_scopes()
         .collect())
 }
 
-mod providers;
-pub(crate) use providers::{integration_keys, provider_settings, seed_model_settings};
+pub(crate) use super::integrations::settings::{
+    integration_keys, provider_settings, seed_model_settings,
+};
 
 pub(crate) use super::agents::grants::tool_permission;
 
 mod journal;
 pub(crate) use journal::UsageRow;
-pub(crate) use journal::record_compaction_usage;
 pub use journal::{TurnUsage, save_journal};
+pub(crate) use journal::{record_compaction_usage, record_gateway_usage};
 
 mod compaction;
 pub(crate) use compaction::{ConversationSummary, conversation_summary, save_summary};

@@ -46,6 +46,15 @@ pub(crate) async fn list(scope: &WorkspaceScope) -> Result<Vec<Setting>> {
         .await
 }
 
+/// Read one scoped settings category for an area that owns its schema.
+pub(crate) async fn category(scope: &WorkspaceScope, category: &str) -> Result<Vec<Setting>> {
+    scope
+        .query::<Setting>()
+        .filter(Setting::category.eq(category))
+        .get()
+        .await
+}
+
 /// Apply the validated overrides on the current workspace transaction. The
 /// workspace root lock serializes inserts against the workspace/key constraint.
 pub(crate) async fn patch(scope: &WorkspaceScope, categories: Map<String, Value>) -> Result<()> {

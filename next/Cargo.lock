@@ -560,11 +560,13 @@ dependencies = [
  "jsonschema",
  "laravel-rust",
  "laravel-rust-core",
+ "mcp",
  "memory-core",
  "net",
  "oas3",
  "opencompany-ai",
  "opencompany-authz",
+ "opencompany-channels",
  "opencompany-stream",
  "percent-encoding",
  "regex",
@@ -583,6 +585,7 @@ dependencies = [
  "url",
  "uuid",
  "vfs-shell",
+ "web",
 ]
 
 [[package]]

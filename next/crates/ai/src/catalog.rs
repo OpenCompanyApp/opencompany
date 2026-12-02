@@ -39,6 +39,7 @@ pub struct ProviderInfo {
     pub id: String,
     pub name: String,
     pub description: Option<String>,
+    pub api_key_url: Option<String>,
     pub api_format: ApiFormat,
     pub auth: AuthMode,
     pub default_url: Option<String>,

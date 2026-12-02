@@ -2,6 +2,7 @@
 
 pub mod database;
 pub mod files;
+pub(crate) mod runtime_ai;
 pub mod vault;
 
 use laravel::config::{

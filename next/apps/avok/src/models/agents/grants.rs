@@ -133,3 +133,24 @@ fn snapshot(key: &str, permission: &str, approval: bool) -> String {
     let suffix = if approval { ":approval" } else { "" };
     format!("{key}:{permission}{suffix}")
 }
+
+/// Remove integration and tool rules whose MCP definition is being removed.
+/// Tool and integration keys come from the already workspace-scoped record.
+pub(crate) async fn remove_mcp_rules(
+    scope: &WorkspaceScope,
+    integration: &str,
+    tools: &[String],
+) -> laravel::Result<()> {
+    let rules = scope
+        .query::<AgentGrant>()
+        .filter(
+            (AgentGrant::scope_type.eq("integration") & AgentGrant::scope_key.eq(integration))
+                | (AgentGrant::scope_type.eq("tool") & AgentGrant::scope_key.is_in(tools.to_vec())),
+        )
+        .get()
+        .await?;
+    for rule in rules {
+        WorkspaceScope::delete::<AgentGrant>(scope, rule.id).await?;
+    }
+    Ok(())
+}

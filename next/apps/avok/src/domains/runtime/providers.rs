@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use url::Url;
 
-use crate::models::{runtime::provider_settings, workspace_scope::WorkspaceScope};
+use crate::models::{integrations::settings::provider_settings, workspace_scope::WorkspaceScope};
 
 /// Installation defaults. Environment keys are kept here with the PHP
 /// configuration vocabulary so the catalog remains credential-free.
@@ -30,41 +30,34 @@ struct InstallProvider {
 impl ProviderDefaults {
     /// Capture the operator's settings once at process startup.
     pub fn from_env(env: &Env) -> Self {
-        let providers = [
-            ("anthropic", "ANTHROPIC_API_KEY", "ANTHROPIC_URL"),
-            ("cohere", "COHERE_API_KEY", "COHERE_URL"),
-            ("deepseek", "DEEPSEEK_API_KEY", "DEEPSEEK_URL"),
-            ("gemini", "GEMINI_API_KEY", "GEMINI_URL"),
-            ("groq", "GROQ_API_KEY", "GROQ_URL"),
-            ("mistral", "MISTRAL_API_KEY", "MISTRAL_URL"),
-            ("ollama", "OLLAMA_API_KEY", "OLLAMA_URL"),
-            ("openai", "OPENAI_API_KEY", "OPENAI_URL"),
-            ("openrouter", "OPENROUTER_API_KEY", "OPENROUTER_URL"),
-            ("perplexity", "PERPLEXITY_API_KEY", "PERPLEXITY_URL"),
-            ("xai", "XAI_API_KEY", "XAI_URL"),
-            ("z", "ZAI_API_KEY", "Z_URL"),
-            ("z-api", "ZAI_API_KEY", "Z_API_URL"),
-        ]
-        .into_iter()
-        .map(|(id, key, url)| {
-            (
-                id.to_owned(),
-                InstallProvider {
-                    key: env.get(key),
-                    url: env.get(url),
-                },
-            )
-        })
-        .collect();
+        let providers = crate::config::runtime_ai::PROVIDER_ENVIRONMENT
+            .into_iter()
+            .map(|(id, key, url)| {
+                (
+                    id.to_owned(),
+                    InstallProvider {
+                        key: env.get(key),
+                        url: env.get(url),
+                    },
+                )
+            })
+            .collect();
         Self {
             brain: env
                 .get("AI_DEFAULT_FOR_AGENTS")
-                .unwrap_or_else(|| "z".into()),
+                .unwrap_or_else(|| crate::config::runtime_ai::DEFAULT_AGENT_PROVIDER.into()),
             timeout: Duration::from_secs(
                 env.get::<u64>("AI_REQUEST_TIMEOUT").unwrap_or(300).max(1),
             ),
             providers,
         }
+    }
+    /// Check whether an installation fallback credential is present.
+    pub(crate) fn has_key(&self, provider: &str) -> bool {
+        self.providers
+            .get(provider)
+            .and_then(|entry| nonempty(entry.key.as_deref()))
+            .is_some()
     }
 }
 
@@ -82,7 +75,7 @@ pub(crate) struct WorkspaceSettings {
     pub(crate) default_model: Option<String>,
     #[serde(default)]
     pub(crate) models: Value,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "enabled_models")]
     pub(crate) enabled_models: Vec<String>,
 }
 
@@ -96,10 +89,8 @@ pub(crate) async fn workspace_settings(
     match provider_settings(scope, provider).await? {
         Some(row) if !row.enabled => Ok(None),
         Some(row) => {
-            let plain = encrypter
-                .decrypt_string(&row.config)
-                .map_err(|_| laravel::Error::msg("Provider settings could not be decrypted."))?;
-            let config = serde_json::from_str(&plain)
+            let fields = crate::domains::integrations::decrypt_config(encrypter, &row.config)?;
+            let config = serde_json::from_value(Value::Object(fields))
                 .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?;
             Ok(Some(config))
         }
@@ -130,6 +121,10 @@ pub(crate) fn configured(
                 }) && install.is_some_and(|config| nonempty(config.key.as_deref()).is_some()))
         }
     }
+}
+
+fn enabled_models<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
+    Ok(Option::<Vec<String>>::deserialize(d)?.unwrap_or_default())
 }
 
 /// Resolved model and audit attribution. The transport owns its credentials.
@@ -180,11 +175,6 @@ impl ProviderResolver<'_> {
         brain: Option<&str>,
         restrict_to_chat_models: bool,
     ) -> laravel::Result<ResolvedProvider> {
-        if self.network.policy().redirect_policy() != RedirectPolicy::None {
-            return Err(laravel::Error::msg(
-                "Provider traffic requires a client with redirects disabled.",
-            ));
-        }
         let brain = brain
             .filter(|value| !value.trim().is_empty())
             .unwrap_or(&self.defaults.brain);
@@ -196,6 +186,41 @@ impl ProviderResolver<'_> {
         let settings = workspace_settings(scope, &provider.id, self.encrypter)
             .await?
             .ok_or_else(|| laravel::Error::msg("Agent provider is disabled."))?;
+        self.resolve_account(
+            scope,
+            provider_key,
+            model_hint,
+            settings,
+            restrict_to_chat_models,
+        )
+        .await
+    }
+
+    /// Build a client for an authorized, already scoped account snapshot.
+    /// Used for draft connection checks without persisting user input.
+    pub(crate) async fn resolve_settings(
+        &self,
+        scope: &WorkspaceScope,
+        provider_key: &str,
+        model_hint: &str,
+        settings: WorkspaceSettings,
+    ) -> laravel::Result<ResolvedProvider> {
+        self.resolve_account(scope, provider_key, model_hint, settings, true)
+            .await
+    }
+
+    async fn resolve_account(
+        &self,
+        scope: &WorkspaceScope,
+        provider_key: &str,
+        model_hint: &str,
+        settings: WorkspaceSettings,
+        restrict_to_chat_models: bool,
+    ) -> laravel::Result<ResolvedProvider> {
+        let provider = self
+            .catalog
+            .provider(provider_key)
+            .ok_or_else(|| laravel::Error::msg("Agent provider is unknown."))?;
         let requested_model = nonempty(Some(model_hint))
             .or_else(|| nonempty(settings.default_model.as_deref()))
             .or_else(|| settings.enabled_models.first().map(String::as_str))
@@ -226,6 +251,41 @@ impl ProviderResolver<'_> {
             ));
         }
 
+        let (client, endpoint) = self.build_client(scope, provider, &settings).await?;
+        Ok(ResolvedProvider {
+            client,
+            requested_provider: provider_key.to_owned(),
+            requested_model: requested_model.to_owned(),
+            model: model_id,
+            model_info,
+            endpoint,
+        })
+    }
+
+    /// Build the same credential-bound client for management discovery,
+    /// which does not require the provider to publish a default model.
+    pub(crate) async fn client_for(
+        &self,
+        scope: &WorkspaceScope,
+        provider: &opencompany_ai::ProviderInfo,
+        settings: &WorkspaceSettings,
+    ) -> laravel::Result<ChatClient> {
+        self.build_client(scope, provider, settings)
+            .await
+            .map(|(client, _)| client)
+    }
+
+    async fn build_client(
+        &self,
+        scope: &WorkspaceScope,
+        provider: &opencompany_ai::ProviderInfo,
+        settings: &WorkspaceSettings,
+    ) -> laravel::Result<(ChatClient, Url)> {
+        if self.network.policy().redirect_policy() != RedirectPolicy::None {
+            return Err(laravel::Error::msg(
+                "Provider traffic requires a client with redirects disabled.",
+            ));
+        }
         let install = self.defaults.providers.get(&provider.id);
         let install_url = install
             .and_then(|config| nonempty(config.url.as_deref()))
@@ -275,14 +335,7 @@ impl ProviderResolver<'_> {
                 chat: self.defaults.timeout,
                 ..Timeouts::default()
             });
-        Ok(ResolvedProvider {
-            client,
-            requested_provider: provider_key.to_owned(),
-            requested_model: requested_model.to_owned(),
-            model: model_id,
-            model_info,
-            endpoint: target_url,
-        })
+        Ok((client, target_url))
     }
 }
 

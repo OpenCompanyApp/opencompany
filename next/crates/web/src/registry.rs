@@ -105,6 +105,11 @@ impl WebProviderRegistry {
         Ok(Self { entries })
     }
 
+    /// Enumerate canonical entries when presenting installation settings.
+    pub fn entries(&self) -> impl Iterator<Item = &ProviderConfig> {
+        self.entries.iter()
+    }
+
     /// Edit a bundled entry, for example to set a deployment's configured endpoint.
     pub fn get_mut(&mut self, id: &str) -> Option<&mut ProviderConfig> {
         self.entries.iter_mut().find(|entry| entry.id == id)
@@ -166,6 +171,16 @@ impl WebProviderRegistry {
 }
 
 impl ProviderConfig {
+    /// Whether setup asks the user for a key or a custom endpoint.
+    pub fn requires_api_key(&self) -> bool {
+        matches!(self.readiness, Readiness::Key)
+    }
+
+    /// Whether setup requires a base URL from the operator.
+    pub fn requires_base_url(&self) -> bool {
+        matches!(self.readiness, Readiness::BaseUrl)
+    }
+
     /// Whether the provider is both enabled and configured.
     pub fn available(&self, store: &dyn CredentialStore, workspace_id: Option<&str>) -> bool {
         self.enabled && self.is_configured(store, workspace_id)

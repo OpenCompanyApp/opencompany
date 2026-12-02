@@ -6,6 +6,7 @@ pub mod chat;
 pub mod docs;
 pub mod events;
 pub mod files;
+pub mod integrations;
 pub mod memory;
 pub mod runtime;
 pub mod tables_lists;

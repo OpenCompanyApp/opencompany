@@ -69,6 +69,14 @@ pub struct BotApiCall {
     pub payload: Value,
 }
 
+/// Webhook health metadata. Raw provider error messages are not retained.
+pub struct WebhookStatus {
+    pub url: String,
+    pub pending: u32,
+    pub has_recent_error: bool,
+    pub allowed_updates: Value,
+}
+
 impl Telegram {
     /// Construct a fail-closed client with bounded timeouts and redirects disabled.
     pub fn new(config: Config) -> Result<Self, Error> {
@@ -133,6 +141,23 @@ impl Telegram {
         } else {
             Err(Error::InvalidResponse)
         }
+    }
+
+    /// Read only the metadata needed to diagnose an existing webhook.
+    pub async fn webhook_status(&self) -> Result<WebhookStatus, Error> {
+        let response = self.api.get_webhook_info().await.map_err(classify_sdk)?;
+        if !response.ok {
+            return Err(Error::InvalidResponse);
+        }
+        let info = response.result;
+        Ok(WebhookStatus {
+            url: info.url,
+            pending: info.pending_update_count,
+            has_recent_error: info
+                .last_error_message
+                .is_some_and(|message| !message.is_empty()),
+            allowed_updates: serde_json::to_value(info.allowed_updates).unwrap_or(Value::Null),
+        })
     }
 
     /// Construct the same JSON payload used for delivery. Byte uploads expose
