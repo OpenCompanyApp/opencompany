@@ -307,6 +307,32 @@ pub async fn purge(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
     Ok(())
 }
 
+/// Task projection for routine history. The cursor key is non-null in
+/// PostgreSQL and equals the original timestamp for all selected rows.
+#[model(table = "tasks")]
+pub struct RoutineRun {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub title: String,
+    pub status: String,
+    pub source: Option<String>,
+    pub agent_id: Option<String>,
+    pub context: Option<Value>,
+    pub result: Option<Value>,
+    pub started_at: Option<Timestamp>,
+    pub completed_at: Option<Timestamp>,
+    pub created_at: Option<Timestamp>,
+    pub routine_history_at: Timestamp,
+}
+
+impl ScopedModel for RoutineRun {
+    type Owner = Direct;
+}
+
+impl WorkspaceOwned for RoutineRun {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
 /// Preserve PHP history through the task context and use the same query for
 /// new runs. The task belongs to Work and outlives routine purge.
 pub async fn history(
@@ -314,14 +340,14 @@ pub async fn history(
     id: &str,
     limit: u64,
     cursor: Option<&str>,
-) -> laravel::Result<CursorPaginator<RunTask>> {
+) -> laravel::Result<CursorPaginator<RoutineRun>> {
     scope
-        .query::<RunTask>()
-        .filter(RunTask::source.eq("routine"))
-        .filter(RunTask::context.json_contains(json!({"routine_id": id})))
-        .filter(RunTask::created_at.is_not_null())
-        .order_by(RunTask::created_at.desc())
-        .order_by(RunTask::id.desc())
+        .query::<RoutineRun>()
+        .filter(RoutineRun::source.eq("routine"))
+        .filter(RoutineRun::context.json_contains(json!({"routine_id": id})))
+        .filter(RoutineRun::created_at.is_not_null())
+        .order_by(RoutineRun::routine_history_at.desc())
+        .order_by(RoutineRun::id.desc())
         .cursor_paginate(limit)
         .cursor(cursor)
         .await

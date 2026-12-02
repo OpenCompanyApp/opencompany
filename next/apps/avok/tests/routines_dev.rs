@@ -183,6 +183,24 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     conforms(&batch, "post", START_MANY, 202)
         .assert_json_path("triggered", 1)
         .assert_json_path("skipped", 1);
+    // The creation timestamp, rather than a random task UUID, leads the cursor.
+    laravel::db::query!(
+        "UPDATE public.tasks SET created_at = TIMESTAMP '2026-01-01' +
+            (context->>'run_number')::integer * INTERVAL '1 second'
+         WHERE workspace_id = {workspace} AND context->>'routine_id' = {first}"
+    )
+    .update()
+    .await
+    .unwrap();
+    let page = acting(app.get(format!("{runs}?limit=1")), OWNER).await;
+    conforms(&page, "get", RUNS, 200).assert_json_path("data.0.run_number", 2);
+    let cursor = page.json()["meta"]["next_cursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let next = acting(app.get(format!("{runs}?limit=1&cursor={cursor}")), OWNER).await;
+    conforms(&next, "get", RUNS, 200).assert_json_path("data.0.run_number", 1);
+
     let history = acting(app.get(&runs), OWNER).await;
     conforms(&history, "get", RUNS, 200);
     let rows = history.json()["data"].as_array().unwrap().clone();

@@ -24,7 +24,9 @@ use crate::{
     http::{
         api_v1::{CursorPage, CursorQuery},
         auth::{AuthorizedWorkspace, Principal},
-        handlers::api_v1::chat::pagination::{metadata, validate_timestamp_cursor},
+        handlers::api_v1::chat::pagination::{
+            metadata, validate_time_key_cursor, validate_timestamp_cursor,
+        },
     },
     models::{agents, routines},
 };
@@ -209,7 +211,7 @@ pub(crate) async fn runs(
 ) -> laravel::Result<Page> {
     let scope = workspace.scope();
     let (limit, cursor) = pagination(&request)?;
-    validate_timestamp_cursor(cursor.as_deref(), "tasks", true)?;
+    validate_time_key_cursor(cursor.as_deref(), "tasks", "routine_history_at", true)?;
     domain::definition(scope, &path.routine, false).await?;
     let page = routines::history(scope, &path.routine, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);

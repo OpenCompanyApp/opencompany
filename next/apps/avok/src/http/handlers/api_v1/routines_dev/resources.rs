@@ -7,8 +7,7 @@ use crate::{
     config::code::RUNTIME,
     models::{
         agents,
-        routines::{RevisionSummary, Routine, ScriptRevision},
-        runtime::RunTask,
+        routines::{RevisionSummary, Routine, RoutineRun, ScriptRevision},
         workspace_scope::WorkspaceScope,
     },
 };
@@ -37,7 +36,7 @@ pub(super) async fn routine(scope: &WorkspaceScope, row: &Routine) -> laravel::R
 }
 
 /// Run history includes completed imported PHP rows and queued Avok work.
-pub(super) async fn run(scope: &WorkspaceScope, row: &RunTask) -> laravel::Result<Value> {
+pub(super) async fn run(scope: &WorkspaceScope, row: &RoutineRun) -> laravel::Result<Value> {
     let agent_name = match row.agent_id.as_deref() {
         Some(id) => agents::find_agent(scope, id).await?.map(|agent| agent.name),
         None => None,
@@ -59,8 +58,7 @@ pub(super) async fn run(scope: &WorkspaceScope, row: &RunTask) -> laravel::Resul
             "duration_ms": duration,
         })
     });
-    let created_at =
-        time(row.created_at).ok_or_else(|| laravel::Error::msg("Missing run timestamp."))?;
+    let created_at = row.routine_history_at.to_string();
     Ok(json!({
         "id": row.id, "title": row.title, "status": row.status,
         "run_number": context["run_number"].as_i64(), "routine_version": context["routine_version"].as_i64(),
