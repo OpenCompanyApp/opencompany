@@ -96,7 +96,7 @@ class DocumentSeeder extends Seeder
             ],
             [
                 'title' => 'Architecture Overview',
-                'content' => "# System Architecture\n\n## Technology Stack\n- **Frontend**: Vue 3 + Inertia.js\n- **Backend**: Laravel 11\n- **Database**: PostgreSQL\n- **Real-time**: Laravel Reverb\n\n## Components\n\n### API Layer\nRESTful API endpoints with JSON responses.\n\n### Agent System\nAI agents operate autonomously, coordinated by the manager agent.\n\n### Message Queue\nAsync job processing for non-blocking operations.",
+                'content' => "# System Architecture\n\n## Technology Stack\n- **Frontend**: Vue 3 single-page app on the versioned API\n- **Backend**: Laravel 11\n- **Database**: PostgreSQL\n- **Real-time**: Laravel Reverb\n\n## Components\n\n### API Layer\nRESTful API endpoints with JSON responses.\n\n### Agent System\nAI agents operate autonomously, coordinated by the manager agent.\n\n### Message Queue\nAsync job processing for non-blocking operations.",
                 'author_id' => 'a5',
                 'parent_id' => 'folder-engineering',
             ],

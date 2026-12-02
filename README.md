@@ -91,8 +91,8 @@ version, and it is self-hostable:
   can move to self-hosting at any time. Bring your own model keys or local models, and expect no
   phone-home: self-hosted installs send no telemetry by default.
 
-Built with Laravel 12 and Vue 3. Today's pages use Inertia.js; Inertia is frozen, and new UI is
-built against the API.
+Built with Laravel 12 and a standalone Vue 3 single-page app (`clients/web`) that talks only to the
+versioned `/api/v1` and the realtime stream.
 
 ## What exists today
 
@@ -130,7 +130,7 @@ audits are in the [Roadmap](docs/ROADMAP.md). None of the following is shipped y
 | Phase | Planned |
 |---|---|
 | 0 · Foundation (in progress) | Authorization and security fixes (channel membership, document ACLs, approver capability, no self-approval, credential and MCP isolation), landing the run control plane and VFS, mruby-only Code Mode, AGPL licensing, tests in CI; deleting the integration package system and behaviour modes; Connections model with vault and credential broker, workspace event log, policy model; artifacts groundwork (sandboxed user-content origin design, chart/diagram renderers into Files); `oc` CLI groundwork; `.ocarchive` format design and a no-telemetry CI check |
-| 1 · Messenger | New Vue 3 client on the API: one rail, Home, three panes, group chats with several agents, inline approvals, typed run activity, mobile bottom bar; Inertia pages retired at parity; routines from chat; rebuilt MCP client; Google Drive mount; Artifacts v1 (Pages and interactive artifacts on read bindings); `oc` CLI v0 with `oc mcp serve`; object downloads and `oc export` |
+| 1 · Messenger | New Vue 3 client on the API: one rail, Home, three panes, group chats with several agents, inline approvals, typed run activity, mobile bottom bar; routines from chat; rebuilt MCP client; Google Drive mount; Artifacts v1 (Pages and interactive artifacts on read bindings); `oc` CLI v0 with `oc mcp serve`; object downloads and `oc export` |
 | 2 · Computer v1 | `ComputerProvider` with local Docker and boat; shell, files, browser and takeover viewer; secure forms; egress allowlist; Gmail and agent inbox; Mail app; webhooks; script and hybrid routines; API manifests; skills and plugin import; artifact endpoints and write bindings; Forms v1; Connected hosts (bring your own machine via `oc host`); workspace archive export/import and `oc admin backup/restore` |
 | 3 · Governance | Human roles and approver policies, hard-deny floor, budgets that pause work, run replay and audit, password managers, scoped approvals, heartbeats and daily briefs, OneDrive/SharePoint and calendars, Calendar app; signed and public artifact publishing; Forms v2; host MCP bridge and event source, `oc mount`; encrypted backups to your storage, Git mirror, export governance, GDPR export |
 | 4 · Work apps and apps platform | Tables, Issues and Docs made agent-native: mentions, assignment, record-change events and triggers; change sets for every object; Spaces and anti-mess rules; app manifest runtime with CRM first; artifacts as app custom views and templates |
@@ -165,7 +165,7 @@ for supported platforms and verification details.
 | Layer | Technology |
 |-------|-----------|
 | Backend | Laravel 12, PHP 8.4+ |
-| Frontend | Vue 3, Inertia.js, Tailwind CSS v4 |
+| Frontend | Vue 3 SPA (`clients/web`): Vue Router, TanStack Query, Reka UI, Tailwind CSS v4, a client generated from the OpenAPI spec |
 | AI | OpenCompany AI Runtime on Laravel AI SDK |
 | Real-time | Laravel Reverb (WebSockets) |
 | Memory | PostgreSQL + pgvector |
