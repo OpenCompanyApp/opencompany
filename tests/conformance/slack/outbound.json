@@ -1,0 +1,621 @@
+{
+    "operations": [
+        {
+            "name": "send_text",
+            "php": {
+                "returned": {
+                    "id": "1503435956.000247",
+                    "threadId": "slack:C2147483705:",
+                    "text": "Hello world",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.postMessage",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "text": "Tom & Jerry <3"
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "Chatogrator sends mrkdwn without escaping &, < and >; a literal angle bracket becomes Slack link syntax.",
+                "output": {
+                    "returned": {
+                        "id": "1503435956.000247",
+                        "threadId": "slack:C2147483705:",
+                        "text": "Hello world",
+                        "isMention": false,
+                        "author": {
+                            "userId": "U0LAN0Z89",
+                            "userName": "opencompany",
+                            "fullName": "",
+                            "isBot": true,
+                            "isMe": true
+                        },
+                        "metadata": []
+                    },
+                    "error": null,
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.postMessage",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "text": "Tom &amp; Jerry &lt;3"
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "send_thread_reply",
+            "php": {
+                "returned": {
+                    "id": "1503435956.000247",
+                    "threadId": "slack:C2147483705:1503435956.000247",
+                    "text": "Hello world",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.postMessage",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "text": "In thread",
+                            "thread_ts": "1503435956.000247"
+                        },
+                        "body": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "send_card",
+            "php": {
+                "returned": {
+                    "id": "1503435956.000247",
+                    "threadId": "slack:C2147483705:",
+                    "text": "Hello world",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.postMessage",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "text": "",
+                            "blocks": [
+                                {
+                                    "type": "header",
+                                    "text": {
+                                        "type": "plain_text",
+                                        "text": "Pending",
+                                        "emoji": true
+                                    }
+                                }
+                            ]
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "Blocks are posted with an empty fallback text, which Slack shows in notifications and to screen readers.",
+                "output": {
+                    "returned": {
+                        "id": "1503435956.000247",
+                        "threadId": "slack:C2147483705:",
+                        "text": "Hello world",
+                        "isMention": false,
+                        "author": {
+                            "userId": "U0LAN0Z89",
+                            "userName": "opencompany",
+                            "fullName": "",
+                            "isBot": true,
+                            "isMe": true
+                        },
+                        "metadata": []
+                    },
+                    "error": null,
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.postMessage",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "text": "*Pending*",
+                                "blocks": [
+                                    {
+                                        "type": "header",
+                                        "text": {
+                                            "type": "plain_text",
+                                            "text": "Pending",
+                                            "emoji": true
+                                        }
+                                    }
+                                ]
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "edit_text",
+            "php": {
+                "returned": {
+                    "id": "",
+                    "threadId": "slack:C2147483705:",
+                    "text": "Updated text you carefully authored",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.update",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "ts": "1503435956.000247",
+                            "text": "Updated"
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "chat.update's documented response carries ts at the top level; Chatogrator reads only message.ts.",
+                "output": {
+                    "returned": {
+                        "id": "1503435956.000247",
+                        "threadId": "slack:C2147483705:",
+                        "text": "Updated text you carefully authored",
+                        "isMention": false,
+                        "author": {
+                            "userId": "U0LAN0Z89",
+                            "userName": "opencompany",
+                            "fullName": "",
+                            "isBot": true,
+                            "isMe": true
+                        },
+                        "metadata": []
+                    },
+                    "error": null,
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.update",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "ts": "1503435956.000247",
+                                "text": "Updated"
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "edit_card",
+            "php": {
+                "returned": {
+                    "id": "",
+                    "threadId": "slack:C2147483705:",
+                    "text": "Updated text you carefully authored",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.update",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "ts": "1503435956.000247",
+                            "text": "",
+                            "blocks": [
+                                {
+                                    "type": "header",
+                                    "text": {
+                                        "type": "plain_text",
+                                        "text": "Pending",
+                                        "emoji": true
+                                    }
+                                }
+                            ]
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "chat.update's documented response carries ts at the top level; Chatogrator reads only message.ts, and posts blocks with an empty fallback text.",
+                "output": {
+                    "returned": {
+                        "id": "1503435956.000247",
+                        "threadId": "slack:C2147483705:",
+                        "text": "Updated text you carefully authored",
+                        "isMention": false,
+                        "author": {
+                            "userId": "U0LAN0Z89",
+                            "userName": "opencompany",
+                            "fullName": "",
+                            "isBot": true,
+                            "isMe": true
+                        },
+                        "metadata": []
+                    },
+                    "error": null,
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.update",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "ts": "1503435956.000247",
+                                "text": "*Pending*",
+                                "blocks": [
+                                    {
+                                        "type": "header",
+                                        "text": {
+                                            "type": "plain_text",
+                                            "text": "Pending",
+                                            "emoji": true
+                                        }
+                                    }
+                                ]
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "delete",
+            "php": {
+                "returned": null,
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.delete",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "ts": "1503435956.000247"
+                        },
+                        "body": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "add_reaction",
+            "php": {
+                "returned": null,
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/reactions.add",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "timestamp": "1503435956.000247",
+                            "name": "eyes"
+                        },
+                        "body": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "remove_reaction",
+            "php": {
+                "returned": null,
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/reactions.remove",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "timestamp": "1503435956.000247",
+                            "name": "eyes"
+                        },
+                        "body": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "send_file",
+            "php": {
+                "returned": {
+                    "id": "",
+                    "threadId": "slack:C2147483705:1503435956.000247",
+                    "text": "",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/files.getUploadURLExternal",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "filename": "report.csv",
+                            "length": 5
+                        },
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://files.slack.com/upload/v1/P123ABC456/T123ABC456/F123ABC456/fixture",
+                        "bearer": false,
+                        "content_type": "text/csv",
+                        "data": [],
+                        "body": "a,b,c"
+                    },
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/files.completeUploadExternal",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "files": [
+                                {
+                                    "id": "F123ABC456",
+                                    "title": "report.csv"
+                                }
+                            ],
+                            "channel_id": "C2147483705",
+                            "thread_ts": "1503435956.000247"
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "Slack documents form encoding for upload reservation and returns files rather than a message timestamp.",
+                "output": {
+                    "returned": null,
+                    "error": null,
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/files.getUploadURLExternal",
+                            "bearer": true,
+                            "content_type": "application/x-www-form-urlencoded",
+                            "data": {
+                                "filename": "report.csv",
+                                "length": "5"
+                            },
+                            "body": null
+                        },
+                        {
+                            "method": "POST",
+                            "url": "https://files.slack.com/upload/v1/P123ABC456/T123ABC456/F123ABC456/fixture",
+                            "bearer": false,
+                            "content_type": "application/octet-stream",
+                            "data": [],
+                            "body": "a,b,c"
+                        },
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/files.completeUploadExternal",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "files": [
+                                    {
+                                        "id": "F123ABC456",
+                                        "title": "report.csv"
+                                    }
+                                ],
+                                "channel_id": "C2147483705",
+                                "thread_ts": "1503435956.000247"
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "rate_limited_delete",
+            "php": {
+                "returned": null,
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.delete",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "ts": "1503435956.000247"
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "A 429 with Retry-After is swallowed as an empty result.",
+                "output": {
+                    "returned": null,
+                    "error": {
+                        "type": "rate_limited",
+                        "retry_after": 30
+                    },
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.delete",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "ts": "1503435956.000247"
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "rejected_send",
+            "php": {
+                "returned": {
+                    "id": "",
+                    "threadId": "slack:C2147483705:",
+                    "text": "",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U0LAN0Z89",
+                        "userName": "opencompany",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": true
+                    },
+                    "metadata": []
+                },
+                "error": null,
+                "calls": [
+                    {
+                        "method": "POST",
+                        "url": "https://slack.com/api/chat.postMessage",
+                        "bearer": true,
+                        "content_type": "application/json",
+                        "data": {
+                            "channel": "C2147483705",
+                            "text": "Hello"
+                        },
+                        "body": null
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "Slack reports application errors as 200 with ok false; Chatogrator returns a message with an empty id.",
+                "output": {
+                    "returned": null,
+                    "error": {
+                        "type": "rejected",
+                        "code": 200
+                    },
+                    "calls": [
+                        {
+                            "method": "POST",
+                            "url": "https://slack.com/api/chat.postMessage",
+                            "bearer": true,
+                            "content_type": "application/json",
+                            "data": {
+                                "channel": "C2147483705",
+                                "text": "Hello"
+                            },
+                            "body": null
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "invalid_thread",
+            "php": {
+                "returned": null,
+                "error": {
+                    "class": "ValidationError",
+                    "message": "Invalid Slack thread ID: 'nope'"
+                },
+                "calls": []
+            }
+        }
+    ]
+}

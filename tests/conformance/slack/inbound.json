@@ -1,0 +1,1110 @@
+{
+    "now": 1780000000,
+    "secret": "8f742231b10e8888abcd99fixture",
+    "bot_user_id": "U0LAN0Z89",
+    "cases": [
+        {
+            "name": "url_verification",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=ef0ec4f85996cca6a5433bd455e9b605cf5d96f47e0af797bed233560ebff138",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"type\":\"url_verification\",\"challenge\":\"3eZbrw1aBBr2adZoND1KcCT9kah9qx3N\",\"token\":\"XXYYZZ\"}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "{\"challenge\":\"3eZbrw1aBBr2adZoND1KcCT9kah9qx3N\"}",
+                "content_type": "application/json",
+                "handlers": []
+            }
+        },
+        {
+            "name": "message_in_channel",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=22e3562b9057f54df4d57ce13e2eba866aa1296d76391b7dab8678f6d92a8203",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"Hello world\",\"ts\":\"1355517523.000005\",\"channel_type\":\"channel\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1355517523.000005",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "Hello world",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2012-12-14T20:38:43Z"
+                            }
+                        }
+                    }
+                ],
+                "parsed": {
+                    "id": "1355517523.000005",
+                    "threadId": "slack:C123ABC456:",
+                    "text": "Hello world",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U123ABC456",
+                        "userName": "",
+                        "fullName": "",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2012-12-14T20:38:43Z"
+                    }
+                }
+            }
+        },
+        {
+            "name": "message_with_formatting",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=7da28be060090bf62c07e482d38eed3a8b4c5a846c3e80113cac15aaef8cea7b",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"Hey <@U012AB3CD>, check *this* out and <https://example.com/docs|the docs>\",\"ts\":\"1355517524.000005\",\"channel_type\":\"channel\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1355517524.000005",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "Hey @U012AB3CD, check **this** out and [the docs](https://example.com/docs)",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2012-12-14T20:38:44Z"
+                            }
+                        }
+                    }
+                ],
+                "parsed": {
+                    "id": "1355517524.000005",
+                    "threadId": "slack:C123ABC456:",
+                    "text": "Hey @U012AB3CD, check **this** out and [the docs](https://example.com/docs)",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U123ABC456",
+                        "userName": "",
+                        "fullName": "",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2012-12-14T20:38:44Z"
+                    }
+                }
+            }
+        },
+        {
+            "name": "app_mention",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=bda5635a5b330784f902799eff0d102eb5394f23ebe17d3ee6fd32ef772172b4",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"app_mention\",\"user\":\"U061F7AUR\",\"text\":\"<@U0LAN0Z89> is it everything a river should be?\",\"ts\":\"1515449522.000016\",\"channel\":\"C123ABC456\",\"event_ts\":\"1515449522000016\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev061F7AUR\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "mention",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1515449522.000016",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "@U0LAN0Z89 is it everything a river should be?",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U061F7AUR",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-01-08T22:12:02Z"
+                            }
+                        }
+                    },
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1515449522.000016",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "@U0LAN0Z89 is it everything a river should be?",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U061F7AUR",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-01-08T22:12:02Z"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "direct_message",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=3a4846fbd2732e2e8721591e12c160f3727d883b13b16bf5d7e4acf2e4dbbe7f",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"D0L4B9P0Q\",\"channel_type\":\"im\",\"user\":\"U123ABC456\",\"text\":\"Investigate revenue churn\",\"ts\":\"1529342089.000087\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "mention",
+                        "threadId": "slack:D0L4B9P0Q:",
+                        "message": {
+                            "id": "1529342089.000087",
+                            "threadId": "slack:D0L4B9P0Q:",
+                            "text": "Investigate revenue churn",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-06-18T17:14:49Z"
+                            }
+                        }
+                    },
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:D0L4B9P0Q:",
+                        "message": {
+                            "id": "1529342089.000087",
+                            "threadId": "slack:D0L4B9P0Q:",
+                            "text": "Investigate revenue churn",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-06-18T17:14:49Z"
+                            }
+                        }
+                    }
+                ],
+                "parsed": {
+                    "id": "1529342089.000087",
+                    "threadId": "slack:D0L4B9P0Q:",
+                    "text": "Investigate revenue churn",
+                    "isMention": false,
+                    "author": {
+                        "userId": "U123ABC456",
+                        "userName": "",
+                        "fullName": "",
+                        "isBot": false,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2018-06-18T17:14:49Z"
+                    }
+                }
+            }
+        },
+        {
+            "name": "thread_reply",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=b62af609c0a715034939dcbba830510b9e7960a853c4e117b5924bede3aaf2a0",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"Also check the audit log\",\"ts\":\"1673464745.620769\",\"thread_ts\":\"1673464730.703009\",\"channel_type\":\"channel\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:1673464730.703009",
+                        "message": {
+                            "id": "1673464745.620769",
+                            "threadId": "slack:C123ABC456:1673464730.703009",
+                            "text": "Also check the audit log",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2023-01-11T19:19:05Z"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "message_changed",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=058526cbc0cd80a79e1628c3e397fbfc2f99a44931ca077be8e909485d76b53f",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"message_changed\",\"hidden\":true,\"channel\":\"C123ABC456\",\"ts\":\"1358878755.000001\",\"message\":{\"type\":\"message\",\"user\":\"U123ABC456\",\"text\":\"Hello, world!\",\"ts\":\"1355517523.000005\",\"edited\":{\"user\":\"U123ABC456\",\"ts\":\"1358878755.000001\"}}},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "message_edited",
+                        "threadId": "slack:C123ABC456:1355517523.000005",
+                        "message": {
+                            "type": "message",
+                            "user": "U123ABC456",
+                            "text": "Hello, world!",
+                            "ts": "1355517523.000005",
+                            "edited": {
+                                "user": "U123ABC456",
+                                "ts": "1358878755.000001"
+                            }
+                        },
+                        "previousMessage": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "message_deleted",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=6ccee0570f30e0f29a534e0845466600a97be8aa48cc75375f61bbd60aab7a1a",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"message_deleted\",\"hidden\":true,\"channel\":\"C123ABC456\",\"ts\":\"1358878755.000001\",\"deleted_ts\":\"1358878749.000002\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "message_deleted",
+                        "threadId": "slack:C123ABC456:1358878749.000002",
+                        "deletedTs": "1358878749.000002"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "message_with_files",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=302b7a3e96a7572f7ef138411a6717613190398ad10fb5a6cf820079a0dca93a",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"text\":\"We got one!\",\"files\":[{\"id\":\"F0RDC39U1\",\"created\":1529342081,\"timestamp\":1529342081,\"name\":\"ghostrap.png\",\"title\":\"ghostrap.png\",\"mimetype\":\"image/png\",\"filetype\":\"png\",\"pretty_type\":\"PNG\",\"user\":\"U123ABC456\",\"editable\":false,\"size\":196920,\"mode\":\"hosted\",\"is_external\":false,\"url_private\":\"https://files.slack.com/files-pri/T123ABC456-F0RDC39U1/ghostrap.png\",\"url_private_download\":\"https://files.slack.com/files-pri/T123ABC456-F0RDC39U1/download/ghostrap.png\",\"original_w\":512,\"original_h\":512}],\"user\":\"U123ABC456\",\"upload\":true,\"display_as_bot\":false,\"bot_id\":null,\"ts\":\"1529342088.000086\",\"channel\":\"D0L4B9P0Q\",\"event_ts\":\"1529342088.000086\",\"channel_type\":\"im\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "mention",
+                        "threadId": "slack:D0L4B9P0Q:",
+                        "message": {
+                            "id": "1529342088.000086",
+                            "threadId": "slack:D0L4B9P0Q:",
+                            "text": "We got one!",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-06-18T17:14:48Z"
+                            },
+                            "attachments": [
+                                {
+                                    "type": "image",
+                                    "url": "https://files.slack.com/files-pri/T123ABC456-F0RDC39U1/ghostrap.png",
+                                    "name": "ghostrap.png",
+                                    "mimeType": "image/png",
+                                    "size": 196920,
+                                    "width": 512,
+                                    "height": 512
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:D0L4B9P0Q:",
+                        "message": {
+                            "id": "1529342088.000086",
+                            "threadId": "slack:D0L4B9P0Q:",
+                            "text": "We got one!",
+                            "isMention": true,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2018-06-18T17:14:48Z"
+                            },
+                            "attachments": [
+                                {
+                                    "type": "image",
+                                    "url": "https://files.slack.com/files-pri/T123ABC456-F0RDC39U1/ghostrap.png",
+                                    "name": "ghostrap.png",
+                                    "mimeType": "image/png",
+                                    "size": 196920,
+                                    "width": 512,
+                                    "height": 512
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "bot_message",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=4414cc2f3d137ce551bcd6e3dd676e1dd59938054079a2ad56146c4fd041eb32",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"bot_message\",\"ts\":\"1358877455.000010\",\"text\":\"Pushing is the answer\",\"bot_id\":\"BB12033\",\"username\":\"github\",\"icons\":{},\"channel\":\"C123ABC456\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1358877455.000010",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "Pushing is the answer",
+                            "isMention": false,
+                            "author": {
+                                "userId": "BB12033",
+                                "userName": "github",
+                                "fullName": "",
+                                "isBot": true,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2013-01-22T17:57:35Z"
+                            }
+                        }
+                    }
+                ],
+                "parsed": {
+                    "id": "1358877455.000010",
+                    "threadId": "slack:C123ABC456:",
+                    "text": "Pushing is the answer",
+                    "isMention": false,
+                    "author": {
+                        "userId": "BB12033",
+                        "userName": "github",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2013-01-22T17:57:35Z"
+                    }
+                }
+            }
+        },
+        {
+            "name": "own_bot_echo",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=05f8ebe2fe64399e50d9cc4b529d24265e42d9fa6bb4d55639ed56f3f349abd1",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"bot_message\",\"ts\":\"1358877456.000010\",\"text\":\"Working on it\",\"bot_id\":\"B0LAN0Z89\",\"app_id\":\"A123ABC456\",\"channel\":\"C123ABC456\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1358877456.000010",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "Working on it",
+                            "isMention": false,
+                            "author": {
+                                "userId": "B0LAN0Z89",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": true,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2013-01-22T17:57:36Z"
+                            }
+                        }
+                    }
+                ],
+                "parsed": {
+                    "id": "1358877456.000010",
+                    "threadId": "slack:C123ABC456:",
+                    "text": "Working on it",
+                    "isMention": false,
+                    "author": {
+                        "userId": "B0LAN0Z89",
+                        "userName": "",
+                        "fullName": "",
+                        "isBot": true,
+                        "isMe": false
+                    },
+                    "metadata": {
+                        "dateSent": "2013-01-22T17:57:36Z"
+                    }
+                }
+            },
+            "expected_fix": {
+                "reason": "Chatogrator compares a bot message's bot_id with the bot user id, so the app's own echo is never recognised as self and is dispatched again.",
+                "output": {
+                    "status": 200,
+                    "content": "",
+                    "content_type": null,
+                    "handlers": []
+                }
+            }
+        },
+        {
+            "name": "reaction_added",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=10139d10e6a1d47b02a0c7ad6cb29d94e7804dd7fc9c617b0b3c249614a044b0",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"reaction_added\",\"user\":\"U123ABC456\",\"reaction\":\"thumbsup\",\"item_user\":\"U222222222\",\"item\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"ts\":\"1360782400.498405\",\"channel_type\":\"channel\"},\"event_ts\":\"1360782804.083113\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "reaction_added",
+                        "emoji": "thumbsup",
+                        "messageId": "1360782400.498405",
+                        "user": {
+                            "userId": "U123ABC456",
+                            "userName": "",
+                            "fullName": "",
+                            "isBot": false,
+                            "isMe": false
+                        },
+                        "threadId": "slack:C123ABC456:1360782400.498405"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "reaction_removed",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=37cc0f1e9d0f269f6b8350dd98973070d6bbb849a90081d6ab4bcd2be2dd3dd7",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"reaction_removed\",\"user\":\"U123ABC456\",\"reaction\":\"thumbsup\",\"item_user\":\"U222222222\",\"item\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"ts\":\"1360782400.498405\"},\"event_ts\":\"1360782805.083113\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "reaction_removed",
+                        "emoji": "thumbsup",
+                        "messageId": "1360782400.498405",
+                        "user": {
+                            "userId": "U123ABC456",
+                            "userName": "",
+                            "fullName": "",
+                            "isBot": false,
+                            "isMe": false
+                        },
+                        "threadId": "slack:C123ABC456:1360782400.498405"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "member_joined_channel",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=af42ea9ac554966b1c6f1baac6c3933a989d66a84f634e50d5ab0427ff349d35",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"member_joined_channel\",\"user\":\"W123ABC456\",\"channel\":\"C123ABC456\",\"channel_type\":\"C\",\"team\":\"T123ABC456\",\"inviter\":\"U123456789\",\"enterprise\":\"E123456789\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "member_left_channel",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=16a0b34e52d904f3ac7b1928f7e266323a90668405988e234fc8ad8b789be4c4",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"member_left_channel\",\"user\":\"W123ABC456\",\"channel\":\"C123ABC456\",\"channel_type\":\"C\",\"team\":\"T123ABC456\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "channel_join_subtype",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=9fe28cf4e15a0407e2ee4fb7ec0612a18e14d095f3e6617661e3e70f914c71ed",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"channel_join\",\"ts\":\"1358877458.000011\",\"user\":\"U2147483828\",\"text\":\"<@U2147483828|cal> has joined the channel\",\"inviter\":\"U123456789\",\"channel\":\"C123ABC456\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1358877458.000011",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "@cal has joined the channel",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U2147483828",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2013-01-22T17:57:38Z"
+                            }
+                        }
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "A join record is delivered as if the member had typed it.",
+                "output": {
+                    "status": 200,
+                    "content": "",
+                    "content_type": null,
+                    "handlers": []
+                }
+            }
+        },
+        {
+            "name": "channel_name_subtype",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=423297a2210a458c0401b6b64fa484c2f15a5fcc1342ca299bb6d4a3088ce67b",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"channel_name\",\"ts\":\"1403051575.000408\",\"user\":\"U123ABC456\",\"text\":\"<@U123ABC456|bobby> set the channel name to: planning\",\"name\":\"planning\",\"channel\":\"C123ABC456\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1403051575.000408",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "@bobby set the channel name to: planning",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2014-06-18T00:32:55Z"
+                            }
+                        }
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "A channel rename record is delivered as if the member had typed it.",
+                "output": {
+                    "status": 200,
+                    "content": "",
+                    "content_type": null,
+                    "handlers": []
+                }
+            }
+        },
+        {
+            "name": "pinned_item_subtype",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=6dcc02a5fe02c8b74031a489cd723d5861971389748a91c19fde14c71721b821",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"subtype\":\"pinned_item\",\"ts\":\"1403051575.000409\",\"user\":\"U123ABC456\",\"text\":\"<@U123ABC456|bobby> pinned a message to this channel\",\"channel\":\"C123ABC456\",\"attachments\":[{\"id\":1,\"channel\":\"C123ABC456\",\"message\":{\"text\":\"hello\"}}]},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "pattern",
+                        "threadId": "slack:C123ABC456:",
+                        "message": {
+                            "id": "1403051575.000409",
+                            "threadId": "slack:C123ABC456:",
+                            "text": "@bobby pinned a message to this channel",
+                            "isMention": false,
+                            "author": {
+                                "userId": "U123ABC456",
+                                "userName": "",
+                                "fullName": "",
+                                "isBot": false,
+                                "isMe": false
+                            },
+                            "metadata": {
+                                "dateSent": "2014-06-18T00:32:55Z"
+                            }
+                        }
+                    }
+                ]
+            },
+            "expected_fix": {
+                "reason": "A pin record is delivered as if the member had typed it.",
+                "output": {
+                    "status": 200,
+                    "content": "",
+                    "content_type": null,
+                    "handlers": []
+                }
+            }
+        },
+        {
+            "name": "block_actions",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=5e322818401650aa167102e063b7a56296f58b9f83866fb63328b71940382907",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "payload=%7B%22type%22%3A%22block_actions%22%2C%22team%22%3A%7B%22id%22%3A%22T9TK3CUKW%22%2C%22domain%22%3A%22example%22%7D%2C%22user%22%3A%7B%22id%22%3A%22UA8RXUSPL%22%2C%22username%22%3A%22jtorrance%22%2C%22team_id%22%3A%22T9TK3CUKW%22%7D%2C%22api_app_id%22%3A%22AABA1ABCD%22%2C%22token%22%3A%229s8d9as89d8as9d8as989%22%2C%22container%22%3A%7B%22type%22%3A%22message%22%2C%22message_ts%22%3A%221548261231.000200%22%2C%22channel_id%22%3A%22CBR2V3XEX%22%2C%22is_ephemeral%22%3Afalse%7D%2C%22trigger_id%22%3A%2212321423423.333649436676.d8c1bb837935619ccad0f624c448ffb3%22%2C%22channel%22%3A%7B%22id%22%3A%22CBR2V3XEX%22%2C%22name%22%3A%22review-updates%22%7D%2C%22message%22%3A%7B%22type%22%3A%22message%22%2C%22text%22%3A%22This+content+can%27t+be+displayed.%22%2C%22user%22%3A%22U0LAN0Z89%22%2C%22ts%22%3A%221548261231.000200%22%2C%22thread_ts%22%3A%221548261200.000100%22%7D%2C%22response_url%22%3A%22https%3A%2F%2Fhooks.slack.com%2Factions%2FAABA1ABCD%2F1232321423432%2FD09sSasdasdAS9091209%22%2C%22actions%22%3A%5B%7B%22action_id%22%3A%22WaXA%22%2C%22block_id%22%3A%22%3DqXel%22%2C%22text%22%3A%7B%22type%22%3A%22plain_text%22%2C%22text%22%3A%22View%22%2C%22emoji%22%3Atrue%7D%2C%22value%22%3A%22click_me_123%22%2C%22type%22%3A%22button%22%2C%22action_ts%22%3A%221548426417.840180%22%7D%5D%7D"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "action",
+                        "actionId": "WaXA",
+                        "value": "click_me_123",
+                        "triggerId": "12321423423.333649436676.d8c1bb837935619ccad0f624c448ffb3",
+                        "threadId": "slack:CBR2V3XEX:1548261200.000100",
+                        "user": {
+                            "userId": "UA8RXUSPL",
+                            "userName": "jtorrance",
+                            "fullName": "",
+                            "isBot": false,
+                            "isMe": false
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "view_submission",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=270fa1210d3ec45c2077960dda7c095d5e0fe4f9c821256b263e3e9ea2393520",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "payload=%7B%22type%22%3A%22view_submission%22%2C%22team%22%3A%7B%22id%22%3A%22T1234567%22%2C%22domain%22%3A%22example-domain%22%7D%2C%22user%22%3A%7B%22id%22%3A%22U1234567%22%2C%22username%22%3A%22example-user%22%7D%2C%22view%22%3A%7B%22id%22%3A%22VNHU13V36%22%2C%22type%22%3A%22modal%22%2C%22team_id%22%3A%22T1234567%22%2C%22private_metadata%22%3A%22shhh-its-secret%22%2C%22callback_id%22%3A%22modal-with-inputs%22%2C%22title%22%3A%7B%22type%22%3A%22plain_text%22%2C%22text%22%3A%22Modal+Title%22%7D%2C%22state%22%3A%7B%22values%22%3A%7B%22multiline%22%3A%7B%22mlvalue%22%3A%7B%22type%22%3A%22plain_text_input%22%2C%22value%22%3A%22This+is+my+example+inputted+value%22%7D%7D%7D%7D%2C%22hash%22%3A%22156663117.cd33ad1f%22%7D%2C%22api_app_id%22%3A%22A1234567%22%2C%22trigger_id%22%3A%2224571818370.22717085937.b9c7ca14b87be6b44ff5864edba8306f%22%7D"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "modal_submit",
+                        "callbackId": "modal-with-inputs",
+                        "values": {
+                            "multiline": {
+                                "mlvalue": {
+                                    "type": "plain_text_input",
+                                    "value": "This is my example inputted value"
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "view_closed",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=58454b1e8cadce26f061f6d06fa47b79e57b131db0b3a743bd260174a13dad97",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "payload=%7B%22type%22%3A%22view_closed%22%2C%22team%22%3A%7B%22id%22%3A%22TXXXXXX%22%2C%22domain%22%3A%22coverbands%22%7D%2C%22user%22%3A%7B%22id%22%3A%22UXXXXXX%22%2C%22name%22%3A%22dreamweaver%22%7D%2C%22view%22%3A%7B%22id%22%3A%22VXXXXXX%22%2C%22type%22%3A%22modal%22%2C%22title%22%3A%7B%22type%22%3A%22plain_text%22%2C%22text%22%3A%22Modal+Title%22%7D%2C%22blocks%22%3A%5B%5D%2C%22callback_id%22%3A%22modal-with-inputs%22%7D%2C%22api_app_id%22%3A%22AXXXXXX%22%2C%22is_cleared%22%3Afalse%7D"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "modal_close",
+                        "callbackId": "modal-with-inputs"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "slash_command",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=6f19c58cd97e01c7b77922f217792a3f2a5fe179da6a75569509cfe8d377bb08",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "token=gIkuvaNzQIHg97ATvDxqgjtO&team_id=T0001&team_domain=example&channel_id=C2147483705&channel_name=test&user_id=U2147483697&user_name=Steve&command=%2Fweather&text=94070&response_url=https%3A%2F%2Fhooks.slack.com%2Fcommands%2F1234%2F5678&trigger_id=13345224609.738474920.8088930838d88f008e0&api_app_id=A123456"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": [
+                    {
+                        "handler": "slash_command",
+                        "command": "/weather",
+                        "text": "94070",
+                        "userId": "U2147483697",
+                        "triggerId": "13345224609.738474920.8088930838d88f008e0"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "ssl_check",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=b0d4e4d2c75a94bcea703f01df6e68b120a2843b1f85cbadc14dd70f0e3a0bcd",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "ssl_check=1&token=XXYYZZ"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 400,
+                "content": "Bad request",
+                "content_type": null,
+                "handlers": []
+            },
+            "expected_fix": {
+                "reason": "A signed Slack SSL check expects a successful acknowledgement.",
+                "output": {
+                    "status": 200,
+                    "content": "",
+                    "content_type": null,
+                    "handlers": []
+                }
+            }
+        },
+        {
+            "name": "app_rate_limited",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=6bf2fa1680022ff4ae379fe94c3962a20734b97a293cd1bc4d6ef5a63861ec43",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"Jhj5dZrVaK7ZwHHjRyZWjbDl\",\"type\":\"app_rate_limited\",\"team_id\":\"T123ABC456\",\"minute_rate_limited\":1518467820,\"api_app_id\":\"A123ABC456\"}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "unknown_envelope",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=16dcaf84efd808c6985939797709d796f60e4520f4cd5a007cfbeef9e665bd77",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"future_event\",\"x\":1},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 200,
+                "content": "",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "invalid_json",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=877b431204e3a5092e6ad8f8851b62f8498467447dd2eabfc77eb90152ed4501",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"type\":\"event_callback\",\"event\":"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 400,
+                "content": "Invalid JSON",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "invalid_form_payload",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=0d652ba3e308bf1056073bc29e0f82cba7045728fdca988d74065fc67b7f9b99",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "payload=%7Bnot+json"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 400,
+                "content": "Invalid payload",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "form_without_payload",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Slack-Signature": "v0=5b64163443e2abb4242a0091efff7fd1c33c0a5af17973bbc4929370be5f3ea7",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "foo=bar"
+            },
+            "signature_valid": true,
+            "php": {
+                "status": 400,
+                "content": "Bad request",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "missing_signature",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"unsigned\",\"ts\":\"1355517523.000005\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": false,
+            "php": {
+                "status": 401,
+                "content": "Unauthorized",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "wrong_signature",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=0000000000000000000000000000000000000000000000000000000000000000",
+                    "X-Slack-Request-Timestamp": "1780000000"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"forged\",\"ts\":\"1355517523.000005\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": false,
+            "php": {
+                "status": 401,
+                "content": "Unauthorized",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "stale_timestamp",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=4cdde0359f208942c4c27b7594692b6c5115c90f101271b4132b9a6c4ca6e3e1",
+                    "X-Slack-Request-Timestamp": "1779999699"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"replayed\",\"ts\":\"1355517523.000005\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": false,
+            "php": {
+                "status": 401,
+                "content": "Unauthorized",
+                "content_type": null,
+                "handlers": []
+            }
+        },
+        {
+            "name": "future_timestamp",
+            "request": {
+                "headers": {
+                    "Content-Type": "application/json",
+                    "X-Slack-Signature": "v0=b9c0c115b9719ec8ec0122f00c4dc9f030c1e2adb272bfd6914bce426af41609",
+                    "X-Slack-Request-Timestamp": "1780000301"
+                },
+                "body": "{\"token\":\"XXYYZZ\",\"team_id\":\"T123ABC456\",\"api_app_id\":\"A123ABC456\",\"event\":{\"type\":\"message\",\"channel\":\"C123ABC456\",\"user\":\"U123ABC456\",\"text\":\"clock skew\",\"ts\":\"1355517523.000005\"},\"type\":\"event_callback\",\"authorizations\":[{\"team_id\":\"T123ABC456\",\"user_id\":\"U123ABC456\",\"is_bot\":false,\"is_enterprise_install\":false}],\"event_id\":\"Ev123ABC456\",\"event_context\":\"4LhyNB8Fcp8NZjRYOiL7Bg\",\"event_time\":1234567890}"
+            },
+            "signature_valid": false,
+            "php": {
+                "status": 401,
+                "content": "Unauthorized",
+                "content_type": null,
+                "handlers": []
+            }
+        }
+    ]
+}

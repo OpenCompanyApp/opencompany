@@ -1,0 +1,554 @@
+{
+    "to_markdown": [
+        {
+            "input": "Hello world",
+            "php": "Hello world"
+        },
+        {
+            "input": "Hey <@U012AB3CD>, check *this* out and <https://example.com/docs|the docs>",
+            "php": "Hey @U012AB3CD, check **this** out and [the docs](https://example.com/docs)"
+        },
+        {
+            "input": "R&amp;D &lt; 5 &amp;&amp; &quot;x&quot; &gt; 3",
+            "php": "R&amp;D &lt; 5 &amp;&amp; &quot;x&quot; &gt; 3",
+            "expected_fix": {
+                "reason": "Slack escapes &, < and > before delivery; Chatogrator leaves all three encoded.",
+                "output": "R&D < 5 && &quot;x&quot; > 3"
+            }
+        },
+        {
+            "input": "<!here>: deploy at <!date^1392734382^{date_num} at {time}|February 18th, 2014 at 4:39 PM PST>",
+            "php": "!here: deploy at [February 18th, 2014 at 4:39 PM PST](!date^1392734382^{date_num} at {time})",
+            "expected_fix": {
+                "reason": "A special mention loses its @ and a date marker becomes a link to a command string.",
+                "output": "@here: deploy at February 18th, 2014 at 4:39 PM PST"
+            }
+        },
+        {
+            "input": "Ticket <https://example.test/issues/42?a=1&amp;b=2|#42>",
+            "php": "Ticket [#42](https://example.test/issues/42?a=1&amp;b=2)",
+            "expected_fix": {
+                "reason": "The link target keeps its escaped ampersand.",
+                "output": "Ticket [#42](https://example.test/issues/42?a=1&b=2)"
+            }
+        },
+        {
+            "input": "2 * 3 * 4 = 24",
+            "php": "2 ** 3 ** 4 = 24",
+            "expected_fix": {
+                "reason": "Spaced asterisks become bold markers; Slack only bolds between delimiters that touch the text.",
+                "output": "2 * 3 * 4 = 24"
+            }
+        },
+        {
+            "input": "Strike ~~no~~ ~yes~ and _italic_",
+            "php": "Strike ~~no~~ ~~yes~~ and _italic_"
+        },
+        {
+            "input": "Run `npm *install* --save` now",
+            "php": "Run `npm **install** --save` now",
+            "expected_fix": {
+                "reason": "Formatting is converted inside a code span.",
+                "output": "Run `npm *install* --save` now"
+            }
+        },
+        {
+            "input": "Channel <#C024BE7LR|general> and <!subteam^SAZ94GDB8|@admins>",
+            "php": "Channel #general and [@admins](!subteam^SAZ94GDB8)",
+            "expected_fix": {
+                "reason": "A user-group mention becomes a link to a command string.",
+                "output": "Channel #general and @admins"
+            }
+        },
+        {
+            "input": "See <https://example.com/x> or <mailto:help@example.com|Support>",
+            "php": "See https://example.com/x or <mailto:help@example.com|Support>",
+            "expected_fix": {
+                "reason": "Mail links are skipped because the link pattern excludes @.",
+                "output": "See https://example.com/x or [Support](mailto:help@example.com)"
+            }
+        },
+        {
+            "input": "So **double** and <https://example.com|*Important* link>",
+            "php": "So **double** and [**Important** link](https://example.com)"
+        }
+    ],
+    "from_markdown": [
+        {
+            "input": "**Check** & <raw>",
+            "php": "*Check* & <raw>",
+            "expected_fix": {
+                "reason": "Chatogrator sends mrkdwn without escaping &, < and >; raw angle brackets become Slack link syntax.",
+                "output": "*Check* &amp; &lt;raw&gt;"
+            }
+        },
+        {
+            "input": "[View](https://example.test/?a=1&b=2)",
+            "php": "<https://example.test/?a=1&b=2|View>",
+            "expected_fix": {
+                "reason": "Slack requires escaping literal ampersands in mrkdwn.",
+                "output": "<https://example.test/?a=1&amp;b=2|View>"
+            }
+        },
+        {
+            "input": "Email iris@example.com or ping @iris",
+            "php": "Email iris<@example>.com or ping <@iris>",
+            "expected_fix": {
+                "reason": "Every @word is rewritten into a user mention, including the domain of an email address.",
+                "output": "Email iris@example.com or ping @iris"
+            }
+        },
+        {
+            "input": "~~removed~~ and _kept_",
+            "php": "~removed~ and _kept_"
+        }
+    ],
+    "cards": [
+        {
+            "name": "pending_task",
+            "card": {
+                "kind": "Task",
+                "title": "Pending",
+                "fields": [],
+                "body": [],
+                "buttons": [],
+                "fallback_url": null
+            },
+            "php": [
+                {
+                    "type": "header",
+                    "text": {
+                        "type": "plain_text",
+                        "text": "Pending",
+                        "emoji": true
+                    }
+                }
+            ]
+        },
+        {
+            "name": "record_card",
+            "card": {
+                "kind": "Record",
+                "title": "Table row draft",
+                "fields": [
+                    [
+                        "Table",
+                        "Research & <Ops>"
+                    ],
+                    [
+                        "Owner",
+                        "O'Reilly"
+                    ]
+                ],
+                "body": [
+                    {
+                        "Bullet": [
+                            {
+                                "Text": "Review the draft"
+                            }
+                        ]
+                    },
+                    {
+                        "Paragraph": [
+                            {
+                                "Text": "Confirm before OpenCompany creates this row."
+                            }
+                        ]
+                    },
+                    {
+                        "Code": "SELECT *\nFROM draft_rows;\n-- a ```fence``` inside"
+                    },
+                    {
+                        "Paragraph": [
+                            {
+                                "Bold": "Check"
+                            },
+                            {
+                                "Text": " & <raw> "
+                            },
+                            {
+                                "Link": {
+                                    "label": "docs",
+                                    "url": "https://example.test/docs"
+                                }
+                            }
+                        ]
+                    }
+                ],
+                "buttons": [
+                    [
+                        {
+                            "label": "Approve once",
+                            "action": {
+                                "Callback": "approve:fixture"
+                            }
+                        },
+                        {
+                            "label": "Docs",
+                            "action": {
+                                "Link": "https://example.test/docs"
+                            }
+                        }
+                    ]
+                ],
+                "fallback_url": "https://example.test/records/1"
+            },
+            "php": [
+                {
+                    "type": "header",
+                    "text": {
+                        "type": "plain_text",
+                        "text": "Table row draft",
+                        "emoji": true
+                    }
+                },
+                {
+                    "type": "section",
+                    "fields": [
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Table*\nResearch & <Ops>"
+                        },
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Owner*\nO'Reilly"
+                        }
+                    ]
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "• Review the draft"
+                    }
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "Confirm before OpenCompany creates this row."
+                    }
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "```\nSELECT *\nFROM draft_rows;\n-- a ```fence``` inside\n```"
+                    }
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "*Check* & <raw> [docs](https://example.test/docs)"
+                    }
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "<https://example.test/records/1|Open in OpenCompany>"
+                    }
+                },
+                {
+                    "type": "actions",
+                    "elements": [
+                        {
+                            "type": "button",
+                            "text": {
+                                "type": "plain_text",
+                                "text": "Approve once",
+                                "emoji": true
+                            },
+                            "action_id": "approve:fixture"
+                        },
+                        {
+                            "type": "button",
+                            "text": {
+                                "type": "plain_text",
+                                "text": "Docs",
+                                "emoji": true
+                            },
+                            "url": "https://example.test/docs"
+                        }
+                    ]
+                }
+            ],
+            "expected_fix": {
+                "reason": "Text is sent unescaped, a callback id goes into action_id with no value, and a code block keeps the fence that closes it early.",
+                "blocks": [
+                    {
+                        "type": "header",
+                        "text": {
+                            "type": "plain_text",
+                            "text": "Table row draft",
+                            "emoji": true
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "fields": [
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Table*\nResearch &amp; &lt;Ops&gt;",
+                                "verbatim": true
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Owner*\nO'Reilly",
+                                "verbatim": true
+                            }
+                        ]
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": "• Review the draft\nConfirm before OpenCompany creates this row.",
+                            "verbatim": true
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": "```\nSELECT *\nFROM draft_rows;\n-- a ˋˋˋfenceˋˋˋ inside\n```",
+                            "verbatim": true
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": "*Check* &amp; &lt;raw&gt; <https://example.test/docs|docs>",
+                            "verbatim": true
+                        }
+                    },
+                    {
+                        "type": "divider"
+                    },
+                    {
+                        "type": "actions",
+                        "elements": [
+                            {
+                                "type": "button",
+                                "text": {
+                                    "type": "plain_text",
+                                    "text": "Approve once",
+                                    "emoji": true
+                                },
+                                "value": "approve:fixture",
+                                "action_id": "oc_0_0"
+                            },
+                            {
+                                "type": "button",
+                                "text": {
+                                    "type": "plain_text",
+                                    "text": "Docs",
+                                    "emoji": true
+                                },
+                                "url": "https://example.test/docs",
+                                "action_id": "oc_0_1"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "context",
+                        "elements": [
+                            {
+                                "type": "mrkdwn",
+                                "text": "<https://example.test/records/1|Open in OpenCompany>",
+                                "verbatim": true
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "name": "approval_card",
+            "card": {
+                "kind": {
+                    "Approval": {
+                        "reason": "Share the approved incident summary.",
+                        "source": "Iris & Forge",
+                        "expires_in": "30 minutes"
+                    }
+                },
+                "title": "Send <status> update",
+                "fields": [
+                    [
+                        "Workspace",
+                        "R&D"
+                    ],
+                    [
+                        "Risk",
+                        "high"
+                    ]
+                ],
+                "body": [],
+                "buttons": [
+                    [
+                        {
+                            "label": "Approve once",
+                            "action": {
+                                "Callback": "approve:fixture"
+                            }
+                        },
+                        {
+                            "label": "Reject",
+                            "action": {
+                                "Callback": "reject:fixture"
+                            }
+                        }
+                    ]
+                ],
+                "fallback_url": null
+            },
+            "php": [
+                {
+                    "type": "header",
+                    "text": {
+                        "type": "plain_text",
+                        "text": "Approval needed",
+                        "emoji": true
+                    }
+                },
+                {
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": "*Send <status> update*"
+                    }
+                },
+                {
+                    "type": "section",
+                    "fields": [
+                        {
+                            "type": "mrkdwn",
+                            "text": "*From*\nIris & Forge"
+                        },
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Why*\nShare the approved incident summary."
+                        },
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Button expiry*\n30 minutes"
+                        },
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Workspace*\nR&D"
+                        },
+                        {
+                            "type": "mrkdwn",
+                            "text": "*Risk*\nhigh"
+                        }
+                    ]
+                },
+                {
+                    "type": "actions",
+                    "elements": [
+                        {
+                            "type": "button",
+                            "text": {
+                                "type": "plain_text",
+                                "text": "Approve once",
+                                "emoji": true
+                            },
+                            "action_id": "approve:fixture"
+                        },
+                        {
+                            "type": "button",
+                            "text": {
+                                "type": "plain_text",
+                                "text": "Reject",
+                                "emoji": true
+                            },
+                            "action_id": "reject:fixture"
+                        }
+                    ]
+                }
+            ],
+            "expected_fix": {
+                "reason": "Text is sent unescaped and the opaque approval id goes into action_id with no value, so the app cannot resolve the approval.",
+                "blocks": [
+                    {
+                        "type": "header",
+                        "text": {
+                            "type": "plain_text",
+                            "text": "Approval needed",
+                            "emoji": true
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "text": {
+                            "type": "mrkdwn",
+                            "text": "*Send &lt;status&gt; update*",
+                            "verbatim": true
+                        }
+                    },
+                    {
+                        "type": "section",
+                        "fields": [
+                            {
+                                "type": "mrkdwn",
+                                "text": "*From*\nIris &amp; Forge",
+                                "verbatim": true
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Why*\nShare the approved incident summary.",
+                                "verbatim": true
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Button expiry*\n30 minutes",
+                                "verbatim": true
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Workspace*\nR&amp;D",
+                                "verbatim": true
+                            },
+                            {
+                                "type": "mrkdwn",
+                                "text": "*Risk*\nhigh",
+                                "verbatim": true
+                            }
+                        ]
+                    },
+                    {
+                        "type": "divider"
+                    },
+                    {
+                        "type": "actions",
+                        "elements": [
+                            {
+                                "type": "button",
+                                "text": {
+                                    "type": "plain_text",
+                                    "text": "Approve once",
+                                    "emoji": true
+                                },
+                                "value": "approve:fixture",
+                                "action_id": "oc_0_0"
+                            },
+                            {
+                                "type": "button",
+                                "text": {
+                                    "type": "plain_text",
+                                    "text": "Reject",
+                                    "emoji": true
+                                },
+                                "value": "reject:fixture",
+                                "action_id": "oc_0_1"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    ]
+}
