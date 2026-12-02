@@ -6,7 +6,9 @@ pub(crate) mod execution;
 pub(crate) mod ruby;
 pub(crate) mod schedule;
 
-pub(crate) use definitions::{Change, TrashAction, mutate_trash, purge_expired, save};
+pub(crate) use definitions::{
+    Change, TrashAction, finish_purge, mutate_trash, purge_expired, purge_root, save,
+};
 pub(crate) use execution::{dispatch, tick};
 
 use laravel::{str::Uuid, validation::InvalidInput};

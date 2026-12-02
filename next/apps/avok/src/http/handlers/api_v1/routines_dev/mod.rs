@@ -116,12 +116,23 @@ pub(crate) async fn trash(
     validate_definition_cursor(cursor.as_deref(), true)?;
     let page = routines::definitions(workspace.scope(), true, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);
-    let data = page.into_items().into_iter().map(|row| json!({
-        "id": row.id, "name": row.name, "deleted_at": row.deleted_at.map(|time| time.to_string()),
-        "purge_in_progress": false,
-        "expired_awaiting_purge_approval": false,
-        "purge_approval_id": null,
-    })).collect();
+    let mut data = Vec::new();
+    let cutoff =
+        Timestamp::now().checked_sub(laravel::time::SignedDuration::from_secs(30 * 86_400))?;
+    let requires_review = crate::domains::work::purge::requires_approval(&workspace);
+    for row in page.into_items() {
+        let active = crate::domains::work::purge::pending(
+            workspace.scope(),
+            row.purge_approval_id.as_deref(),
+        )
+        .await?;
+        data.push(json!({
+            "id": row.id, "name": row.name, "deleted_at": row.deleted_at.map(|time| time.to_string()),
+            "purge_in_progress": false,
+            "expired_awaiting_purge_approval": requires_review && row.deleted_at.is_some_and(|at| at <= cutoff),
+            "purge_approval_id": active.map(|approval| approval.id),
+        }));
+    }
     Ok(Json(CursorPage { data, meta }))
 }
 
@@ -143,13 +154,25 @@ pub(crate) async fn restore(
     trash_action(&workspace, &principal, &path.routine, TrashAction::Restore).await
 }
 
-/// Apply the installed governance preset to a direct human purge.
+/// Return the Work decision or remove the routine directly in Personal.
 pub(crate) async fn purge(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Target>,
-) -> laravel::Result<StatusCode> {
-    trash_action(&workspace, &principal, &path.routine, TrashAction::Purge).await
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let (status, body) = crate::domains::work::purge::request_routine(
+        &workspace,
+        &principal,
+        &path.routine,
+        super::work::key(&headers)?,
+    )
+    .await?;
+    if status == 204 {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    Ok((StatusCode::ACCEPTED, axum::Json(body)).into_response())
 }
 
 async fn trash_action(

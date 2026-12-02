@@ -256,25 +256,46 @@ async fn dispatch_history_and_trash_preserve_the_owner_and_work_tasks(app: Appli
     );
 
     let purge = format!("{paused_url}/purge");
-    conforms(
-        &acting(app.delete(&purge), OWNER).await,
-        "delete",
-        PURGE,
-        403,
+    let requested = acting(app.delete(&purge), OWNER)
+        .header("Idempotency-Key", "review-routine-purge")
+        .await;
+    conforms(&requested, "delete", PURGE, 202);
+    let response = requested.json();
+    assert_eq!(response["approval"]["purge"]["area"], "routines");
+    let reviewer = "routine-purge-reviewer";
+    actor_in_workspace(reviewer, workspace, "approver")
+        .await
+        .unwrap();
+    let review = acting(
+        app.post(response["decision_url"].as_str().unwrap()),
+        reviewer,
     )
-    .assert_json_path("code", "approval_required");
+    .json(json!({"decision":"approved"}))
+    .await;
+    conforms(
+        &review,
+        "post",
+        "/workspaces/{workspace}/approvals/{approval}/decide",
+        200,
+    );
+    assert!(review.json()["purge"]["completed_at"].is_string());
+
     laravel::db::query!(
         "UPDATE public.workspaces SET governance_preset = 'personal' WHERE id = {workspace}"
     )
     .update()
     .await
     .unwrap();
-    conforms(
-        &acting(app.delete(purge), OWNER).await,
-        "delete",
-        PURGE,
-        204,
-    );
+    acting(app.delete(&first_url), OWNER)
+        .await
+        .assert_status(204);
+    let direct = format!("{first_url}/purge");
+    for _ in 0..2 {
+        let response = acting(app.delete(&direct), OWNER)
+            .header("Idempotency-Key", "direct-routine-purge")
+            .await;
+        conforms(&response, "delete", PURGE, 204);
+    }
 }
 
 #[laravel::test]
