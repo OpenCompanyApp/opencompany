@@ -6,6 +6,7 @@ use laravel::{
     config::Env,
     time::{Timestamp, ToSpan},
 };
+use laravel_core::context::Context;
 use mcp_client::{
     Authentication, Client, ClientIdentity, ClientOptions, OAuth, OAuthOptions, PinnedSet, Server,
 };
@@ -282,6 +283,8 @@ impl Mcp {
                     .map(str::to_owned),
             });
         let store = Arc::new(OAuthVault {
+            context: Context::current()
+                .ok_or_else(|| laravel::Error::msg("Missing MCP OAuth application context."))?,
             key: Arc::clone(&self.vault),
             scope: *scope,
             connection,

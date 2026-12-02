@@ -7,6 +7,7 @@ use laravel::{
     str::Uuid,
     time::{Timestamp, ToSpan},
 };
+use laravel_core::context::Context;
 use mcp_client::{
     AuthorizationStateStore, Error, OAuthError, PendingAuthorization, StoredToken, TokenStore,
     oauth::CredentialRefreshGuard,
@@ -40,6 +41,9 @@ pub(crate) struct Browser {
 /// A separate instance is built for one authorized server and connection. The
 /// crate supplies a URL to the trait, never an address to look up globally.
 pub(super) struct OAuthVault {
+    // rmcp's transport worker runs outside the caller's task-local context.
+    // Restore it for token I/O so queries and refresh locks use the same app.
+    pub context: Context,
     pub key: Arc<Vault>,
     pub scope: WorkspaceScope,
     pub server: String,
@@ -87,7 +91,9 @@ impl OAuthVault {
 impl TokenStore for OAuthVault {
     async fn load(&self, server: &Url) -> Result<Option<StoredToken>, Error> {
         self.validate_url(server)?;
-        mcp_vault::token(&self.scope, self.connection)
+        self.context
+            .clone()
+            .scope(mcp_vault::token(&self.scope, self.connection))
             .await
             .map_err(|_| failure())?
             .map(|secret| self.open(&secret.ciphertext))
@@ -98,8 +104,9 @@ impl TokenStore for OAuthVault {
         self.validate_url(server)?;
         let ciphertext = self.seal(token)?;
         let connected = token.is_authorized();
-        self.scope
-            .serialize(async || {
+        self.context
+            .clone()
+            .scope(self.scope.serialize(async || {
                 // A reconfiguration retires the connection. A stale completion
                 // cannot write to the new credential slot or mark the server linked.
                 mcp_vault::store_token(&self.scope, self.connection, ciphertext).await?;
@@ -122,15 +129,16 @@ impl TokenStore for OAuthVault {
                         .await?;
                 }
                 mcp::mark_oauth(&self.scope, &self.server, connected).await
-            })
+            }))
             .await
             .map_err(|_| failure())
     }
 
     async fn clear(&self, server: &Url) -> Result<(), Error> {
         self.validate_url(server)?;
-        self.scope
-            .serialize(async || {
+        self.context
+            .clone()
+            .scope(self.scope.serialize(async || {
                 if mcp_vault::connection(&self.scope, &self.server)
                     .await?
                     .is_some_and(|link| link.id == self.connection)
@@ -139,32 +147,37 @@ impl TokenStore for OAuthVault {
                     mcp::mark_oauth(&self.scope, &self.server, false).await?;
                 }
                 Ok(())
-            })
+            }))
             .await
             .map_err(|_| failure())
     }
 
     async fn refresh_guard(&self, server: &Url) -> Result<Option<CredentialRefreshGuard>, Error> {
         self.validate_url(server)?;
-        let name = format!("mcp-oauth-refresh:{}:{}", self.scope.id(), self.connection);
-        let lock = laravel::cache::lock(&name, 90.seconds()).map_err(|_| failure())?;
-        let (ready, acquired) = oneshot::channel();
-        let (release, released) = oneshot::channel::<()>();
-        // The framework releases the distributed lock when its callback ends.
-        // Dropping rmcp's owned guard closes the signal even on cancellation.
-        laravel_core::task::spawn(async move {
-            let _ = lock
-                .block(15.seconds())
-                .get(|| async move {
-                    if ready.send(()).is_ok() {
-                        let _ = released.await;
-                    }
-                    Ok(())
-                })
-                .await;
-        });
-        acquired.await.map_err(|_| failure())?;
-        Ok(Some(CredentialRefreshGuard::new(release)))
+        self.context
+            .clone()
+            .scope(async {
+                let name = format!("mcp-oauth-refresh:{}:{}", self.scope.id(), self.connection);
+                let lock = laravel::cache::lock(&name, 90.seconds()).map_err(|_| failure())?;
+                let (ready, acquired) = oneshot::channel();
+                let (release, released) = oneshot::channel::<()>();
+                // The framework releases the distributed lock when its callback ends.
+                // Dropping rmcp's owned guard closes the signal even on cancellation.
+                laravel_core::task::spawn(async move {
+                    let _ = lock
+                        .block(15.seconds())
+                        .get(|| async move {
+                            if ready.send(()).is_ok() {
+                                let _ = released.await;
+                            }
+                            Ok(())
+                        })
+                        .await;
+                });
+                acquired.await.map_err(|_| failure())?;
+                Ok(Some(CredentialRefreshGuard::new(release)))
+            })
+            .await
     }
 }
 
