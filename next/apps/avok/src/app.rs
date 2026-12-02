@@ -82,14 +82,14 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             services.singleton(move |app| {
                 let defaults = Arc::clone(&runtime_defaults);
                 async move {
-                    let encrypter = app.resolve::<Encrypter>().await?;
+                    let encrypter = Encrypter::from_config(&app.config().app)?;
                     let events = app.resolve::<EventLog>().await?;
                     let codex = app
                         .resolve::<dyn CodexCredentials>()
                         .await
                         .unwrap_or_else(|_| Arc::new(DisconnectedCodex));
                     let memory = app.resolve::<dyn MemorySource>().await.ok();
-                    defaults.host(encrypter.as_ref().clone(), *events, codex, memory)
+                    defaults.host(encrypter, *events, codex, memory)
                 }
             });
             services.singleton(|app| async move {
