@@ -31,8 +31,124 @@ paths:
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/stream:
+    get:
+      operationId: openWorkspaceStream
+      x-implementation: avok
+      x-error-codes: [unsupported_version, invalid_frame, unauthenticated, forbidden, not_found]
+      summary: Open a workspace WebSocket or SSE stream
+      description: >
+        Offers opencompany.stream.v1 for WebSocket or opencompany.stream/v1 on SSE.
+        All post-negotiation frames follow the versioned stream contract.
+      tags: [Realtime]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+        - in: query
+          name: protocol
+          description: Required on SSE.
+          schema: {type: string, const: opencompany.stream/v1}
+        - in: header
+          name: Sec-WebSocket-Protocol
+          description: Must offer opencompany.stream.v1 on WebSocket.
+          schema: {type: string}
+      responses:
+        '101':
+          description: WebSocket upgrade. Text messages carry compact JSON frames.
+          headers:
+            Sec-WebSocket-Protocol:
+              schema: {type: string, const: opencompany.stream.v1}
+        '200':
+          description: Server-sent events. Each oc_stream data line is one JSON server frame.
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '400': {$ref: '../shared.yaml#/components/responses/Error'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '406': {$ref: '../shared.yaml#/components/responses/Error'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/stream/{connection_id}/commands:
+    post:
+      operationId: commandWorkspaceStream
+      x-implementation: avok
+      x-error-codes: [invalid_frame, frame_too_large, unauthenticated, forbidden, not_found, csrf_mismatch, rate_limited, unsupported_media_type]
+      summary: Submit an SSE connection command
+      description: >
+        The request uses the opening authentication context and is accepted on the instance
+        holding that connection. Command receipts and semantic errors are delivered on SSE.
+      tags: [Realtime]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+        - in: path
+          name: connection_id
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '../../../tests/conformance/stream/schema/client.json'}
+      responses:
+        '202': {description: Accepted for processing on the current connection.}
+        '400': {$ref: '../shared.yaml#/components/responses/Error'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '413': {$ref: '../shared.yaml#/components/responses/Error'}
+        '415': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/events:
+    get:
+      operationId: replayWorkspaceEvents
+      x-implementation: avok
+      x-error-codes: [unauthenticated, forbidden, not_found, invalid_cursor, cursor_expired, validation_failed, unavailable]
+      summary: Replay serialized workspace events through a fixed subscribe fence
+      description: >
+        Scans strictly after after and through the inclusive through cursor. Filtered
+        rows advance the scan. Use meta.next_cursor even if the page is empty.
+      tags: [Realtime]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+        - in: query
+          name: topic
+          required: true
+          description: URL-encoded compact JSON durable topic object.
+          schema: {type: string, maxLength: 8192}
+        - in: query
+          name: after
+          required: true
+          schema: {$ref: '#/components/schemas/StreamCursor'}
+        - in: query
+          name: through
+          required: true
+          schema: {$ref: '#/components/schemas/StreamCursor'}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+      responses:
+        '200':
+          description: Ordered replay page through the requested fence.
+          content:
+            application/json:
+              schema: {$ref: '../../../tests/conformance/stream/schema/event-page.json'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '410': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '503': {$ref: '../shared.yaml#/components/responses/Error'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
 components:
   schemas:
+    StreamCursor:
+      type: string
+      minLength: 52
+      maxLength: 52
+      pattern: '^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$'
     RealtimeAuthInput:
       type: object
       additionalProperties: false

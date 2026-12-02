@@ -1902,6 +1902,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open a workspace WebSocket or SSE stream
+         * @description Offers opencompany.stream.v1 for WebSocket or opencompany.stream/v1 on SSE. All post-negotiation frames follow the versioned stream contract.
+         */
+        get: operations["openWorkspaceStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/stream/{connection_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an SSE connection command
+         * @description The request uses the opening authentication context and is accepted on the instance holding that connection. Command receipts and semantic errors are delivered on SSE.
+         */
+        post: operations["commandWorkspaceStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Replay serialized workspace events through a fixed subscribe fence
+         * @description Scans strictly after after and through the inclusive through cursor. Filtered rows advance the scan. Use meta.next_cursor even if the page is empty.
+         */
+        get: operations["replayWorkspaceEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/routines": {
         parameters: {
             query?: never;
@@ -5152,6 +5212,275 @@ export interface components {
             auth: string;
             /** @description JSON-encoded presence member data. */
             channel_data?: string;
+        };
+        /** @description Case-sensitive, opaque identifier used in routing and correlation. */
+        StreamId: string;
+        /** @description Exact namespaced event type in the workspace log. */
+        EventType: string;
+        /** @description Opaque position in a workspace log generation. */
+        Cursor: string;
+        /**
+         * @description A subscription selector or a concrete routing key supplied by a trusted producer.
+         *
+         *     Workspace scope is bound at connection time. Topic identifiers never grant object
+         *     access. The gateway derives concrete keys from trusted domain metadata.
+         */
+        Topic: {
+            channel_id: components["schemas"]["StreamId"];
+            /** @constant */
+            name: "chat.message.created";
+        } | {
+            channel_id: components["schemas"]["StreamId"];
+            /** @constant */
+            name: "chat.reply.stream";
+        } | {
+            channel_id: components["schemas"]["StreamId"];
+            /** @constant */
+            name: "chat.typing";
+        } | {
+            /** @constant */
+            name: "workspace.presence";
+        } | {
+            /** @constant */
+            name: "task.updated";
+            task_id?: components["schemas"]["StreamId"] | null;
+        } | {
+            /** @constant */
+            name: "agent.status.updated";
+        } | {
+            approval_id?: components["schemas"]["StreamId"] | null;
+            /** @constant */
+            name: "approval.updated";
+        } | {
+            /** @constant */
+            name: "notification.created";
+        } | {
+            /** @constant */
+            name: "object.changed";
+        } | {
+            /** @constant */
+            name: "run.updated";
+            run_id: components["schemas"]["StreamId"];
+        } | {
+            change_set_id: components["schemas"]["StreamId"];
+            /** @constant */
+            name: "change_set.updated";
+        } | {
+            computer_id: components["schemas"]["StreamId"];
+            /** @constant */
+            name: "computer.frame";
+        } | {
+            event_type: components["schemas"]["EventType"];
+            /** @constant */
+            name: "workspace.event";
+        };
+        /**
+         * ClientFrame
+         * @description Client commands. For SSE, send these same JSON objects via the control POST.
+         */
+        client: {
+            $defs: {
+                /** @description Opaque position in a workspace log generation. */
+                Cursor: string;
+                /** @description Exact namespaced event type in the workspace log. */
+                EventType: string;
+                /** @description Case-sensitive, opaque identifier used in routing and correlation. */
+                StreamId: string;
+                /**
+                 * @description A subscription selector or a concrete routing key supplied by a trusted producer.
+                 *
+                 *     Workspace scope is bound at connection time. Topic identifiers never grant object
+                 *     access. The gateway derives concrete keys from trusted domain metadata.
+                 */
+                Topic: {
+                    channel_id: components["schemas"]["StreamId"];
+                    /** @constant */
+                    name: "chat.message.created";
+                } | {
+                    channel_id: components["schemas"]["StreamId"];
+                    /** @constant */
+                    name: "chat.reply.stream";
+                } | {
+                    channel_id: components["schemas"]["StreamId"];
+                    /** @constant */
+                    name: "chat.typing";
+                } | {
+                    /** @constant */
+                    name: "workspace.presence";
+                } | {
+                    /** @constant */
+                    name: "task.updated";
+                    task_id?: components["schemas"]["StreamId"] | null;
+                } | {
+                    /** @constant */
+                    name: "agent.status.updated";
+                } | {
+                    approval_id?: components["schemas"]["StreamId"] | null;
+                    /** @constant */
+                    name: "approval.updated";
+                } | {
+                    /** @constant */
+                    name: "notification.created";
+                } | {
+                    /** @constant */
+                    name: "object.changed";
+                } | {
+                    /** @constant */
+                    name: "run.updated";
+                    run_id: components["schemas"]["StreamId"];
+                } | {
+                    change_set_id: components["schemas"]["StreamId"];
+                    /** @constant */
+                    name: "change_set.updated";
+                } | {
+                    computer_id: components["schemas"]["StreamId"];
+                    /** @constant */
+                    name: "computer.frame";
+                } | {
+                    event_type: components["schemas"]["EventType"];
+                    /** @constant */
+                    name: "workspace.event";
+                };
+            };
+        } & ({
+            after?: components["schemas"]["Cursor"] | null;
+            subscription_id: components["schemas"]["StreamId"];
+            topic: components["schemas"]["Topic"];
+            /** @constant */
+            type: "subscribe";
+        } | {
+            subscription_id: components["schemas"]["StreamId"];
+            /** @constant */
+            type: "unsubscribe";
+        } | {
+            nonce: components["schemas"]["StreamId"];
+            /** @constant */
+            type: "pong";
+        });
+        StreamCursor: string;
+        /**
+         * @description Authenticated or system-stamped kind of principal that caused an event.
+         * @enum {string}
+         */
+        ActorType: "human" | "agent" | "connection" | "system" | "form_visitor" | "host";
+        /** @description Public projection of the event actor, with identity where disclosure is allowed. */
+        Actor: {
+            id?: components["schemas"]["StreamId"] | null;
+            type: components["schemas"]["ActorType"];
+        };
+        /** @description A UTC RFC 3339 timestamp sent by the event log. */
+        StreamTimestamp: string;
+        /**
+         * @description The workspace log envelope as delivered after authorization and field projection.
+         *
+         *     Payload is untrusted JSON. Topic routing, actor identity and causality are stamped by
+         *     the app. A projected event may omit references or payload that the subscriber cannot see.
+         */
+        EventEnvelope: {
+            actor: components["schemas"]["Actor"];
+            causality_id: components["schemas"]["StreamId"];
+            /** Format: uint32 */
+            depth: number;
+            id: components["schemas"]["StreamId"];
+            idempotency_key?: string | null;
+            occurred_at: components["schemas"]["StreamTimestamp"];
+            parent_event_id?: components["schemas"]["StreamId"] | null;
+            payload?: unknown;
+            recorded_at: components["schemas"]["StreamTimestamp"];
+            run_id?: components["schemas"]["StreamId"] | null;
+            source: components["schemas"]["StreamId"];
+            source_ref?: components["schemas"]["StreamId"] | null;
+            subject?: string | null;
+            type: components["schemas"]["EventType"];
+            workspace_id: components["schemas"]["StreamId"];
+        };
+        /** @description Nullable next-page token. The replay schema always includes this member. */
+        NextCursor: components["schemas"]["Cursor"] | null;
+        /** @description One durable replay result from the authorized events API. */
+        EventEntry: {
+            cursor: components["schemas"]["Cursor"];
+            event: components["schemas"]["EventEnvelope"];
+        };
+        /** @description Replay pagination through a fixed subscribe fence. */
+        EventPageMeta: {
+            /** @description Whether another page remains through the requested fence. */
+            has_more: boolean;
+            /** @description Exclusive start for the next page. Null means the fence has been reached. */
+            next_cursor: components["schemas"]["NextCursor"];
+            /** @description Replay is forward-only. This field is always null. */
+            prev_cursor: null;
+            /** @description The inclusive fence used by this replay. */
+            through: components["schemas"]["Cursor"];
+        };
+        /**
+         * EventPage
+         * @description A page of ordered, authorized entries. Replay ends when has_more is false.
+         */
+        "event-page": {
+            data: components["schemas"]["EventEntry"][];
+            meta: components["schemas"]["EventPageMeta"];
+            $defs: {
+                /** @description Public projection of the event actor, with identity where disclosure is allowed. */
+                Actor: {
+                    id?: components["schemas"]["StreamId"] | null;
+                    type: components["schemas"]["ActorType"];
+                };
+                /**
+                 * @description Authenticated or system-stamped kind of principal that caused an event.
+                 * @enum {string}
+                 */
+                ActorType: "human" | "agent" | "connection" | "system" | "form_visitor" | "host";
+                /** @description Opaque position in a workspace log generation. */
+                Cursor: string;
+                /** @description One durable replay result from the authorized events API. */
+                EventEntry: {
+                    cursor: components["schemas"]["Cursor"];
+                    event: components["schemas"]["EventEnvelope"];
+                };
+                /**
+                 * @description The workspace log envelope as delivered after authorization and field projection.
+                 *
+                 *     Payload is untrusted JSON. Topic routing, actor identity and causality are stamped by
+                 *     the app. A projected event may omit references or payload that the subscriber cannot see.
+                 */
+                EventEnvelope: {
+                    actor: components["schemas"]["Actor"];
+                    causality_id: components["schemas"]["StreamId"];
+                    /** Format: uint32 */
+                    depth: number;
+                    id: components["schemas"]["StreamId"];
+                    idempotency_key?: string | null;
+                    occurred_at: components["schemas"]["StreamTimestamp"];
+                    parent_event_id?: components["schemas"]["StreamId"] | null;
+                    payload?: unknown;
+                    recorded_at: components["schemas"]["StreamTimestamp"];
+                    run_id?: components["schemas"]["StreamId"] | null;
+                    source: components["schemas"]["StreamId"];
+                    source_ref?: components["schemas"]["StreamId"] | null;
+                    subject?: string | null;
+                    type: components["schemas"]["EventType"];
+                    workspace_id: components["schemas"]["StreamId"];
+                };
+                /** @description Replay pagination through a fixed subscribe fence. */
+                EventPageMeta: {
+                    /** @description Whether another page remains through the requested fence. */
+                    has_more: boolean;
+                    /** @description Exclusive start for the next page. Null means the fence has been reached. */
+                    next_cursor: components["schemas"]["NextCursor"];
+                    /** @description Replay is forward-only. This field is always null. */
+                    prev_cursor: null;
+                    /** @description The inclusive fence used by this replay. */
+                    through: components["schemas"]["Cursor"];
+                };
+                /** @description Exact namespaced event type in the workspace log. */
+                EventType: string;
+                /** @description Case-sensitive, opaque identifier used in routing and correlation. */
+                StreamId: string;
+                /** @description Nullable next-page token. The replay schema always includes this member. */
+                NextCursor: components["schemas"]["Cursor"] | null;
+                /** @description A UTC RFC 3339 timestamp sent by the event log. */
+                StreamTimestamp: string;
+            };
         };
         RoutineAgent: {
             id: components["schemas"]["Id"];
@@ -10686,6 +11015,123 @@ export interface operations {
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    openWorkspaceStream: {
+        parameters: {
+            query?: {
+                /** @description Required on SSE. */
+                protocol?: "opencompany.stream/v1";
+            };
+            header?: {
+                /** @description Must offer opencompany.stream.v1 on WebSocket. */
+                "Sec-WebSocket-Protocol"?: string;
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WebSocket upgrade. Text messages carry compact JSON frames. */
+            101: {
+                headers: {
+                    "Sec-WebSocket-Protocol"?: "opencompany.stream.v1";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Server-sent events. Each oc_stream data line is one JSON server frame. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            406: components["responses"]["Error"];
+            default: components["responses"]["Error"];
+        };
+    };
+    commandWorkspaceStream: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["client"];
+            };
+        };
+        responses: {
+            /** @description Accepted for processing on the current connection. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            415: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replayWorkspaceEvents: {
+        parameters: {
+            query: {
+                /** @description URL-encoded compact JSON durable topic object. */
+                topic: string;
+                after: components["schemas"]["StreamCursor"];
+                through: components["schemas"]["StreamCursor"];
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ordered replay page through the requested fence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["event-page"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            410: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            503: components["responses"]["Error"];
             default: components["responses"]["Error"];
         };
     };

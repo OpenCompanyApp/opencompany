@@ -21,7 +21,7 @@ impl std::error::Error for InvalidName {}
 /// Case-sensitive, opaque identifier used in routing and correlation.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, JsonSchema, PartialEq, Serialize)]
 #[serde(try_from = "String")]
-#[schemars(!try_from)]
+#[schemars(!try_from, rename = "StreamId")]
 pub struct Id(
     #[schemars(
         length(min = 1, max = 128),

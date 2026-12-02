@@ -4343,6 +4343,180 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/stream:
+    get:
+      operationId: openWorkspaceStream
+      x-implementation: avok
+      x-error-codes:
+        - unsupported_version
+        - invalid_frame
+        - unauthenticated
+        - forbidden
+        - not_found
+      summary: Open a workspace WebSocket or SSE stream
+      description: |
+        Offers opencompany.stream.v1 for WebSocket or opencompany.stream/v1 on SSE. All post-negotiation frames follow the versioned stream contract.
+      tags:
+        - Realtime
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - in: query
+          name: protocol
+          description: Required on SSE.
+          schema:
+            type: string
+            const: opencompany.stream/v1
+        - in: header
+          name: Sec-WebSocket-Protocol
+          description: Must offer opencompany.stream.v1 on WebSocket.
+          schema:
+            type: string
+      responses:
+        '101':
+          description: WebSocket upgrade. Text messages carry compact JSON frames.
+          headers:
+            Sec-WebSocket-Protocol:
+              schema:
+                type: string
+                const: opencompany.stream.v1
+        '200':
+          description: Server-sent events. Each oc_stream data line is one JSON server frame.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '406':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/stream/{connection_id}/commands:
+    post:
+      operationId: commandWorkspaceStream
+      x-implementation: avok
+      x-error-codes:
+        - invalid_frame
+        - frame_too_large
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - rate_limited
+        - unsupported_media_type
+      summary: Submit an SSE connection command
+      description: |
+        The request uses the opening authentication context and is accepted on the instance holding that connection. Command receipts and semantic errors are delivered on SSE.
+      tags:
+        - Realtime
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/Csrf'
+        - in: path
+          name: connection_id
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/client'
+      responses:
+        '202':
+          description: Accepted for processing on the current connection.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '413':
+          $ref: '#/components/responses/Error'
+        '415':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/events:
+    get:
+      operationId: replayWorkspaceEvents
+      x-implementation: avok
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - invalid_cursor
+        - cursor_expired
+        - validation_failed
+        - unavailable
+      summary: Replay serialized workspace events through a fixed subscribe fence
+      description: |
+        Scans strictly after after and through the inclusive through cursor. Filtered rows advance the scan. Use meta.next_cursor even if the page is empty.
+      tags:
+        - Realtime
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - in: query
+          name: topic
+          required: true
+          description: URL-encoded compact JSON durable topic object.
+          schema:
+            type: string
+            maxLength: 8192
+        - in: query
+          name: after
+          required: true
+          schema:
+            $ref: '#/components/schemas/StreamCursor'
+        - in: query
+          name: through
+          required: true
+          schema:
+            $ref: '#/components/schemas/StreamCursor'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        '200':
+          description: Ordered replay page through the requested fence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/event-page'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '410':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
   /workspaces/{workspace}/routines:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -13554,6 +13728,653 @@ components:
         channel_data:
           type: string
           description: JSON-encoded presence member data.
+    StreamId:
+      description: Case-sensitive, opaque identifier used in routing and correlation.
+      maxLength: 128
+      minLength: 1
+      pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+      type: string
+    EventType:
+      description: Exact namespaced event type in the workspace log.
+      maxLength: 128
+      minLength: 3
+      pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
+      type: string
+    Cursor:
+      description: Opaque position in a workspace log generation.
+      maxLength: 52
+      minLength: 52
+      pattern: ^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$
+      type: string
+    Topic:
+      description: |-
+        A subscription selector or a concrete routing key supplied by a trusted producer.
+
+        Workspace scope is bound at connection time. Topic identifiers never grant object
+        access. The gateway derives concrete keys from trusted domain metadata.
+      oneOf:
+        - description: Durable message creation in a channel.
+          properties:
+            channel_id:
+              $ref: '#/components/schemas/StreamId'
+            name:
+              const: chat.message.created
+              type: string
+          required:
+            - name
+            - channel_id
+          type: object
+        - description: Best-effort agent reply previews in a channel.
+          properties:
+            channel_id:
+              $ref: '#/components/schemas/StreamId'
+            name:
+              const: chat.reply.stream
+              type: string
+          required:
+            - name
+            - channel_id
+          type: object
+        - description: Best-effort typing states in a channel.
+          properties:
+            channel_id:
+              $ref: '#/components/schemas/StreamId'
+            name:
+              const: chat.typing
+              type: string
+          required:
+            - name
+            - channel_id
+          type: object
+        - description: Workspace presence, including initial roster and subsequent changes.
+          properties:
+            name:
+              const: workspace.presence
+              type: string
+          required:
+            - name
+          type: object
+        - description: Durable task lifecycle. Absent task ID selects the authorized workspace task feed.
+          properties:
+            name:
+              const: task.updated
+              type: string
+            task_id:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+          required:
+            - name
+          type: object
+        - description: Durable agent status transitions.
+          properties:
+            name:
+              const: agent.status.updated
+              type: string
+          required:
+            - name
+          type: object
+        - description: Durable approval creation and resolution. A missing ID selects the workspace feed.
+          properties:
+            approval_id:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+            name:
+              const: approval.updated
+              type: string
+          required:
+            - name
+          type: object
+        - description: Durable notifications for the current identity in this workspace.
+          properties:
+            name:
+              const: notification.created
+              type: string
+          required:
+            - name
+          type: object
+        - description: Durable object invalidations, including VFS writes and change-set items.
+          properties:
+            name:
+              const: object.changed
+              type: string
+          required:
+            - name
+          type: object
+        - description: Durable run activity and final state for a waitable run or ask.
+          properties:
+            name:
+              const: run.updated
+              type: string
+            run_id:
+              $ref: '#/components/schemas/StreamId'
+          required:
+            - name
+            - run_id
+          type: object
+        - description: Durable lifecycle for a waitable change set.
+          properties:
+            change_set_id:
+              $ref: '#/components/schemas/StreamId'
+            name:
+              const: change_set.updated
+              type: string
+          required:
+            - name
+            - change_set_id
+          type: object
+        - description: Best-effort signals for an approved computer session.
+          properties:
+            computer_id:
+              $ref: '#/components/schemas/StreamId'
+            name:
+              const: computer.frame
+              type: string
+          required:
+            - name
+            - computer_id
+          type: object
+        - description: Authorized durable events of one exact log type.
+          properties:
+            event_type:
+              $ref: '#/components/schemas/EventType'
+            name:
+              const: workspace.event
+              type: string
+          required:
+            - name
+            - event_type
+          type: object
+    client:
+      $defs:
+        Cursor:
+          description: Opaque position in a workspace log generation.
+          maxLength: 52
+          minLength: 52
+          pattern: ^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$
+          type: string
+        EventType:
+          description: Exact namespaced event type in the workspace log.
+          maxLength: 128
+          minLength: 3
+          pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
+          type: string
+        StreamId:
+          description: Case-sensitive, opaque identifier used in routing and correlation.
+          maxLength: 128
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+          type: string
+        Topic:
+          description: |-
+            A subscription selector or a concrete routing key supplied by a trusted producer.
+
+            Workspace scope is bound at connection time. Topic identifiers never grant object
+            access. The gateway derives concrete keys from trusted domain metadata.
+          oneOf:
+            - description: Durable message creation in a channel.
+              properties:
+                channel_id:
+                  $ref: '#/components/schemas/StreamId'
+                name:
+                  const: chat.message.created
+                  type: string
+              required:
+                - name
+                - channel_id
+              type: object
+            - description: Best-effort agent reply previews in a channel.
+              properties:
+                channel_id:
+                  $ref: '#/components/schemas/StreamId'
+                name:
+                  const: chat.reply.stream
+                  type: string
+              required:
+                - name
+                - channel_id
+              type: object
+            - description: Best-effort typing states in a channel.
+              properties:
+                channel_id:
+                  $ref: '#/components/schemas/StreamId'
+                name:
+                  const: chat.typing
+                  type: string
+              required:
+                - name
+                - channel_id
+              type: object
+            - description: Workspace presence, including initial roster and subsequent changes.
+              properties:
+                name:
+                  const: workspace.presence
+                  type: string
+              required:
+                - name
+              type: object
+            - description: Durable task lifecycle. Absent task ID selects the authorized workspace task feed.
+              properties:
+                name:
+                  const: task.updated
+                  type: string
+                task_id:
+                  anyOf:
+                    - $ref: '#/components/schemas/StreamId'
+                    - type: 'null'
+              required:
+                - name
+              type: object
+            - description: Durable agent status transitions.
+              properties:
+                name:
+                  const: agent.status.updated
+                  type: string
+              required:
+                - name
+              type: object
+            - description: Durable approval creation and resolution. A missing ID selects the workspace feed.
+              properties:
+                approval_id:
+                  anyOf:
+                    - $ref: '#/components/schemas/StreamId'
+                    - type: 'null'
+                name:
+                  const: approval.updated
+                  type: string
+              required:
+                - name
+              type: object
+            - description: Durable notifications for the current identity in this workspace.
+              properties:
+                name:
+                  const: notification.created
+                  type: string
+              required:
+                - name
+              type: object
+            - description: Durable object invalidations, including VFS writes and change-set items.
+              properties:
+                name:
+                  const: object.changed
+                  type: string
+              required:
+                - name
+              type: object
+            - description: Durable run activity and final state for a waitable run or ask.
+              properties:
+                name:
+                  const: run.updated
+                  type: string
+                run_id:
+                  $ref: '#/components/schemas/StreamId'
+              required:
+                - name
+                - run_id
+              type: object
+            - description: Durable lifecycle for a waitable change set.
+              properties:
+                change_set_id:
+                  $ref: '#/components/schemas/StreamId'
+                name:
+                  const: change_set.updated
+                  type: string
+              required:
+                - name
+                - change_set_id
+              type: object
+            - description: Best-effort signals for an approved computer session.
+              properties:
+                computer_id:
+                  $ref: '#/components/schemas/StreamId'
+                name:
+                  const: computer.frame
+                  type: string
+              required:
+                - name
+                - computer_id
+              type: object
+            - description: Authorized durable events of one exact log type.
+              properties:
+                event_type:
+                  $ref: '#/components/schemas/EventType'
+                name:
+                  const: workspace.event
+                  type: string
+              required:
+                - name
+                - event_type
+              type: object
+      $schema: https://json-schema.org/draft/2020-12/schema
+      description: Client commands. For SSE, send these same JSON objects via the control POST.
+      oneOf:
+        - description: Register a topic under a connection-local subscription ID.
+          properties:
+            after:
+              anyOf:
+                - $ref: '#/components/schemas/Cursor'
+                - type: 'null'
+            subscription_id:
+              $ref: '#/components/schemas/StreamId'
+            topic:
+              $ref: '#/components/schemas/Topic'
+            type:
+              const: subscribe
+              type: string
+          required:
+            - type
+            - subscription_id
+            - topic
+          type: object
+        - description: Remove a subscription by its connection-local ID.
+          properties:
+            subscription_id:
+              $ref: '#/components/schemas/StreamId'
+            type:
+              const: unsubscribe
+              type: string
+          required:
+            - type
+            - subscription_id
+          type: object
+        - description: Return the outstanding application heartbeat nonce.
+          properties:
+            nonce:
+              $ref: '#/components/schemas/StreamId'
+            type:
+              const: pong
+              type: string
+          required:
+            - type
+            - nonce
+          type: object
+      title: ClientFrame
+    StreamCursor:
+      type: string
+      minLength: 52
+      maxLength: 52
+      pattern: ^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$
+    ActorType:
+      description: Authenticated or system-stamped kind of principal that caused an event.
+      enum:
+        - human
+        - agent
+        - connection
+        - system
+        - form_visitor
+        - host
+      type: string
+    Actor:
+      description: Public projection of the event actor, with identity where disclosure is allowed.
+      properties:
+        id:
+          anyOf:
+            - $ref: '#/components/schemas/StreamId'
+            - type: 'null'
+        type:
+          $ref: '#/components/schemas/ActorType'
+      required:
+        - type
+      type: object
+    StreamTimestamp:
+      description: A UTC RFC 3339 timestamp sent by the event log.
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$
+      type: string
+    EventEnvelope:
+      description: |-
+        The workspace log envelope as delivered after authorization and field projection.
+
+        Payload is untrusted JSON. Topic routing, actor identity and causality are stamped by
+        the app. A projected event may omit references or payload that the subscriber cannot see.
+      properties:
+        actor:
+          $ref: '#/components/schemas/Actor'
+        causality_id:
+          $ref: '#/components/schemas/StreamId'
+        depth:
+          format: uint32
+          maximum: 4294967295
+          minimum: 0
+          type: integer
+        id:
+          $ref: '#/components/schemas/StreamId'
+        idempotency_key:
+          type:
+            - string
+            - 'null'
+        occurred_at:
+          $ref: '#/components/schemas/StreamTimestamp'
+        parent_event_id:
+          anyOf:
+            - $ref: '#/components/schemas/StreamId'
+            - type: 'null'
+        payload: true
+        recorded_at:
+          $ref: '#/components/schemas/StreamTimestamp'
+        run_id:
+          anyOf:
+            - $ref: '#/components/schemas/StreamId'
+            - type: 'null'
+        source:
+          $ref: '#/components/schemas/StreamId'
+        source_ref:
+          anyOf:
+            - $ref: '#/components/schemas/StreamId'
+            - type: 'null'
+        subject:
+          type:
+            - string
+            - 'null'
+        type:
+          $ref: '#/components/schemas/EventType'
+        workspace_id:
+          $ref: '#/components/schemas/StreamId'
+      required:
+        - id
+        - workspace_id
+        - type
+        - source
+        - actor
+        - occurred_at
+        - recorded_at
+        - causality_id
+        - depth
+      type: object
+    NextCursor:
+      anyOf:
+        - $ref: '#/components/schemas/Cursor'
+        - type: 'null'
+      description: Nullable next-page token. The replay schema always includes this member.
+    EventEntry:
+      description: One durable replay result from the authorized events API.
+      properties:
+        cursor:
+          $ref: '#/components/schemas/Cursor'
+        event:
+          $ref: '#/components/schemas/EventEnvelope'
+      required:
+        - cursor
+        - event
+      type: object
+    EventPageMeta:
+      description: Replay pagination through a fixed subscribe fence.
+      properties:
+        has_more:
+          description: Whether another page remains through the requested fence.
+          type: boolean
+        next_cursor:
+          $ref: '#/components/schemas/NextCursor'
+          description: Exclusive start for the next page. Null means the fence has been reached.
+        prev_cursor:
+          description: Replay is forward-only. This field is always null.
+          type: 'null'
+        through:
+          $ref: '#/components/schemas/Cursor'
+          description: The inclusive fence used by this replay.
+      required:
+        - next_cursor
+        - prev_cursor
+        - has_more
+        - through
+      type: object
+    event-page:
+      $defs:
+        Actor:
+          description: Public projection of the event actor, with identity where disclosure is allowed.
+          properties:
+            id:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+            type:
+              $ref: '#/components/schemas/ActorType'
+          required:
+            - type
+          type: object
+        ActorType:
+          description: Authenticated or system-stamped kind of principal that caused an event.
+          enum:
+            - human
+            - agent
+            - connection
+            - system
+            - form_visitor
+            - host
+          type: string
+        Cursor:
+          description: Opaque position in a workspace log generation.
+          maxLength: 52
+          minLength: 52
+          pattern: ^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$
+          type: string
+        EventEntry:
+          description: One durable replay result from the authorized events API.
+          properties:
+            cursor:
+              $ref: '#/components/schemas/Cursor'
+            event:
+              $ref: '#/components/schemas/EventEnvelope'
+          required:
+            - cursor
+            - event
+          type: object
+        EventEnvelope:
+          description: |-
+            The workspace log envelope as delivered after authorization and field projection.
+
+            Payload is untrusted JSON. Topic routing, actor identity and causality are stamped by
+            the app. A projected event may omit references or payload that the subscriber cannot see.
+          properties:
+            actor:
+              $ref: '#/components/schemas/Actor'
+            causality_id:
+              $ref: '#/components/schemas/StreamId'
+            depth:
+              format: uint32
+              maximum: 4294967295
+              minimum: 0
+              type: integer
+            id:
+              $ref: '#/components/schemas/StreamId'
+            idempotency_key:
+              type:
+                - string
+                - 'null'
+            occurred_at:
+              $ref: '#/components/schemas/StreamTimestamp'
+            parent_event_id:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+            payload: true
+            recorded_at:
+              $ref: '#/components/schemas/StreamTimestamp'
+            run_id:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+            source:
+              $ref: '#/components/schemas/StreamId'
+            source_ref:
+              anyOf:
+                - $ref: '#/components/schemas/StreamId'
+                - type: 'null'
+            subject:
+              type:
+                - string
+                - 'null'
+            type:
+              $ref: '#/components/schemas/EventType'
+            workspace_id:
+              $ref: '#/components/schemas/StreamId'
+          required:
+            - id
+            - workspace_id
+            - type
+            - source
+            - actor
+            - occurred_at
+            - recorded_at
+            - causality_id
+            - depth
+          type: object
+        EventPageMeta:
+          description: Replay pagination through a fixed subscribe fence.
+          properties:
+            has_more:
+              description: Whether another page remains through the requested fence.
+              type: boolean
+            next_cursor:
+              $ref: '#/components/schemas/NextCursor'
+              description: Exclusive start for the next page. Null means the fence has been reached.
+            prev_cursor:
+              description: Replay is forward-only. This field is always null.
+              type: 'null'
+            through:
+              $ref: '#/components/schemas/Cursor'
+              description: The inclusive fence used by this replay.
+          required:
+            - next_cursor
+            - prev_cursor
+            - has_more
+            - through
+          type: object
+        EventType:
+          description: Exact namespaced event type in the workspace log.
+          maxLength: 128
+          minLength: 3
+          pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$
+          type: string
+        StreamId:
+          description: Case-sensitive, opaque identifier used in routing and correlation.
+          maxLength: 128
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+          type: string
+        NextCursor:
+          anyOf:
+            - $ref: '#/components/schemas/Cursor'
+            - type: 'null'
+          description: Nullable next-page token. The replay schema always includes this member.
+        StreamTimestamp:
+          description: A UTC RFC 3339 timestamp sent by the event log.
+          pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,9})?Z$
+          type: string
+      $schema: https://json-schema.org/draft/2020-12/schema
+      description: A page of ordered, authorized entries. Replay ends when has_more is false.
+      properties:
+        data:
+          items:
+            $ref: '#/components/schemas/EventEntry'
+          type: array
+        meta:
+          $ref: '#/components/schemas/EventPageMeta'
+      required:
+        - data
+        - meta
+      title: EventPage
+      type: object
     RoutineAgent:
       type: object
       additionalProperties: false
@@ -18774,3 +19595,10 @@ x-realtime:
       access: The user with the exact ID
       events: {}
       description: Framework notification channel; application notifications use notifications.{userId}.
+  stream_v1:
+    protocol: opencompany.stream/v1
+    websocket_subprotocol: opencompany.stream.v1
+    stream: GET /api/v1/workspaces/{workspace}/stream
+    commands: POST /api/v1/workspaces/{workspace}/stream/{connection_id}/commands
+    replay: GET /api/v1/workspaces/{workspace}/events
+    contract: docs/architecture/realtime-stream-protocol.md

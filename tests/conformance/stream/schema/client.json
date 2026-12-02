@@ -14,7 +14,7 @@
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
       "type": "string"
     },
-    "Id": {
+    "StreamId": {
       "description": "Case-sensitive, opaque identifier used in routing and correlation.",
       "maxLength": 128,
       "minLength": 1,
@@ -28,7 +28,7 @@
           "description": "Durable message creation in a channel.",
           "properties": {
             "channel_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "name": {
               "const": "chat.message.created",
@@ -45,7 +45,7 @@
           "description": "Best-effort agent reply previews in a channel.",
           "properties": {
             "channel_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "name": {
               "const": "chat.reply.stream",
@@ -62,7 +62,7 @@
           "description": "Best-effort typing states in a channel.",
           "properties": {
             "channel_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "name": {
               "const": "chat.typing",
@@ -98,7 +98,7 @@
             "task_id": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Id"
+                  "$ref": "#/$defs/StreamId"
                 },
                 {
                   "type": "null"
@@ -130,7 +130,7 @@
             "approval_id": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Id"
+                  "$ref": "#/$defs/StreamId"
                 },
                 {
                   "type": "null"
@@ -181,7 +181,7 @@
               "type": "string"
             },
             "run_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -194,7 +194,7 @@
           "description": "Durable lifecycle for a waitable change set.",
           "properties": {
             "change_set_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "name": {
               "const": "change_set.updated",
@@ -211,7 +211,7 @@
           "description": "Best-effort signals for an approved computer session.",
           "properties": {
             "computer_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "name": {
               "const": "computer.frame",
@@ -261,7 +261,7 @@
           ]
         },
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "topic": {
           "$ref": "#/$defs/Topic"
@@ -282,7 +282,7 @@
       "description": "Remove a subscription by its connection-local ID.",
       "properties": {
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "unsubscribe",
@@ -299,7 +299,7 @@
       "description": "Return the outstanding application heartbeat nonce.",
       "properties": {
         "nonce": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "pong",
