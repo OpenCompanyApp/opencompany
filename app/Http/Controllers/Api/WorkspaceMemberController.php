@@ -2,14 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domain\Authorization\Application\AuthorizationService;
+use App\Domain\Authorization\Application\AuthorizationDenied;
+use App\Domain\Collaboration\Application\ManageWorkspaceInvitations;
+use App\Domain\Collaboration\Application\ManageWorkspaceMembers;
 use App\Http\Controllers\Controller;
 use App\Models\WorkspaceInvitation;
 use App\Models\WorkspaceMember;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * Lists workspace members and (behind EnsureWorkspaceAdmin) invites, re-roles
@@ -26,7 +28,10 @@ use Illuminate\Support\Str;
  */
 class WorkspaceMemberController extends Controller
 {
-    public function __construct(private readonly AuthorizationService $authorization) {}
+    public function __construct(
+        private readonly ManageWorkspaceMembers $members,
+        private readonly ManageWorkspaceInvitations $invitations,
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -63,33 +68,11 @@ class WorkspaceMemberController extends Controller
             'role' => ['sometimes', Rule::in(WorkspaceMember::ROLES)],
         ]);
 
-        $workspace = workspace();
-        $this->authorization->authorize($request->user(), 'member.invite', $workspace, ['role' => $validated['role'] ?? 'member']);
-
-        // Check if already a member
-        if ($workspace->members()->where('email', $validated['email'])->exists()) {
-            return response()->json(['message' => 'User is already a member.'], 422);
+        try {
+            $invitation = $this->invitations->issue($request->user(), workspace(), $validated['email'], $validated['role'] ?? 'member');
+        } catch (ConflictHttpException $failure) {
+            return response()->json(['message' => $failure->getMessage()], 422);
         }
-
-        // Check for existing pending invite
-        $existing = $workspace->invitations()
-            ->where('email', $validated['email'])
-            ->whereNull('accepted_at')
-            ->first();
-
-        if ($existing) {
-            return response()->json(['message' => 'An invitation is already pending for this email.'], 422);
-        }
-
-        $invitation = WorkspaceInvitation::create([
-            'workspace_id' => $workspace->id,
-            'email' => $validated['email'],
-            'role' => $validated['role'] ?? 'member',
-            'token' => Str::random(64),
-            'inviter_id' => $request->user()->id,
-        ]);
-
-        // TODO: Send invitation email
 
         return response()->json(['invitation' => $invitation], 201);
     }
@@ -100,48 +83,30 @@ class WorkspaceMemberController extends Controller
             'role' => ['required', Rule::in(WorkspaceMember::ROLES)],
         ]);
 
-        $member = WorkspaceMember::where('workspace_id', workspace()->id)
-            ->findOrFail($id);
+        try {
+            $member = $this->members->updateRole($request->user(), workspace(), $id, $validated['role']);
+        } catch (AuthorizationDenied $failure) {
+            if ($failure->decision->reasonCode !== 'owner_protected') {
+                throw $failure;
+            }
 
-        // Owner protection is an engine rule (`owner_protected`); the 422
-        // keeps the response the settings UI already handles.
-        $decision = $this->authorization->decide($request->user(), 'member.update_role', $member, ['role' => $validated['role']]);
-        if ($decision->reasonCode === 'owner_protected') {
             return response()->json(['message' => 'Cannot change the workspace owner\'s role.', 'error' => 'owner_protected'], 422);
         }
-        if (! $decision->allowed()) {
-            throw new \App\Domain\Authorization\Application\AuthorizationDenied('member.update_role', $decision);
-        }
 
-        $before = $member->role;
-        $member->update(['role' => $validated['role']]);
-        $this->authorization->recordChange($request->user(), workspace(), 'member.role.change', ['type' => 'member', 'id' => (string) $member->id], [
-            'user_id' => (string) $member->user_id,
-            'before' => $before,
-            'after' => $validated['role'],
-        ]);
-
-        return response()->json(['member' => $member]);
+        return response()->json(['member' => $member->withoutRelations()]);
     }
 
     public function remove(Request $request, string $id): JsonResponse
     {
-        $member = WorkspaceMember::where('workspace_id', workspace()->id)
-            ->findOrFail($id);
+        try {
+            $this->members->remove($request->user(), workspace(), $id);
+        } catch (AuthorizationDenied $failure) {
+            if ($failure->decision->reasonCode !== 'owner_protected') {
+                throw $failure;
+            }
 
-        $decision = $this->authorization->decide($request->user(), 'member.remove', $member);
-        if ($decision->reasonCode === 'owner_protected') {
             return response()->json(['message' => 'Cannot remove the workspace owner.', 'error' => 'owner_protected'], 422);
         }
-        if (! $decision->allowed()) {
-            throw new \App\Domain\Authorization\Application\AuthorizationDenied('member.remove', $decision);
-        }
-
-        $member->delete();
-        $this->authorization->recordChange($request->user(), workspace(), 'member.remove', ['type' => 'member', 'id' => (string) $member->id], [
-            'user_id' => (string) $member->user_id,
-            'before' => $member->role,
-        ]);
 
         return response()->json(null, 204);
     }
@@ -157,13 +122,9 @@ class WorkspaceMemberController extends Controller
         return response()->json(['message' => 'Invitation resent.']);
     }
 
-    public function cancelInvite(string $id): JsonResponse
+    public function cancelInvite(Request $request, string $id): JsonResponse
     {
-        $invitation = WorkspaceInvitation::where('workspace_id', workspace()->id)
-            ->whereNull('accepted_at')
-            ->findOrFail($id);
-
-        $invitation->delete();
+        $this->invitations->revoke($request->user(), workspace(), $id);
 
         return response()->json(null, 204);
     }

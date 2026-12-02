@@ -101,6 +101,35 @@ class AuthorizationLedger
     }
 
     /**
+     * Filter an authorized tenant's ledger. A trailing .* matches an action
+     * namespace; all other characters in that prefix are literal.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<AuthorizationLedgerEntry>
+     */
+    public function query(\App\Models\Workspace $workspace, array $validated): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = AuthorizationLedgerEntry::forWorkspace($workspace)->orderByDesc('sequence');
+        foreach (['kind', 'effect', 'actor_id', 'resource_type', 'resource_id', 'correlation_id'] as $column) {
+            if (isset($validated[$column])) {
+                $query->where($column, $validated[$column]);
+            }
+        }
+        if (isset($validated['action'])) {
+            str_ends_with($validated['action'], '.*')
+                ? $query->where('action', 'like', str_replace(['%', '_'], ['\%', '\_'], substr($validated['action'], 0, -1)).'%')
+                : $query->where('action', $validated['action']);
+        }
+        if (isset($validated['since'])) {
+            $query->where('occurred_at', '>=', \Illuminate\Support\Carbon::parse($validated['since'])->utc());
+        }
+        if (isset($validated['until'])) {
+            $query->where('occurred_at', '<=', \Illuminate\Support\Carbon::parse($validated['until'])->utc());
+        }
+
+        return $query;
+    }
+
+    /**
      * Recompute the workspace's hash chain.
      *
      * @return array{ok: bool, checked: int, broken_at: int|null}

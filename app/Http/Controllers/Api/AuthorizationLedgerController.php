@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Authorization\Application\AuthorizationLedger;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Http\Controllers\Controller;
-use App\Models\AuthorizationLedgerEntry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -44,23 +43,7 @@ class AuthorizationLedgerController extends Controller
             'per_page' => 'nullable|integer|min:1|max:200',
         ]);
 
-        $query = AuthorizationLedgerEntry::forWorkspace()->orderByDesc('sequence');
-        foreach (['kind', 'effect', 'actor_id', 'resource_type', 'resource_id', 'correlation_id'] as $column) {
-            if (isset($validated[$column])) {
-                $query->where($column, $validated[$column]);
-            }
-        }
-        if (isset($validated['action'])) {
-            str_ends_with($validated['action'], '.*')
-                ? $query->where('action', 'like', str_replace(['%', '_'], ['\%', '\_'], substr($validated['action'], 0, -1)).'%')
-                : $query->where('action', $validated['action']);
-        }
-        if (isset($validated['since'])) {
-            $query->where('occurred_at', '>=', $validated['since']);
-        }
-        if (isset($validated['until'])) {
-            $query->where('occurred_at', '<=', $validated['until']);
-        }
+        $query = $this->ledger->query(workspace(), $validated);
 
         return response()->json($query->paginate((int) ($validated['per_page'] ?? 50)));
     }
