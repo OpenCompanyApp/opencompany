@@ -80,9 +80,7 @@ pub(super) async fn document(
         }),
         _ => body,
     };
-    Ok((status, [("etag", format!("\"{token}\""))], Json(body))
-        .into_response()
-        .into())
+    Ok((status, [("etag", format!("\"{token}\""))], Json(body)).into_response())
 }
 
 pub(super) fn comment(comment: Comment, authors: &Authors) -> Value {

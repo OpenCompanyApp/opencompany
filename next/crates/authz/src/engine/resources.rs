@@ -287,16 +287,16 @@ impl Evaluation<'_> {
             ));
         }
         self.document_shares(doc, false, trace)?;
-        if matches!(rule, Rule::DocumentRead) {
-            return Ok(allow(
-                "document_readable",
-                "The actor can read this document.",
-            ));
-        }
         if doc.is_system {
             return Err(deny(
                 "system_document",
                 "Agent identity and memory documents change through their own APIs.",
+            ));
+        }
+        if matches!(rule, Rule::DocumentRead) {
+            return Ok(allow(
+                "document_readable",
+                "The actor can read this document.",
             ));
         }
         if !covered {

@@ -183,6 +183,16 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
         .await
         .unwrap();
     let doc = service.create(input()).await.unwrap();
+    // The rank adapter may return duplicates or IDs that no longer resolve.
+    let hits = service
+        .search(
+            "unmatched",
+            &["missing".into(), doc.id.clone(), doc.id.clone()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].id, doc.id);
     let token = version_token(&doc);
     let edit = || Edit {
         content: Some(Some("second".into())),

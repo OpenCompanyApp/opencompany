@@ -64,7 +64,7 @@ pub(crate) async fn index(
     };
     let docs = Documents::for_http(&workspace, &principal);
     let rows = docs.list(parent, trashed).await?;
-    summarize(workspace.scope(), page, rows).await
+    summarize(workspace.scope(), page.ordered(rows, |doc| &doc.id)?).await
 }
 
 /// Return only readable ranked search hits. The app memory adapter may supply
@@ -82,15 +82,16 @@ pub(crate) async fn search(
         .unwrap_or_default();
     let docs = Documents::for_http(&workspace, &principal);
     let rows = docs.search(query, &[]).await?;
-    summarize(workspace.scope(), page, rows).await
+    summarize(workspace.scope(), page.slice(rows, |doc| &doc.id)?).await
 }
 
 async fn summarize(
     scope: &WorkspaceScope,
-    page: Page,
-    rows: Vec<crate::models::docs::DocumentHeader>,
+    (data, meta): (
+        Vec<crate::models::docs::DocumentHeader>,
+        crate::http::api_v1::CursorMeta,
+    ),
 ) -> laravel::Result<JsonPage> {
-    let (data, meta) = page.slice(rows, |doc| &doc.id)?;
     let authors = Authors::assemble(
         scope,
         data.iter().map(|doc| doc.author_id.clone()).collect(),
@@ -271,7 +272,7 @@ pub(crate) async fn comments(
     let rows = Documents::for_http(&workspace, &principal)
         .comments(&target.document)
         .await?;
-    let (data, meta) = page.slice(rows, |comment| &comment.id)?;
+    let (data, meta) = page.ordered(rows, |comment| &comment.id)?;
     let authors = comment_authors(workspace.scope(), &data).await?;
     Ok(Json(CursorPage {
         data: data

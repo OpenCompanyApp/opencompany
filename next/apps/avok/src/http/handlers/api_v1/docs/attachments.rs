@@ -58,7 +58,7 @@ pub(crate) async fn index(
     let rows = Documents::for_http(&workspace, &principal)
         .attachments(&path.document)
         .await?;
-    let (data, meta) = page.slice(rows, |row| &row.id)?;
+    let (data, meta) = page.ordered(rows, |row| &row.id)?;
     let authors = Authors::assemble(
         workspace.scope(),
         data.iter().map(|row| row.uploaded_by_id.clone()).collect(),

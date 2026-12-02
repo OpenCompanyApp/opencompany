@@ -17,7 +17,7 @@ async fn setup(app: &Application) -> (String, TestResponse) {
     let setup = app
         .post("/api/v1/setup")
         .with_cookies_from(&cookies)
-        .header("x-xsrf-token", &cookies.cookie("XSRF-TOKEN").unwrap())
+        .header("x-xsrf-token", cookies.cookie("XSRF-TOKEN").unwrap())
         .json(json!({
             "name": "Ada", "email": "docs@example.test", "workspace_name": "Docs",
             "password": "test-password", "password_confirmation": "test-password"

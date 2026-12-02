@@ -48,6 +48,21 @@ impl Page {
         })
     }
 
+    /// Page an ID-ordered collection even if its anchor was removed or moved.
+    pub fn ordered<T>(
+        self,
+        mut rows: Vec<T>,
+        id: impl Fn(&T) -> &str,
+    ) -> laravel::Result<(Vec<T>, CursorMeta)> {
+        rows.sort_by(|left, right| id(left).cmp(id(right)));
+        let position = self.seek.as_ref().map(|cursor| {
+            rows.partition_point(|row| {
+                id(row) < cursor.id.as_str() || (!cursor.previous && id(row) == cursor.id)
+            })
+        });
+        self.window(rows, id, position)
+    }
+
     /// Take one page in the domain's order. A deleted or reranked anchor
     /// invalidates that cursor without surfacing an inaccessible row.
     pub fn slice<T>(
@@ -55,25 +70,35 @@ impl Page {
         rows: Vec<T>,
         id: impl Fn(&T) -> &str,
     ) -> laravel::Result<(Vec<T>, CursorMeta)> {
-        let (start, end) = match &self.seek {
-            Some(cursor) => {
-                let Some(index) = rows.iter().position(|row| id(row) == cursor.id) else {
-                    return Ok((
-                        Vec::new(),
-                        CursorMeta {
-                            next_cursor: None,
-                            prev_cursor: None,
-                            has_more: false,
-                        },
-                    ));
-                };
-                if cursor.previous {
-                    (index.saturating_sub(self.limit), index)
-                } else {
-                    (index + 1, (index + 1 + self.limit).min(rows.len()))
-                }
-            }
-            None => (0, self.limit.min(rows.len())),
+        let position = if let Some(cursor) = &self.seek {
+            let Some(index) = rows.iter().position(|row| id(row) == cursor.id) else {
+                return Ok((
+                    Vec::new(),
+                    CursorMeta {
+                        next_cursor: None,
+                        prev_cursor: None,
+                        has_more: false,
+                    },
+                ));
+            };
+            Some(index + usize::from(!cursor.previous))
+        } else {
+            None
+        };
+        self.window(rows, id, position)
+    }
+
+    fn window<T>(
+        self,
+        rows: Vec<T>,
+        id: impl Fn(&T) -> &str,
+        position: Option<usize>,
+    ) -> laravel::Result<(Vec<T>, CursorMeta)> {
+        let start = position.unwrap_or(0);
+        let (start, end) = if self.seek.is_some_and(|cursor| cursor.previous) {
+            (start.saturating_sub(self.limit), start)
+        } else {
+            (start, (start + self.limit).min(rows.len()))
         };
 
         let has_more = end < rows.len() && end > start;
