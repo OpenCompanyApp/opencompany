@@ -227,7 +227,7 @@ class AccountAreaContractTest extends TestCase
         $this->withHeader('Origin', 'http://localhost');
         config(['sanctum.stateful' => ['localhost']]);
 
-        $routineFields = ['workspace_id' => $this->workspace->id, 'cron_expression' => '0 9 * * *', 'is_active' => true];
+        $routineFields = ['workspace_id' => $this->workspace->id, 'cron_expression' => '0 9 * * *', 'timezone' => 'UTC', 'is_active' => true];
         $decoy = Routine::create(['id' => 'routine-decoy', 'name' => 'routine-daily copy'] + $routineFields);
         $routine = Routine::create(['id' => 'routine-daily', 'name' => 'Daily summary'] + $routineFields);
         $outsideRoutine = Routine::create(['id' => 'routine-foreign', 'name' => 'Foreign', 'workspace_id' => $foreign->id] + $routineFields);
