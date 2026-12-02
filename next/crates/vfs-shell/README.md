@@ -46,6 +46,10 @@ come through the same governed file reads as other pipeline commands.
   workspace storage and the policy callback. The registry resolves virtual
   `/bin/NAME` paths and exposes names and documentation for discovery.
   The app can register permission-filtered tool entries for GIN-2810.
+  For the read-only `sql` command, use `SqlArgs::parse` in preflight and at
+  invocation, and `sql_segment` to route budgeted results and truncation
+  through separate shell streams. The host supplies the query engine and
+  the authorized sources.
 - The same `Filesystem` instance serves reads, writes and patches.
   Appends and in-place edits pass the version of the bytes they read.
   Directory creation, touch, copy, move, remove and truncate also stage
