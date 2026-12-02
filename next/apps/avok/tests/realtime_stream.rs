@@ -659,3 +659,77 @@ async fn websocket_subscription_cap_keeps_existing_lanes_active() {
     })
     .await;
 }
+
+/// Optional cross-language smoke test for the actual SPA transport and parser.
+/// The Rust fixture does its own setup and uses the same mounted stream route
+/// as the browser. The Node subprocess needs the web workspace dependencies.
+#[tokio::test]
+#[ignore = "requires the SPA's npm dependencies"]
+async fn spa_adapter_applies_a_committed_event_from_avok() {
+    use std::{path::Path, process::Stdio};
+    use tokio::{
+        io::{AsyncBufReadExt, BufReader},
+        process::Command,
+    };
+
+    ScratchDatabase::run(|db| async move {
+        let app = Running::start(&db).await;
+        let web = app.setup(&db).await;
+        let crate_path = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let web_path = crate_path.join("../../../clients/web");
+        let fixture = crate_path.join("tests/fixtures/spa_stream_smoke.ts");
+        let mut adapter = Command::new("node")
+            .current_dir(&web_path)
+            .arg(crate_path.join("../../../node_modules/vite-node/vite-node.mjs"))
+            .args(["--config", "vite.config.ts"])
+            .arg(fixture)
+            .env("AVOK_STREAM_TEST_ORIGIN", &web.origin)
+            .env("AVOK_STREAM_TEST_COOKIE", &web.cookie)
+            .env("AVOK_STREAM_TEST_WORKSPACE", web.workspace.to_string())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .expect("start the installed SPA adapter smoke client");
+        let mut output = BufReader::new(adapter.stdout.take().unwrap()).lines();
+        timeout(Duration::from_secs(30), async {
+            while let Some(line) = output.next_line().await.unwrap() {
+                if line == "AVOK_STREAM_SUBSCRIBED" {
+                    return;
+                }
+            }
+            panic!("SPA client exited before its subscription fence");
+        })
+        .await
+        .expect("wait for the live SPA subscription fence");
+
+        let connection = db.connection();
+        let mut tx = connection.begin().await.unwrap();
+        let scope = WorkspaceScope::new(web.workspace);
+        let mut notification = event(
+            "notification.created",
+            EventAudience::Recipient {
+                user_id: id(&web.user),
+            },
+        );
+        notification.route = Some(EventRoute::Notification);
+        notification.public_payload = Some(json!({
+            "notification": {"id": "avok-live-stream-fixture", "workspace_id": web.workspace}
+        }));
+        EventLog::default()
+            .append(&scope, notification, &mut tx)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+
+        let status = timeout(HTTP_TIMEOUT, adapter.wait())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            status.success(),
+            "SPA adapter did not apply the committed notification"
+        );
+    })
+    .await;
+}
