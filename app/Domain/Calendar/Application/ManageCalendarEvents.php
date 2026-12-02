@@ -164,7 +164,13 @@ class ManageCalendarEvents
         CalendarEvent::forWorkspace($workspace)->findOrFail($id)->delete();
     }
 
-    public function exportIcs(Workspace $workspace, ?Carbon $rangeStart = null, ?Carbon $rangeEnd = null): string
+    public function exportIcs(
+        Workspace $workspace,
+        ?Carbon $rangeStart = null,
+        ?Carbon $rangeEnd = null,
+        ?string $participant = null,
+        ?string $name = null,
+    ): string
     {
         $lines = [
             'BEGIN:VCALENDAR',
@@ -174,7 +180,11 @@ class ManageCalendarEvents
             'METHOD:PUBLISH',
         ];
 
-        foreach ($this->list($workspace, $rangeStart, $rangeEnd) as $event) {
+        if ($name !== null) {
+            $lines[] = 'X-WR-CALNAME:'.$this->escapeIcsText($name);
+        }
+
+        foreach ($this->list($workspace, $rangeStart, $rangeEnd, $participant) as $event) {
             $lines = array_merge($lines, $this->eventToIcsLines($event));
         }
 
@@ -299,6 +309,15 @@ class ManageCalendarEvents
                 }
 
                 // Occurrences inherit series metadata, including timestamps.
+                $cursor = $nextDate;
+                if ($nextDate->lt($effectiveStart)) {
+                    // Cron occurrences land on minute boundaries, even when
+                    // the visible calendar window starts mid-minute.
+                    $limit++;
+
+                    continue;
+                }
+
                 $instance = clone $event;
                 $instance->start_at = $nextDate;
                 if ($duration !== null) {
@@ -309,7 +328,6 @@ class ManageCalendarEvents
                 $instance->setRelations($event->getRelations());
 
                 $expanded->push($instance);
-                $cursor = $nextDate->copy()->addMinute();
             }
         }
 

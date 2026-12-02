@@ -237,7 +237,7 @@ class FilesCalendarContractTest extends TestCase
     private function actAsOwner(): User
     {
         $owner = User::factory()->create();
-        WorkspaceMember::updateOrCreate(['workspace_id' => $this->workspace->id, 'user_id' => $owner->id], ['role' => 'owner']);
+        WorkspaceMember::updateOrCreate(['workspace_id' => $this->workspace->id, 'user_id' => $owner->id], ['role' => 'admin']);
         $this->actingAs($owner, 'web');
 
         return $owner;

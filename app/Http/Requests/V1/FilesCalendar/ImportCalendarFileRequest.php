@@ -8,6 +8,6 @@ class ImportCalendarFileRequest extends V1Request
 {
     public function rules(): array
     {
-        return ['file' => ['required', 'file', 'mimes:ics,txt', 'max:2048']];
+        return ['file' => ['required', 'file', 'extensions:ics,txt', 'max:2048']];
     }
 }
