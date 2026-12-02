@@ -20,7 +20,7 @@ class TaskStepController
     {
         return new CursorResourceCollection(
             Task::forWorkspace()->findOrFail($task)->steps()
-                ->whereNotNull('created_at')->orderBy('created_at')->orderBy('id')
+                ->whereNotNull('created_at')->reorder('created_at')->orderBy('id')
                 ->cursorPaginate($request->limit(), cursor: $request->position()),
             TaskStepResource::class,
         );

@@ -16,7 +16,10 @@ use Illuminate\Support\Facades\DB;
  */
 class WorkspaceActivity
 {
-    public function __construct(private AuthorizationScopes $authorization) {}
+    public function __construct(
+        private AuthorizationScopes $authorization,
+        private WorkspaceActors $actors,
+    ) {}
 
     /** @param array<string, mixed> $filters */
     public function query(User $actor, array $filters): Builder
@@ -68,10 +71,8 @@ class WorkspaceActivity
     /** @param Collection<int, object> $rows */
     public function addActors(Collection $rows): void
     {
-        $actors = User::query()->whereIn('id', $rows->pluck('actor_id')->filter()->unique()->values())
-            ->where(fn ($query) => $query
-                ->where(fn ($agent) => $agent->where('type', 'agent')->where('workspace_id', workspace()->id))
-                ->orWhereHas('workspaces', fn ($member) => $member->where('workspaces.id', workspace()->id)))
+        $actors = $this->actors->query()
+            ->whereIn('id', $rows->pluck('actor_id')->filter()->unique()->values())
             ->get()->keyBy('id');
 
         foreach ($rows as $row) {

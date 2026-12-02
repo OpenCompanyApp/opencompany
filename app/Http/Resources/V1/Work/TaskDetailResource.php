@@ -17,7 +17,7 @@ class TaskDetailResource extends TaskResource
         return [
             ...parent::toArray($request),
             'context' => VfsSecretRedactor::redact($task->context),
-            'result' => VfsSecretRedactor::redact($task->result),
+            'result' => TaskTrace::result($task->result),
             'channel' => $task->channel ? ['id' => $task->channel->id, 'name' => $task->channel->name] : null,
             'list_item' => $task->listItem ? ['id' => $task->listItem->id, 'title' => $task->listItem->title] : null,
             'parent_task' => $task->parentTask ? new TaskResource($task->parentTask) : null,

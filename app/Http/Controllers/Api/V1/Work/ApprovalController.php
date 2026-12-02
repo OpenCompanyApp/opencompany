@@ -58,6 +58,6 @@ class ApprovalController
             throw new ApiProblem(409, 'conflict', 'This approval has already been resolved.');
         }
 
-        return new ApprovalResource($record->load(['requester', 'respondedBy']));
+        return new ApprovalResource($this->approvals->query()->findOrFail($record->id));
     }
 }

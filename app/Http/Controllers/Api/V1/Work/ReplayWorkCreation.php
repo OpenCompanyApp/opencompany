@@ -44,7 +44,7 @@ class ReplayWorkCreation
                     throw new ApiProblem(409, 'conflict', 'This idempotency key was already used with a different payload.');
                 }
 
-                return new JsonResponse($existing->body, 201, [], true);
+                return new JsonResponse($existing->body, 201, [], json: true);
             }
 
             $records->where('expires_at', '<=', now())->delete();

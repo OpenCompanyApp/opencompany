@@ -853,7 +853,8 @@ components:
       type: object
       additionalProperties: false
       required: [id, title, description, type, status, priority, source, agent_id, requester_id, channel_id, list_item_id,
-        parent_task_id, created_at, updated_at, started_at, completed_at, due_at, agent, requester]
+        parent_task_id, created_at, updated_at, started_at, completed_at, due_at, agent, requester, subtask_count, step_count,
+        completed_step_count]
       properties:
         id:
           $ref: ../shared.yaml#/components/schemas/Id
@@ -911,12 +912,15 @@ components:
           anyOf:
           - $ref: '#/components/schemas/WorkActor'
           - {type: 'null'}
+        subtask_count: {type: integer, minimum: 0}
+        step_count: {type: integer, minimum: 0}
+        completed_step_count: {type: integer, minimum: 0}
     WorkTaskDetail:
       type: object
       additionalProperties: false
       required: [id, title, description, type, status, priority, source, agent_id, requester_id, channel_id, list_item_id,
-        parent_task_id, created_at, updated_at, started_at, completed_at, due_at, agent, requester, context, result, channel,
-        list_item, parent_task, subtasks, steps, run]
+        parent_task_id, created_at, updated_at, started_at, completed_at, due_at, agent, requester, subtask_count, step_count,
+        completed_step_count, context, result, channel, list_item, parent_task, subtasks, steps, run]
       properties:
         id:
           $ref: ../shared.yaml#/components/schemas/Id
@@ -974,6 +978,9 @@ components:
           anyOf:
           - $ref: '#/components/schemas/WorkActor'
           - {type: 'null'}
+        subtask_count: {type: integer, minimum: 0}
+        step_count: {type: integer, minimum: 0}
+        completed_step_count: {type: integer, minimum: 0}
         context:
           description: Redacted runtime JSON. Shape varies with the tool, run kind or provider.
           anyOf:
@@ -1008,6 +1015,66 @@ components:
           anyOf:
           - $ref: '#/components/schemas/WorkAgentRun'
           - {type: 'null'}
+    WorkBridgeCall:
+      type: object
+      additionalProperties: true
+      properties:
+        path: {type: string}
+        duration_ms: {type: number}
+        status: {type: string}
+        error: {type: [string, 'null']}
+        icon: {type: [string, 'null']}
+        name: {type: [string, 'null']}
+        group: {type: [string, 'null']}
+        effect: {type: [string, 'null']}
+        effect_status: {type: [string, 'null']}
+        retryable: {type: boolean}
+    WorkCodeError:
+      type: object
+      additionalProperties: true
+      properties:
+        type: {type: string}
+        message: {type: string}
+        line: {type: [integer, 'null'], minimum: 0}
+        column: {type: [integer, 'null'], minimum: 0}
+        suggestion: {type: [string, 'null']}
+        retryable: {type: boolean}
+        effect_status: {type: [string, 'null']}
+    WorkCodeTrace:
+      type: object
+      additionalProperties: true
+      properties:
+        execution_id: {type: string}
+        profile: {type: string}
+        output: {type: string}
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/WorkCodeError'
+          - {type: 'null'}
+        result: {}
+        execution_time_ms: {type: [number, 'null']}
+        cpu_time_ms: {type: [number, 'null']}
+        memory_usage: {type: [integer, 'null'], minimum: 0}
+        peak_memory_usage: {type: [integer, 'null'], minimum: 0}
+        bridge_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkBridgeCall'
+    WorkStepMetadata:
+      type: object
+      additionalProperties: true
+      properties:
+        tool: {type: string}
+        tool_name: {type: string}
+        tool_call_id: {type: string}
+        icon: {type: string}
+        arguments: {}
+        result: {}
+        code_meta:
+          anyOf:
+          - $ref: '#/components/schemas/WorkCodeTrace'
+          - {type: 'null'}
+        checkpointed: {type: boolean}
     WorkTaskStep:
       type: object
       additionalProperties: false
@@ -1021,9 +1088,8 @@ components:
         status: {type: string, enum: [pending, in_progress, completed, skipped]}
         step_type: {type: string, enum: [action, decision, approval, sub_task, message]}
         metadata:
-          description: Redacted runtime JSON. Shape varies with the tool, run kind or provider.
           anyOf:
-          - {type: object, additionalProperties: true}
+          - $ref: '#/components/schemas/WorkStepMetadata'
           - type: array
             items: {}
           - {type: 'null'}

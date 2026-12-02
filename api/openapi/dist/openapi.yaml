@@ -27,6 +27,8 @@ tags:
     description: Reverb subscription authorization for the PHP backend.
   - name: Agents
     description: Workspace agents and their runtime state.
+  - name: Work
+    description: Workspace tasks, approvals, agent runs, activity and usage.
 paths:
   /workspaces/{workspace}/agents:
     parameters:
@@ -598,6 +600,905 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/tasks:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkTasks
+      summary: List root tasks
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema:
+            type: string
+            maxLength: 63
+            pattern: ^(?:(?:pending|active|paused|completed|failed|cancelled),)*(?:pending|active|paused|completed|failed|cancelled)$
+          description: Comma-separated statuses.
+        - name: agent_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: requester_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: channel_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - ticket
+              - request
+              - analysis
+              - content
+              - research
+              - custom
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum:
+              - low
+              - normal
+              - high
+              - urgent
+        - name: source
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      operationId: createWorkTask
+      summary: Create a manual task
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: The authenticated human is the requester. Runtime source and execution context are server-owned.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          required: true
+          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkTaskCreate'
+      responses:
+        '201':
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTask'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/counts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkTaskCounts
+      summary: Get root task counts
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskCounts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getWorkTask
+      summary: Read a task and its execution trace
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      operationId: updateWorkTask
+      summary: Edit task metadata
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: Only an unstarted manual task without a run can be reassigned to another agent or channel.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkTaskUpdate'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTask'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      operationId: deleteWorkTask
+      summary: Delete a task
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: A queued or running task must be cancelled before it can be deleted.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Resource deleted.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}/transitions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    post:
+      operationId: transitionWorkTask
+      summary: Change the task lifecycle state
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: A start or resume may queue agent work. Invalid state transitions return conflict.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkTaskTransition'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTask'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}/subtasks:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: listWorkSubtasks
+      summary: List direct subtasks
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}/steps:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: listWorkTaskSteps
+      summary: List task steps in execution order
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskStepPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      operationId: createWorkTaskStep
+      summary: Add a task step
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          required: true
+          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkStepCreate'
+      responses:
+        '201':
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskStep'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}/steps/{step}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      - name: step
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getWorkTaskStep
+      summary: Read a task step
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskStep'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    patch:
+      operationId: updateWorkTaskStep
+      summary: Edit a task step
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkStepUpdate'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskStep'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/tasks/{task}/steps/{step}/complete:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: task
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      - name: step
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    post:
+      operationId: completeWorkTaskStep
+      summary: Mark a task step complete
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTaskStep'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkApprovals
+      summary: List approval requests
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+        - name: search
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApprovalPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    post:
+      operationId: createWorkApproval
+      summary: Create a descriptive approval request
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: Executable context can only be produced by the trusted runtime.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          required: true
+          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkApprovalCreate'
+      responses:
+        '201':
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApproval'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/approvals/{approval}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: approval
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getWorkApproval
+      summary: Read an approval request
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApproval'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/approvals/{approval}/decision:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: approval
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    post:
+      operationId: decideWorkApproval
+      summary: Approve or reject the recorded scope
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. A second decision returns conflict.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkApprovalDecision'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApproval'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/activity:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkActivity
+      summary: List workspace activity
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: Ordered newest first by event time and ID. The since filter includes events at the start of the supplied UTC date. Message activity is limited to channels the caller can read.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - message
+              - task_completed
+              - task_started
+              - task_failed
+              - approval_needed
+              - approval_granted
+              - approval_rejected
+              - agent_spawned
+        - name: actor_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkActivityPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/agent-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkAgentRuns
+      summary: List durable agent runs
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkAgentRunPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/agent-runs/{run}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: run
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getWorkAgentRun
+      summary: Read a durable agent run
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkAgentRun'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/agent-runs/{run}/revert:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: run
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    post:
+      operationId: revertWorkAgentRun
+      summary: Undo changes made by an agent run
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkRunReversion'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/work-participants:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkParticipants
+      summary: List workspace task and activity actors
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkActorPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/work-status:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkStatus
+      summary: Read workspace work counters and current agent activity
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkStatus'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/token-usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkTokenUsage
+      summary: Read aggregate workspace token usage
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      description: The period is a rolling day count ending now, or all available usage. Nullable metrics are unavailable for that grouping.
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum:
+              - '7'
+              - '30'
+              - '90'
+              - all
+            default: '30'
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkTokenUsage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /workspaces:
     get:
       operationId: listWorkspaces
@@ -1354,6 +2255,1510 @@ components:
           $ref: '#/components/schemas/PasswordInput'
         workspace_name:
           $ref: '#/components/schemas/PersonName'
+    WorkActor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - avatar
+        - type
+        - status
+        - agent_type
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        avatar:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - agent
+            - human
+        status:
+          type:
+            - string
+            - 'null'
+        agent_type:
+          type:
+            - string
+            - 'null'
+    WorkTask:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - type
+        - status
+        - priority
+        - source
+        - agent_id
+        - requester_id
+        - channel_id
+        - list_item_id
+        - parent_task_id
+        - created_at
+        - updated_at
+        - started_at
+        - completed_at
+        - due_at
+        - agent
+        - requester
+        - subtask_count
+        - step_count
+        - completed_step_count
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - ticket
+            - request
+            - analysis
+            - content
+            - research
+            - custom
+        status:
+          type: string
+          enum:
+            - pending
+            - active
+            - paused
+            - completed
+            - failed
+            - cancelled
+        priority:
+          type: string
+          enum:
+            - low
+            - normal
+            - high
+            - urgent
+        source:
+          type:
+            - string
+            - 'null'
+        agent_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        requester_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        channel_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        list_item_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        parent_task_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        due_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        agent:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        requester:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        subtask_count:
+          type: integer
+          minimum: 0
+        step_count:
+          type: integer
+          minimum: 0
+        completed_step_count:
+          type: integer
+          minimum: 0
+    WorkTaskPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkTask'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkTaskCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - ticket
+            - request
+            - analysis
+            - content
+            - research
+            - custom
+        priority:
+          type: string
+          enum:
+            - low
+            - normal
+            - high
+            - urgent
+        agent_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+        channel_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+        due_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        parent_task_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+        list_item_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+    WorkTaskCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - pending
+        - active
+        - completed
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+        active:
+          type: integer
+          minimum: 0
+        completed:
+          type: integer
+          minimum: 0
+    WorkCodeError:
+      type: object
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+        message:
+          type: string
+        line:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        column:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        suggestion:
+          type:
+            - string
+            - 'null'
+        retryable:
+          type: boolean
+        effect_status:
+          type:
+            - string
+            - 'null'
+    WorkBridgeCall:
+      type: object
+      additionalProperties: true
+      properties:
+        path:
+          type: string
+        duration_ms:
+          type: number
+        status:
+          type: string
+        error:
+          type:
+            - string
+            - 'null'
+        icon:
+          type:
+            - string
+            - 'null'
+        name:
+          type:
+            - string
+            - 'null'
+        group:
+          type:
+            - string
+            - 'null'
+        effect:
+          type:
+            - string
+            - 'null'
+        effect_status:
+          type:
+            - string
+            - 'null'
+        retryable:
+          type: boolean
+    WorkCodeTrace:
+      type: object
+      additionalProperties: true
+      properties:
+        execution_id:
+          type: string
+        profile:
+          type: string
+        output:
+          type: string
+        error:
+          anyOf:
+            - $ref: '#/components/schemas/WorkCodeError'
+            - type: 'null'
+        result: {}
+        execution_time_ms:
+          type:
+            - number
+            - 'null'
+        cpu_time_ms:
+          type:
+            - number
+            - 'null'
+        memory_usage:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        peak_memory_usage:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        bridge_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkBridgeCall'
+    WorkStepMetadata:
+      type: object
+      additionalProperties: true
+      properties:
+        tool:
+          type: string
+        tool_name:
+          type: string
+        tool_call_id:
+          type: string
+        icon:
+          type: string
+        arguments: {}
+        result: {}
+        code_meta:
+          anyOf:
+            - $ref: '#/components/schemas/WorkCodeTrace'
+            - type: 'null'
+        checkpointed:
+          type: boolean
+    WorkTaskStep:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - task_id
+        - description
+        - status
+        - step_type
+        - metadata
+        - created_at
+        - updated_at
+        - started_at
+        - completed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        task_id:
+          $ref: '#/components/schemas/Id'
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - in_progress
+            - completed
+            - skipped
+        step_type:
+          type: string
+          enum:
+            - action
+            - decision
+            - approval
+            - sub_task
+            - message
+        metadata:
+          anyOf:
+            - $ref: '#/components/schemas/WorkStepMetadata'
+            - type: array
+              items: {}
+            - type: 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    WorkAgentRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - task_id
+        - agent_id
+        - channel_id
+        - kind
+        - status
+        - attempt_count
+        - max_attempts
+        - created_at
+        - updated_at
+        - started_at
+        - finished_at
+        - cancel_requested_at
+        - heartbeat_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        task_id:
+          $ref: '#/components/schemas/Id'
+        agent_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        channel_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        kind:
+          type: string
+          enum:
+            - chat
+            - assigned_task
+            - routine_agent
+            - routine_script
+            - subagent
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - waiting
+            - retrying
+            - completed
+            - failed
+            - cancelled
+        attempt_count:
+          type: integer
+          minimum: 0
+        max_attempts:
+          type: integer
+          minimum: 0
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        finished_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        cancel_requested_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        heartbeat_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    WorkTaskDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - type
+        - status
+        - priority
+        - source
+        - agent_id
+        - requester_id
+        - channel_id
+        - list_item_id
+        - parent_task_id
+        - created_at
+        - updated_at
+        - started_at
+        - completed_at
+        - due_at
+        - agent
+        - requester
+        - subtask_count
+        - step_count
+        - completed_step_count
+        - context
+        - result
+        - channel
+        - list_item
+        - parent_task
+        - subtasks
+        - steps
+        - run
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - ticket
+            - request
+            - analysis
+            - content
+            - research
+            - custom
+        status:
+          type: string
+          enum:
+            - pending
+            - active
+            - paused
+            - completed
+            - failed
+            - cancelled
+        priority:
+          type: string
+          enum:
+            - low
+            - normal
+            - high
+            - urgent
+        source:
+          type:
+            - string
+            - 'null'
+        agent_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        requester_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        channel_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        list_item_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        parent_task_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        due_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        agent:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        requester:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        subtask_count:
+          type: integer
+          minimum: 0
+        step_count:
+          type: integer
+          minimum: 0
+        completed_step_count:
+          type: integer
+          minimum: 0
+        context:
+          description: Redacted runtime JSON. Shape varies with the tool, run kind or provider.
+          anyOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items: {}
+            - type: 'null'
+        result:
+          description: Redacted runtime JSON. Shape varies with the tool, run kind or provider.
+          anyOf:
+            - type: object
+              additionalProperties: true
+            - type: array
+              items: {}
+            - type: 'null'
+        channel:
+          type:
+            - object
+            - 'null'
+          additionalProperties: false
+          required:
+            - id
+            - name
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            name:
+              type: string
+        list_item:
+          type:
+            - object
+            - 'null'
+          additionalProperties: false
+          required:
+            - id
+            - title
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            title:
+              type: string
+        parent_task:
+          anyOf:
+            - $ref: '#/components/schemas/WorkTask'
+            - type: 'null'
+        subtasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkTask'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkTaskStep'
+        run:
+          anyOf:
+            - $ref: '#/components/schemas/WorkAgentRun'
+            - type: 'null'
+    WorkTaskUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - ticket
+            - request
+            - analysis
+            - content
+            - research
+            - custom
+        priority:
+          type: string
+          enum:
+            - low
+            - normal
+            - high
+            - urgent
+        agent_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+        channel_id:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 255
+        due_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    WorkTaskTransition:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - action
+          properties:
+            action:
+              type: string
+              enum:
+                - start
+                - pause
+                - resume
+                - cancel
+        - type: object
+          additionalProperties: false
+          required:
+            - action
+          properties:
+            action:
+              type: string
+              enum:
+                - complete
+            result:
+              description: Redacted runtime JSON. Shape varies with the tool, run kind or provider.
+              anyOf:
+                - type: object
+                  additionalProperties: true
+                - type: array
+                  items: {}
+                - type: 'null'
+        - type: object
+          additionalProperties: false
+          required:
+            - action
+          properties:
+            action:
+              type: string
+              enum:
+                - fail
+            reason:
+              type:
+                - string
+                - 'null'
+    WorkTaskStepPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkTaskStep'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkStepCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - description
+      properties:
+        description:
+          type: string
+          minLength: 1
+        step_type:
+          type: string
+          enum:
+            - action
+            - decision
+            - approval
+            - sub_task
+            - message
+    WorkStepUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        description:
+          type: string
+          minLength: 1
+        step_type:
+          type: string
+          enum:
+            - action
+            - decision
+            - approval
+            - sub_task
+            - message
+    WorkApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - status
+        - title
+        - description
+        - amount
+        - requester_id
+        - requester
+        - responder_id
+        - responder
+        - channel_id
+        - created_at
+        - responded_at
+        - source
+        - subject
+        - scope
+        - details
+        - can_resolve
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - budget
+            - action
+            - spawn
+            - access
+        status:
+          type: string
+          enum:
+            - pending
+            - approved
+            - rejected
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        amount:
+          type:
+            - number
+            - 'null'
+        requester_id:
+          $ref: '#/components/schemas/Id'
+        requester:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        responder_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        responder:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        channel_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        responded_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        subject:
+          type:
+            - string
+            - 'null'
+        scope:
+          type:
+            - string
+            - 'null'
+        details:
+          type:
+            - string
+            - 'null'
+        can_resolve:
+          type: boolean
+    WorkApprovalPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkApproval'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkApprovalCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - requester_id
+        - channel_id
+      properties:
+        type:
+          type: string
+          enum:
+            - budget
+            - action
+            - spawn
+            - access
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+        requester_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        channel_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        amount:
+          type:
+            - number
+            - 'null'
+          minimum: -99999999.99
+          maximum: 99999999.99
+    WorkApprovalDecision:
+      type: object
+      additionalProperties: false
+      required:
+        - decision
+      properties:
+        decision:
+          type: string
+          enum:
+            - approved
+            - rejected
+    WorkActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - description
+        - actor_id
+        - actor
+        - occurred_at
+        - subject
+        - amount
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - message
+            - task_completed
+            - task_started
+            - task_failed
+            - approval_needed
+            - approval_granted
+            - approval_rejected
+            - agent_spawned
+        description:
+          type: string
+        actor_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        actor:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        occurred_at:
+          $ref: '#/components/schemas/Timestamp'
+        subject:
+          type: object
+          additionalProperties: false
+          required:
+            - type
+            - id
+            - label
+          properties:
+            type:
+              type: string
+              enum:
+                - task
+                - approval
+                - channel
+                - agent
+            id:
+              $ref: '#/components/schemas/Id'
+            label:
+              type: string
+        amount:
+          type:
+            - number
+            - 'null'
+    WorkActivityPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkActivity'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkAgentRunPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkAgentRun'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkRunReversion:
+      type: object
+      additionalProperties: false
+      required:
+        - reverted
+        - conflicts
+      properties:
+        reverted:
+          type: integer
+          minimum: 0
+        conflicts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - subject_type
+              - subject_id
+              - operation
+            properties:
+              subject_type:
+                type: string
+              subject_id:
+                $ref: '#/components/schemas/Id'
+              operation:
+                type: string
+                enum:
+                  - created
+                  - updated
+                  - deleted
+                  - restored
+    WorkActorPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkActor'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - agents
+        - agents_online
+        - agents_total
+        - tasks_active
+        - tasks_completed
+        - tasks_today
+        - tasks_failed
+        - pending_approvals
+        - messages_total
+        - messages_today
+      properties:
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - status
+              - current_task
+            properties:
+              id:
+                $ref: '#/components/schemas/Id'
+              name:
+                type: string
+              status:
+                type: string
+              current_task:
+                type:
+                  - string
+                  - 'null'
+        agents_online:
+          type: integer
+          minimum: 0
+        agents_total:
+          type: integer
+          minimum: 0
+        tasks_active:
+          type: integer
+          minimum: 0
+        tasks_completed:
+          type: integer
+          minimum: 0
+        tasks_today:
+          type: integer
+          minimum: 0
+        tasks_failed:
+          type: integer
+          minimum: 0
+        pending_approvals:
+          type: integer
+          minimum: 0
+        messages_total:
+          type: integer
+          minimum: 0
+        messages_today:
+          type: integer
+          minimum: 0
+    WorkUsageMetrics:
+      type: object
+      additionalProperties: false
+      required:
+        - count
+        - prompt_tokens
+        - completion_tokens
+        - cache_read_tokens
+        - cache_write_tokens
+        - tool_calls
+        - avg_generation_time_ms
+        - avg_tokens_per_second
+        - estimated_cost_usd
+        - actual_cost_usd
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        prompt_tokens:
+          type: integer
+          minimum: 0
+        completion_tokens:
+          type: integer
+          minimum: 0
+        cache_read_tokens:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        cache_write_tokens:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        tool_calls:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        avg_generation_time_ms:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        avg_tokens_per_second:
+          type:
+            - number
+            - 'null'
+        estimated_cost_usd:
+          type:
+            - number
+            - 'null'
+        actual_cost_usd:
+          type:
+            - number
+            - 'null'
+    WorkTokenUsage:
+      type: object
+      additionalProperties: false
+      required:
+        - summary
+        - daily
+        - agents
+        - models
+        - sources
+      properties:
+        summary:
+          $ref: '#/components/schemas/WorkUsageMetrics'
+        daily:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - date
+              - count
+              - prompt_tokens
+              - completion_tokens
+              - cache_read_tokens
+              - cache_write_tokens
+              - tool_calls
+              - avg_generation_time_ms
+              - avg_tokens_per_second
+              - estimated_cost_usd
+              - actual_cost_usd
+            properties:
+              date:
+                type: string
+                format: date
+              count:
+                type: integer
+                minimum: 0
+              prompt_tokens:
+                type: integer
+                minimum: 0
+              completion_tokens:
+                type: integer
+                minimum: 0
+              cache_read_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              cache_write_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              tool_calls:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_generation_time_ms:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_tokens_per_second:
+                type:
+                  - number
+                  - 'null'
+              estimated_cost_usd:
+                type:
+                  - number
+                  - 'null'
+              actual_cost_usd:
+                type:
+                  - number
+                  - 'null'
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - agent_id
+              - agent_name
+              - agent_avatar
+              - agent_type
+              - count
+              - prompt_tokens
+              - completion_tokens
+              - cache_read_tokens
+              - cache_write_tokens
+              - tool_calls
+              - avg_generation_time_ms
+              - avg_tokens_per_second
+              - estimated_cost_usd
+              - actual_cost_usd
+            properties:
+              agent_id:
+                $ref: '#/components/schemas/Id'
+              agent_name:
+                type: string
+              agent_avatar:
+                type:
+                  - string
+                  - 'null'
+              agent_type:
+                type:
+                  - string
+                  - 'null'
+              count:
+                type: integer
+                minimum: 0
+              prompt_tokens:
+                type: integer
+                minimum: 0
+              completion_tokens:
+                type: integer
+                minimum: 0
+              cache_read_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              cache_write_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              tool_calls:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_generation_time_ms:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_tokens_per_second:
+                type:
+                  - number
+                  - 'null'
+              estimated_cost_usd:
+                type:
+                  - number
+                  - 'null'
+              actual_cost_usd:
+                type:
+                  - number
+                  - 'null'
+        models:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - model
+              - provider
+              - count
+              - prompt_tokens
+              - completion_tokens
+              - cache_read_tokens
+              - cache_write_tokens
+              - tool_calls
+              - avg_generation_time_ms
+              - avg_tokens_per_second
+              - estimated_cost_usd
+              - actual_cost_usd
+            properties:
+              model:
+                type:
+                  - string
+                  - 'null'
+              provider:
+                type:
+                  - string
+                  - 'null'
+              count:
+                type: integer
+                minimum: 0
+              prompt_tokens:
+                type: integer
+                minimum: 0
+              completion_tokens:
+                type: integer
+                minimum: 0
+              cache_read_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              cache_write_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              tool_calls:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_generation_time_ms:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_tokens_per_second:
+                type:
+                  - number
+                  - 'null'
+              estimated_cost_usd:
+                type:
+                  - number
+                  - 'null'
+              actual_cost_usd:
+                type:
+                  - number
+                  - 'null'
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - source
+              - count
+              - prompt_tokens
+              - completion_tokens
+              - cache_read_tokens
+              - cache_write_tokens
+              - tool_calls
+              - avg_generation_time_ms
+              - avg_tokens_per_second
+              - estimated_cost_usd
+              - actual_cost_usd
+            properties:
+              source:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+              prompt_tokens:
+                type: integer
+                minimum: 0
+              completion_tokens:
+                type: integer
+                minimum: 0
+              cache_read_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              cache_write_tokens:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              tool_calls:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_generation_time_ms:
+                type:
+                  - integer
+                  - 'null'
+                minimum: 0
+              avg_tokens_per_second:
+                type:
+                  - number
+                  - 'null'
+              estimated_cost_usd:
+                type:
+                  - number
+                  - 'null'
+              actual_cost_usd:
+                type:
+                  - number
+                  - 'null'
     WorkspacePage:
       type: object
       additionalProperties: false
@@ -1509,6 +3914,11 @@ x-realtime:
           fields:
             - action
             - 'task: {id, status, title, parentTaskId}'
+        task.updated:
+          description: Invalidate affected task and aggregate queries. The action can be deleted.
+          fields:
+            - action
+            - 'task: {id, status, title, parent_task_id}'
     workspace.{id}.approvals:
       kind: private
       access: Workspace participant
@@ -1516,6 +3926,11 @@ x-realtime:
         App\Events\ApprovalCreated:
           fields:
             - 'approval: legacy approval with requester'
+        approval.updated:
+          description: Refresh the approval through the API to obtain its viewer-specific permissions and redacted scope.
+          fields:
+            - 'action: created or resolved'
+            - 'approval: {id, workspace_id, status}'
     workspace.{id}.vfs:
       kind: private
       access: Workspace participant
@@ -1562,6 +3977,11 @@ x-realtime:
           fields:
             - action
             - 'task: {id, status, title, parentTaskId}'
+        task.updated:
+          description: Invalidate affected task and aggregate queries. The action can be deleted.
+          fields:
+            - action
+            - 'task: {id, status, title, parent_task_id}'
     App.Models.User.{id}:
       kind: private
       access: The user with the exact ID

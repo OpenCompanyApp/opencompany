@@ -18,9 +18,9 @@ class TaskWriteRequest extends V1Request
             'priority' => ['sometimes', 'required', 'in:low,normal,high,urgent'],
             'agent_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'channel_id' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'due_at' => ['sometimes', 'nullable', 'date'],
-            'source' => ['prohibited'],
-            'context' => ['prohibited'],
+            'due_at' => ['sometimes', 'nullable', 'date', 'regex:/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$/D'],
+            'source' => ['missing'],
+            'context' => ['missing'],
         ] + ($create ? [
             'parent_task_id' => ['sometimes', 'nullable', 'string', 'max:255'],
             'list_item_id' => ['sometimes', 'nullable', 'string', 'max:255'],

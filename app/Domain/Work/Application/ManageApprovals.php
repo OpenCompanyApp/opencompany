@@ -11,10 +11,15 @@ use Illuminate\Support\Str;
 /** Workspace approval reads and creation of human-authored requests with no executable context. */
 class ManageApprovals
 {
+    public function __construct(private WorkspaceActors $actors) {}
+
     /** @return Builder<ApprovalRequest> */
     public function query(?string $status = null, ?string $search = null): Builder
     {
-        return ApprovalRequest::forWorkspace()->with(['requester', 'respondedBy'])
+        return ApprovalRequest::forWorkspace()->with([
+            'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
+            'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
+        ])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($search !== null, fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('title', '%'.$search.'%')

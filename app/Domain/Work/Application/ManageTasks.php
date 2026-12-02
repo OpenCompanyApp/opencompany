@@ -128,6 +128,53 @@ class ManageTasks
     }
 
     /**
+     * Public projections use explicit scopes for related records, including
+     * historical rows imported before reference validation was in place.
+     *
+     * @param  Builder<Task>  $query
+     * @return Builder<Task>
+     */
+    public function summaries(Builder $query): Builder
+    {
+        $actors = app(WorkspaceActors::class);
+
+        return $query->with([
+            'agent' => fn ($relation) => $actors->constrain($relation->getQuery()),
+            'requester' => fn ($relation) => $actors->constrain($relation->getQuery()),
+        ])->withCount($this->progressCounts());
+    }
+
+    public function detail(string $id): Task
+    {
+        $tenant = workspace();
+
+        return $this->summaries(Task::forWorkspace())->with([
+            'channel' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
+            'listItem' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
+            'parentTask' => fn ($relation) => $this->summaries($relation->getQuery())->where('workspace_id', $tenant->id),
+            'subtasks' => fn ($relation) => $this->summaries($relation->getQuery())->where('workspace_id', $tenant->id)
+                ->orderBy('created_at')->orderBy('id'),
+            'steps' => fn ($relation) => $relation->orderBy('id'),
+            'agentRun' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
+        ])->findOrFail($id);
+    }
+
+    public function refreshSummary(Task $task): Task
+    {
+        return $this->summaries(Task::forWorkspace())->findOrFail($task->id);
+    }
+
+    /** @return array<string|int, mixed> */
+    private function progressCounts(): array
+    {
+        return [
+            'subtasks' => fn ($query) => $query->where('workspace_id', workspace()->id),
+            'steps',
+            'steps as completed_steps_count' => fn ($query) => $query->where('status', TaskStep::STATUS_COMPLETED),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function create(array $data): Task
@@ -152,7 +199,7 @@ class ManageTasks
             'due_at' => $data['dueAt'] ?? null,
         ]);
 
-        safeBroadcast(new TaskUpdated($task, 'created'), 'task created');
+        DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'created'), 'task created'));
 
         return $task->load(['agent', 'requester', 'channel', 'steps']);
     }
@@ -306,7 +353,7 @@ class ManageTasks
             $data['type'] ?? TaskStep::TYPE_ACTION,
             $data['metadata'] ?? [],
         );
-        safeBroadcast(new TaskUpdated($task, 'progress'), 'task step created');
+        DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'progress'), 'task step created'));
 
         return $step;
     }
@@ -335,14 +382,16 @@ class ManageTasks
     public function completeStep(string $taskId, string $stepId): TaskStep
     {
         $task = Task::forWorkspace()->findOrFail($taskId);
-        $step = $task->steps()
-            ->where('id', $stepId)
-            ->firstOrFail();
 
-        $step->complete();
-        safeBroadcast(new TaskUpdated($task, 'progress'), 'task step completed');
+        return DB::transaction(function () use ($task, $stepId): TaskStep {
+            $step = $task->steps()->whereKey($stepId)->lockForUpdate()->firstOrFail();
+            if (! $step->isCompleted()) {
+                $step->complete();
+                DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'progress'), 'task step completed'));
+            }
 
-        return $step;
+            return $step;
+        });
     }
 
     /**

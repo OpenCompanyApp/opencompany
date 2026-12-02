@@ -16,7 +16,7 @@ class ApprovalCreateRequest extends V1Request
             'requester_id' => ['required', 'string', 'max:255'],
             'channel_id' => ['required', 'string', 'max:255'],
             'amount' => ['nullable', 'numeric', 'between:-99999999.99,99999999.99'],
-            'tool_execution_context' => ['prohibited'],
+            'tool_execution_context' => ['missing'],
         ];
     }
 }

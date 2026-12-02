@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Work;
 
 use App\Domain\Work\Application\WorkspaceActivity;
+use App\Domain\Work\Application\WorkspaceActors;
 use App\Http\Requests\V1\Work\ActivityListRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Work\ActivityResource;
@@ -10,8 +11,13 @@ use App\Http\Resources\V1\Work\ActivityResource;
 /** Reads the workspace timeline with cursor pagination. */
 class ActivityController
 {
-    public function __invoke(ActivityListRequest $request, WorkspaceActivity $activity): CursorResourceCollection
+    public function __invoke(ActivityListRequest $request, WorkspaceActivity $activity, WorkspaceActors $actors): CursorResourceCollection
     {
+        $actorId = $request->validated('actor_id');
+        if ($actorId !== null) {
+            $actors->query()->findOrFail($actorId);
+        }
+
         $page = $activity->query($request->actor(), $request->validated())
             ->orderByDesc('occurred_at')->orderByDesc('id')
             ->cursorPaginate($request->limit(), cursor: $request->position('occurred_at'));

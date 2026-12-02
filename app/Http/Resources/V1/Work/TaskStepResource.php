@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources\V1\Work;
 
-use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\TaskStep;
 use Illuminate\Http\Request;
@@ -25,7 +24,7 @@ class TaskStepResource extends V1Resource
             'updated_at' => self::timestamp($row->updated_at),
             'started_at' => self::timestamp($row->started_at),
             'completed_at' => self::timestamp($row->completed_at),
-            'metadata' => VfsSecretRedactor::redact($row->metadata),
+            'metadata' => TaskTrace::step($row->metadata),
         ];
     }
 }

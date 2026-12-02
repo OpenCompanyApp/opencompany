@@ -17,6 +17,7 @@ use App\Models\Task;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -32,7 +33,7 @@ class TaskController
             $filters['status'] = explode(',', $filters['status']);
         }
 
-        $query = $this->apply(fn () => $this->tasks->query($filters), $filters);
+        $query = $this->apply(fn () => $this->tasks->summaries($this->tasks->query($filters)), $filters);
 
         return new CursorResourceCollection(
             $query->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
@@ -48,9 +49,7 @@ class TaskController
 
     public function show(EmptyRequest $request, string $workspace, string $task): TaskDetailResource
     {
-        return new TaskDetailResource($this->tasks->show($task)->loadMissing([
-            'subtasks.requester', 'parentTask.agent', 'parentTask.requester', 'agentRun',
-        ]));
+        return new TaskDetailResource($this->tasks->detail($task));
     }
 
     public function subtasks(WorkCursorRequest $request, string $workspace, string $task): CursorResourceCollection
@@ -58,7 +57,7 @@ class TaskController
         $parent = Task::forWorkspace()->findOrFail($task);
 
         return new CursorResourceCollection(
-            Task::forWorkspace()->where('parent_task_id', $parent->id)->with(['agent', 'requester'])
+            $this->tasks->summaries(Task::forWorkspace()->where('parent_task_id', $parent->id))
                 ->whereNotNull('created_at')->orderBy('created_at')->orderBy('id')
                 ->cursorPaginate($request->limit(), cursor: $request->position()),
             TaskResource::class,
@@ -70,15 +69,20 @@ class TaskController
         $data = $this->taskInput($request->validated());
         $data['requesterId'] = (string) $request->actor()->id;
 
-        return $replay->run($request, fn () => (new TaskResource($this->apply(fn () => $this->tasks->create($data))))
-            ->response()->setStatusCode(201));
+        return $replay->run($request, function () use ($data): JsonResponse {
+            $created = $this->apply(fn () => $this->tasks->create($data));
+
+            return (new TaskResource($this->tasks->refreshSummary($created)))->response()->setStatusCode(201);
+        });
     }
 
     public function update(TaskWriteRequest $request, string $workspace, string $task): TaskResource
     {
         $data = $this->taskInput($request->validated());
 
-        return new TaskResource($this->apply(fn () => $this->tasks->update($task, $data, protectRuntime: true)));
+        $updated = $this->apply(fn () => $this->tasks->update($task, $data, protectRuntime: true));
+
+        return new TaskResource($this->tasks->refreshSummary($updated));
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $task): Response
@@ -94,9 +98,11 @@ class TaskController
         $action = $input['action'];
         $payload = $input['result'] ?? $input['reason'] ?? null;
 
-        return new TaskResource($this->apply(fn () => $action === 'start'
+        $updated = $this->apply(fn () => $action === 'start'
             ? $this->tasks->start($task)
-            : $this->tasks->transition($task, $action, $payload)));
+            : $this->tasks->transition($task, $action, $payload));
+
+        return new TaskResource($this->tasks->refreshSummary($updated));
     }
 
     /**
@@ -113,6 +119,10 @@ class TaskController
         $values = [];
         foreach ($input as $key => $value) {
             $values[$keys[$key] ?? $key] = $value;
+        }
+
+        if (isset($values['dueAt'])) {
+            $values['dueAt'] = Carbon::parse($values['dueAt'])->utc();
         }
 
         return $values;

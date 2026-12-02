@@ -11,7 +11,7 @@ class ApprovalDecisionRequest extends V1Request
     {
         return [
             'decision' => ['required', 'in:approved,rejected'],
-            'scope' => ['prohibited'],
+            'scope' => ['missing'],
         ];
     }
 }
