@@ -36,11 +36,11 @@ final class TrashPolicy
             return;
         }
 
-        $this->authorization->authorize($actor, 'trash.'.$operation, [
+        $this->authorization->authorize($actor, 'workspace.write', [
             'type' => $type,
             'id' => (string) $record->getKey(),
             'workspace_id' => (string) $record->getAttribute('workspace_id'),
-        ], workspace: $workspace);
+        ], context: ['trash_operation' => $operation], workspace: $workspace);
     }
 
     /** Retention can only purge in a preset that permits automatic purge. */

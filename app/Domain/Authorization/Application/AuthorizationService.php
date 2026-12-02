@@ -174,6 +174,13 @@ class AuthorizationService
     private function record(Workspace $workspace, User|AiGatewayApiKey $actor, string $action, Decision $decision, ?User $onBehalfOf, ?array $resourceFacts, array $context): void
     {
         $mode = PolicyEngine::auditMode($action);
+        $operation = $context['trash_operation'] ?? null;
+        if ($action === 'workspace.write' && in_array($operation, ['delete', 'restore', 'purge'], true)) {
+            // Keep the domain transition visible in the ledger while its
+            // capability check remains the shared workspace.write action.
+            $action = 'trash.'.$operation;
+            $mode = $operation === 'purge' ? PolicyEngine::AUDIT_ALWAYS : PolicyEngine::AUDIT_DENY;
+        }
         if ($mode === PolicyEngine::AUDIT_NEVER || ($mode === PolicyEngine::AUDIT_DENY && $decision->allowed())) {
             return;
         }

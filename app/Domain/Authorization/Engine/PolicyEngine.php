@@ -87,9 +87,6 @@ final class PolicyEngine
     private const ACTIONS = [
         'workspace.read' => ['rule' => 'capabilityRule', 'actors' => ['human'], 'audit' => self::AUDIT_NEVER],
         'workspace.write' => ['rule' => 'capabilityRule', 'actors' => ['human'], 'audit' => self::AUDIT_DENY],
-        'trash.delete' => ['rule' => 'trashRule', 'actors' => ['human'], 'audit' => self::AUDIT_DENY],
-        'trash.restore' => ['rule' => 'trashRule', 'actors' => ['human'], 'audit' => self::AUDIT_DENY],
-        'trash.purge' => ['rule' => 'trashRule', 'actors' => ['human'], 'audit' => self::AUDIT_ALWAYS],
         'audit.read' => ['rule' => 'capabilityRule', 'actors' => ['human'], 'audit' => self::AUDIT_DENY],
         'policy.edit' => ['rule' => 'capabilityRule', 'actors' => ['human'], 'audit' => self::AUDIT_ALWAYS],
 
@@ -339,36 +336,24 @@ final class PolicyEngine
             ? self::SETTINGS_COMMANDS[substr($action, strlen('settings.command.'))]
             : self::ACTION_CAPABILITY[$action];
 
-        return $this->requireCapability($role, $capability, $trace) ?? $this->allow($trace, 'capability', "Role {$role} holds {$capability}.");
-    }
-
-    /**
-     * A direct workspace mutation uses the same preset gates as agent tools.
-     * The action fixes the class. Request data cannot supply a grant or class.
-     *
-     * @param  array<string, mixed>  $actor
-     * @param  array<string, mixed>  $workspace
-     * @param  array<string, mixed>|null  $resource
-     * @param  array<string, mixed>  $context
-     * @param  array<string, mixed>  $request
-     * @param  array<string, mixed>  $facts
-     * @param  list<string>  $trace
-     */
-    private function trashRule(string $action, string $actorId, array $actor, ?string $role, array $workspace, ?array $resource, array $context, array $request, array $facts, array &$trace): Decision
-    {
-        $denied = $this->requireCapability($role, Capabilities::WORKSPACE_WRITE, $trace);
+        $denied = $this->requireCapability($role, $capability, $trace);
         if ($denied !== null) {
             return $denied;
         }
 
-        $class = match ($action) {
-            'trash.delete' => C::DELETE,
-            'trash.purge' => C::PURGE,
-            'trash.restore' => C::REVERSIBLE_EDIT,
-            default => throw new \LogicException("Unmapped trash action: {$action}"),
+        // The PHP trash domain supplies this context after resolving a
+        // workspace resource. Keep the shared workspace.write action and
+        // its context-free decision compatible with the cross-runtime policy.
+        $trashClass = $action !== 'workspace.write' ? null : match ($context['trash_operation'] ?? null) {
+            'delete' => C::DELETE,
+            'purge' => C::PURGE,
+            'restore' => C::REVERSIBLE_EDIT,
+            default => null,
         };
 
-        return $this->presetDecision($class, $workspace, $trace, 'approval_required');
+        return $trashClass === null
+            ? $this->allow($trace, 'capability', "Role {$role} holds {$capability}.")
+            : $this->presetDecision($trashClass, $workspace, $trace, 'approval_required');
     }
 
     /**

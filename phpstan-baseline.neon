@@ -445,12 +445,6 @@ parameters:
 			path: app/Agents/Tools/Tables/CreateTableView.php
 
 		-
-			message: '#^Property App\\Agents\\Tools\\Tables\\DeleteTable\:\:\$agent is never read, only written\.$#'
-			identifier: property.onlyWritten
-			count: 1
-			path: app/Agents/Tools/Tables/DeleteTable.php
-
-		-
 			message: '#^Property App\\Agents\\Tools\\Tables\\DeleteTableColumn\:\:\$agent is never read, only written\.$#'
 			identifier: property.onlyWritten
 			count: 1
