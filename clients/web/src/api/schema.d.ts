@@ -311,6 +311,452 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/chat-participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List human and agent conversation participants */
+        get: operations["listChatParticipants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List readable conversation channels */
+        get: operations["listChatChannels"];
+        put?: never;
+        /** Create a public or private channel */
+        post: operations["createChatChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Get a readable conversation channel */
+        get: operations["getChatChannel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/direct-messages/{participant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                participant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Open the direct conversation with a workspace participant */
+        put: operations["openDirectMessage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/members/{participant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                participant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Ensure a channel membership exists */
+        put: operations["addChatMember"];
+        post?: never;
+        /** Remove a channel membership */
+        delete: operations["removeChatMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark the current channel as read */
+        put: operations["markChatRead"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/typing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Send transient typing state */
+        put: operations["setChatTyping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List channel messages newest first
+         * @description Pass a message ID as before or after to limit history to one side of that message. Use at most one anchor. Further pages use cursor and the same filters. Newest first with ID as a tie-breaker.
+         */
+        get: operations["listChatMessages"];
+        put?: never;
+        /**
+         * Post a channel message
+         * @description Content may be empty when attachment_ids contains at least one staged attachment. An attachment can be claimed only once.
+         */
+        post: operations["createChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/messages/{message}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Get a channel message */
+        get: operations["getChatMessage"];
+        put?: never;
+        post?: never;
+        /** Delete a channel message */
+        delete: operations["deleteChatMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/messages/{message}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a reaction to a message */
+        post: operations["addChatReaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/messages/{message}/reactions/{reaction}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+                reaction: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message reaction */
+        delete: operations["removeChatReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/messages/{message}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Pin a channel message */
+        put: operations["pinChatMessage"];
+        post?: never;
+        /** Unpin a channel message */
+        delete: operations["unpinChatMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage an attachment for the next message
+         * @description The multipart file limit is client-config.uploads.max_file_size_bytes. Only the uploader may read or claim a staged file before it is posted in this channel.
+         */
+        post: operations["uploadChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                attachment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a channel attachment
+         * @description A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream.
+         */
+        get: operations["downloadChatAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                attachment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a short-lived URL for an attachment */
+        post: operations["createChatAttachmentDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/compact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compact agent conversation memory
+         * @description Returns an empty result list when there is too little history to summarize. A channel with no participating agents returns 422.
+         */
+        post: operations["compactChatChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/chat-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read the status panel snapshot for chat */
+        get: operations["getChatStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/response-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List agent response activity for a readable chat channel */
+        get: operations["listChatResponseTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/response-tasks/{task}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an agent response in this chat channel */
+        post: operations["cancelChatResponseTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/channels/{channel}/approval-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List pending approval summaries for a readable chat channel */
+        get: operations["listChatApprovalCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client-config": {
         parameters: {
             query?: never;
@@ -1956,6 +2402,258 @@ export interface components {
         ConfirmInput: {
             password: components["schemas"]["PasswordInput"];
         };
+        ChatParticipant: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "human" | "agent";
+            avatar: string | null;
+            agent_type: string | null;
+            status: string | null;
+            presence: string | null;
+        };
+        ChatParticipantPage: {
+            data: components["schemas"]["ChatParticipant"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ChatMessagePreview: {
+            id: components["schemas"]["Id"];
+            content: string;
+            author: components["schemas"]["ChatParticipant"] | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatChannel: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "public" | "private" | "dm" | "external";
+            description: string | null;
+            external_provider: string | null;
+            members: components["schemas"]["ChatParticipant"][];
+            latest_message: components["schemas"]["ChatMessagePreview"] | null;
+        };
+        ChatChannelPage: {
+            data: components["schemas"]["ChatChannel"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ChatChannelInput: {
+            name: string;
+            description?: string | null;
+            /** @enum {string} */
+            type?: "public" | "private";
+            member_ids?: components["schemas"]["Id"][];
+        };
+        ChatMembership: {
+            user_id: components["schemas"]["Id"];
+            role: string;
+        };
+        ChatTypingInput: {
+            is_typing: boolean;
+        };
+        ChatAttachment: {
+            id: components["schemas"]["Id"];
+            name: string;
+            mime_type: string;
+            size: number;
+            download_url: string;
+        };
+        ChatReaction: {
+            id: components["schemas"]["Id"];
+            emoji: string;
+            user_id: components["schemas"]["Id"];
+        };
+        ChatMessage: {
+            id: components["schemas"]["Id"];
+            channel_id: components["schemas"]["Id"];
+            author: components["schemas"]["ChatParticipant"] | null;
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+            reply_to_id: string | null;
+            /** Format: date-time */
+            pinned_at: string | null;
+            approval_id: string | null;
+            run_id: string | null;
+            attachments: components["schemas"]["ChatAttachment"][];
+            reactions: components["schemas"]["ChatReaction"][];
+        };
+        ChatMessagePage: {
+            data: components["schemas"]["ChatMessage"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ChatMessageInput: {
+            content: string;
+            reply_to_id?: string | null;
+            attachment_ids?: components["schemas"]["Id"][];
+        };
+        ChatReactionInput: {
+            emoji: string;
+        };
+        ChatUploadInput: {
+            /** Format: binary */
+            file: string;
+        };
+        ChatDownloadLink: {
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        ChatCompaction: {
+            results: {
+                agent: string;
+                messages_summarized: number;
+                tokens_before: number;
+                tokens_after: number;
+                compaction_count: number;
+                summary_preview: string;
+            }[];
+        };
+        ChatConversationStatus: {
+            channel_id: string | null;
+            agent_id: string | null;
+            provider: string | null;
+            model: string | null;
+            messages_total: number;
+            messages_in_budget: number;
+            context: {
+                provider: string | null;
+                model: string | null;
+                context_window: number;
+                effective_window: number;
+                raw_message_tokens: number;
+                adjusted_message_tokens: number;
+                compaction_threshold: number;
+                percent_left: number;
+                is_above_warning: boolean;
+                is_above_compaction: boolean;
+                is_at_blocking_limit: boolean;
+            } | null;
+            summary: {
+                tokens_after: number | null;
+                messages_summarized: number | null;
+                compaction_count: number;
+                /** Format: date-time */
+                last_compacted_at: string | null;
+                /** Format: date-time */
+                circuit_open_until: string | null;
+                last_error: string | null;
+            } | null;
+            last_run: {
+                id: components["schemas"]["Id"];
+                title: string;
+                status: string;
+                /** Format: date-time */
+                started_at: string | null;
+                /** Format: date-time */
+                completed_at: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+                /** @description Input token budget diagnostics, when recorded by this run. */
+                token_breakdown: ({
+                    context_window?: number;
+                    output_reserve?: number;
+                    system_prompt?: {
+                        total?: number;
+                    };
+                    volatile_prompt_context?: {
+                        total?: number;
+                    };
+                    messages?: {
+                        total?: number;
+                        count?: number;
+                    };
+                    compaction?: {
+                        threshold?: number;
+                        adjusted_tokens?: number;
+                        remaining?: number;
+                        pct_used?: number;
+                    };
+                    actual_prompt_tokens?: number;
+                } & {
+                    [key: string]: unknown;
+                }) | null;
+                result: {
+                    prompt_tokens: number | null;
+                    completion_tokens: number | null;
+                    tool_calls_count: number | null;
+                    generation_time_ms: number | null;
+                };
+            } | null;
+        };
+        ChatStatus: {
+            agents: {
+                id: components["schemas"]["Id"];
+                name: string;
+                status: string;
+                current_task: string | null;
+            }[];
+            agents_online: number;
+            agents_total: number;
+            tasks_active: number;
+            tasks_completed: number;
+            tasks_today: number;
+            tasks_failed: number;
+            pending_approvals: number;
+            messages_total: number;
+            messages_today: number;
+            conversation: components["schemas"]["ChatConversationStatus"] | null;
+        };
+        ChatResponseStep: {
+            id: components["schemas"]["Id"];
+            description: string;
+            status: string;
+            step_type: string;
+            /** @description Tool-specific arguments and result, with optional duration, icon and tool name. */
+            metadata: {
+                [key: string]: unknown;
+            };
+        };
+        ChatResponseTask: {
+            id: components["schemas"]["Id"];
+            title: string;
+            status: string;
+            agent: components["schemas"]["ChatParticipant"] | null;
+            trigger_message_id: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            updated_at: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+            steps: components["schemas"]["ChatResponseStep"][];
+            /** @description Token counters, execution timings, and optional error for this response. */
+            result: {
+                prompt_tokens?: number | null;
+                completion_tokens?: number | null;
+                total_prompt_tokens?: number | null;
+                total_completion_tokens?: number | null;
+                tool_calls_count?: number | null;
+                generation_time_ms?: number | null;
+                tokens_per_second?: number | null;
+                cache_read_tokens?: number | null;
+                cache_write_tokens?: number | null;
+                error?: string | null;
+            };
+        };
+        ChatResponseTaskPage: {
+            data: components["schemas"]["ChatResponseTask"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ChatApprovalCard: {
+            can_resolve: boolean;
+            id: components["schemas"]["Id"];
+            type: string;
+            title: string;
+            description: string | null;
+            requester: components["schemas"]["ChatParticipant"] | null;
+            amount: number | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ChatApprovalCardPage: {
+            data: components["schemas"]["ChatApprovalCard"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
         ReverbConfig: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -3534,6 +4232,853 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChatParticipants: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                type?: "human" | "agent";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List human and agent conversation participants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatParticipantPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChatChannels: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                type?: "public" | "private" | "dm" | "external";
+                provider?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List readable conversation channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannelPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createChatChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatChannelInput"];
+            };
+        };
+        responses: {
+            /** @description Create a public or private channel. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannel"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getChatChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a readable conversation channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannel"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    openDirectMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                participant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open the direct conversation with a workspace participant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChannel"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    addChatMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                participant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ensure a channel membership exists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMembership"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    removeChatMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                participant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove a channel membership. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    markChatRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mark the current channel as read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setChatTyping: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatTypingInput"];
+            };
+        };
+        responses: {
+            /** @description Send transient typing state. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChatMessages: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                before?: components["schemas"]["Id"];
+                after?: components["schemas"]["Id"];
+                reply_to_id?: components["schemas"]["Id"];
+                pinned?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List channel messages newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessagePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Post a channel message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a channel message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a channel message. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    addChatReaction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatReactionInput"];
+            };
+        };
+        responses: {
+            /** @description Add a reaction to a message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReaction"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    removeChatReaction: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+                reaction: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove a message reaction. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    pinChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pin a channel message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    unpinChatMessage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                message: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unpin a channel message. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadChatAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ChatUploadInput"];
+            };
+        };
+        responses: {
+            /** @description Stage an attachment for the next message. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAttachment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadChatAttachment: {
+        parameters: {
+            query?: {
+                signature?: string;
+                expires?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                attachment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download a channel attachment. */
+            200: {
+                headers: {
+                    "Content-Disposition": string;
+                    "X-Content-Type-Options": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createChatAttachmentDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                attachment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Issue a short-lived URL for an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDownloadLink"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    compactChatChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact agent conversation memory. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCompaction"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getChatStatus: {
+        parameters: {
+            query?: {
+                channel_id?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace counters and optional readable conversation diagnostics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChatResponseTasks: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Responses ordered by creation time and ID, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponseTaskPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelChatResponseTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The response has stopped or the agent will stop at its next cancellation checkpoint. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChatApprovalCards: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                channel: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest pending approval summaries. Decisions use the Work area. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatApprovalCardPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

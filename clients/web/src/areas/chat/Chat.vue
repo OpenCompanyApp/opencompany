@@ -108,7 +108,7 @@ const tasks = computed(() => (responses.data.value?.data ?? []).map(task => ({
   ...task,
   agent: task.agent && asUser(task.agent),
 })))
-const approvalCards = useChatApprovalCards(workspace, taskChannel)
+const approvalCards = useChatApprovalCards(workspace, selectedId)
 const approvals = computed(() => (approvalCards.data.value ?? []).map(approval => ({
   ...approval,
   requester: approval.requester && asUser(approval.requester),

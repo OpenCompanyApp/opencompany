@@ -989,8 +989,9 @@ components:
     ChatApprovalCard:
       type: object
       additionalProperties: false
-      required: [id, type, title, description, requester, amount, created_at]
+      required: [id, type, title, description, requester, amount, created_at, can_resolve]
       properties:
+        can_resolve: {type: boolean}
         id: {$ref: '../shared.yaml#/components/schemas/Id'}
         type: {type: string}
         title: {type: string}

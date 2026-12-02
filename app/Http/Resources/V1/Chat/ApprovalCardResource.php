@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Chat;
 
+use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\ApprovalRequest;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ class ApprovalCardResource extends V1Resource
         $approval = $this->resource;
 
         return [
+            'can_resolve' => $approval->status === 'pending'
+                && app(ApprovalResolutionPolicy::class)->canResolve($approval, $request->user()),
             'id' => (string) $approval->id,
             'type' => $approval->type,
             'title' => $approval->title,

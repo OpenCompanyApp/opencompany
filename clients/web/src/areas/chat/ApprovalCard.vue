@@ -27,6 +27,10 @@
             <span class="text-sm text-neutral-500 dark:text-neutral-300">Amount requested</span>
             <span class="text-lg font-bold text-neutral-900 dark:text-white">{{ currency.format(request.amount) }}</span>
           </div>
+          <div v-if="request.can_resolve" class="mb-3 flex flex-wrap gap-2">
+            <Button size="sm" :loading="processing === 'approved'" :disabled="processing !== null" @click="decide('approved')">Approve</Button>
+            <Button size="sm" variant="secondary" :loading="processing === 'rejected'" :disabled="processing !== null" @click="decide('rejected')">Reject</Button>
+          </div>
           <a :href="approvalLink(request.id)" class="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">Open approval</a>
         </div>
       </article>
@@ -35,7 +39,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { ApiError } from '@/api/errors'
+import { useApprovalDecision } from '@/areas/work/mutations'
+import { workKeys } from '@/areas/work/queries'
+import Button from '@/components/shared/Button.vue'
+import { useToast } from '@/composables/useToast'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { useRuntime } from '@/session/runtime'
 import AgentAvatar from '@/components/shared/AgentAvatar.vue'
 import Icon from '@/components/shared/Icon.vue'
 import { useApprovalLink } from './useTaskLink'
@@ -47,4 +58,26 @@ const timestamp = computed(() => new Date(props.request.created_at).toLocaleTime
 const icons: Record<string, string> = { budget: 'ph:wallet', access: 'ph:key', spawn: 'ph:rocket', action: 'ph:lightning' }
 const typeIcon = computed(() => icons[props.request.type] ?? 'ph:question')
 const currency = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
+const { mutateAsync } = useApprovalDecision()
+const { id } = useCurrentWorkspace()
+const { queries } = useRuntime()
+const toast = useToast()
+const processing = ref<'approved' | 'rejected' | null>(null)
+
+async function decide(decision: 'approved' | 'rejected') {
+  if (processing.value || !id.value) return
+  const workspace = id.value
+  processing.value = decision
+  try {
+    await mutateAsync({ approval: props.request.id, decision })
+  } catch (error) {
+    toast.error('Could not update approval', error instanceof Error ? error.message : undefined)
+    if (error instanceof ApiError && error.status === 409) {
+      // Another approver won the race. Refresh both the card and Work's caches.
+      await queries.invalidateQueries({ queryKey: workKeys.approvals(workspace) })
+    }
+  } finally {
+    processing.value = null
+  }
+}
 </script>

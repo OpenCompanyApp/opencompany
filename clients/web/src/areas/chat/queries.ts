@@ -1,3 +1,4 @@
+import { workKeys } from '@/areas/work/queries'
 import { computed, type Ref } from 'vue'
 import { queryOptions, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import type { components } from '@/api/schema'
@@ -24,7 +25,7 @@ export const chatKeys = {
   participants: (workspace?: string) => ['workspace', workspace, 'chat-participants'] as const,
   messages: (workspace?: string, channel?: string) => ['workspace', workspace, 'chat-messages', channel] as const,
   tasks: (workspace?: string, channel?: string) => ['workspace', workspace, 'chat-response-tasks', channel] as const,
-  approvals: (workspace?: string, channel?: string) => ['workspace', workspace, 'chat-approval-cards', channel] as const,
+  approvals: (workspace?: string, channel?: string) => [...workKeys.approvals(workspace ?? ''), 'chat-cards', channel] as const,
   status: (workspace?: string, channel?: string) => ['workspace', workspace, 'chat-status', channel] as const,
 }
 
