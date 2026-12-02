@@ -163,7 +163,10 @@ pub(crate) async fn issue_token(
         .scopes
         .iter()
         .collect::<std::collections::BTreeSet<_>>();
-    if !(1..=32).contains(&input.scopes.len()) || unique.len() != input.scopes.len() {
+    if !(1..=32).contains(&input.scopes.len())
+        || unique.len() != input.scopes.len()
+        || input.scopes.iter().any(String::is_empty)
+    {
         invalid.add("scopes", "Supply between 1 and 32 distinct scopes.");
     }
     if !invalid.is_empty() {

@@ -127,7 +127,7 @@ pub async fn publish(
             .filter(|recipient| recipient.kind == "human")
             .ok_or_else(|| laravel::abort(404))?;
         let actor_id = notice.actor.id.as_ref().map(|id| id.as_str());
-        let row = account::insert(
+        let row = account::insert_notification(
             scope,
             NewNotification {
                 recipient: &recipient.id,

@@ -135,7 +135,7 @@ pub(crate) async fn mark_all(scope: &WorkspaceScope, recipient: &str) -> laravel
 }
 
 /// Materialize the initial read state in the event producer's transaction.
-pub(crate) async fn insert(
+pub(crate) async fn insert_notification(
     scope: &WorkspaceScope,
     notice: NewNotification<'_>,
 ) -> laravel::Result<Notification> {
