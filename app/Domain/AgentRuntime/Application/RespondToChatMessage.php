@@ -29,6 +29,7 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Laravel\Ai\Streaming\Events\Error as StreamError;
 use Laravel\Ai\Streaming\Events\StreamEvent;
 
 /**
@@ -230,7 +231,7 @@ class RespondToChatMessage
 
             $runResult = $agentRun->stream(
                 $this->buildPromptWithThreadContext($this->userMessage),
-                fn (StreamEvent $event) => $this->broadcastChatStreamEvent($event),
+                fn (StreamEvent $event) => $this->broadcastChatStreamEvent($event, $run->id),
             );
             $response = $runResult->response;
             $responseText = $runResult->text;
@@ -448,6 +449,14 @@ class RespondToChatMessage
                 return;
             }
 
+            $this->broadcastChatStreamEvent(new StreamError(
+                id: Str::uuid()->toString(),
+                type: 'stream_failed',
+                message: 'The response stream failed.',
+                recoverable: false,
+                timestamp: time(),
+            ), $run->id);
+
             if ($llmStep instanceof TaskStep) {
                 $llmStep->refresh();
 
@@ -515,7 +524,7 @@ class RespondToChatMessage
      * websocket stream avoids Reverb/Pusher frame-limit failures while retaining
      * the durable task timeline.
      */
-    private function broadcastChatStreamEvent(StreamEvent $event): void
+    private function broadcastChatStreamEvent(StreamEvent $event, string $runId): void
     {
         $payload = $event->toArray();
         $type = (string) ($payload['type'] ?? '');
@@ -524,19 +533,38 @@ class RespondToChatMessage
             return;
         }
 
-        try {
-            Broadcast::on(new PrivateChannel('chat.'.$this->channelId))
-                ->as($type)
-                ->with($payload)
-                ->sendNow();
-        } catch (\Throwable $e) {
-            Log::warning('Failed to broadcast agent stream event', [
-                'agent' => $this->agent->name,
-                'channel' => $this->channelId,
-                'task' => $this->taskId,
-                'type' => $type,
-                'error' => $e->getMessage(),
-            ]);
+        $v1Name = 'message.'.str_replace('_', '.', $type);
+        $frame = [
+            'id' => $payload['id'],
+            'invocation_id' => $payload['invocation_id'] ?? $runId,
+            'run_id' => $runId,
+            'channel_id' => $this->channelId,
+            'agent_id' => $this->agent->id,
+        ];
+        if (in_array($type, ['text_start', 'text_delta', 'text_end'], true)) {
+            $frame['message_id'] = $payload['message_id'];
+        }
+        if ($type === 'text_delta') {
+            $frame['delta'] = $payload['delta'];
+        }
+
+        // Send the small v1 frame with the same ordering as the legacy stream.
+        // Backend provider metadata and diagnostics stay in the task timeline.
+        foreach ([$v1Name => $frame, $type => $payload] as $name => $eventPayload) {
+            try {
+                Broadcast::on(new PrivateChannel('chat.'.$this->channelId))
+                    ->as($name)
+                    ->with($eventPayload)
+                    ->sendNow();
+            } catch (\Throwable $e) {
+                Log::warning('Failed to broadcast agent stream event', [
+                    'agent' => $this->agent->name,
+                    'channel' => $this->channelId,
+                    'task' => $this->taskId,
+                    'type' => $name,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
     }
 

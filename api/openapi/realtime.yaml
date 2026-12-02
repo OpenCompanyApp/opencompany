@@ -1,14 +1,39 @@
 transport: pusher
 authorization: POST /api/v1/realtime/auth
 description: >
-  Legacy Reverb frames used during the SPA port. Topic templates omit the
+  Reverb frames used during the SPA port. Topic templates omit the
   private- or presence- prefix, which the Pusher client supplies on the wire.
   Event names are exact wire names. The SPA adapter maps them to typed topics.
 channels:
   'chat.{id}':
     kind: private
-    access: Channel member
+    access: Workspace participant allowed by channel.read
     events:
+      channel.typing:
+        fields: ['channel_id: string', 'user_id: string', 'is_typing: boolean']
+        description: Treat as transient state and expire a typing indicator after five seconds if no stop or refresh arrives.
+      message.created:
+        fields: ['channel_id: string', 'message_id: string']
+        description: A durable message is available through GET on the channel's messages collection or the message ID.
+      message.updated:
+        fields: ['channel_id: string', 'message_id: string']
+        description: Refetch the message and any filtered views of the history.
+      message.deleted:
+        fields: ['channel_id: string', 'message_id: string']
+        description: Remove the message and invalidate previews and history.
+      message.stream.start:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string']
+      message.text.start:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string', 'message_id: string']
+      message.text.delta:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string', 'message_id: string', 'delta: string']
+      message.text.end:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string', 'message_id: string']
+      message.stream.end:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string']
+      message.stream.failed:
+        fields: ['id: string', 'invocation_id: string', 'run_id: string', 'channel_id: string', 'agent_id: string']
+        description: Terminal failure. A durable error message may follow.
       MessageSent:
         fields: ['message: legacy message with relations and optional truncated flag']
       typing:
