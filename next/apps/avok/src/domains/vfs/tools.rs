@@ -14,7 +14,8 @@ use crate::{
     domains::{
         events::EventLog,
         runtime::tools::{
-            ComposedPolicy, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec,
+            ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
+            ToolSpec,
         },
     },
     models::vfs as store,
@@ -102,6 +103,18 @@ impl Tool for ShellTool {
             class,
             preview: arguments["dry_run"].as_bool() == Some(true),
         })
+    }
+
+    async fn gate_audit(
+        &self,
+        context: &ToolContext<'_>,
+        call: &opencompany_ai::ToolCall,
+        notice: GateNotice,
+    ) -> laravel::Result<()> {
+        let class = self
+            .composed_policy(&call.arguments)
+            .map_or_else(|| self.spec().action_class, |policy| policy.class);
+        super::audit::tool_gate(context, self.events, call, class, notice).await
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
@@ -213,11 +226,21 @@ impl Tool for ShellTool {
             result.as_ref().map(|_| None),
         )?;
         audit.flush(actor.scope(), self.events).await?;
-        if mode == ExecutionMode::Apply && context.checkpoint().await? {
+        if mode == ExecutionMode::Apply {
             let ciphertext = self
                 .encryption
                 .encrypt_string(&serde_json::to_string(&session)?)?;
-            store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await?;
+            // Check ownership under the same runtime lock as the session
+            // update, so a stopped worker cannot overwrite a resumed cwd.
+            actor
+                .scope()
+                .serialize(async || {
+                    if !context.checkpoint().await? {
+                        return Err(laravel::Error::msg("VFS run ownership was lost."));
+                    }
+                    store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await
+                })
+                .await?;
         }
         let primary = command
             .split(|c: char| c.is_whitespace() || "|;&".contains(c))

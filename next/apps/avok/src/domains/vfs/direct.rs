@@ -17,7 +17,8 @@ use crate::{
     domains::{
         events::EventLog,
         runtime::tools::{
-            ComposedPolicy, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec,
+            ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
+            ToolSpec,
         },
     },
     models::{vfs as store, workspace_scope::WorkspaceScope},
@@ -101,6 +102,18 @@ impl Tool for DirectTool {
                 preview: arguments["dry_run"].as_bool() == Some(true),
             },
         )
+    }
+
+    async fn gate_audit(
+        &self,
+        context: &ToolContext<'_>,
+        call: &opencompany_ai::ToolCall,
+        notice: GateNotice,
+    ) -> laravel::Result<()> {
+        let class = self
+            .composed_policy(&call.arguments)
+            .map_or_else(|| self.spec().action_class, |policy| policy.class);
+        super::audit::tool_gate(context, self.events, call, class, notice).await
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
@@ -456,6 +469,7 @@ impl DirectTool {
                 mode,
                 class,
                 None,
+                None,
             )
             .await
             .map(|applied| applied.output),
@@ -532,6 +546,7 @@ impl DirectTool {
                         ExecutionMode::Apply,
                         class,
                         None,
+                        Some(format!("vfs:write:{}", laravel::str::Uuid::new_v4())),
                     )
                     .await?;
                     store::remember(

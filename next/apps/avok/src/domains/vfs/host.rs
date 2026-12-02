@@ -472,6 +472,7 @@ pub(super) async fn execute(
                             deadline,
                             apply_write(
                                 actor, registry, events, &path, &operation, mode, action, item_key,
+                                None,
                             ),
                         )
                         .await
@@ -615,6 +616,7 @@ pub(super) async fn apply_write(
     mode: ExecutionMode,
     class: &str,
     item_key: Option<String>,
+    audit_key: Option<String>,
 ) -> laravel::Result<Applied> {
     use crate::models::workspace_scope::WorkspaceScope;
     let start = Instant::now();
@@ -671,7 +673,7 @@ pub(super) async fn apply_write(
                     None
                 };
                 if mode == ExecutionMode::Apply && changed.status != "dry_run" {
-                    let event = super::audit::mutation(
+                    let mut event = super::audit::mutation(
                         actor,
                         operation.operation(),
                         path,
@@ -680,6 +682,7 @@ pub(super) async fn apply_write(
                         before.as_ref(),
                         &changed,
                     )?;
+                    event.idempotency_key = audit_key;
                     events.append_current(actor.scope(), event).await?;
                 }
                 let output = json!({

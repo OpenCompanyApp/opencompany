@@ -543,11 +543,11 @@ mod loop_tests {
             let arguments = match call {
                 0 => {
                     assert!(request.tools.iter().any(|tool| tool.name == "vfs_exec"));
-                    json!({"command": "cd /docs && cat guide"})
+                    json!({"command": "cd /docs && cat knowledge/guide"})
                 }
                 1 => {
                     let result = answers.expect("first shell result");
-                    assert_eq!(result["cwd"], "/docs");
+                    assert_eq!(result["cwd"], "/docs", "{result}");
                     assert_eq!(result["stdout"], "Workspace guide");
                     assert!(result["orientation"].is_string());
                     json!({"command": "pwd"})
@@ -712,6 +712,14 @@ mod loop_tests {
         laravel::db::query!(
             "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
              VALUES ('vfs-knowledge-rule', 'runtime-agent', 'folder', 'vfs-knowledge', 'allow')"
+        )
+        .statement()
+        .await?;
+        // A folder grant also narrows reads. Keep the guide under the grant
+        // used by the later write and preview scenarios.
+        laravel::db::query!(
+            "UPDATE public.documents SET parent_id = 'vfs-knowledge'
+             WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
         )
         .statement()
         .await?;
