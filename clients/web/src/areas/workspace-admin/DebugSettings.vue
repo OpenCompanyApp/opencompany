@@ -6,7 +6,7 @@
           type="button"
           class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150"
           :disabled="debugLoading"
-          @click="loadDebugData"
+          @click="loadDebugData()"
         >
           <Icon name="ph:arrow-clockwise" :class="['w-3.5 h-3.5', debugLoading && 'animate-spin']" />
           Refresh
@@ -144,7 +144,7 @@
             >
               <div class="flex items-center justify-between mb-1">
                 <span class="font-medium text-red-700 dark:text-red-400">{{ failure.job }}</span>
-                <span class="text-red-500/70 dark:text-red-400/60 text-[11px]">{{ formatRelative(failure.failed_at) }}</span>
+                <span class="text-red-500/70 dark:text-red-400/60 text-[11px]">{{ failure.failed_at }}</span>
               </div>
               <p class="text-red-600/80 dark:text-red-300/60 font-mono text-[11px] break-all line-clamp-3">{{ failure.exception }}</p>
             </div>
@@ -255,7 +255,7 @@
                     ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400'
                     : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'"
                 >{{ log.level }}</span>
-                <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">{{ formatRelative(log.timestamp) }}</span>
+                <span class="text-neutral-400 dark:text-neutral-500 text-[11px]">{{ log.timestamp }}</span>
               </div>
               <p class="text-neutral-700 dark:text-neutral-300 font-mono text-[11px] break-all line-clamp-4">{{ log.message }}</p>
             </div>
@@ -272,7 +272,7 @@
       <button
         type="button"
         class="mt-2 text-xs text-neutral-600 dark:text-neutral-400 underline hover:no-underline"
-        @click="loadDebugData"
+        @click="loadDebugData()"
       >
         Try again
       </button>
