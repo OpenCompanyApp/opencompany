@@ -732,7 +732,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@reference "tailwindcss";
+@reference "../../styles/app.css";
 
 .settings-input {
   @apply w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-xl text-olympus-text focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 outline-none transition-colors;
