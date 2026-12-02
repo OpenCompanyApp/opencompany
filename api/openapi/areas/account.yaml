@@ -124,6 +124,10 @@ paths:
           in: query
           required: true
           schema: {type: string, enum: [users, channels, messages, tasks, documents]}
+        - name: user_type
+          in: query
+          description: Restrict user results to people or agents. Accepted only with type=users.
+          schema: {type: string, enum: [human, agent]}
       responses:
         '200':
           description: A page of search results.
@@ -217,7 +221,7 @@ paths:
               properties:
                 init_data: {$ref: '#/components/schemas/TelegramInitData'}
                 target_id: {$ref: '#/components/schemas/TelegramTarget'}
-      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, capability_required, not_found, validation_failed, rate_limited]
+      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, rate_limited]
       responses:
         '200':
           description: The requested panel variant.
@@ -244,7 +248,7 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TelegramCommand'}
-      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, rate_limited]
+      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, approval_role_required, approval_self_resolution_forbidden, approval_workspace_unknown, approval_agent_cannot_resolve, rate_limited]
       responses:
         '202': {description: The routine run was queued.}
         '204': {description: The command completed.}
@@ -637,10 +641,12 @@ components:
     TelegramLane:
       type: object
       additionalProperties: false
-      required: [id, chat_id, title, mode, observed_context_enabled, channel, default_agent]
+      required: [id, chat_id, chat_type, topic_id, title, mode, observed_context_enabled, channel, default_agent]
       properties:
         id: {$ref: '../shared.yaml#/components/schemas/Id'}
         chat_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        chat_type: {type: [string, 'null']}
+        topic_id: {type: [string, 'null']}
         title: {type: [string, 'null']}
         mode: {type: string}
         observed_context_enabled: {type: boolean}

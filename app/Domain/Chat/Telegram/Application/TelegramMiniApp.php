@@ -2,6 +2,7 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Work\Application\ManageTasks;
@@ -36,7 +37,7 @@ use Illuminate\Support\Str;
  * are used only for verification and never returned to the caller.
  *
  * @phpstan-type LaunchMatch array{setting: IntegrationSetting, telegram_user_id: string, verified: array<string, mixed>}
- * @phpstan-type LaunchContext LaunchMatch&array{workspace: Workspace, identity: UserExternalIdentity, telegram_user: array<string, mixed>}
+ * @phpstan-type LaunchContext array{setting: IntegrationSetting, telegram_user_id: string, verified: array<string, mixed>, workspace: Workspace, identity: UserExternalIdentity, telegram_user: array<string, mixed>}
  */
 class TelegramMiniApp
 {
@@ -182,8 +183,7 @@ class TelegramMiniApp
                 'start_param' => $verified['start_param'] ?? null,
                 'chat_type' => $verified['chat_type'] ?? null,
             ],
-            'panels' => array_values(array_filter(self::PANELS, fn (string $panel): bool =>
-                ! $v1 || ! in_array($panel, ['settings', 'notifications'], true)
+            'panels' => array_values(array_filter(self::PANELS, fn (string $panel): bool => ! $v1 || ! in_array($panel, ['settings', 'notifications'], true)
                     || $this->authorization->allows($identity->user, 'settings.read', $workspace, workspace: $workspace)
             )),
         ];
@@ -724,7 +724,7 @@ class TelegramMiniApp
         $responder = User::query()->find($identity->user_id);
         try {
             $resolved = $approvalService->resolve($approval, $status, $responder);
-        } catch (\App\Domain\Authorization\Application\ApprovalResolutionDenied $denied) {
+        } catch (ApprovalResolutionDenied $denied) {
             // Policy refusal happens before the pending claim: nothing executed.
             throw new TelegramMiniAppFailure(403, [
                 'error' => $denied->reason,
@@ -1225,11 +1225,7 @@ class TelegramMiniApp
      */
     private function repairMiniAppTelegramState(IntegrationSetting $setting, array $data): array
     {
-        $requested = collect($data['repair_actions'] ?? [])
-            ->filter(fn ($action) => is_string($action))
-            ->intersect(['expire_interactions', 'repair_conversations'])
-            ->values()
-            ->all();
+        $requested = array_values(array_intersect($data['repair_actions'] ?? [], ['expire_interactions', 'repair_conversations']));
         $operations = app(TelegramOperationsService::class);
 
         return [
@@ -1300,7 +1296,7 @@ class TelegramMiniApp
     private function retryMiniAppTelegramDelivery(IntegrationSetting $setting, array $data): array
     {
         $deliveryId = (string) ($data['delivery_id'] ?? '');
-        $delivery = $deliveryId !== ''
+        $delivery = Str::isUuid($deliveryId)
             ? TelegramDelivery::where('workspace_id', $setting->workspace_id)
                 ->where('integration_setting_id', $setting->id)
                 ->where('id', $deliveryId)
@@ -1347,7 +1343,7 @@ class TelegramMiniApp
     private function replayMiniAppTelegramReceipt(IntegrationSetting $setting, array $data): array
     {
         $receiptId = (string) ($data['receipt_id'] ?? '');
-        $receipt = $receiptId !== ''
+        $receipt = Str::isUuid($receiptId)
             ? TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)
                 ->where('integration_setting_id', $setting->id)
                 ->where('id', $receiptId)
@@ -1628,7 +1624,7 @@ class TelegramMiniApp
 
     private function resolveMiniAppConversation(Workspace $workspace, IntegrationSetting $setting, string $conversationId): ?TelegramConversation
     {
-        if ($conversationId === '') {
+        if (! Str::isUuid($conversationId)) {
             return null;
         }
 
@@ -1681,7 +1677,7 @@ class TelegramMiniApp
     }
 
     /**
-     * @param  LaunchContext  $context
+     * @param  array<string, mixed>  $context
      */
     private function toolName(array $context): string
     {

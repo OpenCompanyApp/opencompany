@@ -15,6 +15,7 @@ class SearchRequest extends CursorRequest
         return parent::rules() + [
             'q' => ['required', 'string', 'max:255', 'not_regex:/\x00/'],
             'type' => ['required', Rule::in(WorkspaceSearch::TYPES)],
+            'user_type' => ['sometimes', 'required', 'prohibited_unless:type,users', Rule::in(['human', 'agent'])],
         ];
     }
 

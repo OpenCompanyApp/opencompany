@@ -345,7 +345,7 @@ function submitProfile() {
 
 async function submitPassword() {
   await passwordForm.submit(async body => {
-    await changePassword.mutateAsync(body)
+    try { await changePassword.mutateAsync(body) } finally { changePassword.reset() }
     passwordForm.reset('current_password', 'password', 'password_confirmation')
     passwordSaved.value = true
     clearTimeout(passwordTimer)
@@ -371,7 +371,7 @@ function resendVerification() {
 
 async function deleteAccount() {
   await deleteForm.submit(async body => {
-    await removeAccount.mutateAsync(body)
+    try { await removeAccount.mutateAsync(body) } finally { removeAccount.reset() }
     closeDeletionModal()
     await router.replace({ name: 'login' })
   })

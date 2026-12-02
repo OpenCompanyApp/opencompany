@@ -19,6 +19,7 @@ class SearchController
             $request->validated('type'),
             $request->limit(),
             $request->resultCursor(),
+            $request->validated('user_type'),
         ), SearchResultResource::class);
     }
 }

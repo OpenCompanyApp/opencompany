@@ -6,6 +6,8 @@ use App\Domain\Accounts\Application\WorkspaceNotifications;
 use App\Events\NotificationCreated;
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -15,9 +17,9 @@ class NotificationController extends Controller
     public function __construct(private readonly WorkspaceNotifications $notifications) {}
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Notification>
+     * @return Collection<int, Notification>
      */
-    public function index(Request $request): \Illuminate\Database\Eloquent\Collection
+    public function index(Request $request): Collection
     {
         return $this->notifications->inbox(workspace(), $request->user(), (bool) $request->input('unreadOnly'))
             ->with(['user', 'actor'])->latest()->get();
@@ -57,14 +59,14 @@ class NotificationController extends Controller
         return $notification->load(['user', 'actor']);
     }
 
-    public function markAllRead(Request $request): \Illuminate\Http\JsonResponse
+    public function markAllRead(Request $request): JsonResponse
     {
         $this->notifications->markAllRead(workspace(), $request->user());
 
         return response()->json(['success' => true]);
     }
 
-    public function count(Request $request): \Illuminate\Http\JsonResponse
+    public function count(Request $request): JsonResponse
     {
         $count = $this->notifications->inbox(workspace(), $request->user(), true)
             ->count();

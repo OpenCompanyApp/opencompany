@@ -594,19 +594,29 @@ function openSearchResult(result: SearchResult) {
   const slug = workspace.value?.slug
   if (!slug) return
   switch (result.type) {
-    case 'channel': go('chat', { channel: result.id }); break
-    case 'message': if (result.channel_id) go('chat', { channel: result.channel_id }); break
-    case 'document': go('docs', { document: result.id }); break
-    case 'task': void router.push({ name: 'task', params: { ws: slug, id: result.id } }); break
-    case 'user': void router.push({ name: result.user_type === 'agent' ? 'agent' : 'person', params: { ws: slug, id: result.id } }); break
+    case 'channel':
+      go('chat', { channel: result.id })
+      break
+    case 'message':
+      if (result.channel_id) go('chat', { channel: result.channel_id })
+      break
+    case 'document':
+      go('docs', { document: result.id })
+      break
+    case 'task':
+      void router.push({ name: 'task', params: { ws: slug, id: result.id } })
+      break
+    case 'user':
+      void router.push({ name: result.user_type === 'agent' ? 'agent' : 'person', params: { ws: slug, id: result.id } })
+      break
   }
 }
 
 const filteredGroups = computed(() => {
   const term = searchQuery.value.trim().toLowerCase()
   if (!term || term === '#' || term === '@') {
-    const group = term === '#' || currentMode.value === 'channels' ? 'Channels'
-      : term === '@' || currentMode.value === 'agents' ? 'Agents' : undefined
+    const mode = term === '#' ? 'channels' : term === '@' ? 'agents' : currentMode.value
+    const group = mode === 'channels' ? 'Channels' : mode === 'agents' ? 'Agents' : undefined
     return group ? commandGroups.value.filter(entry => entry.label === group) : commandGroups.value
   }
 

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** A workspace accessible to the signed Telegram launch. */
 class TelegramWorkspaceResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

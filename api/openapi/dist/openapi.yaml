@@ -232,6 +232,14 @@ paths:
               - messages
               - tasks
               - documents
+        - name: user_type
+          in: query
+          description: Restrict user results to people or agents. Accepted only with type=users.
+          schema:
+            type: string
+            enum:
+              - human
+              - agent
       responses:
         '200':
           description: A page of search results.
@@ -379,7 +387,8 @@ paths:
         - telegram_user_not_linked
         - telegram_mini_app_disabled
         - forbidden
-        - role_capability_missing
+        - role_read_only
+        - capability_required
         - not_found
         - validation_failed
         - rate_limited
@@ -424,7 +433,7 @@ paths:
         - telegram_mini_app_disabled
         - forbidden
         - role_read_only
-        - role_capability_missing
+        - capability_required
         - not_found
         - validation_failed
         - telegram_invalid_task_transition
@@ -432,6 +441,10 @@ paths:
         - telegram_delivery_retry_failed
         - telegram_receipt_replay_failed
         - telegram_identity_self_revoke_not_allowed
+        - approval_role_required
+        - approval_self_resolution_forbidden
+        - approval_workspace_unknown
+        - approval_agent_cannot_resolve
         - rate_limited
       responses:
         '202':
@@ -8583,6 +8596,8 @@ components:
       required:
         - id
         - chat_id
+        - chat_type
+        - topic_id
         - title
         - mode
         - observed_context_enabled
@@ -8593,6 +8608,14 @@ components:
           $ref: '#/components/schemas/Id'
         chat_id:
           $ref: '#/components/schemas/Id'
+        chat_type:
+          type:
+            - string
+            - 'null'
+        topic_id:
+          type:
+            - string
+            - 'null'
         title:
           type:
             - string

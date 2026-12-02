@@ -50,10 +50,11 @@ export function useWorkspaceSearch(
       const q = debouncedTerm.value
       if (!id || !q || input.value.term !== q || !toValue(open)) return []
 
+      const user_type = input.value.agentsOnly ? 'agent' : undefined
       return input.value.types.map(type => ({
-        queryKey: [...workspaceKey(id), 'search', type, q] as const,
+        queryKey: [...workspaceKey(id), 'search', type, q, user_type] as const,
         queryFn: async ({ signal }: { signal: AbortSignal }) => requireData(await api.GET('/workspaces/{workspace}/search', {
-          params: { path: { workspace: id }, query: { q, type, limit: 10 } },
+          params: { path: { workspace: id }, query: { q, type, user_type, limit: 10 } },
           signal,
         })),
         staleTime: 15_000,
@@ -63,8 +64,7 @@ export function useWorkspaceSearch(
   })
 
   return {
-    rows: computed(() => results.value.flatMap(result => result.data?.data ?? [])
-      .filter(row => !input.value.agentsOnly || row.user_type === 'agent')),
+    rows: computed(() => results.value.flatMap(result => result.data?.data ?? [])),
     searching: computed(() => Boolean(toValue(open) && input.value.term && debouncedTerm.value !== input.value.term)
       || results.value.some(result => result.isPending)),
     searchFailed: computed(() => results.value.some(result => result.isError)),

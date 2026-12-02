@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Count of unread notifications in the authenticated recipient's workspace inbox. */
 class UnreadCountResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return ['count' => (int) $this->resource];

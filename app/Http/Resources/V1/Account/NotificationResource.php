@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
  */
 class NotificationResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

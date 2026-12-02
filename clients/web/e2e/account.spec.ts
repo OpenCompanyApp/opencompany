@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
 const spa = (path: string) => base.replace(/\/$/, '') + '/' + path
@@ -41,6 +41,13 @@ test('edits a profile, finds a channel, changes password and deletes the account
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible()
 
+  await page.getByRole('button', { name: 'Profile', exact: true }).click()
+  await page.getByLabel('Email', { exact: true }).fill(`updated-${email}`)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Your email address is unverified.')).toBeVisible()
+  await page.getByRole('button', { name: 'Click here to re-send the verification email.' }).click()
+  await expect(page.getByText('A new verification link has been sent to your email address.')).toBeVisible()
+
   await page.getByRole('button', { name: 'Danger Zone', exact: true }).click()
   await page.getByRole('button', { name: 'Delete Account', exact: true }).click()
   const confirmation = page.getByRole('dialog')
@@ -58,14 +65,14 @@ test('loads the standalone Telegram entry with signed launch data and approves a
   const hash = createHmac('sha256', key).update(`auth_date=${authDate}\nuser=${user}`).digest('hex')
   const initData = new URLSearchParams({ auth_date: authDate, user, hash }).toString()
 
-  // Simulate only the Telegram bridge. The entry and all signed requests go
-  // through the configured backend, with no browser session or external calls.
-  await page.route('https://telegram.org/js/telegram-web-app.js', route => route.fulfill({
-    contentType: 'application/javascript',
-    body: `window.Telegram = { WebApp: { initData: ${JSON.stringify(initData)}, colorScheme: ${JSON.stringify(mode)} } };`,
-  }))
+  // Telegram launches with a fragment, so the raw credential never reaches
+  // the server through the redirect URL or a browser Referer header.
+  const hashParams = new URLSearchParams({
+    tgWebAppData: initData,
+    tgWebAppThemeParams: JSON.stringify({ bg_color: mode === 'dark' ? '#171717' : '#f7f7f7' }),
+  })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/telegram/mini-app?panel=approvals')
+  await page.goto(`/telegram/mini-app?panel=approvals#${hashParams}`)
   await expect(page).toHaveURL(url => url.pathname === spa('telegram/mini-app') && url.searchParams.get('panel') === 'approvals')
   await expect(page.getByText('Linked', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Open workspace navigation' })).toHaveCount(0)

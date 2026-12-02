@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 /** Projects authorized search results to display fields and IDs for client navigation. */
 class SearchResultResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $match = $this->resource;
@@ -23,6 +24,7 @@ class SearchResultResource extends V1Resource
             $match instanceof Message => ['message', null, $match->content],
             $match instanceof Task => ['task', $match->title, $match->description],
             $match instanceof Document => ['document', $match->title, null],
+            default => throw new \LogicException('Unrecognized workspace search result.'),
         };
 
         return [

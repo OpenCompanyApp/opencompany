@@ -38,7 +38,6 @@ class ProfileController extends Controller
 
         $user->delete();
 
-
         return Redirect::to('/');
     }
 }

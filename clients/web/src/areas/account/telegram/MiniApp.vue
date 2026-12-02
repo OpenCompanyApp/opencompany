@@ -522,22 +522,10 @@ import { computed, onMounted, ref, watch } from 'vue'
 import Metric from './Metric.vue'
 import { useTelegramMiniApp, type Command, type PanelName } from './queries'
 
-type TelegramWebApp = {
-  initData?: string
-  initDataUnsafe?: { start_param?: string }
-  themeParams?: Record<string, string>
-  colorScheme?: 'light' | 'dark'
-  ready?: () => void
-  expand?: () => void
-}
-
-declare global {
-  interface Window {
-    Telegram?: { WebApp?: TelegramWebApp }
-  }
-}
+import { readTelegramLaunch } from './launch'
 
 const params = new URLSearchParams(location.search)
+const launch = readTelegramLaunch()
 const panels: PanelName[] = ['identity', 'settings', 'approvals', 'tasks', 'files', 'docs', 'routine', 'notifications']
 const initialPanel = panels.find(panel => panel === params.get('panel')) ?? 'settings'
 const workspaceId = ref(params.get('workspace_id') ?? '')
@@ -603,12 +591,12 @@ watch(selectedLane, lane => {
 
 onMounted(async () => {
   bootTelegramTheme()
-  telegramInitData.value = window.Telegram?.WebApp?.initData ?? ''
+  telegramInitData.value = launch.initData ?? ''
   if (!telegramInitData.value) return
   workspaceId.value ||= workspaceFromStartParam()
   workspaceInput.value = workspaceId.value
-  window.Telegram?.WebApp?.ready?.()
-  window.Telegram?.WebApp?.expand?.()
+  launch.ready?.()
+  launch.expand?.()
 
   if (workspaceId.value) {
     await openWorkspace()
@@ -620,9 +608,8 @@ onMounted(async () => {
 })
 
 function bootTelegramTheme() {
-  const app = window.Telegram?.WebApp
-  const dark = app?.colorScheme === 'dark'
-  const theme = app?.themeParams ?? {}
+  const dark = launch.colorScheme === 'dark'
+  const theme = launch.themeParams ?? {}
   const root = document.documentElement
   root.classList.toggle('dark', dark)
   root.classList.toggle('light', !dark)
@@ -635,7 +622,7 @@ function bootTelegramTheme() {
 }
 
 function workspaceFromStartParam(): string {
-  const value = window.Telegram?.WebApp?.initDataUnsafe?.start_param || ''
+  const value = launch.initDataUnsafe?.start_param ?? ''
   const match = value.match(/(?:workspace|w)[_:]([0-9a-fA-F-]{32,36})/)
   return match?.[1] || ''
 }

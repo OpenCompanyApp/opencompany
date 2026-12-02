@@ -28,6 +28,7 @@ class TelegramPanelResource extends V1Resource
         'notifications' => ['enabled_count', 'items'],
     ];
 
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $panel = $this->resource;
@@ -62,14 +63,20 @@ class TelegramPanelResource extends V1Resource
         return ['type' => $type] + $fields;
     }
 
-    /** Settings requires status summaries and action targets, without raw provider payloads. */
+    /**
+     * Settings requires status summaries and action targets, without raw provider payloads.
+     *
+     * @param  array<string, mixed>  $fields
+     * @param  array<string, mixed>  $panel
+     * @return array<string, mixed>
+     */
     private function settings(array $fields, array $panel): array
     {
         $logs = $this->normalize($panel['operations_logs']);
         $candidates = $panel['repair_candidates'];
         $mapFields = fn (array $rows, array $keys) => array_map(fn (array $row) => Arr::only($row, $keys), $rows);
         $fields['recent_lanes'] = $mapFields($fields['recent_lanes'], [
-            'id', 'chat_id', 'title', 'mode', 'observed_context_enabled', 'channel', 'default_agent',
+            'id', 'chat_id', 'chat_type', 'topic_id', 'title', 'mode', 'observed_context_enabled', 'channel', 'default_agent',
         ]);
 
         return $fields + [
@@ -87,11 +94,21 @@ class TelegramPanelResource extends V1Resource
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $step
+     * @return array<string, mixed>
+     */
     private function step(array $step): array
     {
         return Arr::except($step, ['metadata']);
     }
 
+    /**
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, mixed>  $fields
+     * @return array<TKey, mixed>
+     */
     private function normalize(array $fields): array
     {
         foreach ($fields as $key => $value) {

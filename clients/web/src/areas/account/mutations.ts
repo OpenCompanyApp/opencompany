@@ -18,6 +18,7 @@ export function useAccountMutations() {
   })
 
   const changePassword = useMutation({
+    gcTime: 0,
     mutationFn: async (body: { current_password: string; password: string; password_confirmation: string }) => {
       await api.PUT('/me/password', { body })
     },
@@ -28,6 +29,7 @@ export function useAccountMutations() {
   })
 
   const removeAccount = useMutation({
+    gcTime: 0,
     mutationFn: async (body: { password: string }) => { await api.DELETE('/me', { body }) },
     onSuccess: clearSession,
   })

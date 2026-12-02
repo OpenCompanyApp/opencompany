@@ -59,7 +59,11 @@ class TelegramCommandRequest extends TelegramLaunchRequest
         };
     }
 
-    /** Translate the uniform v1 target to the domain operation's typed input. */
+    /**
+     * Translate the uniform v1 target to the domain operation's typed input.
+     *
+     * @return array<string, mixed>
+     */
     public function commandData(string $workspace): array
     {
         $data = $this->safe()->except(['command', 'target_id']);

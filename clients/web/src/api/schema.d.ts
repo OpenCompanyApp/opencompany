@@ -3492,6 +3492,8 @@ export interface components {
         TelegramLane: {
             id: components["schemas"]["Id"];
             chat_id: components["schemas"]["Id"];
+            chat_type: string | null;
+            topic_id: string | null;
             title: string | null;
             mode: string;
             observed_context_enabled: boolean;
@@ -6136,6 +6138,8 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 q: string;
                 type: "users" | "channels" | "messages" | "tasks" | "documents";
+                /** @description Restrict user results to people or agents. Accepted only with type=users. */
+                user_type?: "human" | "agent";
             };
             header?: never;
             path: {
