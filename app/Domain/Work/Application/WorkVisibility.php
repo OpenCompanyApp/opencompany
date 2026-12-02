@@ -84,6 +84,19 @@ class WorkVisibility
             ->orWhereIn($channel, $this->channels($actor, $workspace)->select('channels.id')));
     }
 
+    /**
+     * Historical tasks can link across channels. The parent key is projected
+     * only when the caller can read the referenced record.
+     *
+     * @param  Builder<Task>  $query
+     * @return Builder<Task>
+     */
+    public function withVisibleParent(User $actor, Builder $query, Workspace $workspace): Builder
+    {
+        return $query->withExists(['parentTask as parent_is_visible' => fn (Builder $parent) =>
+            $this->constrain($parent, $actor, $workspace)]);
+    }
+
     /** Resolve a visible task ID without passing malformed values to a UUID column. */
     public function task(User $actor, Workspace $workspace, string $id): ?Task
     {

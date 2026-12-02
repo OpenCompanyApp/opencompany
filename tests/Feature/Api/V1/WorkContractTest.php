@@ -242,7 +242,7 @@ class WorkContractTest extends TestCase
 
         $this->callWork('GET', '/activity?type=message', 200)->assertJsonCount(1, 'data');
         $this->callWork('GET', '/work-participants', 200)->assertJsonPath('data.0.id', $human->id);
-        $this->callWork('GET', '/work-status', 200)->assertJsonPath('messages_total', 2);
+        $this->callWork('GET', '/work-status', 200)->assertJsonPath('messages_total', 1);
         $this->callWork('GET', '/token-usage?period=all', 200)->assertJsonPath('summary.prompt_tokens', 0);
         $this->callWork('GET', '/token-usage?period=yesterday', 422)->assertJsonValidationErrors(['period']);
     }

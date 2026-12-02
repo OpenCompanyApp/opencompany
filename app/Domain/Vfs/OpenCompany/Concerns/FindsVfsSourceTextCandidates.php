@@ -9,7 +9,7 @@ use App\Models\DataTableRow;
 use App\Models\Document;
 use App\Models\ListItem;
 use App\Models\Message;
-use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use App\Models\WorkspaceFile;
 use Illuminate\Database\Eloquent\Builder;
@@ -79,9 +79,9 @@ trait FindsVfsSourceTextCandidates
     /**
      * @return list<string>
      */
-    private function taskCandidates(string $pattern, VfsBudget $budget): array
+    private function taskCandidates(User $agent, string $pattern, VfsBudget $budget): array
     {
-        return Task::forWorkspace()
+        return app(WorkVisibility::class)->tasks($agent, workspace())
             ->where(fn (Builder $query) => $this->whereLikeAny($query, ['title', 'description', 'status'], $pattern))
             ->orderByDesc('updated_at')
             ->orderBy('id')

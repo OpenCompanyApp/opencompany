@@ -60,7 +60,7 @@ class ManageTasks
      */
     public function list(User $actor, array $filters): array
     {
-        $query = $this->withVisibleParent($actor, $this->query($actor, $filters))->with(['channel', 'steps']);
+        $query = $this->visibility->withVisibleParent($actor, $this->query($actor, $filters), workspace())->with(['channel', 'steps']);
 
         $query->orderBy($filters['orderBy'] ?? 'created_at', $filters['orderDir'] ?? 'desc');
 
@@ -69,7 +69,7 @@ class ManageTasks
         $rootIds = $paginated->getCollection()->pluck('id')->toArray();
 
         if ($rootIds !== []) {
-            $subtasks = $this->withVisibleParent($actor, $this->visible($actor))->whereIn('parent_task_id', $rootIds)
+            $subtasks = $this->visibility->withVisibleParent($actor, $this->visible($actor), workspace())->whereIn('parent_task_id', $rootIds)
                 ->with(['agent', 'requester', 'channel', 'steps'])
                 ->orderBy('created_at')
                 ->get();
@@ -141,14 +141,14 @@ class ManageTasks
 
     public function show(User $actor, string $id): Task
     {
-        return $this->withVisibleParent($actor, $this->visible($actor))->with([
+        return $this->visibility->withVisibleParent($actor, $this->visible($actor), workspace())->with([
             'agent',
             'requester',
             'channel',
             'listItem',
             'parentTask' => fn ($relation) => $this->visibility->constrain($relation->getQuery(), $actor, workspace()),
-            'subtasks' => fn ($relation) => $this->withVisibleParent($actor,
-                $this->visibility->constrain($relation->getQuery(), $actor, workspace()))->with('agent'),
+            'subtasks' => fn ($relation) => $this->visibility->withVisibleParent($actor,
+                $this->visibility->constrain($relation->getQuery(), $actor, workspace()), workspace())->with('agent'),
             'steps',
         ])->findOrFail($id);
     }
@@ -164,7 +164,7 @@ class ManageTasks
     {
         $actors = app(WorkspaceActors::class);
 
-        return $this->withVisibleParent($actor, $query)->with([
+        return $this->visibility->withVisibleParent($actor, $query, workspace())->with([
             'agent' => fn ($relation) => $actors->constrain($relation->getQuery()),
             'requester' => fn ($relation) => $actors->constrain($relation->getQuery()),
         ])->withCount($this->progressCounts($actor));
@@ -174,7 +174,7 @@ class ManageTasks
     {
         $tenant = workspace();
 
-        return $this->summaries($actor, $this->visible($actor))->with([
+        return $this->summaries($actor, $this->visible($actor), workspace())->with([
             'channel' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
             'listItem' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
             'parentTask' => fn ($relation) => $this->summaries($actor, $this->visibility->constrain($relation->getQuery(), $actor, $tenant)),
@@ -188,20 +188,6 @@ class ManageTasks
     public function refreshSummary(User $actor, Task $task): Task
     {
         return $this->summaries($actor, $this->visible($actor))->findOrFail($task->id);
-    }
-
-    /**
-     * Parent visibility is evaluated independently because older tasks can
-     * link across channels. The model omits the foreign key in projections
-     * when the parent itself is concealed.
-     *
-     * @param  Builder<Task>  $query
-     * @return Builder<Task>
-     */
-    private function withVisibleParent(User $actor, Builder $query, ?Workspace $tenant = null): Builder
-    {
-        return $query->withExists(['parentTask as parent_is_visible' => fn ($parent) =>
-            $this->visibility->constrain($parent, $actor, $tenant ?? workspace())]);
     }
 
     /** @return array<string|int, mixed> */
@@ -509,7 +495,7 @@ class ManageTasks
     /** Legacy clients serialize the returned model, so filter the parent ID here too. */
     private function mutationProjection(User $actor, Task $task, ?Workspace $tenant = null): Task
     {
-        return $this->withVisibleParent($actor, $this->visible($actor, $tenant), $tenant)
+        return $this->visibility->withVisibleParent($actor, $this->visible($actor, $tenant), $tenant ?? workspace())
             ->with(['agent', 'requester', 'channel', 'steps'])->findOrFail($task->id);
     }
 

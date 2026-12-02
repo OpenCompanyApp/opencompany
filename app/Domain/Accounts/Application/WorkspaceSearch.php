@@ -97,7 +97,7 @@ class WorkspaceSearch
             $matches = $this->matches($actor, $workspace, $term, $kind, legacy: true);
             $results[$kind] = match ($kind) {
                 'messages' => $matches->with(['author', 'channel'])->latest()->limit(20)->get(),
-                'tasks' => $matches->with('agent')->limit(10)->get(),
+                'tasks' => $this->work->withVisibleParent($actor, $matches, $workspace)->with('agent')->limit(10)->get(),
                 default => $matches->limit(10)->get(),
             };
         }
