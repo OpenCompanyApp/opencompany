@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-label="Revenue by quarter">
+<title>Revenue by quarter</title>
+<g font-family="Open Sans, sans-serif">
+<rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+<text x="16" y="28.96" font-size="18" font-weight="600" fill="#111827" text-anchor="start">Revenue by quarter</text>
+<text x="16" y="51.12" font-size="12" font-weight="400" fill="#6b7280" text-anchor="start">2026, EUR millions</text>
+<line x1="56.58" y1="429.04" x2="784" y2="429.04" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="433" font-size="11" font-weight="400" fill="#111827" text-anchor="end">0</text>
+<line x1="56.58" y1="356.19" x2="784" y2="356.19" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="360.15" font-size="11" font-weight="400" fill="#111827" text-anchor="end">5</text>
+<line x1="56.58" y1="283.34" x2="784" y2="283.34" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="287.3" font-size="11" font-weight="400" fill="#111827" text-anchor="end">10</text>
+<line x1="56.58" y1="210.5" x2="784" y2="210.5" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="214.46" font-size="11" font-weight="400" fill="#111827" text-anchor="end">15</text>
+<line x1="56.58" y1="137.65" x2="784" y2="137.65" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="141.61" font-size="11" font-weight="400" fill="#111827" text-anchor="end">20</text>
+<line x1="56.58" y1="64.8" x2="784" y2="64.8" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="48.58" y="68.76" font-size="11" font-weight="400" fill="#111827" text-anchor="end">25</text>
+<line x1="56.58" y1="64.8" x2="56.58" y2="429.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<line x1="56.58" y1="429.04" x2="784" y2="429.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="147.51" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">Q1</text>
+<text x="329.36" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">Q2</text>
+<text x="511.22" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">Q3</text>
+<text x="693.07" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">Q4</text>
+<text x="420.29" y="452.64" font-size="12" font-weight="600" fill="#111827" text-anchor="middle">Quarter</text>
+<text x="24.64" y="246.92" font-size="12" font-weight="600" fill="#111827" text-anchor="middle" transform="rotate(-90 24.64 246.92)">EUR millions</text>
+<rect x="85.68" y="246.92" width="123.66" height="182.12" fill="#4e79a7" />
+<text x="147.51" y="242.92" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">12.5</text>
+<rect x="267.53" y="210.5" width="123.66" height="218.54" fill="#4e79a7" />
+<text x="329.36" y="206.5" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">15</text>
+<rect x="449.39" y="286.99" width="123.66" height="142.05" fill="#4e79a7" />
+<text x="511.22" y="282.99" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">9.75</text>
+<rect x="631.24" y="123.08" width="123.66" height="305.96" fill="#4e79a7" />
+<text x="693.07" y="119.08" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">21</text>
+</g>
+</svg>

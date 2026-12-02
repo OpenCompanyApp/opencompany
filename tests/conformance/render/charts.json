@@ -1,0 +1,167 @@
+{
+  "format": "opencompany.render.charts/v1",
+  "description": "Chart specifications and the SVG they must render to. The golden file of each case is written under charts/ by the Rust test in record mode and compared byte for byte otherwise; see README.md.",
+  "cases": [
+    {
+      "name": "bar-single",
+      "description": "One series of four quarters: the smallest chart.",
+      "spec": {
+        "type": "bar",
+        "series": [{ "data": [["Q1", 12.5], ["Q2", 15], ["Q3", 9.75], ["Q4", 21]] }]
+      },
+      "svg": "charts/bar-single.svg"
+    },
+    {
+      "name": "bar-labelled",
+      "description": "Title, subtitle, axis titles and values on the bars; a single series shows no legend.",
+      "spec": {
+        "type": "bar",
+        "title": "Revenue by quarter",
+        "subtitle": "2026, EUR millions",
+        "x_axis": { "title": "Quarter" },
+        "y_axis": { "title": "EUR millions" },
+        "labels": true,
+        "series": [{ "name": "Revenue", "data": [["Q1", 12.5], ["Q2", 15], ["Q3", 9.75], ["Q4", 21]] }]
+      },
+      "svg": "charts/bar-labelled.svg"
+    },
+    {
+      "name": "bar-grouped",
+      "description": "Two series side by side; the second has no value for Q2, so Q2 shows one bar.",
+      "spec": {
+        "type": "bar",
+        "title": "Revenue and costs",
+        "series": [
+          { "name": "Revenue", "data": [["Q1", 1], ["Q2", 2]] },
+          { "name": "Costs", "data": [["Q1", 3], ["Q3", 4]] }
+        ]
+      },
+      "svg": "charts/bar-grouped.svg"
+    },
+    {
+      "name": "bar-stacked",
+      "description": "Stacked bars with negative values: positives stack up, negatives down, and zero is marked.",
+      "spec": {
+        "type": "bar",
+        "title": "Planned against actual",
+        "stacked": true,
+        "labels": true,
+        "series": [
+          { "name": "Planned", "data": [["A", 5], ["B", -2], ["C", 3]] },
+          { "name": "Actual", "data": [["A", 3], ["B", 4], ["C", -1]] }
+        ]
+      },
+      "svg": "charts/bar-stacked.svg"
+    },
+    {
+      "name": "bar-long-labels",
+      "description": "Twenty long category names: labels turn 45 degrees, are cut and thinned out.",
+      "spec": {
+        "type": "bar",
+        "title": "Twenty categories",
+        "width": 500,
+        "series": [{ "data": [
+          ["category number 0 with a long name", 0.5],
+          ["category number 1 with a long name", 1.5],
+          ["category number 2 with a long name", 2.5],
+          ["category number 3 with a long name", 3.5],
+          ["category number 4 with a long name", 4.5],
+          ["category number 5 with a long name", 5.5],
+          ["category number 6 with a long name", 6.5],
+          ["category number 7 with a long name", 7.5],
+          ["category number 8 with a long name", 8.5],
+          ["category number 9 with a long name", 9.5],
+          ["category number 10 with a long name", 0.5],
+          ["category number 11 with a long name", 1.5],
+          ["category number 12 with a long name", 2.5],
+          ["category number 13 with a long name", 3.5],
+          ["category number 14 with a long name", 4.5],
+          ["category number 15 with a long name", 5.5],
+          ["category number 16 with a long name", 6.5],
+          ["category number 17 with a long name", 7.5],
+          ["category number 18 with a long name", 8.5],
+          ["category number 19 with a long name", 9.5]
+        ] }]
+      },
+      "svg": "charts/bar-long-labels.svg"
+    },
+    {
+      "name": "line-numeric",
+      "description": "Numbers on x give a linear axis with round ticks; labels mark the points.",
+      "spec": {
+        "type": "line",
+        "title": "Signups per day",
+        "labels": true,
+        "series": [{ "data": [[1, 3], [2, 5], [3, 4], [4, 8], [5, 6]] }]
+      },
+      "svg": "charts/line-numeric.svg"
+    },
+    {
+      "name": "line-gaps",
+      "description": "Categorical x with values missing in both series: each line breaks where a value is absent.",
+      "spec": {
+        "type": "line",
+        "series": [
+          { "name": "Web", "data": [["Mon", 3], ["Tue", 5], ["Thu", 4], ["Fri", 8]] },
+          { "name": "Mobile", "data": [["Mon", 1], ["Wed", 2], ["Thu", 4.5], ["Fri", 9]] }
+        ]
+      },
+      "svg": "charts/line-gaps.svg"
+    },
+    {
+      "name": "area-stacked",
+      "description": "Areas stacked to a running total, with the legend along the bottom.",
+      "spec": {
+        "type": "area",
+        "title": "Traffic",
+        "stacked": true,
+        "legend": "bottom",
+        "series": [
+          { "name": "Web", "data": [[1, 3], [2, 5], [3, 4], [4, 8], [5, 6]] },
+          { "name": "Mobile", "data": [[1, 1], [2, 2], [3, 4.5], [4, 4], [5, 9]] }
+        ]
+      },
+      "svg": "charts/area-stacked.svg"
+    },
+    {
+      "name": "pie-labelled",
+      "description": "Six slices with their shares written inside and a legend of names and shares.",
+      "spec": {
+        "type": "pie",
+        "title": "Market share",
+        "labels": true,
+        "series": [{ "data": [["Acme", 31], ["Globex", 24], ["Initech", 17], ["Umbrella", 12], ["Stark", 9], ["Wayne", 7]] }]
+      },
+      "svg": "charts/pie-labelled.svg"
+    },
+    {
+      "name": "scatter",
+      "description": "Two series of points on two numeric axes, with its own palette.",
+      "spec": {
+        "type": "scatter",
+        "title": "Price against rating",
+        "x_axis": { "title": "Price" },
+        "y_axis": { "title": "Rating" },
+        "palette": ["#0072b2", "#d55e00"],
+        "series": [
+          { "name": "Books", "data": [[10, 3.2], [12, 4.1], [15, 4.5], [19, 4.2], [22, 4.8], [30, 4.6]] },
+          { "name": "Games", "data": [[20, 3.9], [25, 4.4], [35, 4.1], [45, 4.7], [60, 4.9]] }
+        ]
+      },
+      "svg": "charts/scatter.svg"
+    },
+    {
+      "name": "small-transparent",
+      "description": "A 240 by 160 chart with no background, a series colour of its own, a tiny value next to large ones and a negative value.",
+      "spec": {
+        "type": "bar",
+        "width": 240,
+        "height": 160,
+        "background": "transparent",
+        "legend": false,
+        "series": [{ "color": "#6a3d9a", "data": [["small", 1500], ["large", 2500000], ["tiny", 0.004], ["negative", -800000]] }]
+      },
+      "svg": "charts/small-transparent.svg"
+    }
+  ]
+}

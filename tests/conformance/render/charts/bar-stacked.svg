@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-label="Planned against actual">
+<title>Planned against actual</title>
+<g font-family="Open Sans, sans-serif">
+<rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+<text x="16" y="28.96" font-size="18" font-weight="600" fill="#111827" text-anchor="start">Planned against actual</text>
+<line x1="33.83" y1="449.04" x2="694.29" y2="449.04" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="453" font-size="11" font-weight="400" fill="#111827" text-anchor="end">-2</text>
+<line x1="33.83" y1="368.93" x2="694.29" y2="368.93" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="372.89" font-size="11" font-weight="400" fill="#111827" text-anchor="end">0</text>
+<line x1="33.83" y1="288.82" x2="694.29" y2="288.82" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="292.78" font-size="11" font-weight="400" fill="#111827" text-anchor="end">2</text>
+<line x1="33.83" y1="208.7" x2="694.29" y2="208.7" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="212.66" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4</text>
+<line x1="33.83" y1="128.59" x2="694.29" y2="128.59" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="132.55" font-size="11" font-weight="400" fill="#111827" text-anchor="end">6</text>
+<line x1="33.83" y1="48.48" x2="694.29" y2="48.48" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="25.83" y="52.44" font-size="11" font-weight="400" fill="#111827" text-anchor="end">8</text>
+<line x1="33.83" y1="48.48" x2="33.83" y2="449.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<line x1="33.83" y1="449.04" x2="694.29" y2="449.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<line x1="33.83" y1="368.93" x2="694.29" y2="368.93" stroke="#6b7280" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="143.91" y="461.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">A</text>
+<text x="364.06" y="461.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">B</text>
+<text x="584.21" y="461.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">C</text>
+<rect x="55.84" y="168.65" width="176.12" height="200.28" fill="#4e79a7" />
+<text x="143.91" y="164.65" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">5</text>
+<rect x="276" y="368.93" width="176.12" height="80.11" fill="#4e79a7" />
+<text x="364.06" y="460.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">-2</text>
+<rect x="496.15" y="248.76" width="176.12" height="120.17" fill="#4e79a7" />
+<text x="584.21" y="244.76" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">3</text>
+<rect x="55.84" y="48.48" width="176.12" height="120.17" fill="#f28e2b" />
+<text x="143.91" y="44.48" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">3</text>
+<rect x="276" y="208.7" width="176.12" height="160.22" fill="#f28e2b" />
+<text x="364.06" y="204.7" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">4</text>
+<rect x="496.15" y="368.93" width="176.12" height="40.06" fill="#f28e2b" />
+<text x="584.21" y="420.9" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">-1</text>
+<rect x="702.29" y="50.12" width="12" height="12" fill="#4e79a7"  rx="2"/>
+<text x="722.29" y="61.12" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Planned</text>
+<rect x="702.29" y="66.44" width="12" height="12" fill="#f28e2b"  rx="2"/>
+<text x="722.29" y="77.44" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Actual</text>
+</g>
+</svg>

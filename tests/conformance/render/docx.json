@@ -1,0 +1,116 @@
+{
+  "format": "opencompany.render.docx/v1",
+  "description": "Word document bodies as they are read from the finished OOXML.",
+  "cases": [
+    {
+      "name": "quarterly-report",
+      "document": {
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "text": "Quarterly report"
+          },
+          {
+            "type": "paragraph",
+            "text": [
+              {
+                "text": "Approved",
+                "bold": true
+              },
+              {
+                "text": " by Finance",
+                "italic": true
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "items": [
+              "Review",
+              {
+                "level": 1,
+                "text": "Confirm figures"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "header": [
+              "Quarter",
+              "EUR"
+            ],
+            "rows": [
+              [
+                "Q1",
+                "120"
+              ]
+            ]
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "style": "Heading1",
+          "runs": [
+            {
+              "text": "Quarterly report",
+              "bold": false,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "runs": [
+            {
+              "text": "Approved",
+              "bold": true,
+              "italic": false
+            },
+            {
+              "text": " by Finance",
+              "bold": false,
+              "italic": true
+            }
+          ]
+        },
+        {
+          "list": 0,
+          "runs": [
+            {
+              "text": "Review",
+              "bold": false,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "list": 1,
+          "runs": [
+            {
+              "text": "Confirm figures",
+              "bold": false,
+              "italic": false
+            }
+          ]
+        },
+        {
+          "table": [
+            [
+              "Quarter",
+              "EUR"
+            ],
+            [
+              "Q1",
+              "120"
+            ]
+          ]
+        },
+        {
+          "runs": []
+        }
+      ]
+    }
+  ]
+}

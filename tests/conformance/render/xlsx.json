@@ -1,0 +1,85 @@
+{
+  "format": "opencompany.render.xlsx/v1",
+  "description": "Workbooks in wire form and what a reader sees in the finished .xlsx file: every sheet by name with its rows as plain values (numbers, strings, booleans, null for an empty cell, ISO 8601 text for dates and times, a formula as its stored result or zero). `rows` is the number of rows written, header rows included.",
+  "cases": [
+    {
+      "name": "typed-cells",
+      "description": "Every cell type: date, timestamp, number, formula with a stored result, boolean, text with markup and line breaks, and empty cells at both ends of a row.",
+      "workbook": {
+        "title": "Ledger",
+        "sheets": [{
+          "name": "Ledger",
+          "columns": [
+            { "name": "Day", "kind": "date" },
+            { "name": "Who" },
+            { "name": "Sum" },
+            { "name": "Ratio" },
+            { "name": "Paid" }
+          ],
+          "rows": [
+            [{ "date": "2026-12-02" }, "Ada", 12.5, { "formula": "=1/8", "cached": 0.125 }, true],
+            [{ "datetime": "2026-12-03T08:30:00" }, "Bob & <Co>", -3, { "formula": "SUM(C2:C2)" }, false],
+            [null, "multi\nline", 0, null, null]
+          ]
+        }]
+      },
+      "rows": 4,
+      "sheets": [{
+        "name": "Ledger",
+        "rows": [
+          ["Day", "Who", "Sum", "Ratio", "Paid"],
+          ["2026-12-02", "Ada", 12.5, 0.125, true],
+          ["2026-12-03T08:30:00", "Bob & <Co>", -3.0, 0.0, false],
+          [null, "multi\nline", 0.0, null, null]
+        ]
+      }]
+    },
+    {
+      "name": "column-kinds",
+      "description": "A column's kind turns plain values into that type; a short row is padded; a bare date in a datetime column means midnight.",
+      "workbook": {
+        "sheets": [{
+          "name": "Rows",
+          "columns": [
+            { "name": "Booked", "kind": "date" },
+            { "name": "Updated", "kind": "datetime" },
+            { "name": "Qty", "kind": "integer" },
+            { "name": "Price", "kind": "number", "format": "thousands" },
+            { "name": "Share", "format": { "decimal": 2 } },
+            { "name": "Account", "kind": "text" },
+            { "name": "Paid", "kind": "bool" }
+          ],
+          "rows": [
+            ["2026-12-02", "2026-12-02 08:30:00", 3, 12500.5, 0.5, "ACME", true],
+            ["2026-12-03", "2026-12-03", -1, 300, 0, "Globex", null],
+            [null, null, null, null, null, null, null]
+          ]
+        }]
+      },
+      "rows": 4,
+      "sheets": [{
+        "name": "Rows",
+        "rows": [
+          ["Booked", "Updated", "Qty", "Price", "Share", "Account", "Paid"],
+          ["2026-12-02", "2026-12-02T08:30:00", 3.0, 12500.5, 0.5, "ACME", true],
+          ["2026-12-03", "2026-12-03", -1.0, 300.0, 0.0, "Globex", null]
+        ]
+      }]
+    },
+    {
+      "name": "sheets-without-columns",
+      "description": "Without columns a sheet has no header row and keeps the shape of its rows.",
+      "workbook": {
+        "sheets": [
+          { "name": "Loose", "rows": [[1], ["a", "b"]] },
+          { "name": "Notes", "header": false, "columns": [{ "name": "Note" }], "rows": [["wide enough to be measured"]] }
+        ]
+      },
+      "rows": 3,
+      "sheets": [
+        { "name": "Loose", "rows": [[1.0, null], ["a", "b"]] },
+        { "name": "Notes", "rows": [["wide enough to be measured"]] }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "opencompany.render.charts/v1",
+  "description": "Chart specifications that must be refused, each with the error the render child reports. `\"refused\": \"spec\"` marks a specification that is not even read.",
+  "cases": [
+    {
+      "name": "no-series",
+      "spec": { "type": "bar", "series": [] },
+      "refused": { "problem": { "problem": "no_series" } }
+    },
+    {
+      "name": "empty-series",
+      "spec": { "type": "line", "series": [{ "data": [] }] },
+      "refused": { "problem": { "problem": "empty_series", "series": 1 } }
+    },
+    {
+      "name": "value-beyond-plain-range",
+      "description": "Above 1e15 a double no longer tells neighbouring integers apart, so the value is refused.",
+      "spec": { "type": "bar", "series": [{ "data": [["a", 1e15], ["b", 1e16]] }] },
+      "refused": { "problem": { "problem": "unplottable", "series": 1, "point": 2, "value": 1e+16 } }
+    },
+    {
+      "name": "pie-with-two-series",
+      "spec": { "type": "pie", "series": [{ "data": [["A", 1]] }, { "data": [["B", 1]] }] },
+      "refused": { "problem": { "problem": "pie_series_count", "count": 2 } }
+    },
+    {
+      "name": "pie-with-a-negative-slice",
+      "spec": { "type": "pie", "series": [{ "data": [["A", 3], ["B", -1]] }] },
+      "refused": { "problem": { "problem": "negative_slice", "series": 1, "point": 2, "value": -1.0 } }
+    },
+    {
+      "name": "pie-without-a-total",
+      "spec": { "type": "pie", "series": [{ "data": [["A", 0], ["B", 0]] }] },
+      "refused": { "problem": { "problem": "empty_pie" } }
+    },
+    {
+      "name": "narrower-than-the-minimum",
+      "spec": { "type": "bar", "width": 32, "series": [{ "data": [["A", 1]] }] },
+      "refused": { "problem": { "problem": "too_small", "width": 32, "height": 480, "min": 64 } }
+    },
+    {
+      "name": "kind-that-does-not-exist",
+      "spec": { "type": "radar", "series": [{ "data": [["A", 1]] }] },
+      "refused": "spec"
+    },
+    {
+      "name": "a-field-that-does-not-exist",
+      "spec": { "type": "bar", "colour": "#fff", "series": [{ "data": [["A", 1]] }] },
+      "refused": "spec"
+    },
+    {
+      "name": "more-points-than-the-row-limit",
+      "limits": { "max_rows": 3 },
+      "spec": { "type": "bar", "series": [{ "data": [["Q1", 1], ["Q2", 2], ["Q3", 3], ["Q4", 4]] }] },
+      "refused": { "limit": { "exceeded": "rows", "limit": 3, "actual": 4 } }
+    },
+    {
+      "name": "wider-than-the-image-limit",
+      "spec": { "type": "bar", "width": 8000, "series": [{ "data": [["A", 1]] }] },
+      "refused": { "limit": { "exceeded": "image_width", "limit": 4096, "actual": 8000 } }
+    }
+  ]
+}
