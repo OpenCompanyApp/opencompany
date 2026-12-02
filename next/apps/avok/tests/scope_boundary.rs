@@ -315,6 +315,8 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
         // The event store's fixed queries take a WorkspaceScope and use an explicit
         // PostgreSQL transaction to hold its workspace counter lock through commit.
         "models/workspace_scope/event_store.rs",
+        // Fixed, tenant-bound pgvector and full-text operations need native SQL.
+        "models/workspace_scope/memory_index.rs",
         "models/global_tables.rs",
     ];
     let failures: Vec<_> = files

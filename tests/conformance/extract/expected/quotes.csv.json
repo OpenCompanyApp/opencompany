@@ -1,0 +1,13 @@
+{
+  "kind": "csv",
+  "content_hash": "cdc07a35d0166c88665eb0daf877843843db5c0303d14e46c0e8767946f2b40d",
+  "extractor_version": 1,
+  "cache_key": "ac8bdbf8021cb39a3812f25961fd6c936734086391f23967167f47b94a9222f1",
+  "output": {
+    "type": "text",
+    "text": "Region,Q1,Q2\r\nNorth,\"1,250\",10\r\nSouth,\"say \"\"hi\"\"\",20\r\nEast,\"two\r\nlines\",30\r\n",
+    "needs_ocr": false,
+    "pages": null
+  },
+  "warnings": []
+}

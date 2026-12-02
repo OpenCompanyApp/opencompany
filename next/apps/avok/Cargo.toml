@@ -38,6 +38,7 @@ opencompany-stream = { path = "../../crates/stream" }
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 regex = "1"
+scraper = { version = "0.25", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 sha1 = "0.11"

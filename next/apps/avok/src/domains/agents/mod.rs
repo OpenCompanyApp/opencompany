@@ -130,7 +130,11 @@ pub(crate) async fn provision_profile(
     let text =
         std::array::from_fn(|index| input.identity[index].as_deref().unwrap_or(defaults[index]));
     let root = identity::provision(scope, &agent, actor, text).await?;
-    agents::attach_identity(scope, &agent, &root).await
+    let agent = agents::attach_identity(scope, &agent, &root).await?;
+    for doc in identity::files(scope, &agent).await? {
+        crate::domains::memory::queue_document(scope, &doc).await?;
+    }
+    Ok(agent)
 }
 
 /// Resolve a visible agent in the authorized workspace or conceal the ID.
@@ -245,6 +249,7 @@ pub(crate) async fn replace_identity(
                 .await?
                 .ok_or_else(not_found)?;
             changed(access, log, &agent).await?;
+            crate::domains::memory::queue_document(scope, &doc).await?;
             Ok(Ok(doc))
         })
         .await?
