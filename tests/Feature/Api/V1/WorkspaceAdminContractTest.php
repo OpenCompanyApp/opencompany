@@ -83,7 +83,7 @@ class WorkspaceAdminContractTest extends TestCase
 
         $this->actingAsOwner();
         $this->get($path)->assertRedirect('/next'.$path);
-        $this->get($path, ['X-Inertia' => 'true'])->assertStatus(409)
+        $this->get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => 'stale-asset-version'])->assertStatus(409)
             ->assertHeader('X-Inertia-Location', '/next'.$path);
     }
 
