@@ -166,6 +166,9 @@ pub(crate) struct ApprovalCounts {
     pending: u64,
     approved: u64,
     rejected: u64,
+    /// Purge approvals past their deadline (GIN-2863). Counted from the stored status, so it
+    /// stays truthful once governed purge (GIN-2873) starts expiring requests.
+    expired: u64,
 }
 
 /// Count approvals with the same workspace and channel predicate as the page.
@@ -183,6 +186,10 @@ pub(crate) async fn counts(
             .await?,
         rejected: visible()
             .filter(RuntimeApproval::status.eq("rejected"))
+            .count()
+            .await?,
+        expired: visible()
+            .filter(RuntimeApproval::status.eq("expired"))
             .count()
             .await?,
     })
