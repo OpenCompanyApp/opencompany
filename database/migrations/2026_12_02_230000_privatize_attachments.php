@@ -37,7 +37,8 @@ return new class extends Migration
                     $destination = "{$row->workspace_id}/{$namespace}/{$row->filename}";
                     if ($row->url === '/storage/'.$destination) {
                         $this->move($public, $private, $destination, $destination);
-                    } elseif (preg_match('#^/storage/'.$namespace.'/(?:[A-Za-z0-9_-]+/)?'.preg_quote($row->filename, '#').'$#D', $row->url)) {
+                    } elseif (preg_match('#^/storage/'.$namespace.'/(?:[A-Za-z0-9_-]+/)?[^/\\\\]+$#D', $row->url)
+                        && ! in_array(basename($row->url), ['.', '..'], true)) {
                         $this->move($public, $private, substr($row->url, strlen('/storage/')), $destination);
                     } elseif ($table === 'message_attachments' && $row->url === $destination) {
                         $this->move($local, $private, $destination, $destination);

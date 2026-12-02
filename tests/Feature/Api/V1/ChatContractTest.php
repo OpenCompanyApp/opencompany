@@ -349,7 +349,7 @@ class ChatContractTest extends TestCase
         $file = $this->post('/api/messages/attachments', [
             'channelId' => $channel,
             'file' => UploadedFile::fake()->createWithContent('legacy.txt', 'Private attachment'),
-        ], ['X-Workspace-Id' => $this->workspace->id])->assertSuccessful();
+        ], ['X-Workspace-Id' => $this->workspace->id])->assertCreated();
         $id = $file->json('id');
         $download = $file->json('url');
         $key = MessageAttachment::findOrFail($id)->url;

@@ -20,10 +20,11 @@ class DocumentAttachmentController extends Controller
             ->map($this->present(...))->all();
     }
 
-    /** @return array<string, mixed> */
-    public function store(Request $request, string $documentId): array
+    public function store(Request $request, string $documentId): JsonResponse
     {
-        return $this->present($this->attachments->upload($request->user(), $documentId, $request->file('file')));
+        $attachment = $this->attachments->upload($request->user(), $documentId, $request->file('file'));
+
+        return response()->json($this->present($attachment), 201);
     }
 
     public function destroy(Request $request, string $documentId, string $attachmentId): JsonResponse
