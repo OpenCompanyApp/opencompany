@@ -114,17 +114,10 @@ export const useApi = () => {
 
   // Channels
   const fetchChannels = () => useFetch<Channel[]>(ChannelApi.index())
-  const fetchChannel = (id: string) => useFetch<Channel>(ChannelApi.show(id))
   const createChannel = (data: { name: string; type?: string; description?: string; creatorId?: string; memberIds?: string[] }) =>
     wayfinderRequest<Channel>(ChannelApi.store(), { data })
-  const addChannelMember = (channelId: string, userId: string) =>
-    wayfinderRequest(ChannelApi.addMember(channelId), { data: { userId } })
-  const removeChannelMember = (channelId: string, userId: string) =>
-    wayfinderRequest(ChannelApi.removeMember([channelId, userId]))
   const markChannelRead = (channelId: string, userId?: string) =>
     wayfinderRequest(ChannelApi.markRead(channelId), { data: { userId } })
-  const sendTypingIndicator = (channelId: string, userId: string, userName: string, isTyping: boolean) =>
-    wayfinderRequest(ChannelApi.typing(channelId), { data: { userId, userName, isTyping } })
 
   // Messages
   const fetchMessages = (channelId?: string, limit?: number) => {
@@ -145,18 +138,6 @@ export const useApi = () => {
   }
   const compactChannel = (channelId: string) =>
     wayfinderRequest(MessageApi.compact(channelId))
-  const deleteMessage = (id: string) =>
-    wayfinderRequest(MessageApi.destroy(id))
-  const addMessageReaction = (messageId: string, data: { emoji: string; userId?: string }) =>
-    wayfinderRequest(MessageApi.addReaction(messageId), { data })
-  const removeMessageReaction = (messageId: string, reactionId: string) =>
-    wayfinderRequest(MessageApi.removeReaction([messageId, reactionId]))
-  const fetchMessageThread = (messageId: string) =>
-    useFetch<{ parentMessage: Message; replies: Message[] }>(MessageApi.thread(messageId))
-  const pinMessage = (messageId: string, userId?: string) =>
-    wayfinderRequest(MessageApi.pin(messageId), { data: { userId } })
-  const fetchPinnedMessages = (channelId: string) =>
-    useFetch<Message[]>(ChannelApi.pinned(channelId))
 
   // List Statuses
   const fetchListStatuses = () => useFetch<ListStatus[]>(ListStatusApi.index())
@@ -446,14 +427,8 @@ export const useApi = () => {
     wayfinderRequest(SearchApi.index(query({ q: term, type })))
 
   // Direct Messages
-  const fetchDirectMessages = (userId: string) =>
-    useFetch(DirectMessageApi.index(query({ userId })))
   const createDirectMessage = (user1Id: string, user2Id: string) =>
     wayfinderRequest<DirectMessageResponse>(DirectMessageApi.store(), { data: { user1Id, user2Id } })
-  const markDirectMessageRead = (id: string, userId: string) =>
-    wayfinderRequest(DirectMessageApi.markRead(id), { data: { userId } })
-  const getUnreadDMCount = (userId: string) =>
-    wayfinderRequest(DirectMessageApi.unreadCount(query({ userId })))
   const fetchDm = (userId: string) =>
     wayfinderRequest(DmApi.show(userId))
 
@@ -567,21 +542,11 @@ export const useApi = () => {
     updateUserPresence,
     // Channels
     fetchChannels,
-    fetchChannel,
     createChannel,
-    addChannelMember,
-    removeChannelMember,
     markChannelRead,
-    sendTypingIndicator,
     // Messages
     fetchMessages,
     sendMessage,
-    deleteMessage,
-    addMessageReaction,
-    removeMessageReaction,
-    fetchMessageThread,
-    pinMessage,
-    fetchPinnedMessages,
     uploadMessageAttachment,
     compactChannel,
     // List Statuses
@@ -708,10 +673,7 @@ export const useApi = () => {
     // Search
     search,
     // Direct Messages
-    fetchDirectMessages,
     createDirectMessage,
-    markDirectMessageRead,
-    getUnreadDMCount,
     fetchDm,
     // Data Table Views
     updateTableView,

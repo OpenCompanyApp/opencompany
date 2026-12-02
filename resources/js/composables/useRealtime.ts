@@ -1,12 +1,6 @@
 import { ref, readonly, onMounted, onUnmounted } from 'vue'
 import Echo from 'laravel-echo'
 
-interface RealtimeEvent {
-  event: string
-  data: unknown
-  timestamp: string
-}
-
 type EventHandler = (data: unknown) => void
 
 // Shared state across all instances
@@ -187,18 +181,6 @@ export function useRealtime() {
     off,
     emit,
   }
-}
-
-// Helper composable for specific event subscriptions
-export function useRealtimeEvent<T = unknown>(event: string, handler: (data: T) => void) {
-  const { on } = useRealtime()
-
-  onMounted(() => {
-    const unsubscribe = on(event, handler as EventHandler)
-    onUnmounted(() => {
-      unsubscribe()
-    })
-  })
 }
 
 // Helper composable for channel-specific subscriptions

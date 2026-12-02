@@ -161,22 +161,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Link, usePage } from '@inertiajs/vue3'
+import { ref, computed } from 'vue'
+import { Link } from '@inertiajs/vue3'
 import Icon from '@/Components/shared/Icon.vue'
 import SearchInput from '@/Components/shared/SearchInput.vue'
 import DropdownMenu from '@/Components/shared/DropdownMenu.vue'
 import { useApi } from '@/composables/useApi'
-import { useRealtime } from '@/composables/useRealtime'
 import { useWorkspace } from '@/composables/useWorkspace'
 import type { ApprovalRequest } from '@/types'
 
-const page = usePage()
 const { fetchApprovals: apiFetchApprovals, respondToApproval } = useApi()
 const { approvalUrl } = useWorkspace()
-const { on } = useRealtime()
-
-const currentUserId = computed(() => (page.props.auth as any)?.user?.id || '')
 
 // Filters
 const statusFilter = ref<'all' | 'pending' | 'approved' | 'rejected'>('pending')
@@ -307,13 +302,4 @@ const formatCurrency = (amount: number): string => {
     currency: 'USD',
   }).format(amount)
 }
-
-// Real-time updates
-const unsubApproval = on('approval:created', () => {
-  refresh()
-})
-
-onUnmounted(() => {
-  unsubApproval()
-})
 </script>

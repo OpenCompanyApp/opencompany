@@ -184,7 +184,7 @@ const emit = defineEmits<{
   'channel-created': [channelId: string]
 }>()
 
-const { fetchUsers, createChannel, addChannelMember } = useApi()
+const { fetchUsers, createChannel } = useApi()
 
 // Form state
 const channelType = ref<ChannelType>('public')

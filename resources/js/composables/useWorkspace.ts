@@ -19,7 +19,7 @@ import { show as showAgentRoute } from '@/routes/agent'
 import { show as showApprovalRoute } from '@/routes/approvals'
 import { edit as editRoutineRoute } from '@/routes/routines'
 import { codeConsole as developerCodeConsoleRoute, tools as developerToolsRoute } from '@/routes/developer'
-import { index as messagesRoute, show as showMessageRoute } from '@/routes/messages'
+import { show as showMessageRoute } from '@/routes/messages'
 import { edit as editProfileRoute, show as showProfileRoute } from '@/routes/profile'
 import { show as showTableRoute } from '@/routes/tables'
 import { show as showTaskRoute } from '@/routes/tasks'
@@ -120,7 +120,6 @@ export const useWorkspace = () => {
   const taskUrl = (id: string | number, options?: RouteQueryOptions) => showTaskRoute.url(workspaceRouteParams({ id }), options)
   const tableUrl = (id: string | number, options?: RouteQueryOptions) => showTableRoute.url(workspaceRouteParams({ id }), options)
   const routineEditUrl = (id: string | number, options?: RouteQueryOptions) => editRoutineRoute.url(workspaceRouteParams({ id }), options)
-  const messagesUrl = (options?: RouteQueryOptions) => messagesRoute.url(workspaceRouteParams(), options)
   const messageUrl = (id: string | number, options?: RouteQueryOptions) => showMessageRoute.url(workspaceRouteParams({ id }), options)
   const developerToolsUrl = (options?: RouteQueryOptions) => developerToolsRoute.url(workspaceRouteParams(), options)
   const developerCodeConsoleUrl = (options?: RouteQueryOptions) => developerCodeConsoleRoute.url(workspaceRouteParams(), options)
@@ -164,7 +163,6 @@ export const useWorkspace = () => {
     taskUrl,
     tableUrl,
     routineEditUrl,
-    messagesUrl,
     messageUrl,
     developerToolsUrl,
     developerCodeConsoleUrl,

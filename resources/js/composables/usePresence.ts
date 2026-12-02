@@ -9,7 +9,7 @@ const HEARTBEAT_INTERVAL = 30 * 1000 // 30 seconds
 
 export const usePresence = (userId: string, workspaceId?: string) => {
   const { updateUserPresence } = useApi()
-  const { presenceChannel, leaveChannel, on } = useRealtime()
+  const { presenceChannel, leaveChannel } = useRealtime()
 
   const presenceChannelName = workspaceId ? `workspace.${workspaceId}.online` : 'online'
 
@@ -19,7 +19,6 @@ export const usePresence = (userId: string, workspaceId?: string) => {
 
   let awayTimeout: ReturnType<typeof setTimeout> | null = null
   let heartbeatInterval: ReturnType<typeof setInterval> | null = null
-  let unsubscribePresence: (() => void) | null = null
   let activityListenersAttached = false
   const activityCleanups: (() => void)[] = []
 
@@ -114,14 +113,6 @@ export const usePresence = (userId: string, workspaceId?: string) => {
         })
     }
 
-    // Listen for presence updates from other users
-    unsubscribePresence = on('user:presence', (data: { userId: string; presence: PresenceStatus }) => {
-      const existing = onlineUsers.value.get(data.userId)
-      if (existing) {
-        existing.presence = data.presence
-      }
-    })
-
     // Start activity timer
     resetActivityTimer()
   }
@@ -139,7 +130,6 @@ export const usePresence = (userId: string, workspaceId?: string) => {
     activityCleanups.forEach(fn => fn())
     activityCleanups.length = 0
     activityListenersAttached = false
-    unsubscribePresence?.()
     leaveChannel(presenceChannelName)
     setPresence('offline')
   }

@@ -250,7 +250,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import { useDebounceFn } from '@vueuse/core'
 import type { Document, User } from '@/types'
@@ -262,7 +262,6 @@ import DocsCommentThread from '@/Components/docs/CommentThread.vue'
 import SharedAgentAvatar from '@/Components/shared/AgentAvatar.vue'
 import Icon from '@/Components/shared/Icon.vue'
 import { useApi } from '@/composables/useApi'
-import { useRealtime } from '@/composables/useRealtime'
 
 interface DocumentComment {
   id: string
@@ -305,7 +304,6 @@ const {
   restoreDocumentVersion,
   fetchDocumentAttachments,
 } = useApi()
-const { on } = useRealtime()
 
 const page = usePage()
 const currentUserId = computed(() => (page.props.auth as any)?.user?.id ?? '')
@@ -698,30 +696,6 @@ const formatDate = (date: Date | string) => {
     minute: '2-digit',
   })
 }
-
-// Real-time updates
-let unsubscribeComment: (() => void) | null = null
-let unsubscribeUpdate: (() => void) | null = null
-
-onMounted(() => {
-  unsubscribeComment = on('document:comment:new', (data: { documentId: string }) => {
-    if (data.documentId === selectedDoc.value?.id) {
-      loadComments(data.documentId)
-    }
-  })
-
-  unsubscribeUpdate = on('document:updated', (data: { documentId: string }) => {
-    if (data.documentId === selectedDoc.value?.id) {
-      refreshDocuments()
-      loadVersions(data.documentId)
-    }
-  })
-})
-
-onUnmounted(() => {
-  unsubscribeComment?.()
-  unsubscribeUpdate?.()
-})
 </script>
 
 <style scoped>
