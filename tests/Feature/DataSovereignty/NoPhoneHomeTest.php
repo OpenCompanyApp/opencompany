@@ -38,7 +38,7 @@ class NoPhoneHomeTest extends TestCase
      */
     private const ALLOWED_EGRESS = [
         'app/Ai/Gateways/CodexTextGateway.php' => 'Codex models, only when an admin connected a Codex account; called by agent runs',
-        'app/Http/Controllers/Api/CodexAuthController.php' => 'Codex device sign-in, started by an admin',
+        'app/Domain/Integrations/Application/ManageCodexConnection.php' => 'checks the configured Codex account only when a user explicitly requests a connection check',
         'app/Services/Ai/ModelConnectionTester.php' => 'admin presses "test connection" for an AI provider',
         'app/Services/Ai/ModelRuntimeCatalog.php' => 'model lists from configured providers / local Ollama, on admin request',
         'app/Services/Memory/RerankingService.php' => 'local Ollama reranker, only when configured',

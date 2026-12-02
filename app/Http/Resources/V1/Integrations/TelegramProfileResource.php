@@ -27,7 +27,7 @@ class TelegramProfileResource extends V1Resource
             'command_sync_status' => $profile?->command_sync_status,
             'profile_sync_status' => $profile?->profile_sync_status,
             'pending_update_count' => $profile?->pending_update_count === null ? null : (int) $profile->pending_update_count,
-            'last_health_checked_at' => self::timestamp($profile?->last_health_checked_at),
+            'last_health_checked_at' => self::timestamp($profile?->getAttribute('last_health_checked_at')),
         ];
     }
 }

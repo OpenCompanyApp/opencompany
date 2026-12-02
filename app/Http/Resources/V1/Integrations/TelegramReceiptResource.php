@@ -21,8 +21,8 @@ class TelegramReceiptResource extends V1Resource
             'update_type' => $receipt->update_type,
             'status' => $receipt->status,
             'retry_count' => (int) $receipt->retry_count,
-            'received_at' => self::timestamp($receipt->received_at),
-            'processed_at' => self::timestamp($receipt->processed_at),
+            'received_at' => self::timestamp($receipt->getAttribute('received_at')),
+            'processed_at' => self::timestamp($receipt->getAttribute('processed_at')),
         ];
     }
 }

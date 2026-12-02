@@ -14,9 +14,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * approvals, digests, and Telegram message IDs. They also preserve renderer
  * version and provider errors so failed sends can be diagnosed and retried
  * without guessing what payload was attempted.
- *
- * @property array<string, mixed>|null $request_payload
- * @property \Illuminate\Support\Carbon|null $sent_at
  */
 class TelegramDelivery extends Model
 {

@@ -19,11 +19,11 @@ class TelegramDeliveryResource extends V1Resource
             'id' => (string) $delivery->id,
             'chat_id' => (string) $delivery->chat_id,
             'telegram_message_id' => $delivery->telegram_message_id === null ? null : (string) $delivery->telegram_message_id,
-            'method' => $delivery->request_payload['method'] ?? null,
+            'method' => $delivery->getAttribute('request_payload')['method'] ?? null,
             'status' => $delivery->status,
             'attempts' => (int) $delivery->attempts,
             'created_at' => self::timestamp($delivery->created_at),
-            'sent_at' => self::timestamp($delivery->sent_at),
+            'sent_at' => self::timestamp($delivery->getAttribute('sent_at')),
         ];
     }
 }
