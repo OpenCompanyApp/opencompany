@@ -1,0 +1,82 @@
+transport: pusher
+authorization: POST /api/v1/realtime/auth
+description: >
+  Legacy Reverb frames used during the SPA port. Topic templates omit the
+  private- or presence- prefix, which the Pusher client supplies on the wire.
+  Event names are exact wire names. The SPA adapter maps them to typed topics.
+channels:
+  'chat.{id}':
+    kind: private
+    access: Channel member
+    events:
+      MessageSent:
+        fields: ['message: legacy message with relations and optional truncated flag']
+      typing:
+        fields: ['userId: string', 'userName: string', 'isTyping: boolean']
+      stream_start:
+        fields: [id, invocation_id, type, provider, model, timestamp, metadata]
+      text_start:
+        fields: [id, invocation_id, type, message_id, timestamp]
+      text_delta:
+        fields: [id, invocation_id, type, message_id, delta, timestamp]
+      text_end:
+        fields: [id, invocation_id, type, message_id, timestamp]
+      stream_end:
+        fields: [id, invocation_id, type, reason, usage, timestamp]
+      stream_failed:
+        fields: [id, invocation_id, type, timestamp]
+        description: Terminal failure frame. Clients may receive a durable error message separately.
+  'workspace.{id}.agents':
+    kind: private
+    access: Workspace participant
+    events:
+      AgentStatusUpdated:
+        fields: [id, status, currentTask]
+  'workspace.{id}.tasks':
+    kind: private
+    access: Workspace participant
+    events:
+      TaskUpdated:
+        fields: [action, 'task: {id, status, title, parentTaskId}']
+  'workspace.{id}.approvals':
+    kind: private
+    access: Workspace participant
+    events:
+      'App\Events\ApprovalCreated':
+        fields: ['approval: legacy approval with requester']
+  'workspace.{id}.vfs':
+    kind: private
+    access: Workspace participant
+    events:
+      VfsObjectChanged:
+        fields: [type, operation, canonicalPath, backendType, backendId, version, actorId, occurredAt]
+  'workspace.{id}.online':
+    kind: presence
+    access: Workspace participant
+    member_fields: [id, name, presence]
+    events:
+      pusher_internal:subscription_succeeded:
+        description: Initial presence membership snapshot.
+      pusher_internal:member_added:
+        description: Member joined.
+      pusher_internal:member_removed:
+        description: Member left.
+      'App\Events\UserPresenceUpdated':
+        fields: ['user: {id, name, presence}']
+  'notifications.{userId}':
+    kind: private
+    access: The user with the exact ID
+    events:
+      'App\Events\NotificationCreated':
+        fields: ['notification: legacy notification with actor']
+  'task.{id}':
+    kind: private
+    access: Participant in the task workspace
+    events:
+      TaskUpdated:
+        fields: [action, 'task: {id, status, title, parentTaskId}']
+  'App.Models.User.{id}':
+    kind: private
+    access: The user with the exact ID
+    events: {}
+    description: Framework notification channel; application notifications use notifications.{userId}.

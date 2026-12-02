@@ -1,0 +1,1420 @@
+openapi: 3.1.0
+info:
+  title: OpenCompany API
+  version: 1.0.0-beta
+  description: OpenCompany's versioned HTTP contract for first-party and external clients.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: Client config
+    description: Public application boot settings.
+  - name: Auth
+    description: Browser sessions, password recovery and verification.
+  - name: Me
+    description: Current account, profile and memberships.
+  - name: Setup
+    description: First-run initialization.
+  - name: Workspaces
+    description: Workspace discovery, creation and scoped reads.
+  - name: Invitations
+    description: Invitation lookup and membership claim.
+  - name: Realtime
+    description: Reverb subscription authorization for the PHP backend.
+paths:
+  /auth/csrf:
+    get:
+      operationId: getCsrfCookie
+      summary: Initialize a browser session
+      tags:
+        - Auth
+      security: []
+      responses:
+        '204':
+          description: Session initialized. Read XSRF-TOKEN from the cookie jar before sending an unsafe request.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/login:
+    post:
+      operationId: login
+      x-error-codes:
+        - invalid_credentials
+        - validation_failed
+        - conflict
+        - csrf_mismatch
+        - rate_limited
+      summary: Sign in to the browser session
+      tags:
+        - Auth
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+      responses:
+        '200':
+          description: Signed-in account and memberships.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out of the browser session
+      tags:
+        - Auth
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Session invalidated.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+        '401':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/register:
+    post:
+      operationId: register
+      x-error-codes:
+        - registration_closed
+        - validation_failed
+        - conflict
+        - csrf_mismatch
+        - rate_limited
+      summary: Register a human account
+      tags:
+        - Auth
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegistrationInput'
+      responses:
+        '201':
+          description: Account created and signed in.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Request password reset mail
+      tags:
+        - Auth
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Accepted. The response is the same for known and unknown addresses.
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Reset a password with a broker token
+      tags:
+        - Auth
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetInput'
+      responses:
+        '204':
+          description: Password changed and token consumed.
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/password/confirm:
+    post:
+      operationId: confirmPassword
+      summary: Confirm the current account password
+      tags:
+        - Auth
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmInput'
+      responses:
+        '204':
+          description: Recent password confirmation recorded.
+        '401':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/email/verification-notification:
+    post:
+      operationId: requestEmailVerification
+      summary: Request verification mail
+      tags:
+        - Auth
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '202':
+          description: Accepted. Verified accounts do not receive additional mail.
+        '401':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /client-config:
+    get:
+      operationId: getClientConfig
+      summary: Read public client configuration
+      tags:
+        - Client config
+      security: []
+      responses:
+        '200':
+          description: Public settings for application startup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientConfig'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /invitations/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Opaque invitation token.
+    get:
+      operationId: getInvitation
+      x-error-codes:
+        - not_found
+        - rate_limited
+      summary: Read an active invitation
+      tags:
+        - Invitations
+      security: []
+      responses:
+        '200':
+          description: Pending invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /invitations/{token}/accept:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+        description: Opaque invitation token.
+    post:
+      operationId: acceptInvitation
+      x-error-codes:
+        - not_found
+        - forbidden
+        - conflict
+        - validation_failed
+        - csrf_mismatch
+        - rate_limited
+      summary: Accept an invitation
+      tags:
+        - Invitations
+      security:
+        - {}
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteRegistrationInput'
+      responses:
+        '200':
+          description: Membership created or confirmed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceEntry'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /me:
+    get:
+      operationId: getMe
+      summary: Read the current account and memberships
+      tags:
+        - Me
+      responses:
+        '200':
+          description: Current account and memberships.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateMe
+      summary: Update the current account profile
+      tags:
+        - Me
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileInput'
+      responses:
+        '200':
+          description: Updated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMe
+      summary: Delete the current account
+      tags:
+        - Me
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountInput'
+      responses:
+        '204':
+          description: Account deleted and session invalidated.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /me/password:
+    put:
+      operationId: changeMyPassword
+      summary: Change the current account password
+      tags:
+        - Me
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordInput'
+      responses:
+        '204':
+          description: Password changed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /realtime/auth:
+    post:
+      operationId: authorizeRealtime
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - validation_failed
+        - csrf_mismatch
+        - rate_limited
+      summary: Authorize a private or presence subscription
+      description: |
+        Available with the reverb realtime driver. Clients using the stream driver follow its protocol and do not call this operation.
+      x-realtime-driver: reverb
+      tags:
+        - Realtime
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RealtimeAuthInput'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RealtimeAuthInput'
+      responses:
+        '200':
+          description: Pusher authorization signature and, for presence channels, JSON-encoded member data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeAuthorization'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /setup:
+    get:
+      operationId: getSetup
+      summary: Check if first-run setup is required
+      tags:
+        - Setup
+      security: []
+      responses:
+        '200':
+          description: First-run state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createSetup
+      x-error-codes:
+        - setup_complete
+        - validation_failed
+        - conflict
+        - csrf_mismatch
+        - rate_limited
+      summary: Create the first account and workspace
+      tags:
+        - Setup
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupInput'
+      responses:
+        '201':
+          description: Account signed in and initial workspace created.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionCookies'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceEntry'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: List the current account workspaces
+      tags:
+        - Workspaces
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A cursor page of member workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspacePage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createWorkspace
+      x-error-codes:
+        - email_verification_required
+        - forbidden
+        - conflict
+        - validation_failed
+        - unauthenticated
+        - csrf_mismatch
+        - rate_limited
+      summary: Create a workspace as a verified human
+      tags:
+        - Workspaces
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceInput'
+      responses:
+        '201':
+          description: New workspace and owner membership created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkspace
+      x-error-codes:
+        - unauthenticated
+        - not_found
+        - forbidden
+        - rate_limited
+      summary: Read a member workspace
+      tags:
+        - Workspaces
+      responses:
+        '200':
+          description: Workspace details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: opencompany-session
+      description: Same-origin browser session. The installation can override the cookie name.
+  parameters:
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema:
+        type: string
+      description: URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request.
+    WorkspaceId:
+      name: workspace
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+      description: Workspace ID from the caller's memberships.
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
+      description: Opaque cursor issued by this list and reused with the same filters and order.
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+  headers:
+    SessionCookies:
+      required: true
+      description: Sets the HTTP-only session cookie and script-readable XSRF-TOKEN in separate Set-Cookie fields.
+      schema:
+        type: string
+    RetryAfter:
+      required: true
+      description: Seconds before the caller can retry.
+      schema:
+        type: integer
+        minimum: 0
+  responses:
+    Error:
+      description: The request failed. Use the machine-readable code to select client behavior.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Request rate exceeded.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Too Many Attempts.
+            code: rate_limited
+  schemas:
+    Id:
+      type: string
+      minLength: 1
+      description: Opaque string identifier.
+    Timestamp:
+      type: string
+      format: date-time
+      pattern: Z$
+      description: Timestamp in UTC.
+    Error:
+      description: |
+        Common codes are validation_failed, unauthenticated, forbidden, not_found, conflict, rate_limited, approval_required, and policy reason codes. Unexpected failures use server_error or service_unavailable. The HTTP layer also uses bad_request, method_not_allowed, precondition_failed, payload_too_large, unsupported_media_type, csrf_mismatch, precondition_required, and http_error.
+      type: object
+      additionalProperties: false
+      required:
+        - message
+        - code
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        next:
+          type:
+            - string
+            - 'null'
+        trace_ref:
+          type:
+            - string
+            - 'null'
+    CursorMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - next_cursor
+        - prev_cursor
+        - has_more
+      properties:
+        next_cursor:
+          type:
+            - string
+            - 'null'
+        prev_cursor:
+          type:
+            - string
+            - 'null'
+        has_more:
+          type: boolean
+    User:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - name
+        - email
+        - avatar_url
+        - email_verified_at
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - human
+            - agent
+        name:
+          type: string
+        email:
+          type:
+            - string
+            - 'null'
+          format: email
+        avatar_url:
+          type:
+            - string
+            - 'null'
+          format: uri-reference
+        email_verified_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    WorkspaceSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - icon
+        - color
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type:
+            - string
+            - 'null'
+        color:
+          type:
+            - string
+            - 'null'
+    Role:
+      type: string
+      enum:
+        - owner
+        - admin
+        - approver
+        - member
+        - viewer
+    Membership:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace
+        - role
+      properties:
+        workspace:
+          $ref: '#/components/schemas/WorkspaceSummary'
+        role:
+          $ref: '#/components/schemas/Role'
+    Me:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - memberships
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
+    WorkspaceEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - me
+        - workspace
+      properties:
+        me:
+          $ref: '#/components/schemas/Me'
+        workspace:
+          $ref: '#/components/schemas/WorkspaceSummary'
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 255
+    EmailInput:
+      type: string
+      minLength: 1
+      maxLength: 255
+      format: email
+    PasswordInput:
+      type: string
+      minLength: 1
+      writeOnly: true
+    NewPassword:
+      type: string
+      minLength: 8
+      writeOnly: true
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          $ref: '#/components/schemas/EmailInput'
+        password:
+          $ref: '#/components/schemas/PasswordInput'
+        remember:
+          type: boolean
+          default: false
+    RegistrationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - password
+        - password_confirmation
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        email:
+          $ref: '#/components/schemas/EmailInput'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        password_confirmation:
+          $ref: '#/components/schemas/PasswordInput'
+    EmailRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          $ref: '#/components/schemas/EmailInput'
+    ResetInput:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - email
+        - password
+        - password_confirmation
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 255
+        email:
+          $ref: '#/components/schemas/EmailInput'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        password_confirmation:
+          $ref: '#/components/schemas/PasswordInput'
+    ConfirmInput:
+      type: object
+      additionalProperties: false
+      required:
+        - password
+      properties:
+        password:
+          $ref: '#/components/schemas/PasswordInput'
+    ReverbConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - driver
+        - key
+        - host
+        - port
+        - scheme
+        - auth_endpoint
+      properties:
+        driver:
+          type: string
+          const: reverb
+        key:
+          type: string
+        host:
+          type: string
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        scheme:
+          type: string
+          enum:
+            - http
+            - https
+        auth_endpoint:
+          type: string
+          format: uri-reference
+    StreamConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - driver
+        - url
+      properties:
+        driver:
+          type: string
+          const: stream
+        url:
+          type: string
+          format: uri-reference
+    RealtimeConfig:
+      oneOf:
+        - $ref: '#/components/schemas/ReverbConfig'
+        - $ref: '#/components/schemas/StreamConfig'
+      discriminator:
+        propertyName: driver
+        mapping:
+          reverb: '#/components/schemas/ReverbConfig'
+          stream: '#/components/schemas/StreamConfig'
+    ClientConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - app_name
+        - version
+        - spa_base_path
+        - auth
+        - realtime
+        - uploads
+      properties:
+        app_name:
+          type: string
+        version:
+          type: string
+        spa_base_path:
+          type: string
+          pattern: ^/
+        auth:
+          type: object
+          additionalProperties: false
+          required:
+            - setup_required
+            - registration_open
+            - password_reset_enabled
+            - email_verification_required
+          properties:
+            setup_required:
+              type: boolean
+            registration_open:
+              type: boolean
+            password_reset_enabled:
+              type: boolean
+            email_verification_required:
+              type: boolean
+        realtime:
+          anyOf:
+            - $ref: '#/components/schemas/RealtimeConfig'
+            - type: 'null'
+        uploads:
+          type: object
+          additionalProperties: false
+          required:
+            - max_file_size_bytes
+          properties:
+            max_file_size_bytes:
+              type: integer
+              minimum: 1
+    Inviter:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          $ref: '#/components/schemas/PersonName'
+    Invitation:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace
+        - inviter
+        - email
+        - role
+        - expires_at
+      properties:
+        workspace:
+          $ref: '#/components/schemas/WorkspaceSummary'
+        inviter:
+          $ref: '#/components/schemas/Inviter'
+        email:
+          type:
+            - string
+            - 'null'
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+    InviteRegistrationInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - password
+        - password_confirmation
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        password_confirmation:
+          $ref: '#/components/schemas/PasswordInput'
+    DeleteAccountInput:
+      type: object
+      additionalProperties: false
+      required:
+        - password
+      properties:
+        password:
+          $ref: '#/components/schemas/PasswordInput'
+    ProfileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        email:
+          $ref: '#/components/schemas/EmailInput'
+    ChangePasswordInput:
+      type: object
+      additionalProperties: false
+      required:
+        - current_password
+        - password
+        - password_confirmation
+      properties:
+        current_password:
+          $ref: '#/components/schemas/PasswordInput'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        password_confirmation:
+          $ref: '#/components/schemas/PasswordInput'
+    RealtimeAuthInput:
+      type: object
+      additionalProperties: false
+      required:
+        - socket_id
+        - channel_name
+      properties:
+        socket_id:
+          type: string
+          maxLength: 100
+          pattern: ^[0-9]+\.[0-9]+$
+        channel_name:
+          type: string
+          maxLength: 200
+          pattern: ^(private|presence)-[a-zA-Z0-9_.-]+$
+    RealtimeAuthorization:
+      type: object
+      additionalProperties: false
+      required:
+        - auth
+      properties:
+        auth:
+          type: string
+        channel_data:
+          type: string
+          description: JSON-encoded presence member data.
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - required
+      properties:
+        required:
+          type: boolean
+    SetupInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - email
+        - password
+        - password_confirmation
+        - workspace_name
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        email:
+          $ref: '#/components/schemas/EmailInput'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        password_confirmation:
+          $ref: '#/components/schemas/PasswordInput'
+        workspace_name:
+          $ref: '#/components/schemas/PersonName'
+    WorkspacePage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceSummary'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkspaceInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        slug:
+          type: string
+          maxLength: 255
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        icon:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          minLength: 1
+          maxLength: 100
+    Workspace:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - icon
+        - color
+        - owner_id
+        - preset
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type:
+            - string
+            - 'null'
+        color:
+          type:
+            - string
+            - 'null'
+        owner_id:
+          type:
+            - string
+            - 'null'
+        preset:
+          type: string
+          enum:
+            - personal
+            - team
+            - company
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+x-stability: beta
+x-realtime:
+  transport: pusher
+  authorization: POST /api/v1/realtime/auth
+  description: |
+    Legacy Reverb frames used during the SPA port. Topic templates omit the private- or presence- prefix, which the Pusher client supplies on the wire. Event names are exact wire names. The SPA adapter maps them to typed topics.
+  channels:
+    chat.{id}:
+      kind: private
+      access: Channel member
+      events:
+        MessageSent:
+          fields:
+            - 'message: legacy message with relations and optional truncated flag'
+        typing:
+          fields:
+            - 'userId: string'
+            - 'userName: string'
+            - 'isTyping: boolean'
+        stream_start:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - provider
+            - model
+            - timestamp
+            - metadata
+        text_start:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - message_id
+            - timestamp
+        text_delta:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - message_id
+            - delta
+            - timestamp
+        text_end:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - message_id
+            - timestamp
+        stream_end:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - reason
+            - usage
+            - timestamp
+        stream_failed:
+          fields:
+            - id
+            - invocation_id
+            - type
+            - timestamp
+          description: Terminal failure frame. Clients may receive a durable error message separately.
+    workspace.{id}.agents:
+      kind: private
+      access: Workspace participant
+      events:
+        AgentStatusUpdated:
+          fields:
+            - id
+            - status
+            - currentTask
+    workspace.{id}.tasks:
+      kind: private
+      access: Workspace participant
+      events:
+        TaskUpdated:
+          fields:
+            - action
+            - 'task: {id, status, title, parentTaskId}'
+    workspace.{id}.approvals:
+      kind: private
+      access: Workspace participant
+      events:
+        App\Events\ApprovalCreated:
+          fields:
+            - 'approval: legacy approval with requester'
+    workspace.{id}.vfs:
+      kind: private
+      access: Workspace participant
+      events:
+        VfsObjectChanged:
+          fields:
+            - type
+            - operation
+            - canonicalPath
+            - backendType
+            - backendId
+            - version
+            - actorId
+            - occurredAt
+    workspace.{id}.online:
+      kind: presence
+      access: Workspace participant
+      member_fields:
+        - id
+        - name
+        - presence
+      events:
+        pusher_internal:subscription_succeeded:
+          description: Initial presence membership snapshot.
+        pusher_internal:member_added:
+          description: Member joined.
+        pusher_internal:member_removed:
+          description: Member left.
+        App\Events\UserPresenceUpdated:
+          fields:
+            - 'user: {id, name, presence}'
+    notifications.{userId}:
+      kind: private
+      access: The user with the exact ID
+      events:
+        App\Events\NotificationCreated:
+          fields:
+            - 'notification: legacy notification with actor'
+    task.{id}:
+      kind: private
+      access: Participant in the task workspace
+      events:
+        TaskUpdated:
+          fields:
+            - action
+            - 'task: {id, status, title, parentTaskId}'
+    App.Models.User.{id}:
+      kind: private
+      access: The user with the exact ID
+      events: {}
+      description: Framework notification channel; application notifications use notifications.{userId}.

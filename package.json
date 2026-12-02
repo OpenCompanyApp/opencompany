@@ -10,11 +10,15 @@
         "ngrok:check-assets": "node scripts/check-ngrok-assets.mjs",
         "wayfinder:generate": "php artisan route:clear && php artisan wayfinder:generate",
         "typecheck": "vue-tsc --noEmit",
-        "dev": "vite"
+        "dev": "vite",
+        "api:bundle": "node scripts/openapi/contract.mjs bundle",
+        "api:lint": "node scripts/openapi/contract.mjs lint",
+        "api:conformance": "node tests/conformance/api-v1/base.mjs"
     },
     "devDependencies": {
         "@inertiajs/vue3": "^2.0.0",
         "@laravel/vite-plugin-wayfinder": "^0.1.7",
+        "@redocly/cli": "2.86.0",
         "@tailwindcss/forms": "^0.5.3",
         "@tailwindcss/vite": "^4.0.0",
         "@types/d3-force": "^3.0.10",
@@ -29,7 +33,8 @@
         "typescript": "^5.6.3",
         "vite": "^6.0.0",
         "vue": "^3.5.0",
-        "vue-tsc": "^2.0.24"
+        "vue-tsc": "^2.0.24",
+        "yaml": "2.9.1"
     },
     "dependencies": {
         "@fontsource-variable/lexend": "^5.2.11",

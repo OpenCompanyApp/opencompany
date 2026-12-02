@@ -1,0 +1,101 @@
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Read the current account and memberships
+      tags: [Me]
+      responses:
+        '200':
+          description: Current account and memberships.
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/Me'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    patch:
+      operationId: updateMe
+      summary: Update the current account profile
+      tags: [Me]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileInput'}
+      responses:
+        '200':
+          description: Updated account.
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/User'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    delete:
+      operationId: deleteMe
+      summary: Delete the current account
+      tags: [Me]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeleteAccountInput'}
+      responses:
+        '204':
+          description: Account deleted and session invalidated.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /me/password:
+    put:
+      operationId: changeMyPassword
+      summary: Change the current account password
+      tags: [Me]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangePasswordInput'}
+      responses:
+        '204':
+          description: Password changed.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    ProfileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+    DeleteAccountInput:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+    ChangePasswordInput:
+      type: object
+      additionalProperties: false
+      required: [current_password, password, password_confirmation]
+      properties:
+        current_password: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+        password: {$ref: '../shared.yaml#/components/schemas/NewPassword'}
+        password_confirmation: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}

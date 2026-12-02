@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       - &checkout-path-repos
         name: Check out the pinned Chatogrator path repository
@@ -47,7 +47,7 @@ jobs:
 
       - &setup-php
         name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
         with:
           php-version: '8.4'
           extensions: mbstring, xml, curl, dom, sqlite3, pdo_sqlite, pdo_pgsql
@@ -112,7 +112,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - *checkout-path-repos
       - *setup-php
       - *composer-install
@@ -145,7 +145,7 @@ jobs:
     timeout-minutes: 25
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - *checkout-path-repos
       - *setup-php
       - *composer-install
@@ -160,9 +160,9 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -179,6 +179,28 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
         run: WAYFINDER_SKIP_GENERATE=true npm run build
 
+  api-contract:
+    name: OpenAPI lint and bundle freshness
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install contract tools
+        run: npm ci --ignore-scripts
+
+      - name: Lint, bundle and check the published contract
+        run: |
+          npm run api:lint
+          npm run api:bundle
+          git diff --exit-code -- api/openapi/dist
+
   production-image:
     name: Production image (AMD64) and mruby smoke
     runs-on: ubuntu-24.04
@@ -186,7 +208,7 @@ jobs:
     needs: [backend-tests, frontend]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
       # Docker gets clean archives, never a checkout with Git metadata,
       # credentials or a vendor tree.

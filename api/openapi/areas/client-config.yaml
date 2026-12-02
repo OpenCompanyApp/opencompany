@@ -1,0 +1,71 @@
+paths:
+  /client-config:
+    get:
+      operationId: getClientConfig
+      summary: Read public client configuration
+      tags: [Client config]
+      security: []
+      responses:
+        '200':
+          description: Public settings for application startup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientConfig'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    ClientConfig:
+      type: object
+      additionalProperties: false
+      required: [app_name, version, spa_base_path, auth, realtime, uploads]
+      properties:
+        app_name: {type: string}
+        version: {type: string}
+        spa_base_path: {type: string, pattern: '^/'}
+        auth:
+          type: object
+          additionalProperties: false
+          required: [setup_required, registration_open, password_reset_enabled, email_verification_required]
+          properties:
+            setup_required: {type: boolean}
+            registration_open: {type: boolean}
+            password_reset_enabled: {type: boolean}
+            email_verification_required: {type: boolean}
+        realtime:
+          anyOf:
+            - $ref: '#/components/schemas/RealtimeConfig'
+            - type: 'null'
+        uploads:
+          type: object
+          additionalProperties: false
+          required: [max_file_size_bytes]
+          properties:
+            max_file_size_bytes: {type: integer, minimum: 1}
+    RealtimeConfig:
+      oneOf:
+        - $ref: '#/components/schemas/ReverbConfig'
+        - $ref: '#/components/schemas/StreamConfig'
+      discriminator:
+        propertyName: driver
+        mapping:
+          reverb: '#/components/schemas/ReverbConfig'
+          stream: '#/components/schemas/StreamConfig'
+    StreamConfig:
+      type: object
+      additionalProperties: false
+      required: [driver, url]
+      properties:
+        driver: {type: string, const: stream}
+        url: {type: string, format: uri-reference}
+    ReverbConfig:
+      type: object
+      additionalProperties: false
+      required: [driver, key, host, port, scheme, auth_endpoint]
+      properties:
+        driver: {type: string, const: reverb}
+        key: {type: string}
+        host: {type: string}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        scheme: {type: string, enum: [http, https]}
+        auth_endpoint: {type: string, format: uri-reference}

@@ -1,0 +1,60 @@
+paths:
+  /setup:
+    get:
+      operationId: getSetup
+      summary: Check if first-run setup is required
+      tags: [Setup]
+      security: []
+      responses:
+        '200':
+          description: First-run state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SetupStatus'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: createSetup
+      x-error-codes: [setup_complete, validation_failed, conflict, csrf_mismatch, rate_limited]
+      summary: Create the first account and workspace
+      tags: [Setup]
+      security: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SetupInput'}
+      responses:
+        '201':
+          description: Account signed in and initial workspace created.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/WorkspaceEntry'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required: [required]
+      properties:
+        required: {type: boolean}
+    SetupInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password, password_confirmation, workspace_name]
+      properties:
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+        password: {$ref: '../shared.yaml#/components/schemas/NewPassword'}
+        password_confirmation: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+        workspace_name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
