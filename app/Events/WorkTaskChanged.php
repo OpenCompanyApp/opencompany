@@ -18,18 +18,12 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 
     private string $workspaceId;
 
-    /** @var array{id: string, status: string, title: string, parent_task_id: string|null} */
-    private array $task;
+    private string $taskId;
 
-    public function __construct(Task $task, private string $action)
+    public function __construct(Task $task)
     {
         $this->workspaceId = (string) $task->workspace_id;
-        $this->task = [
-            'id' => (string) $task->id,
-            'status' => $task->status,
-            'title' => $task->title,
-            'parent_task_id' => $task->parent_task_id,
-        ];
+        $this->taskId = (string) $task->id;
     }
 
     /** @return list<PrivateChannel> */
@@ -37,7 +31,7 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
     {
         return [
             new PrivateChannel('workspace.'.$this->workspaceId.'.tasks'),
-            new PrivateChannel('task.'.$this->task['id']),
+            new PrivateChannel('task.'.$this->taskId),
         ];
     }
 
@@ -46,9 +40,11 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         return 'task.updated';
     }
 
-    /** @return array{action: string, task: array{id: string, status: string, title: string, parent_task_id: string|null}} */
+    /** @return array{refresh: true} */
     public function broadcastWith(): array
     {
-        return ['action' => $this->action, 'task' => $this->task];
+        // Workspace subscribers may have different channel memberships.
+        // Leave all record identifiers, status and content to authorized reads.
+        return ['refresh' => true];
     }
 }

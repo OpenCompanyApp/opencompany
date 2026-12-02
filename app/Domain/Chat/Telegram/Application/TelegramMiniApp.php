@@ -8,6 +8,7 @@ use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Routines\Application\ManageRoutines;
 use App\Domain\Work\Application\ManageTasks;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\ApprovalRequest;
 use App\Models\Document;
 use App\Models\IntegrationSetting;
@@ -211,8 +212,8 @@ class TelegramMiniApp
         $payload = match ($data['panel']) {
             'identity' => $this->identityPanel($workspace, $context),
             'settings' => $this->settingsPanel($workspace, $setting, $context['identity'], $v1),
-            'approvals' => $this->approvalsPanel($workspace, $targetId),
-            'tasks' => $this->tasksPanel($workspace, $targetId),
+            'approvals' => $this->approvalsPanel($context['identity']->user, $workspace, $targetId),
+            'tasks' => $this->tasksPanel($context['identity']->user, $workspace, $targetId),
             'files' => $this->filesPanel($workspace, $targetId),
             'docs' => $this->docsPanel($workspace, $targetId, $v1 ? $context['identity']->user : null),
             'routine' => $this->routinePanel($workspace, $targetId),
@@ -253,7 +254,7 @@ class TelegramMiniApp
             'repair_telegram_state' => $this->repairMiniAppTelegramState($setting, $data),
             'retry_telegram_delivery' => $this->retryMiniAppTelegramDelivery($setting, $data),
             'replay_telegram_receipt' => $this->replayMiniAppTelegramReceipt($setting, $data),
-            'pause_task', 'resume_task', 'cancel_task' => $this->setMiniAppTaskLifecycle($workspace, $data),
+            'pause_task', 'resume_task', 'cancel_task' => $this->setMiniAppTaskLifecycle($context['identity']->user, $workspace, $data),
             'approve_approval', 'reject_approval' => $this->setMiniAppApprovalDecision($workspace, $context, $data),
             'run_routine', 'pause_routine', 'resume_routine' => $this->setMiniAppRoutineState($workspace, $data),
             default => throw new \LogicException('Unvalidated Mini App operation.'),
@@ -662,9 +663,9 @@ class TelegramMiniApp
     }
 
     /** @return array<string, mixed>|null */
-    private function approvalsPanel(Workspace $workspace, ?string $targetId): ?array
+    private function approvalsPanel(User $actor, Workspace $workspace, ?string $targetId): ?array
     {
-        $query = $this->approvalQuery($workspace)->with(['requester', 'respondedBy']);
+        $query = app(WorkVisibility::class)->approvals($actor, $workspace)->with(['requester', 'respondedBy']);
 
         if ($targetId) {
             $approval = (clone $query)->where('id', $targetId)->first();
@@ -715,22 +716,6 @@ class TelegramMiniApp
         ];
     }
 
-    /** @return Builder<ApprovalRequest> */
-    private function approvalQuery(Workspace $workspace): Builder
-    {
-        return ApprovalRequest::query()->where(function (Builder $query) use ($workspace): void {
-            $query->where('workspace_id', $workspace->id)
-                ->orWhere(function (Builder $legacy) use ($workspace): void {
-                    // Older Telegram approvals predate the workspace column.
-                    // An explicit workspace always wins over relationship inference.
-                    $legacy->whereNull('workspace_id')->where(fn (Builder $relations) => $relations
-                        ->whereHas('channel', fn (Builder $channel) => $channel->where('workspace_id', $workspace->id))
-                        ->orWhere(fn (Builder $withoutChannel) => $withoutChannel->whereNull('channel_id')
-                            ->whereHas('requester', fn (Builder $requester) => $requester->where('workspace_id', $workspace->id))));
-                });
-        });
-    }
-
     /**
      * Resolve an approval from the signed Mini App session and apply the same
      * decision semantics as the web API and Telegram callback buttons. The
@@ -750,7 +735,8 @@ class TelegramMiniApp
             ]);
         }
 
-        $approval = $this->approvalQuery($workspace)
+        $actor = $context['identity']->user;
+        $approval = app(WorkVisibility::class)->approvals($actor, $workspace)
             ->with(['requester', 'respondedBy', 'channel'])
             ->where('id', $approvalId)
             ->first();
@@ -801,11 +787,10 @@ class TelegramMiniApp
     }
 
     /** @return array<string, mixed>|null */
-    private function tasksPanel(Workspace $workspace, ?string $targetId): ?array
+    private function tasksPanel(User $actor, Workspace $workspace, ?string $targetId): ?array
     {
         if ($targetId) {
-            $task = Task::with(['agent', 'requester', 'channel', 'steps'])
-                ->where('workspace_id', $workspace->id)
+            $task = app(WorkVisibility::class)->tasks($actor, $workspace)->with(['agent', 'requester', 'channel', 'steps'])
                 ->whereRaw("CAST(id AS text) LIKE ? ESCAPE '!'", [$this->idPrefix($targetId)])
                 ->first();
 
@@ -816,17 +801,17 @@ class TelegramMiniApp
             return $this->taskDetail($workspace, $task);
         }
 
-        $tasks = Task::with('agent')
-            ->where('workspace_id', $workspace->id)
+        $visible = app(WorkVisibility::class)->tasks($actor, $workspace);
+        $tasks = (clone $visible)->with('agent')
             ->latest()
             ->limit(12)
             ->get();
 
         return [
             'type' => 'task_list',
-            'active_count' => Task::where('workspace_id', $workspace->id)->whereIn('status', [Task::STATUS_ACTIVE, Task::STATUS_PAUSED])->count(),
-            'pending_count' => Task::where('workspace_id', $workspace->id)->where('status', Task::STATUS_PENDING)->count(),
-            'failed_count' => Task::where('workspace_id', $workspace->id)->where('status', Task::STATUS_FAILED)->count(),
+            'active_count' => (clone $visible)->whereIn('status', [Task::STATUS_ACTIVE, Task::STATUS_PAUSED])->count(),
+            'pending_count' => (clone $visible)->where('status', Task::STATUS_PENDING)->count(),
+            'failed_count' => (clone $visible)->where('status', Task::STATUS_FAILED)->count(),
             'items' => $tasks->map(fn (Task $task) => [
                 'id' => $task->id,
                 'title' => $task->title,
@@ -920,7 +905,7 @@ class TelegramMiniApp
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function setMiniAppTaskLifecycle(Workspace $workspace, array $data): array
+    private function setMiniAppTaskLifecycle(User $actor, Workspace $workspace, array $data): array
     {
         $taskId = (string) ($data['task_id'] ?? $data['target_id'] ?? '');
         if ($taskId === '') {
@@ -929,8 +914,7 @@ class TelegramMiniApp
             ]);
         }
 
-        $task = Task::with(['agent', 'requester', 'channel', 'steps'])
-            ->where('workspace_id', $workspace->id)
+        $task = app(WorkVisibility::class)->tasks($actor, $workspace)->with(['agent', 'requester', 'channel', 'steps'])
             ->whereRaw("CAST(id AS text) LIKE ? ESCAPE '!'", [$this->idPrefix($taskId)])
             ->first();
 
@@ -955,7 +939,7 @@ class TelegramMiniApp
             ]);
         }
 
-        $task = app(ManageTasks::class)->transition($task->id, match ($action) {
+        $task = app(ManageTasks::class)->transition($actor, $task->id, match ($action) {
             'pause_task' => 'pause',
             'resume_task' => 'resume',
             'cancel_task' => 'cancel',

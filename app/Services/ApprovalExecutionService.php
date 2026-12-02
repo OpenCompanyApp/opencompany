@@ -92,7 +92,7 @@ class ApprovalExecutionService
         }
 
         $approval->refresh();
-        safeBroadcast(new WorkApprovalChanged($approval, 'resolved'), 'public approval resolution');
+        safeBroadcast(new WorkApprovalChanged($approval), 'public approval resolution');
 
         /** @var User|null $agent */
         $agent = $approval->requester;

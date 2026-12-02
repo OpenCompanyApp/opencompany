@@ -12,6 +12,6 @@ class TokenAnalyticsController extends Controller
 {
     public function index(Request $request, TokenAnalytics $analytics): JsonResponse
     {
-        return response()->json($analytics->summarize(workspace()->id, (string) $request->input('period', '30')));
+        return response()->json($analytics->summarize($request->user(), workspace(), (string) $request->input('period', '30')));
     }
 }

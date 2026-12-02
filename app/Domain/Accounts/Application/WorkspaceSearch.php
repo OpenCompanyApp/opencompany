@@ -5,6 +5,7 @@ namespace App\Domain\Accounts\Application;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationScopes;
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\Channel;
 use App\Models\Document;
 use App\Models\Message;
@@ -25,6 +26,7 @@ class WorkspaceSearch
         private readonly AuthorizationScopes $scopes,
         private readonly AuthorizationService $authorization,
         private readonly AuthorizationFacts $facts,
+        private readonly WorkVisibility $work,
     ) {}
 
     /**
@@ -126,7 +128,7 @@ class WorkspaceSearch
             }), ['name', 'email']],
             'channels' => [$this->scopes->readableChannels($actor, $workspace), ['name', 'description']],
             'messages' => [Message::query()->whereIn('channel_id', $channels()), ['content']],
-            'tasks' => [Task::forWorkspace($workspace), ['title', 'description']],
+            'tasks' => [$this->work->tasks($actor, $workspace), ['title', 'description']],
             'documents' => [Document::forWorkspace($workspace), ['title', 'content']],
             default => throw new \LogicException('Unvalidated search resource type.'),
         };

@@ -1,6 +1,11 @@
 tags:
 - name: Work
-  description: Workspace tasks, approvals, agent runs, activity and usage.
+  description: >
+    Workspace tasks, approvals, agent runs, activity and usage. Channel-bound
+    work requires channel.read. Standalone work is visible to workspace members.
+    Counts, activity, related records and usage attributed to work follow the same
+    visibility rules. Targeting concealed work returns the same 404 as a missing record.
+    Mutation policies still apply to visible records.
 paths:
   /workspaces/{workspace}/tasks:
     parameters:
@@ -8,6 +13,7 @@ paths:
     get:
       operationId: listWorkTasks
       summary: List root tasks
+      description: Root tasks are filtered by workspace and channel.read before pagination. A channel filter must name a readable channel.
       tags:
       - Work
       security:
@@ -62,7 +68,7 @@ paths:
       - Work
       security:
       - sessionCookie: []
-      description: The authenticated human is the requester. Runtime source and execution context are server-owned.
+      description: The authenticated human is the requester. Runtime source and execution context are server-owned. A supplied channel or parent task must be visible to the caller, including on retries.
       parameters:
       - $ref: ../shared.yaml#/components/parameters/Csrf
       - $ref: ../shared.yaml#/components/parameters/IdempotencyKey
@@ -99,6 +105,7 @@ paths:
     get:
       operationId: getWorkTaskCounts
       summary: Get root task counts
+      description: Counts include only visible root tasks.
       tags:
       - Work
       security:
@@ -467,6 +474,7 @@ paths:
     get:
       operationId: listWorkApprovals
       summary: List approval requests
+      description: Channel-bound requests require channel.read. Standalone requests are visible to workspace members.
       tags:
       - Work
       security:
@@ -505,7 +513,7 @@ paths:
       - Work
       security:
       - sessionCookie: []
-      description: Executable context can only be produced by the trusted runtime.
+      description: Executable context can only be produced by the trusted runtime. The destination channel must be readable by the caller, including on retries.
       parameters:
       - $ref: ../shared.yaml#/components/parameters/Csrf
       - $ref: ../shared.yaml#/components/parameters/IdempotencyKey
@@ -898,6 +906,7 @@ components:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
         parent_task_id:
+          description: Null when there is no parent task or the caller cannot see the parent.
           anyOf:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
@@ -964,6 +973,7 @@ components:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
         parent_task_id:
+          description: Null when there is no parent task or the caller cannot see the parent.
           anyOf:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}

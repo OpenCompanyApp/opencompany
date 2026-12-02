@@ -112,7 +112,7 @@ paths:
       operationId: searchWorkspace
       tags: [Account]
       summary: Search one type of workspace resource
-      description: Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see.
+      description: Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see. Channel-bound tasks require channel.read and are filtered before pagination.
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Cursor'}
         - {$ref: '../shared.yaml#/components/parameters/Limit'}

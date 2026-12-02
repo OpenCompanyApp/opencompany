@@ -86,7 +86,11 @@ class SettingsCommands
     {
         $this->authorize($actor, $workspace, $command);
 
-        $result = $this->{self::COMMANDS[$command]}();
+        $method = self::COMMANDS[$command];
+        $result = match ($method) {
+            'pauseAgents', 'resumeAgents', 'resetAgents', 'retryFailedJobs' => $this->{$method}($actor),
+            default => $this->{$method}(),
+        };
 
         $this->authorization->recordChange($actor, $workspace, 'settings.command.'.$command, ['type' => 'workspace', 'id' => (string) $workspace->id], [
             'command' => $command,
@@ -120,45 +124,45 @@ class SettingsCommands
     }
 
     /** @return array{message: string, status: int} */
-    private function pauseAgents(): array
+    private function pauseAgents(User $actor): array
     {
         $count = User::where('type', 'agent')
             ->where('workspace_id', workspace()->id)
             ->whereNotIn('status', ['offline', 'paused'])
             ->update(['status' => 'paused']);
 
-        $tasks = Task::forWorkspace()
+        $tasks = app(ManageTasks::class)->visible($actor)
             ->whereIn('status', [Task::STATUS_PENDING, Task::STATUS_ACTIVE])
             ->whereNotNull('agent_id')
             ->get();
         foreach ($tasks as $task) {
-            app(ManageTasks::class)->transition($task->id, 'pause');
+            app(ManageTasks::class)->transition($actor, $task->id, 'pause');
         }
 
         return ['message' => "{$count} agent(s) and {$tasks->count()} task(s) paused.", 'status' => 200];
     }
 
     /** @return array{message: string, status: int} */
-    private function resumeAgents(): array
+    private function resumeAgents(User $actor): array
     {
         $count = User::where('type', 'agent')
             ->where('workspace_id', workspace()->id)
             ->whereIn('status', ['paused', 'sleeping'])
             ->update(['status' => 'idle']);
 
-        $tasks = Task::forWorkspace()
+        $tasks = app(ManageTasks::class)->visible($actor)
             ->where('status', Task::STATUS_PAUSED)
             ->whereNotNull('agent_id')
             ->get();
         foreach ($tasks as $task) {
-            app(ManageTasks::class)->transition($task->id, 'resume');
+            app(ManageTasks::class)->transition($actor, $task->id, 'resume');
         }
 
         return ['message' => "{$count} agent(s) and {$tasks->count()} task(s) resumed.", 'status' => 200];
     }
 
     /** @return array{message: string, status: int} */
-    private function resetAgents(): array
+    private function resetAgents(User $actor): array
     {
         $agents = User::where('type', 'agent')
             ->where('workspace_id', workspace()->id)
@@ -175,12 +179,12 @@ class SettingsCommands
             ]);
         }
 
-        $tasks = Task::forWorkspace()
+        $tasks = app(ManageTasks::class)->visible($actor)
             ->whereIn('agent_id', $agents->pluck('id'))
             ->whereIn('status', [Task::STATUS_ACTIVE, Task::STATUS_PENDING, Task::STATUS_PAUSED])
             ->get();
         foreach ($tasks as $task) {
-            app(ManageTasks::class)->transition($task->id, 'cancel');
+            app(ManageTasks::class)->transition($actor, $task->id, 'cancel');
         }
 
         return ['message' => "{$agents->count()} agent(s) reset to idle, {$tasks->count()} task(s) cancelled.", 'status' => 200];
@@ -200,7 +204,7 @@ class SettingsCommands
     }
 
     /** @return array{message: string, status: int} */
-    private function retryFailedJobs(): array
+    private function retryFailedJobs(User $actor): array
     {
         $runs = AgentRunRecord::forWorkspace()
             ->where('status', AgentRunRecord::STATUS_FAILED)
@@ -237,7 +241,7 @@ class SettingsCommands
                             'retry_of_agent_run_id' => $run->id,
                         ]),
                     ])->save();
-                    app(ManageTasks::class)->start($retryTask->id);
+                    app(ManageTasks::class)->start($actor, $retryTask->id);
                     $newTaskId = $retryTask->id;
                 }
 

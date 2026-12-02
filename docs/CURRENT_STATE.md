@@ -93,7 +93,10 @@ Closed on 2026-11-23 with tests (`tests/Feature/Authorization`):
 
 Closed on 2026-11-02 with tests: workspace scoping of list automation rules (API and agent tools),
 direct-message participant validation, the approver role and no-self-approval rule, and
-workspace-owned approvals reachable without a channel.
+workspace-owned approvals reachable without a channel. Work tasks and approvals linked
+to channels inherit `channel.read` in lists, details, relationships, mutations, counts,
+activity and search. VFS and task tools use the same scope, including on-behalf-of
+access. Work broadcasts tell clients to refresh through the authorized API.
 
 The v1 replay contract keeps task and approval channel authorization on every creation attempt,
 including replay. Retryable creates and commands declare `Idempotency-Key` in OpenAPI. Receipts
@@ -102,7 +105,7 @@ method and path. Telegram recovery uses a queued operation and a database claim 
 
 Still open: no members-settings UI for roles (API only); agent document access still uses the VFS
 document rules (`AuthorizesVfsDocuments`), not the engine; agent identity and memory documents
-are readable by every member; tasks, lists, tables, calendar and files have no per-resource ACL
+are readable by every member; lists, tables, calendar and files have no per-resource ACL
 beyond workspace scope; ledger retention pruning is not built; Spaces (pillar 5) replace channel
 membership and sharing rows later.
 

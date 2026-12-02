@@ -6,6 +6,7 @@ use App\Domain\Vfs\Core\VfsEntry;
 use App\Domain\Vfs\Core\VfsError;
 use App\Models\ListItem;
 use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -44,12 +45,12 @@ trait ResolvesVfsResourceDirectEntries
     private function directTaskEntry(User $agent, array $segments, string $path): ?VfsEntry
     {
         // Any listed task name, under any task listing (MountsVfsTasks naming contract).
-        $file = $this->taskFileSegments($segments, $path);
+        $file = $this->taskFileSegments($agent, $segments, $path);
         if ($file === null) {
             return null;
         }
 
-        $task = $this->vfsUuidOrNull($file[2]) !== null ? Task::forWorkspace()->with('agent:id,name')->find($file[2]) : null;
+        $task = $this->vfsUuidOrNull($file[2]) !== null ? app(WorkVisibility::class)->tasks($agent, workspace())->with('agent:id,name')->find($file[2]) : null;
         if ($task === null) {
             return null;
         }

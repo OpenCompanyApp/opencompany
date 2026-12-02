@@ -2,7 +2,7 @@
 
 namespace App\Agents\Tools\Tasks;
 
-use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\TaskStep;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -42,7 +42,7 @@ class UpdateTaskStep implements Tool
         try {
             $taskId = $request['taskId'];
 
-            $task = Task::query()->where('workspace_id', $this->agent->workspace_id)->find($taskId);
+            $task = app(WorkVisibility::class)->task($this->agent, $this->agent->workspace, $taskId);
             if (!$task) {
                 return "Error: Task '{$taskId}' not found.";
             }

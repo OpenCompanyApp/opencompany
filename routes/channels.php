@@ -3,6 +3,8 @@
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\Channel;
 use App\Models\Task;
+use App\Models\Workspace;
+use App\Domain\Work\Application\WorkVisibility;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Str;
 
@@ -73,7 +75,7 @@ Broadcast::channel('workspace.{workspaceId}.vfs', function ($user, $workspaceId)
     return $isWorkspaceParticipant($user, (string) $workspaceId);
 });
 
-// The task detail topic inherits the same workspace boundary as task updates.
+// A task topic is itself an identifier. Apply Work visibility before signing it.
 Broadcast::channel('task.{id}', function ($user, string $id) use ($isWorkspaceParticipant) {
     if (! Str::isUuid($id)) {
         return false;
@@ -81,5 +83,11 @@ Broadcast::channel('task.{id}', function ($user, string $id) use ($isWorkspacePa
 
     $workspaceId = Task::query()->whereKey($id)->value('workspace_id');
 
-    return is_string($workspaceId) && $isWorkspaceParticipant($user, $workspaceId);
+    if (! is_string($workspaceId) || ! $isWorkspaceParticipant($user, $workspaceId)) {
+        return false;
+    }
+
+    $workspace = Workspace::query()->find($workspaceId);
+
+    return $workspace !== null && app(WorkVisibility::class)->task($user, $workspace, $id) !== null;
 });

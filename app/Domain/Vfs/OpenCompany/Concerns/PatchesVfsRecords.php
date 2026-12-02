@@ -10,6 +10,7 @@ use App\Models\DataTableColumn;
 use App\Models\DataTableRow;
 use App\Models\ListItem;
 use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use App\Services\Memory\DocumentIndexingService;
 use Illuminate\Support\Facades\DB;
@@ -35,9 +36,9 @@ trait PatchesVfsRecords
     private function patchTask(User $agent, array $segments, string $path, string $patch, ?string $version, array $toolParameters): array
     {
         // Any listed task name patches the task it names (MountsVfsTasks naming contract).
-        $file = $this->taskFileSegments($segments, $path) ?? throw VfsError::notWritable($path);
+        $file = $this->taskFileSegments($agent, $segments, $path) ?? throw VfsError::notWritable($path);
 
-        $task = ($this->vfsUuidOrNull($file[2]) !== null ? Task::forWorkspace()->find($file[2]) : null) ?? throw VfsError::notFound($path);
+        $task = ($this->vfsUuidOrNull($file[2]) !== null ? app(WorkVisibility::class)->tasks($agent, workspace())->find($file[2]) : null) ?? throw VfsError::notFound($path);
         if ($task->agent_id !== $agent->id) {
             throw VfsError::permissionDenied($path, 'task is not assigned to this agent');
         }
@@ -68,8 +69,8 @@ trait PatchesVfsRecords
             'fields' => array_keys($fields),
         ], actionClass: VfsActionClass::REVERSIBLE_EDIT);
 
-        $fresh = DB::transaction(function () use ($task, $fields, $version, $path): Task {
-            $locked = Task::forWorkspace()->whereKey($task->id)->lockForUpdate()->first() ?? throw VfsError::notFound($path);
+        $fresh = DB::transaction(function () use ($agent, $task, $fields, $version, $path): Task {
+            $locked = app(WorkVisibility::class)->tasks($agent, workspace())->whereKey($task->id)->lockForUpdate()->first() ?? throw VfsError::notFound($path);
             $this->assertVersion($version, $this->taskVersion($locked), $path);
             $locked->update($fields);
 

@@ -17,6 +17,8 @@ Use `/api/v1/workspaces/{workspace}/…` for tenant resources. The path takes th
 
 Within the route group, scope object lookups to the resolved workspace and use `AuthorizationService` for domain decisions. The workspace write guard enforces `workspace.write` for unsafe workspace requests. Resource policies still apply after the guard. Use 404 for objects the caller cannot see and return a 403 with the stable reason code for a visible but denied action.
 
+Tasks and approvals linked to a channel inherit `channel.read`. Standalone work remains visible within the workspace. Apply the filter before pagination, aggregation, relationship loading or mutation. A concealed parent task is serialized with a null relationship and ID. Search and the command palette use the same Work scope.
+
 ## Errors
 
 An API failure is a JSON object even without an `Accept` header. Clients branch on `code` and use the localized `message` for display. Validation identifies fields with an `errors` map. `next` and `trace_ref` are optional nullable strings for recovery actions and decision traces.
@@ -104,6 +106,8 @@ Work and Chat projections redact credential fields recursively and remove recogn
 The bundle includes the [realtime appendix](../../api/openapi/realtime.yaml) as `x-realtime`. It lists topic templates, access rules, exact wire event names and payload fields. PHP advertises `driver: reverb` in ClientConfig and signs guarded subscriptions through `POST /api/v1/realtime/auth`. That operation takes the Pusher form fields `socket_id` and `channel_name` and returns `auth` and, on presence topics, `channel_data`.
 
 Keep Echo and Pusher behind the SPA adapter. PHP still emits the current frames, including legacy camelCase payloads. Each area normalizes its resources and event payloads as it ports, and updates the appendix when it changes the wire. The Rust backend advertises `driver: stream` and its URL for the OpenCompany stream protocol (GIN-2783).
+
+Work's Reverb notifications carry only a refresh flag. Workspace subscribers can hold different channel memberships, so refresh through the API to get the caller's visible records and totals. Task-specific subscriptions also require current visibility of the task when signing.
 
 ## Spec ownership, verification and deprecation
 

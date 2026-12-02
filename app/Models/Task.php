@@ -144,7 +144,8 @@ class Task extends Model
         $array['channelId'] = $this->channel_id;
         $array['triggerMessageId'] = $this->trigger_message_id;
         $array['listItemId'] = $this->list_item_id;
-        $array['parentTaskId'] = $this->parent_task_id;
+        $array['parent_task_id'] = $array['parentTaskId'] = $this->projectedParentId();
+        unset($array['parent_is_visible']);
         $array['source'] = $this->source;
         $array['startedAt'] = $this->started_at;
         $array['completedAt'] = $this->completed_at;
@@ -153,6 +154,12 @@ class Task extends Model
         $array['updatedAt'] = $this->updated_at;
 
         return $array;
+    }
+
+    /** Return the relationship key only when the caller's projection can see it. */
+    public function projectedParentId(): ?string
+    {
+        return $this->getAttribute('parent_is_visible') === false ? null : $this->parent_task_id;
     }
 
     // Relationships
@@ -290,7 +297,8 @@ class Task extends Model
         return $this;
     }
 
-    public function cancel(): self
+    /** @param  (callable(Builder<Task>): Builder<Task>)|null  $visibleChildren */
+    public function cancel(?callable $visibleChildren = null): self
     {
         if ($this->status === self::STATUS_CANCELLED) {
             return $this;
@@ -308,8 +316,9 @@ class Task extends Model
         Task::where('workspace_id', $this->workspace_id)
             ->where('parent_task_id', $this->id)
             ->whereIn('status', [self::STATUS_ACTIVE, self::STATUS_PENDING, self::STATUS_PAUSED])
+            ->when($visibleChildren, fn (Builder $query) => $visibleChildren($query))
             ->get()
-            ->each->cancel();
+            ->each(fn (Task $child) => $child->cancel($visibleChildren));
 
         // Queue workers and tools treat this timestamp as a cooperative stop
         // signal. A process already inside an external API call cannot be killed

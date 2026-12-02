@@ -20,14 +20,15 @@ class WorkspaceActivity
     public function __construct(
         private AuthorizationScopes $authorization,
         private WorkspaceActors $actors,
+        private WorkVisibility $work,
     ) {}
 
     /** @param array<string, mixed> $filters */
     public function query(User $actor, array $filters): Builder
     {
         $workspace = workspace();
-        $tasks = DB::table('tasks')->where('workspace_id', $workspace->id);
-        $approvals = DB::table('approval_requests')->where('workspace_id', $workspace->id);
+        $tasks = $this->work->tasks($actor, $workspace)->toBase();
+        $approvals = $this->work->approvals($actor, $workspace)->toBase();
         $channels = $this->authorization->readableChannels($actor, $workspace)->select('channels.id');
         $messages = DB::table('messages')->join('channels', 'channels.id', '=', 'messages.channel_id')
             ->whereIn('messages.channel_id', $channels);

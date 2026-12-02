@@ -6,6 +6,7 @@ use App\Domain\Vfs\Core\VfsBudget;
 use App\Domain\Vfs\Core\VfsEntry;
 use App\Domain\Vfs\Core\VfsError;
 use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -55,13 +56,13 @@ trait MountsVfsTasks
         if (count($segments) === 1) {
             return $this->paginateVfsStaticEntries($this->taskRootEntries(), $budget->maxEntries, $state);
         }
-        if ($this->taskFileSegments($segments, $path) !== null) {
+        if ($this->taskFileSegments($agent, $segments, $path) !== null) {
             // A task file is not a directory; never fall back to listing the
             // parent (that made a listed name look like a folder).
             throw VfsError::notReadable($path);
         }
 
-        $query = Task::forWorkspace()->with('agent:id,name');
+        $query = app(WorkVisibility::class)->tasks($agent, workspace())->with('agent:id,name');
         $label = $segments[1] ?? '';
         $maxDepth = match ($label) {
             'by-id', 'open', 'completed' => 2,
@@ -88,7 +89,7 @@ trait MountsVfsTasks
         } elseif ($label === 'completed') {
             $query->where('status', Task::STATUS_COMPLETED);
         } elseif ($label === 'by-status' && ! isset($segments[2])) {
-            $entries = Task::forWorkspace()
+            $entries = app(WorkVisibility::class)->tasks($agent, workspace())
                 ->select('status')
                 ->whereNotNull('status')
                 ->distinct()
@@ -151,7 +152,7 @@ trait MountsVfsTasks
      *
      * @throws VfsError not_found when a file-shaped token matches no task
      */
-    private function taskFileSegments(array $segments, string $path): ?array
+    private function taskFileSegments(User $agent, array $segments, string $path): ?array
     {
         $position = match ($segments[1] ?? null) {
             'by-id', 'open', 'completed' => 2,
@@ -169,7 +170,7 @@ trait MountsVfsTasks
             return null;
         }
 
-        return ['tasks', 'by-id', $this->resolveTaskToken($segments[$position], $path)->id];
+        return ['tasks', 'by-id', $this->resolveTaskToken($agent, $segments[$position], $path)->id];
     }
 
     private function taskTokenLooksLikeFile(string $token): bool
@@ -187,7 +188,7 @@ trait MountsVfsTasks
      *
      * @throws VfsError not_found
      */
-    private function resolveTaskToken(string $token, string $path): Task
+    private function resolveTaskToken(User $agent, string $token, string $path): Task
     {
         $bare = preg_replace('/\.md$/i', '', $token) ?? $token;
         $notFound = fn (): VfsError => new VfsError('not_found', "Path not found: {$path}", [
@@ -196,11 +197,11 @@ trait MountsVfsTasks
         ]);
 
         if (Str::isUuid($bare) || preg_match(self::ID_SUFFIX_PATTERN, $bare) !== 1) {
-            return ($this->vfsUuidOrNull($bare) !== null ? Task::forWorkspace()->with(['agent:id,name', 'steps'])->find($bare) : null) ?? throw $notFound();
+            return ($this->vfsUuidOrNull($bare) !== null ? app(WorkVisibility::class)->tasks($agent, workspace())->with(['agent:id,name', 'steps'])->find($bare) : null) ?? throw $notFound();
         }
 
         preg_match(self::ID_SUFFIX_PATTERN, $bare, $m);
-        $matches = $this->whereIdLike(Task::forWorkspace()->with(['agent:id,name', 'steps']), 'id', '%'.$m[2])->limit(2)->get();
+        $matches = $this->whereIdLike(app(WorkVisibility::class)->tasks($agent, workspace())->with(['agent:id,name', 'steps']), 'id', '%'.$m[2])->limit(2)->get();
 
         return $matches->count() === 1 ? $matches->first() : throw $notFound();
     }
@@ -226,19 +227,19 @@ trait MountsVfsTasks
     {
         if (($segments[1] ?? null) === 'counts.json') {
             return json_encode([
-                'total' => Task::forWorkspace()->count(),
-                'open' => Task::forWorkspace()->whereNotIn('status', [Task::STATUS_COMPLETED, Task::STATUS_CANCELLED, Task::STATUS_FAILED])->count(),
-                'completed' => Task::forWorkspace()->where('status', Task::STATUS_COMPLETED)->count(),
+                'total' => app(WorkVisibility::class)->tasks($agent, workspace())->count(),
+                'open' => app(WorkVisibility::class)->tasks($agent, workspace())->whereNotIn('status', [Task::STATUS_COMPLETED, Task::STATUS_CANCELLED, Task::STATUS_FAILED])->count(),
+                'completed' => app(WorkVisibility::class)->tasks($agent, workspace())->where('status', Task::STATUS_COMPLETED)->count(),
             ], JSON_PRETTY_PRINT);
         }
 
         if (($segments[1] ?? null) === 'recent.md') {
-            return Task::forWorkspace()->latest('updated_at')->limit(25)->get()->map(fn (Task $task): string => "- [{$task->status}] {$task->title} ({$task->id})")->implode("\n");
+            return app(WorkVisibility::class)->tasks($agent, workspace())->latest('updated_at')->limit(25)->get()->map(fn (Task $task): string => "- [{$task->status}] {$task->title} ({$task->id})")->implode("\n");
         }
 
-        $file = $this->taskFileSegments($segments, $path);
+        $file = $this->taskFileSegments($agent, $segments, $path);
         if ($file !== null) {
-            $task = ($this->vfsUuidOrNull($file[2]) !== null ? Task::forWorkspace()->with(['agent:id,name', 'steps'])->find($file[2]) : null) ?? throw VfsError::notFound($path);
+            $task = ($this->vfsUuidOrNull($file[2]) !== null ? app(WorkVisibility::class)->tasks($agent, workspace())->with(['agent:id,name', 'steps'])->find($file[2]) : null) ?? throw VfsError::notFound($path);
             $budget->recordCanonicalPath("/tasks/by-id/{$task->id}");
 
             return $this->taskMarkdown($task);

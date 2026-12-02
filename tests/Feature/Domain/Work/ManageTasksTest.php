@@ -8,11 +8,11 @@ use App\Models\Channel;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Models\WorkspaceMember;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Str;
 use Mockery;
 use Tests\TestCase;
 
@@ -23,22 +23,18 @@ class ManageTasksTest extends TestCase
     public function test_manual_task_lifecycle_and_steps_are_workspace_scoped(): void
     {
         $requester = User::factory()->create(['type' => 'human']);
-        WorkspaceMember::create([
-            'workspace_id' => $this->workspace->id,
-            'user_id' => $requester->id,
-            'role' => 'member',
-        ]);
+        $this->actingAs($requester);
         $tasks = app(ManageTasks::class);
 
-        $task = $tasks->create([
+        $task = $tasks->create($requester, [
             'title' => 'Prepare briefing',
             'description' => 'Collect notes',
             'requesterId' => $requester->id,
         ]);
 
-        $started = $tasks->start($task->id);
-        $step = $tasks->addStep($task->id, ['description' => 'Collected sources']);
-        $completed = $tasks->transition($task->id, 'complete', ['response' => 'Done']);
+        $started = $tasks->start($requester, $task->id);
+        $step = $tasks->addStep($requester, $task->id, ['description' => 'Collected sources']);
+        $completed = $tasks->transition($requester, $task->id, 'complete', ['response' => 'Done']);
 
         $this->assertSame(Task::STATUS_ACTIVE, $started->status);
         $this->assertSame('Collected sources', $step->description);
@@ -51,9 +47,10 @@ class ManageTasksTest extends TestCase
         Bus::fake();
 
         $requester = User::factory()->create(['type' => 'human']);
+        $this->actingAs($requester);
         $agent = User::factory()->agent()->create();
         $task = Task::create([
-            'id' => 'assigned-task',
+            'id' => (string) Str::uuid(),
             'workspace_id' => $this->workspace->id,
             'title' => 'Assigned work',
             'type' => Task::TYPE_CUSTOM,
@@ -63,7 +60,7 @@ class ManageTasksTest extends TestCase
             'agent_id' => $agent->id,
         ]);
 
-        app(ManageTasks::class)->start($task->id);
+        app(ManageTasks::class)->start($requester, $task->id);
 
         Bus::assertDispatched(ExecuteAgentTaskJob::class);
     }
@@ -71,9 +68,10 @@ class ManageTasksTest extends TestCase
     public function test_dispatch_failure_returns_claimed_task_to_waiting_state(): void
     {
         $requester = User::factory()->create(['type' => 'human']);
+        $this->actingAs($requester);
         $agent = User::factory()->agent()->create();
         $task = Task::create([
-            'id' => 'dispatch-failure-task',
+            'id' => (string) Str::uuid(),
             'workspace_id' => $this->workspace->id,
             'title' => 'Queue insert will fail',
             'type' => Task::TYPE_CUSTOM,
@@ -87,7 +85,7 @@ class ManageTasksTest extends TestCase
         app()->instance(Dispatcher::class, $dispatcher);
 
         try {
-            app(ManageTasks::class)->start($task->id);
+            app(ManageTasks::class)->start($requester, $task->id);
             $this->fail('A failed physical dispatch should remain visible to the caller.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Queue storage unavailable.', $exception->getMessage());
@@ -101,12 +99,14 @@ class ManageTasksTest extends TestCase
     public function test_list_can_filter_chat_tasks_by_channel(): void
     {
         $requester = User::factory()->create(['type' => 'human']);
+        $this->actingAs($requester);
         $agent = User::factory()->agent()->create();
         $keptChannel = Channel::factory()->dm()->create(['workspace_id' => $this->workspace->id]);
         $otherChannel = Channel::factory()->dm()->create(['workspace_id' => $this->workspace->id]);
+        $keptChannel->members()->create(['user_id' => $requester->id, 'role' => 'member']);
 
         Task::create([
-            'id' => 'visible-chat-run',
+            'id' => (string) Str::uuid(),
             'workspace_id' => $this->workspace->id,
             'title' => 'Visible chat run',
             'type' => Task::TYPE_CUSTOM,
@@ -118,7 +118,7 @@ class ManageTasksTest extends TestCase
             'channel_id' => $keptChannel->id,
         ]);
         Task::create([
-            'id' => 'other-chat-run',
+            'id' => (string) Str::uuid(),
             'workspace_id' => $this->workspace->id,
             'title' => 'Other chat run',
             'type' => Task::TYPE_CUSTOM,
@@ -130,7 +130,7 @@ class ManageTasksTest extends TestCase
             'channel_id' => $otherChannel->id,
         ]);
 
-        $result = app(ManageTasks::class)->list([
+        $result = app(ManageTasks::class)->list($requester, [
             'source' => Task::SOURCE_CHAT,
             'channelId' => $keptChannel->id,
         ]);
@@ -146,8 +146,9 @@ class ManageTasksTest extends TestCase
             'slug' => 'other',
         ]);
         $requester = User::factory()->create(['type' => 'human']);
+        $this->actingAs($requester);
         $task = Task::create([
-            'id' => 'other-task',
+            'id' => (string) Str::uuid(),
             'workspace_id' => $otherWorkspace->id,
             'title' => 'Other work',
             'type' => Task::TYPE_CUSTOM,
@@ -159,7 +160,7 @@ class ManageTasksTest extends TestCase
 
         $this->expectException(ModelNotFoundException::class);
 
-        app(ManageTasks::class)->updateStep($task->id, $step->id, [
+        app(ManageTasks::class)->updateStep($requester, $task->id, $step->id, [
             'description' => 'Should not update',
         ]);
     }

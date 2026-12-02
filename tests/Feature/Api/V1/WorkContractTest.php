@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Events\ApprovalCreated;
+use App\Events\TaskUpdated;
 use App\Events\WorkApprovalChanged;
+use App\Models\DirectMessage;
 use App\Events\WorkTaskChanged;
 use App\Models\AgentRunRecord;
 use App\Models\ApprovalRequest;
@@ -281,10 +284,7 @@ class WorkContractTest extends TestCase
             && array_map(fn ($channel) => $channel->name, $event->broadcastOn()) === [
                 'private-workspace.'.$this->workspace->id.'.tasks', 'private-task.'.$task->id,
             ]
-            && $event->broadcastWith() === [
-                'action' => 'started',
-                'task' => ['id' => $task->id, 'status' => 'active', 'title' => $task->title, 'parent_task_id' => null],
-            ]);
+            && $event->broadcastWith() === ['refresh' => true]);
 
         $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
         $approval = ApprovalRequest::factory()->create([
@@ -296,10 +296,114 @@ class WorkContractTest extends TestCase
 
         Event::assertDispatched(WorkApprovalChanged::class, fn (WorkApprovalChanged $event) => $event->broadcastAs() === 'approval.updated'
             && $event->broadcastOn()[0]->name === 'private-workspace.'.$this->workspace->id.'.approvals'
-            && $event->broadcastWith() === [
-                'action' => 'resolved',
-                'approval' => ['id' => $approval->id, 'workspace_id' => $this->workspace->id, 'status' => 'approved'],
-            ]);
+            && $event->broadcastWith() === ['refresh' => true]);
+    }
+
+    public function test_private_chat_work_is_concealed_across_work_search_relationships_and_mutations(): void
+    {
+        $viewer = User::factory()->create();
+        $participant = User::factory()->create();
+        $this->actingAs($participant);
+        $this->actingAs($viewer); // Even workspace administrators need channel access.
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $channel = Channel::factory()->private()->create();
+        $channel->members()->create(['user_id' => $participant->id, 'role' => 'member']);
+        $foreign = Workspace::create(['name' => 'Other', 'slug' => 'other-channel-work']);
+        $foreignChannel = Channel::factory()->public()->create(['workspace_id' => $foreign->id]);
+        $root = $this->task($viewer, $this->workspace, ['title' => 'Visibility example root']);
+        $hidden = $this->task($participant, $this->workspace, [
+            'title' => 'Visibility example private task', 'channel_id' => $channel->id, 'agent_id' => $agent->id,
+        ]);
+        $hiddenChild = $this->task($participant, $this->workspace, [
+            'channel_id' => $channel->id, 'parent_task_id' => $root->id,
+        ]);
+        $visibleChild = $this->task($viewer, $this->workspace, ['parent_task_id' => $hidden->id]);
+        $this->task($participant, $this->workspace, ['channel_id' => $foreignChannel->id]);
+        $step = $hidden->addStep('Private step');
+        $run = AgentRunRecord::ensureForTask($hidden, AgentRunRecord::KIND_ASSIGNED_TASK);
+        $approval = ApprovalRequest::factory()->action()->create([
+            'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id, 'channel_id' => $channel->id,
+            'title' => 'Private approval',
+        ]);
+        $standalone = ApprovalRequest::factory()->action()->create([
+            'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id,
+        ]);
+
+        $this->callWork('GET', '/tasks', 200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $root->id);
+        $this->callWork('GET', '/tasks/counts', 200)->assertJsonPath('total', 1);
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $root->id])
+            ->assertJsonPath('subtask_count', 0)->assertJsonCount(0, 'subtasks');
+        $this->callWork('GET', '/tasks/{task}/subtasks', 200, parameters: ['{task}' => $root->id])
+            ->assertJsonCount(0, 'data');
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $visibleChild->id])
+            ->assertJsonPath('parent_task_id', null)->assertJsonPath('parent_task', null);
+        $this->callWork('GET', '/search?q=Visibility%20example&type=tasks&limit=1', 200)
+            ->assertJsonPath('data.0.id', $root->id)->assertJsonPath('meta.has_more', false);
+        $this->callWork('GET', '/agent-runs', 200)->assertJsonCount(0, 'data');
+        $this->callWork('GET', '/agent-runs/{run}', 404, parameters: ['{run}' => $run->id]);
+        $this->callWork('POST', '/agent-runs/{run}/revert', 404, parameters: ['{run}' => $run->id]);
+        $this->callWork('GET', '/approvals', 200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $standalone->id);
+        $this->callWork('GET', '/approvals/counts', 200)->assertJsonPath('pending', 1);
+        $this->callWork('GET', '/work-status', 200)->assertJsonPath('pending_approvals', 1);
+        $this->callWork('GET', '/activity?type=approval_needed', 200)->assertJsonCount(1, 'data');
+
+        $taskPath = ['{task}' => $hidden->id, '{step}' => $step->id];
+        $this->callWork('GET', '/tasks/{task}', 404, parameters: $taskPath);
+        $this->callWork('GET', '/tasks/{task}/steps/{step}', 404, parameters: $taskPath);
+        $this->callWork('PATCH', '/tasks/{task}', 404, ['title' => 'Changed'], $taskPath);
+        $this->callWork('DELETE', '/tasks/{task}', 404, parameters: $taskPath);
+        $this->callWork('POST', '/tasks/{task}/transitions', 404, ['action' => 'start'], $taskPath);
+        $this->callWork('POST', '/tasks/{task}/steps/{step}/complete', 404, parameters: $taskPath);
+        $this->callWork('POST', '/tasks', 404, ['title' => 'New child', 'parent_task_id' => $hidden->id],
+            headers: ['Idempotency-Key' => 'hidden-parent']);
+        $this->callWork('POST', '/tasks', 404, ['title' => 'New task', 'channel_id' => $channel->id],
+            headers: ['Idempotency-Key' => 'hidden-channel-task']);
+        $approvalPath = ['{approval}' => $approval->id];
+        $this->callWork('GET', '/approvals/{approval}', 404, parameters: $approvalPath);
+        $this->callWork('POST', '/approvals/{approval}/decision', 404, ['decision' => 'rejected'], $approvalPath);
+        $this->callWork('POST', '/approvals', 404, [
+            'type' => 'action', 'title' => 'New approval', 'requester_id' => $agent->id, 'channel_id' => $channel->id,
+        ], headers: ['Idempotency-Key' => 'hidden-channel-approval']);
+        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'cancel'], ['{task}' => $root->id]);
+        $this->assertSame('pending', $hiddenChild->fresh()->status);
+        $this->assertSame('pending', $approval->fresh()->status);
+
+        $this->actingAs($participant);
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: $taskPath)->assertJsonPath('steps.0.id', $step->id);
+        $this->callWork('GET', '/tasks/{task}/subtasks', 200, parameters: ['{task}' => $root->id])
+            ->assertJsonPath('data.0.id', $hiddenChild->id);
+        $this->callWork('GET', '/search?q=Visibility%20example&type=tasks&limit=1', 200)
+            ->assertJsonPath('meta.has_more', true);
+        $this->callWork('GET', '/approvals/{approval}', 200, parameters: $approvalPath)->assertJsonPath('id', $approval->id);
+        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'rejected'], $approvalPath);
+    }
+
+    public function test_dm_participants_can_read_work_and_broadcasts_contain_only_a_refresh_signal(): void
+    {
+        $participant = User::factory()->create();
+        $outsider = User::factory()->create();
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $dm = Channel::factory()->dm()->create();
+        // DMs also support historical participant links without membership rows.
+        DirectMessage::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id, 'channel_id' => $dm->id,
+            'user1_id' => $participant->id, 'user2_id' => $agent->id,
+        ]);
+        $task = $this->task($participant, $this->workspace, ['channel_id' => $dm->id]);
+        $approval = ApprovalRequest::factory()->create([
+            'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id, 'channel_id' => $dm->id,
+        ]);
+
+        $this->actingAs($outsider);
+        $this->callWork('GET', '/tasks/{task}', 404, parameters: ['{task}' => $task->id]);
+        $this->callWork('GET', '/approvals/{approval}', 404, parameters: ['{approval}' => $approval->id]);
+
+        $this->actingAs($participant);
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id]);
+        $this->callWork('GET', '/approvals/{approval}', 200, parameters: ['{approval}' => $approval->id]);
+        foreach ([new TaskUpdated($task), new WorkTaskChanged($task), new ApprovalCreated($approval), new WorkApprovalChanged($approval)] as $event) {
+            $this->assertSame(['refresh' => true], $event->broadcastWith());
+        }
     }
 
     private function task(User $requester, Workspace $workspace, array $fields = []): Task

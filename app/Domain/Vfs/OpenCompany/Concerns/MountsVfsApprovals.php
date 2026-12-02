@@ -7,6 +7,7 @@ use App\Domain\Vfs\Core\VfsEntry;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
 use App\Models\ApprovalRequest;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,9 +51,8 @@ trait MountsVfsApprovals
      */
     private function agentApprovalsQuery(User $agent): Builder
     {
-        return ApprovalRequest::query()
-            ->where('requester_id', $agent->id)
-            ->where('workspace_id', $agent->workspace_id);
+        return app(WorkVisibility::class)->approvals($agent, workspace())
+            ->where('requester_id', $agent->id);
     }
 
     /**

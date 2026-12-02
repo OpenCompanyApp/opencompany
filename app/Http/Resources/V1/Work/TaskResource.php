@@ -30,7 +30,7 @@ class TaskResource extends V1Resource
             'requester_id' => $row->requester_id,
             'channel_id' => $row->channel_id,
             'list_item_id' => $row->list_item_id,
-            'parent_task_id' => $row->parent_task_id,
+            'parent_task_id' => $row->projectedParentId(),
             'created_at' => self::timestamp($row->created_at),
             'updated_at' => self::timestamp($row->updated_at),
             'started_at' => self::timestamp($row->started_at),

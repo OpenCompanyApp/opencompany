@@ -14,7 +14,7 @@ class WorkReportController
 {
     public function status(EmptyRequest $request, WorkspaceStatusService $status): WorkspaceStatusResource
     {
-        $payload = $status->gather(workspace()->id);
+        $payload = $status->gather(workspace()->id, actor: $request->actor());
         unset($payload['conversation']);
 
         return new WorkspaceStatusResource($payload);
@@ -22,6 +22,6 @@ class WorkReportController
 
     public function usage(WorkReportRequest $request, TokenAnalytics $analytics): TokenUsageResource
     {
-        return new TokenUsageResource($analytics->summarize(workspace()->id, (string) $request->validated('period', '30')));
+        return new TokenUsageResource($analytics->summarize($request->actor(), workspace(), (string) $request->validated('period', '30')));
     }
 }

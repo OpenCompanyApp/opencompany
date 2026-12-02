@@ -2,7 +2,6 @@
 
 namespace App\Domain\Work\Application;
 
-use App\Domain\Chat\Application\Channels;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\User;
@@ -12,12 +11,12 @@ use Illuminate\Support\Str;
 /** Workspace approval reads and creation of human-authored requests with no executable context. */
 class ManageApprovals
 {
-    public function __construct(private WorkspaceActors $actors) {}
+    public function __construct(private WorkspaceActors $actors, private WorkVisibility $visibility) {}
 
     /** @return Builder<ApprovalRequest> */
-    public function query(?string $status = null, ?string $search = null, ?string $type = null): Builder
+    public function query(User $actor, ?string $status = null, ?string $search = null, ?string $type = null): Builder
     {
-        return ApprovalRequest::forWorkspace()->with([
+        return $this->visibility->approvals($actor, workspace())->with([
             'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
             'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
         ])
@@ -30,9 +29,9 @@ class ManageApprovals
     }
 
     /** @return array{total: int, pending: int, approved: int, rejected: int} */
-    public function counts(): array
+    public function counts(User $actor): array
     {
-        $byStatus = ApprovalRequest::forWorkspace()->selectRaw('status, count(*) as count')
+        $byStatus = $this->visibility->approvals($actor, workspace())->selectRaw('status, count(*) as count')
             ->groupBy('status')->pluck('count', 'status');
 
         return [
@@ -41,24 +40,6 @@ class ManageApprovals
             'approved' => (int) ($byStatus['approved'] ?? 0),
             'rejected' => (int) ($byStatus['rejected'] ?? 0),
         ];
-    }
-
-    /**
-     * Resolve the requester and authorize the channel on every attempt,
-     * including attempts that can replay a stored approval response.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array{User, Channel}
-     */
-    public function resolveCreateReferences(User $actor, array $data): array
-    {
-        $requester = User::query()
-            ->where('id', $data['requester_id'])
-            ->where('type', 'agent')
-            ->where('workspace_id', workspace()->id)
-            ->firstOrFail();
-
-        return [$requester, app(Channels::class)->resolve($actor, $data['channel_id'])];
     }
 
     /** @param array<string, mixed> $data Validated fields from a human client. */
@@ -80,5 +61,26 @@ class ManageApprovals
         ]);
 
         return $approval->load(['requester', 'channel']);
+    }
+
+    /**
+     * Resolve both requested targets before creating an approval or serving a
+     * request replay. A hidden channel and an unknown channel look alike.
+     *
+     * @param array<string, mixed> $data
+     * @return array{User, Channel}
+     */
+    public function resolveCreateReferences(User $actor, array $data): array
+    {
+        $requester = User::query()
+            ->where('id', $data['requester_id'])
+            ->where('type', 'agent')
+            ->where('workspace_id', workspace()->id)
+            ->firstOrFail();
+
+        $channel = $this->visibility->channels($actor, workspace())
+            ->findOrFail($data['channel_id']);
+
+        return [$requester, $channel];
     }
 }

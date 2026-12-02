@@ -3,9 +3,7 @@
 namespace App\Events;
 
 use App\Models\ApprovalRequest;
-use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
@@ -21,20 +19,14 @@ class ApprovalCreated implements ShouldBroadcast
 
     public function broadcastOn(): array
     {
-        $workspaceId = User::where('id', $this->approval->requester_id)->value('workspace_id');
-
-        return [
-            // Invariant: private — approval titles/descriptions are workspace
-            // data; routes/channels.php admits workspace members only.
-            new PrivateChannel('workspace.' . $workspaceId . '.approvals'),
-        ];
+        return [new PrivateChannel('workspace.'.$this->approval->workspace_id.'.approvals')];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{refresh: true} */
     public function broadcastWith(): array
     {
-        return [
-            'approval' => $this->approval->load('requester'),
-        ];
+        // Workspace subscribers may have different channel memberships.
+        // Leave all record identifiers, status and content to authorized reads.
+        return ['refresh' => true];
     }
 }
