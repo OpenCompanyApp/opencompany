@@ -10,6 +10,7 @@
         "lint": "eslint src",
         "test": "vitest run",
         "e2e": "playwright test",
+        "icons:generate": "node scripts/icons.mjs",
         "api:types": "openapi-typescript ../../api/openapi/dist/openapi.yaml -o src/api/schema.d.ts"
     },
     "dependencies": {

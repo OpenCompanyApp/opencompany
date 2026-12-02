@@ -1,6 +1,14 @@
+<script lang="ts">
+import { addCollection, Icon as IconifyIcon } from '@iconify/vue/offline'
+import collections from './icons.generated'
+
+// Register once before any shared wrapper renders. The offline entry point has
+// no API provider, so even unknown names from saved data cannot trigger egress.
+for (const collection of collections) addCollection(collection)
+</script>
+
 <script setup lang="ts">
 import { computed, type HTMLAttributes } from 'vue'
-import { Icon as IconifyIcon } from '@iconify/vue'
 
 interface Props {
   name?: string

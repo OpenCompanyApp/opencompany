@@ -22,26 +22,26 @@ export interface AreaModule {
 }
 
 const legacy = (
-    id: string, label: string, icon: string, section: Section, shortcut?: string,
+    id: string, label: string, icons: [string, string], section: Section, shortcut?: string,
 ): NavItem => ({
-    id, label, icon: `ph:${icon}`, iconActive: `ph:${icon}-fill`, section, shortcut,
+    id, label, icon: icons[0], iconActive: icons[1], section, shortcut,
     legacy_href: id, adminOnly: section === 'admin',
 })
 
 const legacyItems: NavItem[] = [
-    legacy('tasks', 'Tasks', 'check-square', 'agent-work', 'G T'),
-    legacy('approvals', 'Approvals', 'seal-check', 'agent-work', 'G A'),
-    legacy('org', 'Organization', 'tree-structure', 'agent-work', 'G O'),
-    legacy('routines', 'Routines', 'lightning', 'agent-work'),
-    legacy('chat', 'Chat', 'chat-circle', 'office', 'G C'),
-    legacy('docs', 'Docs', 'file-text', 'office', 'G D'),
-    legacy('files', 'Files', 'folder', 'office'),
-    legacy('tables', 'Tables', 'table', 'office'),
-    legacy('calendar', 'Calendar', 'calendar', 'office'),
-    legacy('lists', 'Lists', 'kanban', 'office'),
-    legacy('activity', 'Activity', 'pulse', 'other'),
-    legacy('integrations', 'Integrations', 'plugs-connected', 'admin'),
-    legacy('settings', 'Settings', 'gear', 'admin', 'G S'),
+    legacy('tasks', 'Tasks', ['ph:check-square', 'ph:check-square-fill'], 'agent-work', 'G T'),
+    legacy('approvals', 'Approvals', ['ph:seal-check', 'ph:seal-check-fill'], 'agent-work', 'G A'),
+    legacy('org', 'Organization', ['ph:tree-structure', 'ph:tree-structure-fill'], 'agent-work', 'G O'),
+    legacy('routines', 'Routines', ['ph:lightning', 'ph:lightning-fill'], 'agent-work'),
+    legacy('chat', 'Chat', ['ph:chat-circle', 'ph:chat-circle-fill'], 'office', 'G C'),
+    legacy('docs', 'Docs', ['ph:file-text', 'ph:file-text-fill'], 'office', 'G D'),
+    legacy('files', 'Files', ['ph:folder', 'ph:folder-fill'], 'office'),
+    legacy('tables', 'Tables', ['ph:table', 'ph:table-fill'], 'office'),
+    legacy('calendar', 'Calendar', ['ph:calendar', 'ph:calendar-fill'], 'office'),
+    legacy('lists', 'Lists', ['ph:kanban', 'ph:kanban-fill'], 'office'),
+    legacy('activity', 'Activity', ['ph:pulse', 'ph:pulse-fill'], 'other'),
+    legacy('integrations', 'Integrations', ['ph:plugs-connected', 'ph:plugs-connected-fill'], 'admin'),
+    legacy('settings', 'Settings', ['ph:gear', 'ph:gear-fill'], 'admin', 'G S'),
 ]
 
 /** An area replaces its legacy entry by ID and retains its sidebar position. */

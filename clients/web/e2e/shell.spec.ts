@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
 const spa = (path: string) => base.replace(/\/$/, '') + path
@@ -46,4 +46,16 @@ test('loads the workspace shell, switches workspaces, changes theme and signs ou
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
     await page.goto(spa('/w/test-workspace'))
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+})
+
+test('renders shell and area icons while third-party requests are blocked', async ({ page }) => {
+    // The automatic fixture blocks external origins before the first navigation.
+    await page.goto(spa('/w/test-workspace/tables'))
+    await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+
+    await expect(page.getByRole('heading', { name: 'Tables', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Tables', exact: true }).locator('svg path')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New Table', exact: true }).locator('svg path')).toBeVisible()
 })
