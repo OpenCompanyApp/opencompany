@@ -10,13 +10,14 @@ use pcre2::bytes::Regex;
 use serde_json::json;
 use std::cmp::Ordering;
 
+mod text;
+
 pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     let args = registry::args(cx.name, cx.spec, cx.argv, cx.literal, cx.glob)?;
-    let content = input(cx, &args)?;
-    let stdout = if cx.name == "base64" {
-        base64(&args, &content)?
-    } else {
-        sort(&args, &content)?
+    let stdout = match cx.name {
+        "base64" => base64(&args, &input(cx, &args, 0)?)?,
+        "sort" => sort(&args, &input(cx, &args, 0)?)?,
+        _ => return text::dispatch(cx, &args),
     };
     Ok(Segment {
         stdout,
@@ -26,8 +27,12 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
 }
 
 /// Join file streams with a newline only where the previous content needs one.
-fn input(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Vec<u8>> {
-    let paths = cx.run.paths(args, 0)?;
+pub(super) fn input(
+    cx: &mut CommandContext<'_, '_>,
+    args: &Options<'_>,
+    offset: usize,
+) -> Result<Vec<u8>> {
+    let paths = cx.run.paths(args, offset)?;
     if paths.is_empty() {
         return Ok(cx.stdin.to_vec());
     }
@@ -269,7 +274,11 @@ fn values(a: &[u8], b: &[u8], modifiers: &[u8]) -> Ordering {
         let human = !modifiers.contains(&b'n');
         number(a, human).total_cmp(&number(b, human))
     } else if modifiers.contains(&b'V') {
-        version_order(a, b)
+        if modifiers.contains(&b'f') {
+            version_order(&a.to_ascii_lowercase(), &b.to_ascii_lowercase())
+        } else {
+            version_order(a, b)
+        }
     } else if modifiers.contains(&b'M') {
         let month = |raw: &[u8]| {
             let raw = trim(raw);
@@ -327,24 +336,81 @@ fn number(raw: &[u8], human: bool) -> f64 {
     }
 }
 
+/// Compare PHP version components. Non-alphanumeric runs delimit
+/// components, as do transitions between digits and letters.
 fn version_order(a: &[u8], b: &[u8]) -> Ordering {
-    let fields = |bytes: &[u8]| -> Vec<Vec<u8>> {
-        bytes
-            .split(|byte| matches!(byte, b'.' | b'-' | b'_' | b'+'))
-            .map(<[u8]>::to_vec)
-            .collect()
-    };
-    let a = fields(a);
-    let b = fields(b);
-    for (a, b) in a.iter().zip(&b) {
-        let cmp = if a.iter().all(u8::is_ascii_digit) && b.iter().all(u8::is_ascii_digit) {
-            number(a, false).total_cmp(&number(b, false))
-        } else {
-            a.cmp(b)
+    if a.is_empty() || b.is_empty() {
+        return a.is_empty().cmp(&b.is_empty()).reverse();
+    }
+    let mut left = VersionParts(a);
+    let mut right = VersionParts(b);
+    loop {
+        let cmp = match (left.next(), right.next()) {
+            (Some(a), Some(b)) if a[0].is_ascii_digit() && b[0].is_ascii_digit() => {
+                let digits = |part: &[u8]| {
+                    part.iter().fold(0_i64, |value, &byte| {
+                        value
+                            .saturating_mul(10)
+                            .saturating_add(i64::from(byte - b'0'))
+                    })
+                };
+                digits(a).cmp(&digits(b))
+            }
+            (Some(a), Some(b)) => version_stage(a).cmp(&version_stage(b)),
+            (Some(a), None) => return extra_version_part(a),
+            (None, Some(b)) => return extra_version_part(b).reverse(),
+            (None, None) => return Ordering::Equal,
         };
         if !cmp.is_eq() {
             return cmp;
         }
     }
-    a.len().cmp(&b.len())
+}
+
+/// Keep empty trailing components out of the comparison while distinguishing
+/// a numeric continuation from a prerelease suffix.
+fn extra_version_part(part: &[u8]) -> Ordering {
+    if part[0].is_ascii_digit() {
+        Ordering::Greater
+    } else {
+        version_stage(part).cmp(&version_stage(b"0"))
+    }
+}
+
+fn version_stage(part: &[u8]) -> i8 {
+    if part[0].is_ascii_digit() {
+        return 4;
+    }
+    [
+        (&b"dev"[..], 0),
+        (b"alpha", 1),
+        (b"a", 1),
+        (b"beta", 2),
+        (b"b", 2),
+        (b"RC", 3),
+        (b"rc", 3),
+        (b"pl", 5),
+        (b"p", 5),
+    ]
+    .iter()
+    .find(|(prefix, _)| part.starts_with(prefix))
+    .map_or(-1, |(_, rank)| *rank)
+}
+
+struct VersionParts<'a>(&'a [u8]);
+
+impl<'a> Iterator for VersionParts<'a> {
+    type Item = &'a [u8];
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let start = self.0.iter().position(u8::is_ascii_alphanumeric)?;
+        let part = &self.0[start..];
+        let digit = part[0].is_ascii_digit();
+        let end = part
+            .iter()
+            .position(|byte| !byte.is_ascii_alphanumeric() || byte.is_ascii_digit() != digit)
+            .unwrap_or(part.len());
+        self.0 = &part[end..];
+        Some(&part[..end])
+    }
 }

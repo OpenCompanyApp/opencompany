@@ -3,7 +3,7 @@
 This framework-free crate executes the ported virtual commands against a
 workspace-bound `Filesystem`. The PHP baseline vectors live under
 `tests/conformance/vfs-shell`. The conformance ratchet replays every shell
-vector and tracks parity gaps by command family and case name. Mutation,
+vector and requires it to match by command family and case name. Mutation,
 browse, limits and paging, long options, and shell cases all pass. The
 crate also tests individual engines and the host interfaces.
 
@@ -80,3 +80,10 @@ Code Mode outcomes belong to the app bridge. The short cat display case
 records a PHP truncation-marker fragment with a false truncation flag. Rust
 keeps the file prefix, emits a complete marker and sets the flag using that
 vector's `expected_fix`.
+
+Archive readers use complete VFS reads for files and byte-preserving input for
+pipes. Extraction validates the full set of members before authorizing writes.
+It rejects unsafe paths, incomplete bodies and archives beyond the shell's
+entry and decompression budgets. Tar extraction requires an end-of-archive
+block so a prefix cut at a member boundary cannot be extracted. Gzip and ZIP have a 200:1 expansion limit
+in addition to the absolute output cap.
