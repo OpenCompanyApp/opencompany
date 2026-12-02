@@ -15,7 +15,10 @@ use serde_json::{Value, json};
 
 use super::change;
 use crate::{
-    domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute},
+    domains::{
+        events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute},
+        memory,
+    },
     http::auth::{AuthorizedWorkspace, Principal},
     models::{
         runtime::provider_settings,
@@ -101,7 +104,7 @@ async fn execute_inner(
             StatusCode::OK,
             format!(
                 "{} chunk(s) and embedding cache cleared.",
-                operations::clear_vectors(scope).await?
+                memory::reset_index(scope).await?
             ),
         ),
         "clear_embedding_cache" => (
@@ -118,20 +121,26 @@ async fn execute_inner(
                 operations::clear_summaries(scope).await?
             ),
         ),
-        "reindex_documents" | "reindex_documents_fresh"
-            if operations::indexable_documents(scope).await? == 0 =>
-        {
-            if command.ends_with("_fresh") {
-                operations::clear_vectors(scope).await?;
-            }
-            (StatusCode::OK, "No documents to index.".into())
+        "reset_memory" => {
+            Box::pin(memory::reset_memory(scope)).await?;
+            (StatusCode::OK, "Agent memory has been reset.".into())
+        }
+        "reindex_documents" | "reindex_documents_fresh" => {
+            let fresh = command.ends_with("_fresh");
+            let count = Box::pin(memory::reindex(scope, fresh)).await?;
+            let prefix = if fresh { "Fresh reindex" } else { "Reindex" };
+            let message = if count == 0 {
+                "No documents to index.".into()
+            } else {
+                format!("{prefix}: {count} document(s) queued for indexing.")
+            };
+            (StatusCode::OK, message)
         }
         "refresh_mcp_tools" if !operations::enabled_mcp(scope).await? => {
             (StatusCode::OK, "No enabled MCP servers found.".into())
         }
         "test_telegram" => telegram(workspace).await?,
-        // These commands need the app-owned indexer, connector discovery or
-        // governed durable memory store before they can report completed work.
+        // Connector discovery reports unavailable until its application service is bound.
         _ => (
             StatusCode::UNPROCESSABLE_ENTITY,
             "This operation is unavailable on this installation.".into(),

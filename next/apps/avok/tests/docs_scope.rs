@@ -193,6 +193,23 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
         .unwrap();
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].id, doc.id);
+    // A readable literal match is returned even while its index job is pending.
+    let pending = Uuid::new_v4().to_string();
+    let workspace_id = scope.id();
+    laravel::db::query!(
+        "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
+         VALUES ({pending}, {workspace_id}, 'Unindexed', 'pending literal match', {owner})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let hits = service
+        .search("pending literal", std::slice::from_ref(&doc.id))
+        .await
+        .unwrap();
+    assert!(hits.iter().any(|hit| hit.id == pending));
+    assert!(hits.iter().any(|hit| hit.id == doc.id));
+
     let token = version_token(&doc);
     let edit = || Edit {
         content: Some(Some("second".into())),

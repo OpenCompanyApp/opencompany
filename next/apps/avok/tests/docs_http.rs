@@ -160,6 +160,20 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
     )
     .assert_json_path("data.0.title", "Roadmap");
 
+    // A stemmed query cannot pass the literal fallback. Indexing and full
+    // text search are available on installations without an embedding model.
+    let stemmed = app
+        .get(format!("{base}/search?query=lighthouses"))
+        .with_cookies_from(&cookies)
+        .await;
+    conforms(
+        &stemmed,
+        "get",
+        "/workspaces/{workspace}/documents/search",
+        200,
+    )
+    .assert_json_path("data.0.title", "Roadmap");
+
     const COMMENTS: &str = "/workspaces/{workspace}/documents/{document}/comments";
     const COMMENT: &str = "/workspaces/{workspace}/documents/{document}/comments/{comment}";
     let comments = format!("{url}/comments");
@@ -389,4 +403,138 @@ async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
         .await
         .assert_status(200);
     acting(app.get(&url), "doc-owner").await.assert_status(200);
+}
+
+fn with_fake_embeddings() -> Application {
+    use app::domains::memory::{Embedder, Space};
+    use app::models::workspace_scope::WorkspaceScope;
+    use async_trait::async_trait;
+    use std::sync::Arc;
+
+    struct Fake {
+        space: Space,
+    }
+
+    #[async_trait]
+    impl Embedder for Fake {
+        fn space(&self) -> &Space {
+            &self.space
+        }
+
+        async fn embed(
+            &self,
+            _: &WorkspaceScope,
+            texts: &[String],
+        ) -> laravel::Result<Vec<Vec<f32>>> {
+            Ok(texts
+                .iter()
+                .map(|text| {
+                    if text == "different width" {
+                        vec![1.0, 0.0, 0.0]
+                    } else {
+                        vec![1.0, 0.0]
+                    }
+                })
+                .collect())
+        }
+    }
+
+    // Use real queue jobs, worker, pgvector and PostgreSQL search, with a
+    // deterministic embedding transport that never opens a network connection.
+    app::testing::configure()
+        .with_services(|services| {
+            services.instance_as::<dyn Embedder>(Arc::new(Fake {
+                space: Space {
+                    provider: "fixture".into(),
+                    model: "fixture".into(),
+                    key: "memory-ci-fixture".into(),
+                },
+            }));
+        })
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = with_fake_embeddings)]
+async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: Application) {
+    use laravel::str::Uuid;
+
+    let first = Uuid::new_v4();
+    let second = Uuid::new_v4();
+    let author = "index-owner";
+    let other = "index-foreign";
+    identity::actor_in_workspace(author, first, "admin")
+        .await
+        .unwrap();
+    identity::actor_in_workspace(other, second, "admin")
+        .await
+        .unwrap();
+
+    let create = |workspace, actor: &str, title, content| {
+        acting(
+            app.post(format!("/api/v1/workspaces/{workspace}/documents")),
+            actor,
+        )
+        .json(json!({"title":title,"content":content}))
+    };
+    let indexed = create(first, author, "Ranked", "fleet deployment").await;
+    conforms(&indexed, "post", COLLECTION, 201);
+    let sibling = create(first, author, "Same text", "fleet deployment").await;
+    conforms(&sibling, "post", COLLECTION, 201);
+    let foreign = create(second, other, "Another workspace", "fleet deployment").await;
+    conforms(&foreign, "post", COLLECTION, 201);
+
+    // Per-workspace dedupe shares one cache entry between the two first
+    // documents, while the same content in the other workspace has its own.
+    let cached = laravel::db::query!(
+        "SELECT count(*) FROM embedding_cache WHERE workspace_id IN ({first}, {second})"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
+    assert_eq!(cached, Some(2));
+
+    let index_id = indexed.json()["id"].as_str().unwrap().to_owned();
+    let pending = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
+         VALUES ({pending}, {first}, 'Pending', 'operational playbook', {author})"
+    )
+    .statement()
+    .await
+    .unwrap();
+
+    let results = app
+        .get(format!(
+            "/api/v1/workspaces/{first}/documents/search?query=operational%20playbook"
+        ))
+        .with_session(app::testing::acting_as(author))
+        .await;
+    conforms(
+        &results,
+        "get",
+        "/workspaces/{workspace}/documents/search",
+        200,
+    );
+    let results = results.json();
+    let rows = results["data"].as_array().unwrap();
+    assert!(rows.iter().any(|row| row["id"] == index_id));
+    assert!(rows.iter().any(|row| row["id"] == pending));
+    assert!(rows.iter().all(|row| row["title"] != "Another workspace"));
+
+    // A second vector width must keep the original workspace's vectors.
+    let resized = create(second, other, "Wider vector", "different width").await;
+    conforms(&resized, "post", COLLECTION, 201);
+    let dimensions = laravel::db::query!(
+        "SELECT count(DISTINCT vector_dims(embedding)) FROM document_chunks
+          WHERE workspace_id IN ({first}, {second})"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
+    assert_eq!(dimensions, Some(2));
+    let owned = laravel::db::query!(
+        "SELECT count(*) FROM document_chunks WHERE workspace_id = {first} AND vector_dims(embedding) = 2"
+    ).scalar::<i64>().await.unwrap();
+    assert_eq!(owned, Some(2));
 }

@@ -67,8 +67,7 @@ pub(crate) async fn index(
     summarize(workspace.scope(), page.ordered(rows, |doc| &doc.id)?).await
 }
 
-/// Return only readable ranked search hits. The app memory adapter may supply
-/// semantic IDs once it is available.
+/// Return readable indexed and literal matches through the existing cursor contract.
 pub(crate) async fn search(
     workspace: AuthorizedWorkspace,
     principal: Principal,
@@ -81,7 +80,7 @@ pub(crate) async fn search(
         .map(String::as_str)
         .unwrap_or_default();
     let docs = Documents::for_http(&workspace, &principal);
-    let rows = docs.search(query, &[]).await?;
+    let rows = docs.search_indexed(query).await?;
     summarize(workspace.scope(), page.slice(rows, |doc| &doc.id)?).await
 }
 
