@@ -26,7 +26,7 @@ class McpServerController
 
     public function index(CursorRequest $request): CursorResourceCollection
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
         $cursor = $request->cursor([
             'name' => static fn (mixed $value): bool => is_string($value) && mb_strlen($value) <= 255 && ! str_contains($value, "\0"),
             'id' => static fn (mixed $value): bool => is_string($value) && Str::isUuid($value),
@@ -40,7 +40,7 @@ class McpServerController
 
     public function show(EmptyRequest $request, string $workspace, string $server): McpServerResource
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
         abort_unless(Str::isUuid($server), 404);
 
         return new McpServerResource($this->servers->find($server));
@@ -104,9 +104,9 @@ class McpServerController
     }
 
     /** The directory and discovery data are available only to workspace admins. */
-    private function authorize(V1Request $request): void
+    private function authorize(V1Request $request, string $action = 'settings.update'): void
     {
-        $this->authorization->authorize($request->actor(), 'settings.update', workspace());
+        $this->authorization->authorize($request->actor(), $action, workspace());
     }
 
     private function validateConnection(bool $success): void

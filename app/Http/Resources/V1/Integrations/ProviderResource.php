@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Integrations;
 
+use App\Domain\Ai\Codex\CodexTokenStore;
 use App\Domain\Integrations\Application\ManageProviderSettings;
 use App\Http\Resources\V1\V1Resource;
 use Illuminate\Http\Request;
@@ -14,6 +15,15 @@ class ProviderResource extends V1Resource
     {
         ['id' => $id, 'definition' => $definition, 'setting' => $setting] = $this->resource;
         $fields = app(ManageProviderSettings::class)->fields($definition);
+        $enabled = $setting->enabled ?? false;
+        $configured = $setting?->hasValidConfig() ?? false;
+        if ($id === 'codex') {
+            // The directory carries connection presence only. Only a
+            // platform operator can read or mutate the account itself.
+            $token = CodexTokenStore::current();
+            $enabled = $token !== null && ! $token->isExpired();
+            $configured = $token !== null;
+        }
 
         $config = [];
         $credentials = [];
@@ -59,8 +69,8 @@ class ProviderResource extends V1Resource
             'api_format' => $definition['api_format'] ?? null,
             'api_key_url' => $definition['api_key_url'] ?? null,
             'models' => (object) ($setting?->getConfigValue('models') ?? $definition['models'] ?? []),
-            'enabled' => $setting->enabled ?? false,
-            'configured' => $setting?->hasValidConfig() ?? false,
+            'enabled' => $enabled,
+            'configured' => $configured,
             'fields' => $schema,
             'config' => (object) $config,
             'credentials' => (object) $credentials,

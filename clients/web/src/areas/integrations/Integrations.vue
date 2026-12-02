@@ -247,6 +247,18 @@
 
         <!-- Main Content -->
         <main class="flex-1 min-w-0 overflow-y-auto">
+          <div
+            v-if="integrationStatusError"
+            role="alert"
+            class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
+          >
+            {{ integrationStatusError }}
+            <button type="button" class="shrink-0 underline" @click="loadIntegrationStatus">Retry</button>
+          </div>
+          <p v-if="loadingDirectory" role="status" class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+            Loading integrations…
+          </p>
+
           <!-- Search Results -->
           <template v-if="searchQuery">
             <div class="mb-4">
@@ -269,7 +281,7 @@
               />
             </div>
 
-            <div v-else class="text-center py-16">
+            <div v-else-if="!loadingDirectory && !integrationStatusError" class="text-center py-16">
               <Icon name="ph:magnifying-glass" class="w-10 h-10 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
               <p class="text-sm text-neutral-500 dark:text-neutral-400">No integrations match your search</p>
             </div>
@@ -281,18 +293,7 @@
             <section class="mb-8">
               <h2 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Connected Services</h2>
 
-              <div
-                v-if="integrationStatusError"
-                class="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
-              >
-                {{ integrationStatusError }}
-              </div>
-
-              <p v-if="loadingDirectory" role="status" class="mb-6 text-sm text-neutral-500 dark:text-neutral-400">
-                Loading connected services…
-              </p>
-
-              <div v-if="!integrationStatusError && connectedServices.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+              <div v-if="connectedServices.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
                 <IntegrationCard
                   v-for="service in installedIntegrations"
                   :key="service.id"
@@ -303,7 +304,7 @@
                 />
               </div>
 
-              <div v-else-if="!integrationStatusError && !loadingDirectory" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center mb-6">
+              <div v-else-if="!loadingDirectory && !integrationStatusError" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center mb-6">
                 <Icon name="ph:plugs-connected" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
                 <p class="text-sm text-neutral-500 dark:text-neutral-400">No connected services</p>
                 <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
@@ -730,7 +731,6 @@ const installingMcpId = ref<string | null>(null)
 const apiKeys = ref<components['schemas']['GatewayKey'][]>([])
 const directory = ref<Record<ProviderKind, Provider[]>>({ ai: [], chat: [], web: [] })
 const mcpServers = ref<components['schemas']['McpServer'][]>([])
-const codexConnected = ref(false)
 
 const formatRelativeDate = (date: string | null): string => {
   if (!date) return 'Unknown'
@@ -767,20 +767,20 @@ async function loadMcpServers() {
 async function loadIntegrationStatus() {
   loadingDirectory.value = true
   integrationStatusError.value = null
-  try {
-    const [ai, chat, web, mcp, codex] = await Promise.all([
-      queries.providers('ai'), queries.providers('chat'), queries.providers('web'), queries.mcpServers(),
-      queries.codex().catch(() => null), // The device account is an installation operator resource.
-    ])
-    directory.value = { ai, chat, web }
-    mcpServers.value = mcp
-    codexConnected.value = !!codex?.authenticated && !codex.expired
-    if (telegramIntegrationInstalled.value) await loadTelegramOperations()
-  } catch (error) {
-    integrationStatusError.value = errorMessage(error, 'Could not load connected services.')
-  } finally {
-    loadingDirectory.value = false
+
+  // Each category can render as soon as its request finishes. A failed
+  // Telegram or MCP request must not hide usable AI and web providers.
+  const results = await Promise.allSettled([
+    ...(['ai', 'chat', 'web'] as const).map(async kind => {
+      directory.value[kind] = await queries.providers(kind)
+      if (kind === 'chat' && telegramIntegrationInstalled.value) void loadTelegramOperations()
+    }),
+    queries.mcpServers().then(servers => { mcpServers.value = servers }),
+  ])
+  if (results.some(result => result.status === 'rejected')) {
+    integrationStatusError.value = 'Some integrations could not load.'
   }
+  loadingDirectory.value = false
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
@@ -836,8 +836,8 @@ function providerCards(kind: ProviderKind, category: string): Integration[] {
     description: provider.description,
     category,
     type: 'native',
-    installed: provider.id === 'codex' ? codexConnected.value : provider.enabled,
-    configured: provider.id === 'codex' ? codexConnected.value : provider.configured,
+    installed: provider.enabled,
+    configured: provider.configured,
     configurable: true,
   }))
 }
@@ -851,7 +851,6 @@ function serverCards(): Integration[] {
     category: 'mcp-servers',
     type: 'mcp',
     installed: server.enabled,
-    enabled: server.enabled,
     configured: true,
     mcpServerId: server.id,
     toolCount: server.tools.length,
@@ -923,18 +922,27 @@ const suggestions: Integration[] = [
       },
     ]
 
-const integrationCategories = computed<IntegrationCategory[]>(() => {
+function mcpCards(): Integration[] {
   const servers = serverCards()
+  const used = new Set<string>()
+  const recommended = suggestions.map(suggestion => {
+    const server = servers.find(item => item.url === suggestion.suggestedMcpConfig?.url && !used.has(item.id))
+    if (!server) return suggestion
+    used.add(server.id)
+
+    return { ...suggestion, ...server }
+  })
+  return [...recommended, ...servers.filter(server => !used.has(server.id))]
+}
+
+const integrationCategories = computed<IntegrationCategory[]>(() => {
   return [
     { id: 'ai-models', name: 'AI Models', icon: 'ph:brain', integrations: providerCards('ai', 'ai-models') },
     { id: 'chat-platforms', name: 'Chat Platforms', icon: 'ph:chat-dots', integrations: providerCards('chat', 'chat-platforms') },
     { id: 'web-providers', name: 'Web Providers', icon: 'ph:globe', integrations: providerCards('web', 'web-providers') },
     {
       id: 'mcp-servers', name: 'MCP Servers', icon: 'ph:plugs-connected',
-      integrations: [
-        ...servers,
-        ...suggestions.filter(suggestion => !servers.some(server => server.url === suggestion.suggestedMcpConfig?.url)),
-      ],
+      integrations: mcpCards(),
     },
   ]
 })

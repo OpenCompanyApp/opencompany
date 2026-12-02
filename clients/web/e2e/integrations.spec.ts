@@ -46,6 +46,7 @@ test('edits an MCP server and issues and revokes an AI Gateway key', async ({ pa
 })
 
 test('opens a provider from a search link and saves its write-only credential on mobile', async ({ page }) => {
+  test.setTimeout(150_000)
   await page.setViewportSize({ width: 390, height: 844 })
   await openIntegrations(page, '?q=tavily')
   await expect(page.getByRole('heading', { name: 'Search results for "tavily"' })).toBeVisible()

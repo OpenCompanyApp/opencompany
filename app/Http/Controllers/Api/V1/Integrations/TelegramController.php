@@ -38,7 +38,7 @@ class TelegramController
 
     public function diagnostics(EmptyRequest $request): TelegramDiagnosticsResource
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
 
         return $this->diagnosticResource($this->admin->setting());
     }
@@ -105,7 +105,7 @@ class TelegramController
 
     public function receipts(CursorRequest $request): CursorResourceCollection
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
         $setting = $this->admin->setting();
 
         return new CursorResourceCollection(
@@ -118,7 +118,7 @@ class TelegramController
 
     public function deliveries(CursorRequest $request): CursorResourceCollection
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
         $setting = $this->admin->setting();
 
         return new CursorResourceCollection(
@@ -196,8 +196,8 @@ class TelegramController
         ]);
     }
 
-    private function authorize(V1Request $request): void
+    private function authorize(V1Request $request, string $action = 'settings.update'): void
     {
-        $this->authorization->authorize($request->actor(), 'settings.update', workspace());
+        $this->authorization->authorize($request->actor(), $action, workspace());
     }
 }

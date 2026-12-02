@@ -28,13 +28,13 @@ class ProviderController
     /** Providers come from a finite catalog and use the same cursor contract as stored collections. */
     public function index(CatalogCursorRequest $request, string $workspace, string $provider_category): CursorResourceCollection
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
         return new CursorResourceCollection($request->page($this->providers->list($provider_category)), ProviderResource::class);
     }
 
     public function show(ProviderAccountRequest $request, string $workspace, string $provider, string $provider_category): ProviderResource
     {
-        $this->authorize($request);
+        $this->authorize($request, 'settings.read');
 
         return new ProviderResource($this->providers->describe($provider_category, $provider, $request->validated('account')));
     }
@@ -100,8 +100,8 @@ class ProviderController
         return new ProviderResource($result);
     }
 
-    private function authorize(V1Request $request): void
+    private function authorize(V1Request $request, string $action = 'settings.update'): void
     {
-        $this->authorization->authorize($request->actor(), 'settings.update', workspace());
+        $this->authorization->authorize($request->actor(), $action, workspace());
     }
 }

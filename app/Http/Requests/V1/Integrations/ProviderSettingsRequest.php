@@ -48,6 +48,7 @@ class ProviderSettingsRequest extends ProviderAccountRequest
                 'bool', 'boolean' => ['nullable', 'boolean'],
                 'array' => ['nullable', 'array', 'list', 'max:100'],
                 'number' => ['nullable', 'numeric'],
+                'agent_select' => ['nullable', 'uuid'],
                 default => ['nullable', 'string', 'max:8192'],
             };
 

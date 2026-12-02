@@ -3,6 +3,7 @@
 namespace App\Domain\Integrations\Application;
 
 use App\Models\IntegrationSetting;
+use App\Models\User;
 use App\Services\Ai\ModelRuntimeCatalog;
 use App\Services\Integrations\IntegrationAccountResolver;
 use App\Services\Integrations\IntegrationConfigResolver;
@@ -77,6 +78,12 @@ class ManageProviderSettings
     /** @param array<string, mixed> $config */
     public function save(string $provider, ?bool $enabled, array $config, ?string $account = null): IntegrationSetting
     {
+        if (isset($config['default_agent_id'])) {
+            // An integration can route only to a teammate in this workspace.
+            User::query()->where('workspace_id', workspace()->id)->where('type', 'agent')
+                ->findOrFail($config['default_agent_id']);
+        }
+
         return $this->config->save($provider, $account, $enabled, $config, requireExisting: $account !== null);
     }
 

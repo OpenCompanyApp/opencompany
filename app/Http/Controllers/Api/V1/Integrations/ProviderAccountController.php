@@ -30,7 +30,7 @@ class ProviderAccountController
 
     public function index(CursorRequest $request, string $workspace, string $provider, string $provider_category): CursorResourceCollection
     {
-        $query = $this->query($request, $provider_category, $provider);
+        $query = $this->query($request, $provider_category, $provider, 'settings.read');
         $cursor = $request->cursor([
             'account_alias' => static fn (mixed $alias): bool => is_string($alias) && preg_match('/^[a-z0-9_]{0,32}$/D', $alias) === 1,
         ]);
@@ -80,9 +80,9 @@ class ProviderAccountController
     }
 
     /** @return Builder<IntegrationSetting> */
-    private function query(V1Request $request, string $category, string $provider): Builder
+    private function query(V1Request $request, string $category, string $provider, string $action = 'settings.update'): Builder
     {
-        $this->authorization->authorize($request->actor(), 'settings.update', workspace());
+        $this->authorization->authorize($request->actor(), $action, workspace());
         $this->providers->definition($category, $provider);
 
         return IntegrationSetting::forWorkspace()->where('integration_id', $provider);
