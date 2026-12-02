@@ -27,10 +27,7 @@ class MessageController
     public function index(MessageListRequest $request, string $workspace, string $channel): CursorResourceCollection
     {
         $resolved = $this->channels->resolve($request->actor(), $channel);
-        $cursor = $request->cursor([
-            'id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255 && ! str_contains($id, "\0"),
-            'created_at' => self::validTime(...),
-        ]);
+        $cursor = $request->byCreatedAt();
 
         $query = $resolved->messages()->with(Messages::RELATIONS);
         if ($reply = $request->validated('reply_to_id')) {
@@ -126,17 +123,5 @@ class MessageController
         $record->setRelation('channel', $resolved);
 
         return $record;
-    }
-
-    /** Laravel encodes the database ordering timestamp in its storage format. */
-    private static function validTime(mixed $value): bool
-    {
-        if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value)) {
-            return false;
-        }
-
-        $time = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value);
-
-        return $time !== false && $time->format('Y-m-d H:i:s') === $value && ! str_starts_with($value, '0000-');
     }
 }

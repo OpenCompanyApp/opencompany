@@ -3,7 +3,9 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Events\ChatTypingChanged;
+use App\Models\ApprovalRequest;
 use App\Models\Channel;
+use App\Models\Task;
 use App\Models\Message;
 use App\Models\User;
 use App\Models\Workspace;
@@ -13,6 +15,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AssertsOpenApi;
 use Tests\TestCase;
@@ -191,6 +194,47 @@ class ChatContractTest extends TestCase
         $this->chat('DELETE', $url, self::MESSAGE, 204);
         $this->chat('GET', $url, self::MESSAGE, 404);
         $this->chat('POST', "/channels/{$channel->id}/compact", self::CHANNEL.'/compact', 422);
+    }
+
+    public function test_runtime_tasks_approvals_and_status_stay_within_the_readable_channel(): void
+    {
+        $actor = User::factory()->create();
+        $reader = User::factory()->create();
+        $agent = User::factory()->agent()->create();
+        $this->actingAs($actor);
+        $channel = $this->chat('POST', '/channels', '/channels', 201, ['name' => 'Private', 'type' => 'private'])->json('id');
+        $parent = "/channels/{$channel}";
+        $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel]);
+        $task = Task::createPending($message, $agent, $channel);
+        $task->addStep('Reading the conversation.', 'action');
+        $approval = ApprovalRequest::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'channel_id' => $channel,
+            'requester_id' => $agent->id,
+            'type' => 'action',
+            'title' => 'Review the next step',
+            'status' => 'pending',
+        ]);
+
+        $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 200)
+            ->assertJsonPath('data.0.id', $task->id)->assertJsonCount(1, 'data.0.steps');
+        $this->chat('GET', $parent.'/approval-cards', self::CHANNEL.'/approval-cards', 200)
+            ->assertJsonPath('data.0.id', $approval->id);
+        $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 200)
+            ->assertJsonPath('conversation.last_run.id', $task->id);
+
+        $this->actingAs($reader);
+        $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 404);
+        $this->chat('GET', $parent.'/approval-cards', self::CHANNEL.'/approval-cards', 404);
+        $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 404);
+        $this->chat('GET', '/chat-status', '/chat-status', 200)->assertJsonPath('messages_total', 0);
+
+        $this->actingAs($actor);
+        $cancel = $parent.'/response-tasks/'.$task->id.'/cancel';
+        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
+        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
+        $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
     }
 
     public function test_staged_upload_claim_is_atomic_and_downloads_are_scoped(): void

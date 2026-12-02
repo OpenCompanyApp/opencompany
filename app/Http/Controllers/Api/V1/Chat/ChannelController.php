@@ -28,7 +28,7 @@ class ChannelController
 
     public function index(ChannelListRequest $request): CursorResourceCollection
     {
-        $cursor = $request->cursor(['id' => self::validId(...)]);
+        $cursor = $request->byId();
         $page = $this->channels->readable($request->actor(), $request->validated('type'), $request->validated('provider'))
             ->with(self::RELATIONS)->orderBy('id')
             ->cursorPaginate($request->limit(), cursor: $cursor);
@@ -39,7 +39,7 @@ class ChannelController
     public function participants(ParticipantListRequest $request): CursorResourceCollection
     {
         $type = $request->validated('type');
-        $cursor = $request->cursor(['id' => self::validId(...)]);
+        $cursor = $request->byId();
         $page = $this->channels->participants()->when($type !== null, fn ($query) => $query->where('type', $type))
             ->orderBy('id')
             ->cursorPaginate($request->limit(), cursor: $cursor);
@@ -111,10 +111,5 @@ class ChannelController
         safeBroadcast(new ChatTypingChanged($resolved->id, $actor->id, $request->validated('is_typing')), 'channel typing');
 
         return response()->noContent();
-    }
-
-    private static function validId(mixed $id): bool
-    {
-        return is_string($id) && $id !== '' && strlen($id) <= 255 && ! str_contains($id, "\0");
     }
 }

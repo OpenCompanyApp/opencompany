@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\V1\Chat;
 
-use App\Http\Requests\V1\CursorRequest;
-
 /** Filters for the readable channel list in the path workspace. */
-class ChannelListRequest extends CursorRequest
+class ChannelListRequest extends ChatCursorRequest
 {
     public function rules(): array
     {

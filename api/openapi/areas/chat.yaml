@@ -567,6 +567,93 @@ paths:
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       description: "Returns an empty result list when there is too little history to summarize. A channel with no participating agents returns 422."
+  /workspaces/{workspace}/chat-status:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: getChatStatus
+      summary: Read the status panel snapshot for chat
+      tags: [Chat]
+      parameters:
+        - name: channel_id
+          in: query
+          schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+      responses:
+        '200':
+          description: Workspace counters and optional readable conversation diagnostics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatStatus'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/response-tasks:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    get:
+      operationId: listChatResponseTasks
+      summary: List agent response activity for a readable chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Responses ordered by creation time and ID, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatResponseTaskPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/response-tasks/{task}/cancel:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+      - {name: task, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    post:
+      operationId: cancelChatResponseTask
+      summary: Cancel an agent response in this chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: The response has stopped or the agent will stop at its next cancellation checkpoint.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/approval-cards:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    get:
+      operationId: listChatApprovalCards
+      summary: List pending approval summaries for a readable chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: The newest pending approval summaries. Decisions use the Work area.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatApprovalCardPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+
 components:
   schemas:
     ChatParticipant:
@@ -733,3 +820,184 @@ components:
       properties:
         data: {type: array, items: {$ref: "#/components/schemas/ChatMessage"}}
         meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    ChatResponseTaskPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/ChatResponseTask'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    ChatResponseTask:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, agent, trigger_message_id, created_at, updated_at, started_at, completed_at, steps, result]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        status: {type: string}
+        agent:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatParticipant'}
+            - {type: 'null'}
+        trigger_message_id: {type: [string, 'null']}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        started_at: {type: [string, 'null'], format: date-time}
+        completed_at: {type: [string, 'null'], format: date-time}
+        steps: {type: array, items: {$ref: '#/components/schemas/ChatResponseStep'}}
+        result:
+          type: object
+          description: Token counters, execution timings, and optional error for this response.
+          properties:
+            prompt_tokens: {type: [integer, 'null']}
+            completion_tokens: {type: [integer, 'null']}
+            total_prompt_tokens: {type: [integer, 'null']}
+            total_completion_tokens: {type: [integer, 'null']}
+            tool_calls_count: {type: [integer, 'null']}
+            generation_time_ms: {type: [number, 'null']}
+            tokens_per_second: {type: [number, 'null']}
+            cache_read_tokens: {type: [integer, 'null']}
+            cache_write_tokens: {type: [integer, 'null']}
+            error: {type: [string, 'null']}
+          additionalProperties: false
+    ChatResponseStep:
+      type: object
+      additionalProperties: false
+      required: [id, description, status, step_type, metadata]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        description: {type: string}
+        status: {type: string}
+        step_type: {type: string}
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Tool-specific arguments and result, with optional duration, icon and tool name.
+    ChatStatus:
+      type: object
+      additionalProperties: false
+      required: [agents, agents_online, agents_total, tasks_active, tasks_completed, tasks_today, tasks_failed, pending_approvals, messages_total, messages_today, conversation]
+      properties:
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, status, current_task]
+            properties:
+              id: {$ref: '../shared.yaml#/components/schemas/Id'}
+              name: {type: string}
+              status: {type: string}
+              current_task: {type: [string, 'null']}
+        agents_online: {type: integer}
+        agents_total: {type: integer}
+        tasks_active: {type: integer}
+        tasks_completed: {type: integer}
+        tasks_today: {type: integer}
+        tasks_failed: {type: integer}
+        pending_approvals: {type: integer}
+        messages_total: {type: integer}
+        messages_today: {type: integer}
+        conversation:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatConversationStatus'}
+            - {type: 'null'}
+    ChatConversationStatus:
+      type: object
+      additionalProperties: false
+      required: [channel_id, agent_id, provider, model, context, messages_total, messages_in_budget, summary, last_run]
+      properties:
+        channel_id: {type: [string, 'null']}
+        agent_id: {type: [string, 'null']}
+        provider: {type: [string, 'null']}
+        model: {type: [string, 'null']}
+        messages_total: {type: integer}
+        messages_in_budget: {type: integer}
+        context:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [provider, model, context_window, effective_window, raw_message_tokens, adjusted_message_tokens, compaction_threshold, percent_left, is_above_warning, is_above_compaction, is_at_blocking_limit]
+          properties:
+            provider: {type: [string, 'null']}
+            model: {type: [string, 'null']}
+            context_window: {type: integer}
+            effective_window: {type: integer}
+            raw_message_tokens: {type: integer}
+            adjusted_message_tokens: {type: integer}
+            compaction_threshold: {type: integer}
+            percent_left: {type: integer}
+            is_above_warning: {type: boolean}
+            is_above_compaction: {type: boolean}
+            is_at_blocking_limit: {type: boolean}
+        summary:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [tokens_after, messages_summarized, compaction_count, last_compacted_at, circuit_open_until, last_error]
+          properties:
+            tokens_after: {type: [integer, 'null']}
+            messages_summarized: {type: [integer, 'null']}
+            compaction_count: {type: integer}
+            last_compacted_at: {type: [string, 'null'], format: date-time}
+            circuit_open_until: {type: [string, 'null'], format: date-time}
+            last_error: {type: [string, 'null']}
+        last_run:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, title, status, started_at, completed_at, updated_at, token_breakdown, result]
+          properties:
+            id: {$ref: '../shared.yaml#/components/schemas/Id'}
+            title: {type: string}
+            status: {type: string}
+            started_at: {type: [string, 'null'], format: date-time}
+            completed_at: {type: [string, 'null'], format: date-time}
+            updated_at: {type: [string, 'null'], format: date-time}
+            token_breakdown:
+              type: [object, 'null']
+              description: Input token budget diagnostics, when recorded by this run.
+              additionalProperties: true
+              properties:
+                context_window: {type: integer}
+                output_reserve: {type: integer}
+                system_prompt: {type: object, properties: {total: {type: integer}}}
+                volatile_prompt_context: {type: object, properties: {total: {type: integer}}}
+                messages: {type: object, properties: {total: {type: integer}, count: {type: integer}}}
+                compaction:
+                  type: object
+                  properties:
+                    threshold: {type: integer}
+                    adjusted_tokens: {type: integer}
+                    remaining: {type: integer}
+                    pct_used: {type: number}
+                actual_prompt_tokens: {type: integer}
+            result:
+              type: object
+              additionalProperties: false
+              required: [prompt_tokens, completion_tokens, tool_calls_count, generation_time_ms]
+              properties:
+                prompt_tokens: {type: [integer, 'null']}
+                completion_tokens: {type: [integer, 'null']}
+                tool_calls_count: {type: [integer, 'null']}
+                generation_time_ms: {type: [number, 'null']}
+
+    ChatApprovalCardPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/ChatApprovalCard'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    ChatApprovalCard:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, description, requester, amount, created_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        type: {type: string}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        requester:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatParticipant'}
+            - {type: 'null'}
+        amount: {type: [number, 'null']}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
