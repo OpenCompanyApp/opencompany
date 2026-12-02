@@ -10,7 +10,7 @@ use crate::models::{
 };
 
 /// Resolve the table in the workspace.
-pub(crate) async fn table(scope: &WorkspaceScope, id: Uuid) -> Result<DataTable> {
+pub(crate) async fn live_table(scope: &WorkspaceScope, id: Uuid) -> Result<DataTable> {
     found(
         scope
             .query::<DataTable>()
@@ -292,7 +292,7 @@ pub(crate) async fn save_table(
         );
     }
     WorkspaceScope::update(scope, id, fields).await?;
-    table(scope, id).await
+    live_table(scope, id).await
 }
 
 pub(crate) async fn remove_table(scope: &WorkspaceScope, id: Uuid) -> Result<()> {

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::{
-    Path, query, replay, response,
+    Path, query_fields, replay, response,
     tables::{column_resource, row_resource, table_resource},
     uuid,
 };
@@ -54,7 +54,7 @@ pub(crate) async fn import(
     let format = Format::parse(&upload.format)?;
     let table = uuid(&path, "table")?;
     let scope = workspace.scope();
-    repository::table(scope, table).await?;
+    repository::live_table(scope, table).await?;
     if upload.file.size() > MAX_UPLOAD_SIZE {
         return Err(problem(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -116,7 +116,7 @@ pub(crate) async fn issue_url(
             .and_then(Value::as_str)
             .unwrap_or_default(),
     )?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     let expires = Timestamp::now().checked_add(5.minutes())?;
     let url = laravel::url::temporary_signed_route(
         redeem,
@@ -139,7 +139,7 @@ pub(crate) async fn redeem(path: Path, request: Request) -> Result<Response> {
     if !request.has_valid_signature() {
         return Err(laravel::abort(403));
     }
-    let query = query(&request);
+    let query = query_fields(&request);
     let actor = query.get("actor").ok_or_else(|| laravel::abort(404))?;
     let format = query_format(&request)?;
     let workspace = AuthorizedWorkspace::read_for_human(actor, uuid(&path, "workspace")?).await?;
@@ -147,7 +147,11 @@ pub(crate) async fn redeem(path: Path, request: Request) -> Result<Response> {
 }
 
 fn query_format(request: &Request) -> Result<Format> {
-    Format::parse(query(request).get("format").map_or("", String::as_str))
+    Format::parse(
+        query_fields(request)
+            .get("format")
+            .map_or("", String::as_str),
+    )
 }
 
 struct Export {
@@ -164,7 +168,7 @@ struct Export {
 /// Resolve metadata before returning headers. Stream only bounded batches
 /// afterward, bringing the request's scoped application context to each read.
 async fn attachment(scope: WorkspaceScope, id: Uuid, format: Format) -> Result<Response> {
-    let table = repository::table(&scope, id).await?;
+    let table = repository::live_table(&scope, id).await?;
     let name = table.name.replace(['/', '\\', '\r', '\n'], "_");
     let file = format!("{name}.{}", format.extension());
     let columns = repository::columns(&scope, id).await?;

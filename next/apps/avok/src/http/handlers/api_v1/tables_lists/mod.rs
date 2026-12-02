@@ -52,7 +52,7 @@ fn uuid(path: &Path, name: &str) -> Result<Uuid> {
     Uuid::parse_str(id).map_err(|_| laravel::abort(404))
 }
 
-fn query(request: &Request) -> BTreeMap<String, String> {
+fn query_fields(request: &Request) -> BTreeMap<String, String> {
     url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
         .into_owned()
         .collect()

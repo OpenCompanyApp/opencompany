@@ -9,7 +9,7 @@ use laravel::{
 use serde_json::{Value, json};
 
 use super::{
-    Body, Input, Path, bounded, choice, created, json_page, key, parse_page, query, replay,
+    Body, Input, Path, bounded, choice, created, json_page, key, parse_page, query_fields, replay,
     response, timestamp,
 };
 use crate::{
@@ -80,7 +80,7 @@ pub(crate) async fn items_index(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let query = query(&request);
+    let query = query_fields(&request);
     let page = parse_page(&query)?;
     let state = choice(
         "state",
@@ -295,7 +295,7 @@ pub(crate) async fn comments_index(
     path: Path,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = parse_page(&query(&request))?;
+    let page = parse_page(&query_fields(&request))?;
     let item = key(&path, "item")?;
     repository::item(workspace.scope(), item, Some(false)).await?;
     Ok(json_page(
@@ -373,7 +373,7 @@ pub(crate) async fn statuses_index(
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
     Ok(json_page(
-        repository::status_page(workspace.scope(), parse_page(&query(&request))?).await?,
+        repository::status_page(workspace.scope(), parse_page(&query_fields(&request))?).await?,
         status_resource,
     ))
 }
@@ -452,7 +452,7 @@ pub(crate) async fn status_destroy(
     path: Path,
     request: Request,
 ) -> Result<StatusCode> {
-    let replacement = query(&request)
+    let replacement = query_fields(&request)
         .get("replacement_status")
         .map(|value| bounded("replacement_status", value, 50))
         .transpose()?;
@@ -486,7 +486,7 @@ pub(crate) async fn templates_index(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let query = query(&request);
+    let query = query_fields(&request);
     let page = parse_page(&query)?;
     let state = choice(
         "state",
@@ -684,7 +684,7 @@ pub(crate) async fn assignees(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = parse_page(&query(&request))?;
+    let page = parse_page(&query_fields(&request))?;
     let users = workspaces::list_participants(workspace.scope()).await?;
     let page = page_directory(users, page, |user| (user.name.clone(), user.id.clone()))?;
     Ok(json_page(page, |user| {
@@ -700,7 +700,7 @@ pub(crate) async fn channels(
     principal: Principal,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = parse_page(&query(&request))?;
+    let page = parse_page(&query_fields(&request))?;
     let access = crate::domains::chat::ChatAccess::human(&workspace, principal.id());
     let routine_channels = repository::routine_channels(workspace.scope()).await?;
     let visible = access

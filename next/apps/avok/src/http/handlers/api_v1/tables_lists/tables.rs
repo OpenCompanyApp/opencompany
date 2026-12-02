@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Body, Input, Path, choice, created, json_page, parse_page, query, replay, response, timestamp,
-    uuid,
+    Body, Input, Path, choice, created, json_page, parse_page, query_fields, replay, response,
+    timestamp, uuid,
 };
 use crate::{
     domains::{
@@ -106,7 +106,8 @@ pub(crate) async fn index(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = repository::table_page(workspace.scope(), parse_page(&query(&request))?).await?;
+    let page =
+        repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     Ok(json_page(page, table_resource))
 }
 
@@ -114,7 +115,8 @@ pub(crate) async fn stats(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = repository::table_page(workspace.scope(), parse_page(&query(&request))?).await?;
+    let page =
+        repository::table_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     let mut counts = Vec::new();
     for table in &page.data {
         counts.push(repository::counts(workspace.scope(), table.id).await?);
@@ -128,7 +130,7 @@ pub(crate) async fn stats(
 
 pub(crate) async fn show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
     Ok(response(table_resource(
-        repository::table(workspace.scope(), uuid(&path, "table")?).await?,
+        repository::live_table(workspace.scope(), uuid(&path, "table")?).await?,
     )))
 }
 
@@ -206,7 +208,7 @@ pub(crate) async fn patch(
     Ok(response(table_resource(table)))
 }
 
-pub(crate) async fn destroy(
+pub(crate) async fn trash_definition(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
@@ -225,7 +227,8 @@ pub(crate) async fn trash_index(
     workspace: AuthorizedWorkspace,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = repository::trash_page(workspace.scope(), parse_page(&query(&request))?).await?;
+    let page =
+        repository::trash_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     Ok(json_page(
         page,
         |table| json!({"id": table.id, "name": table.name, "deleted_at": timestamp(table.deleted_at), "purge_in_progress": false}),
@@ -270,7 +273,7 @@ pub(crate) async fn duplicate(
 ) -> Result<Body> {
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     replay::command(
         workspace.scope(),
         principal.id(),
@@ -293,9 +296,9 @@ pub(crate) async fn columns_index(
     path: Path,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = parse_page(&query(&request))?;
+    let page = parse_page(&query_fields(&request))?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     Ok(json_page(
         repository::column_page(workspace.scope(), table, page).await?,
         column_resource,
@@ -303,7 +306,7 @@ pub(crate) async fn columns_index(
 }
 
 pub(crate) async fn column_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
-    repository::table(workspace.scope(), uuid(&path, "table")?).await?;
+    repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(response(column_resource(
         repository::column(
             workspace.scope(),
@@ -371,7 +374,7 @@ pub(crate) async fn column_store(
     let change = ColumnEdit::parse(&input, true, true, false)?;
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     replay::command(
         workspace.scope(),
         principal.id(),
@@ -452,7 +455,7 @@ pub(crate) async fn rows_index(
     path: Path,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let query = query(&request);
+    let query = query_fields(&request);
     let page = parse_page(&query)?;
     let state = choice(
         "state",
@@ -464,7 +467,7 @@ pub(crate) async fn rows_index(
         .map(|value| super::bounded("search", value, 255))
         .transpose()?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     Ok(json_page(
         repository::row_page(
             workspace.scope(),
@@ -479,7 +482,7 @@ pub(crate) async fn rows_index(
 }
 
 pub(crate) async fn row_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
-    repository::table(workspace.scope(), uuid(&path, "table")?).await?;
+    repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(response(row_resource(
         repository::row(
             workspace.scope(),
@@ -509,7 +512,7 @@ pub(crate) async fn row_store(
     let cells = row_cells(&input)?;
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     rows::validate_cells(workspace.scope(), table, &cells).await?;
     replay::command(
         workspace.scope(),
@@ -604,7 +607,7 @@ pub(crate) async fn bulk_create(
         .collect::<Result<Vec<_>>>()?;
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     for data in &batch {
         rows::validate_cells(workspace.scope(), table, data).await?;
     }
@@ -665,9 +668,9 @@ pub(crate) async fn views_index(
     path: Path,
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
-    let page = parse_page(&query(&request))?;
+    let page = parse_page(&query_fields(&request))?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     Ok(json_page(
         repository::view_page(workspace.scope(), table, page).await?,
         view_resource,
@@ -675,7 +678,7 @@ pub(crate) async fn views_index(
 }
 
 pub(crate) async fn view_show(workspace: AuthorizedWorkspace, path: Path) -> Result<Body> {
-    repository::table(workspace.scope(), uuid(&path, "table")?).await?;
+    repository::live_table(workspace.scope(), uuid(&path, "table")?).await?;
     Ok(response(view_resource(
         repository::view(
             workspace.scope(),
@@ -814,7 +817,7 @@ pub(crate) async fn view_store(
     let edit = ViewEdit::parse(&input, true)?;
     let log = laravel::resolve::<EventLog>().await?;
     let table = uuid(&path, "table")?;
-    repository::table(workspace.scope(), table).await?;
+    repository::live_table(workspace.scope(), table).await?;
     for &column in &edit.columns {
         repository::column(workspace.scope(), table, column).await?;
     }

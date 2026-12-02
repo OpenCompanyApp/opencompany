@@ -1,6 +1,6 @@
 //! Workspace tables and lists routes from the v1 contract.
 
-use laravel::{http::middleware::LimitUploads, routing::Router};
+use laravel::{http::{Method, middleware::LimitUploads}, routing::Router};
 use crate::http::handlers::api_v1::{
     client_config::MAX_UPLOAD_SIZE,
     tables_lists::{lists, tables, transfer},
@@ -17,9 +17,9 @@ pub(super) fn register(router: &mut Router) {
             router.prefix("/{table}").group(|router| {
                 router.get("/", tables::show);
                 router.patch("/", tables::patch);
-                router.delete("/", tables::destroy);
+                router.on(&[Method::DELETE], "/", tables::trash_definition);
                 router.post("/restore", tables::restore);
-                router.delete("/purge", tables::purge);
+                router.on(&[Method::DELETE], "/purge", tables::purge);
                 router.post("/duplicate", tables::duplicate);
                 router.post("/import", transfer::import)
                     .middleware(LimitUploads::bytes(MAX_UPLOAD_SIZE as usize + 64 * 1024));
@@ -31,20 +31,20 @@ pub(super) fn register(router: &mut Router) {
                 router.put("/columns/order", tables::column_order);
                 router.get("/columns/{column}", tables::column_show);
                 router.patch("/columns/{column}", tables::column_patch);
-                router.delete("/columns/{column}", tables::column_destroy);
+                router.on(&[Method::DELETE], "/columns/{column}", tables::column_destroy);
                 router.get("/rows", tables::rows_index);
                 router.post("/rows", tables::row_store);
                 router.post("/rows/bulk-create", tables::bulk_create);
                 router.post("/rows/bulk-trash", tables::bulk_trash);
                 router.get("/rows/{row}", tables::row_show);
                 router.patch("/rows/{row}", tables::row_patch);
-                router.delete("/rows/{row}", tables::row_destroy);
+                router.on(&[Method::DELETE], "/rows/{row}", tables::row_destroy);
                 router.post("/rows/{row}/restore", tables::row_restore);
                 router.get("/views", tables::views_index);
                 router.post("/views", tables::view_store);
                 router.get("/views/{view}", tables::view_show);
                 router.patch("/views/{view}", tables::view_patch);
-                router.delete("/views/{view}", tables::view_destroy);
+                router.on(&[Method::DELETE], "/views/{view}", tables::view_destroy);
             });
         });
         router.get("/list-assignees", lists::assignees);
@@ -54,23 +54,23 @@ pub(super) fn register(router: &mut Router) {
         router.put("/list-items/order", lists::items_order);
         router.get("/list-items/{item}", lists::item_show);
         router.patch("/list-items/{item}", lists::item_patch);
-        router.delete("/list-items/{item}", lists::item_destroy);
+        router.on(&[Method::DELETE], "/list-items/{item}", lists::item_destroy);
         router.post("/list-items/{item}/restore", lists::item_restore);
         router.get("/list-items/{item}/comments", lists::comments_index);
         router.post("/list-items/{item}/comments", lists::comment_store);
         router.get("/list-items/{item}/comments/{comment}", lists::comment_show);
-        router.delete("/list-items/{item}/comments/{comment}", lists::comment_destroy);
+        router.on(&[Method::DELETE], "/list-items/{item}/comments/{comment}", lists::comment_destroy);
         router.get("/list-statuses", lists::statuses_index);
         router.post("/list-statuses", lists::status_store);
         router.put("/list-statuses/order", lists::statuses_order);
         router.get("/list-statuses/{status}", lists::status_show);
         router.patch("/list-statuses/{status}", lists::status_patch);
-        router.delete("/list-statuses/{status}", lists::status_destroy);
+        router.on(&[Method::DELETE], "/list-statuses/{status}", lists::status_destroy);
         router.get("/list-templates", lists::templates_index);
         router.post("/list-templates", lists::template_store);
         router.get("/list-templates/{template}", lists::template_show);
         router.patch("/list-templates/{template}", lists::template_patch);
-        router.delete("/list-templates/{template}", lists::template_destroy);
+        router.on(&[Method::DELETE], "/list-templates/{template}", lists::template_destroy);
         router.post("/list-templates/{template}/items", lists::template_item);
     });
 }

@@ -327,7 +327,7 @@ pub async fn version_token(
     row: Uuid,
     trashed: bool,
 ) -> Result<Option<String>> {
-    repository::table(scope, table).await?;
+    repository::live_table(scope, table).await?;
     repository::row(scope, table, row, trashed).await?;
     Ok(repository::latest_version(scope, row)
         .await?
