@@ -161,11 +161,10 @@ jobs:
       SERVER_HOST: 127.0.0.1
       SERVER_PORT: 8000
       QUEUE_CONNECTION: database
-      # Exercise the cutover mount. Vite still writes the distribution to public/next.
       SPA_BASE_PATH: /
       VITE_SPA_BASE_PATH: /
       E2E_SPA_BASE_PATH: /
-      SPA_DIST_DIR: ${{ github.workspace }}/public/next
+      SPA_DIST_DIR: ${{ github.workspace }}/clients/web/.build
       E2E_BASE_URL: http://127.0.0.1:8000
       E2E_SEED_CMD: cd next/apps/avok && ../../target/debug/avok e2e:seed
       CARGO_INCREMENTAL: 0
@@ -184,16 +183,22 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: next
+      - name: Prepare the pinned Ruby engine
+        working-directory: next
+        run: |
+          if ! command -v rake >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ruby rake
+          fi
+          bash scripts/prepare-ruby-engine.sh --binary >> "$GITHUB_ENV"
       - name: Build Avok
         working-directory: next
         run: cargo build --locked --package avok
       - run: npm ci --workspace @opencompany/web --ignore-scripts
-      - run: npm run build --workspace @opencompany/web
+      # Build the standalone distribution without the PHP publishing step,
+      # which renames its entry document to spa.html in a full checkout.
+      - run: npm exec --workspace @opencompany/web -- vite build --outDir "$SPA_DIST_DIR"
       - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
-      - name: Install the pinned mruby engine for the developer console
-        run: |
-          set -euo pipefail
-          bash scripts/install-ruby-engine.sh | sed -n '/^RUBY_ENGINE_\(BINARY\|SHA256\)=/p' >> "$GITHUB_ENV"
       - name: Prepare the Avok database
         working-directory: next/apps/avok
         run: |
