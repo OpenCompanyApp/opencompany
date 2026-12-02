@@ -6,6 +6,7 @@ use App\Events\ChatTypingChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\MessageAttachment;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
@@ -214,7 +215,13 @@ class ChatContractTest extends TestCase
         $parent = "/channels/{$channel}";
         $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel]);
         $task = Task::createPending($message, $agent, $channel);
-        $task->addStep('Reading the conversation.', 'action');
+        $task->update(['result' => ['prompt_tokens' => 42, 'error' => 'Provider returned password=fixture-error-value']]);
+        $step = $task->addStep('Remote error password=fixture-step-error', 'action', [
+            'arguments' => ['headers' => ['Authorization' => 'fixture-header-value'], 'limit' => 5],
+            'result' => [['apiKey' => 'fixture-key-value', 'id' => 'record-1']],
+            'code_meta' => ['error' => ['message' => 'Rejected token=fixture-code-value']],
+            'durationMs' => 10,
+        ]);
         $approval = ApprovalRequest::create([
             'id' => Str::uuid()->toString(),
             'workspace_id' => $this->workspace->id,
@@ -226,8 +233,28 @@ class ChatContractTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 200)
-            ->assertJsonPath('data.0.id', $task->id)->assertJsonCount(1, 'data.0.steps');
+        $chat = $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 200)
+            ->assertJsonPath('data.0.id', $task->id)->assertJsonCount(1, 'data.0.steps')
+            ->assertJsonPath('data.0.result.prompt_tokens', 42)
+            ->assertJsonPath('data.0.result.error', 'Provider returned password=[redacted]')
+            ->assertJsonPath('data.0.steps.0.description', 'Remote error password=[redacted]')
+            ->assertJsonPath('data.0.steps.0.metadata.arguments.headers.Authorization', '[redacted]')
+            ->assertJsonPath('data.0.steps.0.metadata.arguments.limit', 5)
+            ->assertJsonPath('data.0.steps.0.metadata.result.0.apiKey', '[redacted]')
+            ->assertJsonPath('data.0.steps.0.metadata.result.0.id', 'record-1')
+            ->assertJsonPath('data.0.steps.0.metadata.code_meta.error.message', 'Rejected token=[redacted]')
+            ->assertJsonPath('data.0.steps.0.metadata.duration_ms', 10);
+
+        $work = $this->assertOpenApi(
+            $this->getJson('/api/v1/workspaces/'.$this->workspace->id.'/tasks/'.$task->id),
+            'GET', self::WORKSPACE.'/tasks/{task}', 200,
+        );
+        foreach (['fixture-error-value', 'fixture-step-error', 'fixture-header-value', 'fixture-key-value', 'fixture-code-value'] as $secret) {
+            $chat->assertDontSee($secret);
+            $work->assertDontSee($secret);
+        }
+        $work->assertJsonPath('steps.0.metadata.arguments.limit', 5)->assertJsonPath('result.prompt_tokens', 42);
+        $this->assertSame('fixture-header-value', $step->fresh()->metadata['arguments']['headers']['Authorization']);
         $this->chat('GET', $parent.'/approval-cards', self::CHANNEL.'/approval-cards', 200)
             ->assertJsonPath('data.0.id', $approval->id);
         $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 200)
@@ -267,7 +294,8 @@ class ChatContractTest extends TestCase
 
     public function test_staged_upload_claim_is_atomic_and_downloads_are_scoped(): void
     {
-        Storage::fake('local');
+        Storage::fake('attachments');
+        Storage::fake('public');
         $uploader = User::factory()->create();
         $reader = User::factory()->create();
         $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
@@ -282,6 +310,9 @@ class ChatContractTest extends TestCase
         ], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::WORKSPACE.$spec, 201);
         $id = $staged->json('id');
         $download = $staged->json('download_url');
+        $key = MessageAttachment::findOrFail($id)->url;
+        Storage::disk('attachments')->assertExists($key);
+        Storage::disk('public')->assertMissing($key);
 
         $this->actingAs($reader);
         $this->getJson($download)->assertNotFound();
@@ -305,6 +336,34 @@ class ChatContractTest extends TestCase
         $this->get($signed.'&extra=1')->assertForbidden();
         $this->travel(6)->minutes();
         $this->get($signed)->assertForbidden();
+    }
+
+    public function test_legacy_upload_and_signed_redemption_follow_current_channel_permissions(): void
+    {
+        Storage::fake('attachments');
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $this->actingAs($owner);
+        $channel = $this->chat('POST', '/channels', '/channels', 201, ['name' => 'Private', 'type' => 'private'])->json('id');
+        $parent = "/channels/{$channel}";
+        $file = $this->post('/api/messages/attachments', [
+            'channelId' => $channel,
+            'file' => UploadedFile::fake()->createWithContent('legacy.txt', 'Private attachment'),
+        ], ['X-Workspace-Id' => $this->workspace->id])->assertSuccessful();
+        $id = $file->json('id');
+        $download = $file->json('url');
+        $key = MessageAttachment::findOrFail($id)->url;
+        Storage::disk('attachments')->assertExists($key);
+        Storage::disk('public')->assertMissing($key);
+        $this->get($download)->assertStreamedContent('Private attachment');
+        $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'foreign-attachment']);
+        WorkspaceMember::create(['workspace_id' => $foreign->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        $this->get(str_replace($this->workspace->id, $foreign->id, $download))->assertNotFound();
+        $grant = $this->chat('POST', $parent.'/attachments/'.$id.'/download-url', self::CHANNEL.'/attachments/{attachment}/download-url', 200)->json('url');
+
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $owner->id)->delete();
+        $this->get($download)->assertNotFound();
+        $this->get($grant)->assertNotFound();
     }
 
     private function role(User $user, string $role): void

@@ -10,11 +10,9 @@ use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Docs\AttachmentDownloadGrantResource;
 use App\Http\Resources\V1\Docs\DocumentAttachmentResource;
-use App\Models\DocumentAttachment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -52,7 +50,7 @@ class DocumentAttachmentController
 
     public function download(EmptyRequest $request, string $workspace, string $document, string $attachment): StreamedResponse
     {
-        return $this->stream($this->attachments->query($request->actor(), $document)->findOrFail($attachment));
+        return $this->attachments->download($this->attachments->query($request->actor(), $document)->findOrFail($attachment));
     }
 
     public function grant(EmptyRequest $request, string $workspace, string $document, string $attachment): AttachmentDownloadGrantResource
@@ -74,7 +72,7 @@ class DocumentAttachmentController
     public function redeem(EmptyRequest $request, string $workspace, string $document, string $attachment): StreamedResponse
     {
         // Signature middleware authenticates these parameters before they are used.
-        return $this->stream($this->attachments->redeem($workspace, $document, $attachment, $request->string('actor')->toString()));
+        return $this->attachments->download($this->attachments->redeem($workspace, $document, $attachment, $request->string('actor')->toString()));
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $document, string $attachment): Response
@@ -82,18 +80,5 @@ class DocumentAttachmentController
         $this->attachments->delete($request->actor(), $document, $attachment);
 
         return response()->noContent();
-    }
-
-    private function stream(DocumentAttachment $attachment): StreamedResponse
-    {
-        $disk = Storage::disk('public');
-        $path = $this->attachments->path($attachment);
-        abort_unless($disk->exists($path), 404);
-
-        return $disk->download($path, $attachment->original_name, [
-            'Content-Type' => $attachment->mime_type,
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, no-store',
-        ]);
     }
 }

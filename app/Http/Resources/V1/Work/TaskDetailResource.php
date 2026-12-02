@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Work;
 
+use App\Domain\Work\Application\TaskTrace;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
 use App\Models\Task;
 use Illuminate\Http\Request;

@@ -35,7 +35,7 @@ class MessageAttachmentContext
         $message->loadMissing('attachments');
 
         return $message->attachments
-            ->map(fn (MessageAttachment $attachment): array => $this->attachmentPayload($attachment, $workspaceId))
+            ->map(fn (MessageAttachment $attachment): array => $this->attachmentPayload($attachment, $workspaceId, $message->channel_id))
             ->values()
             ->all();
     }
@@ -68,7 +68,7 @@ class MessageAttachmentContext
     /**
      * @return array<string, mixed>
      */
-    private function attachmentPayload(MessageAttachment $attachment, string $workspaceId): array
+    private function attachmentPayload(MessageAttachment $attachment, string $workspaceId, string $channelId): array
     {
         $file = $this->workspaceFileForAttachment($attachment, $workspaceId);
 
@@ -77,7 +77,11 @@ class MessageAttachmentContext
             'originalName' => $attachment->original_name,
             'mimeType' => $attachment->mime_type,
             'size' => $attachment->size,
-            'url' => $attachment->url,
+            'url' => $file !== null ? $attachment->url : route('api.v1.chat.attachments.download', [
+                'workspace' => $workspaceId,
+                'channel' => $channelId,
+                'attachment' => $attachment->id,
+            ], absolute: false),
         ];
 
         if ($file) {

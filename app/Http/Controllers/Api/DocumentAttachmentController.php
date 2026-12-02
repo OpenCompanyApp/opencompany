@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Docs\Application\DocumentAttachments;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentAttachment;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,15 +13,17 @@ class DocumentAttachmentController extends Controller
 {
     public function __construct(private readonly DocumentAttachments $attachments) {}
 
-    /** @return Collection<int, DocumentAttachment> */
-    public function index(Request $request, string $documentId): Collection
+    /** @return list<array<string, mixed>> */
+    public function index(Request $request, string $documentId): array
     {
-        return $this->attachments->query($request->user(), $documentId)->orderByDesc('created_at')->get();
+        return $this->attachments->query($request->user(), $documentId)->orderByDesc('created_at')->get()
+            ->map($this->present(...))->all();
     }
 
-    public function store(Request $request, string $documentId): DocumentAttachment
+    /** @return array<string, mixed> */
+    public function store(Request $request, string $documentId): array
     {
-        return $this->attachments->upload($request->user(), $documentId, $request->file('file'));
+        return $this->present($this->attachments->upload($request->user(), $documentId, $request->file('file')));
     }
 
     public function destroy(Request $request, string $documentId, string $attachmentId): JsonResponse
@@ -30,5 +31,14 @@ class DocumentAttachmentController extends Controller
         $this->attachments->delete($request->user(), $documentId, $attachmentId);
 
         return response()->json(['success' => true]);
+    }
+    /** @return array<string, mixed> */
+    private function present(DocumentAttachment $attachment): array
+    {
+        return array_replace($attachment->toArray(), ['url' => route('api.v1.docs.attachments.download', [
+            'workspace' => workspace()->id,
+            'document' => $attachment->document_id,
+            'attachment' => $attachment->id,
+        ], absolute: false)]);
     }
 }

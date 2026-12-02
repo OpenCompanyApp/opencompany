@@ -79,6 +79,10 @@ Upload binary data using `multipart/form-data`, with `file` for one file and rep
 
 The download operation serves an authorized cookie URL and publishes the expected `Content-Type` and `Content-Disposition`. For future bearer clients, use an authenticated `POST …/{file}/download-url` to request a short-lived URL for that file version and return `{url, expires_at}`. The subsequent GET uses the signed URL; it does not require the browser to attach a bearer header. A signed URL mediates only the authorized file download and is a credential until it expires. Device-token issuance and area file routes land separately.
 
+Document and Chat uploads use private storage. The cookie download checks current access to the owning document or channel. A signed attachment download rechecks that same access for the grant issuer, including staged-file ownership in Chat. Attachment responses use `Cache-Control: private, no-store`. Historical attachment paths under `/storage/` no longer serve uploads.
+
+Workspace storage disk operations and connection tests share the same egress policy. S3 validates and pins the destination of every signed HTTP request and disables transport redirects and proxies. SFTP connects to an approved literal address. The operator can allow specific private hosts or IP ranges with `WORKSPACE_STORAGE_ALLOWED_PRIVATE_TARGETS`. Workspace settings permissions apply independently.
+
 ## Workspace trash
 
 For files, tables and routines, ordinary DELETE returns 204 after moving the live resource to trash. Normal reads and mutations no longer resolve the trashed resource. The workspace-scoped `GET …/{collection}/trash` returns cursor-paginated trash metadata. `POST …/{id}/restore` restores the same ID and returns 204. `DELETE …/{id}/purge` permanently removes a trash entry and returns 204. The trash commands resolve only trash roots. A folder restore or purge operates on its batch, and separately trashed children retain their own entries.
@@ -86,6 +90,10 @@ For files, tables and routines, ordinary DELETE returns 204 after moving the liv
 Files restore to their original folder or to the workspace root if that folder was purged. An original folder still in trash, a name collision, or an unfinished permanent removal yields 409. A failed storage purge can be retried through the same endpoint. Trash lists never issue download capabilities.
 
 The workspace write permission and the preset both apply to direct mutations. Personal and Team allow trash. Company requires approval. Personal allows direct purge, while Team and Company return `403 approval_required` through the direct HTTP surface. Those responses do not create an approval request. The daily sweep applies the same purge gate after 30 days. Trash, restore and purge are recorded in the workspace event log.
+
+## Runtime traces
+
+Work and Chat projections redact credential fields recursively and remove recognized credential patterns from strings before exposing trace data. Keep the original stored checkpoint for execution and replay.
 
 ## Realtime
 

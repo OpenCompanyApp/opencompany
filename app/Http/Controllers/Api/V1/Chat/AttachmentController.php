@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
-use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Chat\Application\Attachments;
 use App\Domain\Chat\Application\Channels;
 use App\Http\Api\V1\IdempotentReplay;
@@ -10,11 +9,9 @@ use App\Http\Requests\V1\Chat\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\Chat\AttachmentResource;
 use App\Http\Resources\V1\Chat\DownloadLinkResource;
-use App\Models\Channel;
-use App\Models\Workspace;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Attachment staging and scoped downloads, with a signed URL for native clients. */
@@ -45,37 +42,25 @@ class AttachmentController
                 'workspace' => $workspace,
                 'channel' => $channel,
                 'attachment' => $attachment,
+                'actor' => (string) $actor->id,
             ], absolute: false),
             'expires_at' => $expires,
         ]);
     }
 
-    /**
-     * The signed route cannot enter the authenticated workspace middleware.
-     * Apply the equivalent session workspace check unless the URL grants the
-     * request visibility of the exact workspace, channel and attachment.
-     */
-    public function download(EmptyRequest $request, string $workspace, string $channel, string $attachment, AuthorizationService $authorization): StreamedResponse
+    /** A signed URL delegates authentication to its issuer and rechecks access at redemption. */
+    public function download(EmptyRequest $request, string $workspace, string $channel, string $attachment): StreamedResponse
     {
-        abort_unless(Str::isUuid($workspace), 404);
-        $signed = $request->query->has('signature');
-        if ($signed) {
+        if ($request->query->has('signature')) {
             abort_unless($request->hasValidSignature(absolute: false), 403);
-            $scope = Workspace::findOrFail($workspace);
-            $actor = null;
+            $issuer = $request->query('actor');
+            abort_unless(is_string($issuer) && $issuer !== '', 404);
+            $actor = User::query()->findOrFail($issuer);
         } else {
             $actor = $request->user('sanctum');
             abort_if($actor === null, 401);
-            abort_unless($actor->isHuman(), 404);
-            $scope = $actor->workspaces()->whereKey($workspace)->firstOrFail();
         }
 
-        $resolved = Channel::forWorkspace($scope)->findOrFail($channel);
-        if ($actor !== null) {
-            $authorization->authorize($actor, 'channel.read', $resolved, workspace: $scope);
-        }
-        $file = $this->attachments->resolve($resolved, $attachment, $actor);
-
-        return $this->attachments->download($resolved, $file);
+        return $this->attachments->open($actor, $workspace, $channel, $attachment);
     }
 }

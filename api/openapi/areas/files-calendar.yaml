@@ -727,7 +727,7 @@ paths:
       summary: Check connectivity to the disk
       tags:
         - Files
-      description: Requires settings.update.
+      description: Requires settings.update. The storage egress policy applies to this test and to file operations. Disallowed destinations fail the connection test with validation_failed.
       parameters:
         - $ref: ../shared.yaml#/components/parameters/Csrf
       responses:
@@ -1602,11 +1602,13 @@ components:
           minLength: 1
           writeOnly: true
         endpoint:
+          description: Custom HTTP or HTTPS S3 endpoint without embedded credentials or query parameters. Private destinations require an operator allowlist.
           type: [string, "null"]
           maxLength: 16384
           minLength: 1
           writeOnly: true
         host:
+          description: SFTP hostname or IP address. Private destinations require an operator allowlist.
           type: string
           maxLength: 16384
           minLength: 1
@@ -1627,6 +1629,7 @@ components:
           minLength: 1
           writeOnly: true
         private_key:
+          description: Inline PEM or OpenSSH private key.
           type: string
           maxLength: 16384
           minLength: 1

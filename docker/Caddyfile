@@ -35,6 +35,10 @@
 		# Proxy WebSocket connections to Laravel Reverb
 		reverse_proxy /app/* localhost:8080
 
+		# Block historical upload paths during upgrades and when restoring old volumes.
+		@privateAttachments path_regexp ^/storage/([^/]+/)?(document-attachments|message-attachments)(/|$)
+		respond @privateAttachments 404
+
 		# Content-hashed assets can be cached for a year. Missing assets go
 		# through the usual fallback without an immutable cache header.
 		@spaAssets {

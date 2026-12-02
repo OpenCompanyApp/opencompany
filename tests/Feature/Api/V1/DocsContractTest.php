@@ -181,6 +181,7 @@ class DocsContractTest extends TestCase
     public function test_attachments_support_cookie_and_signed_download_then_deletion(): void
     {
         Storage::fake('public');
+        Storage::fake('attachments');
         $owner = User::factory()->create();
         $this->actingAs($owner);
         $id = $this->createDocument(['title' => 'With attachments'])->json('id');
@@ -193,6 +194,9 @@ class DocsContractTest extends TestCase
         );
         $first = $upload('notes.txt')->assertJsonPath('name', 'notes.txt')->assertJsonPath('size_bytes', 7);
         $upload('other.txt');
+        $key = \App\Models\DocumentAttachment::findOrFail($first->json('id'))->url;
+        Storage::disk('attachments')->assertExists($key);
+        Storage::disk('public')->assertMissing($key);
         $page = $this->assertOpenApi($this->getJson($url.'?limit=1'), 'GET', self::ATTACHMENTS, 200)->assertJsonCount(1, 'data');
         $this->assertOpenApi($this->getJson($url.'?limit=1&cursor='.$page->json('meta.next_cursor')), 'GET', self::ATTACHMENTS, 200)
             ->assertJsonPath('meta.has_more', false);
@@ -206,6 +210,10 @@ class DocsContractTest extends TestCase
         auth()->forgetGuards();
         $this->assertAttachmentDownload($this->get($grant), '/document-attachment-downloads/{workspace}/{document}/{attachment}', 'fixture');
         $this->assertOpenApi($this->get($grant.'&tamper=yes'), 'GET', '/document-attachment-downloads/{workspace}/{document}/{attachment}', 403);
+        $this->actingAs($owner);
+        $this->assertOpenApi($this->deleteJson($this->base.'/'.$id), 'DELETE', self::DOCUMENT, 204);
+        $this->assertOpenApi($this->get($grant), 'GET', '/document-attachment-downloads/{workspace}/{document}/{attachment}', 404);
+        \App\Models\Document::withTrashed()->findOrFail($id)->restore();
         $this->travel(6)->minutes();
         $this->assertOpenApi($this->get($grant), 'GET', '/document-attachment-downloads/{workspace}/{document}/{attachment}', 403);
         $this->actingAs($owner);

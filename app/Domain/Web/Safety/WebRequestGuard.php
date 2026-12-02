@@ -32,6 +32,7 @@ class WebRequestGuard
         '169.254.170.2',
         '169.254.169.253',
         '100.100.100.200',
+        'fd00:ec2::254',
     ];
 
     /**
@@ -101,7 +102,8 @@ class WebRequestGuard
      *
      * Invariants (not overridable by any allowlist entry): only http/https,
      * no embedded credentials, cloud metadata hostnames and link-local /
-     * metadata IPs (169.254.0.0/16, fe80::/10, provider metadata IPs) stay
+     * metadata IPs (169.254.0.0/16, fe80::/10, provider metadata IPs) and
+     * IPv6 transition addresses stay
      * blocked, and every resolved address must pass, so a host with one
      * public and one disallowed private record is rejected.
      *
@@ -229,6 +231,10 @@ class WebRequestGuard
             }
 
             $maxBits = strlen($packedIp) * 8;
+            if ($bits !== null && ! ctype_digit($bits)) {
+                continue;
+            }
+
             $bits = $bits === null ? $maxBits : (int) $bits;
             if ($bits < 0 || $bits > $maxBits) {
                 continue;
@@ -284,44 +290,20 @@ class WebRequestGuard
 
     private function isPrivateOrReservedIp(string $ip): bool
     {
-        if ($this->isAlwaysBlockedIp($ip)) {
-            return true;
-        }
-
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-            return true;
-        }
-
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
-            $long = ip2long($ip);
-            if ($long === false) {
-                return true;
-            }
-
-            return $this->ipv4InRange($long, '100.64.0.0', 10)
-                || $this->ipv4InRange($long, '169.254.0.0', 16);
-        }
-
-        $lower = strtolower($ip);
-
-        return str_starts_with($lower, 'fe80:')
-            || str_starts_with($lower, 'fd00:')
-            || str_starts_with($lower, 'fc00:');
+        return $this->isAlwaysBlockedIp($ip)
+            || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) === false;
     }
 
     private function isAlwaysBlockedIp(string $ip): bool
     {
-        if (in_array($ip, self::BLOCKED_IPS, true)) {
-            return true;
-        }
-
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
-            $long = ip2long($ip);
-
-            return $long === false || $this->ipv4InRange($long, '169.254.0.0', 16);
-        }
-
-        return str_starts_with(strtolower($ip), 'fe80:');
+        // Embedded IPv4 and standard translation ranges can reach an IPv4
+        // destination even when the IPv6 address itself appears global.
+        return $this->ipInAnyRange($ip, [
+            ...self::BLOCKED_IPS,
+            '169.254.0.0/16', 'fe80::/10', '224.0.0.0/4', 'ff00::/8',
+            '::/96', '::ffff:0:0/96', '::ffff:0:0:0/96',
+            '64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '2002::/16',
+        ]) && inet_pton($ip) !== inet_pton('::1');
     }
 
     private function allowsConfiguredPrivateHost(string $host): bool
@@ -356,17 +338,5 @@ class WebRequestGuard
         }
 
         return false;
-    }
-
-    private function ipv4InRange(int $ip, string $network, int $bits): bool
-    {
-        $net = ip2long($network);
-        if ($net === false) {
-            return false;
-        }
-
-        $mask = -1 << (32 - $bits);
-
-        return ($ip & $mask) === ($net & $mask);
     }
 }
