@@ -9,7 +9,7 @@ pub(crate) use runs::{dispatch_due, ensure_chat_task, reserve_dispatch, task_pro
 pub use runs::{
     Admission, AgentRun, ChatTrigger, Lease, RunKind, RunState, RunTask, admit, cancel,
     cancel_response_task, checkpoint, complete, ensure_run, find_run, pause, reconcile,
-    response_tasks, resume, settle,
+    response_tasks, resume, resume_approval, settle,
 };
 
 /// Select the scopes that have persisted running work. Scheduled repair

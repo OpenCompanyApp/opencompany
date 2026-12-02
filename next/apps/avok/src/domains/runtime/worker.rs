@@ -113,26 +113,36 @@ impl ProcessAgentRun {
         Ok(())
     }
 
-    /// Re-enter the logical attempt after an authorized manual, sleep or
-    /// approval resume. A duplicate physical delivery still needs admission.
+    /// Re-enter a waiting logical attempt after an explicit human resume.
     pub async fn queue_resume(scope: &WorkspaceScope, run: Uuid) -> laravel::Result<bool> {
         if !runtime::resume(scope, run).await? {
-            let Some(current) = runtime::find_run(scope, run).await? else {
-                return Ok(false);
-            };
-            if current.status != "running" {
-                return Ok(false);
-            }
-            ResumeAgentRun {
-                workspace: scope.id(),
-                run,
-            }
-            .dispatch()
-            .delay(1.seconds())
-            .await?;
-            return Ok(true);
+            return Ok(false);
         }
         Self::publish(scope, run).await?;
+        Ok(true)
+    }
+
+    /// Resume work after a human approval resolution. This cannot lift an
+    /// independent manual pause. A resolution on a live run gets a delayed job
+    /// to handle the race with its transition into approval wait.
+    pub async fn queue_approval_resume(scope: &WorkspaceScope, run: Uuid) -> laravel::Result<bool> {
+        if runtime::resume_approval(scope, run).await? {
+            Self::publish(scope, run).await?;
+            return Ok(true);
+        }
+        let Some(current) = runtime::find_run(scope, run).await? else {
+            return Ok(false);
+        };
+        if current.status != "running" {
+            return Ok(false);
+        }
+        ResumeAgentRun {
+            workspace: scope.id(),
+            run,
+        }
+        .dispatch()
+        .delay(1.seconds())
+        .await?;
         Ok(true)
     }
 }
@@ -278,7 +288,7 @@ impl ResumeAgentRun {
         };
         if run.status == "running" {
             attempt.release(5.seconds());
-        } else if runtime::resume(&scope, self.run).await? {
+        } else if runtime::resume_approval(&scope, self.run).await? {
             ProcessAgentRun::publish(&scope, self.run).await?;
         }
         Ok(())

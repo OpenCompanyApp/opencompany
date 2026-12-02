@@ -633,7 +633,10 @@ pub async fn pause(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
-            if terminal(&task.status) || task.status == "paused" {
+            if terminal(&task.status) {
+                return Ok(false);
+            }
+            if task.status == "paused" && run.last_error.as_deref() != Some("approval_required") {
                 return Ok(false);
             }
             let now = Timestamp::now();
@@ -658,12 +661,29 @@ pub async fn pause(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
 /// Make a waiting run queueable again. The caller must authorize the resume
 /// before invoking this repository operation.
 pub async fn resume(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
+    resume_waiting(scope, id, false).await
+}
+
+/// A resolved approval may wake only a run waiting specifically for approval.
+pub async fn resume_approval(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
+    resume_waiting(scope, id, true).await
+}
+
+/// Check the reason under the same lock that makes this run queueable.
+async fn resume_waiting(
+    scope: &WorkspaceScope,
+    id: Uuid,
+    approval_only: bool,
+) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(run) = find_run(scope, id).await? else {
                 return Ok(false);
             };
             if run.status != "waiting" || run.cancel_requested_at.is_some() {
+                return Ok(false);
+            }
+            if approval_only && run.last_error.as_deref() != Some("approval_required") {
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
@@ -713,8 +733,15 @@ pub async fn settle(
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
-            let state = task_override(&run, &task).unwrap_or(outcome);
-            finish(scope, &run, &task, state, safe_error, now).await?;
+            let overridden = task_override(&run, &task);
+            let state = overridden.unwrap_or(outcome);
+            // Manual pause and cancellation supersede an approval wait.
+            let error = if overridden.is_some() {
+                None
+            } else {
+                safe_error
+            };
+            finish(scope, &run, &task, state, error, now).await?;
             Ok(true)
         })
         .await
