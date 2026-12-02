@@ -362,6 +362,32 @@ async fn invitation_registers_one_guest_in_only_its_workspace(app: Application) 
 }
 
 #[laravel::test]
+async fn api_separates_signed_in_spa_traffic_from_the_guest_ip_budget(app: Application) {
+    // Browser fan-out shares one authenticated budget across v1 routes. It
+    // must not consume the more restrictive quota used for anonymous traffic.
+    let workspace = uuid::Uuid::new_v4();
+    identity::actor_in_workspace("browser-owner", workspace, "admin")
+        .await
+        .unwrap();
+    let path = "/api/v1/client-config";
+    let guest = app.get(path).await;
+    guest.assert_ok();
+    assert_eq!(guest.header("x-ratelimit-limit"), Some("60"));
+
+    let signed_in = app
+        .get("/api/v1/me")
+        .with_session(app::testing::acting_as("browser-owner"))
+        .await;
+    signed_in.assert_ok();
+    assert_eq!(signed_in.header("x-ratelimit-limit"), Some("600"));
+    assert_eq!(signed_in.header("x-ratelimit-remaining"), Some("599"));
+
+    let guest_again = app.get(path).await;
+    guest_again.assert_ok();
+    assert_eq!(guest_again.header("x-ratelimit-remaining"), Some("58"));
+}
+
+#[laravel::test]
 async fn bad_login_is_throttled_and_completed_setup_stays_closed(app: Application) {
     // Invalid credentials use the same code for a missing account, and the
     // sixth attempt across one identity and client gets a retry interval.
