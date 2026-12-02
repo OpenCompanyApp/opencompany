@@ -117,24 +117,17 @@ pub(crate) async fn diagnostics(
             .and_then(|account| account.email)
             .is_some_and(|email| defaults.is_operator(email.trim()));
     }
-    // A tenant admin can read diagnostics using a scoped token, but the
-    // installation log is available only through the operator's browser session.
-    let platform = matches!(
-        principal.authentication(),
-        crate::http::auth::Authentication::Session
-    ) && admin::decide(
-        &workspace,
-        &principal,
-        "settings.diagnostics.platform",
-        &facts,
-    )
-    .await?
-    .effect
-        == opencompany_authz::Effect::Allow;
+    // A bearer credential must also carry the platform capability explicitly.
+    let action = "settings.diagnostics.platform";
+    let platform = principal.require_scope(action).is_ok()
+        && admin::decide(&workspace, &principal, action, &facts)
+            .await?
+            .effect
+            == opencompany_authz::Effect::Allow;
     let mut result = operations::diagnostics(workspace.scope()).await?;
     result["logs_scope"] = json!(if platform { "platform" } else { "hidden" });
     result["logs"] = if platform {
-        json!(tokio::task::spawn_blocking(admin::operations::recent_logs).await?)
+        json!(admin::operations::recent_logs().await?)
     } else {
         json!([])
     };
@@ -166,21 +159,13 @@ pub(crate) async fn command(
     let scope = workspace.scope();
     replay::command(scope, principal.id(), &request, &Value::Null, || {
         Box::pin(async {
-            scope
-                .serialize(async || {
-                    let (status, message) =
-                        operations::execute(&workspace, &principal, &action).await?;
-                    let body = if status.is_success() {
-                        json!({"message":message})
-                    } else {
-                        serde_json::to_value(ErrorEnvelope::new(
-                            ErrorCode::ValidationFailed,
-                            message,
-                        ))?
-                    };
-                    Ok((status, Json(body)))
-                })
-                .await
+            let (status, message) = operations::execute(&workspace, &principal, &action).await?;
+            let body = if status.is_success() {
+                json!({"message":message})
+            } else {
+                serde_json::to_value(ErrorEnvelope::new(ErrorCode::ValidationFailed, message))?
+            };
+            Ok((status, Json(body)))
         })
     })
     .await

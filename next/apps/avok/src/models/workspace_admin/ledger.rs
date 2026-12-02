@@ -89,7 +89,7 @@ pub(crate) async fn list(
     let mut query = scope.query::<AuditEntry>();
     if let Some(action) = filters.action {
         query = query.filter(if let Some(namespace) = action.strip_suffix(".*") {
-            AuditEntry::action.starts_with(format!("{namespace}."))
+            AuditEntry::action.like_case_sensitive(format!("{}.%", super::escape_like(namespace)))
         } else {
             AuditEntry::action.eq(action)
         });

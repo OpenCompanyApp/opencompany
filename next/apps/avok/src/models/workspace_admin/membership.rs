@@ -200,14 +200,7 @@ pub(crate) async fn invitation_conflict(
     if scope
         .query::<Invitation>()
         .filter(Invitation::accepted_at.is_null())
-        .filter(
-            Invitation::email.like(
-                email
-                    .replace('\\', "\\\\")
-                    .replace('%', "\\%")
-                    .replace('_', "\\_"),
-            ),
-        )
+        .filter(Invitation::email.like(super::escape_like(email)))
         .filter(Invitation::created_at.gt(cutoff))
         .exists()
         .await?

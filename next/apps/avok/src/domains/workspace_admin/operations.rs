@@ -39,6 +39,23 @@ pub(crate) async fn execute(
     principal: &Principal,
     action: &str,
 ) -> Result<(StatusCode, String)> {
+    // The Telegram health probe is read-only. Keep its replay claim but
+    // leave the workspace root unlocked while waiting for the network.
+    if action == "settings.command.test_telegram" {
+        return execute_inner(workspace, principal, action).await;
+    }
+    workspace
+        .scope()
+        .serialize(async || execute_inner(workspace, principal, action).await)
+        .await
+}
+
+/// Run the named operation under the replay transaction and audit its result.
+async fn execute_inner(
+    workspace: &AuthorizedWorkspace,
+    principal: &Principal,
+    action: &str,
+) -> Result<(StatusCode, String)> {
     let scope = workspace.scope();
     let command = action.trim_start_matches("settings.command.");
     let (status, message) = match command {
@@ -220,42 +237,80 @@ async fn telegram(workspace: &AuthorizedWorkspace) -> Result<(StatusCode, String
     Ok((StatusCode::OK, format!("Connected to @{bot}.")))
 }
 
-/// Read only a bounded recent tail from the installation log. The caller
-/// must separately authorize the platform operator before invoking this.
-pub(crate) fn recent_logs() -> Vec<Value> {
-    let path = laravel::config().app.storage_path("logs/laravel.log");
+/// Read only a bounded recent tail. Prefer Avok's configured daily file when
+/// present and retain access to the pre-cutover Laravel log on adoption.
+pub(crate) async fn recent_logs() -> Result<Vec<Value>> {
+    let config = laravel::config();
+    let date = TimeZone::UTC.to_datetime(Timestamp::now()).date();
+    let daily = config
+        .app
+        .base_path
+        .join(&config.logging.path)
+        .join(format!("laravel.{date}.log"));
+    let legacy = config.app.storage_path("logs/laravel.log");
+    Ok(tokio::task::spawn_blocking(move || {
+        tail(daily).or_else(|| tail(legacy)).unwrap_or_default()
+    })
+    .await?)
+}
+
+fn tail(path: std::path::PathBuf) -> Option<Vec<Value>> {
     let Ok(mut file) = std::fs::File::open(path) else {
-        return Vec::new();
+        return None;
     };
     let Ok(length) = file.metadata().map(|metadata| metadata.len()) else {
-        return Vec::new();
+        return None;
     };
     if file
         .seek(SeekFrom::Start(length.saturating_sub(65_536)))
         .is_err()
     {
-        return Vec::new();
+        return None;
     }
     let mut tail = Vec::new();
     if file.take(65_536).read_to_end(&mut tail).is_err() {
-        return Vec::new();
-    }
-    String::from_utf8_lossy(&tail)
-        .lines()
-        .rev()
-        .filter_map(log_entry)
-        .take(30)
-        .collect()
-}
-
-/// Extract error lines in Laravel's timestamp and level format.
-fn log_entry(line: &str) -> Option<Value> {
-    let (time, contents) = line.strip_prefix('[')?.split_once("] ")?;
-    let (level, message) = contents.split_once(": ")?;
-    let (_, level) = level.split_once('.')?;
-    if !matches!(level, "ERROR" | "WARNING" | "CRITICAL" | "EMERGENCY") {
         return None;
     }
+    Some(
+        String::from_utf8_lossy(&tail)
+            .lines()
+            .rev()
+            .filter_map(log_entry)
+            .take(30)
+            .collect(),
+    )
+}
+
+/// Project both Avok tracing lines and the legacy Laravel file format.
+fn log_entry(line: &str) -> Option<Value> {
+    if line.starts_with('{') {
+        let entry: Value = serde_json::from_str(line).ok()?;
+        return error_line(
+            entry["time"].as_str()?,
+            entry["level"].as_str()?,
+            entry["message"].as_str()?,
+        );
+    }
+    if let Some(legacy) = line.strip_prefix('[') {
+        let (time, contents) = legacy.split_once("] ")?;
+        let (level, message) = contents.split_once(": ")?;
+        let (_, level) = level.split_once('.')?;
+        return error_line(time, level, message);
+    }
+    let (time, contents) = line.split_once(' ')?;
+    let (level, message) = contents.trim_start().split_once(' ')?;
+    error_line(time, level, message)
+}
+
+/// Keep just the public contract fields visible to the authorized operator.
+fn error_line(time: &str, level: &str, message: &str) -> Option<Value> {
+    let level = match level {
+        "error" | "ERROR" => "ERROR",
+        "warning" | "WARN" | "WARNING" => "WARNING",
+        "CRITICAL" => "CRITICAL",
+        "EMERGENCY" => "EMERGENCY",
+        _ => return None,
+    };
     let time = time.parse::<Timestamp>().ok().or_else(|| {
         let local = time.parse::<DateTime>().ok()?;
         TimeZone::UTC.to_timestamp(local).ok()
@@ -263,4 +318,24 @@ fn log_entry(line: &str) -> Option<Value> {
     Some(json!({
         "timestamp":time, "level":level, "message":message.chars().take(500).collect::<String>(),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{json, log_entry};
+
+    #[test]
+    fn legacy_log_times_are_normalized_and_info_lines_are_ignored() {
+        let line = log_entry("[2026-12-02 18:30:01] production.ERROR: Unavailable").unwrap();
+        assert_eq!(
+            line,
+            json!({
+                "timestamp":"2026-12-02T18:30:01Z", "level":"ERROR", "message":"Unavailable"
+            })
+        );
+        assert!(log_entry("[2026-12-02 18:30:01] production.INFO: Ready").is_none());
+        let structured =
+            json!({"time":"2026-12-02T18:30:01Z","level":"error","message":"Unavailable"});
+        assert_eq!(log_entry(&structured.to_string()), Some(line));
+    }
 }
