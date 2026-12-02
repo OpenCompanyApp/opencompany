@@ -6,6 +6,7 @@ import CodeExecutionDetail from './CodeExecutionDetail.vue'
 const { push } = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
 vi.mock('@/components/monaco/MonacoEditor.vue', () => ({
+    __esModule: true,
     default: {
         props: { modelValue: String, language: String, readonly: Boolean },
         template: '<textarea :value="modelValue" :data-language="language" :readonly="readonly" />',
