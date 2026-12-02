@@ -43,6 +43,14 @@ async fn setup_commits_owner_and_workspace_and_rotates_cookie(app: Application) 
     assert_ne!(csrf(&setup), csrf(&cookies));
 
     let workspace_id = setup.json()["workspace"]["id"].as_str().unwrap().to_owned();
+    let created_event = laravel::db::query!(
+        "SELECT type FROM workspace_events
+        WHERE workspace_id = {workspace_id}::text::uuid"
+    )
+    .scalar::<String>()
+    .await
+    .unwrap();
+    assert_eq!(created_event.as_deref(), Some("workspace.created"));
     app.get(format!("/api/v1/workspaces/{workspace_id}"))
         .with_cookies_from(&setup)
         .await

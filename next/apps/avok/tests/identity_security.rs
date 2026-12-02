@@ -128,8 +128,16 @@ async fn ledger_keeps_independent_workspace_sequences_and_hashes(_app: Applicati
     }
 }
 
+#[derive(Default)]
+struct OpeningCredential {
+    saved: std::sync::Mutex<Option<Principal>>,
+}
+
 fn token_routes() -> Application {
     app::testing::configure()
+        .with_services(|services| {
+            services.instance(OpeningCredential::default());
+        })
         .with_routing(|routing, _| {
             routing.api(|router| {
                 router
@@ -139,6 +147,11 @@ fn token_routes() -> Application {
                     ))
                     .group(|router| {
                         router.get("/v1/token-fixture/{workspace}/issue", issue);
+                        router.get("/v1/token-fixture/{workspace}/host", host_probe);
+                        router.post("/v1/token-fixture/{workspace}/host/rotate", rotate);
+                        router.get("/v1/token-fixture/{workspace}/approve/{code}", approve);
+                        router.get("/v1/token-fixture/opening", remember_opening);
+                        router.get("/v1/token-fixture/revalidate", revalidate_opening);
                         router.post("/v1/token-fixture/{workspace}/write", write);
                         router.get("/v1/token-fixture/{workspace}/revoke/{id}", revoke);
                     });
@@ -244,4 +257,184 @@ async fn personal_token_cannot_widen_roles_or_workspaces_and_can_be_revoked(app:
         .header("authorization", &bearer)
         .await
         .assert_status(401);
+}
+
+async fn remember_opening(
+    credential: laravel::container::Inject<OpeningCredential>,
+    principal: Principal,
+) -> laravel::Result<()> {
+    *credential.saved.lock().unwrap() = Some(principal);
+    Ok(())
+}
+
+async fn revalidate_opening(
+    credential: laravel::container::Inject<OpeningCredential>,
+) -> laravel::Result<()> {
+    let principal = credential
+        .saved
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or_else(|| laravel::abort(401))?;
+    let refreshed = principal.refresh_credential().await?;
+    assert_eq!(
+        principal.credential_binding(),
+        refreshed.credential_binding()
+    );
+    Ok(())
+}
+
+#[laravel::test(app = token_routes)]
+async fn stream_refresh_requires_the_exact_opening_session_after_logout(app: Application) {
+    let workspace = Uuid::new_v4();
+    identity::actor_in_workspace("stream-human", workspace, "viewer")
+        .await
+        .unwrap();
+    let session = app
+        .get("/api/v1/auth/csrf")
+        .with_session(app::testing::acting_as("stream-human"))
+        .await;
+    app.get("/api/v1/token-fixture/opening")
+        .with_cookies_from(&session)
+        .await
+        .assert_ok();
+    app.get("/api/v1/token-fixture/revalidate")
+        .await
+        .assert_ok();
+    let token = session.cookie("XSRF-TOKEN").unwrap();
+    app.post("/api/v1/auth/logout")
+        .with_cookies_from(&session)
+        .header("x-xsrf-token", token)
+        .await
+        .assert_status(204);
+    let alternative = app
+        .get("/api/v1/auth/csrf")
+        .with_session(app::testing::acting_as("stream-human"))
+        .await;
+    app.get("/api/v1/token-fixture/revalidate")
+        .with_cookies_from(&alternative)
+        .await
+        .assert_status(401);
+}
+
+async fn host_probe(
+    laravel::routing::Params(workspace): laravel::routing::Params<Uuid>,
+    principal: Principal,
+) -> laravel::Result<String> {
+    principal.require_workspace(workspace)?;
+    principal.require_scope("computer")?;
+    Ok(principal.id().to_owned())
+}
+
+async fn rotate(
+    laravel::routing::Params(workspace): laravel::routing::Params<Uuid>,
+    principal: Principal,
+) -> laravel::Result<Json<Value>> {
+    principal.require_workspace(workspace)?;
+    let issued = Tokens::rotate_host(&principal, "rotated", 3600).await?;
+    Ok(Json(json!({"secret": issued.secret})))
+}
+
+#[laravel::test(app = token_routes)]
+async fn host_rotation_and_revocation_invalidate_only_that_host(app: Application) {
+    use app::http::auth::tokens::ApprovedHost;
+
+    let workspace = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    let host = Uuid::new_v4();
+    identity::actor_in_workspace("host-approver", workspace, "admin")
+        .await
+        .unwrap();
+    let approval = ApprovedHost::from_approval(workspace, host, vec!["computer".into()]).unwrap();
+    let credential = Tokens::issue_host(&approval, "fixture", 3600)
+        .await
+        .unwrap();
+    let old = format!("Bearer {}", credential.secret);
+    let probe = format!("/api/v1/token-fixture/{workspace}/host");
+    app.get(format!("/api/v1/token-fixture/{foreign}/host"))
+        .header("authorization", &old)
+        .await
+        .assert_status(404);
+    app.get(&probe)
+        .header("authorization", &old)
+        .await
+        .assert_ok()
+        .assert_see(&host.to_string());
+    let rotation = app
+        .post(format!("{probe}/rotate"))
+        .header("authorization", &old)
+        .await;
+    rotation.assert_ok();
+    let rotated = format!("Bearer {}", rotation.json()["secret"].as_str().unwrap());
+    app.get(&probe)
+        .header("authorization", &old)
+        .await
+        .assert_status(401);
+    app.get(&probe)
+        .header("authorization", &rotated)
+        .await
+        .assert_ok();
+    assert_eq!(Tokens::revoke_host(&approval).await.unwrap(), 1);
+    app.get(&probe)
+        .header("authorization", &rotated)
+        .await
+        .assert_status(401);
+}
+
+async fn approve(
+    laravel::routing::Params((workspace, code)): laravel::routing::Params<(Uuid, String)>,
+    principal: Principal,
+) -> laravel::Result<()> {
+    if !app::http::auth::device::DeviceAuthorization::approve(&principal, workspace, &code).await? {
+        return Err(laravel::abort(404));
+    }
+    Ok(())
+}
+
+#[laravel::test(app = token_routes)]
+async fn device_grant_has_a_poll_budget_and_exchanges_once(app: Application) {
+    use app::http::auth::device::{DeviceAuthorization, DevicePoll};
+
+    let workspace = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    identity::actor_in_workspace("cli-approver", workspace, "viewer")
+        .await
+        .unwrap();
+    identity::actor_in_workspace("cli-approver", foreign, "viewer")
+        .await
+        .unwrap();
+    let grant = DeviceAuthorization::begin(workspace, &["workspace.read".into()])
+        .await
+        .unwrap();
+    assert!(matches!(
+        DeviceAuthorization::poll(&grant.device_code).await.unwrap(),
+        DevicePoll::SlowDown
+    ));
+    let approve = |tenant| format!("/api/v1/token-fixture/{tenant}/approve/{}", grant.user_code);
+    app.get(approve(foreign))
+        .with_session(app::testing::acting_as("cli-approver"))
+        .await
+        .assert_status(404);
+    app.get(approve(workspace))
+        .with_session(app::testing::acting_as("cli-approver"))
+        .await
+        .assert_ok();
+    laravel::db::query!(
+        "UPDATE identity_device_grants SET next_poll_at = now() - INTERVAL '1 second'"
+    )
+    .update()
+    .await
+    .unwrap();
+    let DevicePoll::Issued(issued) = DeviceAuthorization::poll(&grant.device_code).await.unwrap()
+    else {
+        panic!("approved device grant did not issue token")
+    };
+    app.get(format!("/api/v1/workspaces/{workspace}"))
+        .header("authorization", format!("Bearer {}", issued.secret))
+        .await
+        .assert_ok();
+    assert!(matches!(
+        DeviceAuthorization::poll(&grant.device_code).await.unwrap(),
+        DevicePoll::Expired
+    ));
 }

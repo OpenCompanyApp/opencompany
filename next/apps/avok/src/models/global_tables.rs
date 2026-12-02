@@ -1,9 +1,20 @@
-//! Reviewed installation-wide table access. Add an operation here only when its scope
-//! cannot be expressed as workspace ownership, and explain the predicate and projection.
+//! Reviewed installation and tenant-root operations that need fixed SQL.
 //!
-//! - `users`: the human subset represents installation accounts. Agent rows are workspace-owned.
-//! - `workspaces`: the roots of tenant ownership. Lookup requires an explicit membership predicate.
-//! - `workspace_members`: access before a scope exists is limited to resolving that exact actor and tenant.
+//! Human accounts and presented credentials are resolved before a scope exists.
+//! Membership discovery always binds the actor. Tenant projections and audit
+//! writes take an authorized scope or a root created in the same transaction.
+
+use laravel::{
+    db::{self, FromRow},
+    str::Uuid,
+};
+use serde::Serialize;
+
+use super::{accounts::Account, workspace_scope::WorkspaceScope};
+use crate::{
+    domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog},
+    http::auth::tokens::{NewToken, TokenMetadata, TokenRecord},
+};
 
 /// Return two existence flags only. Humans are installation accounts, even
 /// though the shared users table also stores agents. Workspaces are tenants
@@ -75,13 +86,6 @@ pub(crate) async fn workspace_facts(
         role,
     )))
 }
-
-use super::accounts::Account;
-use laravel::{
-    db::{self, FromRow},
-    str::Uuid,
-};
-use serde::Serialize;
 
 /// Load one human account by the installation-wide authenticated ID.
 pub(crate) async fn account(id: &str) -> laravel::Result<Option<Account>> {
@@ -294,7 +298,7 @@ async fn insert_workspace(
         "INSERT INTO public.workspaces (id, name, slug, icon, color, owner_id, created_at, updated_at)
          VALUES ({id}, {name}, {slug}, {icon}, {color}, {owner}, timezone('UTC', now()), timezone('UTC', now()))
          RETURNING id::text AS id, name, slug, icon, color"
-    ).insert_returning_as().await?.ok_or_else(|| laravel::Error::msg("Workspace insert returned no row."))?;
+    ).insert_returning_as::<WorkspaceSummary>().await?.ok_or_else(|| laravel::Error::msg("Workspace insert returned no row."))?;
     attach_member(id, owner, "admin").await?;
 
     let system_id = format!("sys-{}", laravel::str::ulid());
@@ -312,17 +316,41 @@ async fn insert_workspace(
                 VALUES ({member}, {channel}, {owner}, 'admin', timezone('UTC', now()),
                         timezone('UTC', now()), timezone('UTC', now()))")
         .insert().await?;
+    record_identity_event(id, "workspace.created", owner, &workspace.id).await?;
     Ok(workspace)
 }
 
 /// Insert a membership during bootstrap or redemption of a locked invitation.
 /// Existing roles survive repeated grants.
-async fn attach_member(workspace: Uuid, user: &str, role: &str) -> laravel::Result<()> {
+async fn attach_member(workspace: Uuid, user: &str, role: &str) -> laravel::Result<bool> {
     let id = laravel::str::uuid();
-    db::query!("INSERT INTO public.workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
+    Ok(db::query!("INSERT INTO public.workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
                 VALUES ({id}, {workspace}, {user}, {role}, timezone('UTC', now()), timezone('UTC', now()))
                 ON CONFLICT (workspace_id, user_id) DO NOTHING")
-        .insert().await?;
+        .insert().await?.rows_affected() == 1)
+}
+
+/// Record an internal identity transition in its write transaction. The
+/// envelope contains stable IDs only and never includes an email or credential.
+async fn record_identity_event(
+    workspace: Uuid,
+    kind: &str,
+    actor: &str,
+    subject: &str,
+) -> laravel::Result<()> {
+    let scope = WorkspaceScope::new(workspace);
+    let log = laravel::resolve::<EventLog>().await?;
+    let mut envelope = EventEnvelope::new(
+        kind.parse()?,
+        "identity".parse()?,
+        Actor {
+            kind: ActorType::Human,
+            id: Some(actor.parse()?),
+        },
+        EventAudience::Internal,
+    );
+    envelope.subject = Some(subject.to_owned());
+    log.append_current(&scope, envelope).await?;
     Ok(())
 }
 
@@ -508,7 +536,10 @@ pub(crate) async fn accept_invitation(
             }
         };
         let workspace_id = Uuid::parse_str(&invite.workspace.id).map_err(|_| laravel::Error::msg("Invalid stored workspace ID."))?;
-        attach_member(workspace_id, &account.id, &invite.role).await?;
+        let added = attach_member(workspace_id, &account.id, &invite.role).await?;
+        if added {
+            record_identity_event(workspace_id, "workspace.member.added", &account.id, &account.id).await?;
+        }
         let id = invite.id;
         db::query!("UPDATE public.workspace_invitations SET accepted_at = timezone('UTC', now()), updated_at = timezone('UTC', now()) WHERE id = {id} AND workspace_id = {workspace_id}")
             .update().await?;
@@ -666,13 +697,11 @@ pub(crate) async fn append_authorization_entry(
                     VALUES ({id}, {workspace_id}, {sequence}, {kind}, {action}, {effect}, {reason_code}, {reason},
                             {actor_type}, {actor_id}, {on_behalf_of_id}, {resource_type}, {resource_id},
                             {policy_version}, {policy_hash}, {correlation_id}, {run_id}, {details}::json,
-                            {trace}::json, {occurred_at}, {previous_hash}, {hash})")
+                            {trace}::json, timezone('UTC', {occurred_at}::timestamptz), {previous_hash}, {hash})")
             .insert().await?;
         Ok(hash)
     }).await
 }
-
-use crate::http::auth::tokens::{NewToken, TokenMetadata, TokenRecord};
 
 /// Resolve exactly one unexpired, unrevoked bearer secret hash.
 pub(crate) async fn token_by_digest(hash: &str) -> laravel::Result<Option<TokenRecord>> {
