@@ -19,6 +19,7 @@ axum = { version = "0.8", default-features = false }
 ipnet = "2"
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 laravel-core.workspace = true
+opencompany-authz = { path = "../../crates/authz" }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs"] }
 percent-encoding = "2"
