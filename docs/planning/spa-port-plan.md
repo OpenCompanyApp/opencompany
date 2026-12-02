@@ -1,7 +1,8 @@
 # Port the Current UI to a Decoupled SPA
 
-Status: **Proposal for the owner's review** (2026-12-02). Investigation and planning only; no port
-code exists. Linear: GIN-1757 (under the epic GIN-1745). Nothing here is decided until Rutger accepts it.
+Status: **Accepted** by the owner on 2026-12-02, with Q3 tightened to "as much cleanup as possible"
+(see [Decisions](#decisions-2026-12-02)). Implementation started the same day. Linear: GIN-1757 (under
+the epic GIN-1745).
 Verified: against `main` at `c3f99e8` (2026-12-02), by reading `routes/`, `app/Http`, `bootstrap/app.php`,
 `config/`, `resources/js`, `resources/views`, the `Dockerfile`, `docker/Caddyfile`, and the
 `laravel-rust` 0.1.4 docs (auth, CSRF, routing, broadcasting, validation, pagination).
@@ -49,6 +50,40 @@ rail, three panes, Spaces), the backend rewrite, or the content of the API beyon
   [API-first client split](../architecture/api-first-client-split.md) and GIN-1873 should be updated to match.
 - **Redesign-ready:** the shell gets named regions (rail, main, context) and a data-driven nav registry
   now, so Home, the new rail, the context pane and Spaces are added later without another rewrite.
+
+---
+
+## Decisions (2026-12-02)
+
+Rutger answered the open questions (§5) on 2026-12-02:
+
+| # | Decision |
+|---|---|
+| Q1 | Port every page; **Inertia is removed completely**. |
+| Q2 | The SPA lives in `clients/web` in this repository. |
+| Q3 | **As much cleanup as possible: "pristine quality".** `/api/v1` is a clean contract, not a version prefix on today's shapes (rules below). |
+| Q4 | Workspace in the path: `/api/v1/workspaces/{workspace}/…`. |
+| Q5 | Cookie session through `/api/v1/auth/*` now; device session tokens (cookie or bearer) with GIN-1754. |
+| Q6 | Start now; the contract comes first. |
+| Q7–Q9 | Accepted as recommended: TanStack Query without Pinia, openapi-typescript + openapi-fetch, `/next/` during migration. |
+
+What Q3 means for `/api/v1` (the full rules live in
+[API v1 conventions](../architecture/api-v1-conventions.md), written in M1):
+
+- **New, thin controllers** under `App\Http\Controllers\Api\V1`, calling the existing application
+  services in `app/Domain`. No v1 route reuses an old controller. The old `/api/*` routes stay only until
+  the last Inertia page that uses them is gone, then they are deleted with it.
+- **Every response object is a JsonResource**, and its schema is in the spec. No raw models, no
+  hand-built arrays, no `response()->json([...])` with ad-hoc keys.
+- **One casing:** `snake_case` for every JSON field, query parameter and enum value, in requests and
+  responses. IDs are strings. Timestamps are ISO 8601 in UTC. Booleans are booleans.
+- **Every request is a FormRequest** with explicit rules; no `$request->input()` without validation.
+- **One error envelope**, **cursor pagination** on every list (`{data, meta}`), single resources
+  returned unwrapped, `201` with the resource on create, `204` on delete, and stable error codes.
+- **Spec-first:** OpenAPI in `api/openapi/`, hand-written per area. Scramble is not needed, because v1
+  is new code. CI fails on drift.
+- **The SPA is rewritten against the generated types**, not adapted field by field, so the ported
+  pages carry no old naming.
 
 ---
 
