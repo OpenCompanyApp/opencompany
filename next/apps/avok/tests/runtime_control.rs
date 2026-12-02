@@ -936,7 +936,8 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 29);
+        // The provider makes 25 tool calls, three of which invoke a registry tool.
+        assert_eq!(audit, 28);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
