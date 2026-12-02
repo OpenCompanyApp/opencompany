@@ -13,8 +13,8 @@ export function useAuthActions() {
         await runtime.queries.cancelQueries({ queryKey: sessionKey })
         runtime.queries.setQueryData(sessionKey, session)
         const target = safeRedirect(route.query.redirect)
-        // These paths are signed HTTP endpoints. Vue Router would consume the
-        // navigation without issuing the request or validating the signature.
+        // These handoffs are server endpoints. The browser must issue the HTTP
+        // request after sign-in so the server can authorize the action.
         if (!workspace && target && (/^\/(?:email\/verify|verify-email|telegram\/link)\//.test(target)
             || /^\/api\/files\/[^/]+\/download(?:\?|$)/.test(target))) {
             window.location.replace(target)

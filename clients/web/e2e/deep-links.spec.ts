@@ -213,3 +213,11 @@ test('the verified-email handoff lands in the authenticated workspace', async ({
   const unsigned = await page.goto('/email/verify/' + missingId + '/invalid')
   expect(unsigned?.status()).toBe(403)
 })
+
+test('the retired mount redirects to the root and preserves the raw query', async ({ request }) => {
+  test.skip(base !== '/', 'The old mount redirects to the root install.')
+  const response = await request.get('/next/w/test-workspace/docs?tag=a%2Bb&tag=a%20b', { maxRedirects: 0 })
+  expect(response.status()).toBe(301)
+  const destination = new URL(response.headers().location, response.url())
+  expect(destination.pathname + destination.search).toBe('/w/test-workspace/docs?tag=a%2Bb&tag=a%20b')
+})

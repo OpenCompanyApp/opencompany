@@ -28,10 +28,8 @@ const routes: RouteRecordRaw[] = [
             { path: 'messages/:id', redirect: to => {
                 // A saved DM bookmark selects its path recipient, even when
                 // stale channel, agent or message query filters accompany it.
-                const { channel, agent, message, ...query } = to.query
-                void channel
-                void agent
-                void message
+                const query = { ...to.query }
+                for (const key of ['channel', 'agent', 'message']) delete query[key]
                 return { name: 'chat', params: { ws: to.params.ws }, query: { ...query, dm: to.params.id } }
             } },
             ...areaRoutes,

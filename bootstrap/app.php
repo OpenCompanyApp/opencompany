@@ -36,8 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->redirectGuestsTo(static function (Request $request): string {
-            // SPA sign-in resumes only these signed server handoffs. Their raw
-            // query strings are part of the signature and must survive login.
+            // SPA sign-in resumes these server handoffs. Preserve raw query bytes
+            // because signed links validate the original URL after login.
             $login = SpaLinks::path('login');
 
             return $request->routeIs('telegram.link.claim', 'spa.verification.verify', 'verification.verify', 'telegram.file.download')

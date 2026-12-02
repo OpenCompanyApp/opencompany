@@ -2,11 +2,8 @@ import type { LocationQueryRaw, RouteLocationRaw, RouteRecordRaw, Router } from 
 
 type Section = 'agent-work' | 'office' | 'admin' | 'other'
 
-type NavDestination =
-    | { route: string; legacy_href?: never }
-    | { legacy_href: string; route?: never }
-
-export type NavItem = NavDestination & {
+export interface NavItem {
+    route: string
     id: string
     label: string
     icon: string
@@ -21,62 +18,39 @@ export interface AreaModule {
     routes: RouteRecordRaw[]
 }
 
-const legacy = (
-    id: string, label: string, icons: [string, string], section: Section, shortcut?: string,
-): NavItem => ({
-    id, label, icon: icons[0], iconActive: icons[1], section, shortcut,
-    legacy_href: id, adminOnly: section === 'admin',
-})
-
-const legacyItems: NavItem[] = [
-    legacy('tasks', 'Tasks', ['ph:check-square', 'ph:check-square-fill'], 'agent-work', 'G T'),
-    legacy('approvals', 'Approvals', ['ph:seal-check', 'ph:seal-check-fill'], 'agent-work', 'G A'),
-    legacy('org', 'Organization', ['ph:tree-structure', 'ph:tree-structure-fill'], 'agent-work', 'G O'),
-    legacy('routines', 'Routines', ['ph:lightning', 'ph:lightning-fill'], 'agent-work'),
-    legacy('chat', 'Chat', ['ph:chat-circle', 'ph:chat-circle-fill'], 'office', 'G C'),
-    legacy('docs', 'Docs', ['ph:file-text', 'ph:file-text-fill'], 'office', 'G D'),
-    legacy('files', 'Files', ['ph:folder', 'ph:folder-fill'], 'office'),
-    legacy('tables', 'Tables', ['ph:table', 'ph:table-fill'], 'office'),
-    legacy('calendar', 'Calendar', ['ph:calendar', 'ph:calendar-fill'], 'office'),
-    legacy('lists', 'Lists', ['ph:kanban', 'ph:kanban-fill'], 'office'),
-    legacy('activity', 'Activity', ['ph:pulse', 'ph:pulse-fill'], 'other'),
-    legacy('integrations', 'Integrations', ['ph:plugs-connected', 'ph:plugs-connected-fill'], 'admin'),
-    legacy('settings', 'Settings', ['ph:gear', 'ph:gear-fill'], 'admin', 'G S'),
+// Keep the familiar order for the ported areas. New entries follow them in
+// module order, within the section each area declares.
+const railOrder = [
+    'tasks', 'approvals', 'org', 'routines', 'chat', 'docs', 'files',
+    'tables', 'calendar', 'lists', 'activity', 'integrations', 'settings',
 ]
 
-/** An area replaces its legacy entry by ID and retains its sidebar position. */
 export function collectAreas(modules: AreaModule[]) {
-    const items = new Map(legacyItems.map(item => [item.id, item]))
-    const registered = new Set<string>()
+    const items = new Map<string, NavItem>()
     const routes: RouteRecordRaw[] = []
     for (const area of modules) {
         routes.push(...area.routes)
         for (const item of area.nav) {
-            if (registered.has(item.id)) throw new Error(`Duplicate navigation item: ${item.id}`)
-            registered.add(item.id)
+            if (items.has(item.id)) throw new Error(`Duplicate navigation item: ${item.id}`)
             items.set(item.id, item)
         }
     }
-    return { nav: [...items.values()], routes }
+
+    const order = new Map(railOrder.map((id, index) => [id, index]))
+    const indexOf = (item: NavItem) => order.get(item.id) ?? railOrder.length
+    return { nav: [...items.values()].sort((a, b) => indexOf(a) - indexOf(b)), routes }
 }
 
 export const { nav, routes: areaRoutes } = collectAreas(
     Object.values(import.meta.glob<AreaModule>('../areas/*/index.ts', { eager: true })),
 )
 
-export function legacyHref(slug: string, path: string, query: Record<string, string> = {}) {
-    const search = new URLSearchParams(query).toString()
-    return `/w/${encodeURIComponent(slug)}/${path}${search ? '?' + search : ''}`
-}
-
 export function navTarget(item: NavItem, slug: string, query?: Record<string, string>): RouteLocationRaw {
     return { name: item.route, params: { ws: slug }, query: query as LocationQueryRaw | undefined }
 }
 
-/** Keyboard and palette navigation obey the same migration registry as rail links. */
+/** Keyboard and palette navigation obey the same registry as rail links. */
 export function navigateToArea(router: Router, id: string, slug: string, query?: Record<string, string>) {
     const item = nav.find(entry => entry.id === id)
-    if (!item) return
-    if (item.legacy_href !== undefined) window.location.assign(legacyHref(slug, item.legacy_href, query))
-    else void router.push(navTarget(item, slug, query))
+    if (item) void router.push(navTarget(item, slug, query))
 }

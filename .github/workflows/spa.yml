@@ -125,7 +125,7 @@ jobs:
           trap 'kill "$backend_pid" "$reverb_pid" 2>/dev/null || true' EXIT
           # Probe the static file before migrations. A Laravel route can
           # query the database during app boot even for a public document.
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/" > /dev/null
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/spa.html" > /dev/null
           npm run e2e --workspace @opencompany/web
         # The suite is quiet on success. Keep backend diagnostics when it fails.
       - name: Show backend logs on failure

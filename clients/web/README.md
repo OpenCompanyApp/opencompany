@@ -7,10 +7,18 @@ and Rust backends can serve the same build.
 ## Run locally
 
 - From the repository root, install with `npm ci`. Use `npm run build --workspace @opencompany/web` to build the SPA without PHP.
-- `dev wt up` and `dev up` build and serve both clients. Open `/next/` on the worktree URL. Laravel returns the static entry document for deep links, and Caddy serves the hashed assets.
+- `dev wt up` and `dev up` build and serve the SPA. Open `/` on the worktree URL. Old `/next/…` addresses permanently redirect with their query string.
 - The workspace's `dev` script is Vite with a backend proxy. Set `SPA_DEV_BACKEND` to the backend origin and include the Vite origin's host and port in the backend's stateful domains for cookie auth.
-- The router gets its base from `GET /api/v1/client-config`. Build assets with a matching `VITE_SPA_BASE_PATH` when deploying to a mount other than `/next/`. Mount the output directory at that base.
+- The router gets its base from `GET /api/v1/client-config`. It defaults to `/`. Set both `SPA_BASE_PATH` on the backend and `VITE_SPA_BASE_PATH` at build time for installations using a different mount. The build publishes under that subdirectory of `public/`.
 - Run `npm run api:bundle` then `npm run api:types --workspace @opencompany/web` after editing an OpenAPI area. Commit both generated files. Regenerate on conflicts.
+
+The build publishes the main entry as `public/spa.html` and the Telegram entry as
+`public/telegram.html`. Hashed files live in `public/app-assets/`. Keeping the entry
+name distinct lets both Caddy and the PHP development server serve existing
+assets directly and send deep links through Laravel, which serves the entry
+with `Cache-Control: no-cache`. Caddy caches existing hashed assets for one year.
+The publish step copies hashed files before replacing the entry documents so
+an in-progress build cannot publish references to missing chunks.
 
 ## Layout and data
 
@@ -18,6 +26,7 @@ and Rust backends can serve the same build.
 - Global queries use a resource prefix such as `['session', 'me']` or `['client-config']`. Workspace resources use `['workspace', id, resource, …]`. Use the membership's workspace **ID** and include any detail ID and normalized filters after the resource name. Define keys once so mutations and subscriptions can update the relevant scope.
 - `src/session/` resolves users and memberships and gates navigation. Route parameters carry the workspace slug. `/w/:ws` redirects to the workspace Chat route.
 - `src/shell/` owns the rail, main view, optional named context view and command palette.
+
 ## Realtime
 
 `src/realtime/` exposes `subscribe(topic, params, handler)`. Dispose the
@@ -49,8 +58,7 @@ Create `src/areas/<area>/index.ts` and export `nav` and `routes`. The router mou
 each route as a child of `/w/:ws`, so use relative paths and use named
 `components: { default, context }` when a route has a context pane. Export
 `nav` items with an ID, label, icon, section and a named destination. Reuse an
-existing navigation ID to replace its legacy item in place. A legacy item
-carries `legacy_href` and opens the Inertia page through a plain anchor.
+unique ID and reference the corresponding Vue Router route by name.
 
 Use the ported wrappers in `src/components/shared/` for area pages.
 
