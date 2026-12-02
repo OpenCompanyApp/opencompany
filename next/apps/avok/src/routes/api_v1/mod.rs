@@ -13,6 +13,7 @@ macro_rules! areas {
 
 areas!(
     auth,
+    chat,
     client_config,
     invitations,
     me,

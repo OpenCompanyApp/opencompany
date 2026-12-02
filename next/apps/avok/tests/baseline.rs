@@ -133,6 +133,33 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
 async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
     ScratchDatabase::run(|db| async move {
         load_php(&db.pool).await;
+        // PHP chat used both direct storage paths and references into Files.
+        // The forward migration imports the former and reuses the latter.
+        sqlx::raw_sql(
+            r#"
+            INSERT INTO public.workspaces (id, name, slug)
+                VALUES ('12345678-0000-0000-0000-000000000001', 'Historical', 'historical');
+            INSERT INTO public.users (id, name, type) VALUES ('old-human', 'Ada', 'human');
+            INSERT INTO public.channels (id, name, workspace_id)
+                VALUES ('old-chat', 'Old chat', '12345678-0000-0000-0000-000000000001');
+            INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
+                VALUES ('old-message', 'Notes', 'old-human', 'old-chat', '2026-12-01 10:37:30');
+            INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
+                VALUES ('old-file', 'Existing', '12345678-0000-0000-0000-000000000001', 'old-human');
+            INSERT INTO public.message_attachments
+                (id, message_id, filename, original_name, mime_type, size, url, uploaded_by_id)
+            VALUES
+                ('legacy-upload', 'old-message', 'old.txt', 'Old notes.txt', 'text/plain', 42,
+                    '/storage/12345678-0000-0000-0000-000000000001/message-attachments/old.txt', 'old-human'),
+                ('file-link', 'old-message', 'file.txt', 'Existing', 'text/plain', 0,
+                    '/api/files/old-file/download', 'old-human'),
+                ('unsupported-link', 'old-message', 'bad.txt', 'Bad', 'text/plain', 0,
+                    '/other/location/bad.txt', 'old-human');
+            "#,
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
         let original_table =
             scalar::<i64>(&db.pool, "SELECT 'public.sessions'::regclass::oid::bigint").await;
         assert_success(db.migrate());
@@ -141,6 +168,23 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             original_table
         );
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert!(scalar::<bool>(
+            &db.pool,
+            "SELECT EXISTS (
+                SELECT 1 FROM public.chat_attachments a JOIN public.workspace_files f ON f.id = a.file_id
+                WHERE a.id = 'legacy-upload' AND a.message_id = 'old-message'
+                    AND f.chat_attachment_only AND f.storage_disk = 'public'
+            )",
+        ).await);
+        assert_eq!(scalar::<String>(
+            &db.pool,
+            "SELECT file_id FROM public.chat_attachments WHERE id = 'file-link'",
+        ).await, "old-file");
+        assert_eq!(scalar::<i64>(
+            &db.pool,
+            "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
+        ).await, 0);
+
         assert_eq!(
             historical_count(&db.pool).await,
             PHP_HISTORY.lines().count() as i64

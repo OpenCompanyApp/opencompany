@@ -1,7 +1,7 @@
 //! Build typed repository queries from an authorized workspace ID. Neither the
 //! unscoped factory nor the inner builder is exposed to area code.
 
-use std::{future::Future, marker::PhantomData};
+use std::{future::Future, marker::PhantomData, pin::Pin};
 
 use laravel::{
     db::{self, Builder, Condition, IntoExpr, Order, Values},
@@ -165,7 +165,18 @@ impl WorkspaceScope {
             .await
     }
 
-    /// Lock one owned row within the caller's short write transaction.
+    /// Run multiple scoped writes on the same connection. No raw driver or
+    /// transaction handle crosses the persistence boundary.
+    pub(crate) fn transaction<'a, T: Send + 'a>(
+        operation: impl FnOnce() -> Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>
+        + Send
+        + 'a,
+    ) -> impl Future<Output = laravel::Result<T>> + Send + 'a {
+        db::transaction(async move |_| operation().await)
+    }
+
+    /// Lock a scoped record for a read/modify/write sequence on the default
+    /// connection. The caller must hold a containing transaction.
     pub(crate) async fn lock<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<Option<M>> {
         ensure_default_connection::<M>()?;
         self.query::<M>()
@@ -174,6 +185,17 @@ impl WorkspaceScope {
             .lock_for_update()
             .first()
             .await
+    }
+
+    /// Serialize a compound insert in this workspace within the current
+    /// transaction. An advisory key avoids locking the workspace row against
+    /// concurrent foreign-key checks from other child writes.
+    pub(crate) async fn serialize_workspace(&self, namespace: &str) -> laravel::Result<()> {
+        let key = format!("opencompany:{namespace}:{}", self.id);
+        db::query!("SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))")
+            .statement()
+            .await?;
+        Ok(())
     }
 
     /// Insert with the scoped owner and an explicit key. For a child, return
