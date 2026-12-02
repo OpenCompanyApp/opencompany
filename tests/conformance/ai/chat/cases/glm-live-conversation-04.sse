@@ -1,0 +1,22 @@
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"100 EUR","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" converts","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" to ","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"108","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":".00","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" USD at","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" today's","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" rate.","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}
+
+data: {"id":"glm-live-id-10","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"finish_reason":"stop","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":415,"completion_tokens":15,"total_tokens":430,"prompt_tokens_details":{"cached_tokens":256},"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+

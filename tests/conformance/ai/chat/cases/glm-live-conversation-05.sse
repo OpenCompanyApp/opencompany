@@ -1,0 +1,8 @@
+data: {"id":"glm-live-id-11","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":"","tool_calls":[{"id":"glm-live-id-12","index":0,"type":"function","function":{"name":"track_package","arguments":"{\"tracking_id\": \"T-900\"}"}}]}}]}
+
+data: {"id":"glm-live-id-11","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}
+
+data: {"id":"glm-live-id-11","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"finish_reason":"tool_calls","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":448,"completion_tokens":14,"total_tokens":462,"prompt_tokens_details":{"cached_tokens":256},"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+

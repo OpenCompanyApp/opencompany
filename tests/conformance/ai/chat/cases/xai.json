@@ -38,7 +38,7 @@
           "content": [{"type": "text", "text": "The latest release is 2.1."}],
           "usage": {"input": 20, "output": 8, "reasoning": 0, "cache_read": 0, "cache_write": 0},
           "stop_reason": "stop",
-          "metadata": {"response_id": "grok-2", "actual_cost_usd": 0.00000675}
+          "metadata": {"response_id": "grok-2", "actual_cost_usd": 6.75e-6}
         }
       }
     },
@@ -58,7 +58,7 @@
           "content": [{"type": "text", "text": "I can't help with that."}],
           "usage": {"input": 15, "output": 7, "reasoning": 0, "cache_read": 0, "cache_write": 0},
           "stop_reason": "stop",
-          "metadata": {"response_id": "grok-4", "actual_cost_usd": 0.0000045}
+          "metadata": {"response_id": "grok-4", "actual_cost_usd": 4.5e-6}
         }
       }
     },

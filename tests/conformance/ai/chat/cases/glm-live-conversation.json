@@ -1,0 +1,1770 @@
+{
+  "about": "Recorded from the Z.ai coding endpoint on 2026-12-02 with synthetic prompts and tool data. The capture removes provider IDs and timestamps.",
+  "provider": "z",
+  "model": "glm-5.1",
+  "call": "conversation",
+  "stream": true,
+  "turn": {
+    "messages": [
+      {
+        "role": "system",
+        "text": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence."
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Look up the current status of order A-17."
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "description": "Look up the status of an order by its ID",
+        "name": "lookup_order",
+        "parameters": {
+          "properties": {
+            "order_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "description": "Convert an amount between currencies using today's rate",
+        "name": "convert_currency",
+        "parameters": {
+          "properties": {
+            "amount": {
+              "type": "number"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        }
+      },
+      {
+        "description": "Find where a package is by its tracking ID",
+        "name": "track_package",
+        "parameters": {
+          "properties": {
+            "tracking_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tracking_id"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "options": {
+      "max_output_tokens": 800,
+      "thinking": {
+        "type": "enabled"
+      }
+    }
+  },
+  "turns": [
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-01.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "id": "glm-live-id-06",
+            "index": 2,
+            "name": "lookup_order",
+            "type": "tool_call_start"
+          },
+          {
+            "delta": "{\"order_id\": \"A-17\"}",
+            "index": 2,
+            "type": "tool_call_delta"
+          },
+          {
+            "call": {
+              "arguments": {
+                "order_id": "A-17"
+              },
+              "id": "glm-live-id-06",
+              "name": "lookup_order"
+            },
+            "index": 2,
+            "type": "tool_call_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 0,
+              "cache_write": 0,
+              "input": 315,
+              "output": 14,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-05"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "tool_calls",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "call_id": "glm-live-id-06",
+          "is_error": false,
+          "name": "lookup_order",
+          "output": {
+            "carrier": "PostNL",
+            "status": "shipped"
+          }
+        }
+      ]
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-02.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "delta": "The",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " order A",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "-17",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " has",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " been shipped",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " via",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " PostNL",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": ". Keep",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " answer to",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " one sentence",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": ".",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "Order",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " A-",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "17 has",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " shipped",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " and is",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " being handled",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " by carrier",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " PostNL",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ".",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "block": {
+              "text": "The order A-17 has been shipped via PostNL. Keep answer to one sentence."
+            },
+            "index": 0,
+            "type": "reasoning_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 345,
+              "output": 34,
+              "reasoning": 18
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-07"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "stop",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "user": "Now convert 100 EUR to USD using the currency tool."
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-03.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "id": "glm-live-id-09",
+            "index": 2,
+            "name": "convert_currency",
+            "type": "tool_call_start"
+          },
+          {
+            "delta": "{\"amount\": 100, \"from\": \"EUR\", \"to\": \"USD\"}",
+            "index": 2,
+            "type": "tool_call_delta"
+          },
+          {
+            "call": {
+              "arguments": {
+                "amount": 100,
+                "from": "EUR",
+                "to": "USD"
+              },
+              "id": "glm-live-id-09",
+              "name": "convert_currency"
+            },
+            "index": 2,
+            "type": "tool_call_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 376,
+              "output": 23,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-08"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "tool_calls",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            },
+            {
+              "content": "Order A-17 has shipped and is being handled by carrier PostNL.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now convert 100 EUR to USD using the currency tool.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "call_id": "glm-live-id-09",
+          "is_error": false,
+          "name": "convert_currency",
+          "output": {
+            "amount": 108.0,
+            "currency": "USD"
+          }
+        }
+      ]
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-04.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "delta": "100 EUR",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " converts",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " to ",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "108",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ".00",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " USD at",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " today's",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " rate.",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 415,
+              "output": 15,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-10"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "stop",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            },
+            {
+              "content": "Order A-17 has shipped and is being handled by carrier PostNL.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now convert 100 EUR to USD using the currency tool.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"amount\":100,\"from\":\"EUR\",\"to\":\"USD\"}",
+                    "name": "convert_currency"
+                  },
+                  "id": "glm-live-id-09",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"amount\":108.0,\"currency\":\"USD\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-09"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "user": "Now use the tracking tool to tell me where package T-900 is."
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-05.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "id": "glm-live-id-12",
+            "index": 2,
+            "name": "track_package",
+            "type": "tool_call_start"
+          },
+          {
+            "delta": "{\"tracking_id\": \"T-900\"}",
+            "index": 2,
+            "type": "tool_call_delta"
+          },
+          {
+            "call": {
+              "arguments": {
+                "tracking_id": "T-900"
+              },
+              "id": "glm-live-id-12",
+              "name": "track_package"
+            },
+            "index": 2,
+            "type": "tool_call_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 448,
+              "output": 14,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-11"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "tool_calls",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            },
+            {
+              "content": "Order A-17 has shipped and is being handled by carrier PostNL.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now convert 100 EUR to USD using the currency tool.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"amount\":100,\"from\":\"EUR\",\"to\":\"USD\"}",
+                    "name": "convert_currency"
+                  },
+                  "id": "glm-live-id-09",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"amount\":108.0,\"currency\":\"USD\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-09"
+            },
+            {
+              "content": "100 EUR converts to 108.00 USD at today's rate.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now use the tracking tool to tell me where package T-900 is.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "call_id": "glm-live-id-12",
+          "is_error": false,
+          "name": "track_package",
+          "output": {
+            "eta": "2026-12-03",
+            "location": "Rotterdam hub"
+          }
+        }
+      ]
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-06.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "delta": "Package T",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "-900",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " is currently",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " at the",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " Rotterdam hub",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " with",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " an ETA",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " of December",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " 3",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ", ",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "2026",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ".",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 483,
+              "output": 23,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-13"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "stop",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            },
+            {
+              "content": "Order A-17 has shipped and is being handled by carrier PostNL.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now convert 100 EUR to USD using the currency tool.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"amount\":100,\"from\":\"EUR\",\"to\":\"USD\"}",
+                    "name": "convert_currency"
+                  },
+                  "id": "glm-live-id-09",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"amount\":108.0,\"currency\":\"USD\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-09"
+            },
+            {
+              "content": "100 EUR converts to 108.00 USD at today's rate.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now use the tracking tool to tell me where package T-900 is.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"tracking_id\":\"T-900\"}",
+                    "name": "track_package"
+                  },
+                  "id": "glm-live-id-12",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"eta\":\"2026-12-03\",\"location\":\"Rotterdam hub\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-12"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "user": "Summarize everything you found in one sentence."
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-conversation-07.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "delta": "The",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " user wants",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " one",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " sentence summar",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "izing:",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " order A",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "-17",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " shipped",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " via Post",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "NL,",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " ",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "100 EUR",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " = ",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "108 USD",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": ", and",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " package",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " T-",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "900 at",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " Rotterdam hub",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " with ETA",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " 202",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "6-",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "12-",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "03.",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " Keep it",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " to one",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": " sentence.",
+            "index": 0,
+            "type": "reasoning_delta"
+          },
+          {
+            "delta": "Order A",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "-17",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " has shipped",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " via Post",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "NL,",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " 100",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " EUR converts",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " to ",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "108.",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "00 USD",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " at today",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "'s rate",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ", and",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " package T",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "-900",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " is at",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " the Rotterdam",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " hub with",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " an ETA",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " of December",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " 3",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ", ",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "2026",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ".",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "block": {
+              "text": "The user wants one sentence summarizing: order A-17 shipped via PostNL, 100 EUR = 108 USD, and package T-900 at Rotterdam hub with ETA 2026-12-03. Keep it to one sentence."
+            },
+            "index": 0,
+            "type": "reasoning_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 256,
+              "cache_write": 0,
+              "input": 519,
+              "output": 97,
+              "reasoning": 49
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-14"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "stop",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 800,
+          "messages": [
+            {
+              "content": "You are an operations assistant. Use the tools for facts and keep every answer to one sentence.",
+              "role": "system"
+            },
+            {
+              "content": "Look up the current status of order A-17.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-06",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-06"
+            },
+            {
+              "content": "Order A-17 has shipped and is being handled by carrier PostNL.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now convert 100 EUR to USD using the currency tool.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"amount\":100,\"from\":\"EUR\",\"to\":\"USD\"}",
+                    "name": "convert_currency"
+                  },
+                  "id": "glm-live-id-09",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"amount\":108.0,\"currency\":\"USD\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-09"
+            },
+            {
+              "content": "100 EUR converts to 108.00 USD at today's rate.",
+              "role": "assistant"
+            },
+            {
+              "content": "Now use the tracking tool to tell me where package T-900 is.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"tracking_id\":\"T-900\"}",
+                    "name": "track_package"
+                  },
+                  "id": "glm-live-id-12",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"eta\":\"2026-12-03\",\"location\":\"Rotterdam hub\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-12"
+            },
+            {
+              "content": "Package T-900 is currently at the Rotterdam hub with an ETA of December 3, 2026.",
+              "role": "assistant"
+            },
+            {
+              "content": "Summarize everything you found in one sentence.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "enabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Convert an amount between currencies using today's rate",
+                "name": "convert_currency",
+                "parameters": {
+                  "properties": {
+                    "amount": {
+                      "type": "number"
+                    },
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            },
+            {
+              "function": {
+                "description": "Find where a package is by its tracking ID",
+                "name": "track_package",
+                "parameters": {
+                  "properties": {
+                    "tracking_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tracking_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

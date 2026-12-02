@@ -11,7 +11,7 @@ file says it was recorded live.
 | `<format>/stream.txt`, `response.json`, `expected.json` | `tests/conformance.rs` | One golden transcript and the equivalent JSON reply per format, with the exact normalized event stream and aggregate reply. |
 | `<format>/cases/*.json` | `tests/cases.rs` | Table-driven cases: parallel and fragmented tool calls, keep-alives, every stop reason, mid-stream and HTTP errors, usage, provider extensions and request encoding. |
 | `chat/glm-reasoning.*`, `chat/glm-tool.*` | `tests/conformance.rs` | Earlier Z.ai captures of streamed reasoning and a single tool call. |
-| `chat/cases/glm-live-*.json` with sidecar `.sse` files | `tests/cases.rs` | Live Z.ai captures: parallel tool calls and a multi-turn tool conversation. |
+| `chat/cases/glm-live-*.json` with sidecar `.sse` files | `tests/cases.rs` | Two live Z.ai turns with parallel tool calls and seven live turns with reasoning and tool-result replay. |
 | `http-retry.json` | `tests/cases.rs` | The 429, 529 and 503 responses with seconds and HTTP-date retry headers replayed against all five formats. |
 | `php-parity/costs.json` | `tests/php_parity.rs` | Recorded by PHP: `CostCalculator` estimates over the whole catalog. |
 | `php-parity/cache-policy.json` | `tests/php_parity.rs` | Recorded by PHP: `PromptCachePolicy` and `CachingTextGateway` decoration, plus the Anthropic wire body Laravel AI sends. |
@@ -61,7 +61,7 @@ source.
   `data:` frame (a bare NDJSON row for Ollama) and a string is written verbatim,
   which is how comments, `[DONE]` and blank rows are expressed. `reply.body` is
   a raw string (exact CRLF or BOM framing), a JSON value (error envelopes), or
-  `reply.file` names a sidecar wire capture.
+  `reply.file` names a sidecar wire capture relative to the format directory.
 - **Errors.** `expect.error` is a kind, or an object with `kind`, optional
   `status` and optional `retry_after` of `{"seconds": 6}`, `{"millis": 1200}` or
   `{"http_date": "Thu, 01 Jan 2043 00:00:00 GMT"}`. Kinds: `rate_limited`,
@@ -95,8 +95,9 @@ source.
   drives two tool conversations through the crate against the Z.ai coding
   endpoint via a local recording proxy and writes the raw requests, responses
   and decoded turns. The captures are reviewed, scrubbed of IDs and timestamps,
-  and turned into `chat/cases/glm-live-*.json` by hand. Only `GLM_API_KEY` was
-  available when these were recorded; no other provider has a live capture.
+  and assembled into `chat/cases/glm-live-*.json` and their SSE sidecars. Z.ai
+  reported `glm-5.3` on all nine captured turns. `GLM_API_KEY` was the only
+  provider credential available for this recording.
 
 ## Sources per format
 

@@ -1,0 +1,8 @@
+data: {"id":"glm-live-id-05","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":"","tool_calls":[{"id":"glm-live-id-06","index":0,"type":"function","function":{"name":"lookup_order","arguments":"{\"order_id\": \"A-17\"}"}}]}}]}
+
+data: {"id":"glm-live-id-05","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}
+
+data: {"id":"glm-live-id-05","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"finish_reason":"tool_calls","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":315,"completion_tokens":14,"total_tokens":329,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+
