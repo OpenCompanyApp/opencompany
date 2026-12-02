@@ -16,8 +16,10 @@ use crate::{
 pub(super) async fn seed(scope: &WorkspaceScope, owner: &str) -> laravel::Result<()> {
     scope
         .serialize(async || {
-            let agent = agents::fixture_agent(scope, "Test Agent").await?
-                .ok_or_else(|| laravel::Error::msg("Missing the E2E routine agent."))?.id;
+            let agent = agents::fixture_agent(scope, "Test Agent")
+                .await?
+                .ok_or_else(|| laravel::Error::msg("Missing the E2E routine agent."))?
+                .id;
             fixture(
                 scope,
                 owner,

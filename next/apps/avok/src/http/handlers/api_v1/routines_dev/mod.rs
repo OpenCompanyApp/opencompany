@@ -277,7 +277,7 @@ pub(crate) async fn revisions(
     let data = page
         .items()
         .iter()
-        .map(|row| resources::revision(row, false))
+        .map(resources::revision_summary)
         .collect();
     Ok(Json(CursorPage { data, meta }))
 }
@@ -297,7 +297,7 @@ pub(crate) async fn revision(
     let row = routines::revision(scope, &path.routine, id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    Ok(Json(resources::revision(&row, true)))
+    Ok(Json(resources::revision(&row)))
 }
 
 /// Return the next five instants in UTC using the selected named timezone.

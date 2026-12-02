@@ -211,13 +211,6 @@ async fn claim_slot(
     let Some(slot) = routine.next_run_at.filter(|slot| *slot <= now) else {
         return Ok(None);
     };
-    let [next] = match occurrences(&routine.cron_expression, &routine.timezone, now) {
-        Ok(next) => next,
-        Err(_) => {
-            reject_slot(scope, &routine, "The routine schedule is invalid.", None).await?;
-            return Ok(None);
-        }
-    };
     let events = laravel::resolve::<EventLog>().await?;
     let mut event = EventEnvelope::new(
         "routine.triggered".parse()?,
@@ -248,6 +241,13 @@ async fn claim_slot(
     event.public_payload = Some(payload);
     let root = event.causality;
     let appended = events.append_current(scope, event).await?;
+    let [next] = match occurrences(&routine.cron_expression, &routine.timezone, now) {
+        Ok(next) => next,
+        Err(_) => {
+            reject_slot(scope, &routine, "The routine schedule is invalid.", None).await?;
+            return Ok(None);
+        }
+    };
     if !appended.inserted {
         routines::save(
             scope,

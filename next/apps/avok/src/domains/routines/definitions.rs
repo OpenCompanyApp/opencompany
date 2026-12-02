@@ -12,8 +12,7 @@ use crate::{
     config::code::{Code, RUNTIME},
     http::api_v1::{ErrorCode, problem},
     models::{
-        agents,
-        global_tables,
+        agents, global_tables,
         routines::{self, Routine},
         workspace_scope::{ScopedChanges, WorkspaceScope},
     },

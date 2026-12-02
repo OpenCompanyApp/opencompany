@@ -187,18 +187,38 @@ pub async fn archive_source(scope: &WorkspaceScope, routine: &Routine) -> larave
     Ok(())
 }
 
+/// Revision list projection. Even a full metadata page never loads source text.
+#[model(table = "routine_script_revisions")]
+pub struct RevisionSummary {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub routine_id: String,
+    pub runtime: Option<String>,
+    pub source_digest: String,
+    pub engine_digest: Option<String>,
+    pub status: String,
+    pub created_at: Timestamp,
+}
+
+impl ScopedModel for RevisionSummary {
+    type Owner = Direct;
+}
+impl WorkspaceOwned for RevisionSummary {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
 /// List newest source revisions under the authorized routine.
 pub async fn revisions(
     scope: &WorkspaceScope,
     id: &str,
     limit: u64,
     cursor: Option<&str>,
-) -> laravel::Result<CursorPaginator<ScriptRevision>> {
+) -> laravel::Result<CursorPaginator<RevisionSummary>> {
     scope
-        .query::<ScriptRevision>()
-        .filter(ScriptRevision::routine_id.eq(id))
-        .order_by(ScriptRevision::created_at.desc())
-        .order_by(ScriptRevision::id.desc())
+        .query::<RevisionSummary>()
+        .filter(RevisionSummary::routine_id.eq(id))
+        .order_by(RevisionSummary::created_at.desc())
+        .order_by(RevisionSummary::id.desc())
         .cursor_paginate(limit)
         .cursor(cursor)
         .await

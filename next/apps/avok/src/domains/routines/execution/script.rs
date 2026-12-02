@@ -48,18 +48,27 @@ pub(crate) async fn run_script(
     };
     let receipt = task.context.as_ref().map(|ctx| &ctx["source_receipt"]);
     let engine = laravel::resolve::<Code>().await?;
-    let (client, source) =
-        match (engine.verified().await, routine.script.as_ref()) {
-            (Ok((client, hash)), Some(source)) if ruby::matches(&routine, &hash) => {
-                (client, source)
-            }
-            _ => {
-                runtime::settle(scope, lease, RunState::Failed, Some(
-                "Validate the exact Ruby source with the installed engine before running it.",
-            )).await?;
-                return Ok(());
-            }
-        };
+    let (client, source) = match (engine.verified().await, routine.script.as_ref()) {
+        (Ok((client, hash)), Some(source)) if ruby::matches(&routine, &hash) => (client, source),
+        _ => {
+            scope.serialize(async || {
+                let current = live_definition(scope, run, &task).await?;
+                runtime::settle(
+                    scope, lease, RunState::Failed,
+                    Some("Validate the exact Ruby source with the installed engine before running it."),
+                ).await?;
+                if current.is_some() {
+                    routines::save(
+                        scope, &routine.id,
+                        crate::models::workspace_scope::ScopedChanges::default()
+                            .set(routines::Routine::is_active, false)?, false,
+                    ).await?;
+                }
+                Ok(())
+            }).await?;
+            return Ok(());
+        }
+    };
     let context = json!({
         "routine_id": routine.id, "routine_name": routine.name, "agent_id": routine.agent_id,
         "channel_id": routine.channel_id, "routine_version": task.context.as_ref().and_then(|ctx| ctx["routine_version"].as_i64()),

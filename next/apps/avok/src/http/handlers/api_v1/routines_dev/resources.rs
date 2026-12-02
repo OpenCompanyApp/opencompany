@@ -7,7 +7,7 @@ use crate::{
     config::code::RUNTIME,
     models::{
         agents,
-        routines::{Routine, ScriptRevision},
+        routines::{RevisionSummary, Routine, ScriptRevision},
         runtime::RunTask,
         workspace_scope::WorkspaceScope,
     },
@@ -69,16 +69,22 @@ pub(super) async fn run(scope: &WorkspaceScope, row: &RunTask) -> laravel::Resul
     }))
 }
 
-/// Source may only be exposed by the individual scoped revision endpoint.
-pub(super) fn revision(row: &ScriptRevision, include_source: bool) -> Value {
-    let mut result = json!({
+/// List immutable metadata without selecting source text.
+pub(super) fn revision_summary(row: &RevisionSummary) -> Value {
+    json!({
         "id": row.id, "runtime": row.runtime, "source_digest": row.source_digest,
-        "engine_digest": row.engine_digest, "status": row.status, "created_at": row.created_at.to_string(),
-    });
-    if include_source {
-        result["source"] = Value::String(row.source.clone());
-    }
-    result
+        "engine_digest": row.engine_digest, "status": row.status,
+        "created_at": row.created_at.to_string(),
+    })
+}
+
+/// Expose exact original bytes through the scoped individual revision endpoint.
+pub(super) fn revision(row: &ScriptRevision) -> Value {
+    json!({
+        "id": row.id, "runtime": row.runtime, "source_digest": row.source_digest,
+        "engine_digest": row.engine_digest, "status": row.status,
+        "created_at": row.created_at.to_string(), "source": row.source,
+    })
 }
 
 fn time(value: Option<Timestamp>) -> Option<String> {
