@@ -494,6 +494,37 @@ fn fence(frame: ServerFrame, lane: &str) -> Cursor {
     }
 }
 
+/// A durable chat lane carries checkpoints between its message invalidations.
+/// The public payload supplies the bare message ID. The gateway only projects
+/// a subject when it is a canonical workspace API path.
+async fn recv_message(socket: &mut Socket) -> (String, opencompany_stream::EventEnvelope) {
+    loop {
+        match recv_ws(socket).await {
+            ServerFrame::Event {
+                subscription_id,
+                event,
+                ..
+            } => {
+                assert_eq!(subscription_id, id("messages"));
+                assert_eq!(event.event_type.as_str(), "message.posted");
+                let message_id = event
+                    .payload
+                    .as_ref()
+                    .and_then(|payload| payload["message_id"].as_str())
+                    .expect("message.posted public payload contains message_id")
+                    .to_owned();
+                return (message_id, *event);
+            }
+            ServerFrame::Checkpoint {
+                subscription_id, ..
+            } => {
+                assert_eq!(subscription_id, id("messages"));
+            }
+            frame => panic!("expected a durable chat message, got {frame:?}"),
+        }
+    }
+}
+
 #[tokio::test]
 async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
     use Ephemeral::{ReasoningDelta, StreamEnd, StreamStart, TextDelta, TextEnd, TextStart};
@@ -533,15 +564,10 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         assert_eq!(posted.status(), StatusCode::CREATED, "{}", posted.text().await.unwrap());
         let posted = posted.json::<Value>().await.unwrap();
         let trigger = posted["id"].as_str().unwrap();
-        timeout(DM_TIMEOUT, async {
-            loop {
-                if matches!(recv_ws(&mut durable).await, ServerFrame::Event { event, .. }
-                    if event.subject.as_deref() == Some(trigger))
-                {
-                    break;
-                }
-            }
-        }).await.expect("human DM event before starting worker");
+        let (human_message, event) = timeout(DM_TIMEOUT, recv_message(&mut durable))
+            .await.expect("human DM event before starting worker");
+        assert_eq!(human_message, trigger);
+        assert_eq!(event.actor.id.as_ref(), Some(&id(&web.user)));
         let worker = async {
             app.application.command("queue:work --max-jobs=1 --stop-when-empty")
                 .await.assert_successful();
@@ -582,16 +608,10 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         let ((), run_id) = timeout(DM_TIMEOUT, async { tokio::join!(worker, reply_stream) })
             .await.expect("DM worker and preview must complete");
 
-        let reply_id = timeout(DM_TIMEOUT, async {
-            loop {
-                if let ServerFrame::Event { event, .. } = recv_ws(&mut durable).await
-                    && event.run_id.as_ref() == Some(&run_id)
-                {
-                    assert_eq!(event.actor.id.as_ref(), Some(&agent));
-                    break event.subject.expect("durable reply ID");
-                }
-            }
-        }).await.expect("durable reply event");
+        let (reply_id, event) = timeout(DM_TIMEOUT, recv_message(&mut durable))
+            .await.expect("durable reply event");
+        assert_eq!(event.run_id.as_ref(), Some(&run_id));
+        assert_eq!(event.actor.id.as_ref(), Some(&agent));
         let reply = chat(Method::GET, &format!("{messages}/{reply_id}"))
             .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
         openapi::assert_json_body("get", "/workspaces/{workspace}/channels/{channel}/messages/{message}", 200, &reply);
