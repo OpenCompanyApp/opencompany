@@ -1,0 +1,13 @@
+{
+    "input": "auth_date=1780000000&query_id=fixture+%2B+query&user=%7B%22id%22%3A3750000001%2C%22first_name%22%3A%22Iris+%26+Forge%22%7D&hash=71263ece5c97076a395b085229afb1d147df0ad5da054daedf3c3b7bf4ca3ad1",
+    "now": 1780000000,
+    "token": "123:fixture-token",
+    "verified": {
+        "auth_date": "1780000000",
+        "query_id": "fixture + query",
+        "user": {
+            "id": 3750000001,
+            "first_name": "Iris & Forge"
+        }
+    }
+}

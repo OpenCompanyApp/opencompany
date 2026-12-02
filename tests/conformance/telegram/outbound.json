@@ -1,0 +1,70 @@
+{
+    "legacy_card": "Table row draft\n\nTable: Research & <Ops>\nOwner: O'Reilly\n\n- Review the draft\nConfirm before OpenCompany creates this row.",
+    "markdown": "# Results\n\n**Check** & <raw>\n- a `code<>` line\n> quoted\n\n[View](https://example.test/?a=1&b=2)",
+    "calls": [
+        {
+            "method": "sendMessage",
+            "payload": {
+                "chat_id": "-1006123000042",
+                "text": "<b>Table row draft</b>\n\n<b>Table:</b> Research &amp; &lt;Ops&gt;\n<b>Owner:</b> O&#039;Reilly\n\n• Review the draft\nConfirm before OpenCompany creates this row.",
+                "parse_mode": "HTML",
+                "reply_parameters": "{\"message_id\":31,\"allow_sending_without_reply\":true}",
+                "message_thread_id": 4,
+                "disable_notification": true,
+                "link_preview_options": "{\"is_disabled\":true}"
+            }
+        },
+        {
+            "method": "sendMessage",
+            "payload": {
+                "chat_id": "-1006123000042",
+                "text": "<b>Approval needed</b>\n\n<b>Send &lt;status&gt; update</b>\nWorkspace: R&amp;D\nType: Access\nTool: send_status\nArguments: api_key=[redacted], channel=ops\nRisk: high\nRequester: Iris &amp; Forge\nButton expiry: 30 minutes\n\nShare the approved incident summary.",
+                "parse_mode": "HTML",
+                "reply_markup": "{\"inline_keyboard\":[[{\"text\":\"Approve once\",\"callback_data\":\"approve:fixture\"},{\"text\":\"Reject\",\"callback_data\":\"reject:fixture\"}]]}",
+                "link_preview_options": "{\"is_disabled\":true}"
+            }
+        },
+        {
+            "method": "editMessageText",
+            "payload": {
+                "chat_id": "-1006123000042",
+                "message_id": 31,
+                "text": "<b>Results</b>\n\n<b>Check</b> &amp; &lt;raw&gt;\n• a <code>code&lt;&gt;</code> line\n<blockquote>quoted</blockquote>\n\n<a href=\"https://example.test/?a=1&amp;b=2\">View</a>",
+                "parse_mode": "HTML",
+                "link_preview_options": "{\"is_disabled\":true}"
+            }
+        },
+        {
+            "method": "deleteMessage",
+            "payload": {
+                "chat_id": "-1006123000042",
+                "message_id": 31
+            }
+        },
+        {
+            "method": "sendChatAction",
+            "payload": {
+                "chat_id": "-1006123000042",
+                "action": "typing",
+                "message_thread_id": 4
+            }
+        },
+        {
+            "method": "sendMessageDraft",
+            "payload": {
+                "chat_id": "3750000001",
+                "draft_id": 17,
+                "text": "<b>Working</b>",
+                "parse_mode": "HTML",
+                "message_thread_id": 4
+            }
+        },
+        {
+            "method": "answerCallbackQuery",
+            "payload": {
+                "callback_query_id": "callback-1"
+            }
+        }
+    ],
+    "retry_after": 17
+}
