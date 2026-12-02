@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Versioned rowbatch representation for the workspace tables contract. */
 final class RowBatchResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

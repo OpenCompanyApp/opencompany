@@ -291,6 +291,715 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace tables */
+        get: operations["listTables"];
+        put?: never;
+        /** Create a table */
+        post: operations["createTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a table */
+        get: operations["getTable"];
+        put?: never;
+        post?: never;
+        /** Delete a table */
+        delete: operations["deleteTable"];
+        options?: never;
+        head?: never;
+        /** Update a table */
+        patch: operations["updateTable"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List table row and column counts */
+        get: operations["listTableStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate a table with its columns, views and live rows */
+        post: operations["duplicateTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List table columns */
+        get: operations["listTableColumns"];
+        put?: never;
+        /** Create a table column */
+        post: operations["createTableColumn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/columns/{column}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                column: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a table column */
+        get: operations["getTableColumn"];
+        put?: never;
+        post?: never;
+        /** Delete a table column */
+        delete: operations["deleteTableColumn"];
+        options?: never;
+        head?: never;
+        /** Update a table column */
+        patch: operations["updateTableColumn"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/columns/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set table column positions */
+        put: operations["reorderTableColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List table rows */
+        get: operations["listTableRows"];
+        put?: never;
+        /** Create a table row */
+        post: operations["createTableRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows/{row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a table row */
+        get: operations["getTableRow"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a table row
+         * @description Move the row to trash.
+         */
+        delete: operations["deleteTableRow"];
+        options?: never;
+        head?: never;
+        /** Update a table row */
+        patch: operations["updateTableRow"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows/{row}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a table row from trash */
+        post: operations["restoreTableRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows/bulk-create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create multiple table rows together */
+        post: operations["bulkCreateTableRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/rows/bulk-trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move several live rows to trash together */
+        post: operations["bulkTrashTableRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List saved table views */
+        get: operations["listTableViews"];
+        put?: never;
+        /** Create a table view */
+        post: operations["createTableView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/views/{view}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                view: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a table view */
+        get: operations["getTableView"];
+        put?: never;
+        post?: never;
+        /** Delete a table view */
+        delete: operations["deleteTableView"];
+        options?: never;
+        head?: never;
+        /** Update a table view */
+        patch: operations["updateTableView"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import table rows
+         * @description Appends an entire CSV or JSON import atomically. CSV headers match column names. JSON is a list of cell maps or an export with a rows array.
+         */
+        post: operations["importTableRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Download a table export */
+        get: operations["downloadTableExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/export/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a signed table export URL
+         * @description Requires table read access. The returned URL is a credential with a five-minute lifetime. Redeem it exactly as issued.
+         */
+        post: operations["issueTableExportDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/export/signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Redeem a signed table export URL
+         * @description Consume the intact query string returned by issueTableExportDownloadUrl. A revoked workspace membership invalidates the URL.
+         */
+        get: operations["redeemTableExportDownloadUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace list projects and items */
+        get: operations["listListItems"];
+        put?: never;
+        /** Create a list project or item */
+        post: operations["createListItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a list project or item */
+        get: operations["getListItem"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a list project or item
+         * @description Move the item and its live descendants to trash as a restorable batch.
+         */
+        delete: operations["deleteListItem"];
+        options?: never;
+        head?: never;
+        /** Update a list project or item */
+        patch: operations["updateListItem"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set item positions and optional status transitions */
+        put: operations["reorderListItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items/{item}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore an item and its trash batch */
+        post: operations["restoreListItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items/{item}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List comments on a list item */
+        get: operations["listListComments"];
+        put?: never;
+        /** Create a list item comment */
+        post: operations["createListComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-items/{item}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+                comment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a list item comment */
+        get: operations["getListComment"];
+        put?: never;
+        post?: never;
+        /** Delete a list item comment */
+        delete: operations["deleteListComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-statuses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace list statuses */
+        get: operations["listListStatuses"];
+        put?: never;
+        /** Create a workspace list status */
+        post: operations["createListStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-statuses/{status}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                status: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a workspace list status */
+        get: operations["getListStatus"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a workspace list status
+         * @description Reassign items using the deleted status, including items in trash. The default status and last open status cannot be deleted.
+         */
+        delete: operations["deleteListStatus"];
+        options?: never;
+        head?: never;
+        /** Update a workspace list status */
+        patch: operations["updateListStatus"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-statuses/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set workspace list status positions */
+        put: operations["reorderListStatuses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace list templates */
+        get: operations["listListTemplates"];
+        put?: never;
+        /** Create a list item template */
+        post: operations["createListTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-templates/{template}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a list item template */
+        get: operations["getListTemplate"];
+        put?: never;
+        post?: never;
+        /** Delete a list item template */
+        delete: operations["deleteListTemplate"];
+        options?: never;
+        head?: never;
+        /** Update a list item template */
+        patch: operations["updateListTemplate"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-templates/{template}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an item from a template */
+        post: operations["instantiateListTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace users available for list assignments */
+        get: operations["listAssignableListUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/list-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List readable channels available for list items */
+        get: operations["listAvailableListChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/tasks": {
         parameters: {
             query?: never;
@@ -959,6 +1668,405 @@ export interface components {
             password: components["schemas"]["NewPassword"];
             password_confirmation: components["schemas"]["PasswordInput"];
             workspace_name: components["schemas"]["PersonName"];
+        };
+        Table: {
+            id: components["schemas"]["Id"];
+            name: string;
+            description: string | null;
+            icon: string | null;
+            created_by: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+        };
+        TablePage: {
+            data: components["schemas"]["Table"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TableCreate: {
+            name: string;
+            description?: string | null;
+            icon?: string | null;
+            columns?: {
+                name: string;
+                /** @enum {string} */
+                type?: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "user" | "attachment";
+                /** @description Type-specific column settings, including an options array for select columns. */
+                options?: {
+                    [key: string]: unknown;
+                } | null;
+                required?: boolean;
+            }[];
+        };
+        TableUpdate: {
+            name?: string;
+            description?: string | null;
+            icon?: string | null;
+        };
+        TableStats: {
+            id: components["schemas"]["Id"];
+            column_count: number;
+            row_count: number;
+        };
+        TableStatsPage: {
+            data: components["schemas"]["TableStats"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TableColumn: {
+            id: components["schemas"]["Id"];
+            table_id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "user" | "attachment";
+            /** @description Type-specific column settings, including an options array for select columns. */
+            options: {
+                [key: string]: unknown;
+            } | null;
+            required: boolean;
+            order: number;
+        };
+        TableColumnPage: {
+            data: components["schemas"]["TableColumn"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TableColumnCreate: {
+            name: string;
+            /** @enum {string} */
+            type: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "user" | "attachment";
+            /** @description Type-specific column settings, including an options array for select columns. */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            required?: boolean;
+        };
+        TableColumnUpdate: {
+            name?: string;
+            /** @enum {string} */
+            type?: "text" | "number" | "date" | "select" | "multiselect" | "checkbox" | "url" | "email" | "user" | "attachment";
+            /** @description Type-specific column settings, including an options array for select columns. */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            required?: boolean;
+            order?: number;
+        };
+        PositionChanges: {
+            positions: {
+                id: components["schemas"]["Id"];
+                position: number;
+            }[];
+        };
+        TableRow: {
+            id: components["schemas"]["Id"];
+            table_id: components["schemas"]["Id"];
+            /** @description Cell values keyed by column ID. Each cell is JSON. */
+            data: {
+                [key: string]: unknown;
+            };
+            created_by: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            deleted_at: components["schemas"]["Timestamp"] | null;
+        };
+        TableRowPage: {
+            data: components["schemas"]["TableRow"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TableRowCreate: {
+            /** @description Cell values keyed by column ID. Each cell is JSON. */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        TableRowUpdate: {
+            /** @description Cell values keyed by column ID. Each cell is JSON. */
+            data: {
+                [key: string]: unknown;
+            };
+            /** @default false */
+            replace: boolean;
+        };
+        TableRowsCreate: {
+            rows: components["schemas"]["TableRowCreate"][];
+        };
+        TableRowsBatch: {
+            rows: components["schemas"]["TableRow"][];
+        };
+        TableRowsTrash: {
+            row_ids: components["schemas"]["Id"][];
+        };
+        TableView: {
+            id: components["schemas"]["Id"];
+            table_id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "grid" | "kanban" | "gallery" | "calendar";
+            hidden_columns: components["schemas"]["Id"][] | null;
+            filters: {
+                [key: string]: unknown;
+            }[] | null;
+            sorts: {
+                column_id: components["schemas"]["Id"];
+                /** @enum {string} */
+                direction: "asc" | "desc";
+            }[] | null;
+            config: {
+                group_by_column_id?: components["schemas"]["Id"] | null;
+                date_column_id?: components["schemas"]["Id"] | null;
+                title_column_id?: components["schemas"]["Id"] | null;
+            } | null;
+        };
+        TableViewPage: {
+            data: components["schemas"]["TableView"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TableViewCreate: {
+            name: string;
+            /** @enum {string} */
+            type: "grid" | "kanban" | "gallery" | "calendar";
+            hidden_columns?: components["schemas"]["Id"][] | null;
+            filters?: {
+                [key: string]: unknown;
+            }[] | null;
+            sorts?: {
+                column_id: components["schemas"]["Id"];
+                /** @enum {string} */
+                direction: "asc" | "desc";
+            }[] | null;
+            config?: {
+                group_by_column_id?: components["schemas"]["Id"] | null;
+                date_column_id?: components["schemas"]["Id"] | null;
+                title_column_id?: components["schemas"]["Id"] | null;
+            } | null;
+        };
+        TableViewUpdate: {
+            name?: string;
+            /** @enum {string} */
+            type?: "grid" | "kanban" | "gallery" | "calendar";
+            hidden_columns?: components["schemas"]["Id"][] | null;
+            filters?: {
+                [key: string]: unknown;
+            }[] | null;
+            sorts?: {
+                column_id: components["schemas"]["Id"];
+                /** @enum {string} */
+                direction: "asc" | "desc";
+            }[] | null;
+            config?: {
+                group_by_column_id?: components["schemas"]["Id"] | null;
+                date_column_id?: components["schemas"]["Id"] | null;
+                title_column_id?: components["schemas"]["Id"] | null;
+            } | null;
+        };
+        TableImport: {
+            /** @enum {string} */
+            format: "csv" | "json";
+            /**
+             * Format: binary
+             * @description A CSV or JSON file up to client-config.uploads.max_file_size_bytes.
+             */
+            file: string;
+        };
+        TableImportResult: {
+            imported_count: number;
+        };
+        TableExport: {
+            table: components["schemas"]["Table"];
+            columns: components["schemas"]["TableColumn"][];
+            rows: components["schemas"]["TableRow"][];
+        };
+        TableExportFormat: {
+            /** @enum {string} */
+            format: "csv" | "json";
+        };
+        TableExportDownloadUrl: {
+            /** Format: uri */
+            url: string;
+            expires_at: components["schemas"]["Timestamp"];
+        };
+        ListItem: {
+            id: components["schemas"]["Id"];
+            title: string;
+            description: string;
+            parent_id: string | null;
+            status: string;
+            /** @enum {string} */
+            priority: "low" | "medium" | "high" | "urgent";
+            assignee_id: string | null;
+            channel_id: string | null;
+            /** Format: date */
+            due_date: string | null;
+            collaborator_ids: string[];
+            is_folder: boolean;
+            creator_id: components["schemas"]["Id"] | null;
+            position: number;
+            estimated_cost: number | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            deleted_at: components["schemas"]["Timestamp"] | null;
+        };
+        ListItemPage: {
+            data: components["schemas"]["ListItem"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ListItemCreate: {
+            title: string;
+            description?: string | null;
+            parent_id?: string | null;
+            status?: string;
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "urgent";
+            assignee_id?: string | null;
+            channel_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            collaborator_ids?: string[];
+            is_folder?: boolean;
+        };
+        ListItemUpdate: {
+            title?: string;
+            description?: string | null;
+            parent_id?: string | null;
+            status?: string;
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "urgent";
+            assignee_id?: string | null;
+            channel_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            collaborator_ids?: string[];
+            position?: number;
+        };
+        ListItemPositionChanges: {
+            positions: {
+                id: components["schemas"]["Id"];
+                position: number;
+                status?: string;
+            }[];
+        };
+        ListComment: {
+            id: components["schemas"]["Id"];
+            item_id: components["schemas"]["Id"];
+            author_id: components["schemas"]["Id"];
+            content: string;
+            parent_id: string | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+        };
+        ListCommentPage: {
+            data: components["schemas"]["ListComment"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ListCommentCreate: {
+            content: string;
+            parent_id?: string | null;
+        };
+        ListStatus: {
+            id: components["schemas"]["Id"];
+            name: string;
+            color: string;
+            icon: string;
+            is_done: boolean;
+            slug: string;
+            is_default: boolean;
+            position: number;
+        };
+        ListStatusPage: {
+            data: components["schemas"]["ListStatus"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ListStatusCreate: {
+            name: string;
+            color: string;
+            icon: string;
+            is_done?: boolean;
+        };
+        ListStatusUpdate: {
+            name?: string;
+            color?: string;
+            icon?: string;
+            is_done?: boolean;
+            is_default?: boolean;
+        };
+        ListTemplate: {
+            id: components["schemas"]["Id"];
+            name: string;
+            description: string | null;
+            default_title: string;
+            default_description: string | null;
+            /** @enum {string} */
+            default_priority: "low" | "medium" | "high" | "urgent";
+            default_assignee_id: string | null;
+            estimated_cost: number | null;
+            tags: string[] | null;
+            is_active: boolean;
+            created_by: components["schemas"]["Id"];
+            usage_count: number;
+        };
+        ListTemplatePage: {
+            data: components["schemas"]["ListTemplate"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ListTemplateCreate: {
+            name: string;
+            description?: string | null;
+            default_title: string;
+            default_description?: string | null;
+            /** @enum {string} */
+            default_priority?: "low" | "medium" | "high" | "urgent";
+            default_assignee_id?: string | null;
+            estimated_cost?: number | null;
+            tags?: string[] | null;
+            is_active?: boolean;
+        };
+        ListTemplateUpdate: {
+            name?: string;
+            description?: string | null;
+            default_title?: string;
+            default_description?: string | null;
+            /** @enum {string} */
+            default_priority?: "low" | "medium" | "high" | "urgent";
+            default_assignee_id?: string | null;
+            estimated_cost?: number | null;
+            tags?: string[] | null;
+            is_active?: boolean;
+        };
+        ListItemFromTemplate: {
+            title?: string;
+            description?: string | null;
+            parent_id: string;
+            status?: string;
+            /** @enum {string} */
+            priority?: "low" | "medium" | "high" | "urgent";
+            assignee_id?: string | null;
+            channel_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            collaborator_ids?: string[];
+        };
+        ListAssignee: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "human" | "agent";
+            /** Format: uri-reference */
+            avatar_url: string | null;
+            agent_type: string | null;
+            status: string | null;
+        };
+        ListAssigneePage: {
+            data: components["schemas"]["ListAssignee"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        ListChannel: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "public" | "private" | "dm" | "external";
+        };
+        ListChannelPage: {
+            data: components["schemas"]["ListChannel"][];
+            meta: components["schemas"]["CursorMeta"];
         };
         WorkActor: {
             id: components["schemas"]["Id"];
@@ -1979,6 +3087,1913 @@ export interface operations {
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTables: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace tables. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TablePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a table. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a table. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a table. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a table. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTableStats: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List table row and column counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableStatsPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    duplicateTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Duplicate a table with its columns, views and live rows. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Table"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTableColumns: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List table columns. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableColumnPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createTableColumn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableColumnCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a table column. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableColumn"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTableColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                column: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a table column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableColumn"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTableColumn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                column: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a table column. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTableColumn: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                column: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableColumnUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a table column. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableColumn"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    reorderTableColumns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionChanges"];
+            };
+        };
+        responses: {
+            /** @description Set table column positions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTableRows: {
+        parameters: {
+            query?: {
+                /** @description Whether to list active records or trash. */
+                state?: "live" | "trashed";
+                /** @description Case-insensitive literal search over serialized cell data. */
+                search?: string;
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List table rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRowPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createTableRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableRowCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a table row. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRow"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTableRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a table row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRow"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTableRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a table row. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTableRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableRowUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a table row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRow"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreTableRow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                row: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore a table row from trash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRow"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    bulkCreateTableRows: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableRowsCreate"];
+            };
+        };
+        responses: {
+            /** @description Create multiple table rows together. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableRowsBatch"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    bulkTrashTableRows: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableRowsTrash"];
+            };
+        };
+        responses: {
+            /** @description Move several live rows to trash together. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTableViews: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List saved table views. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableViewPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createTableView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableViewCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a table view. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTableView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                view: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a table view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTableView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                view: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a table view. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTableView: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+                view: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableViewUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a table view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    importTableRows: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["TableImport"];
+            };
+        };
+        responses: {
+            /** @description Import table rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableImportResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadTableExport: {
+        parameters: {
+            query: {
+                format: "csv" | "json";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download a table export. */
+            200: {
+                headers: {
+                    /** @description Attachment with a filename ending in the selected format. */
+                    "Content-Disposition": string;
+                    "Cache-Control": string;
+                    "Referrer-Policy": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["TableExport"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    issueTableExportDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableExportFormat"];
+            };
+        };
+        responses: {
+            /** @description Issue a signed table export URL. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableExportDownloadUrl"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    redeemTableExportDownloadUrl: {
+        parameters: {
+            query: {
+                format: "csv" | "json";
+                actor: components["schemas"]["Id"];
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redeem a signed table export URL. */
+            200: {
+                headers: {
+                    /** @description Attachment with a filename ending in the selected format. */
+                    "Content-Disposition": string;
+                    "Cache-Control": string;
+                    "Referrer-Policy": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["TableExport"];
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listListItems: {
+        parameters: {
+            query?: {
+                /** @description Whether to list active records or trash. */
+                state?: "live" | "trashed";
+                kind?: "project" | "item";
+                parent_id?: string;
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace list projects and items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createListItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a list project or item. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getListItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a list project or item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteListItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a list project or item. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateListItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a list project or item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    reorderListItems: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemPositionChanges"];
+            };
+        };
+        responses: {
+            /** @description Set item positions and optional status transitions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreListItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore an item and its trash batch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listListComments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List comments on a list item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListCommentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createListComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a list item comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListComment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getListComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+                comment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a list item comment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListComment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteListComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                item: components["schemas"]["Id"];
+                comment: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a list item comment. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listListStatuses: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace list statuses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListStatusPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createListStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListStatusCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a workspace list status. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getListStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                status: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a workspace list status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteListStatus: {
+        parameters: {
+            query?: {
+                replacement_status?: string;
+            };
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                status: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a workspace list status. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateListStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                status: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a workspace list status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    reorderListStatuses: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionChanges"];
+            };
+        };
+        responses: {
+            /** @description Set workspace list status positions. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listListTemplates: {
+        parameters: {
+            query?: {
+                state?: "active" | "all";
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace list templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTemplatePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createListTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Create a list item template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTemplate"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getListTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a list item template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTemplate"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteListTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a list item template. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateListTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update a list item template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListTemplate"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    instantiateListTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                template: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListItemFromTemplate"];
+            };
+        };
+        responses: {
+            /** @description Create an item from a template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItem"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssignableListUsers: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace users available for list assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListAssigneePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAvailableListChannels: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List readable channels available for list items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListChannelPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];

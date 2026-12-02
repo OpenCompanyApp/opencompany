@@ -51,7 +51,7 @@ class DataTableRowController extends Controller
     {
         $table = DataTable::forWorkspace()->findOrFail($tableId);
         $request->validate(['data' => 'required|array']);
-        $rows = app(ManageTables::class)->addRows($table, [$request->input('data')], (string) $request->input('createdBy', auth()->id()));
+        $rows = app(ManageTables::class)->addRows($table, [$request->input('data')], $request->input('createdBy', auth()->id()));
 
         return $rows->first()->load('creator');
     }
@@ -88,7 +88,7 @@ class DataTableRowController extends Controller
             'rows' => 'required|array',
             'rows.*.data' => 'required|array',
         ]);
-        $rows = app(ManageTables::class)->addRows($table, array_column($request->input('rows'), 'data'), (string) $request->input('createdBy', auth()->id()));
+        $rows = app(ManageTables::class)->addRows($table, array_column($request->input('rows'), 'data'), $request->input('createdBy', auth()->id()));
 
         return $rows->load('creator');
     }

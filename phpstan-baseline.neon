@@ -1675,17 +1675,7 @@ parameters:
 			count: 1
 			path: app/Http/Controllers/Api/CalendarEventController.php
 
-		-
-			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: app/Http/Controllers/Api/DataTableController.php
 
-		-
-			message: '#^Unable to resolve the template type TValue in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: app/Http/Controllers/Api/DataTableController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\Api\\FileController\:\:formatFile\(\) return type has no value type specified in iterable type array\.$#'

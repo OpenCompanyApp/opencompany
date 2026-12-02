@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Versioned downloadurl representation for the workspace tables contract. */
 final class DownloadUrlResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

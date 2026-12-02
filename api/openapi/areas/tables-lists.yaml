@@ -7,14 +7,14 @@ paths:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
       operationId: listTables
-      summary: List a table resources
+      summary: List workspace tables
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a table resources.
+          description: List workspace tables.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TablePage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -135,14 +135,14 @@ paths:
       - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
     get:
       operationId: listTableColumns
-      summary: List a table column resources
+      summary: List table columns
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a table column resources.
+          description: List table columns.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumnPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -250,7 +250,7 @@ paths:
       - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
     get:
       operationId: listTableRows
-      summary: List a table row resources
+      summary: List table rows
       tags: [Tables]
       parameters:
         - {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
@@ -259,7 +259,7 @@ paths:
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a table row resources.
+          description: List table rows.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -413,14 +413,14 @@ paths:
       - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
     get:
       operationId: listTableViews
-      summary: List a table view resources
+      summary: List saved table views
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a table view resources.
+          description: List saved table views.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/TableViewPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -618,7 +618,7 @@ paths:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
       operationId: listListItems
-      summary: List a list project or item resources
+      summary: List workspace list projects and items
       tags: [Lists]
       parameters:
         - {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
@@ -628,7 +628,7 @@ paths:
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a list project or item resources.
+          description: List workspace list projects and items.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -755,14 +755,14 @@ paths:
       - {name: item, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
     get:
       operationId: listListComments
-      summary: List a list item comment resources
+      summary: List comments on a list item
       tags: [Lists]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a list item comment resources.
+          description: List comments on a list item.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/ListCommentPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -827,14 +827,14 @@ paths:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
       operationId: listListStatuses
-      summary: List a workspace list status resources
+      summary: List workspace list statuses
       tags: [Lists]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a workspace list status resources.
+          description: List workspace list statuses.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatusPage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -942,7 +942,7 @@ paths:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
       operationId: listListTemplates
-      summary: List a list item template resources
+      summary: List workspace list templates
       tags: [Lists]
       parameters:
         - {name: state, in: query, schema: {type: string, enum: [active, all], default: active}}
@@ -950,7 +950,7 @@ paths:
         - {"$ref": "../shared.yaml#/components/parameters/Limit"}
       responses:
         "200":
-          description: List a list item template resources.
+          description: List workspace list templates.
           content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplatePage"}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -1057,7 +1057,7 @@ paths:
     parameters:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
-      operationId: listListAssignees
+      operationId: listAssignableListUsers
       summary: List workspace users available for list assignments
       tags: [Lists]
       parameters:
@@ -1077,7 +1077,7 @@ paths:
     parameters:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
-      operationId: listListChannels
+      operationId: listAvailableListChannels
       summary: List readable channels available for list items
       tags: [Lists]
       parameters:
@@ -1377,7 +1377,7 @@ components:
       required: [title]
       properties:
         title: {type: string, minLength: 1, maxLength: 255}
-        description: {type: string, maxLength: 65000}
+        description: {type: [string, "null"], maxLength: 65000}
         parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
         status: {type: string, minLength: 1, maxLength: 50}
         priority: {type: string, enum: [low, medium, high, urgent]}
@@ -1391,7 +1391,7 @@ components:
       additionalProperties: false
       properties:
         title: {type: string, minLength: 1, maxLength: 255}
-        description: {type: string, maxLength: 65000}
+        description: {type: [string, "null"], maxLength: 65000}
         parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
         status: {type: string, minLength: 1, maxLength: 50}
         priority: {type: string, enum: [low, medium, high, urgent]}
@@ -1406,7 +1406,7 @@ components:
       required: [parent_id]
       properties:
         title: {type: string, minLength: 1, maxLength: 255}
-        description: {type: string, maxLength: 65000}
+        description: {type: [string, "null"], maxLength: 65000}
         parent_id: {type: string, minLength: 1, maxLength: 255}
         status: {type: string, minLength: 1, maxLength: 50}
         priority: {type: string, enum: [low, medium, high, urgent]}

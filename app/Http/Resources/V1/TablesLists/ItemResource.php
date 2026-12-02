@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned item representation for the workspace lists contract. */
 final class ItemResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ListItem $record */

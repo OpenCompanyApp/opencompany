@@ -12,13 +12,14 @@ use App\Http\Resources\V1\TablesLists\TableStatsResource;
 use App\Models\DataTable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 final class TableController extends AreaController
 {
     /** Resolve UUIDs through the path workspace before any child lookup. */
     public static function find(string $table): DataTable
     {
-        abort_unless(\Illuminate\Support\Str::isUuid($table), 404);
+        abort_unless(Str::isUuid($table), 404);
 
         return DataTable::forWorkspace()->findOrFail($table);
     }

@@ -14,7 +14,11 @@ use JsonException;
  */
 final class TransferTableRows
 {
-    /** Yield cell maps without writing any records. Invalid input aborts the caller's batch. */
+    /**
+     * Yield cell maps without writing any records. Invalid input aborts the caller's batch.
+     *
+     * @return Generator<int, array<string, mixed>>
+     */
     public function read(DataTable $table, UploadedFile $file, string $format): Generator
     {
         if ($format === 'json') {

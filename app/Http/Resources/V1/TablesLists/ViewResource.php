@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 /** Normalize persisted legacy keys only at the versioned representation boundary. */
 final class ViewResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var DataTableView $view */
@@ -29,6 +30,10 @@ final class ViewResource extends V1Resource
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
     private function snakeKeys(array $fields): array
     {
         return collect($fields)->mapWithKeys(static fn ($value, $key) => [Str::snake($key) => $value])->all();

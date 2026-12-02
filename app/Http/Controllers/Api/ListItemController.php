@@ -8,6 +8,7 @@ use App\Models\ListItem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ListItemController extends Controller
 {
@@ -62,13 +63,19 @@ class ListItemController extends Controller
         return response()->json(['success' => true]);
     }
 
-    /** Translate legacy input aliases at the HTTP edge before using the shared service. */
+    /**
+     * Translate legacy input aliases at the HTTP edge before using the shared service.
+     *
+     * @param  list<string>  $fields
+     * @param  list<string>  $aliases
+     * @return array<string, mixed>
+     */
     private function itemFields(Request $request, array $fields, array $aliases = []): array
     {
         $data = $request->only($fields);
         foreach (['parentId', 'assigneeId', 'channelId', 'dueDate', 'collaboratorIds', ...$aliases] as $alias) {
             if ($request->has($alias)) {
-                $data[\Illuminate\Support\Str::snake($alias)] = $request->input($alias);
+                $data[Str::snake($alias)] = $request->input($alias);
             }
         }
 

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned comment representation for the workspace lists contract. */
 final class CommentResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ListItemComment $record */

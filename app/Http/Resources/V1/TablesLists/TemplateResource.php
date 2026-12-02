@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned template representation for the workspace lists contract. */
 final class TemplateResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ListTemplate $record */

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned assignee representation for the workspace lists contract. */
 final class AssigneeResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var User $record */

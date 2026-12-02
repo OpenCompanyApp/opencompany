@@ -16,7 +16,7 @@ final class ItemRequest extends V1Request
 
         return [
             'title' => [$create && ! $template ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
-            'description' => ['sometimes', 'string', 'max:65000'],
+            'description' => ['nullable', 'string', 'max:65000'],
             'parent_id' => [$template ? 'required' : 'nullable', 'string', 'max:255'],
             'status' => ['sometimes', 'required', 'string', 'max:50'],
             'priority' => ['sometimes', self::PRIORITY],

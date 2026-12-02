@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned status representation for the workspace lists contract. */
 final class StatusResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ListStatus $record */

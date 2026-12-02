@@ -10,7 +10,7 @@ final class TableRequest extends V1Request
     public function rules(): array
     {
         return [
-            'name' => [$this->isMethod('POST') ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
+            'name' => [...($this->isMethod('PATCH') ? ['sometimes'] : []), 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'icon' => ['nullable', 'string', 'max:255'],
             ...($this->isMethod('POST') ? [

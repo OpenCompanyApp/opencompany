@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned listchannel representation for the workspace lists contract. */
 final class ListChannelResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Channel $record */

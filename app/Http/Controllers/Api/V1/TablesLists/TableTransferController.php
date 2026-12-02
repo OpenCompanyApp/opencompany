@@ -14,6 +14,8 @@ use App\Http\Resources\V1\TablesLists\RowResource;
 use App\Http\Resources\V1\TablesLists\TableResource;
 use App\Models\DataTable;
 use App\Models\User;
+use App\Models\Workspace;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,13 +30,13 @@ final class TableTransferController extends AreaController
     }
 
     /** Issue a format-specific capability valid for five minutes. */
-    public function downloadUrl(ExportRequest $request, string $workspace, string $table): DownloadUrlResource
+    public function downloadUrl(ExportRequest $request, string $workspace, string $table): JsonResponse
     {
         $this->authorizeRead($request);
         $record = TableController::find($table);
         $expires = now()->addMinutes(5);
 
-        return new DownloadUrlResource([
+        return (new DownloadUrlResource([
             'url' => URL::temporarySignedRoute('api.v1.table-export.signed', $expires, [
                 'workspace' => $record->workspace_id,
                 'table' => $record->id,
@@ -42,14 +44,15 @@ final class TableTransferController extends AreaController
                 'actor' => $request->actor()->id,
             ]),
             'expires_at' => $expires,
-        ]);
+        ]))->response()->header('Cache-Control', 'private, no-store');
     }
 
     /** The signature authorizes redemption; recheck issuer access in case it was revoked. */
     public function redeem(ExportRequest $request, string $workspace, string $table, TransferTableRows $transfer, AuthorizationService $authorization): StreamedResponse
     {
         $actor = User::query()->findOrFail($request->query('actor'));
-        $tenant = $actor->workspaces()->where('workspaces.id', $workspace)->firstOrFail();
+        $tenant = Workspace::query()->whereKey($workspace)
+            ->whereHas('members', fn ($members) => $members->whereKey($actor->id))->firstOrFail();
         $authorization->authorize($actor, 'workspace.read', $tenant, workspace: $tenant);
         $record = DataTable::query()->where('workspace_id', $tenant->id)->findOrFail($table);
 
@@ -60,9 +63,9 @@ final class TableTransferController extends AreaController
     {
         $record = TableController::find($table);
         $cells = $transfer->read($record, $request->validated('file'), $request->validated('format'));
-        $rows = $tables->addRows($record, $cells, (string) $request->actor()->id);
+        $count = $tables->importRows($record, $cells, (string) $request->actor()->id);
 
-        return new ImportResultResource(['imported_count' => $rows->count()]);
+        return new ImportResultResource(['imported_count' => $count]);
     }
 
     /** Both access paths emit the same attachment and disable intermediary caching. */

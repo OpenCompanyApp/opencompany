@@ -7,6 +7,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * A table-owned saved view. The optional JSON fields contain display rules
+ * and reference the owning table's columns by ID.
+ *
+ * @property list<array<string, mixed>>|null $filters
+ * @property list<array<string, mixed>>|null $sorts
+ * @property list<string>|null $hidden_columns
+ * @property array<string, mixed>|null $config
+ */
 class DataTableView extends Model
 {
     /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */

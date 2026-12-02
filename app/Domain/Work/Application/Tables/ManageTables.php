@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Shared table mutations for the legacy and versioned APIs. Transport callers
@@ -18,8 +19,12 @@ use Illuminate\Support\Str;
  */
 final class ManageTables
 {
-    /** Create a table and its initial schema atomically. */
-    public function create(Workspace $workspace, array $fields, string $creatorId): DataTable
+    /**
+     * Create a table and its initial schema atomically.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function create(Workspace $workspace, array $fields, ?string $creatorId): DataTable
     {
         return DB::transaction(function () use ($workspace, $fields, $creatorId): DataTable {
             $table = DataTable::create(Arr::only($fields, ['name', 'description', 'icon']) + [
@@ -35,7 +40,11 @@ final class ManageTables
         });
     }
 
-    /** Serialize appends against other column appends and reorders on this table. */
+    /**
+     * Serialize appends against other column appends and reorders on this table.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function addColumn(DataTable $table, array $fields): DataTableColumn
     {
         return DB::transaction(function () use ($table, $fields): DataTableColumn {
@@ -48,12 +57,21 @@ final class ManageTables
         });
     }
 
-    /** Append a batch in one transaction so a failed insert leaves no partial import. */
-    public function addRows(DataTable $table, iterable $cells, string $creatorId): Collection
+    /**
+     * Append a batch in one transaction so a failed insert leaves no partial writes.
+     *
+     * @param  iterable<array<string, mixed>>  $cells
+     * @return Collection<int, DataTableRow>
+     */
+    public function addRows(DataTable $table, iterable $cells, ?string $creatorId, bool $strict = false): Collection
     {
-        return DB::transaction(function () use ($table, $cells, $creatorId): Collection {
+        return DB::transaction(function () use ($table, $cells, $creatorId, $strict): Collection {
+            $columns = $strict ? array_fill_keys($table->columns()->pluck('id')->all(), true) : null;
             $rows = (new DataTableRow)->newCollection();
             foreach ($cells as $data) {
+                if ($columns !== null) {
+                    $this->checkCellKeys($data, $columns);
+                }
                 $rows->push($table->rows()->create(['data' => $data, 'created_by' => $creatorId]));
             }
 
@@ -61,18 +79,63 @@ final class ManageTables
         });
     }
 
-    /** Merge cell changes against the latest committed data under the row lock. */
-    public function updateRow(DataTableRow $row, array $cells, bool $merge): DataTableRow
+    /**
+     * Consume the import atomically without keeping every persisted model in memory.
+     *
+     * @param  iterable<array<string, mixed>>  $cells
+     */
+    public function importRows(DataTable $table, iterable $cells, string $creatorId): int
     {
-        return DB::transaction(function () use ($row, $cells, $merge): DataTableRow {
+        return DB::transaction(function () use ($table, $cells, $creatorId): int {
+            $columns = array_fill_keys($table->columns()->pluck('id')->all(), true);
+            $count = 0;
+            foreach ($cells as $data) {
+                $this->checkCellKeys($data, $columns);
+                $table->rows()->create(['data' => $data, 'created_by' => $creatorId]);
+                $count++;
+            }
+
+            return $count;
+        });
+    }
+
+    /**
+     * Merge cell changes against the latest committed data under the row lock.
+     *
+     * @param  array<string, mixed>  $cells
+     */
+    public function updateRow(DataTableRow $row, array $cells, bool $merge, bool $strict = false): DataTableRow
+    {
+        return DB::transaction(function () use ($row, $cells, $merge, $strict): DataTableRow {
             $current = $row->newQuery()->lockForUpdate()->findOrFail($row->id);
+            if ($strict) {
+                $this->checkCellKeys($cells, array_fill_keys($current->table->columns()->pluck('id')->all(), true));
+            }
             $current->update(['data' => $merge ? array_replace($current->data ?? [], $cells) : $cells]);
 
             return $current;
         });
     }
 
-    /** Resolve all targets before changing any positions. */
+    /**
+     * Unknown column IDs are concealed the same way as other foreign child IDs.
+     *
+     * @param  array<string, mixed>  $cells
+     * @param  array<string, true>  $columns
+     */
+    private function checkCellKeys(array $cells, array $columns): void
+    {
+        if ($cells !== [] && array_is_list($cells)) {
+            throw ValidationException::withMessages(['data' => 'The row must contain a map keyed by column ID.']);
+        }
+        abort_if(array_diff_key($cells, $columns) !== [], 404);
+    }
+
+    /**
+     * Resolve all targets before changing any positions.
+     *
+     * @param  list<array{id: string, position: int}>  $positions
+     */
     public function reorderColumns(DataTable $table, array $positions, bool $strict = true): void
     {
         DB::transaction(function () use ($table, $positions, $strict): void {
@@ -85,7 +148,11 @@ final class ManageTables
         });
     }
 
-    /** Move all selected live rows to trash or roll back if any target is missing. */
+    /**
+     * Move all selected live rows to trash or roll back if any target is missing.
+     *
+     * @param  list<string>  $ids
+     */
     public function trashRows(DataTable $table, array $ids, bool $strict = true): void
     {
         DB::transaction(function () use ($table, $ids, $strict): void {
@@ -100,6 +167,10 @@ final class ManageTables
     /**
      * Validate known column references in a v1 view. Keep the existing inner
      * keys in storage while legacy table editors and tools still read them.
+     */
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
      */
     public function viewFields(DataTable $table, array $fields): array
     {
@@ -116,9 +187,11 @@ final class ManageTables
             $fields['sorts'][$index] = ['columnId' => $sort['column_id'], 'direction' => $sort['direction']];
         }
         if (isset($fields['config'])) {
-            $fields['config'] = collect($fields['config'])->mapWithKeys(
-                static fn ($value, $key) => [Str::camel($key) => $value]
-            )->all();
+            $config = [];
+            foreach ($fields['config'] as $key => $value) {
+                $config[Str::camel($key)] = $value;
+            }
+            $fields['config'] = $config;
         }
 
         return $fields;
@@ -129,7 +202,7 @@ final class ManageTables
     {
         return DB::transaction(function () use ($source, $creatorId): DataTable {
             $copy = DataTable::create($source->only(['workspace_id', 'description', 'icon']) + [
-                'name' => $source->name.' Copy',
+                'name' => Str::limit($source->name, 250, '').' Copy',
                 'created_by' => $creatorId,
             ]);
 
@@ -157,7 +230,12 @@ final class ManageTables
         });
     }
 
-    /** Remap column references stored in the view's configuration and rules. */
+    /**
+     * Remap column references stored in the view's configuration and rules.
+     *
+     * @param  array<string, string>  $columnIds
+     * @return array<string, mixed>
+     */
     private function copyViewFields(DataTableView $view, array $columnIds): array
     {
         $fields = $view->only(['name', 'type', 'filters', 'sorts', 'hidden_columns', 'config']);

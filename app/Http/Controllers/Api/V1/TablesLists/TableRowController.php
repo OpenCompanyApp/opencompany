@@ -41,7 +41,7 @@ final class TableRowController extends AreaController
 
     public function store(RowRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), [$request->validated('data')], (string) $request->actor()->id);
+        $rows = $tables->addRows(TableController::find($table), [$request->validated('data')], (string) $request->actor()->id, strict: true);
 
         return $this->created(new RowResource($rows->first()));
     }
@@ -50,7 +50,7 @@ final class TableRowController extends AreaController
     {
         $record = TableController::find($table)->rows()->findOrFail($row);
 
-        return new RowResource($tables->updateRow($record, $request->validated('data'), ! $request->validated('replace', false)));
+        return new RowResource($tables->updateRow($record, $request->validated('data'), ! $request->validated('replace', false), strict: true));
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $table, string $row): Response
@@ -71,7 +71,7 @@ final class TableRowController extends AreaController
 
     public function bulkCreate(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), array_column($request->validated('rows'), 'data'), (string) $request->actor()->id);
+        $rows = $tables->addRows(TableController::find($table), array_column($request->validated('rows'), 'data'), (string) $request->actor()->id, strict: true);
 
         return $this->created(new RowBatchResource($rows));
     }

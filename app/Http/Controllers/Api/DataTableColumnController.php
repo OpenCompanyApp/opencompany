@@ -6,14 +6,16 @@ use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
 use App\Models\DataTableColumn;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class DataTableColumnController extends Controller
 {
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, DataTableColumn>
+     * @return Collection<int, DataTableColumn>
      */
-    public function index(string $tableId): \Illuminate\Database\Eloquent\Collection
+    public function index(string $tableId): Collection
     {
         DataTable::forWorkspace()->findOrFail($tableId);
 
@@ -64,7 +66,7 @@ class DataTableColumnController extends Controller
         return $column;
     }
 
-    public function destroy(string $tableId, string $columnId): \Illuminate\Http\JsonResponse
+    public function destroy(string $tableId, string $columnId): JsonResponse
     {
         DataTable::forWorkspace()->findOrFail($tableId);
 
@@ -75,7 +77,7 @@ class DataTableColumnController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function reorder(Request $request, string $tableId): \Illuminate\Http\JsonResponse
+    public function reorder(Request $request, string $tableId): JsonResponse
     {
         $table = DataTable::forWorkspace()->findOrFail($tableId);
         $request->validate([

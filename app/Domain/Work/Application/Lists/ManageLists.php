@@ -4,7 +4,6 @@ namespace App\Domain\Work\Application\Lists;
 
 use App\Domain\Authorization\Application\AuthorizationScopes;
 use App\Models\ListItem;
-use App\Models\ListItemCollaborator;
 use App\Models\ListItemComment;
 use App\Models\ListStatus;
 use App\Models\ListTemplate;
@@ -22,7 +21,11 @@ use Illuminate\Validation\ValidationException;
  */
 final class ManageLists
 {
-    /** Query people who can be assigned a workspace list item. */
+    /**
+     * Query people who can be assigned a workspace list item.
+     *
+     * @return Builder<User>
+     */
     public function assignees(Workspace $workspace): Builder
     {
         return User::query()->where(function (Builder $query) use ($workspace): void {
@@ -31,7 +34,11 @@ final class ManageLists
         });
     }
 
-    /** Create against the selected project's current status and sibling order. */
+    /**
+     * Create against the selected project's current status and sibling order.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function createItem(Workspace $workspace, array $fields, ?string $creatorId, ?User $actor): ListItem
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $fields, $creatorId, $actor): ListItem {
@@ -69,7 +76,11 @@ final class ManageLists
         });
     }
 
-    /** Apply an item patch and collaborator replacement as one operation. */
+    /**
+     * Apply an item patch and collaborator replacement as one operation.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function updateItem(Workspace $workspace, ListItem $item, array $fields, ?User $actor): ListItem
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $item, $fields, $actor): ListItem {
@@ -89,7 +100,11 @@ final class ManageLists
         });
     }
 
-    /** Persist drag-and-drop positions, including any completion transitions. */
+    /**
+     * Persist drag-and-drop positions, including any completion transitions.
+     *
+     * @param  list<array{id: string, position: int, status?: string}>  $positions
+     */
     public function reorderItems(Workspace $workspace, array $positions, bool $strict = true): void
     {
         $this->withWorkspaceLock($workspace, function () use ($workspace, $positions, $strict): void {
@@ -138,7 +153,11 @@ final class ManageLists
         ]);
     }
 
-    /** Allocate a workspace-unique slug and position under the workspace lock. */
+    /**
+     * Allocate a workspace-unique slug and position under the workspace lock.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function createStatus(Workspace $workspace, array $fields): ListStatus
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $fields): ListStatus {
@@ -160,7 +179,11 @@ final class ManageLists
         });
     }
 
-    /** Maintain at most one default, even with concurrent requests. */
+    /**
+     * Maintain at most one default, even with concurrent requests.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function updateStatus(Workspace $workspace, ListStatus $status, array $fields): ListStatus
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $status, $fields): ListStatus {
@@ -170,7 +193,7 @@ final class ManageLists
                 (clone $statuses)->whereKeyNot($status->id)->where('is_default', true)->update(['is_default' => false]);
             }
             if (($fields['is_done'] ?? false) && ! $status->is_done
-                && !(clone $statuses)->whereKeyNot($status->id)->where('is_done', false)->exists()) {
+                && ! (clone $statuses)->whereKeyNot($status->id)->where('is_done', false)->exists()) {
                 throw ValidationException::withMessages(['is_done' => 'Keep at least one open status.']);
             }
             if (array_key_exists('is_done', $fields) && (bool) $fields['is_done'] !== $status->is_done) {
@@ -183,7 +206,11 @@ final class ManageLists
         });
     }
 
-    /** Save status ordering atomically. Legacy clients may submit stale targets. */
+    /**
+     * Save status ordering atomically. Legacy clients may submit stale targets.
+     *
+     * @param  list<array{id: string, position: int}>  $positions
+     */
     public function reorderStatuses(Workspace $workspace, array $positions, bool $strict = true): void
     {
         $this->withWorkspaceLock($workspace, function () use ($workspace, $positions, $strict): void {
@@ -213,19 +240,21 @@ final class ManageLists
             }
             $target = $this->statusBySlug($workspace, $slug);
             $items = ListItem::forWorkspace($workspace)->withTrashed()->where('status', $status->slug);
-            $items->update(['status' => $slug]);
             if ($target?->is_done) {
-                ListItem::forWorkspace($workspace)->withTrashed()->where('status', $slug)->where('is_folder', false)
-                    ->whereNull('completed_at')->update(['completed_at' => now()]);
+                (clone $items)->where('is_folder', false)->whereNull('completed_at')->update(['completed_at' => now()]);
+                $items->update(['status' => $slug]);
             } else {
-                ListItem::forWorkspace($workspace)->withTrashed()->where('status', $slug)->whereNotNull('completed_at')
-                    ->update(['completed_at' => null]);
+                $items->update(['status' => $slug, 'completed_at' => null]);
             }
             $status->delete();
         });
     }
 
-    /** Create an item with template defaults, recording the use in the same commit. */
+    /**
+     * Create an item with template defaults, recording the use in the same commit.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function instantiate(Workspace $workspace, ListTemplate $template, array $fields, User $actor): ListItem
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $template, $fields, $actor): ListItem {
@@ -244,8 +273,14 @@ final class ManageLists
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $fields
+     */
     private function applyItemFields(Workspace $workspace, ListItem $item, array $fields): void
     {
+        if (array_key_exists('description', $fields)) {
+            $fields['description'] ??= '';
+        }
         if (isset($fields['status'])) {
             $status = $this->statusBySlug($workspace, $fields['status']);
             $fields['completed_at'] = $status?->is_done ? ($item->completed_at ?? now()) : null;
@@ -289,7 +324,11 @@ final class ManageLists
         }
     }
 
-    /** Foreign assignees and unreadable channels are indistinguishable from missing targets. */
+    /**
+     * Foreign assignees and unreadable channels are indistinguishable from missing targets.
+     *
+     * @param  array<string, mixed>  $fields
+     */
     public function checkReferences(Workspace $workspace, array $fields, ?User $actor): void
     {
         $users = array_unique(array_filter([
@@ -305,6 +344,9 @@ final class ManageLists
         }
     }
 
+    /**
+     * @param  list<string>  $ids
+     */
     private function writeCollaborators(ListItem $item, array $ids): void
     {
         foreach (array_unique($ids) as $id) {
@@ -312,7 +354,14 @@ final class ManageLists
         }
     }
 
-    /** Serialize tree and status mutations so related invariants survive retries and concurrent edits. */
+    /**
+     * Serialize tree and status mutations so related invariants survive retries and concurrent edits.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $operation
+     * @return TResult
+     */
     private function withWorkspaceLock(Workspace $workspace, callable $operation): mixed
     {
         return DB::transaction(function () use ($workspace, $operation) {

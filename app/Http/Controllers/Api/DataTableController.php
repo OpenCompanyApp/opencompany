@@ -6,16 +6,17 @@ use App\Domain\Work\Application\Tables\ManageTables;
 use App\Domain\Work\Application\Tables\TransferTableRows;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataTableController extends Controller
 {
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, DataTable>
+     * @return Collection<int, DataTable>
      */
-    public function index(): \Illuminate\Database\Eloquent\Collection
+    public function index(): Collection
     {
         return DataTable::forWorkspace()->with(['creator', 'columns'])
             ->withCount('rows')
@@ -33,7 +34,7 @@ class DataTableController extends Controller
     public function store(Request $request): DataTable
     {
         $request->validate(['name' => 'required|string|max:255']);
-        $table = app(ManageTables::class)->create(workspace(), $request->only(['name', 'description', 'icon', 'columns']), (string) $request->input('createdBy', auth()->id()));
+        $table = app(ManageTables::class)->create(workspace(), $request->only(['name', 'description', 'icon', 'columns']), $request->input('createdBy', auth()->id()));
 
         return $table->load(['creator', 'columns']);
     }
@@ -59,7 +60,7 @@ class DataTableController extends Controller
         return $table->load(['creator', 'columns']);
     }
 
-    public function destroy(string $id): \Illuminate\Http\JsonResponse
+    public function destroy(string $id): JsonResponse
     {
         DataTable::forWorkspace()->findOrFail($id)->delete();
 

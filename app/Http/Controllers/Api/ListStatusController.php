@@ -3,17 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Work\Application\Lists\ManageLists;
-use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Controller;
 use App\Models\ListStatus;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class ListStatusController extends Controller
 {
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, ListStatus>
+     * @return Collection<int, ListStatus>
      */
-    public function index(): \Illuminate\Database\Eloquent\Collection
+    public function index(): Collection
     {
         return ListStatus::forWorkspace()->orderBy('position')->get();
     }
@@ -45,14 +47,14 @@ class ListStatusController extends Controller
         return app(ManageLists::class)->updateStatus(workspace(), $status, $data);
     }
 
-    public function reorder(Request $request): \Illuminate\Http\JsonResponse
+    public function reorder(Request $request): JsonResponse
     {
         app(ManageLists::class)->reorderStatuses(workspace(), $request->input('orders', []), strict: false);
 
         return response()->json(['success' => true]);
     }
 
-    public function destroy(Request $request, string $id): \Illuminate\Http\JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $status = ListStatus::forWorkspace()->findOrFail($id);
 

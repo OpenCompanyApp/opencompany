@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Versioned column representation for the workspace tables contract. */
 final class ColumnResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var DataTableColumn $record */

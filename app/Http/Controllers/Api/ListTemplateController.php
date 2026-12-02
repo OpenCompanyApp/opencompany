@@ -6,15 +6,17 @@ use App\Domain\Work\Application\Lists\ManageLists;
 use App\Http\Controllers\Controller;
 use App\Models\ListItem;
 use App\Models\ListTemplate;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class ListTemplateController extends Controller
 {
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, ListTemplate>
+     * @return Collection<int, ListTemplate>
      */
-    public function index(Request $request): \Illuminate\Database\Eloquent\Collection
+    public function index(Request $request): Collection
     {
         $query = ListTemplate::forWorkspace()->with(['defaultAssignee', 'createdBy']);
 
@@ -80,14 +82,14 @@ class ListTemplateController extends Controller
         return $template->load(['defaultAssignee', 'createdBy']);
     }
 
-    public function destroy(string $id): \Illuminate\Http\JsonResponse
+    public function destroy(string $id): JsonResponse
     {
         ListTemplate::forWorkspace()->findOrFail($id)->delete();
 
         return response()->json(['success' => true]);
     }
 
-    public function createListItem(Request $request, string $templateId): ListItem|\Illuminate\Http\JsonResponse
+    public function createListItem(Request $request, string $templateId): ListItem|JsonResponse
     {
         $template = ListTemplate::forWorkspace()->findOrFail($templateId);
         if (! $request->input('parentId')) {
