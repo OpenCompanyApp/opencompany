@@ -176,8 +176,19 @@ async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
     );
     assert_eq!(complete.json()["status"], "completed");
 
+    // Exercise both the durable receipt and the direct transition path on
+    // the default test thread stack.
+    let start = || {
+        acting(app.post(format!("{path}/transitions")), actor)
+            .header("Idempotency-Key", "start-task")
+            .json(json!({"action":"start"}))
+    };
+    let started = start().await;
+    assert_work(&started, "post", "/tasks/{task}/transitions", 200);
+    assert_eq!(started.json()["status"], "active");
+    assert_eq!(start().await.json(), started.json());
+
     for (action, state) in [
-        ("start", "active"),
         ("pause", "paused"),
         ("resume", "active"),
         ("complete", "completed"),

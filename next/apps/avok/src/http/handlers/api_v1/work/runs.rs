@@ -81,7 +81,7 @@ pub(crate) async fn revert(
         key(&headers)?,
         &serde_json::json!({}),
         200,
-        async { runs::revert(&access, runs::visible(&access, id).await?).await },
+        || Box::pin(async { runs::revert(&access, runs::visible(&access, id).await?).await }),
     )
     .await?;
     Ok(Json(result))

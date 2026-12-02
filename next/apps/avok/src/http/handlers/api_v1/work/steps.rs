@@ -109,11 +109,13 @@ pub(crate) async fn store_step(
         key(&headers)?,
         &json!(&fields),
         201,
-        async {
-            let row = tasks::visible(&access, task).await?;
-            let step = repository::add_step(scope, task, description, kind).await?;
-            tasks::emit(&access, &row, "progress").await?;
-            Ok(tasks::step_resource(&step))
+        || {
+            Box::pin(async {
+                let row = tasks::visible(&access, task).await?;
+                let step = repository::add_step(scope, task, description, kind).await?;
+                tasks::emit(&access, &row, "progress").await?;
+                Ok(tasks::step_resource(&step))
+            })
         },
     )
     .await?;

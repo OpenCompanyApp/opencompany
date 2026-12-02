@@ -169,19 +169,21 @@ pub(crate) async fn store_approval(
         key(&headers)?,
         &json!(&fields),
         201,
-        async {
-            let row = repository::insert_approval(
-                scope,
-                kind,
-                title,
-                description,
-                requester,
-                channel,
-                amount,
-            )
-            .await?;
-            approvals::emit(&access, &row, "created").await?;
-            approvals::resource(&access, row).await
+        || {
+            Box::pin(async {
+                let row = repository::insert_approval(
+                    scope,
+                    kind,
+                    title,
+                    description,
+                    requester,
+                    channel,
+                    amount,
+                )
+                .await?;
+                approvals::emit(&access, &row, "created").await?;
+                approvals::resource(&access, row).await
+            })
         },
     )
     .await?;

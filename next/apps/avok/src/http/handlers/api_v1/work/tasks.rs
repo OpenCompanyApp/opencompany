@@ -284,11 +284,13 @@ pub(crate) async fn store_task(
         key(&headers)?,
         &json!(&fields),
         201,
-        async {
-            tasks::references(&access, &draft).await?;
-            let row = repository::create_task(scope, principal.id(), &draft).await?;
-            tasks::emit(&access, &row, "created").await?;
-            tasks::summary(&access, &access.readable().await?, &row).await
+        || {
+            Box::pin(async {
+                tasks::references(&access, &draft).await?;
+                let row = repository::create_task(scope, principal.id(), &draft).await?;
+                tasks::emit(&access, &row, "created").await?;
+                tasks::summary(&access, &access.readable().await?, &row).await
+            })
         },
     )
     .await?;
@@ -357,10 +359,18 @@ pub(crate) async fn transition(
     let id = path.id()?;
     tasks::visible(&access, id).await?;
     let mut dispatch = None;
-    let operation = async {
-        let (row, run) = tasks::transition(&access, id, action, result).await?;
-        dispatch = run;
-        tasks::summary(&access, &access.readable().await?, &row).await
+    // Construct the mutation only when needed. The HTTP handler and both
+    // transaction paths carry a small factory instead of the full future.
+    let operation = {
+        let access = &access;
+        let dispatch = &mut dispatch;
+        move || -> futures_util::future::BoxFuture<'_, laravel::Result<Value>> {
+            Box::pin(async move {
+                let (row, run) = Box::pin(tasks::transition(access, id, action, result)).await?;
+                *dispatch = run;
+                tasks::summary(access, &access.readable().await?, &row).await
+            })
+        }
     };
     // PHP accepts an optional replay header on the transition command.
     let response = if headers.contains_key("idempotency-key") {
@@ -375,10 +385,10 @@ pub(crate) async fn transition(
         )
         .await?
     } else {
-        scope.serialize(async || operation.await).await?
+        scope.serialize(async || operation().await).await?
     };
     if let Some(run) = dispatch {
-        ProcessAgentRun::publish(scope, run).await?;
+        Box::pin(ProcessAgentRun::publish(scope, run)).await?;
     }
     Ok(Json(response))
 }

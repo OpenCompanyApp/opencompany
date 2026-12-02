@@ -124,15 +124,23 @@ pub(crate) async fn transition(
     let run = repository::task_run(scope, id).await?;
     let runtime_settles = run.is_some() && matches!(action, "complete" | "fail");
     let mut dispatch = None;
+    // Keep nested runtime transactions out of the transition state machine.
     match (action, run) {
         ("pause", Some(run)) => {
-            if !runtime::pause(scope, run.id).await? && task.status != "paused" {
+            if !Box::pin(runtime::pause(scope, run.id)).await? && task.status != "paused" {
                 return Err(conflict("This run cannot pause."));
             }
         }
-        ("cancel", _) => cancel_tree(access, task.id).await?,
+        ("cancel", _) => Box::pin(cancel_tree(access, task.id)).await?,
         ("complete" | "fail", Some(run)) => {
-            if !runtime::finish_from_work(scope, run.id, action == "complete", result).await? {
+            if !Box::pin(runtime::finish_from_work(
+                scope,
+                run.id,
+                action == "complete",
+                result,
+            ))
+            .await?
+            {
                 return Err(conflict(
                     "The run has an active lease or is already terminal.",
                 ));
@@ -141,7 +149,7 @@ pub(crate) async fn transition(
         ("start" | "resume", Some(run)) => {
             let queued = matches!(run.status.as_str(), "queued" | "retrying")
                 && run.cancel_requested_at.is_none();
-            if !queued && !runtime::resume(scope, run.id).await? {
+            if !queued && !Box::pin(runtime::resume(scope, run.id)).await? {
                 return Err(conflict("This run cannot resume."));
             }
             dispatch = Some(run.id);
@@ -164,8 +172,15 @@ pub(crate) async fn transition(
                 },
             )
             .await?;
-            dispatch =
-                Some(runtime::ensure_run(scope, id, RunKind::AssignedTask, Uuid::new_v4()).await?);
+            dispatch = Some(
+                Box::pin(runtime::ensure_run(
+                    scope,
+                    id,
+                    RunKind::AssignedTask,
+                    Uuid::new_v4(),
+                ))
+                .await?,
+            );
             repository::set_state(scope, &task, state, result).await?;
         }
         _ => repository::set_state(scope, &task, state, result).await?,
@@ -200,7 +215,7 @@ async fn cancel_tree(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<()> {
             continue;
         }
         if let Some(run) = repository::task_run(scope, id).await? {
-            runtime::cancel(scope, run.id).await?;
+            Box::pin(runtime::cancel(scope, run.id)).await?;
         } else {
             repository::set_state(scope, &row, "cancelled", None).await?;
         }
