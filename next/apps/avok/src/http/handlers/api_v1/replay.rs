@@ -10,9 +10,8 @@ use laravel::{
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::Body;
+type Body = (StatusCode, Json<Value>);
 use crate::{
-    domains::tables_lists::{invalid, now},
     http::api_v1::{ErrorCode, problem},
     models::{api_replays, workspace_scope::WorkspaceScope},
 };
@@ -33,7 +32,7 @@ pub(super) async fn command<'a>(
                     .all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
         })
         .ok_or_else(|| {
-            invalid(
+            laravel::validation::InvalidInput::new().with(
                 "idempotency_key",
                 "A valid Idempotency-Key header is required.",
             )
@@ -54,7 +53,7 @@ pub(super) async fn command<'a>(
                     "A request with this idempotency key is in progress.",
                 ));
             }
-            let at = now();
+            let at = laravel::time::tz::TimeZone::UTC.to_datetime(laravel::now().timestamp());
             if let Some(record) = api_replays::receipt(scope, &key, at).await? {
                 if record.payload_hash != payload_hash {
                     return Err(conflict(

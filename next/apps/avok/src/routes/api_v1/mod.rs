@@ -23,6 +23,7 @@ areas!(
     realtime,
     setup,
     tables_lists,
+    workspace_admin,
     workspaces
 );
 

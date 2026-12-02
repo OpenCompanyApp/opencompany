@@ -21,7 +21,7 @@ use crate::{
 };
 
 pub(crate) mod lists;
-mod replay;
+use super::replay;
 pub(crate) mod tables;
 pub(crate) mod transfer;
 

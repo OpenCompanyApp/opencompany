@@ -7,6 +7,8 @@ mod directory_page;
 pub(crate) mod docs;
 pub(crate) mod identity;
 pub(crate) mod people;
+mod replay;
+pub(crate) mod workspace_admin;
 
 /// Render a generic 404 regardless of whether a missing path resembles a
 /// workspace resource path.
