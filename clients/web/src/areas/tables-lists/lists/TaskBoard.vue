@@ -171,7 +171,7 @@
             'hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors',
             sizeConfig[size].emptyButton
           ]"
-          @click="$emit('addTask', defaultStatus.value)"
+          @click="$emit('addTask', defaultStatus)"
         >
           <Icon name="ph:plus-bold" class="w-4 h-4" />
           <span>Create task</span>
