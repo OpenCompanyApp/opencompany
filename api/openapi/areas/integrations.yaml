@@ -305,6 +305,7 @@ paths:
       - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
     put:
       operationId: replaceMcpToolApprovals
+      x-implementation: avok
       summary: "Approve exact definitions from the current MCP tool listing"
       tags: [Integrations]
       parameters:
@@ -343,6 +344,7 @@ paths:
       - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
     post:
       operationId: beginMcpOAuthAuthorization
+      x-implementation: avok
       summary: "Start an MCP OAuth authorization in the current browser session"
       tags: [Integrations]
       security:
@@ -370,6 +372,7 @@ paths:
   /mcp/oauth/callback:
     get:
       operationId: completeMcpOAuthAuthorization
+      x-implementation: avok
       summary: "Complete an MCP OAuth authorization in its original browser session"
       tags: [Integrations]
       security:
