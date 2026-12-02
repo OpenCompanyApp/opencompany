@@ -386,6 +386,10 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             "SELECT status,attempts,telegram_message_id FROM telegram_deliveries",
         ).fetch_one(&db.pool).await.unwrap();
         assert_eq!(sent, ("sent".into(), 2, Some("88".into())));
+        let reply_alias: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM telegram_message_mappings WHERE telegram_message_id='88' AND mapping_type='avok_outbound'",
+        ).fetch_one(&db.pool).await.unwrap();
+        assert_eq!(reply_alias, 1, "The successful reply is a Telegram thread anchor");
         let receipts: Vec<(String, String, i32)> = sqlx::query_as(
             "SELECT update_id,status,duplicate_count FROM telegram_update_receipts ORDER BY update_id",
         ).fetch_all(&db.pool).await.unwrap();
@@ -438,6 +442,10 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         }
         tokio::time::sleep(Duration::from_secs(4)).await;
         app.command("queue:work --stop-when-empty").await.assert_successful();
+        let approvals = app.post(format!("{prefix}/{workspace}/panels/approvals"))
+            .json(json!({"init_data":init_data()})).await;
+        openapi::assert_response(&approvals, "post", PANEL, 200);
+        assert_eq!(approvals.json()["items"].as_array().unwrap().len(), 1);
         let token = {
             let writes = writes.lock().unwrap();
             let approval = writes.iter().find(|call| call["chat_id"] == "12" && call.get("reply_markup").is_some()).expect("approver's card");

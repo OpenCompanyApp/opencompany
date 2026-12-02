@@ -75,6 +75,8 @@ struct Payload {
     to: Destination,
     operation: Operation,
     binding: Option<ReplyBinding>,
+    #[serde(default)]
+    local_message: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -144,6 +146,7 @@ pub(crate) async fn record_reply(scope: &WorkspaceScope, run: &AgentRun) -> lara
                 text: text.to_owned(),
             },
             binding: Some(binding),
+            local_message: Some(message.id.clone()),
         };
         let key = format!("reply:{}:{index}", message.id);
         let id = store(scope, &lane.integration_setting_id, &key, payload, previous).await?;
@@ -171,6 +174,7 @@ pub(super) async fn record_notice(
                 reply_to: None,
             },
             binding: None,
+            local_message: None,
         },
         None,
     )
@@ -205,6 +209,7 @@ pub(super) async fn record_digest(
                 human: human.to_owned(),
                 external: lane.chat_id.clone(),
             }),
+            local_message: None,
         },
         None,
     )
@@ -234,6 +239,7 @@ pub(super) async fn record_approval(
                 expires,
             },
             binding: Some(binding),
+            local_message: None,
         },
         None,
     )
@@ -261,6 +267,7 @@ pub(super) async fn record_callback(
                 text: text.to_owned(),
             },
             binding: None,
+            local_message: None,
         },
         None,
     )
@@ -354,7 +361,11 @@ impl SendDelivery {
                     let when = Timestamp::now().checked_add(Span::new().seconds(delay))?;
                     ("pending", Some(when), None)
                 }
-                _ if matches!(error, Error::Transport | Error::InvalidResponse) => {
+                _ if matches!(
+                    error,
+                    Error::Transport | Error::InvalidResponse | Error::Rejected { code: 500..=599 }
+                ) =>
+                {
                     ("uncertain", None, None)
                 }
                 _ => ("failed", None, None),
@@ -362,7 +373,12 @@ impl SendDelivery {
             Err(SendError::Local) => ("failed", None, None),
         };
         scope
-            .serialize(async || telegram::delivery_state(&scope, row.id, state, due, message).await)
+            .serialize(async || {
+                if let Some(message) = message.as_deref() {
+                    map_reply(&scope, &row, message).await?;
+                }
+                telegram::delivery_state(&scope, row.id, state, due, message).await
+            })
             .await?;
         if let Some(when) = due {
             attempt.release(
@@ -371,6 +387,51 @@ impl SendDelivery {
         }
         Ok(())
     }
+}
+
+/// Preserve the Telegram message ID as a thread anchor for future replies.
+/// Only an exact runtime-produced message can be attached to a lane.
+async fn map_reply(
+    scope: &WorkspaceScope,
+    delivery: &telegram::Delivery,
+    external_id: &str,
+) -> laravel::Result<()> {
+    let Some(value) = delivery.request_payload.as_ref() else {
+        return Ok(());
+    };
+    let payload: Payload = serde_json::from_value(value.clone())?;
+    let (Some(binding), Some(message)) = (payload.binding, payload.local_message) else {
+        return Ok(());
+    };
+    let Some(lane) = telegram::conversation(scope, binding.lane)
+        .await?
+        .filter(|lane| {
+            lane.channel_id.as_deref() == Some(binding.channel.as_str())
+                && lane.integration_setting_id == delivery.integration_setting_id
+                && lane.destination() == payload.to
+        })
+    else {
+        return Ok(());
+    };
+    if telegram::mapping_for_external(scope, &lane, external_id)
+        .await?
+        .is_none()
+        && chat::message(scope, &binding.channel, &message)
+            .await?
+            .is_some()
+    {
+        telegram::map_message(
+            scope,
+            &lane,
+            external_id,
+            &message,
+            "avok_outbound",
+            &binding.external,
+            &[],
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admission> {

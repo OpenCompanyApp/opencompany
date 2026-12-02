@@ -77,17 +77,17 @@ impl TelegramSettings {
 
 /// Enrichment can send media to an AI provider. Only an explicit provider
 /// and model select this side effect, without defaulting to unrelated models.
-fn enrichment_brain(env: &Env, provider: &str, model: &str) -> Option<String> {
+fn enrichment_brain(env: &Env, provider: &str, model_var: &str) -> Option<String> {
     if !env.get("TELEGRAM_MEDIA_ENRICHMENT_ENABLED").unwrap_or(true) {
         return None;
     }
     let provider = env
         .get::<String>(provider)
         .filter(|provider| !provider.trim().is_empty())?;
-    let model = env
-        .get::<String>(model)
+    let model_id = env
+        .get::<String>(model_var)
         .filter(|model| !model.trim().is_empty())?;
-    Some(format!("{provider}:{model}"))
+    Some(format!("{provider}:{model_id}"))
 }
 
 /// Decrypted settings, intentionally without Debug or Serialize.

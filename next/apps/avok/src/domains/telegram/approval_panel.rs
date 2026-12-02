@@ -71,7 +71,7 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         let requester = workspaces::participant(scope, &row.requester_id)
             .await?
             .map(|person| person.name);
-        items.push(json!({"id": row.id, "title": work::redact(&row.title), "status": row.status,
+        items.push(json!({"id": row.id, "title": work::redact(&row.title), "type": row.kind,
             "requester": requester, "amount": row.amount.map(|number| number.to_string()), "audit_id": row.id}));
     }
     Ok(json!({"type": "approval_list", "pending_count": pending, "items": items}))

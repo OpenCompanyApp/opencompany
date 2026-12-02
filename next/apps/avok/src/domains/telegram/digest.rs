@@ -122,7 +122,7 @@ fn window(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::window;
 
     #[test]
     fn timezone_and_week_boundary_define_digest_identity() {
