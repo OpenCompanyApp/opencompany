@@ -8,7 +8,7 @@ use laravel::config::{
 };
 use laravel::foundation::{Application, ApplicationBuilder};
 
-use crate::{config, http, routes};
+use crate::{config, domains::events::EventLog, http, routes};
 
 /// Validate database and ingress settings before Laravel or sqlx sees the environment.
 /// The framework runs each migration plus its history insert in a single transaction.
@@ -18,6 +18,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .is_some_and(|value| value.eq_ignore_ascii_case("testing"));
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
+    let event_log = EventLog::from_env(&env);
     let vault = config::vault::Vault::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
@@ -49,11 +50,12 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 ..Cors::default()
             };
         })
-        .with_services(|services| {
+        .with_services(move |services| {
             services
                 .instance(vault)
                 .instance(spa)
-                .instance(client_settings);
+                .instance(client_settings)
+                .instance(event_log);
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_routing(|routing, _| {

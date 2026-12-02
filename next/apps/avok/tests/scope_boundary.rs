@@ -307,7 +307,13 @@ fn runtime_database_access_is_confined_to_scoped_repositories() {
 
     // Amend only with review. The first file implements the workspace scope;
     // the second holds the installation-wide allowlist and fixed operations.
-    let exceptions = ["models/workspace_scope/mod.rs", "models/global_tables.rs"];
+    let exceptions = [
+        "models/workspace_scope/mod.rs",
+        // The event store's fixed queries take a WorkspaceScope and use an explicit
+        // PostgreSQL transaction to hold its workspace counter lock through commit.
+        "models/workspace_scope/event_store.rs",
+        "models/global_tables.rs",
+    ];
     let failures: Vec<_> = files
         .iter()
         .filter(|(name, _)| !exceptions.contains(&name.as_str()))

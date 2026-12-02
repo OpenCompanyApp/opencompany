@@ -71,6 +71,22 @@ impl ScratchDatabase {
         }
     }
 
+    /// Return a Laravel connection without changing the app's global resolver.
+    #[allow(dead_code)]
+    pub fn connection(&self) -> laravel::db::AnyConnection {
+        let options = self
+            .url
+            .as_str()
+            .parse()
+            .expect("scratch PostgreSQL options");
+        let manager = laravel::db::DatabaseManager::new(&Default::default(), ".");
+        manager
+            .connect(laravel::config::database::ConnectionConfig::postgres(
+                options,
+            ))
+            .expect("scratch connection")
+    }
+
     /// Drive Laravel's actual CLI so tests cover migration registration, history
     /// and transaction semantics in addition to the baseline's SQL.
     pub fn migrate(&self) -> Output {
