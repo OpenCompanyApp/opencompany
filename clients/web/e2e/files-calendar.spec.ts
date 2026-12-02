@@ -52,7 +52,11 @@ test('opens a folder, uploads and previews a file, and edits and exports the cal
   await main.getByText(original, { exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByPlaceholder('Event title').fill(updated)
+  const saved = page.waitForResponse(response =>
+    response.request().method() === 'PATCH' && new URL(response.url()).pathname.includes('/calendar/events/'),
+  )
   await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  expect((await saved).ok()).toBe(true)
   await expect(main.getByText(updated, { exact: true })).toBeVisible()
 
   const calendarDownload = page.waitForEvent('download')
