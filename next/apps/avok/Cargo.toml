@@ -34,6 +34,7 @@ memory-core = { path = "../../crates/memory-core" }
 net = { path = "../../crates/net" }
 opencompany-ai = { path = "../../crates/ai" }
 opencompany-authz = { path = "../../crates/authz" }
+opencompany-channels = { path = "../../crates/channels" }
 opencompany-stream = { path = "../../crates/stream" }
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }

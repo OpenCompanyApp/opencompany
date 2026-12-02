@@ -474,19 +474,37 @@ pub(crate) async fn plan_message_replies(
     principal: &Principal,
     message: &chat_store::Message,
 ) -> laravel::Result<Vec<Uuid>> {
+    if !matches!(principal.identity(), Identity::Human(id) if id == &message.author_id) {
+        return Err(chat::not_found());
+    }
+    plan_verified_message_replies(workspace, principal.id(), message, None).await
+}
+
+/// Plan replies for a verified human from a transport. A configured lane agent
+/// is the fallback when the post does not explicitly mention an agent.
+pub(crate) async fn plan_verified_message_replies(
+    workspace: &AuthorizedWorkspace,
+    actor_id: &str,
+    message: &chat_store::Message,
+    default_agent: Option<&str>,
+) -> laravel::Result<Vec<Uuid>> {
     let scope = workspace.scope();
-    if !matches!(principal.identity(), Identity::Human(id) if id == &message.author_id)
+    if !workspace.facts().actors.contains_key(actor_id)
+        || message.author_id != actor_id
         || message.workspace_id != scope.id()
     {
         return Err(chat::not_found());
     }
-    let access = ChatAccess::human(workspace, principal.id());
+    let access = ChatAccess::human(workspace, actor_id);
     let channel = access.readable_channel(&message.channel_id).await?;
     let kind = chat_store::ChannelKind::from_storage(&channel.r#type)?;
     if kind == chat_store::ChannelKind::External {
         return Ok(Vec::new());
     }
-    if kind != chat_store::ChannelKind::Dm && !message.content.contains('@') {
+    if kind != chat_store::ChannelKind::Dm
+        && default_agent.is_none()
+        && !message.content.contains('@')
+    {
         return Ok(Vec::new());
     }
 
@@ -499,7 +517,7 @@ pub(crate) async fn plan_message_replies(
             name: &person.name,
         })
         .collect();
-    let recipients = if kind == chat_store::ChannelKind::Dm {
+    let mut recipients = if kind == chat_store::ChannelKind::Dm {
         let members = chat_store::members(scope, &channel.id).await?;
         agents
             .iter()
@@ -507,11 +525,17 @@ pub(crate) async fn plan_message_replies(
             .map(|agent| agent.id)
             .collect()
     } else {
-        chat::mentioned_participants(&message.content, principal.id(), &agents)
+        chat::mentioned_participants(&message.content, actor_id, &agents)
     };
+    if recipients.is_empty()
+        && let Some(agent) = default_agent
+        && agents.iter().any(|candidate| candidate.id == agent)
+    {
+        recipients.push(agent);
+    }
     let mut runs = Vec::new();
     for agent_id in recipients {
-        let access = ChatAccess::for_agent(scope, agent_id, Some(principal.id())).await?;
+        let access = ChatAccess::for_agent(scope, agent_id, Some(actor_id)).await?;
         match access.require_channel_post(&channel.id).await {
             Ok(()) => {}
             Err(error)
@@ -528,7 +552,7 @@ pub(crate) async fn plan_message_replies(
             Box::pin(ProcessAgentRun::plan_chat(
                 scope,
                 &ChatTrigger {
-                    author_id: principal.id(),
+                    author_id: actor_id,
                     agent_id,
                     channel_id: &channel.id,
                     message_id: &message.id,

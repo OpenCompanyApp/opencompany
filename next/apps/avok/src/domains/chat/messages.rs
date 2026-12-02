@@ -33,6 +33,12 @@ pub enum MessageActor<'a> {
         workspace: &'a AuthorizedWorkspace,
         principal: &'a Principal,
     },
+    /// A transport authenticated the external identity and resolved current
+    /// human membership for that same actor and workspace.
+    VerifiedHuman {
+        workspace: &'a AuthorizedWorkspace,
+        actor_id: &'a str,
+    },
     Agent {
         workspace: &'a WorkspaceScope,
         agent_id: &'a str,
@@ -60,6 +66,20 @@ pub async fn post_message(
             None,
             None,
         ),
+        MessageActor::VerifiedHuman {
+            workspace,
+            actor_id,
+        } => {
+            if !workspace.facts().actors.contains_key(actor_id) {
+                return Err(not_found());
+            }
+            (
+                ChatAccess::human(workspace, actor_id),
+                ActorType::Human,
+                None,
+                None,
+            )
+        }
         MessageActor::Agent {
             workspace,
             agent_id,

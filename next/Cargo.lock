@@ -567,6 +567,7 @@ dependencies = [
  "oas3",
  "opencompany-ai",
  "opencompany-authz",
+ "opencompany-channels",
  "opencompany-stream",
  "percent-encoding",
  "regex",

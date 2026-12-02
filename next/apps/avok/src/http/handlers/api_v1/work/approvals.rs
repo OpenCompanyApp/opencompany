@@ -20,7 +20,7 @@ use crate::{
         chat::{invalid, not_found},
         work::{
             WorkAccess,
-            approvals::{self, ExceptionScope},
+            approvals::{self, ExceptionScope, Responder},
         },
     },
     http::{
@@ -254,6 +254,13 @@ pub(crate) async fn decide(
         _ => return Err(invalid("scope", "Choose a scope.")),
     };
     let access = WorkAccess::new(&workspace, &principal);
-    let row = approvals::resolve(&access, &path.approval, status, exception).await?;
+    let row = approvals::resolve(
+        &workspace,
+        Responder::Principal(&principal),
+        &path.approval,
+        status,
+        exception,
+    )
+    .await?;
     Ok(Json(approvals::resource(&access, row).await?))
 }

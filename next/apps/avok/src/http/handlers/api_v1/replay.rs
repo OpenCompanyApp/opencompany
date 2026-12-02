@@ -23,27 +23,7 @@ pub(super) async fn command<'a>(
     payload: &Value,
     operation: impl FnOnce() -> BoxFuture<'a, Result<Body>> + Send + 'a,
 ) -> Result<Body> {
-    let key = request
-        .header("idempotency-key")
-        .filter(|key| {
-            (1..=128).contains(&key.len())
-                && key
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
-        })
-        .ok_or_else(|| {
-            laravel::validation::InvalidInput::new().with(
-                "idempotency_key",
-                "A valid Idempotency-Key header is required.",
-            )
-        })?;
-    let key = hash(&serde_json::to_vec(&(
-        scope.id(),
-        actor,
-        request.method().as_str(),
-        request.uri().path(),
-        key,
-    ))?);
+    let key = fingerprint(scope, actor, request)?;
     let payload_hash = hash(&serde_json::to_vec(payload)?);
     let conflict = |message| problem(StatusCode::CONFLICT, ErrorCode::Conflict, message);
     WorkspaceScope::transaction(|| {
@@ -81,6 +61,35 @@ pub(super) async fn command<'a>(
         })
     })
     .await
+}
+
+/// Bind staged work to the same authenticated intent as the replay receipt.
+pub(super) fn fingerprint(
+    scope: &WorkspaceScope,
+    actor: &str,
+    request: &Request,
+) -> Result<String> {
+    let key = request
+        .header("idempotency-key")
+        .filter(|key| {
+            (1..=128).contains(&key.len())
+                && key
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
+        })
+        .ok_or_else(|| {
+            laravel::validation::InvalidInput::new().with(
+                "idempotency_key",
+                "A valid Idempotency-Key header is required.",
+            )
+        })?;
+    Ok(hash(&serde_json::to_vec(&(
+        scope.id(),
+        actor,
+        request.method().as_str(),
+        request.uri().path(),
+        key,
+    ))?))
 }
 
 fn hash(bytes: &[u8]) -> String {

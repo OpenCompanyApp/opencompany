@@ -1,5 +1,5 @@
-//! Registry for installation-owned routine adapters. Telegram registers here
-//! when its digest service is available in Avok.
+//! Registry for installation-owned routine adapters. The application binds
+//! available adapters when it configures its services.
 
 use std::{collections::BTreeMap, sync::Arc};
 

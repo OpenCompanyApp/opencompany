@@ -6,8 +6,15 @@ use laravel::testing::TestResponse;
 use serde_json::{Value, json};
 
 static SPEC: LazyLock<Value> = LazyLock::new(|| {
-    let contract = oas3::from_yaml(include_str!("../../../../../api/openapi/dist/openapi.yaml"))
-        .expect("parse the bundled OpenAPI document");
+    let input = match std::env::var_os("OPENCOMPANY_OPENAPI_TEST_BUNDLE") {
+        Some(path) => std::borrow::Cow::Owned(
+            std::fs::read_to_string(path).expect("read the supplied OpenAPI bundle"),
+        ),
+        None => {
+            std::borrow::Cow::Borrowed(include_str!("../../../../../api/openapi/dist/openapi.yaml"))
+        }
+    };
+    let contract = oas3::from_yaml(input).expect("parse the bundled OpenAPI document");
     serde_json::to_value(contract).expect("represent the OpenAPI document as JSON")
 });
 
