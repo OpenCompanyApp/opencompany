@@ -13,9 +13,8 @@ declare module 'vue-router' {
 type Me = components['schemas']['Me']
 type Config = components['schemas']['ClientConfig']
 
-// This migration landing route goes away when Chat becomes a SPA area.
 export function workspaceLanding(slug: string): RouteLocationRaw {
-    return { name: 'workspace-shell', params: { ws: slug } }
+    return { name: 'chat', params: { ws: slug } }
 }
 
 export function sessionLanding(me: Me): RouteLocationRaw {

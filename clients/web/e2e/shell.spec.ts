@@ -5,16 +5,16 @@ const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(B
 const spa = (path: string) => base.replace(/\/$/, '') + path
 
 test('loads the workspace shell, switches workspaces, changes theme and signs out', async ({ page }, testInfo) => {
-    const entry = await page.goto(spa('/w/test-workspace/shell'))
+    const entry = await page.goto(spa('/w/test-workspace'))
     expect(entry?.ok(), `SPA entry returned HTTP ${entry?.status()}`).toBe(true)
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
     await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
     await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
     await page.getByRole('button', { name: 'Log in', exact: true }).click()
 
-    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Test Workspace', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Test Agent, idle' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Chat', exact: true })).toHaveAttribute('href', '/w/test-workspace/chat')
+    await expect(page.getByRole('link', { name: 'Chat', exact: true })).toHaveAttribute('href', spa('/w/test-workspace/chat'))
 
     // The base fixture includes one workspace. Create the second via the UI to
     // verify membership refresh before exercising the API-independent switcher.
@@ -23,11 +23,11 @@ test('loads the workspace shell, switches workspaces, changes theme and signs ou
     const name = `Second Workspace ${testInfo.project.name} ${randomUUID().slice(0, 8)}`
     await page.getByLabel('Workspace name').fill(name)
     await page.getByRole('button', { name: 'Create Workspace' }).click()
-    await expect(page.getByRole('heading', { name })).toBeVisible()
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
 
     await page.getByRole('button', { name, exact: true }).click()
     await page.getByRole('link', { name: 'Test Workspace', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Test Workspace', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Test Agent, idle' })).toBeVisible()
 
     const initialDark = testInfo.project.name === 'dark'
@@ -38,12 +38,12 @@ test('loads the workspace shell, switches workspaces, changes theme and signs ou
     await expect(page.locator('html')).toHaveClass(initialDark ? 'light' : 'dark')
     await page.reload()
     await expect(page.locator('html')).toHaveClass(initialDark ? 'light' : 'dark')
-    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Test Workspace', exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'User menu' }).click()
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-    await page.goto(spa('/w/test-workspace/shell'))
+    await page.goto(spa('/w/test-workspace'))
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
 })

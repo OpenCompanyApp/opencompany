@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AppShell from '@/shell/AppShell.vue'
-import { areaRoutes, legacyHref, nav } from '@/shell/nav'
+import { areaRoutes } from '@/shell/nav'
 import { configQuery, sessionQuery } from '@/session/queries'
 import { guardSession, sessionLanding } from '@/session/guards'
 import type { createRuntime } from '@/session/runtime'
@@ -22,8 +22,7 @@ const routes: RouteRecordRaw[] = [
         component: AppShell,
         meta: { auth: true, workspace: true },
         children: [
-            { path: '', name: 'workspace-root', component: () => import('@/shell/WorkspaceLanding.vue') },
-            { path: 'shell', name: 'workspace-shell', component: () => import('@/shell/WorkspaceLanding.vue') },
+            { path: '', name: 'workspace-root', redirect: to => ({ name: 'chat', params: to.params, query: to.query }) },
             ...areaRoutes,
         ],
     },
@@ -46,13 +45,7 @@ export async function createAppRouter(runtime: ReturnType<typeof createRuntime>)
             const redirect = guardSession(to, settings, me)
             if (redirect) return redirect
             if (to.name === 'home') return me ? sessionLanding(me) : { name: 'login' }
-            if (to.name === 'workspace-root') {
-                const slug = String(to.params.ws)
-                const chat = nav.find(item => item.id === 'chat')
-                if (chat?.route) return { name: chat.route, params: { ws: slug } }
-                window.location.replace(legacyHref(slug, chat?.legacy_href ?? 'chat'))
-                return false
-            }
+
         } catch {
             return { name: 'unavailable', query: { redirect: to.fullPath } }
         }

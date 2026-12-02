@@ -11,7 +11,7 @@ const router = createRouter({
         { path: '/setup', name: 'setup', component },
         { path: '/register', name: 'register', meta: { guest: true }, component },
         { path: '/verify-email', name: 'verify-email', meta: { auth: true }, component },
-        { path: '/w/:ws/shell', name: 'workspace-shell', meta: { auth: true, workspace: true }, component },
+        { path: '/w/:ws/chat', name: 'chat', meta: { auth: true, workspace: true }, component },
     ],
 })
 const config: components['schemas']['ClientConfig'] = {
@@ -33,21 +33,21 @@ describe('session guard', () => {
     })
 
     it('routes guests to login and remembers the intended internal page', () => {
-        expect(guardSession(router.resolve('/w/friendly/shell'), config, null))
-            .toEqual({ name: 'login', query: { redirect: '/w/friendly/shell' } })
+        expect(guardSession(router.resolve('/w/friendly/chat'), config, null))
+            .toEqual({ name: 'login', query: { redirect: '/w/friendly/chat' } })
         expect(guardSession(router.resolve('/register'), config, null)).toEqual({ name: 'login' })
         expect(safeRedirect('//other.example/path')).toBeUndefined()
         expect(safeRedirect('/\\other.example/path')).toBeUndefined()
-        expect(safeRedirect('/w/friendly/shell?tab=one')).toBe('/w/friendly/shell?tab=one')
+        expect(safeRedirect('/w/friendly/chat?tab=one')).toBe('/w/friendly/chat?tab=one')
     })
 
     it('requires verification and only resolves member workspaces by slug', () => {
         const unverified = { ...me, user: { ...me.user, email_verified_at: null } }
-        expect(guardSession(router.resolve('/w/friendly/shell'), config, unverified)).toEqual({ name: 'verify-email' })
+        expect(guardSession(router.resolve('/w/friendly/chat'), config, unverified)).toEqual({ name: 'verify-email' })
         expect(guardSession(router.resolve('/verify-email'), config, unverified)).toBeUndefined()
-        expect(guardSession(router.resolve('/w/friendly/shell'), config, me)).toBeUndefined()
-        expect(guardSession(router.resolve('/w/tenant/shell'), config, me))
-            .toEqual({ name: 'workspace-shell', params: { ws: 'friendly' } })
+        expect(guardSession(router.resolve('/w/friendly/chat'), config, me)).toBeUndefined()
+        expect(guardSession(router.resolve('/w/tenant/chat'), config, me))
+            .toEqual({ name: 'chat', params: { ws: 'friendly' } })
         expect(guardSession(router.resolve('/login'), config, { ...me, memberships: [] })).toEqual({ name: 'create-workspace' })
     })
 })
