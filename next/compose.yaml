@@ -1,0 +1,51 @@
+services:
+  avok:
+    image: ${AVOK_IMAGE:-opencompany/avok:self-host}
+    build:
+      context: ..
+      dockerfile: next/Dockerfile
+    environment:
+      APP_KEY: ${APP_KEY:?Set APP_KEY in next/.env}
+      APP_URL: ${APP_URL:-http://127.0.0.1:8000}
+      DB_HOST: postgres
+      DB_DATABASE: ${POSTGRES_DB:-avok}
+      DB_USERNAME: ${POSTGRES_USER:-avok}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in next/.env}
+      QUEUE_WORKERS: ${QUEUE_WORKERS:-2}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      TRUSTED_HOSTS: 127.0.0.1,${TRUSTED_HOSTS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Pass through only when set. An unset VAULT_KEY falls back to APP_KEY.
+      VAULT_KEY:
+      AVOK_MAIL_MAILER:
+      MAIL_FROM_ADDRESS:
+      MAIL_FROM_NAME:
+      RESEND_API_KEY:
+    ports:
+      - "${AVOK_BIND:-127.0.0.1}:${AVOK_PORT:-8000}:8000"
+    volumes:
+      - storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    stop_grace_period: 120s
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-avok}
+      POSTGRES_USER: ${POSTGRES_USER:-avok}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in next/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  storage:
