@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 axum = { version = "0.8", default-features = false }
 ipnet = "2"
+opencompany-stream = { path = "../../crates/stream" }
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 laravel-core.workspace = true
 opencompany-authz = { path = "../../crates/authz" }

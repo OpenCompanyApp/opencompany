@@ -212,6 +212,7 @@ dependencies = [
  "laravel-rust",
  "laravel-rust-core",
  "opencompany-authz",
+ "opencompany-stream",
  "percent-encoding",
  "serde",
  "serde_json",

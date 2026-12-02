@@ -75,6 +75,20 @@ where
     sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
 }
 
+/// Count exact historical rows independently of forward Rust migrations.
+async fn historical_count(pool: &PgPool) -> i64 {
+    let last_id = PHP_HISTORY
+        .lines()
+        .filter_map(|line| line.split('\t').next()?.parse::<i32>().ok())
+        .max()
+        .unwrap();
+    sqlx::query_scalar("SELECT count(*) FROM public.migrations WHERE id <= $1")
+        .bind(last_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
 async fn baseline_count(pool: &PgPool) -> i64 {
     sqlx::query_scalar("SELECT count(*) FROM public.migrations WHERE migration = $1")
         .bind(BASELINE)
@@ -128,8 +142,8 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
         );
         assert_eq!(baseline_count(&db.pool).await, 1);
         assert_eq!(
-            scalar::<i64>(&db.pool, "SELECT count(*) FROM public.migrations").await,
-            PHP_HISTORY.lines().count() as i64 + 1
+            historical_count(&db.pool).await,
+            PHP_HISTORY.lines().count() as i64
         );
         assert!(
             scalar::<bool>(
