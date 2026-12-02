@@ -1,0 +1,38 @@
+[package]
+name = "opencompany-channels"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["telegram"]
+telegram = ["dep:base64", "dep:ed25519-dalek", "dep:form_urlencoded", "dep:frankenstein", "dep:hex", "dep:hmac", "dep:pulldown-cmark", "dep:reqwest", "dep:sha2", "dep:subtle", "dep:time", "dep:unicode-width", "dep:url"]
+
+[dependencies]
+async-trait = "0.1"
+http = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+base64 = { version = "0.22", optional = true }
+ed25519-dalek = { version = "2", optional = true }
+form_urlencoded = { version = "1", optional = true }
+frankenstein = { version = "0.54", default-features = false, features = ["client-reqwest"], optional = true }
+hex = { version = "0.4", optional = true }
+hmac = { version = "0.12", optional = true }
+pulldown-cmark = { version = "0.13", default-features = false, optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls", "stream"], optional = true }
+sha2 = { version = "0.10", optional = true }
+subtle = { version = "2", optional = true }
+time = { version = "0.3", features = ["formatting"], optional = true }
+unicode-width = { version = "0.2", optional = true }
+url = { version = "2", optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
