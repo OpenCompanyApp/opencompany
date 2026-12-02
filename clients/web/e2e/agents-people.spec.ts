@@ -47,7 +47,7 @@ test('opens a person from Org, edits agent identity and spawns from the command 
   await spawn.getByRole('button', { name: 'Next', exact: true }).click()
   await spawn.getByRole('button', { name: 'Use template', exact: true }).click()
   // The backend commits the first creation. Drop its response to exercise
-  // a retry from the same draft through the real v1 endpoint.
+  // the transport retry through the real v1 endpoint.
   const attempts: { key: string | undefined; status: number }[] = []
   await page.route('**/api/v1/workspaces/*/agents', async route => {
     if (route.request().method() !== 'POST') return route.continue()
@@ -59,10 +59,8 @@ test('opens a person from Org, edits agent identity and spawns from the command 
   })
   const submit = spawn.getByRole('button', { name: 'Spawn Agent', exact: true })
   await submit.click()
-  await expect(spawn.getByRole('alert')).toHaveText('Could not reach the server.')
-  await submit.click()
-  expect(attempts[0]?.key).toBeTruthy()
   await expect(spawn).toBeHidden({ timeout: 25_000 })
+  expect(attempts[0]?.key).toBeTruthy()
   await expect(main.getByRole('heading', { name: agentName, exact: true, level: 1 })).toBeVisible()
   expect(attempts).toEqual([
     { key: attempts[0].key, status: 201 },

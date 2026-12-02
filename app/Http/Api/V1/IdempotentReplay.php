@@ -25,7 +25,7 @@ class IdempotentReplay
     /**
      * Use the authenticated workspace route's actor and validated input.
      *
-     * @template TResponse of HttpResponse
+     * @template TResponse of JsonResponse|Response
      *
      * @param  callable(): TResponse  $operation
      * @param  array<string, mixed>|null  $payload  Override when a precondition header is also part of the intent.
@@ -41,7 +41,7 @@ class IdempotentReplay
      * Payload must contain only the validated logical inputs, never launch
      * credentials that change independently of the intent.
      *
-     * @template TResponse of HttpResponse
+     * @template TResponse of JsonResponse|Response
      *
      * @param  array<string, mixed>  $payload
      * @param  callable(): TResponse  $operation  Returns a Laravel JSON response or a bodyless Laravel response.

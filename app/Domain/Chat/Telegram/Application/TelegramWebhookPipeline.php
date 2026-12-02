@@ -96,6 +96,8 @@ class TelegramWebhookPipeline
             return new Response('', 200);
         }
 
+        $receipt->refresh();
+
         try {
             $conversation = $this->processPayload($payload, $setting, $workspace, $receipt);
 
@@ -189,7 +191,7 @@ class TelegramWebhookPipeline
     /** Claim the receipt before either delivery path can execute its stored update. */
     private function claimReceipt(TelegramUpdateReceipt $receipt, bool $replay): bool
     {
-        $query = TelegramUpdateReceipt::query()->whereKey($receipt->id)->where('retry_count', $receipt->retry_count);
+        $query = TelegramUpdateReceipt::query()->whereKey($receipt->id)->where('retry_count', (int) $receipt->retry_count);
         if (! $replay) {
             return $query->where('status', 'received')->update(['status' => 'processing']) === 1;
         }

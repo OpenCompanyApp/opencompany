@@ -36,12 +36,13 @@ class TelegramAdministration
         if ($target === null) {
             return null;
         }
-        $delivery = $this->recordTestDelivery($setting, $target);
+        $text = $this->diagnosticText();
+        $delivery = $this->recordTestDelivery($setting, $target, $text);
 
         try {
             $result = app(TelegramService::class)->sendMessage(
                 $target['chat_id'],
-                $delivery->request_payload['text'],
+                $text,
                 messageThreadId: TelegramService::messageThreadIdForTopic($target['topic_id']),
                 directMessagesTopicId: TelegramService::directMessagesTopicId($target['direct_messages_topic_id']),
             );
@@ -75,17 +76,15 @@ class TelegramAdministration
      */
     public function queueTestDelivery(IntegrationSetting $setting, array $target): array
     {
-        $delivery = $this->recordTestDelivery($setting, $target);
+        $delivery = $this->recordTestDelivery($setting, $target, $this->diagnosticText());
         DispatchWithMutation::configure(RecoverTelegramOperation::dispatch($delivery, initialDelivery: true));
 
         return ['target' => $target['label'], 'delivery' => $delivery];
     }
 
     /** @param array{kind: string, label: string, chat_id: string, topic_id: ?string, direct_messages_topic_id: ?string} $target */
-    private function recordTestDelivery(IntegrationSetting $setting, array $target): TelegramDelivery
+    private function recordTestDelivery(IntegrationSetting $setting, array $target, string $text): TelegramDelivery
     {
-        $text = 'OpenCompany Telegram test '.now()->format('Y-m-d H:i:s T');
-
         return TelegramDelivery::create([
             'id' => Str::uuid()->toString(),
             'workspace_id' => $setting->workspace_id,
@@ -98,10 +97,15 @@ class TelegramAdministration
             'status' => 'pending',
             'request_payload' => [
                 'method' => 'sendMessage',
-                'text' => htmlspecialchars($text, ENT_QUOTES, 'UTF-8'),
+                'text' => $text,
                 'target' => $target['kind'],
             ],
         ]);
+    }
+
+    private function diagnosticText(): string
+    {
+        return htmlspecialchars('OpenCompany Telegram test '.now()->format('Y-m-d H:i:s T'), ENT_QUOTES, 'UTF-8');
     }
 
     /**

@@ -111,7 +111,7 @@ test('opens a Mini App document link and retains the panel target across reloads
   expect(xsrf).toBeDefined()
   const name = `Mini App link ${randomUUID()}`
   const created = await page.request.post(`/api/v1/workspaces/${workspace}/documents`, {
-    headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(xsrf!.value) },
+    headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(xsrf!.value), 'Idempotency-Key': randomUUID() },
     data: { title: name },
   })
   expect(created.status()).toBe(201)

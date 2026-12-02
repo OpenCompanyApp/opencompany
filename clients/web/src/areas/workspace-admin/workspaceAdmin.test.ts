@@ -96,7 +96,7 @@ describe('settings command confirmation', () => {
 
     expect(api.POST).toHaveBeenCalledOnce()
     expect(api.POST).toHaveBeenCalledWith('/workspaces/{workspace}/settings/commands/{command}', {
-      params: { path: { workspace: 'one', command: 'reset-memory' } },
+      params: { path: { workspace: 'one', command: 'reset-memory' }, header: { 'Idempotency-Key': expect.any(String) } },
     })
     expect(wrapper.get('[role="status"]').text()).toContain('Workspace owner access is required.')
     wrapper.unmount()

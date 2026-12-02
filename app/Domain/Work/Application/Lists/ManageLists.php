@@ -306,7 +306,10 @@ final class ManageLists
         });
     }
 
-    /** @param array<string, mixed> $fields @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
     private function templateItemFields(ListTemplate $template, array $fields): array
     {
         return $fields + [
