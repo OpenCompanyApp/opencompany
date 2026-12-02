@@ -428,7 +428,7 @@ class TelegramDigestService
                     ['text' => 'Snooze', 'callback_data' => $snooze->token],
                 ],
                 [
-                    ['text' => 'Settings', 'url' => route('integrations', ['workspace_slug' => $workspace->slug])],
+                    ['text' => 'Settings', 'url' => SpaLinks::workspace($workspace->slug, ['integrations'], absolute: true)],
                 ],
             ],
         ];

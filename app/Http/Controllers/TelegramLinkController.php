@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Integrations\Application\ManageIntegrationSettings;
 use App\Models\TelegramInteraction;
 use App\Models\User;
@@ -90,10 +91,7 @@ class TelegramLinkController extends Controller
     /** @param array<string, string> $result */
     private function integrations(Workspace $workspace, array $result): RedirectResponse
     {
-        $base = rtrim((string) config('app.spa_base_path'), '/');
-        $slug = rawurlencode($workspace->slug);
-
-        return redirect($base."/w/{$slug}/integrations?".http_build_query($result));
+        return redirect(SpaLinks::workspace($workspace->slug, ['integrations'], $result));
     }
 
     private function belongsToWorkspace(User $user, Workspace $workspace): bool

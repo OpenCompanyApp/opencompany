@@ -182,7 +182,34 @@ test('the failed-work digest link keeps its task filter on reload', async ({ pag
   await failed.click()
   // Select another status and verify the link now describes the new view.
   await page.getByRole('button', { name: 'Pending', exact: true }).click()
+  await page.keyboard.press('Escape')
   await expect(page).toHaveURL(url => url.searchParams.get('status') === 'pending')
   const mode = testInfo.project.name === 'dark' ? 'Dark' : 'Light'
   await expect(page.getByRole('link', { name: `Review onboarding checklist (${mode})` })).toBeVisible()
+})
+
+test('Telegram identity claim results open Integrations and are consumed once', async ({ page }) => {
+  await signIn(page, spa + workspace + '/integrations?linked=1')
+  const heading = page.getByRole('heading', { name: 'Integrations', exact: true })
+  const linked = page.getByText('Telegram linked to your OpenCompany account.', { exact: true })
+  await expect(heading).toBeVisible()
+  await expect(linked).toBeVisible()
+  await expect(page).toHaveURL(url => !url.searchParams.has('linked'))
+  await page.reload()
+  await expect(heading).toBeVisible()
+  await expect(linked).toHaveCount(0)
+
+  await page.goto(spa + workspace + '/integrations?link_error=invalid')
+  await expect(page.getByText('That Telegram link is no longer valid. Send /link again in Telegram.', { exact: true })).toBeVisible()
+})
+
+test('the verified-email handoff lands in the authenticated workspace', async ({ page }) => {
+  await signIn(page)
+  // The backend verifies the signed URL before forwarding this status marker.
+  await page.goto(spa + '/?verified=1')
+  await expect(page).toHaveURL(url => url.pathname === spa + workspace + '/chat')
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Chat', exact: true })).toBeVisible()
+  const unsigned = await page.goto('/email/verify/' + missingId + '/invalid')
+  expect(unsigned?.status()).toBe(403)
 })

@@ -1741,6 +1741,10 @@ class ChatWebhookControllerTest extends TestCase
         $interaction->refresh();
         $this->assertSame('linked', $interaction->final_status);
         $this->assertSame($user->id, $interaction->resolved_by_id);
+
+        // A replay at cutover uses the configured root and keeps the result.
+        config(['app.spa_base_path' => '/']);
+        $this->get($claimUrl)->assertRedirect('/w/test/integrations?linked=1');
     }
 
     public function test_telegram_link_claim_rejects_tampered_interaction_payload(): void
