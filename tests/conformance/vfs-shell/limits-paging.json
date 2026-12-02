@@ -1,0 +1,921 @@
+{
+    "format": "opencompany.vfs-shell/v1",
+    "context": {
+        "agent_id": "agent-1",
+        "workspace_id": "workspace-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "random_fill": "r"
+    },
+    "fixture_fs": {
+        "/files": null,
+        "/files/.hidden": "alpha\n",
+        "/files/-n": "literal option\n",
+        "/files/a.txt": "alpha\nbeta\nalpha\nGamma\n",
+        "/files/b.txt": "alpha\nbeta two\nGamma\n",
+        "/files/café.txt": "élan\nécho\n",
+        "/files/data.csv": "name,score,team\nAda,7,red\nBob,2,blue\nCy,7,red\n",
+        "/files/empty": "",
+        "/files/gaps.txt": "alpha\n\n  beta\n\tGamma\n",
+        "/files/left.txt": "a 1\nb 2\nc 3\n",
+        "/files/right.txt": "a red\na blue\nc green\n",
+        "/files/sorted-a": "a\nb\nc\n",
+        "/files/sorted-b": "b\nc\nd\n",
+        "/files/obj.json": "{\"name\":\"Ada\",\"ok\":true,\"rows\":[{\"n\":2,\"key\":\"b\"},{\"n\":1,\"key\":\"a\"},{\"n\":3,\"key\":\"a\"}],\"nil\":null}",
+        "/files/paged.ndjson": "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n",
+        "/files/space name.txt": "named\n",
+        "/files/sub": null,
+        "/files/sub/deep": null,
+        "/files/sub/deep/a.txt": "deep alpha\n",
+        "/files/sub/note.txt": "sub alpha\n",
+        "/files/tmp": null,
+        "/files/bytes.bin": {
+            "base64": "AN9BQkNERQoA"
+        },
+        "/docs": null,
+        "/docs/note": "alpha\nalpha\nend\n",
+        "/records": null,
+        "/records/row.json": "{\"name\":\"Ada\"}"
+    },
+    "cases": [
+        {
+            "name": "ls first page",
+            "cwd": "/files",
+            "command": "ls -a",
+            "budget": {
+                "maxEntries": 3
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "./\n../\n-n\n.hidden\na.txt\n[truncated: showed 3 of ≥4 entries — pass cursor {\"version\":1,\"path\":\"/files\",\"adapter\":\"compatibility-offset-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"offset\":3},\"seen\":3} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files",
+                "adapter": "compatibility-offset-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 3
+                },
+                "seen": 3
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 3,
+                "limit": 3,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "ls second page",
+            "cwd": "/files",
+            "command": "ls -a",
+            "cursor_from": "ls -a",
+            "budget": {
+                "maxEntries": 3
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files",
+                "adapter": "compatibility-offset-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 3
+                },
+                "seen": 3
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "./\n../\nb.txt\nbytes.bin\ncafé.txt\n[truncated: showed 6 of ≥7 entries — pass cursor {\"version\":1,\"path\":\"/files\",\"adapter\":\"compatibility-offset-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"offset\":6},\"seen\":6} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files",
+                "adapter": "compatibility-offset-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 6
+                },
+                "seen": 6
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 3,
+                "limit": 3,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "ls cursor cannot cross paths",
+            "cwd": "/files",
+            "command": "ls sub",
+            "cursor_from": "ls -a",
+            "budget": {
+                "maxEntries": 2
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files",
+                "adapter": "compatibility-offset-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 2
+                },
+                "seen": 2
+            },
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "cursor is invalid, expired, or belongs to another listing.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "cursor is invalid, expired, or belongs to another listing.",
+                "context": {
+                    "field": "cursor"
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "find first page",
+            "cwd": "/files",
+            "command": "find . -name '*.txt'",
+            "budget": {
+                "maxEntries": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/a.txt\n/files/b.txt\n[truncated: showed 2 of ≥3 matches — pass cursor {\"version\":1,\"path\":\"/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13\",\"adapter\":\"vfs-shell-find-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"visited\":6},\"seen\":2} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 6
+                },
+                "seen": 2
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 2,
+                "scanned": 6,
+                "max_files": 100,
+                "skipped": 0,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "find second page",
+            "cwd": "/files",
+            "command": "find . -name '*.txt'",
+            "cursor_from": "find . -name '*.txt'",
+            "budget": {
+                "maxEntries": 2
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 6
+                },
+                "seen": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/café.txt\n/files/gaps.txt\n[truncated: showed 2 of ≥3 matches — pass cursor {\"version\":1,\"path\":\"/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13\",\"adapter\":\"vfs-shell-find-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"visited\":10},\"seen\":8} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 10
+                },
+                "seen": 8
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 2,
+                "scanned": 4,
+                "max_files": 100,
+                "skipped": 0,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "find cursor binds flags",
+            "cwd": "/files",
+            "command": "find . -type f",
+            "cursor_from": "find . -name '*.txt'",
+            "budget": {
+                "maxEntries": 2
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files#9cfe915bb54ad041d2cb133801090169c223c36de3dc9af1a2c66570f0a1bf13",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 6
+                },
+                "seen": 2
+            },
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "cursor is invalid, expired, or belongs to another listing.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "cursor is invalid, expired, or belongs to another listing.",
+                "context": {
+                    "field": "cursor"
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "find file scan cap",
+            "cwd": "/files",
+            "command": "find . -type f",
+            "budget": {
+                "maxFiles": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/-n\n[truncated: visited 2 entries (maxFiles) — pass cursor {\"version\":1,\"path\":\"/files#0c518d486f43795ffdcfd35f6a629d5ee7e09489a64b070b7c29bab020cd587a\",\"adapter\":\"vfs-shell-find-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"visited\":2},\"seen\":1} or raise maxFiles / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files#0c518d486f43795ffdcfd35f6a629d5ee7e09489a64b070b7c29bab020cd587a",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 2
+                },
+                "seen": 1
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 1,
+                "limit": 100,
+                "scanned": 2,
+                "max_files": 2,
+                "skipped": 0,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "find piped skip truncation text",
+            "cwd": "/files",
+            "command": "find . -type f | wc -l",
+            "budget": {
+                "maxEntries": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "2\n",
+            "stderr": "[truncated: find [truncated: showed 2 of ≥3 matches — pass cursor {\"version\":1,\"path\":\"/files#0c518d486f43795ffdcfd35f6a629d5ee7e09489a64b070b7c29bab020cd587a\",\"adapter\":\"vfs-shell-find-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"visited\":3},\"seen\":2} or raise maxEntries / narrow the path]]\n",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files#0c518d486f43795ffdcfd35f6a629d5ee7e09489a64b070b7c29bab020cd587a",
+                "adapter": "vfs-shell-find-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "visited": 3
+                },
+                "seen": 2
+            },
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "first pageable command owns cursor",
+            "cwd": "/files",
+            "command": "ls .; find . -type f",
+            "budget": {
+                "maxEntries": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "-n\n[truncated: showed 2 of ≥3 entries — pass cursor {\"version\":1,\"path\":\"/files\",\"adapter\":\"compatibility-offset-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"offset\":2},\"seen\":2} or raise maxEntries / narrow the path]\n/files/-n\n/files/.hidden\n[truncated: showed 2 of ≥3 matches — pass cursor {\"version\":1,\"path\":\"/files#0c518d486f43795ffdcfd35f6a629d5ee7e09489a64b070b7c29bab020cd587a\",\"adapter\":\"vfs-shell-find-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"visited\":3},\"seen\":2} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files",
+                "adapter": "compatibility-offset-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 2
+                },
+                "seen": 2
+            },
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 2,
+                "scanned": 3,
+                "max_files": 100,
+                "skipped": 0,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "cat collection page",
+            "cwd": "/files",
+            "command": "cat paged.ndjson",
+            "budget": {
+                "maxEntries": 1
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "{\"n\":1}\n[truncated: showed 1 of ≥2 records — pass cursor {\"version\":1,\"path\":\"/files/paged.ndjson\",\"adapter\":\"fixture-ndjson-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"offset\":1},\"seen\":1} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files/paged.ndjson",
+                "adapter": "fixture-ndjson-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 1
+                },
+                "seen": 1
+            },
+            "output_truncated": false,
+            "result": {
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "cat collection second page",
+            "cwd": "/files",
+            "command": "cat paged.ndjson",
+            "cursor_from": "cat paged.ndjson",
+            "budget": {
+                "maxEntries": 1
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files/paged.ndjson",
+                "adapter": "fixture-ndjson-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 1
+                },
+                "seen": 1
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "{\"n\":2}\n[truncated: showed 2 of ≥3 records — pass cursor {\"version\":1,\"path\":\"/files/paged.ndjson\",\"adapter\":\"fixture-ndjson-v1\",\"scope\":\"9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48\",\"state\":{\"offset\":2},\"seen\":2} or raise maxEntries / narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": {
+                "version": 1,
+                "path": "/files/paged.ndjson",
+                "adapter": "fixture-ndjson-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 2
+                },
+                "seen": 2
+            },
+            "output_truncated": false,
+            "result": {
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "cat pipe drains all pages",
+            "cwd": "/files",
+            "command": "cat paged.ndjson | wc -l",
+            "budget": {
+                "maxEntries": 1
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "3\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "no eligible cursor recipient",
+            "cwd": "/files",
+            "command": "echo hello",
+            "cursor_from": "cat paged.ndjson",
+            "budget": {
+                "maxEntries": 1
+            },
+            "cursor": {
+                "version": 1,
+                "path": "/files/paged.ndjson",
+                "adapter": "fixture-ndjson-v1",
+                "scope": "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+                "state": {
+                    "offset": 1
+                },
+                "seen": 1
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "hello\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "malformed cursor",
+            "cwd": "/files",
+            "command": "ls .",
+            "cursor": "invalid cursor",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "cursor is invalid, expired, or belongs to another listing.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "cursor is invalid, expired, or belongs to another listing.",
+                "context": {
+                    "field": "cursor"
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "short display read lines",
+            "cwd": "/files",
+            "command": "cat a.txt",
+            "budget": {
+                "maxBytes": 6
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "\n[... ",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "cat pipe bypasses display cap",
+            "cwd": "/files",
+            "command": "cat a.txt | tail -n 1",
+            "budget": {
+                "maxBytes": 6
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "Gamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "redirection bypasses display cap",
+            "cwd": "/files",
+            "command": "cat a.txt > tmp/a; wc -c tmp/a",
+            "budget": {
+                "maxBytes": 6
+            },
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "23 /files/tmp/a\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cat a.txt > tmp/a; wc -c tmp/a",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "line cap sums group output",
+            "cwd": "/files",
+            "command": "printf '%70s' a; printf '%70s' b",
+            "budget": {
+                "maxOutputBytes": 100
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "                                                                     a\n                             \n[truncated: output exceeded 100 bytes (141 total) — narrow the command, pipe through head, or redirect to a /files path]\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": true,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "output cap cuts at valid UTF-8",
+            "cwd": "/files",
+            "command": "printf '%99s%s%s' a é z",
+            "budget": {
+                "maxOutputBytes": 100
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "                                                                                                  a\n[truncated: output exceeded 99 bytes (102 total) — narrow the command, pipe through head, or redirect to a /files path]\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": true,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "tree depth and entries",
+            "cwd": "/files",
+            "command": "tree .",
+            "budget": {
+                "maxDepth": 1,
+                "maxEntries": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files\n`-- -n\n[truncated: showed 1 of ≥2 entries — raise maxEntries/maxDepth or narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 1,
+                "limit": 2,
+                "max_depth": 1,
+                "truncated": true,
+                "skipped": 0
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "du walk bounded by files",
+            "cwd": "/files",
+            "command": "du .",
+            "budget": {
+                "maxFiles": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "15\t/files\n[truncated: showed 2 of ≥3 entries (sizes are partial) — raise maxFiles/maxDepth or narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": true,
+                "skipped": 0
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep match count budget",
+            "cwd": "/files",
+            "command": "grep alpha a.txt",
+            "budget": {
+                "maxMatches": 1
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\n[truncated: showed 1 of ≥2 matching lines — raise maxMatches or narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 1,
+                "truncated": true
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep file scan budget",
+            "cwd": "/files",
+            "command": "grep -r alpha .",
+            "budget": {
+                "maxFiles": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/.hidden:alpha\n[truncated: searched 2 files without finishing the walk — raise maxFiles/maxDepth or narrow the path]\n",
+            "stderr": "",
+            "truncated": true,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 1,
+                "truncated": true,
+                "canonical_paths": {
+                    "/files/.hidden": "/files/.hidden"
+                }
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep line display budget",
+            "cwd": "/files",
+            "command": "grep alpha long.txt",
+            "budget": {
+                "maxLineLength": 80
+            },
+            "fixture_fs": {
+                "/files/long.txt": "alphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalpha\n"
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalphaalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 1,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xargs item budget",
+            "cwd": "/files",
+            "command": "printf 'a\\nb\\nc\\n' | xargs -n1 echo",
+            "budget": {
+                "maxEntries": 2
+            },
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "a\nb\n",
+            "stderr": "[truncated: xargs ran 2 of 3 items (maxEntries).]\n",
+            "truncated": true,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 2
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "split prechecks output part count",
+            "cwd": "/files",
+            "command": "split -b1 a.txt tmp/part",
+            "budget": {
+                "maxFiles": 2
+            },
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "split would create 23 files (maxFiles 2); nothing was written.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "split would create 23 files (maxFiles 2); nothing was written.",
+                "context": {
+                    "hint": "Use larger pieces or raise maxFiles."
+                }
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "split -b1 a.txt tmp/part",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "archive prechecks file count",
+            "cwd": "/files",
+            "command": "tar -cf fixture.tar *.txt",
+            "budget": {
+                "maxFiles": 2
+            },
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Path not found: /files/*.txt",
+            "exit_code": 2,
+            "error": {
+                "code": "not_found",
+                "message": "Path not found: /files/*.txt",
+                "context": {
+                    "path": "/files/*.txt"
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "zip expansion cap",
+            "cwd": "/files",
+            "command": "zip fixture.zip a.txt; unzip -p fixture.zip",
+            "budget": {
+                "maxBytes": 1
+            },
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "zip archive expands beyond the VFS decompression limit (10 bytes = 10 x maxBytes).",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "zip archive expands beyond the VFS decompression limit (10 bytes = 10 x maxBytes).",
+                "context": {
+                    "max_decompressed_bytes": 10,
+                    "hint": "Raise maxBytes or extract a smaller archive."
+                }
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "zip fixture.zip a.txt; unzip -p fixture.zip",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/fixture.zip",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "archive": "zip"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "gunzip expansion cap",
+            "cwd": "/files",
+            "command": "gzip a.txt > tmp/a.gz; gunzip tmp/a.gz",
+            "budget": {
+                "maxBytes": 1
+            },
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "/files/tmp/a.gz expands beyond the VFS decompression limit (10 bytes = 10 x maxBytes).",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "/files/tmp/a.gz expands beyond the VFS decompression limit (10 bytes = 10 x maxBytes).",
+                "context": {
+                    "max_decompressed_bytes": 10,
+                    "hint": "Raise maxBytes, or decompress a smaller archive."
+                }
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "gzip a.txt > tmp/a.gz; gunzip tmp/a.gz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.gz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "base64": "H4sIAAAAAAAAA0vMKchI5EpKLUnkSgQz3RNzcxO5APih390XAAAA"
+                    }
+                }
+            ]
+        }
+    ]
+}

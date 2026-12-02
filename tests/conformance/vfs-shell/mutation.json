@@ -1,0 +1,1497 @@
+{
+    "format": "opencompany.vfs-shell/v1",
+    "context": {
+        "agent_id": "agent-1",
+        "workspace_id": "workspace-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "random_fill": "r"
+    },
+    "fixture_fs": {
+        "/files": null,
+        "/files/.hidden": "alpha\n",
+        "/files/-n": "literal option\n",
+        "/files/a.txt": "alpha\nbeta\nalpha\nGamma\n",
+        "/files/b.txt": "alpha\nbeta two\nGamma\n",
+        "/files/café.txt": "élan\nécho\n",
+        "/files/data.csv": "name,score,team\nAda,7,red\nBob,2,blue\nCy,7,red\n",
+        "/files/empty": "",
+        "/files/gaps.txt": "alpha\n\n  beta\n\tGamma\n",
+        "/files/left.txt": "a 1\nb 2\nc 3\n",
+        "/files/right.txt": "a red\na blue\nc green\n",
+        "/files/sorted-a": "a\nb\nc\n",
+        "/files/sorted-b": "b\nc\nd\n",
+        "/files/obj.json": "{\"name\":\"Ada\",\"ok\":true,\"rows\":[{\"n\":2,\"key\":\"b\"},{\"n\":1,\"key\":\"a\"},{\"n\":3,\"key\":\"a\"}],\"nil\":null}",
+        "/files/paged.ndjson": "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n",
+        "/files/space name.txt": "named\n",
+        "/files/sub": null,
+        "/files/sub/deep": null,
+        "/files/sub/deep/a.txt": "deep alpha\n",
+        "/files/sub/note.txt": "sub alpha\n",
+        "/files/tmp": null,
+        "/files/bytes.bin": {
+            "base64": "AN9BQkNERQoA"
+        },
+        "/docs": null,
+        "/docs/note": "alpha\nalpha\nend\n",
+        "/records": null,
+        "/records/row.json": "{\"name\":\"Ada\"}"
+    },
+    "cases": [
+        {
+            "name": "mkdir parents",
+            "cwd": "/files",
+            "command": "mkdir -pv tmp/a/b tmp/a",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "write",
+            "stdout": "created /files/tmp/a/b\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mkdir -pv tmp/a/b tmp/a",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/a/b"
+                }
+            ]
+        },
+        {
+            "name": "mkdir aliases",
+            "cwd": "/files",
+            "command": "mkdir --parents --verbose tmp/a/b",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "write",
+            "stdout": "created /files/tmp/a/b\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mkdir --parents --verbose tmp/a/b",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/a/b"
+                }
+            ]
+        },
+        {
+            "name": "mkdir missing parent",
+            "cwd": "/files",
+            "command": "mkdir tmp/no/a",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Path not found: /files/tmp/no",
+            "exit_code": 2,
+            "error": {
+                "code": "not_found",
+                "message": "Path not found: /files/tmp/no",
+                "context": {
+                    "path": "/files/tmp/no"
+                }
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mkdir tmp/no/a",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "touch files",
+            "cwd": "/files",
+            "command": "touch a.txt tmp/new; cat tmp/new",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "touched /files/a.txt\ncreated /files/tmp/new\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "touch a.txt tmp/new; cat tmp/new",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "touch",
+                    "path": "/files/a.txt"
+                },
+                {
+                    "operation": "touch",
+                    "path": "/files/tmp/new"
+                }
+            ]
+        },
+        {
+            "name": "touch no create",
+            "cwd": "/files",
+            "command": "touch -c tmp/new; test -e tmp/new",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 1,
+            "class": "browse",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "touch -c tmp/new; test -e tmp/new",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "cp recursive",
+            "cwd": "/files",
+            "command": "cp -rv sub tmp/copied; ls -R tmp/copied",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "copied /files/sub/note.txt -> /files/tmp/copied/note.txt\ncopied /files/sub/deep/a.txt -> /files/tmp/copied/deep/a.txt\n/files/tmp/copied:\ndeep/\nnote.txt\n\n/files/tmp/copied/deep:\na.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 3,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp -rv sub tmp/copied; ls -R tmp/copied",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/copied"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/copied/deep"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/note.txt",
+                    "destination": "/files/tmp/copied/note.txt"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/deep/a.txt",
+                    "destination": "/files/tmp/copied/deep/a.txt"
+                }
+            ]
+        },
+        {
+            "name": "cp recursive aliases",
+            "cwd": "/files",
+            "command": "cp -R sub tmp/r; cp -a sub tmp/a; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "copied /files/sub/note.txt -> /files/tmp/r/note.txt\ncopied /files/sub/deep/a.txt -> /files/tmp/r/deep/a.txt\ncopied /files/sub/note.txt -> /files/tmp/a/note.txt\ncopied /files/sub/deep/a.txt -> /files/tmp/a/deep/a.txt\na/\nr/\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp -R sub tmp/r; cp -a sub tmp/a; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/r"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/r/deep"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/note.txt",
+                    "destination": "/files/tmp/r/note.txt"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/deep/a.txt",
+                    "destination": "/files/tmp/r/deep/a.txt"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp -R sub tmp/r; cp -a sub tmp/a; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/a"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/a/deep"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/note.txt",
+                    "destination": "/files/tmp/a/note.txt"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/sub/deep/a.txt",
+                    "destination": "/files/tmp/a/deep/a.txt"
+                }
+            ]
+        },
+        {
+            "name": "cp force",
+            "cwd": "/files",
+            "command": "cp -f a.txt b.txt; cat b.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "copied /files/a.txt -> /files/b.txt\nalpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp -f a.txt b.txt; cat b.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/b.txt",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "cp noclobber",
+            "cwd": "/files",
+            "command": "cp -n a.txt b.txt; cat b.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta two\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp -n a.txt b.txt; cat b.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "cp multi source",
+            "cwd": "/files",
+            "command": "cp a.txt b.txt tmp; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "copied /files/a.txt -> /files/tmp/a.txt\ncopied /files/b.txt -> /files/tmp/b.txt\na.txt\nb.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp a.txt b.txt tmp; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/a.txt",
+                    "destination": "/files/tmp/a.txt"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/b.txt",
+                    "destination": "/files/tmp/b.txt"
+                }
+            ]
+        },
+        {
+            "name": "cp multi source error",
+            "cwd": "/files",
+            "command": "cp a.txt missing b.txt tmp; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "a.txt\nb.txt\n",
+            "stderr": "Path not found: /files/missing\n",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "cp a.txt missing b.txt tmp; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/a.txt",
+                    "destination": "/files/tmp/a.txt"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/b.txt",
+                    "destination": "/files/tmp/b.txt"
+                }
+            ]
+        },
+        {
+            "name": "mv force verbose",
+            "cwd": "/files",
+            "command": "mv -fv a.txt b.txt; cat b.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "moved /files/a.txt -> /files/b.txt\nalpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mv -fv a.txt b.txt; cat b.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/b.txt"
+                },
+                {
+                    "operation": "move",
+                    "source": "/files/a.txt",
+                    "destination": "/files/b.txt"
+                }
+            ]
+        },
+        {
+            "name": "mv noclobber",
+            "cwd": "/files",
+            "command": "mv -n a.txt b.txt; cat b.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta two\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mv -n a.txt b.txt; cat b.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "mv into directory",
+            "cwd": "/files",
+            "command": "mv a.txt b.txt tmp; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "moved /files/a.txt -> /files/tmp/a.txt\nmoved /files/b.txt -> /files/tmp/b.txt\na.txt\nb.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mv a.txt b.txt tmp; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "move",
+                    "source": "/files/a.txt",
+                    "destination": "/files/tmp/a.txt"
+                },
+                {
+                    "operation": "move",
+                    "source": "/files/b.txt",
+                    "destination": "/files/tmp/b.txt"
+                }
+            ]
+        },
+        {
+            "name": "rm regular",
+            "cwd": "/files",
+            "command": "rm -v a.txt; test -f a.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 1,
+            "class": "browse",
+            "stdout": "deleted /files/a.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rm -v a.txt; test -f a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/a.txt"
+                }
+            ]
+        },
+        {
+            "name": "rm recursive",
+            "cwd": "/files",
+            "command": "rm -r sub; test -d sub",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 1,
+            "class": "browse",
+            "stdout": "deleted /files/sub\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rm -r sub; test -d sub",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/sub"
+                }
+            ]
+        },
+        {
+            "name": "rm recursive uppercase",
+            "cwd": "/files",
+            "command": "rm -R sub; test -d sub",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 1,
+            "class": "browse",
+            "stdout": "deleted /files/sub\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rm -R sub; test -d sub",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/sub"
+                }
+            ]
+        },
+        {
+            "name": "rm directory",
+            "cwd": "/files",
+            "command": "rm -d tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "destructive",
+            "stdout": "deleted /files/tmp\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rm -d tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/tmp"
+                }
+            ]
+        },
+        {
+            "name": "rmdir alias",
+            "cwd": "/files",
+            "command": "rmdir tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "destructive",
+            "stdout": "deleted /files/tmp\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rmdir tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                },
+                {
+                    "operation": "remove",
+                    "path": "/files/tmp"
+                }
+            ]
+        },
+        {
+            "name": "rmdir nonempty",
+            "cwd": "/files",
+            "command": "rmdir sub",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "rm: cannot remove '/files/sub': Directory not empty",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "rm: cannot remove '/files/sub': Directory not empty",
+                "context": {
+                    "path": "/files/sub",
+                    "hint": "Use rm -r to remove a folder and its contents."
+                }
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rmdir sub",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                }
+            ]
+        },
+        {
+            "name": "rm force absent",
+            "cwd": "/files",
+            "command": "rm -f missing",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "destructive",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "rm -f missing",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "delete"
+                }
+            ]
+        },
+        {
+            "name": "mktemp file and directory",
+            "cwd": "/files",
+            "command": "mktemp; mktemp -dt -p tmp 'my.XXX'; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/tmp/tmp.rrrrrrrrrr\n/files/tmp/my.rrr\nmy.rrr/\ntmp.rrrrrrrrrr\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mktemp; mktemp -dt -p tmp 'my.XXX'; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/tmp.rrrrrrrrrr",
+                    "mode": "create",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": ""
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mktemp; mktemp -dt -p tmp 'my.XXX'; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "mkdir",
+                    "path": "/files/tmp/my.rrr"
+                }
+            ]
+        },
+        {
+            "name": "mktemp collision",
+            "cwd": "/files",
+            "command": "mktemp fixed.XXX; mktemp fixed.XXX",
+            "effect": "write",
+            "ok": false,
+            "stdout": "/files/tmp/fixed.rrr\n",
+            "stderr": "mktemp could not allocate a unique path.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "mktemp could not allocate a unique path.",
+                "context": []
+            },
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mktemp fixed.XXX; mktemp fixed.XXX",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/fixed.rrr",
+                    "mode": "create",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": ""
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "mktemp fixed.XXX; mktemp fixed.XXX",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                }
+            ]
+        },
+        {
+            "name": "truncate alias",
+            "cwd": "/files",
+            "command": "truncate --size=0 a.txt; wc -c a.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "updated /files/a.txt\n0 /files/a.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "truncate --size=0 a.txt; wc -c a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "truncate",
+                    "path": "/files/a.txt"
+                }
+            ]
+        },
+        {
+            "name": "truncate nonzero",
+            "cwd": "/files",
+            "command": "truncate -s 1 a.txt",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "VFS truncate supports only size 0.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "VFS truncate supports only size 0.",
+                "context": {
+                    "suggestion": "Use head -c N file > /files/new to keep a prefix."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "tee independent destinations",
+            "cwd": "/files",
+            "command": "echo hi | tee tmp/one tmp/two; cat tmp/one tmp/two",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "hi\nhi\nhi\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo hi | tee tmp/one tmp/two; cat tmp/one tmp/two",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo hi | tee tmp/one tmp/two; cat tmp/one tmp/two",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/one",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "hi\n"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo hi | tee tmp/one tmp/two; cat tmp/one tmp/two",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/two",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "hi\n"
+                }
+            ]
+        },
+        {
+            "name": "tee append",
+            "cwd": "/files",
+            "command": "echo new | tee -a a.txt; echo tail | tee --append a.txt; tail -2 a.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "new\ntail\nnew\ntail\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo new | tee -a a.txt; echo tail | tee --append a.txt; tail -2 a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo new | tee -a a.txt; echo tail | tee --append a.txt; tail -2 a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/a.txt",
+                    "mode": "overwrite",
+                    "version": "916719f0a3a4910d95979c64edf60f06c52b7a02379e769fee496ef1aa096474",
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\nnew\n"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo new | tee -a a.txt; echo tail | tee --append a.txt; tail -2 a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "echo new | tee -a a.txt; echo tail | tee --append a.txt; tail -2 a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/a.txt",
+                    "mode": "overwrite",
+                    "version": "52bb719d969926e9d1d0079684cc91a1103072ba80ebb823f83e57e922f50ca0",
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\nnew\ntail\n"
+                }
+            ]
+        },
+        {
+            "name": "split lines",
+            "cwd": "/files",
+            "command": "split -l2 a.txt tmp/line; cat tmp/lineaa",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/tmp/lineaa\n/files/tmp/lineab\nalpha\nbeta\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "split -l2 a.txt tmp/line; cat tmp/lineaa",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/lineaa",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\n"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/lineab",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "split bytes decimal",
+            "cwd": "/files",
+            "command": "split -d -a3 -b5 a.txt tmp/part; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/tmp/part000\n/files/tmp/part001\n/files/tmp/part002\n/files/tmp/part003\n/files/tmp/part004\npart000\npart001\npart002\npart003\npart004\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 5,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "split -d -a3 -b5 a.txt tmp/part; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/part000",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/part001",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "\nbeta"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/part002",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "\nalph"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/part003",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "a\nGam"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/part004",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "ma\n"
+                }
+            ]
+        },
+        {
+            "name": "split chunks",
+            "cwd": "/files",
+            "command": "split -n3 a.txt tmp/chunk; ls tmp",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "browse",
+            "stdout": "/files/tmp/chunkaa\n/files/tmp/chunkab\n/files/tmp/chunkac\nchunkaa\nchunkab\nchunkac\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 3,
+                "limit": 100,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "split -n3 a.txt tmp/chunk; ls tmp",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/chunkaa",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbe"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/chunkab",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "ta\nalpha"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/chunkac",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "csplit by line",
+            "cwd": "/files",
+            "command": "csplit -s -f tmp/p -n3 a.txt 3; cat tmp/p000 tmp/p001",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "csplit -s -f tmp/p -n3 a.txt 3; cat tmp/p000 tmp/p001",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/p000",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\n"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/p001",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "csplit by pattern",
+            "cwd": "/files",
+            "command": "csplit -f tmp/p a.txt '/beta/'; cat tmp/p00 tmp/p01",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "6\n17\nalpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "csplit -f tmp/p a.txt '/beta/'; cat tmp/p00 tmp/p01",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/p00",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\n"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/p01",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "beta\nalpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "ln copies content",
+            "cwd": "/files",
+            "command": "ln -v a.txt tmp/link; cat tmp/link",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "copied /files/a.txt -> /files/tmp/link\nalpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "ln -v a.txt tmp/link; cat tmp/link",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "copy",
+                    "source": "/files/a.txt",
+                    "destination": "/files/tmp/link"
+                }
+            ]
+        },
+        {
+            "name": "ln forced replacement",
+            "cwd": "/files",
+            "command": "ln -f a.txt b.txt; cat b.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "copied /files/a.txt -> /files/b.txt\nalpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "ln -f a.txt b.txt; cat b.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/b.txt",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "ln symbolic unsupported",
+            "cwd": "/files",
+            "command": "ln -s a.txt tmp/link",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "ln -s requires first-class VFS symlink entries, which are not enabled.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "ln -s requires first-class VFS symlink entries, which are not enabled.",
+                "context": {
+                    "command": "ln",
+                    "suggestion": "Use cp, or reference the canonical /files/by-id path."
+                }
+            },
+            "events": []
+        }
+    ]
+}
