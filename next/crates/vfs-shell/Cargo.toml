@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 base64 = "0.22"
+indexmap = "2"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 sha2 = "0.10"
 flate2 = { version = "1", default-features = false, features = ["zlib"] }

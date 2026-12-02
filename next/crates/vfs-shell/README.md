@@ -30,6 +30,11 @@ execution boundaries. Host adapters must enforce their own I/O deadlines.
 Nested substitution, loops and calls will share the script meter and need
 iteration and call-depth limits. The shell executes virtual commands only.
 
+The awk and jq engines share the script meter when evaluating expressions,
+loops or generated streams. Each engine also caps recursion, intermediate
+allocations and output before handing bytes back to the shell. Their inputs
+come through the same governed file reads as other pipeline commands.
+
 ## Host contract
 
 - `Session` is serializable and supplied by the app per agent and run.
