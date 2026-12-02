@@ -31,7 +31,8 @@ channels:
     access: Workspace participant
     events:
       AgentStatusUpdated:
-        fields: [id, status, currentTask]
+        fields: ['id: string', 'status: string or null', 'currentTask: string or null']
+        description: Patch the matching agent in the workspace roster. Refetch the list on reconnect.
   'workspace.{id}.tasks':
     kind: private
     access: Workspace participant

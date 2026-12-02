@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Agents\Providers\AgentBrainValidator;
+use App\Domain\Agents\Application\ListWorkspaceAgents;
 use App\Domain\Agents\Application\CreateAgent;
 use App\Domain\Agents\Application\CreateAgentInput;
 use App\Domain\Agents\Application\DeleteAgent;
@@ -49,12 +50,9 @@ class AgentController extends Controller
      *
      * @return Collection<int, User>
      */
-    public function index(): Collection
+    public function index(ListWorkspaceAgents $agents): Collection
     {
-        return User::where('type', 'agent')
-            ->where('workspace_id', workspace()->id)
-            ->orderBy('name')
-            ->get();
+        return $agents->query(workspace())->get();
     }
 
     /**

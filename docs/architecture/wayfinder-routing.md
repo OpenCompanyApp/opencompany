@@ -1,5 +1,9 @@
 # Wayfinder Routing
 
+The standalone Vue client in `clients/web` uses Vue Router for navigation and
+OpenAPI-generated types for requests to `/api/v1`. Wayfinder remains part of
+the frozen Inertia client during migration.
+
 Status: Current routing stack for existing pages. Direction note updated 2026-11-02 (API-first now, Inertia frozen).
 
 OpenCompany uses Laravel Wayfinder for frontend route and action generation.

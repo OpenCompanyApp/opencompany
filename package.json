@@ -84,5 +84,8 @@
     },
     "overrides": {
         "dompurify": "^3.4.2"
-    }
+    },
+    "workspaces": [
+        "clients/web"
+    ]
 }

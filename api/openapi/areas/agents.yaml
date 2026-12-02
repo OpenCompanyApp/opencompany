@@ -1,0 +1,88 @@
+tags:
+  - name: Agents
+    description: Workspace agents and their runtime state.
+paths:
+  /workspaces/{workspace}/agents:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: listWorkspaceAgents
+      summary: List agents in a member workspace
+      tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: A cursor page of agents, ordered by name and ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    AgentPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/Agent'}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    Agent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspace_id
+        - name
+        - avatar_url
+        - agent_type
+        - brain
+        - status
+        - presence
+        - current_task
+        - manager_id
+        - docs_folder_id
+        - is_ephemeral
+        - awaiting_approval_id
+        - awaiting_delegation_ids
+        - must_wait_for_approval
+        - last_seen_at
+        - sleeping_until
+        - sleeping_reason
+        - bootstrapped_at
+        - has_computer
+        - created_at
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        workspace_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        avatar_url: {type: [string, 'null']}
+        agent_type: {type: [string, 'null']}
+        brain: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+        presence: {type: [string, 'null']}
+        current_task: {type: [string, 'null']}
+        manager_id: {type: [string, 'null']}
+        docs_folder_id: {type: [string, 'null']}
+        is_ephemeral: {type: boolean}
+        awaiting_approval_id: {type: [string, 'null']}
+        awaiting_delegation_ids:
+          type: array
+          items: {$ref: '../shared.yaml#/components/schemas/Id'}
+        must_wait_for_approval: {type: boolean}
+        last_seen_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        sleeping_until: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        sleeping_reason: {type: [string, 'null']}
+        bootstrapped_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        has_computer:
+          type: boolean
+          description: Whether the agent has an attached computer.
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}

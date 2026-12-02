@@ -1,0 +1,54 @@
+# OpenCompany web client
+
+The Vue SPA is a standalone npm workspace. Its server contract is the bundled
+OpenAPI document and the realtime appendix under `api/openapi/`. The Laravel
+and Rust backends can serve the same build.
+
+## Run locally
+
+- From the repository root, install with `npm ci`. Use `npm run build --workspace @opencompany/web` to build the SPA without PHP.
+- `dev wt up` and `dev up` build and serve both clients. Open `/next/` on the worktree URL. Laravel returns the static entry document for deep links, and Caddy serves the hashed assets.
+- The workspace's `dev` script is Vite with a backend proxy. Set `SPA_DEV_BACKEND` to the backend origin and include the Vite origin's host and port in the backend's stateful domains for cookie auth.
+- The router gets its base from `GET /api/v1/client-config`. Build assets with a matching `VITE_SPA_BASE_PATH` when deploying to a mount other than `/next/`. Mount the output directory at that base.
+- Run `npm run api:bundle` then `npm run api:types --workspace @opencompany/web` after editing an OpenAPI area. Commit both generated files. Regenerate on conflicts.
+
+## Layout and data
+
+- `src/api/` owns credential strategy, CSRF replay, typed errors and browser forms. Import the generated types for resource data and obtain the API from `useRuntime()`.
+- Global queries use a resource prefix such as `['session', 'me']` or `['client-config']`. Workspace resources use `['workspace', id, resource, …]`. Use the membership's workspace **ID** and include any detail ID and normalized filters after the resource name. Define keys once so mutations and subscriptions can update the relevant scope.
+- `src/session/` resolves users and memberships and gates navigation. Route parameters carry the workspace slug. The temporary `/w/:ws/shell` landing page is removed when Chat is ported. Until then `/w/:ws` opens the legacy Chat URL.
+- `src/shell/` owns the rail, main view, optional named context view and command palette.
+- `src/realtime/` owns typed topics. Add channel/event mapping and payload types in `topics.ts` with the corresponding contract appendix entry. Subscribe with `subscribe(topic, params, handler)`, dispose the returned function on view or workspace change and patch or invalidate the matching query keys. Invalidate affected snapshots after reconnect. Echo and Pusher stay in the Reverb transport. The stream driver is reserved for GIN-2783.
+
+## Add an area
+
+Create `src/areas/<area>/index.ts` and export `nav` and `routes`. The router mounts
+each route as a child of `/w/:ws`, so use relative paths and use named
+`components: { default, context }` when a route has a context pane. Export
+`nav` items with an ID, label, icon, section and a named destination. Reuse an
+existing navigation ID to replace its legacy item in place. A legacy item
+carries `legacy_href` and opens the Inertia page through a plain anchor.
+
+Use the ported wrappers in `src/components/shared/` for area pages.
+
+- Actions and input: Button, Checkbox, Input, SearchInput, Select
+- Menus and overlays: ConfirmDialog, ContextMenu, DropdownMenu, Modal, Popover, Slideover, Tooltip
+- Feedback and identity: AgentAvatar, AppToast, Badge, Icon, PresenceRow, Skeleton, WorkspaceIcon
+
+`src/composables/` includes color mode, media queries, markdown, highlighting and
+toasts. Markdown sanitization lives in `src/utils/sanitize.ts`.
+
+## Verify
+
+Run `npm run typecheck --workspace @opencompany/web`, `npm run lint --workspace @opencompany/web`
+and `npm test --workspace @opencompany/web`.
+
+Run the Playwright smoke with `npm run e2e --workspace @opencompany/web` against
+a running backend with built assets. Set `E2E_BASE_URL` and, when needed,
+`E2E_SPA_BASE_PATH`. By default Playwright runs the Laravel base and area seeders
+through `migrate:fresh` in the dedicated `E2E_DB_DATABASE` ending in `_e2e`.
+Run the backend against the same dedicated database. To use another backend
+or seeding method, set `E2E_SEED_CMD`. The seed command must provide a verified
+`owner@example.test` with password `Fixture-password-2026`, membership in
+`test-workspace` (Test Workspace) and an idle Test Agent. Playwright runs the
+same workflow twice, with light and dark system preferences.

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script>
+            // Apply theme immediately to prevent flash
+            (function() {
+                const stored = localStorage.getItem('color-mode');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                let isDark;
+
+                if (stored === 'dark') {
+                    isDark = true;
+                } else if (stored === 'light') {
+                    isDark = false;
+                } else {
+                    // 'system' or no preference - follow system
+                    isDark = prefersDark;
+                }
+
+                document.documentElement.classList.toggle('dark', isDark);
+                document.documentElement.classList.toggle('light', !isDark && stored === 'light');
+            })();
+        </script>
+        <title>OpenCompany</title>
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    </head>
+    <body class="font-sans antialiased">
+        <div id="app"></div>
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>

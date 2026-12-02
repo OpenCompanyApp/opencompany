@@ -33,6 +33,15 @@ Route::get('/telegram/mini-app', function () {
     ]);
 })->name('telegram.mini-app');
 
+// The SPA is a static entry document. API v1 owns all settings and session
+// data, so a deep link serves exactly the same bytes as the SPA's root.
+Route::get('/next/{path?}', function () {
+    $index = public_path('next/index.html');
+    abort_unless(is_file($index), 404);
+
+    return response()->file($index, ['Cache-Control' => 'no-cache']);
+})->where('path', '.*')->withoutMiddleware('web');
+
 // First-time setup (outside workspace prefix)
 Route::get('/setup', function () {
     // If workspaces already exist and user is logged in, redirect to home

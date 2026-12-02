@@ -53,7 +53,8 @@ WORKDIR /app
 # this only affects the disposable asset stage, never the final runtime.
 ENV NODE_OPTIONS=--max-old-space-size=2560
 COPY package.json package-lock.json ./
-RUN npm ci
+COPY clients/web/package.json ./clients/web/package.json
+RUN npm ci --workspaces=false
 COPY . .
 COPY --from=composer /app/vendor ./vendor
 COPY --from=wayfinder /app/resources/js/actions ./resources/js/actions
@@ -61,6 +62,15 @@ COPY --from=wayfinder /app/resources/js/routes ./resources/js/routes
 COPY --from=wayfinder /app/resources/js/wayfinder ./resources/js/wayfinder
 RUN WAYFINDER_SKIP_GENERATE=true npm run build \
     && touch /asset-build-ready
+
+# The SPA build has a Node-only dependency graph and never generates Wayfinder.
+FROM node:22.23.4-alpine AS spa
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY clients/web/package.json ./clients/web/package.json
+RUN npm ci --workspace @opencompany/web --ignore-scripts
+COPY clients/web ./clients/web
+RUN npm run build --workspace @opencompany/web
 
 # --- Stage 4: Production image ---
 # PHP 8.4.27 (CVE-2026-109618 / CVE-2026-109619)
@@ -70,6 +80,7 @@ FROM --platform=$RUNTIME_PLATFORM dunglas/frankenphp:1.13.2-php8.4@sha256:0de5a3
 # native PHP extension layer wait for Vite, keeping the 4 GiB ARM qualification
 # VM within its cgroup limit without changing the final runtime footprint.
 COPY --from=assets /asset-build-ready /tmp/asset-build-ready
+COPY --from=spa /app/public/next/index.html /tmp/spa-build-ready
 
 # System deps + PHP extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -109,6 +120,7 @@ WORKDIR /app
 COPY . .
 COPY --from=composer /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
+COPY --from=spa /app/public/next ./public/next
 
 # Docker configs
 COPY docker/Caddyfile /etc/caddy/Caddyfile

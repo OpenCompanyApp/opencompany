@@ -1,0 +1,726 @@
+@import "tailwindcss" source("..");
+@plugin "@tailwindcss/typography";
+
+/* Configure dark mode to use class-based selector */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* ═══════════════════════════════════════════════════════════════════════════
+     NOTION/SLACK-INSPIRED DESIGN SYSTEM
+     Clean whites, neutral grays, minimal shadows, no glow effects
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  /* Font Family */
+  --font-sans: 'Lexend Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Typography Scale */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+  --font-size-3xl: 1.875rem;
+
+  /* Spacing */
+  --spacing-0: 0;
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-5: 1.25rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-10: 2.5rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+
+  /* Border Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-full: 9999px;
+
+  /* Transitions - Simple, no spring easing */
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --duration-slow: 200ms;
+  --duration-slower: 300ms;
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     COLORS - Clean whites/grays with single blue accent
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  /* Backgrounds - Warm cream/sand */
+  --color-olympus-bg: oklch(0.975 0.008 75);
+  --color-olympus-sidebar: oklch(0.96 0.01 75);
+  --color-olympus-surface: oklch(0.99 0.006 75);
+  --color-olympus-elevated: oklch(0.99 0.006 75);
+
+  /* Glass surfaces - Warm tint */
+  --color-olympus-glass: oklch(0.99 0.006 75 / 0.98);
+  --color-olympus-glass-hover: oklch(0.97 0.008 75);
+
+  /* Borders - Warm neutral */
+  --color-olympus-border: oklch(0.895 0.008 75);
+  --color-olympus-border-subtle: oklch(0.93 0.006 75);
+
+  /* Primary - Slack-inspired blue */
+  --color-olympus-primary: oklch(0.55 0.15 250);
+  --color-olympus-primary-hover: oklch(0.50 0.15 250);
+  --color-olympus-primary-muted: oklch(0.55 0.15 250 / 0.08);
+  --color-olympus-primary-glow: oklch(0.55 0.15 250 / 0.15);
+
+  /* Accent - Same as primary for consistency */
+  --color-olympus-accent: oklch(0.55 0.15 250);
+  --color-olympus-accent-cyan: oklch(0.55 0.10 220);
+
+  /* Text - Black hierarchy */
+  --color-olympus-text: oklch(0.15 0 0);
+  --color-olympus-text-muted: oklch(0.45 0 0);
+  --color-olympus-text-subtle: oklch(0.60 0 0);
+
+  /* Status - Muted, professional */
+  --color-olympus-success: oklch(0.50 0.10 145);
+  --color-olympus-warning: oklch(0.55 0.08 70);
+  --color-olympus-error: oklch(0.50 0.12 25);
+
+  /* Agent status - Neutral */
+  --color-agent-working: oklch(0.50 0.10 145);
+  --color-agent-idle: oklch(0.60 0 0);
+  --color-agent-offline: oklch(0.75 0 0);
+
+  /* Agent types - All neutral gray (no distinction needed) */
+  --color-agent-manager: oklch(0.45 0 0);
+  --color-agent-writer: oklch(0.45 0 0);
+  --color-agent-analyst: oklch(0.45 0 0);
+  --color-agent-creative: oklch(0.45 0 0);
+  --color-agent-researcher: oklch(0.45 0 0);
+  --color-agent-coder: oklch(0.45 0 0);
+  --color-agent-coordinator: oklch(0.45 0 0);
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+     SHADOWS - Minimal, no colored glows
+     ═══════════════════════════════════════════════════════════════════════════ */
+
+  --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px oklch(0 0 0 / 0.07), 0 2px 4px -2px oklch(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.08), 0 4px 6px -4px oklch(0 0 0 / 0.05);
+  --shadow-xl: 0 20px 25px -5px oklch(0 0 0 / 0.08), 0 8px 10px -6px oklch(0 0 0 / 0.05);
+
+  /* No glow shadows - all set to simple shadow */
+  --shadow-glow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.06);
+  --shadow-glow-md: 0 4px 6px -1px oklch(0 0 0 / 0.07);
+  --shadow-glow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.08);
+
+  /* Focus - Simple ring */
+  --shadow-focus: 0 0 0 2px oklch(1 0 0), 0 0 0 4px var(--color-olympus-primary);
+  --shadow-focus-error: 0 0 0 2px oklch(1 0 0), 0 0 0 4px var(--color-olympus-error);
+
+  /* Card shadows - Border-based */
+  --shadow-card: 0 0 0 1px var(--color-olympus-border-subtle);
+  --shadow-card-hover: 0 0 0 1px var(--color-olympus-border), 0 1px 3px 0 oklch(0 0 0 / 0.06);
+}
+
+/* Glass effect utility - Solid background, no blur */
+@utility glass {
+  background: var(--color-olympus-glass);
+}
+
+/* Glow utilities - Now just subtle shadows */
+@utility glow {
+  box-shadow: var(--shadow-sm);
+}
+
+@utility glow-md {
+  box-shadow: var(--shadow-md);
+}
+
+@utility glow-lg {
+  box-shadow: var(--shadow-lg);
+}
+
+/* AI Gateway button — gold text with animated rainbow shimmer */
+.ai-gateway-btn {
+  position: relative;
+  color: oklch(0.55 0.12 70);
+  overflow: hidden;
+  transition: background 150ms var(--ease-out);
+}
+
+.ai-gateway-btn:hover {
+  background: oklch(0.55 0.12 70 / 0.08);
+}
+
+.ai-gateway-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    oklch(0.7 0.15 25 / 0.08) 30%,
+    oklch(0.75 0.15 70 / 0.10) 40%,
+    oklch(0.7 0.12 145 / 0.08) 50%,
+    oklch(0.65 0.12 220 / 0.08) 60%,
+    oklch(0.6 0.15 290 / 0.08) 70%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  animation: ai-gateway-shimmer 4s ease-in-out infinite;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+@keyframes ai-gateway-shimmer {
+  0%, 100% { background-position: 200% 0; }
+  50% { background-position: -200% 0; }
+}
+
+.dark .ai-gateway-btn {
+  color: oklch(0.72 0.12 70);
+}
+
+.dark .ai-gateway-btn:hover {
+  background: oklch(0.72 0.12 70 / 0.10);
+}
+
+.dark .ai-gateway-btn::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    oklch(0.7 0.15 25 / 0.12) 30%,
+    oklch(0.75 0.15 70 / 0.15) 40%,
+    oklch(0.7 0.12 145 / 0.12) 50%,
+    oklch(0.65 0.12 220 / 0.12) 60%,
+    oklch(0.6 0.15 290 / 0.12) 70%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  animation: ai-gateway-shimmer 4s ease-in-out infinite;
+}
+
+/* Base styles */
+html {
+  font-family: 'Lexend Variable', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.011em;
+}
+
+body {
+  background-color: var(--color-olympus-bg);
+  color: var(--color-olympus-text);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: oklch(0.85 0 0);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.75 0 0);
+}
+
+/* Focus styles */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* Selection */
+::selection {
+  background-color: var(--color-olympus-primary-muted);
+}
+
+/* Simple card style - just border, no gradient */
+.card-gradient {
+  position: relative;
+  background: var(--color-olympus-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-olympus-border-subtle);
+}
+
+/* Interactive cards - minimal hover */
+.card-interactive {
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+
+.card-interactive:hover {
+  border-color: var(--color-olympus-border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Simple border style - no gradient */
+.border-gradient {
+  position: relative;
+  background: var(--color-olympus-surface);
+  border: 1px solid var(--color-olympus-border);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DARK MODE OVERRIDES
+   Clean darks, same minimal aesthetic
+   Supports both class-based (.dark) and system preference
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Class-based dark mode (for manual toggle) */
+.dark {
+    /* Backgrounds - Clean darks */
+    --color-olympus-bg: oklch(0.13 0 0);
+    --color-olympus-sidebar: oklch(0.11 0 0);
+    --color-olympus-surface: oklch(0.16 0 0);
+    --color-olympus-elevated: oklch(0.18 0 0);
+
+    /* Glass surfaces */
+    --color-olympus-glass: oklch(0.16 0 0 / 0.98);
+    --color-olympus-glass-hover: oklch(0.20 0 0);
+
+    /* Borders */
+    --color-olympus-border: oklch(0.28 0 0);
+    --color-olympus-border-subtle: oklch(0.22 0 0);
+
+    /* Primary - Same blue */
+    --color-olympus-primary: oklch(0.60 0.15 250);
+    --color-olympus-primary-hover: oklch(0.65 0.15 250);
+    --color-olympus-primary-muted: oklch(0.60 0.15 250 / 0.12);
+    --color-olympus-primary-glow: oklch(0.60 0.15 250 / 0.2);
+
+    /* Text - White hierarchy */
+    --color-olympus-text: oklch(0.95 0 0);
+    --color-olympus-text-muted: oklch(0.70 0 0);
+    --color-olympus-text-subtle: oklch(0.50 0 0);
+
+    /* Status colors */
+    --color-olympus-success: oklch(0.60 0.12 145);
+    --color-olympus-warning: oklch(0.65 0.10 70);
+    --color-olympus-error: oklch(0.60 0.14 25);
+
+    /* Agent status */
+    --color-agent-working: oklch(0.60 0.12 145);
+    --color-agent-idle: oklch(0.50 0 0);
+    --color-agent-offline: oklch(0.35 0 0);
+
+    /* Shadows - Darker */
+    --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.2);
+    --shadow-md: 0 4px 6px -1px oklch(0 0 0 / 0.3), 0 2px 4px -2px oklch(0 0 0 / 0.2);
+    --shadow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.35), 0 4px 6px -4px oklch(0 0 0 / 0.2);
+    --shadow-xl: 0 20px 25px -5px oklch(0 0 0 / 0.4), 0 8px 10px -6px oklch(0 0 0 / 0.25);
+
+    --shadow-glow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.25);
+    --shadow-glow-md: 0 4px 6px -1px oklch(0 0 0 / 0.3);
+    --shadow-glow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.35);
+
+    --shadow-card: 0 0 0 1px var(--color-olympus-border-subtle);
+    --shadow-card-hover: 0 0 0 1px var(--color-olympus-border), 0 2px 4px 0 oklch(0 0 0 / 0.2);
+}
+
+/* Dark mode scrollbar styling */
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.30 0 0);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.40 0 0);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TIPTAP EDITOR STYLES
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Editor outline/focus removal — override global :focus-visible box-shadow */
+.tiptap-editor .tiptap {
+  outline: none;
+  box-shadow: none;
+}
+
+.tiptap-editor .tiptap:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.tiptap-editor .tiptap:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Placeholder styling */
+.tiptap-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: oklch(0.60 0 0);
+  pointer-events: none;
+  height: 0;
+}
+
+.dark .tiptap-editor .tiptap p.is-editor-empty:first-child::before {
+  color: oklch(0.40 0 0);
+}
+
+/* Task list styling */
+.tiptap-editor .tiptap ul[data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+}
+
+.tiptap-editor .tiptap ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tiptap-editor .tiptap ul[data-type="taskList"] li > label {
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.tiptap-editor .tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid oklch(0.75 0 0);
+  border-radius: 0.25rem;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.tiptap-editor .tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
+  background-color: oklch(0.55 0.15 250);
+  border-color: oklch(0.55 0.15 250);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+  background-size: 0.7rem;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.tiptap-editor .tiptap ul[data-type="taskList"] li[data-checked="true"] > div > p {
+  text-decoration: line-through;
+  color: oklch(0.60 0 0);
+}
+
+.dark .tiptap-editor .tiptap ul[data-type="taskList"] li > label input[type="checkbox"] {
+  border-color: oklch(0.40 0 0);
+}
+
+.dark .tiptap-editor .tiptap ul[data-type="taskList"] li > label input[type="checkbox"]:checked {
+  background-color: oklch(0.60 0.15 250);
+  border-color: oklch(0.60 0.15 250);
+}
+
+/* Table styling */
+.tiptap-editor .tiptap table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 1rem 0;
+}
+
+.tiptap-editor .tiptap table td,
+.tiptap-editor .tiptap table th {
+  border: 1px solid oklch(0.88 0 0);
+  padding: 0.5rem 0.75rem;
+  min-width: 6rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.tiptap-editor .tiptap table th {
+  background: oklch(0.96 0 0);
+  font-weight: 600;
+}
+
+.dark .tiptap-editor .tiptap table td,
+.dark .tiptap-editor .tiptap table th {
+  border-color: oklch(0.30 0 0);
+}
+
+.dark .tiptap-editor .tiptap table th {
+  background: oklch(0.20 0 0);
+}
+
+/* Code block styling with syntax highlighting */
+.tiptap-editor .tiptap pre {
+  background: oklch(0.15 0 0);
+  color: oklch(0.90 0 0);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.tiptap-editor .tiptap pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Lowlight syntax colors */
+.tiptap-editor .tiptap pre .hljs-comment,
+.tiptap-editor .tiptap pre .hljs-quote {
+  color: oklch(0.50 0 0);
+}
+
+.tiptap-editor .tiptap pre .hljs-keyword,
+.tiptap-editor .tiptap pre .hljs-selector-tag {
+  color: oklch(0.70 0.15 290);
+}
+
+.tiptap-editor .tiptap pre .hljs-string,
+.tiptap-editor .tiptap pre .hljs-addition {
+  color: oklch(0.70 0.12 145);
+}
+
+.tiptap-editor .tiptap pre .hljs-number,
+.tiptap-editor .tiptap pre .hljs-literal {
+  color: oklch(0.70 0.12 60);
+}
+
+.tiptap-editor .tiptap pre .hljs-title,
+.tiptap-editor .tiptap pre .hljs-section {
+  color: oklch(0.70 0.12 250);
+}
+
+.tiptap-editor .tiptap pre .hljs-built_in,
+.tiptap-editor .tiptap pre .hljs-type {
+  color: oklch(0.70 0.10 200);
+}
+
+.tiptap-editor .tiptap pre .hljs-attr,
+.tiptap-editor .tiptap pre .hljs-attribute {
+  color: oklch(0.70 0.10 60);
+}
+
+.tiptap-editor .tiptap pre .hljs-deletion {
+  color: oklch(0.65 0.14 25);
+}
+
+/* Inline code */
+.tiptap-editor .tiptap :not(pre) > code {
+  background: oklch(0.94 0 0);
+  border-radius: 0.25rem;
+  padding: 0.15rem 0.35rem;
+  font-size: 0.875em;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  color: oklch(0.45 0.12 25);
+}
+
+.dark .tiptap-editor .tiptap :not(pre) > code {
+  background: oklch(0.22 0 0);
+  color: oklch(0.75 0.12 25);
+}
+
+/* Theme-aware syntax colors for runtime/tool inspectors. */
+.oc-syntax.hljs {
+  background: transparent;
+  color: oklch(0.20 0 0);
+}
+
+.oc-syntax .hljs-comment,
+.oc-syntax .hljs-quote {
+  color: oklch(0.46 0 0);
+}
+
+.oc-syntax .hljs-keyword,
+.oc-syntax .hljs-selector-tag,
+.oc-syntax .hljs-subst {
+  color: oklch(0.43 0.16 295);
+}
+
+.oc-syntax .hljs-string,
+.oc-syntax .hljs-addition,
+.oc-syntax .hljs-symbol,
+.oc-syntax .hljs-bullet {
+  color: oklch(0.39 0.12 145);
+}
+
+.oc-syntax .hljs-number,
+.oc-syntax .hljs-literal,
+.oc-syntax .hljs-variable,
+.oc-syntax .hljs-template-variable {
+  color: oklch(0.48 0.15 45);
+}
+
+.oc-syntax .hljs-title,
+.oc-syntax .hljs-section,
+.oc-syntax .hljs-name {
+  color: oklch(0.43 0.16 255);
+}
+
+.oc-syntax .hljs-built_in,
+.oc-syntax .hljs-type,
+.oc-syntax .hljs-class {
+  color: oklch(0.43 0.12 200);
+}
+
+.oc-syntax .hljs-attr,
+.oc-syntax .hljs-attribute,
+.oc-syntax .hljs-property,
+.oc-syntax .hljs-params {
+  color: oklch(0.44 0.12 65);
+}
+
+.oc-syntax .hljs-deletion,
+.oc-syntax .hljs-meta {
+  color: oklch(0.48 0.16 25);
+}
+
+.dark .oc-syntax.hljs {
+  color: oklch(0.92 0 0);
+}
+
+.dark .oc-syntax .hljs-comment,
+.dark .oc-syntax .hljs-quote {
+  color: oklch(0.65 0 0);
+}
+
+.dark .oc-syntax .hljs-keyword,
+.dark .oc-syntax .hljs-selector-tag,
+.dark .oc-syntax .hljs-subst {
+  color: oklch(0.78 0.14 295);
+}
+
+.dark .oc-syntax .hljs-string,
+.dark .oc-syntax .hljs-addition,
+.dark .oc-syntax .hljs-symbol,
+.dark .oc-syntax .hljs-bullet {
+  color: oklch(0.78 0.12 145);
+}
+
+.dark .oc-syntax .hljs-number,
+.dark .oc-syntax .hljs-literal,
+.dark .oc-syntax .hljs-variable,
+.dark .oc-syntax .hljs-template-variable {
+  color: oklch(0.80 0.13 60);
+}
+
+.dark .oc-syntax .hljs-title,
+.dark .oc-syntax .hljs-section,
+.dark .oc-syntax .hljs-name {
+  color: oklch(0.78 0.12 250);
+}
+
+.dark .oc-syntax .hljs-built_in,
+.dark .oc-syntax .hljs-type,
+.dark .oc-syntax .hljs-class {
+  color: oklch(0.78 0.10 200);
+}
+
+.dark .oc-syntax .hljs-attr,
+.dark .oc-syntax .hljs-attribute,
+.dark .oc-syntax .hljs-property,
+.dark .oc-syntax .hljs-params {
+  color: oklch(0.80 0.10 70);
+}
+
+.dark .oc-syntax .hljs-deletion,
+.dark .oc-syntax .hljs-meta {
+  color: oklch(0.72 0.14 25);
+}
+
+/* Blockquote */
+.tiptap-editor .tiptap blockquote {
+  border-left: 3px solid oklch(0.85 0 0);
+  padding-left: 1rem;
+  color: oklch(0.50 0 0);
+}
+
+.dark .tiptap-editor .tiptap blockquote {
+  border-left-color: oklch(0.35 0 0);
+  color: oklch(0.60 0 0);
+}
+
+/* Horizontal rule */
+.tiptap-editor .tiptap hr {
+  border: none;
+  border-top: 1px solid oklch(0.88 0 0);
+  margin: 1.5rem 0;
+}
+
+.dark .tiptap-editor .tiptap hr {
+  border-top-color: oklch(0.28 0 0);
+}
+
+/* Image styling */
+.tiptap-editor .tiptap img {
+  max-width: 100%;
+  border-radius: 0.5rem;
+}
+
+/* Highlight mark */
+.tiptap-editor .tiptap mark {
+  background-color: oklch(0.90 0.10 90);
+  border-radius: 0.125rem;
+  padding: 0.05rem 0.15rem;
+}
+
+.dark .tiptap-editor .tiptap mark {
+  background-color: oklch(0.45 0.10 90);
+}
+
+/* System preference dark mode (when 'system' is selected and no class override) */
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    /* Backgrounds - Clean darks */
+    --color-olympus-bg: oklch(0.13 0 0);
+    --color-olympus-sidebar: oklch(0.11 0 0);
+    --color-olympus-surface: oklch(0.16 0 0);
+    --color-olympus-elevated: oklch(0.18 0 0);
+
+    /* Glass surfaces */
+    --color-olympus-glass: oklch(0.16 0 0 / 0.98);
+    --color-olympus-glass-hover: oklch(0.20 0 0);
+
+    /* Borders */
+    --color-olympus-border: oklch(0.28 0 0);
+    --color-olympus-border-subtle: oklch(0.22 0 0);
+
+    /* Primary - Same blue */
+    --color-olympus-primary: oklch(0.60 0.15 250);
+    --color-olympus-primary-hover: oklch(0.65 0.15 250);
+    --color-olympus-primary-muted: oklch(0.60 0.15 250 / 0.12);
+    --color-olympus-primary-glow: oklch(0.60 0.15 250 / 0.2);
+
+    /* Text - White hierarchy */
+    --color-olympus-text: oklch(0.95 0 0);
+    --color-olympus-text-muted: oklch(0.70 0 0);
+    --color-olympus-text-subtle: oklch(0.50 0 0);
+
+    /* Status colors */
+    --color-olympus-success: oklch(0.60 0.12 145);
+    --color-olympus-warning: oklch(0.65 0.10 70);
+    --color-olympus-error: oklch(0.60 0.14 25);
+
+    /* Agent status */
+    --color-agent-working: oklch(0.60 0.12 145);
+    --color-agent-idle: oklch(0.50 0 0);
+    --color-agent-offline: oklch(0.35 0 0);
+
+    /* Shadows - Darker */
+    --shadow-sm: 0 1px 2px 0 oklch(0 0 0 / 0.2);
+    --shadow-md: 0 4px 6px -1px oklch(0 0 0 / 0.3), 0 2px 4px -2px oklch(0 0 0 / 0.2);
+    --shadow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.35), 0 4px 6px -4px oklch(0 0 0 / 0.2);
+    --shadow-xl: 0 20px 25px -5px oklch(0 0 0 / 0.4), 0 8px 10px -6px oklch(0 0 0 / 0.25);
+
+    --shadow-glow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.25);
+    --shadow-glow-md: 0 4px 6px -1px oklch(0 0 0 / 0.3);
+    --shadow-glow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.35);
+
+    --shadow-card: 0 0 0 1px var(--color-olympus-border-subtle);
+    --shadow-card-hover: 0 0 0 1px var(--color-olympus-border), 0 2px 4px 0 oklch(0 0 0 / 0.2);
+  }
+}
