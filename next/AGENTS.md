@@ -126,3 +126,13 @@ Keep SSE connections and their command POSTs on the same Avok process. Replicas 
 same PostgreSQL event log. To forward volatile updates between processes, configure
 `REALTIME_PEERS` with comma-separated internal HTTPS origins and provision the same separate
 `REALTIME_PEER_KEY` on those peers. Restrict the forwarding route to the private network.
+
+## Worker and test stacks
+
+- Laravel Rust 0.1.4 builds its own Tokio runtime inside `Application::run`. Avok starts with
+  a `RUST_MIN_STACK` floor of 8 MiB before the framework starts its workers. The binary applies
+  the same floor to HTTP, queue and scheduler commands and preserves higher operator settings.
+  On Unix it uses process replacement so supervisors retain their normal signal handling.
+- `next/.cargo/config.toml` and Rust CI set `RUST_MIN_STACK=8388608` for test threads. Framework
+  request and database wrappers can copy large future states in debug builds. Continue boxing
+  large futures at the source, particularly when passing storage work into a transaction.

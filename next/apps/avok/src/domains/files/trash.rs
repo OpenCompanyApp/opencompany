@@ -192,7 +192,7 @@ pub(crate) async fn move_to_trash(
     actor: &str,
     id: &str,
 ) -> laravel::Result<()> {
-    mutate(scope, async {
+    mutate(scope, || async {
         let first = item(scope, id, None).await?;
         let mut metadata = first
             .metadata
@@ -232,7 +232,7 @@ pub(crate) async fn restore(
     actor: &str,
     id: &str,
 ) -> laravel::Result<()> {
-    mutate(scope, async {
+    mutate(scope, || async {
         let first = root(scope, id).await?;
         if first.purge_started_at.is_some() {
             return Err(conflict("Permanent removal has started for this entry."));
@@ -314,7 +314,10 @@ pub(crate) async fn purge(
     actor: &str,
     id: &str,
 ) -> laravel::Result<()> {
-    mutate(scope, async { claim(scope, root(scope, id).await?).await }).await?;
+    mutate(scope, || async {
+        claim(scope, root(scope, id).await?).await
+    })
+    .await?;
     finish_purge(scope, log, settings, Some(actor), id).await
 }
 
@@ -335,7 +338,7 @@ async fn finish_purge(
     actor: Option<&str>,
     id: &str,
 ) -> laravel::Result<()> {
-    mutate(scope, async {
+    mutate(scope, || async {
         let Some(first) = rows::any_trashed(scope, id)
             .await?
             .filter(is_root)
@@ -411,7 +414,7 @@ async fn purge_expired(
 ) -> laravel::Result<()> {
     let claimed = scope
         .serialize(async || {
-            mutate(scope, async {
+            mutate(scope, || async {
                 let Some(first) =
                     rows::any_trashed(scope, id)
                         .await?

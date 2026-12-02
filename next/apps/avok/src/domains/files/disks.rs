@@ -220,7 +220,7 @@ pub(crate) async fn create_disk(
     options: &Map<String, Value>,
 ) -> laravel::Result<WorkspaceDisk> {
     validate(settings, driver, options)?;
-    super::mutate(scope, async {
+    super::mutate(scope, || async {
         create_locked(scope, name, driver, options).await
     })
     .await
@@ -235,7 +235,7 @@ pub(crate) async fn update_disk(
     enabled: Option<bool>,
     options: Option<Map<String, Value>>,
 ) -> laravel::Result<WorkspaceDisk> {
-    super::mutate(scope, async {
+    super::mutate(scope, || async {
         let row = disk(scope, id).await?;
         let mut changes = DiskChanges::default();
         if let Some(name) = name {
@@ -274,7 +274,7 @@ pub(crate) async fn update_disk(
 
 /// Set an enabled disk as the sole workspace default.
 pub(crate) async fn make_default(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
-    super::mutate(scope, async {
+    super::mutate(scope, || async {
         let row = disk(scope, id).await?;
         if !row.enabled {
             return Err(conflict("Cannot set a disabled disk as default."));
@@ -309,7 +309,7 @@ pub(crate) async fn make_default(scope: &WorkspaceScope, id: &str) -> laravel::R
 
 /// Remove only a non-default disk with no live or trashed references.
 pub(crate) async fn remove_disk(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
-    super::mutate(scope, async {
+    super::mutate(scope, || async {
         let row = disk(scope, id).await?;
         if row.is_default || rows::disk_count(scope, id, true).await? != 0 {
             return Err(conflict(

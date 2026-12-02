@@ -58,7 +58,7 @@ pub async fn replace_contents(
         ));
     }
     let mut staged = None;
-    let result = mutate(scope, async {
+    let result = mutate(scope, || async {
         let mut current = item(scope, id, Some(false)).await?;
         let path = current
             .storage_path

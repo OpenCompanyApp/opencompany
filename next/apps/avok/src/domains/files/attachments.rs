@@ -45,7 +45,7 @@ pub(crate) async fn stage(
         .content_type()
         .filter(|value| value.len() <= 255)
         .unwrap_or("application/octet-stream");
-    mutate(scope, async {
+    mutate(scope, || async {
         check_quota(scope, settings, size).await?;
         let bytes = upload.bytes().await?;
         let hash = content_hash(&bytes);

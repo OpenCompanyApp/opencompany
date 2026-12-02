@@ -1,0 +1,3 @@
+[env]
+# Give Avok's test executors the same stack margin as its process workers.
+RUST_MIN_STACK = "8388608"

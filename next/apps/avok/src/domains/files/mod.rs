@@ -28,17 +28,21 @@ use crate::{
 };
 
 /// Serialize hierarchy, quota and disk configuration changes in the same scope.
-pub(super) async fn mutate<T: Send>(
-    scope: &WorkspaceScope,
-    operation: impl Future<Output = laravel::Result<T>> + Send,
-) -> laravel::Result<T> {
-    WorkspaceScope::transaction(|| {
+pub(super) fn mutate<'a, T: Send + 'a, F>(
+    scope: &'a WorkspaceScope,
+    operation: impl FnOnce() -> F + Send + 'a,
+) -> impl Future<Output = laravel::Result<T>> + Send + 'a
+where
+    F: Future<Output = laravel::Result<T>> + Send + 'a,
+{
+    // Keep the storage operation out of the transaction's inline state.
+    WorkspaceScope::transaction(move || {
+        let operation = Box::pin(operation());
         Box::pin(async {
             scope.serialize_workspace("files").await?;
             operation.await
         })
     })
-    .await
 }
 
 pub(crate) fn invalid(field: &str, message: &str) -> laravel::Error {
@@ -145,7 +149,7 @@ pub async fn create_folder(
     disk: Option<&str>,
 ) -> laravel::Result<WorkspaceFile> {
     validate_name(name)?;
-    mutate(scope, async {
+    mutate(scope, || async {
         destination(scope, folder, disk).await?;
         if let Some(existing) = rows::sibling(scope, folder, name).await? {
             return if existing.is_folder {
@@ -181,7 +185,7 @@ pub async fn update_metadata(
     if let Some(name) = patch.name {
         validate_name(name)?;
     }
-    mutate(scope, async {
+    mutate(scope, || async {
         let row = item(scope, id, None).await?;
         let name = patch.name.unwrap_or(&row.name);
         let parent = patch.parent.unwrap_or(row.parent_id.as_deref());
@@ -346,7 +350,7 @@ pub async fn upload(
             "The file exceeds the installation upload limit.",
         ));
     }
-    mutate(scope, async {
+    mutate(scope, || async {
         destination(scope, data.folder, data.disk).await?;
         if rows::sibling(scope, data.folder, data.name)
             .await?
@@ -399,7 +403,7 @@ pub async fn copy(
     name: Option<&str>,
     staged: &mut Option<StagedObject>,
 ) -> laravel::Result<WorkspaceFile> {
-    mutate(scope, async {
+    mutate(scope, || async {
         let source = item(scope, source, Some(false)).await?;
         let bytes = contents(scope, settings, &source).await?;
         upload(
@@ -430,4 +434,31 @@ pub async fn versions(
 ) -> laravel::Result<Vec<rows::WorkspaceFileVersion>> {
     item(scope, id, Some(false)).await?;
     rows::versions(scope, id).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Uuid, WorkspaceScope, mutate};
+    use laravel::{config::filesystems::Filesystems, storage::StorageManager};
+    use std::{mem::size_of_val, path::Path};
+
+    #[test]
+    fn files_transaction_keeps_storage_future_off_the_request_stack() {
+        let store = StorageManager::new(&Filesystems::default(), Path::new("."));
+        let disk = store.disk("local").unwrap();
+        let scope = WorkspaceScope::new(Uuid::new_v4());
+
+        // With the S3 feature the storage future is large even for a local disk.
+        // Compare with the pre-fix shape, which captured the whole state inline.
+        let storage = async { disk.put("fixture", "bytes").await };
+        let inline = async { storage.await };
+        let boxed = mutate(&scope, || async { disk.put("fixture", "bytes").await });
+        eprintln!(
+            "Files storage future inline: {} bytes, boxed transaction: {} bytes",
+            size_of_val(&inline),
+            size_of_val(&boxed)
+        );
+        assert!(size_of_val(&boxed) < size_of_val(&inline));
+        assert!(size_of_val(&boxed) <= 16 * 1024);
+    }
 }
