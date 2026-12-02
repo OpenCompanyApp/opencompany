@@ -67,7 +67,16 @@ async fn setup_commits_owner_and_workspace_and_rotates_cookie(app: Application) 
         .assert_json_path("data.0.id", workspace_id);
 }
 
-#[laravel::test]
+fn database_sessions() -> Application {
+    app::testing::configure()
+        .with_config(|config, _| {
+            config.session.driver = laravel::config::session::Driver::Database;
+        })
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = database_sessions)]
 async fn login_accepts_php_bcrypt_and_logout_invalidates_that_session(app: Application) {
     // Recorded PHP-compatible bcrypt $2y$ format, using the test fixture's password.
     let hash = "$2y$04$dMtttkFdOa.4he9XlfQEaOOePW9/6pOjiP7dpTHqTmEnFP3rpELh2";
@@ -83,10 +92,18 @@ async fn login_accepts_php_bcrypt_and_logout_invalidates_that_session(app: Appli
         .post("/api/v1/auth/login")
         .with_cookies_from(&cookies)
         .header("x-xsrf-token", csrf(&cookies))
-        .json(json!({"email": "php@example.test", "password": "test-password"}))
+        .json(json!({"email": "php@example.test", "password": "test-password", "remember": true}))
         .await;
     conforms(&login, "post", "/auth/login", 200).assert_json_path("user.id", "php-human");
     assert_ne!(csrf(&cookies), csrf(&login));
+    assert!(login.cookie("remember_web").is_some());
+    let stored = laravel::db::query!(
+        "SELECT count(*)::bigint FROM web_sessions WHERE user_id = 'php-human'"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
+    assert_eq!(stored, Some(1));
     app.get("/api/v1/me")
         .with_cookies_from(&login)
         .await
@@ -379,4 +396,63 @@ async fn bad_login_is_throttled_and_completed_setup_stays_closed(app: Applicatio
             .await;
         conforms(&response, "post", path, 403).assert_json_path("code", code);
     }
+}
+
+#[laravel::test]
+async fn invitation_never_switches_a_signed_in_account_or_replaces_membership_role(
+    app: Application,
+) {
+    let workspace = uuid::Uuid::new_v4();
+    identity::actor_in_workspace("already-member", workspace, "admin")
+        .await
+        .unwrap();
+    let another = uuid::Uuid::new_v4();
+    identity::actor_in_workspace("different-member", another, "viewer")
+        .await
+        .unwrap();
+    let id = uuid::Uuid::new_v4();
+    let expired = uuid::Uuid::new_v4();
+    laravel::db::query!(
+        "UPDATE users SET email = CASE id WHEN 'already-member' THEN 'already@example.test'
+        ELSE 'different@example.test' END WHERE id IN ('already-member', 'different-member')"
+    )
+    .update()
+    .await
+    .unwrap();
+    laravel::db::query!("INSERT INTO workspace_invitations
+        (id, workspace_id, email, inviter_id, token, created_at) VALUES
+        ({id}, {workspace}, 'already@example.test', 'already-member', 'member-invite', CURRENT_TIMESTAMP),
+        ({expired}, {workspace}, 'already@example.test', 'already-member', 'expired-invite', CURRENT_TIMESTAMP - INTERVAL '8 days')")
+        .insert().await.unwrap();
+
+    let expired = app.get("/api/v1/invitations/expired-invite").await;
+    conforms(&expired, "get", "/invitations/{token}", 404);
+    let path = "/api/v1/invitations/member-invite/accept";
+    let guest = app.get("/api/v1/auth/csrf").await;
+    let response = app.post(path).with_cookies_from(&guest)
+        .header("x-xsrf-token", csrf(&guest))
+        .json(json!({"name": "Duplicate", "password": "valid-password", "password_confirmation": "valid-password"})).await;
+    conforms(&response, "post", "/invitations/{token}/accept", 409);
+
+    let wrong = app
+        .get("/api/v1/auth/csrf")
+        .with_session(app::testing::acting_as("different-member"))
+        .await;
+    let response = app
+        .post(path)
+        .with_cookies_from(&wrong)
+        .header("x-xsrf-token", csrf(&wrong))
+        .await;
+    conforms(&response, "post", "/invitations/{token}/accept", 403);
+    let member = app
+        .get("/api/v1/auth/csrf")
+        .with_session(app::testing::acting_as("already-member"))
+        .await;
+    let response = app
+        .post(path)
+        .with_cookies_from(&member)
+        .header("x-xsrf-token", csrf(&member))
+        .await;
+    conforms(&response, "post", "/invitations/{token}/accept", 200)
+        .assert_json_path("me.memberships.0.role", "admin");
 }
