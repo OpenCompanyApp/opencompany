@@ -734,12 +734,15 @@ mod loop_tests {
                 21 => {
                     let result = answers.expect("working note edit");
                     assert_eq!(result["status"], "updated", "{result}");
-                    json!({"command": "cat /workspace/changes.ndjson"})
+                    json!({"command": "cat /workspace/changes.ndjson", "responseFormat": "structured"})
                 }
                 22 => {
                     let result = answers.expect("polling through the shell");
                     assert!(result["next_cursor"].is_string(), "{result}");
-                    assert_eq!(result["truncated"], false, "{result}");
+                    // The shell omits a false top-level flag. Structured cat
+                    // metadata distinguishes a drained poll from a cut page.
+                    assert_eq!(result["data"]["truncated"], false, "{result}");
+                    assert!(result.get("truncated").is_none(), "{result}");
                     json!({"command": "/bin/vfs_rm --path /me/notes/private-plan.md"})
                 }
                 23 => {
