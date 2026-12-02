@@ -54,7 +54,12 @@ jobs:
       - name: Detect workspace members
         id: members
         run: |
-          if ls -d apps/*/ crates/*/ >/dev/null 2>&1; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+          # Any member manifest under apps/ or crates/ means there is something to check.
+          if find apps crates -mindepth 2 -maxdepth 2 -name Cargo.toml 2>/dev/null | grep -q .; then
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Toolchain
         if: steps.members.outputs.any == 'true'
         run: rustup show active-toolchain || rustup toolchain install
