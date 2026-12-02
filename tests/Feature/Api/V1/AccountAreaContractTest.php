@@ -179,7 +179,7 @@ class AccountAreaContractTest extends TestCase
     public function test_recovery_replays_with_refreshed_signed_credentials(): void
     {
         Queue::fake();
-        config(['telegram.mini_app.enabled' => true]);
+        config(['telegram.mini_app_enabled' => true]);
         $actor = User::factory()->create();
         $this->workspace->members()->attach($actor->id, ['id' => (string) Str::uuid(), 'role' => 'admin']);
         UserExternalIdentity::create([

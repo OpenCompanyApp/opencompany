@@ -293,6 +293,7 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', '/telegram/diagnostics', 200)->assertJsonPath('failed_receipts_24h', 0);
         $this->requestContract('GET', '/telegram/receipts', 200)->assertJsonCount(0, 'data');
         $this->requestContract('GET', '/telegram/deliveries', 200)->assertJsonCount(0, 'data');
+        $this->withHeader('Idempotency-Key', 'expire-telegram-interactions');
         $this->requestContract('POST', '/telegram/repairs', 200, ['actions' => ['expire_interactions']]);
         $this->requestContract('POST', '/telegram/repairs', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
         $this->withHeader('Idempotency-Key', 'telegram-test-send');

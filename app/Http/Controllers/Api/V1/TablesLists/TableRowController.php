@@ -43,9 +43,11 @@ final class TableRowController extends AreaController
     public function store(RowRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
         $record = TableController::find($table);
+        $data = [$request->validated('data')];
+        $tables->assertRowReferences($record, $data);
 
-        return app(IdempotentReplay::class)->run($request, function () use ($record, $request, $tables): JsonResponse {
-            $rows = $tables->addRows($record, [$request->validated('data')], (string) $request->actor()->id, strict: true);
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $data, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, $data, (string) $request->actor()->id, strict: true);
 
             return $this->created(new RowResource($rows->first()));
         });
@@ -77,9 +79,11 @@ final class TableRowController extends AreaController
     public function bulkCreate(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
         $record = TableController::find($table);
+        $data = array_column($request->validated('rows'), 'data');
+        $tables->assertRowReferences($record, $data);
 
-        return app(IdempotentReplay::class)->run($request, function () use ($record, $request, $tables): JsonResponse {
-            $rows = $tables->addRows($record, array_column($request->validated('rows'), 'data'), (string) $request->actor()->id, strict: true);
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $data, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, $data, (string) $request->actor()->id, strict: true);
 
             return $this->created(new RowBatchResource($rows));
         });
