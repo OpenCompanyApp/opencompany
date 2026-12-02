@@ -32,4 +32,3 @@ export interface User {
   role?: 'admin' | 'editor' | 'viewer' | 'owner'
   externalIdentities?: UserExternalIdentity[]
 }
-

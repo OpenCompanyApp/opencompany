@@ -139,7 +139,7 @@
       variant="danger"
       :loading="confirmDialogLoading"
       @confirm="handleSignOut"
-      
+
     />
 
   </div>

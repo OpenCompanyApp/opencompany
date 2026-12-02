@@ -66,7 +66,7 @@
             @keydown.up.prevent="selectPrev"
             @keydown.enter.prevent="executeSelected"
             @keydown.tab.prevent="handleTab"
-            
+
           />
 
           <!-- Search scope indicator -->
