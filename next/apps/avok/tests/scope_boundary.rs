@@ -119,13 +119,16 @@ impl Audit<'_> {
         let scoped_entry_point = workspace_helper && self.inside_models;
         let associated_io =
             segments.len() > 1 && (UNASSOCIATED.contains(&symbol) || INSTANCE_IO.contains(&symbol));
+        // File cleanup is a storage operation. Require its exact fully
+        // qualified type so this cannot exempt an ORM delete.
+        let storage_delete = segments == ["laravel", "storage", "Disk", "delete"];
         if (db_path && !safe_descriptor)
             || segments
                 .iter()
                 .any(|name| matches!(*name, "sqlx" | "laravel_database" | "laravel_rust_database"))
             || segments == ["laravel"]
             || (!self.inside_models && matches!(symbol, "model" | "ScopedQuery" | "ScopedChanges"))
-            || (associated_io && !scoped_entry_point)
+            || (associated_io && !scoped_entry_point && !storage_delete)
             || (self.inside_models && symbol.starts_with("__") && segments.len() > 1)
         {
             self.failures.push(segments.join("::"));

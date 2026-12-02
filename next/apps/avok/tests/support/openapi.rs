@@ -34,6 +34,17 @@ pub fn assert_response<'a>(
         .is_some()
     {
         assert_json_body(method, path, status, &response.json());
+    } else if result
+        .pointer("/content/application~1octet-stream")
+        .is_some()
+    {
+        assert_eq!(
+            response
+                .headers()
+                .get("content-type")
+                .and_then(|header| header.to_str().ok()),
+            Some("application/octet-stream"),
+        );
     } else {
         assert!(
             response.text().is_empty(),
