@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Domain\Work\Application;
+
+use App\Models\ApprovalRequest;
+use App\Models\Channel;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
+
+/** Workspace approval reads and creation of human-authored requests with no executable context. */
+class ManageApprovals
+{
+    /** @return Builder<ApprovalRequest> */
+    public function query(?string $status = null, ?string $search = null): Builder
+    {
+        return ApprovalRequest::forWorkspace()->with(['requester', 'respondedBy'])
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($search !== null, fn ($query) => $query->where(fn ($match) => $match
+                ->whereLike('title', '%'.$search.'%')
+                ->orWhereLike('description', '%'.$search.'%')));
+    }
+
+    /** @param array<string, mixed> $data Validated fields from a human client. */
+    public function create(array $data): ApprovalRequest
+    {
+        $requester = User::query()
+            ->where('id', $data['requester_id'])
+            ->where('type', 'agent')
+            ->where('workspace_id', workspace()->id)
+            ->firstOrFail();
+
+        $channel = Channel::query()
+            ->where('id', $data['channel_id'])
+            ->where('workspace_id', workspace()->id)
+            ->firstOrFail();
+
+        $approval = ApprovalRequest::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => workspace()->id,
+            'type' => $data['type'],
+            'title' => $data['title'],
+            'description' => $data['description'] ?? '',
+            'requester_id' => $requester->id,
+            'channel_id' => $channel->id,
+            'amount' => $data['amount'] ?? null,
+            'status' => 'pending',
+            'tool_execution_context' => null,
+        ]);
+
+        return $approval->load(['requester', 'channel']);
+    }
+}

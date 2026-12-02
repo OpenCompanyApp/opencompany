@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Work;
+
+use App\Domain\Work\Application\ManageTasks;
+use App\Domain\Work\Application\UnknownTaskReference;
+use App\Http\Requests\V1\EmptyRequest;
+use App\Http\Requests\V1\Work\TaskListRequest;
+use App\Http\Requests\V1\Work\TaskTransitionRequest;
+use App\Http\Requests\V1\Work\TaskWriteRequest;
+use App\Http\Requests\V1\Work\WorkCursorRequest;
+use App\Http\Resources\V1\CursorResourceCollection;
+use App\Http\Resources\V1\Work\TaskCountsResource;
+use App\Http\Resources\V1\Work\TaskDetailResource;
+use App\Http\Resources\V1\Work\TaskResource;
+use App\Models\Task;
+use DomainException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/** Translates workspace task operations into the public work contract. */
+class TaskController
+{
+    public function __construct(private ManageTasks $tasks) {}
+
+    public function index(TaskListRequest $request): CursorResourceCollection
+    {
+        $filters = $this->taskInput($request->validated());
+        if (isset($filters['status'])) {
+            $filters['status'] = explode(',', $filters['status']);
+        }
+
+        $query = $this->apply(fn () => $this->tasks->query($filters), $filters);
+
+        return new CursorResourceCollection(
+            $query->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
+                ->cursorPaginate($request->limit(), cursor: $request->position()),
+            TaskResource::class,
+        );
+    }
+
+    public function counts(EmptyRequest $request): TaskCountsResource
+    {
+        return new TaskCountsResource($this->tasks->counts());
+    }
+
+    public function show(EmptyRequest $request, string $workspace, string $task): TaskDetailResource
+    {
+        return new TaskDetailResource($this->tasks->show($task)->loadMissing([
+            'subtasks.requester', 'parentTask.agent', 'parentTask.requester', 'agentRun',
+        ]));
+    }
+
+    public function subtasks(WorkCursorRequest $request, string $workspace, string $task): CursorResourceCollection
+    {
+        $parent = Task::forWorkspace()->findOrFail($task);
+
+        return new CursorResourceCollection(
+            Task::forWorkspace()->where('parent_task_id', $parent->id)->with(['agent', 'requester'])
+                ->whereNotNull('created_at')->orderBy('created_at')->orderBy('id')
+                ->cursorPaginate($request->limit(), cursor: $request->position()),
+            TaskResource::class,
+        );
+    }
+
+    public function store(TaskWriteRequest $request, ReplayWorkCreation $replay): JsonResponse
+    {
+        $data = $this->taskInput($request->validated());
+        $data['requesterId'] = (string) $request->actor()->id;
+
+        return $replay->run($request, fn () => (new TaskResource($this->apply(fn () => $this->tasks->create($data))))
+            ->response()->setStatusCode(201));
+    }
+
+    public function update(TaskWriteRequest $request, string $workspace, string $task): TaskResource
+    {
+        $data = $this->taskInput($request->validated());
+
+        return new TaskResource($this->apply(fn () => $this->tasks->update($task, $data, protectRuntime: true)));
+    }
+
+    public function destroy(EmptyRequest $request, string $workspace, string $task): Response
+    {
+        $this->apply(fn () => $this->tasks->delete($task));
+
+        return response()->noContent();
+    }
+
+    public function transition(TaskTransitionRequest $request, string $workspace, string $task): TaskResource
+    {
+        $input = $request->validated();
+        $action = $input['action'];
+        $payload = $input['result'] ?? $input['reason'] ?? null;
+
+        return new TaskResource($this->apply(fn () => $action === 'start'
+            ? $this->tasks->start($task)
+            : $this->tasks->transition($task, $action, $payload)));
+    }
+
+    /**
+     * Translate the older service input keys at one boundary. Runtime jobs and
+     * the unversioned API still use those keys until cutover.
+     */
+    private function taskInput(array $input): array
+    {
+        $keys = [
+            'agent_id' => 'agentId', 'channel_id' => 'channelId',
+            'requester_id' => 'requesterId', 'due_at' => 'dueAt',
+            'parent_task_id' => 'parentTaskId', 'list_item_id' => 'listItemId',
+        ];
+        $values = [];
+        foreach ($input as $key => $value) {
+            $values[$keys[$key] ?? $key] = $value;
+        }
+
+        return $values;
+    }
+
+    /** Map domain refusals without disguising unexpected queue/storage errors. */
+    private function apply(callable $operation, array $references = []): mixed
+    {
+        try {
+            $this->tasks->assertWorkspaceReferences($references);
+
+            return $operation();
+        } catch (UnknownTaskReference) {
+            throw new NotFoundHttpException;
+        } catch (DomainException $exception) {
+            throw new ConflictHttpException($exception->getMessage(), $exception);
+        }
+    }
+}

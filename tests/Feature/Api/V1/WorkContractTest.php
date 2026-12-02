@@ -1,0 +1,238 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Models\AgentRunRecord;
+use App\Models\ApprovalRequest;
+use App\Models\Channel;
+use App\Models\Message;
+use App\Models\Task;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\AssertsOpenApi;
+use Tests\TestCase;
+
+/** Exercises the public work contract through authenticated HTTP requests. */
+class WorkContractTest extends TestCase
+{
+    use AssertsOpenApi;
+    use RefreshDatabase;
+
+    private const PREFIX = '/workspaces/{workspace}';
+
+    private function callWork(string $method, string $path, int $status, array $body = [], array $parameters = [], array $headers = []): TestResponse
+    {
+        $url = '/api/v1'.strtr(self::PREFIX.$path, [
+            '{workspace}' => $this->workspace->id,
+            ...$parameters,
+        ]);
+
+        return $this->assertOpenApi(
+            $this->json($method, $url, $body, $headers),
+            $method, self::PREFIX.explode('?', $path)[0], $status,
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function routes(): iterable
+    {
+        foreach ([
+            'GET' => ['/tasks', '/tasks/counts', '/tasks/{task}', '/tasks/{task}/subtasks',
+                '/tasks/{task}/steps', '/tasks/{task}/steps/{step}', '/agent-runs', '/agent-runs/{run}',
+                '/approvals', '/approvals/{approval}', '/activity', '/work-participants', '/work-status', '/token-usage'],
+            'POST' => ['/tasks', '/tasks/{task}/transitions', '/tasks/{task}/steps',
+                '/tasks/{task}/steps/{step}/complete', '/agent-runs/{run}/revert',
+                '/approvals', '/approvals/{approval}/decision'],
+            'PATCH' => ['/tasks/{task}', '/tasks/{task}/steps/{step}'],
+            'DELETE' => ['/tasks/{task}'],
+        ] as $method => $paths) {
+            foreach ($paths as $path) {
+                yield "$method $path" => [$method, $path];
+            }
+        }
+    }
+
+    #[DataProvider('routes')]
+    public function test_work_routes_enforce_the_authentication_and_tenant_boundary(string $method, string $path): void
+    {
+        $ids = array_fill_keys(['{task}', '{step}', '{approval}', '{run}'], (string) Str::uuid());
+        $this->callWork($method, $path, 401, parameters: $ids)->assertJsonPath('code', 'unauthenticated');
+
+        $viewer = User::factory()->create();
+        $this->actingAs($viewer);
+        $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'foreign-work']);
+        $this->callWork($method, $path, 404, parameters: ['{workspace}' => $foreign->id] + $ids)
+            ->assertJsonPath('code', 'not_found');
+
+        if ($method !== 'GET') {
+            WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $viewer->id)
+                ->update(['role' => 'viewer']);
+            $this->callWork($method, $path, 403, parameters: $ids)->assertJsonPath('code', 'role_read_only');
+        }
+    }
+
+    public function test_task_lifecycle_and_child_resources_use_scoped_ids(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+
+        $this->callWork('POST', '/tasks', 422)->assertJsonValidationErrors(['title']);
+        $this->callWork('POST', '/tasks', 422, ['title' => 'Draft'])->assertJsonValidationErrors(['idempotency_key']);
+        $newTask = ['title' => 'Draft', 'priority' => 'high'];
+        $key = ['Idempotency-Key' => 'new-task'];
+        $created = $this->callWork('POST', '/tasks', 201, $newTask, headers: $key)
+            ->assertJsonPath('requester_id', $human->id)->assertJsonPath('status', 'pending');
+        $this->callWork('POST', '/tasks', 201, array_reverse($newTask, true), headers: $key)
+            ->assertExactJson($created->json());
+        $this->callWork('POST', '/tasks', 409, ['title' => 'Duplicate payload'], headers: $key);
+
+        $task = $created->json('id');
+        $path = ['{task}' => $task];
+        $this->callWork('PATCH', '/tasks/{task}', 422, ['title' => ''], $path)->assertJsonValidationErrors(['title']);
+        $this->callWork('PATCH', '/tasks/{task}', 200, ['title' => 'Updated draft'], $path)
+            ->assertJsonPath('title', 'Updated draft');
+
+        $this->callWork('POST', '/tasks', 201, ['title' => 'Review', 'parent_task_id' => $task], headers: [
+            'Idempotency-Key' => 'child-task',
+        ])->assertJsonPath('parent_task_id', $task);
+        $this->callWork('GET', '/tasks/counts', 200)->assertJsonPath('total', 1);
+        $this->callWork('GET', '/tasks/{task}/subtasks', 200, parameters: $path)->assertJsonCount(1, 'data');
+
+        $this->callWork('POST', '/tasks/{task}/steps', 422, [], $path)->assertJsonValidationErrors(['description']);
+        $step = $this->callWork('POST', '/tasks/{task}/steps', 201, ['description' => 'Collect notes'], $path, [
+            'Idempotency-Key' => 'new-step',
+        ])->json('id');
+        $stepPath = $path + ['{step}' => $step];
+        $this->callWork('GET', '/tasks/{task}/steps', 200, parameters: $path)->assertJsonPath('data.0.id', $step);
+        $this->callWork('GET', '/tasks/{task}/steps/{step}', 200, parameters: $stepPath)->assertJsonPath('task_id', $task);
+        $this->callWork('PATCH', '/tasks/{task}/steps/{step}', 422, ['step_type' => 'unknown'], $stepPath)->assertJsonValidationErrors(['step_type']);
+        $this->callWork('PATCH', '/tasks/{task}/steps/{step}', 200, ['step_type' => 'decision'], $stepPath)
+            ->assertJsonPath('step_type', 'decision');
+        $this->callWork('POST', '/tasks/{task}/steps/{step}/complete', 200, parameters: $stepPath)
+            ->assertJsonPath('status', 'completed');
+
+        $this->callWork('POST', '/tasks/{task}/transitions', 422, ['action' => 'unknown'], $path)->assertJsonValidationErrors(['action']);
+        foreach (['start' => 'active', 'pause' => 'paused', 'resume' => 'active', 'complete' => 'completed'] as $action => $state) {
+            $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => $action], $path)->assertJsonPath('status', $state);
+        }
+        $this->callWork('POST', '/tasks/{task}/transitions', 409, ['action' => 'start'], $path);
+
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: $path)
+            ->assertJsonPath('status', 'completed')->assertJsonPath('steps.0.id', $step)->assertJsonCount(1, 'subtasks');
+        $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'foreign-task']);
+        $foreignTask = $this->task($human, $foreign);
+        $this->callWork('GET', '/tasks/{task}', 404, parameters: ['{task}' => $foreignTask->id]);
+        $this->callWork('POST', '/tasks', 404, ['title' => 'Foreign child', 'parent_task_id' => $foreignTask->id], headers: [
+            'Idempotency-Key' => 'foreign-child',
+        ]);
+        $this->callWork('DELETE', '/tasks/{task}', 204, parameters: $path)->assertNoContent();
+    }
+
+    public function test_task_and_activity_keysets_are_stable_across_equal_timestamps(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $now = now()->startOfSecond();
+        $first = $this->task($human, $this->workspace, [
+            'status' => 'completed', 'created_at' => $now, 'started_at' => $now->copy()->subMinute(), 'completed_at' => $now,
+        ]);
+        $second = $this->task($human, $this->workspace, [
+            'status' => 'completed', 'created_at' => $now, 'started_at' => $now->copy()->subMinute(), 'completed_at' => $now,
+        ]);
+
+        foreach (['/tasks', '/activity?type=task_completed'] as $path) {
+            $list = $path.(str_contains($path, '?') ? '&' : '?').'limit=1';
+            $page = $this->callWork('GET', $list, 200)->assertJsonPath('meta.has_more', true);
+            $last = $this->callWork('GET', $list.'&cursor='.$page->json('meta.next_cursor'), 200)
+                ->assertJsonPath('meta.has_more', false);
+            $field = $path === '/tasks' ? 'data.0.id' : 'data.0.subject.id';
+            $this->assertEqualsCanonicalizing([$first->id, $second->id], [$page->json($field), $last->json($field)]);
+            $this->callWork('GET', $list.'&cursor='.$last->json('meta.prev_cursor'), 200)->assertExactJson($page->json());
+            $this->callWork('GET', $list.'&cursor=invalid', 422)->assertJsonValidationErrors(['cursor']);
+        }
+
+        $this->callWork('GET', '/tasks?status=unknown', 422)->assertJsonValidationErrors(['status']);
+        $this->callWork('GET', '/activity?since=invalid', 422)->assertJsonValidationErrors(['since']);
+        $this->callWork('GET', '/activity?type=task_started', 200)->assertJsonCount(2, 'data');
+    }
+
+    public function test_approval_scope_is_redacted_and_every_answer_goes_through_the_atomic_resolver(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $self = ApprovalRequest::factory()->access()->create(['workspace_id' => $this->workspace->id, 'requester_id' => $human->id]);
+        $selfPath = ['{approval}' => $self->id];
+        $this->callWork('POST', '/approvals/{approval}/decision', 403, ['decision' => 'approved'], $selfPath)
+            ->assertJsonPath('code', 'approval_self_resolution_forbidden');
+
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id]);
+        $body = ['type' => 'access', 'title' => 'Read file', 'requester_id' => $agent->id, 'channel_id' => $channel->id];
+        $this->callWork('POST', '/approvals', 422, $body + ['tool_execution_context' => ['op' => 'example']])
+            ->assertJsonValidationErrors(['tool_execution_context']);
+        $approval = $this->callWork('POST', '/approvals', 201, $body, headers: ['Idempotency-Key' => 'new-approval'])
+            ->assertJsonPath('can_resolve', true)->json('id');
+        $path = ['{approval}' => $approval];
+        ApprovalRequest::findOrFail($approval)->update([
+            'tool_execution_context' => ['vfs_approval' => ['subject' => 'files/report', 'approval_tool' => 'read']],
+        ]);
+        $this->callWork('GET', '/approvals?status=pending', 200)->assertJsonCount(2, 'data');
+        $this->callWork('GET', '/approvals/{approval}', 200, parameters: $path)
+            ->assertJsonPath('scope', 'read')->assertJsonMissingPath('tool_execution_context');
+        $this->callWork('POST', '/approvals/{approval}/decision', 422, ['decision' => 'rejected', 'scope' => 'broader'], $path)
+            ->assertJsonValidationErrors(['scope']);
+
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $human->id)->update(['role' => 'member']);
+        $this->callWork('POST', '/approvals/{approval}/decision', 403, ['decision' => 'rejected'], $path)
+            ->assertJsonPath('code', 'approval_role_required');
+        $this->assertDatabaseHas('approval_requests', ['id' => $approval, 'status' => 'pending']);
+
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $human->id)->update(['role' => 'approver']);
+        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'rejected'], $path)
+            ->assertJsonPath('responder_id', $human->id)->assertJsonPath('can_resolve', false);
+        $this->callWork('POST', '/approvals/{approval}/decision', 409, ['decision' => 'approved'], $path);
+    }
+
+    public function test_activity_omits_unreadable_channel_events_and_reports_work_totals(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        foreach (['public', 'private'] as $type) {
+            $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => $type]);
+            Message::factory()->create(['channel_id' => $channel->id, 'author_id' => $human->id]);
+        }
+
+        $this->callWork('GET', '/activity?type=message', 200)->assertJsonCount(1, 'data');
+        $this->callWork('GET', '/work-participants', 200)->assertJsonPath('data.0.id', $human->id);
+        $this->callWork('GET', '/work-status', 200)->assertJsonPath('messages_total', 2);
+        $this->callWork('GET', '/token-usage?period=all', 200)->assertJsonPath('summary.prompt_tokens', 0);
+        $this->callWork('GET', '/token-usage?period=yesterday', 422)->assertJsonValidationErrors(['period']);
+    }
+
+    public function test_agent_run_is_visible_through_the_task_and_can_be_reverted(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $task = $this->task($human, $this->workspace);
+        $run = AgentRunRecord::ensureForTask($task, AgentRunRecord::KIND_ASSIGNED_TASK);
+        $path = ['{run}' => $run->id];
+        $this->callWork('GET', '/agent-runs', 200)->assertJsonPath('data.0.id', $run->id);
+        $this->callWork('GET', '/agent-runs/{run}', 200, parameters: $path)->assertJsonPath('task_id', $task->id);
+        $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id])->assertJsonPath('run.id', $run->id);
+        $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path)
+            ->assertExactJson(['reverted' => 0, 'conflicts' => []]);
+    }
+
+    private function task(User $requester, Workspace $workspace, array $fields = []): Task
+    {
+        return Task::create($fields + [
+            'id' => (string) Str::uuid(), 'workspace_id' => $workspace->id, 'requester_id' => $requester->id,
+            'title' => 'Test task', 'type' => 'custom', 'status' => 'pending', 'priority' => 'normal', 'source' => 'manual',
+        ]);
+    }
+}

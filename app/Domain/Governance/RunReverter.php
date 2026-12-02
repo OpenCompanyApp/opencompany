@@ -45,13 +45,30 @@ class RunReverter
             ->get();
 
         foreach ($records as $record) {
-            $applied = DB::transaction(fn (): bool => $this->undo($record));
+            $applied = DB::transaction(function () use ($record, $human): ?bool {
+                // Claim and stamp the same record inside the transaction
+                // that undoes its effect. Concurrent requests and a retry
+                // after a partial run both skip already committed changes.
+                $locked = ChangeRecord::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
+                if ($locked->reverted_at !== null) {
+                    return null;
+                }
+                if (! $this->undo($locked)) {
+                    return false;
+                }
+
+                $locked->update(['reverted_at' => now(), 'reverted_by_id' => $human->id]);
+
+                return true;
+            });
+            if ($applied === null) {
+                continue;
+            }
             if (! $applied) {
                 $conflicts[] = ['subject_type' => class_basename($record->subject_type), 'subject_id' => $record->subject_id, 'operation' => $record->operation];
 
                 continue;
             }
-            $record->update(['reverted_at' => now(), 'reverted_by_id' => $human->id]);
             $reverted++;
         }
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
+use App\Events\WorkApprovalChanged;
 use App\Models\Concerns\BelongsToWorkspace;
 use Database\Factories\ApprovalRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -95,6 +96,12 @@ class ApprovalRequest extends Model
 
             if (! $approval->workspace_id && app()->bound('currentWorkspace')) {
                 $approval->workspace_id = app('currentWorkspace')->id;
+            }
+        });
+
+        static::created(function (self $approval): void {
+            if ($approval->workspace_id !== null) {
+                safeBroadcast(new WorkApprovalChanged($approval, 'created'), 'public approval creation');
             }
         });
     }

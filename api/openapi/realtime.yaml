@@ -39,12 +39,18 @@ channels:
     events:
       TaskUpdated:
         fields: [action, 'task: {id, status, title, parentTaskId}']
+      task.updated:
+        description: Invalidate affected task and aggregate queries. The action can be deleted.
+        fields: [action, 'task: {id, status, title, parent_task_id}']
   'workspace.{id}.approvals':
     kind: private
     access: Workspace participant
     events:
       'App\Events\ApprovalCreated':
         fields: ['approval: legacy approval with requester']
+      approval.updated:
+        description: Refresh the approval through the API to obtain its viewer-specific permissions and redacted scope.
+        fields: ['action: created or resolved', 'approval: {id, workspace_id, status}']
   'workspace.{id}.vfs':
     kind: private
     access: Workspace participant
@@ -76,6 +82,9 @@ channels:
     events:
       TaskUpdated:
         fields: [action, 'task: {id, status, title, parentTaskId}']
+      task.updated:
+        description: Invalidate affected task and aggregate queries. The action can be deleted.
+        fields: [action, 'task: {id, status, title, parent_task_id}']
   'App.Models.User.{id}':
     kind: private
     access: The user with the exact ID
