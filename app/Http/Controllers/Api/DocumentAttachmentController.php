@@ -2,66 +2,32 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Concerns\AuthorizesDocumentAccess;
+use App\Domain\Docs\Application\DocumentAttachments;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentAttachment;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
-/**
- * Document attachments: listing needs `document.read`, uploading and
- * deleting `document.write` (GIN-1199).
- */
+/** Legacy attachment representation over the shared document attachment operations. */
 class DocumentAttachmentController extends Controller
 {
-    use AuthorizesDocumentAccess;
+    public function __construct(private readonly DocumentAttachments $attachments) {}
 
-    public function index(Request $request, string $documentId): mixed
+    /** @return Collection<int, DocumentAttachment> */
+    public function index(Request $request, string $documentId): Collection
     {
-        $this->authorizedDocument($request, $documentId, 'document.read');
-
-        return DocumentAttachment::with('uploadedBy')
-            ->where('document_id', $documentId)
-            ->orderBy('created_at', 'desc')
-            ->get();
+        return $this->attachments->query($request->user(), $documentId)->orderByDesc('created_at')->get();
     }
 
-    public function store(Request $request, string $documentId): mixed
+    public function store(Request $request, string $documentId): DocumentAttachment
     {
-        $this->authorizedDocument($request, $documentId, 'document.write');
-
-        $file = $request->file('file');
-        $workspaceId = workspace()->id;
-        $path = $file->store("{$workspaceId}/document-attachments", 'public');
-
-        $attachment = DocumentAttachment::create([
-            'id' => Str::uuid()->toString(),
-            'document_id' => $documentId,
-            'uploaded_by_id' => auth()->id(),
-            'filename' => $file->hashName(),
-            'original_name' => $file->getClientOriginalName(),
-            'mime_type' => $file->getMimeType(),
-            'size' => $file->getSize(),
-            'url' => '/storage/' . $path,
-        ]);
-
-        return $attachment->load('uploadedBy');
+        return $this->attachments->upload($request->user(), $documentId, $request->file('file'));
     }
 
-    public function destroy(Request $request, string $documentId, string $attachmentId): \Illuminate\Http\JsonResponse
+    public function destroy(Request $request, string $documentId, string $attachmentId): JsonResponse
     {
-        $this->authorizedDocument($request, $documentId, 'document.write');
-
-        $attachment = DocumentAttachment::where('id', $attachmentId)
-            ->where('document_id', $documentId)
-            ->firstOrFail();
-
-        // Delete file from storage
-        $path = str_replace('/storage/', '', $attachment->url);
-        Storage::disk('public')->delete($path);
-
-        $attachment->delete();
+        $this->attachments->delete($request->user(), $documentId, $attachmentId);
 
         return response()->json(['success' => true]);
     }
