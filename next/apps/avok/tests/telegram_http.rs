@@ -1,0 +1,458 @@
+//! Exercise the real Avok webhook, receipt state, queue and Mini App contract
+//! with a deterministic model and a loopback Bot API.
+
+mod support;
+
+#[path = "support/openapi.rs"]
+mod openapi;
+
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use app::{
+    domains::{
+        chat::{self, MessageActor, MessageDraft},
+        events::EventLog,
+        runtime::{
+            approvals::WorkApprovalHook,
+            tools::{
+                Approval, ApprovalHook, CallSlot, RunBudgets, Tool, ToolContext, ToolPolicy, ToolSource,
+                ToolRegistry, ToolSpec,
+            },
+            turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
+            worker::{PreparedRun, RuntimeHost, RuntimeWorker},
+        },
+    },
+    models::{chat as store, runtime::AgentRun, workspace_scope::WorkspaceScope},
+};
+use async_trait::async_trait;
+use laravel::{
+    config::{Env, app::App},
+    crypt::{Cipher, Encrypter},
+    db::sqlx,
+    testing::{MakesConsoleRequests, MakesHttpRequests},
+    time::Timestamp,
+};
+use opencompany_ai::{
+    AiError, ChatRequest, Event, Message, StopReason, ToolCall, ToolDefinition, Usage,
+};
+use opencompany_authz::{Decision, facts::ToolContext as PolicyContext, policy::ActionClass};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+const BOT: &str = "123456:avok_fixture_token";
+const SECRET: &str = "avok_test_webhook";
+const HOOK: &str = "/api/webhooks/chat/telegram";
+const WORKSPACES: &str = "/telegram/mini-app/workspaces";
+const CONTEXT: &str = "/telegram/mini-app/workspaces/{workspace}/context";
+const PANEL: &str = "/telegram/mini-app/workspaces/{workspace}/panels/{panel}";
+const RECEIPTS: &str = "/workspaces/{workspace}/telegram/receipts";
+const REPLAY: &str = "/workspaces/{workspace}/telegram/receipts/{receipt}/replay";
+
+struct EchoHost;
+
+#[async_trait]
+impl ToolPolicy for EchoHost {
+    async fn context(
+        &self,
+        _: &ToolContext<'_>,
+        _: &ToolSpec,
+        _: &ToolCall,
+    ) -> laravel::Result<PolicyContext> {
+        Ok(PolicyContext::default())
+    }
+}
+
+#[async_trait]
+impl ApprovalHook for EchoHost {
+    async fn resolve(
+        &self,
+        context: &ToolContext<'_>,
+        slot: &CallSlot,
+        call: &ToolCall,
+        signature: &str,
+        decision: &Decision,
+    ) -> laravel::Result<Approval> {
+        WorkApprovalHook
+            .resolve(context, slot, call, signature, decision)
+            .await
+    }
+}
+
+struct GatedTool;
+
+#[async_trait]
+impl Tool for GatedTool {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            definition: ToolDefinition {
+                name: "telegram_fixture_gate".into(),
+                description: "Test a governed Telegram approval.".into(),
+                parameters: json!({"type": "object", "additionalProperties": false}),
+            },
+            action_class: ActionClass::ReversibleEdit,
+            source: ToolSource::BuiltIn,
+            model_visible: true,
+            definition_revision: None,
+        }
+    }
+
+    async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+        Ok(json!({"result": "approved"}))
+    }
+}
+
+impl DeltaSink for EchoHost {
+    fn publish(&self, _: &AgentRun, _: u32, _: DeltaKind, _: &str) {}
+}
+
+#[async_trait]
+impl RuntimeHost for EchoHost {
+    async fn prepare(
+        &self,
+        scope: &WorkspaceScope,
+        run: &AgentRun,
+    ) -> laravel::Result<PreparedRun> {
+        let channel = run.channel_id.as_deref().ok_or_else(chat::not_found)?;
+        let trigger = run
+            .trigger_message_id
+            .as_deref()
+            .ok_or_else(chat::not_found)?;
+        let row = store::message(scope, channel, trigger)
+            .await?
+            .ok_or_else(chat::not_found)?;
+        let mut registry = ToolRegistry::new(*scope);
+        registry.register(Arc::new(GatedTool))?;
+        Ok(PreparedRun {
+            provider: Box::new(EchoProvider(row.content.clone())),
+            registry,
+            frame: ChatRequest::new("fixture", vec![Message::user(row.content)]),
+            budgets: RunBudgets {
+                max_steps: 2,
+                max_output_tokens: 512,
+                max_delegation_depth: 1,
+            },
+        })
+    }
+
+    async fn delivered(&self, _: &WorkspaceScope, _: &AgentRun) -> laravel::Result<Option<String>> {
+        Ok(None)
+    }
+
+    async fn deliver(
+        &self,
+        scope: &WorkspaceScope,
+        run: &AgentRun,
+        text: &str,
+    ) -> laravel::Result<()> {
+        chat::post_message(
+            &EventLog::default(),
+            MessageActor::Agent {
+                workspace: scope,
+                agent_id: run.agent_id.as_deref().ok_or_else(chat::not_found)?,
+                on_behalf_of: run.on_behalf_of_user_id.as_deref(),
+                run_id: Some(run.id),
+            },
+            run.channel_id.as_deref().ok_or_else(chat::not_found)?,
+            MessageDraft::new(text, None, &[])?,
+        )
+        .await?;
+        Ok(())
+    }
+}
+
+struct EchoProvider(String);
+
+#[async_trait]
+impl TurnProvider for EchoProvider {
+    fn identity(&self) -> TurnIdentity<'_> {
+        TurnIdentity {
+            requested_provider: "fixture",
+            requested_model: "fixture",
+            resolved_provider: "fixture",
+            resolved_model: "fixture",
+        }
+    }
+
+    fn output_limit(&self) -> u32 {
+        512
+    }
+    fn supports_tools(&self) -> bool {
+        true
+    }
+    fn estimate(&self, _: Usage) -> Option<f64> {
+        None
+    }
+
+    async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+        let gated = self.0 == "ask approval"
+            && !matches!(request.messages.last(), Some(Message::Tool { .. }));
+        let (output, reason) = if gated {
+            (
+                Event::ToolCallEnd {
+                    index: 0,
+                    call: ToolCall {
+                        id: "fixture-approve".into(),
+                        name: "telegram_fixture_gate".into(),
+                        arguments: json!({}),
+                        signature: None,
+                    },
+                },
+                StopReason::ToolCalls,
+            )
+        } else {
+            (
+                Event::TextDelta {
+                    index: 0,
+                    delta: format!("Echo: {}", self.0),
+                },
+                StopReason::Stop,
+            )
+        };
+        Ok(ProviderTurn::Streaming(Box::pin(
+            futures_util::stream::iter([Ok(output), Ok(Event::Stop { reason })]),
+        )))
+    }
+}
+
+/// The first authenticated reply send hits a Telegram rate limit. The durable
+/// row should hold its delay and the next attempt should record the message ID.
+async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<()>) {
+    use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+
+    async fn send(
+        State(writes): State<Arc<Mutex<Vec<Value>>>>,
+        Json(body): Json<Value>,
+    ) -> (StatusCode, Json<Value>) {
+        let mut writes = writes.lock().unwrap();
+        writes.push(body);
+        if writes.len() == 1 {
+            (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(
+                    json!({"ok":false,"error_code":429,"description":"Too Many Requests", "parameters":{"retry_after":2}}),
+                ),
+            )
+        } else {
+            (
+                StatusCode::OK,
+                Json(json!({"ok":true,"result":{"message_id":88}})),
+            )
+        }
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let writes = Arc::new(Mutex::new(Vec::new()));
+    // axum path parameters must occupy a full segment. Keep the fixture generic
+    // and assert the resulting wire destination in the test.
+    let routes = Router::new()
+        .route("/{bot}/sendMessage", post(send))
+        .route(
+            "/{bot}/answerCallbackQuery",
+            post(|| async { Json(json!({"ok":true, "result":true})) }),
+        )
+        .with_state(Arc::clone(&writes));
+    let task = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    (address, writes, task)
+}
+
+async fn seed(db: &support::ScratchDatabase, workspace: Uuid, other: Uuid, encrypted: &str) {
+    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary','personal'),($2,'Other','other','personal')")
+        .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO users (id,name,type,workspace_id) VALUES
+        ('tg-human','Telegram Human','human',NULL),('tg-foreign','Other Human','human',NULL),
+        ('tg-member','Telegram Member','human',NULL),
+        ('tg-agent','Telegram Agent','agent',$1)",
+    )
+    .bind(workspace)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO workspace_members (id,workspace_id,user_id,role) VALUES
+        (gen_random_uuid(),$1,'tg-human','admin'),(gen_random_uuid(),$2,'tg-foreign','admin'),
+        (gen_random_uuid(),$1,'tg-member','member')",
+    )
+    .bind(workspace)
+    .bind(other)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO integration_settings (id,workspace_id,integration_id,config,enabled)
+        VALUES ('tg-setting',$1,'telegram',$2,true),('tg-other-setting',$3,'telegram',$2,true)",
+    )
+    .bind(workspace)
+    .bind(encrypted)
+    .bind(other)
+    .execute(&db.pool)
+    .await
+    .unwrap();
+    // Two bots sharing a token can sign discovery launches, but ingress requires
+    // a unique webhook secret. The test removes the second verified secret.
+    sqlx::query("UPDATE integration_settings SET enabled = false WHERE id='tg-other-setting'")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission,requires_approval)
+        VALUES ('tg-fixture-gate','tg-agent','tool','telegram_fixture_gate','allow',true)")
+        .execute(&db.pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO user_external_identities (id,user_id,provider,external_id)
+        VALUES ('tg-link','tg-human','telegram','12'),('tg-member-link','tg-member','telegram','14')",
+    )
+    .execute(&db.pool)
+    .await
+    .unwrap();
+}
+
+fn init_data() -> String {
+    use laravel_core::crypt::hmac;
+    let user = r#"{"id":12,"username":"linked"}"#;
+    let date = Timestamp::now().as_second().to_string();
+    let key = hex::decode(hmac::sign(b"WebAppData", [BOT])).unwrap();
+    let body = format!("auth_date={date}\nuser={user}");
+    let signature = hmac::sign(&key, [&body]);
+    url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("auth_date", &date)
+        .append_pair("user", user)
+        .append_pair("hash", &signature)
+        .finish()
+}
+
+fn telegram_message(update_id: u64, message_id: u64, actor: u64, text: &str) -> Value {
+    json!({"update_id": update_id, "message":{
+        "message_id":message_id,"from":{"id":actor,"is_bot":false,"first_name":"Person"},
+        "chat":{"id":actor,"type":"private"}, "date":Timestamp::now().as_second(),"text":text}})
+}
+
+#[tokio::test]
+async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
+    support::ScratchDatabase::run(|db| async move {
+        assert!(db.migrate().status.success());
+        let (bot_api, writes, bot) = fake_bot().await;
+        let key = Encrypter::generate_key(Cipher::Aes256Cbc);
+        let encrypter = Encrypter::from_config(&App { key: Some(key.clone()), ..Default::default() }).unwrap();
+        let encrypted = encrypter.encrypt_string(&json!({"api_key":BOT,"webhook_secret":SECRET,
+            "default_agent_id":"tg-agent","bot_username":"test_bot"}).to_string()).unwrap();
+        let workspace = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        seed(&db, workspace, other, &encrypted).await;
+        let env = Env::from_iter([
+            ("APP_ENV","testing"), ("APP_URL","http://localhost"), ("APP_KEY",key.as_str()),
+            ("CACHE_STORE","memory"), ("SESSION_DRIVER","memory"), ("DATABASE_URL",db.url()),
+            ("QUEUE_CONNECTION","database"), ("TELEGRAM_BOT_API_BASE_URL",bot_api.as_str()),
+            ("TELEGRAM_TEXT_BATCH_WINDOW_SECONDS","1"),
+        ]);
+        let worker = RuntimeWorker { host: Arc::new(EchoHost), encrypter };
+        let app = app::app::configure(env).unwrap().with_services(move |services| {
+            services.instance(worker);
+        }).create();
+
+        // A bad proof cannot create a receipt. A redelivery increments only
+        // the duplicate counter, and adjacent plain text is one prompt.
+        app.post(HOOK).header("x-telegram-bot-api-secret-token", "wrong")
+            .json(telegram_message(99, 99, 12, "invalid secret")).await.assert_status(401);
+        let first = telegram_message(100, 1, 12, "hello");
+        for update in [first.clone(), first, telegram_message(101, 2, 12, "world"),
+            telegram_message(102, 3, 13, "untrusted")] {
+            app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
+                .json(update).await.assert_status(200);
+        }
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM telegram_update_receipts")
+            .fetch_one(&db.pool).await.unwrap();
+        assert_eq!(count, 3);
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        app.command("queue:work --stop-when-empty").await.assert_successful();
+        let (status, attempts, due): (String, i32, bool) = sqlx::query_as(
+            "SELECT status,attempts,available_at IS NOT NULL FROM telegram_deliveries",
+        ).fetch_one(&db.pool).await.unwrap();
+        assert_eq!((status.as_str(), attempts, due), ("pending", 1, true));
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        app.command("queue:work --stop-when-empty").await.assert_successful();
+
+        let sent: (String, i32, Option<String>) = sqlx::query_as(
+            "SELECT status,attempts,telegram_message_id FROM telegram_deliveries",
+        ).fetch_one(&db.pool).await.unwrap();
+        assert_eq!(sent, ("sent".into(), 2, Some("88".into())));
+        let receipts: Vec<(String, String, i32)> = sqlx::query_as(
+            "SELECT update_id,status,duplicate_count FROM telegram_update_receipts ORDER BY update_id",
+        ).fetch_all(&db.pool).await.unwrap();
+        assert_eq!(receipts, [("100".into(),"processed".into(),1),("101".into(),"processed".into(),0),("102".into(),"untrusted".into(),0)]);
+        let messages: i64 = sqlx::query_scalar("SELECT count(*) FROM messages")
+            .fetch_one(&db.pool).await.unwrap();
+        assert_eq!(messages, 2);
+        {
+            let writes = writes.lock().unwrap();
+            assert_eq!(writes.len(), 2);
+            assert_eq!(writes[0], writes[1]);
+            assert_eq!(writes[1]["chat_id"], 12);
+            assert_eq!(writes[1]["reply_parameters"]["message_id"], 1);
+            assert_eq!(writes[1]["text"], "Echo: hello\nworld");
+        }
+
+        // A workspace or browser session cannot substitute for Mini App proof.
+        let launch = json!({"init_data":init_data()});
+        let prefix = "/api/v1/telegram/mini-app/workspaces";
+        let result = app.post(prefix).json(launch.clone()).await;
+        openapi::assert_response(&result, "post", WORKSPACES, 200);
+        assert_eq!(result.json()["data"].as_array().unwrap().len(), 1);
+        let context = app.post(format!("{prefix}/{workspace}/context")).json(launch.clone()).await;
+        openapi::assert_response(&context, "post", CONTEXT, 200);
+        let panel = app.post(format!("{prefix}/{workspace}/panels/identity")).json(launch.clone()).await;
+        openapi::assert_response(&panel, "post", PANEL, 200);
+        let denied = app.post(format!("{prefix}/{other}/context")).json(launch).await;
+        openapi::assert_response(&denied, "post", CONTEXT, 404);
+        let bad = app.post(prefix).json(json!({"init_data":"hash=bad"})).await;
+        openapi::assert_response(&bad, "post", WORKSPACES, 401);
+
+        let receipt_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM telegram_update_receipts WHERE update_id='100'",
+        ).fetch_one(&db.pool).await.unwrap();
+        let listed = app.get(format!("/api/v1/workspaces/{workspace}/telegram/receipts"))
+            .with_session(app.scope(async || app::testing::acting_as("tg-human")).await).await;
+        openapi::assert_response(&listed, "get", RECEIPTS, 200);
+        let denied = app.post(format!("/api/v1/workspaces/{other}/telegram/receipts/{receipt_id}/replay"))
+            .with_session(app.scope(async || app::testing::acting_as("tg-foreign")).await)
+            .with_session(json!({"_token":"telegram-xsrf"}))
+            .header("x-xsrf-token","telegram-xsrf").header("idempotency-key","retry-a")
+            .await;
+        openapi::assert_response(&denied, "post", REPLAY, 404);
+        // A private member sees a read-only card. An eligible approver
+        // receives buttons, and copying one to another user cannot consume it.
+        for (update, actor) in [(103, 12), (104, 14)] {
+            app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
+                .json(telegram_message(update, 5, actor, "ask approval")).await.assert_status(200);
+        }
+        tokio::time::sleep(Duration::from_secs(4)).await;
+        app.command("queue:work --stop-when-empty").await.assert_successful();
+        let token = {
+            let writes = writes.lock().unwrap();
+            let approval = writes.iter().find(|call| call["chat_id"] == 12 && call.get("reply_markup").is_some()).expect("approver's card");
+            let member_card = writes.iter().find(|call| call["chat_id"] == 14).expect("member's card");
+            assert!(member_card.get("reply_markup").is_none());
+            approval["reply_markup"]["inline_keyboard"][0][0]["callback_data"].as_str().unwrap().to_owned()
+        };
+        for (update, actor, expected) in [(105, 14, "pending"), (106, 12, "approved")] {
+            app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET).json(json!({
+                "update_id": update,
+                "callback_query": {
+                    "id": format!("{update}"), "from": {"id": actor, "is_bot": false, "first_name": "Person"},
+                    "data": token, "message": {"message_id":88, "chat":{"id":actor,"type":"private"}}
+                }
+            })).await.assert_status(200);
+            app.command("queue:work --stop-when-empty").await.assert_successful();
+            let state: String = sqlx::query_scalar(
+                "SELECT a.status FROM approval_requests a JOIN agent_runs r
+                 ON a.tool_execution_context->'runtime'->>'run_id' = r.id::text
+                 WHERE r.on_behalf_of_user_id = 'tg-human'",
+            ).fetch_one(&db.pool).await.unwrap();
+            assert_eq!(state, expected);
+        }
+        bot.abort();
+    }).await;
+}

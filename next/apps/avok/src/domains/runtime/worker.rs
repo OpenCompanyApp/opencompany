@@ -222,7 +222,12 @@ impl ProcessAgentRun {
             }
         };
         let gateway = laravel::resolve::<Gateway>().await?;
-        let reply = ReplyStream::new(&gateway, &scope, &run, host);
+        let (draft, preview) =
+            match crate::domains::telegram::drafts::DraftPreview::open(&scope, &run).await {
+                Ok(Some((draft, preview))) => (Some(draft), Some(preview)),
+                _ => (None, None),
+            };
+        let reply = ReplyStream::new(&gateway, &scope, &run, host, draft.as_ref());
         let runner = TurnLoop {
             provider: prepared.provider.as_ref(),
             tools: &prepared.registry,
@@ -232,7 +237,12 @@ impl ProcessAgentRun {
             encrypter: &worker.encrypter,
             budgets: prepared.budgets,
         };
-        let outcome = runner.execute(&scope, lease, prepared.frame).await;
+        let execute = runner.execute(&scope, lease, prepared.frame);
+        tokio::pin!(execute);
+        let outcome = tokio::select! {
+            result = &mut execute => result,
+            () = crate::domains::telegram::drafts::DraftPreview::drive(preview) => execute.as_mut().await,
+        };
         match outcome {
             Ok(TurnOutcome::Ready(text)) => {
                 // Commit message/event and terminal bookkeeping together. A
@@ -241,7 +251,9 @@ impl ProcessAgentRun {
                     if routine {
                         Ok(())
                     } else {
-                        host.deliver(&scope, run, &text).await
+                        host.deliver(&scope, run, &text).await?;
+                        Box::pin(crate::domains::telegram::deliver::record_reply(&scope, run))
+                            .await
                     }
                 })
                 .await
@@ -271,9 +283,16 @@ impl ProcessAgentRun {
                     }
                 }
             }
-            Ok(TurnOutcome::Parked(_)) => {
-                runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
-                    .await?;
+            Ok(TurnOutcome::Parked(approvals)) => {
+                if runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
+                    .await?
+                {
+                    // Work owns the committed requests even if the notification fails.
+                    let _ = Box::pin(crate::domains::telegram::approvals::notify(
+                        &scope, &run, &approvals,
+                    ))
+                    .await;
+                }
                 reply.close(true);
             }
             Ok(TurnOutcome::Fenced) => {

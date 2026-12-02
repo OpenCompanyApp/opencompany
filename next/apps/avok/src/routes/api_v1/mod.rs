@@ -8,6 +8,7 @@ use laravel::{
     routing::{CurrentRoute, Router},
     session::StartSession,
 };
+mod telegram_mini_app;
 
 macro_rules! areas {
     ($($area:ident),+ $(,)?) => {
@@ -25,6 +26,7 @@ areas!(
     docs,
     files_calendar,
     invitations,
+    telegram_ops,
     me,
     people,
     realtime,
@@ -74,7 +76,16 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
 
 /// Mount each area and render unknown paths using the API error contract.
 pub(crate) fn register(router: &mut Router) {
+    router.post(
+        "/webhooks/chat/telegram",
+        crate::domains::telegram::verify::webhook,
+    );
+    router.post(
+        "/webhooks/telegram",
+        crate::domains::telegram::verify::retired,
+    );
     router.prefix("/v1").group(|router| {
+        telegram_mini_app::register_telegram(router);
         router
             .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
             .middleware(StartSession)

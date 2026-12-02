@@ -18,6 +18,7 @@ pub(crate) mod people;
 pub mod tables;
 pub(crate) mod tables_lists_page;
 pub(crate) mod vfs;
+pub(crate) mod telegram;
 pub mod workspace_admin;
 pub mod workspace_scope;
 pub mod workspaces;

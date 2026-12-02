@@ -75,29 +75,49 @@ impl<'a> WorkAccess<'a> {
         channel: Option<&str>,
         body: Value,
     ) -> laravel::Result<()> {
-        let audience = match channel {
-            Some(id) => EventAudience::Channel {
-                channel_id: id.parse()?,
-            },
-            None => EventAudience::Workspace,
-        };
-        let mut event = EventEnvelope::new(
-            kind.parse()?,
-            "work".parse()?,
-            Actor {
-                kind: ActorType::Human,
-                id: Some(self.principal.id().parse()?),
-            },
-            audience,
-        );
-        event.route = Some(route);
-        event.public_payload = Some(body);
-        laravel::resolve::<EventLog>()
-            .await?
-            .append_current(self.scope(), event)
-            .await?;
-        Ok(())
+        append_for_human(
+            self.workspace,
+            self.principal.id(),
+            kind,
+            route,
+            channel,
+            body,
+        )
+        .await
     }
+}
+
+/// Emit the same Work projection for a human verified by another transport.
+pub(crate) async fn append_for_human(
+    workspace: &AuthorizedWorkspace,
+    actor: &str,
+    kind: &str,
+    route: EventRoute,
+    channel: Option<&str>,
+    body: Value,
+) -> laravel::Result<()> {
+    let audience = match channel {
+        Some(id) => EventAudience::Channel {
+            channel_id: id.parse()?,
+        },
+        None => EventAudience::Workspace,
+    };
+    let mut event = EventEnvelope::new(
+        kind.parse()?,
+        "work".parse()?,
+        Actor {
+            kind: ActorType::Human,
+            id: Some(actor.parse()?),
+        },
+        audience,
+    );
+    event.route = Some(route);
+    event.public_payload = Some(body);
+    laravel::resolve::<EventLog>()
+        .await?
+        .append_current(workspace.scope(), event)
+        .await?;
+    Ok(())
 }
 
 /// Map a rejected lifecycle or retry claim to the common response code.

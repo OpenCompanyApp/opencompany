@@ -135,6 +135,57 @@ impl Telegram {
         }
     }
 
+    /// Return the bot's current webhook state without credential fields.
+    pub async fn webhook_info(&self) -> Result<Value, Error> {
+        self.send_json(&BotApiCall {
+            method: "getWebhookInfo",
+            payload: json!({}),
+        })
+        .await
+        .map_err(Failure::into_error)
+    }
+
+    /// Register the installation's webhook with the configured shared secret.
+    /// The caller authorizes this provider change and selects the public URL.
+    pub async fn register_webhook(&self, url: &Url, updates: &[&str]) -> Result<(), Error> {
+        self.apply_setting(
+            "setWebhook",
+            json!({
+                "url": url.as_str(),
+                "allowed_updates": updates,
+                "secret_token": self.webhook_secret,
+            }),
+        )
+        .await
+    }
+
+    /// Synchronize the application's own command names and help text.
+    pub async fn sync_commands(&self, commands: &[(&str, &str)]) -> Result<(), Error> {
+        let commands: Vec<Value> = commands
+            .iter()
+            .map(|(command, description)| {
+                json!({
+                    "command": command,
+                    "description": description,
+                })
+            })
+            .collect();
+        self.apply_setting("setMyCommands", json!({"commands": commands}))
+            .await
+    }
+
+    async fn apply_setting(&self, method: &'static str, payload: Value) -> Result<(), Error> {
+        let result = self
+            .send_json(&BotApiCall { method, payload })
+            .await
+            .map_err(Failure::into_error)?;
+        if result == Value::Bool(true) {
+            Ok(())
+        } else {
+            Err(Error::InvalidResponse)
+        }
+    }
+
     /// Construct the same JSON payload used for delivery. Byte uploads expose
     /// only their accompanying fields because the file body is multipart.
     pub fn prepare(&self, operation: &Outbound<'_>) -> Result<BotApiCall, Error> {

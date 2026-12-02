@@ -35,6 +35,7 @@ pub(super) struct ReplyStream<'a> {
     route: Option<Route>,
     preview: Mutex<Preview>,
     observer: &'a dyn DeltaSink,
+    telegram_draft: Option<&'a crate::domains::telegram::drafts::DraftSink>,
 }
 
 impl<'a> ReplyStream<'a> {
@@ -43,6 +44,7 @@ impl<'a> ReplyStream<'a> {
         scope: &'a WorkspaceScope,
         run: &AgentRun,
         observer: &'a dyn DeltaSink,
+        telegram_draft: Option<&'a crate::domains::telegram::drafts::DraftSink>,
     ) -> Self {
         let route = (|| {
             if run.workspace_id != scope.id() {
@@ -67,6 +69,7 @@ impl<'a> ReplyStream<'a> {
             route,
             preview: Mutex::default(),
             observer,
+            telegram_draft,
         }
     }
 
@@ -107,6 +110,11 @@ impl<'a> ReplyStream<'a> {
 impl DeltaSink for ReplyStream<'_> {
     fn publish(&self, run: &AgentRun, turn: u32, kind: DeltaKind, delta: &str) {
         self.observer.publish(run, turn, kind, delta);
+        if matches!(kind, DeltaKind::Text)
+            && let Some(sink) = self.telegram_draft
+        {
+            sink.push(turn, delta);
+        }
         let (Some(route), Ok(mut preview)) = (&self.route, self.preview.lock()) else {
             return;
         };

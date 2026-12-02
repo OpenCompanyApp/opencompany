@@ -10,6 +10,7 @@ pub(crate) mod files_calendar;
 pub(crate) mod identity;
 pub(crate) mod people;
 mod replay;
+pub(crate) mod telegram_mini_app;
 pub(crate) mod workspace_admin;
 
 /// Render a generic 404 regardless of whether a missing path resembles a
@@ -24,5 +25,6 @@ pub mod realtime;
 pub(crate) mod routines_dev;
 pub mod setup;
 pub(crate) mod tables_lists;
+pub(crate) mod telegram_ops;
 pub(crate) mod work;
 pub mod workspaces;

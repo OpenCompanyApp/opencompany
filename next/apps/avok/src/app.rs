@@ -51,6 +51,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let vault = config::vault::Vault::from_env(&env);
     let file_settings = config::files::FileSettings::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
+    let telegram = crate::domains::telegram::settings::TelegramSettings::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
     let admin_settings =
         crate::domains::workspace_admin::settings::SettingsDefaults::from_env(&env)?;
@@ -87,6 +88,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(memory_defaults)
                 .instance(vault)
                 .instance(file_settings)
+                .instance(telegram)
                 .instance(spa)
                 .instance(client_settings)
                 .instance(admin_settings)
@@ -143,6 +145,17 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                             );
                         });
                     router
+                        .middleware((
+                            laravel::cookie::EncryptCookies::default(),
+                            laravel::session::StartSession,
+                        ))
+                        .group(|router| {
+                            router.get(
+                                "/telegram/link/{token}",
+                                crate::domains::telegram::link::claim,
+                            );
+                        });
+                    router
                         .prefix(crate::domains::agents::avatar::PREFIX)
                         .group(|router| {
                             router.get("/{avatar}", http::handlers::api_v1::agents::avatar);
@@ -168,6 +181,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .without_overlapping();
             schedule
                 .command("agent-runs:reconcile")
+                .every_minute()
+                .without_overlapping();
+            schedule
+                .command("telegram:reconcile")
                 .every_minute()
                 .without_overlapping();
             schedule

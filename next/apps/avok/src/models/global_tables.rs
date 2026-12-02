@@ -1286,6 +1286,7 @@ pub(super) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> larav
         .await?;
     Ok(())
 }
+
 /// Installation scheduler discovery. Return workspace IDs only. The routine
 /// repository rechecks each candidate slot under the tenant's write fence.
 pub(crate) async fn due_routine_workspaces(
@@ -1310,4 +1311,75 @@ pub(crate) async fn routine_retention_workspaces(
         .iter()
         .map(|row| row.try_get("workspace_id"))
         .collect()
+}
+
+/// Resolve credential candidates at ingress before any workspace is known.
+/// The caller verifies the exact provider proof and discards ambiguous matches
+/// before constructing a scope. This projection never leaves the server.
+pub(crate) async fn telegram_connections() -> laravel::Result<Vec<super::telegram::Setting>> {
+    db::query!(
+        "SELECT id, workspace_id, integration_id, config, enabled, is_default, account_alias
+        FROM public.integration_settings WHERE integration_id = 'telegram' AND enabled
+        ORDER BY is_default DESC, id"
+    )
+    .select_as()
+    .await
+}
+
+/// Return only the installation identity matching a verified Telegram sender.
+/// The caller still checks current human membership in the selected workspace.
+pub(crate) async fn telegram_identity(external_id: &str) -> laravel::Result<Option<String>> {
+    let row = db::query!(
+        "SELECT user_id FROM public.user_external_identities
+        WHERE provider = 'telegram' AND external_id = {external_id}"
+    )
+    .select_one()
+    .await?;
+    row.map(|row| row.try_get("user_id")).transpose()
+}
+
+/// Bind a verified external identity once. The existing unique provider key
+/// arbitrates cross-workspace races, and an existing owner cannot be replaced.
+pub(crate) async fn link_telegram_identity(
+    actor: &str,
+    external_id: &str,
+    display_name: Option<&str>,
+) -> laravel::Result<bool> {
+    let id = Uuid::new_v4().to_string();
+    db::query!("INSERT INTO public.user_external_identities
+        (id, user_id, provider, external_id, display_name, created_at, updated_at)
+        VALUES ({id}, {actor}, 'telegram', {external_id}, {display_name}, timezone('UTC', now()), timezone('UTC', now()))
+        ON CONFLICT (provider, external_id) DO NOTHING")
+        .insert().await?;
+    Ok(telegram_identity(external_id).await?.as_deref() == Some(actor))
+}
+
+/// Project workspace display metadata after membership and the Telegram proof
+/// have both been validated. This query cannot enumerate tenants.
+pub(crate) async fn telegram_workspace_label(
+    scope: &WorkspaceScope,
+) -> laravel::Result<(String, String)> {
+    let id = scope.id();
+    let row = db::query!("SELECT name, slug FROM public.workspaces WHERE id = {id}")
+        .select_one()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    Ok((row.try_get("name")?, row.try_get("slug")?))
+}
+
+/// Resolve a linked person's display label after launch authentication.
+pub(crate) async fn telegram_display_name(
+    external_id: &str,
+    actor: &str,
+) -> laravel::Result<Option<String>> {
+    let row = db::query!(
+        "SELECT display_name FROM public.user_external_identities
+        WHERE provider = 'telegram' AND external_id = {external_id} AND user_id = {actor}"
+    )
+    .select_one()
+    .await?;
+    Ok(row
+        .map(|row| row.try_get("display_name"))
+        .transpose()?
+        .flatten())
 }
