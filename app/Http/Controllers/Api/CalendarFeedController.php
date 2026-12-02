@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Calendar\Application\ManageCalendarFeeds;
 use App\Http\Controllers\Controller;
 use App\Models\CalendarEvent;
 use App\Models\CalendarFeed;
@@ -17,46 +18,42 @@ class CalendarFeedController extends Controller
     /**
      * @return Collection<int, mixed>
      */
-    public function index(): Collection
+    public function index(ManageCalendarFeeds $feeds): Collection
     {
-        return CalendarFeed::forWorkspace()->where('user_id', auth()->id())
+        return $feeds->query(workspace(), auth()->user())
             ->orderBy('created_at', 'desc')
             ->get()
-            ->map(function (CalendarFeed $feed) {
+            ->map(function (CalendarFeed $feed) use ($feeds) {
                 return [
                     'id' => $feed->id,
                     'name' => $feed->name,
                     'token' => $feed->token,
-                    'url' => url("/cal/{$feed->token}.ics"),
+                    'url' => $feeds->url($feed),
                     'createdAt' => $feed->created_at,
                 ];
             });
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ManageCalendarFeeds $feeds): JsonResponse
     {
         $request->validate([
             'name' => 'nullable|string|max:255',
         ]);
 
-        $feed = CalendarFeed::create([
-            'workspace_id' => workspace()->id,
-            'user_id' => auth()->id(),
-            'name' => $request->input('name', 'My Calendar'),
-        ]);
+        $feed = $feeds->create(workspace(), $request->user(), $request->input('name'));
 
         return response()->json([
             'id' => $feed->id,
             'name' => $feed->name,
             'token' => $feed->token,
-            'url' => url("/cal/{$feed->token}.ics"),
+            'url' => $feeds->url($feed),
             'createdAt' => $feed->created_at,
         ], 201);
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(string $id, ManageCalendarFeeds $feeds): JsonResponse
     {
-        $feed = CalendarFeed::forWorkspace()->where('user_id', auth()->id())->findOrFail($id);
+        $feed = $feeds->find(workspace(), auth()->user(), $id);
         $feed->delete();
 
         return response()->json(['success' => true]);

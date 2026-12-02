@@ -10,6 +10,9 @@ use Cron\CronExpression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Application service for workspace calendar event use cases.
@@ -62,9 +65,9 @@ class ManageCalendarEvents
 
     public function show(Workspace $workspace, string $id): CalendarEvent
     {
-        return CalendarEvent::forWorkspace($workspace)
-            ->with(['creator', 'attendees.user'])
-            ->findOrFail($id);
+        abort_unless(Str::isUuid($id), 404);
+
+        return $this->baseQuery($workspace)->findOrFail($id);
     }
 
     /**
@@ -124,6 +127,36 @@ class ManageCalendarEvents
         }
 
         return $event->load(['creator', 'attendees.user']);
+    }
+
+    /**
+     * Validate the final date range after applying a partial update to the
+     * current event. The row lock keeps two concurrent patches consistent.
+     */
+    public function updateValidated(Workspace $workspace, string $id, array $input): CalendarEvent
+    {
+        abort_unless(Str::isUuid($id), 404);
+
+        return DB::transaction(function () use ($workspace, $id, $input) {
+            $event = CalendarEvent::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
+            $start = $input['startAt'] ?? $event->start_at;
+            $end = array_key_exists('endAt', $input) ? $input['endAt'] : $event->end_at;
+            if ($end !== null && Carbon::parse($end)->lt(Carbon::parse($start))) {
+                throw ValidationException::withMessages(['end_at' => 'The end must be at or after the start.']);
+            }
+
+            return $this->update($workspace, $id, $input);
+        });
+    }
+
+    /** Explicit attendee references must belong to this workspace before writes. */
+    public function assertParticipant(Workspace $workspace, string $id): void
+    {
+        abort_unless(
+            $workspace->members()->where('users.id', $id)->exists()
+            || User::query()->whereKey($id)->where('workspace_id', $workspace->id)->where('type', 'agent')->exists(),
+            404,
+        );
     }
 
     public function delete(Workspace $workspace, string $id): void
@@ -200,7 +233,7 @@ class ManageCalendarEvents
         return $created;
     }
 
-    private function baseQuery(Workspace $workspace, ?string $userId = null): Builder
+    public function baseQuery(Workspace $workspace, ?string $userId = null): Builder
     {
         return CalendarEvent::forWorkspace($workspace)
             ->with(['creator', 'attendees.user'])
@@ -217,13 +250,11 @@ class ManageCalendarEvents
      */
     private function syncAttendees(CalendarEvent $event, array $attendeeIds): void
     {
-        $event->attendees()->delete();
+        // Keep RSVPs for participants who remain on an edited event.
+        $event->attendees()->whereNotIn('user_id', $attendeeIds)->delete();
 
-        foreach ($attendeeIds as $userId) {
-            $event->attendees()->create([
-                'user_id' => $userId,
-                'status' => 'pending',
-            ]);
+        foreach (array_unique($attendeeIds) as $userId) {
+            $event->attendees()->firstOrCreate(['user_id' => $userId], ['status' => 'pending']);
         }
     }
 
@@ -267,8 +298,8 @@ class ManageCalendarEvents
                     break;
                 }
 
-                $instance = $event->replicate();
-                $instance->id = $event->id;
+                // Occurrences inherit series metadata, including timestamps.
+                $instance = clone $event;
                 $instance->start_at = $nextDate;
                 if ($duration !== null) {
                     $instance->end_at = $nextDate->copy()->addSeconds($duration);

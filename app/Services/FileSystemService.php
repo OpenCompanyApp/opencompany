@@ -163,22 +163,30 @@ class FileSystemService
         $storagePath = $this->generateStoragePath($workspaceId, $file->getClientOriginalExtension());
 
         $bytes = (string) file_get_contents($file->getRealPath());
-        $filesystem->put($storagePath, $bytes);
+        if (! $filesystem->put($storagePath, $bytes)) {
+            throw new \RuntimeException('The storage disk could not write the file.');
+        }
 
-        return WorkspaceFile::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => $workspaceId,
-            'parent_id' => $parentId,
-            'name' => $file->getClientOriginalName(),
-            'is_folder' => false,
-            'storage_disk' => $workspaceDisk->driver,
-            'workspace_disk_id' => $workspaceDisk->id,
-            'storage_path' => $storagePath,
-            'mime_type' => $file->getMimeType(),
-            'size' => $file->getSize(),
-            'content_hash' => hash('sha256', $bytes),
-            'owner_id' => $ownerId,
-        ]);
+        try {
+            return WorkspaceFile::create([
+                'id' => Str::uuid()->toString(),
+                'workspace_id' => $workspaceId,
+                'parent_id' => $parentId,
+                'name' => $file->getClientOriginalName(),
+                'is_folder' => false,
+                'storage_disk' => $workspaceDisk->driver,
+                'workspace_disk_id' => $workspaceDisk->id,
+                'storage_path' => $storagePath,
+                'mime_type' => $file->getMimeType(),
+                'size' => $file->getSize(),
+                'content_hash' => hash('sha256', $bytes),
+                'owner_id' => $ownerId,
+            ]);
+        } catch (\Throwable $failure) {
+            $filesystem->delete($storagePath);
+
+            throw $failure;
+        }
     }
 
     /**
@@ -439,23 +447,31 @@ class FileSystemService
             pathinfo($file->name, PATHINFO_EXTENSION),
         );
 
-        $disk->copy($file->storage_path, $newStoragePath);
+        if (! $disk->copy($file->storage_path, $newStoragePath)) {
+            throw new \RuntimeException('The storage disk could not write the file.');
+        }
 
-        return WorkspaceFile::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => $file->workspace_id,
-            'parent_id' => $newParentId,
-            'name' => $newName ?? $file->name,
-            'is_folder' => false,
-            'storage_disk' => $file->storage_disk,
-            'workspace_disk_id' => $file->workspace_disk_id,
-            'storage_path' => $newStoragePath,
-            'mime_type' => $file->mime_type,
-            'size' => $file->size,
-            'content_hash' => $file->content_hash,
-            'owner_id' => $file->owner_id,
-            'metadata' => $file->metadata,
-        ]);
+        try {
+            return WorkspaceFile::create([
+                'id' => Str::uuid()->toString(),
+                'workspace_id' => $file->workspace_id,
+                'parent_id' => $newParentId,
+                'name' => $newName ?? $file->name,
+                'is_folder' => false,
+                'storage_disk' => $file->storage_disk,
+                'workspace_disk_id' => $file->workspace_disk_id,
+                'storage_path' => $newStoragePath,
+                'mime_type' => $file->mime_type,
+                'size' => $file->size,
+                'content_hash' => $file->content_hash,
+                'owner_id' => $file->owner_id,
+                'metadata' => $file->metadata,
+            ]);
+        } catch (\Throwable $failure) {
+            $disk->delete($newStoragePath);
+
+            throw $failure;
+        }
     }
 
     /**
