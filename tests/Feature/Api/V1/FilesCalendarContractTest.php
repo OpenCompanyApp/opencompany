@@ -234,6 +234,18 @@ class FilesCalendarContractTest extends TestCase
         $this->contract('GET', '/calendar/feeds/{feed}', 404, actual: "/calendar/feeds/{$foreignFeed}");
     }
 
+    public function test_legacy_pages_preserve_query_strings_when_switching_to_the_spa(): void
+    {
+        $this->actAsOwner();
+        config(['app.spa_base_path' => '/next']);
+
+        foreach (['files', 'calendar'] as $area) {
+            $legacy = "/w/{$this->workspace->slug}/{$area}?view=first&view=second&label=hello%20world";
+            $this->get($legacy)->assertStatus(302)->assertRedirect('/next'.$legacy);
+            $this->get($legacy, ['X-Inertia' => 'true'])->assertStatus(409)->assertHeader('X-Inertia-Location', '/next'.$legacy);
+        }
+    }
+
     private function actAsOwner(): User
     {
         $owner = User::factory()->create();

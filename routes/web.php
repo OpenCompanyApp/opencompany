@@ -144,10 +144,10 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             return Inertia::render('Docs');
         })->name('docs');
 
-        // Files
-        Route::get('/files', function () {
-            return Inertia::render('Files');
-        })->name('files');
+        // Bookmarks keep their original query bytes. Inertia navigation uses
+        // a location response so the old client leaves its application shell.
+        $redirectFilesCalendar = static fn () => Inertia::location(SpaLinks::path(request()->getRequestUri()));
+        Route::get('/files', $redirectFilesCalendar)->name('files');
 
         // Activity
         Route::get('/activity', WorkSpaRedirectController::class)->name('activity');
@@ -180,9 +180,7 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         Route::get('/developer/code-console', $redirectRoutinesDev)->name('developer.code-console');
 
         // Calendar
-        Route::get('/calendar', function () {
-            return Inertia::render('Calendar');
-        })->name('calendar');
+        Route::get('/calendar', $redirectFilesCalendar)->name('calendar');
 
         Route::get('/tables', $redirectTablesAndLists)->name('tables');
         Route::get('/tables/{id}', $redirectTablesAndLists)->name('tables.show');
