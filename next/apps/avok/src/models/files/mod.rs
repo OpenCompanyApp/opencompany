@@ -39,7 +39,6 @@ pub struct WorkspaceFile {
     pub mime_type: Option<String>,
     pub size: Option<i64>,
     pub owner_id: String,
-    pub metadata: Option<serde_json::Value>,
     pub deleted_at: Option<Timestamp>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,

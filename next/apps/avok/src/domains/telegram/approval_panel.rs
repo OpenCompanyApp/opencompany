@@ -43,7 +43,7 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         };
         return Ok(json!({
             "type": "approval_detail", "id": row.id, "title": work::redact(&row.title),
-            "description": work::redact(&row.description), "status": row.status,
+            "description": work::redact(&row.description), "status": row.effective_status(),
             "requester": requester, "responded_by": responder, "responded_at": row.responded_at.map(|time| time.to_string()),
             "amount": row.amount.map(|number| number.to_string()), "tool": "Approval",
             "arguments": {}, "audit_id": row.id, "web_url": approval_url(&slug, &row.id).unwrap_or_default(), "actions": actions,
