@@ -445,14 +445,10 @@ pub(super) async fn execute(
                     ))
                 } else {
                     tool_index += 1;
-                    call.id = format!("vfs-{tool_index}");
+                    let can_park = standalone.as_deref() == Some(call.name.as_str());
                     match tokio::time::timeout_at(
                         deadline,
-                        tools.invoke(
-                            tool_index,
-                            &call,
-                            standalone.as_deref() == Some(call.name.as_str()),
-                        ),
+                        tools.invoke(tool_index, &mut call, can_park),
                     )
                     .await
                     {

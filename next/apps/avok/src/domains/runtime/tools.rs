@@ -231,12 +231,12 @@ impl RegistryCall<'_> {
         Ok(visible)
     }
 
-    /// The adapter owns the index within the shell invocation. Multiplex it
-    /// with the provider slot so replays cannot collide with sibling calls.
+    /// Combine the shell-local index with the provider slot. The run ID
+    /// keeps persisted task-step IDs unique across runs of the same task.
     pub(crate) async fn invoke(
         &self,
         index: i32,
-        call: &ToolCall,
+        call: &mut ToolCall,
         can_park: bool,
     ) -> laravel::Result<Invocation> {
         const SLOTS: i32 = 4096;
@@ -255,6 +255,7 @@ impl RegistryCall<'_> {
             .checked_mul(SLOTS)
             .and_then(|base| base.checked_add(index))
             .ok_or_else(|| laravel::Error::msg("VFS tool sequence exceeded its limit."))?;
+        call.id = format!("vfs-{}-{sequence}", self.guard.context.run.id);
         Box::pin(self.registry.invoke_inner(
             self.guard,
             CallSlot {
