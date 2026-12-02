@@ -38,16 +38,22 @@ async fn wire_formats_match_transcripts_and_terminal_json() {
         let body = request.join().unwrap();
         assert!(body.contains("Forecast?"), "{dir}");
 
-        let (endpoint, request) = support::server(Reply::ok(
-            "application/json",
-            fixture(&format!("{dir}/response.json")),
-        ));
+        let (endpoint, request) = support::server(Reply {
+            headers: "x-request-id: http-fixture-id\r\n",
+            ..Reply::ok("application/json", fixture(&format!("{dir}/response.json")))
+        });
         let response = support::client(provider, &endpoint)
             .generate(&turn)
             .await
             .unwrap();
         request.join().unwrap();
-        assert_eq!(json!(response), expected["response"], "{dir} JSON");
+        assert_eq!(
+            response.metadata.request_id.as_deref(),
+            Some("http-fixture-id")
+        );
+        let mut expected = expected["response"].clone();
+        expected["metadata"]["request_id"] = json!("http-fixture-id");
+        assert_eq!(json!(response), expected, "{dir} JSON");
     }
 }
 

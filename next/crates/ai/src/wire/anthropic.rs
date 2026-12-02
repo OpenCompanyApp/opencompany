@@ -2,6 +2,7 @@
 
 use super::*;
 
+/// Build Messages content and place cache markers on reusable prefixes.
 pub(super) fn request(
     provider: &ProviderInfo,
     turn: &ChatRequest,
@@ -159,6 +160,7 @@ fn assistant_part(part: &AssistantPart) -> Option<Value> {
 }
 
 impl Decoder {
+    /// Merge Messages deltas while preserving content indexes, usage, and signatures.
     pub(super) fn anthropic(&mut self, value: &Value, streamed: bool) -> Result<(), AiError> {
         if !streamed {
             self.id(&value["id"]);

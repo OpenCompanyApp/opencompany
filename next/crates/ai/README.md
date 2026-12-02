@@ -36,8 +36,8 @@ same origin on credential-bearing requests.
    cache reads and writes. Output includes billable reasoning, which is also
    reported separately when the provider supplies it. Use
    `model_info.pricing.as_ref().and_then(|price| price.estimate(reply.usage))`
-   for the catalog estimate. Provider actual cost and OpenRouter generation IDs
-   are propagated independently for billing reconciliation.
+   for the catalog estimate. Provider HTTP request IDs, response IDs, and actual cost are exposed separately.
+   OpenRouter uses the response ID for billing reconciliation.
 
 ```rust
 use futures_util::StreamExt;

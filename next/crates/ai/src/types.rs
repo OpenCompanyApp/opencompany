@@ -203,10 +203,12 @@ pub struct Usage {
     pub cache_write: u64,
 }
 
-/// Provider generation or response ID and any reported actual cost. The ID can be used
-/// by the app's OpenRouter reconciliation flow.
+/// Provider request and response identifiers and any reported actual cost.
+/// The response ID is the generation ID used by OpenRouter reconciliation.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ResponseMetadata {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

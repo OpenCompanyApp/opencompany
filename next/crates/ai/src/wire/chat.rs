@@ -3,6 +3,7 @@
 
 use super::*;
 
+/// Map conversation history and provider-specific Chat Completions options.
 pub(super) fn request(
     provider: &ProviderInfo,
     turn: &ChatRequest,
@@ -131,6 +132,7 @@ fn assistant(provider: &ProviderInfo, content: &[AssistantPart]) -> Value {
 }
 
 impl Decoder {
+    /// Normalize one completion candidate and capture late billing and usage records.
     pub(super) fn chat(&mut self, value: &Value, streamed: bool) -> Result<(), AiError> {
         self.id(&value["id"]);
         let usage = if value["usage"].is_object() {

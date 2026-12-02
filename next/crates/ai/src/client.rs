@@ -159,6 +159,7 @@ impl ChatClient {
         self.open_turn(turn, true).await
     }
 
+    /// Negotiate framing and decode the body lazily so cancellation drops it.
     async fn open_turn(&self, turn: &ChatRequest, stream: bool) -> Result<ChatStream, AiError> {
         let info = &self.provider.info;
         let request = wire::request(info, turn, stream)?;
@@ -175,6 +176,11 @@ impl ChatClient {
         let response = self
             .post(&request.path, &request.body, self.timeouts.chat, accept)
             .await?;
+        let request_id = ["x-request-id", "request-id", "x-goog-request-id"]
+            .iter()
+            .find_map(|header| response.headers().get(*header)?.to_str().ok())
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned);
         let content_type = response
             .headers()
             .get(CONTENT_TYPE)
@@ -186,7 +192,7 @@ impl ChatClient {
                 && (format == ApiFormat::Ollama || !content_type.starts_with("application/json")));
 
         Ok(Box::pin(async_stream::try_stream! {
-            let mut decoder = wire::Decoder::new(format);
+            let mut decoder = wire::Decoder::new(format, request_id);
             if streamed {
                 let mut framing = Framing::new(format == ApiFormat::Ollama);
                 let mut bytes = response.bytes_stream();
@@ -284,6 +290,7 @@ impl ChatClient {
         Ok(results)
     }
 
+    /// Apply credentials only to the selected endpoint and classify HTTP errors before decoding.
     async fn post(
         &self,
         path: &str,

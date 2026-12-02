@@ -17,6 +17,7 @@ pub(crate) struct RequestBody {
     pub frames: bool,
 }
 
+/// Select the body shape and endpoint without resolving credentials or doing I/O.
 pub(crate) fn request(
     provider: &ProviderInfo,
     turn: &ChatRequest,
@@ -92,7 +93,7 @@ struct PendingCall {
 }
 
 impl Decoder {
-    pub(crate) fn new(format: ApiFormat) -> Self {
+    pub(crate) fn new(format: ApiFormat, request_id: Option<String>) -> Self {
         Self {
             format,
             events: Vec::new(),
@@ -101,7 +102,10 @@ impl Decoder {
             response_item_parts: BTreeMap::new(),
             emitted_response_items: Default::default(),
             next_index: 0,
-            metadata: ResponseMetadata::default(),
+            metadata: ResponseMetadata {
+                request_id,
+                ..ResponseMetadata::default()
+            },
             usage: None,
             stop: None,
             has_tools: false,
@@ -110,6 +114,7 @@ impl Decoder {
         }
     }
 
+    /// Decode one wire payload, retaining state only for split or terminal fields.
     pub(crate) fn payload(&mut self, bytes: &[u8], streamed: bool) -> Result<Vec<Event>, AiError> {
         if bytes.is_empty() {
             return Ok(Vec::new());
@@ -428,6 +433,7 @@ pub(crate) fn embedding_request(
     }
 }
 
+/// Normalize vector order and reject missing, duplicate or invalid results.
 pub(crate) fn embeddings(
     format: ApiFormat,
     data: Value,

@@ -3,6 +3,7 @@
 
 use super::*;
 
+/// Encode Gemini content, tool declarations, and generation configuration.
 pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
     let system: Vec<_> = system_text(&turn.messages)
         .map(|text| json!({"text":text}))
@@ -132,6 +133,7 @@ fn is_synthetic(id: &str) -> bool {
 }
 
 impl Decoder {
+    /// Decode generation candidates and the cumulative token ledger.
     pub(super) fn gemini(&mut self, value: &Value) -> Result<(), AiError> {
         self.id(&value["responseId"]);
         let usage = &value["usageMetadata"];

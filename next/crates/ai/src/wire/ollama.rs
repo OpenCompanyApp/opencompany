@@ -2,6 +2,7 @@
 
 use super::*;
 
+/// Map native chat history and optional Ollama generation settings.
 pub(super) fn request(turn: &ChatRequest, stream: bool) -> Result<Value, AiError> {
     let mut messages = Vec::new();
     for message in &turn.messages {
@@ -88,6 +89,7 @@ fn assistant(parts: &[AssistantPart]) -> Value {
 }
 
 impl Decoder {
+    /// Accumulate native chat chunks and stop on the explicit done record.
     pub(super) fn ollama(&mut self, value: &Value, streamed: bool) -> Result<(), AiError> {
         let message = &value["message"];
         self.reasoning(0, &message["thinking"]);

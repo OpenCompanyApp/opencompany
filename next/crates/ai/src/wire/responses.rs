@@ -3,6 +3,7 @@
 
 use super::*;
 
+/// Encode the stateless, streaming ChatGPT backend request.
 pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
     let instructions = system_text(&turn.messages).collect::<Vec<_>>().join("\n\n");
     let instructions = instructions.trim();
@@ -88,6 +89,7 @@ fn input_part(part: &InputPart) -> Result<Value, AiError> {
 }
 
 impl Decoder {
+    /// Decode Responses events and merge complete items into the incremental stream.
     pub(super) fn responses(&mut self, value: &Value, streamed: bool) -> Result<(), AiError> {
         if !streamed {
             return self.response_complete(value);
