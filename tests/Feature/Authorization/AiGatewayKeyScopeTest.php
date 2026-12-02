@@ -45,14 +45,19 @@ class AiGatewayKeyScopeTest extends TestCase
     {
         $admin = User::factory()->create(['type' => 'human']);
 
-        $created = $this->actingAs($admin)->postJson('/api/ai-gateway/api-keys', ['name' => 'CI'])->assertCreated()->json();
+        $url = "/api/v1/workspaces/{$this->workspace->id}/ai-gateway/keys";
+        $created = $this->actingAs($admin)->postJson($url, ['name' => 'CI'], [
+            'Idempotency-Key' => 'issue-ci-key',
+        ])->assertCreated()->json();
         $key = AiGatewayApiKey::findOrFail($created['id']);
         $this->assertNotNull($key->expires_at);
         $this->assertTrue($key->expires_at->between(now()->addDays(89), now()->addDays(91)));
         $this->assertSame($admin->id, $key->created_by_user_id);
         $this->assertSame(['models.list', 'chat.completions', 'embeddings'], $key->normalizedScopes()['actions']);
 
-        $this->actingAs($admin)->postJson('/api/ai-gateway/api-keys', ['name' => 'Too long', 'expires_in_days' => 9999])->assertStatus(422);
+        $this->actingAs($admin)->postJson($url, ['name' => 'Too long', 'expires_in_days' => 9999], [
+            'Idempotency-Key' => 'issue-overlong-key',
+        ])->assertUnprocessable();
 
         // The ledger records the creation without the plaintext key.
         $entry = AuthorizationLedgerEntry::query()->where('action', 'ai_gateway.key.create')->sole();
@@ -64,7 +69,9 @@ class AiGatewayKeyScopeTest extends TestCase
         $member = User::factory()->create(['type' => 'human']);
         WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $member->id, 'role' => 'member']);
 
-        $this->actingAs($member)->postJson('/api/ai-gateway/api-keys', ['name' => 'x'])->assertForbidden();
+        $this->actingAs($member)->postJson("/api/v1/workspaces/{$this->workspace->id}/ai-gateway/keys", ['name' => 'x'], [
+            'Idempotency-Key' => 'issue-as-member',
+        ])->assertForbidden();
         $this->assertSame(0, AiGatewayApiKey::count());
     }
 
@@ -91,7 +98,7 @@ class AiGatewayKeyScopeTest extends TestCase
         $admin = User::factory()->create(['type' => 'human']);
         $result = AiGatewayApiKey::generateKey('Revoke me', $this->workspace->id, now()->addDay());
 
-        $this->actingAs($admin)->deleteJson("/api/ai-gateway/api-keys/{$result['key']->id}")->assertOk();
+        $this->actingAs($admin)->deleteJson("/api/v1/workspaces/{$this->workspace->id}/ai-gateway/keys/{$result['key']->id}")->assertNoContent();
         $this->assertNotNull($result['key']->fresh()->revoked_at, 'revocation keeps the row for audit');
         $this->withToken($result['plainTextKey'])->getJson('/api/ai-gateway/v1/models')->assertUnauthorized();
 

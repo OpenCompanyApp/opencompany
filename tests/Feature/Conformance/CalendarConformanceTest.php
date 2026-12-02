@@ -3,7 +3,7 @@
 namespace Tests\Feature\Conformance;
 
 use App\Domain\Calendar\Application\ManageCalendarEvents;
-use App\Domain\Calendar\Application\ManageCalendarFeeds;
+use App\Http\Controllers\Api\CalendarFeedController;
 use App\Models\CalendarEvent;
 use App\Models\CalendarEventAttendee;
 use App\Models\CalendarFeed;
@@ -742,7 +742,7 @@ class CalendarConformanceTest extends TestCase
                         'start' => now()->subDays(30)->format('Y-m-d H:i:s'),
                         'end' => now()->addYear()->format('Y-m-d H:i:s'),
                     ];
-                    $content = $this->guarded(fn () => app(ManageCalendarFeeds::class)->render($token));
+                    $content = $this->guarded(fn () => app(CalendarFeedController::class)->feed($token)->getContent());
                 } finally {
                     Carbon::setTestNow();
                 }
@@ -754,7 +754,7 @@ class CalendarConformanceTest extends TestCase
 
         return [
             'format' => 'opencompany.calendar.ics-feed/v1',
-            'description' => 'ManageCalendarFeeds::render() for a user, byte for byte. `range` is the window the controller derived from `now`.',
+            'description' => 'CalendarFeedController::feed() for a user, byte for byte. `range` is the window the controller derived from `now`.',
             'cases' => $cases,
         ];
     }
