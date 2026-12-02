@@ -227,14 +227,12 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
 mod loop_tests {
     use std::sync::{
         Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicUsize, Ordering},
     };
 
     use app::domains::runtime::{
-        tools::{
-            Approval, ApprovalHook, RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry,
-            ToolSource, ToolSpec,
-        },
+        approvals::WorkApprovalHook,
+        tools::{RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry, ToolSource, ToolSpec},
         turns::{
             DeltaKind, DeltaSink, ProviderTurn, TurnFailure, TurnIdentity, TurnLoop, TurnOutcome,
             TurnProvider,
@@ -378,10 +376,7 @@ mod loop_tests {
         }
     }
 
-    struct FakeGovernance {
-        id: Uuid,
-        approved: AtomicBool,
-    }
+    struct FakeGovernance;
 
     #[async_trait]
     impl ToolPolicy for FakeGovernance {
@@ -433,24 +428,6 @@ mod loop_tests {
         }
     }
 
-    #[async_trait]
-    impl ApprovalHook for FakeGovernance {
-        async fn resolve(
-            &self,
-            _: &ToolContext<'_>,
-            _: &app::domains::runtime::tools::CallSlot,
-            _: &ToolCall,
-            _: &str,
-            _: &Decision,
-        ) -> laravel::Result<Approval> {
-            Ok(if self.approved.load(Ordering::SeqCst) {
-                Approval::Approved
-            } else {
-                Approval::Pending(self.id)
-            })
-        }
-    }
-
     #[derive(Default)]
     struct CaptureDeltas {
         text: AtomicUsize,
@@ -499,10 +476,7 @@ mod loop_tests {
         registry.register(external.clone())?;
         registry.register(read.clone())?;
         assert!(registry.register(read.clone()).is_err());
-        let governance = FakeGovernance {
-            id: Uuid::new_v4(),
-            approved: AtomicBool::new(false),
-        };
+        let governance = FakeGovernance;
         let key = Encrypter::from_config(&App {
             key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
             ..App::default()
@@ -512,7 +486,7 @@ mod loop_tests {
             provider: &provider,
             tools: &registry,
             policy: &governance,
-            approvals: &governance,
+            approvals: &WorkApprovalHook,
             deltas: &deltas,
             encrypter: &key,
             budgets: RunBudgets {
@@ -528,7 +502,17 @@ mod loop_tests {
             .execute(&scope, first, frame.clone())
             .await
             .map_err(failure)?;
-        assert!(matches!(parked, TurnOutcome::Parked(ids) if ids == vec![governance.id]));
+        let TurnOutcome::Parked(ids) = parked else {
+            panic!("pending approval");
+        };
+        assert_eq!(ids.len(), 1);
+        let approval_id = ids[0].to_string();
+        assert!(
+            foreign
+                .find::<runtime::RuntimeApproval>(approval_id.clone())
+                .await?
+                .is_none()
+        );
         assert_eq!(external.calls.load(Ordering::SeqCst), 0);
         assert_eq!(read.calls.load(Ordering::SeqCst), 1);
         let ciphertext = runtime::find_run(&scope, id)
@@ -541,7 +525,23 @@ mod loop_tests {
 
         // A human resolution can resume this step without repeating its sibling
         // or losing the signature carried by the assistant's reasoning block.
-        governance.approved.store(true, Ordering::SeqCst);
+        let owner = scope.id();
+        let now = laravel::time::Timestamp::now();
+        laravel::db::query!(
+            "INSERT INTO users (id, name, type, status) VALUES ('runtime-approver', 'Reviewer', 'human', 'idle')"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO workspace_members (id, workspace_id, user_id, role)
+             VALUES (gen_random_uuid(), {owner}, 'runtime-approver', 'approver')"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "UPDATE approval_requests SET status = 'approved', responded_by_id = 'runtime-approver',
+             responded_at = {now} WHERE id = {approval_id}"
+        )
+        .statement()
+        .await?;
         assert!(runtime::resume(&scope, id).await?);
         let Admission::Acquired(resumed) = runtime::admit(&scope, id).await? else {
             panic!("resumed admission");

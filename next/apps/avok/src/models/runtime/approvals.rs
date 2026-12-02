@@ -1,0 +1,158 @@
+//! Runtime approval records use the existing Work approval table. A parked
+//! step is bound to the exact run, surface, sequence and tool definition digest.
+
+use laravel::{
+    model::{Column, model},
+    numeric::Decimal,
+    pagination::{CursorPaginator, Paginate},
+    str::Uuid,
+    time::Timestamp,
+};
+use serde_json::{Value, json};
+
+use crate::models::workspace_scope::{
+    Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope,
+};
+
+use super::{Lease, ToolPosition, executions::live_task};
+
+/// Workspace-owned approval card projection. Rows with a legacy NULL tenant
+/// are outside every scoped query.
+#[model(table = "approval_requests")]
+pub struct RuntimeApproval {
+    pub id: String,
+    pub workspace_id: Uuid,
+    #[column("type")]
+    pub kind: String,
+    pub title: String,
+    pub description: String,
+    pub status: String,
+    pub amount: Option<Decimal>,
+    pub requester_id: String,
+    pub channel_id: Option<String>,
+    pub responded_by_id: Option<String>,
+    pub responded_at: Option<Timestamp>,
+    pub tool_execution_context: Option<Value>,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+}
+
+impl RuntimeApproval {
+    /// Link a Work resolution to the exact runtime continuation, when present.
+    pub fn run_id(&self) -> Option<Uuid> {
+        self.tool_execution_context
+            .as_ref()?
+            .get("runtime")?
+            .get("run_id")?
+            .as_str()?
+            .parse()
+            .ok()
+    }
+}
+
+impl ScopedModel for RuntimeApproval {
+    type Owner = Direct;
+}
+
+impl WorkspaceOwned for RuntimeApproval {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
+/// List pending Work approval cards in a chat channel already authorized for
+/// the caller. The Work authorization rules determine resolve capability.
+pub fn approval_cards(
+    scope: &WorkspaceScope,
+    channel: &str,
+    per_page: u64,
+) -> Paginate<CursorPaginator<RuntimeApproval>> {
+    scope
+        .query::<RuntimeApproval>()
+        .filter(RuntimeApproval::channel_id.eq(channel))
+        .filter(RuntimeApproval::status.eq("pending"))
+        .order_by(RuntimeApproval::created_at.desc())
+        .order_by(RuntimeApproval::id.desc())
+        .cursor_paginate(per_page)
+}
+
+/// Request or reload the exact approval for one call. This operation never
+/// resolves an approval or stores cleartext tool arguments.
+pub(crate) async fn request_approval(
+    scope: &WorkspaceScope,
+    lease: Lease,
+    call: ToolPosition<'_>,
+) -> laravel::Result<Option<RuntimeApproval>> {
+    scope
+        .serialize(async || {
+            let now = Timestamp::now();
+            let Some((run, _)) = live_task(scope, lease, now).await? else {
+                return Ok(None);
+            };
+            let Some(agent) = run.agent_id.as_deref() else {
+                return Ok(None);
+            };
+            let run_id = run.id.to_string();
+            let sequence = call.sequence.to_string();
+            let binding = json!({
+                "runtime": {
+                    "run_id": run_id,
+                    "surface": call.surface,
+                    "sequence": sequence,
+                    "signature": call.signature,
+                },
+            });
+            if let Some(row) = scope
+                .query::<RuntimeApproval>()
+                .filter(
+                    RuntimeApproval::tool_execution_context
+                        .path("runtime->run_id")
+                        .eq(run_id),
+                )
+                .filter(
+                    RuntimeApproval::tool_execution_context
+                        .path("runtime->surface")
+                        .eq(call.surface),
+                )
+                .filter(
+                    RuntimeApproval::tool_execution_context
+                        .path("runtime->sequence")
+                        .eq(sequence),
+                )
+                .first()
+                .await?
+            {
+                // A reloaded definition or different input may not use a previous
+                // human decision at the same logical step.
+                if row
+                    .tool_execution_context
+                    .as_ref()
+                    .and_then(|context| context.get("runtime"))
+                    != binding.get("runtime")
+                {
+                    return Ok(None);
+                }
+                return Ok(Some(row));
+            }
+            let id = Uuid::new_v4();
+            let row = WorkspaceScope::create::<RuntimeApproval>(
+                scope,
+                id.to_string(),
+                (),
+                ScopedChanges::default()
+                    .set(RuntimeApproval::kind, "action")?
+                    .set(RuntimeApproval::title, format!("Approve {}", call.name))?
+                    .set(
+                        RuntimeApproval::description,
+                        "The agent requested approval for this tool call.",
+                    )?
+                    .set(RuntimeApproval::requester_id, agent)?
+                    .set(RuntimeApproval::channel_id, run.channel_id.clone())?
+                    .set(RuntimeApproval::tool_execution_context, binding)?
+                    .set(RuntimeApproval::created_at, now)?
+                    .set(RuntimeApproval::updated_at, now)?,
+            )
+            .await?;
+            super::events::approval_requested(scope, &run, id, call.name).await?;
+            Ok(row)
+        })
+        .await
+}

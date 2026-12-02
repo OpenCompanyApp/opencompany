@@ -24,3 +24,5 @@ pub mod worker;
 
 pub mod chat_tools;
 pub mod prompt;
+
+pub mod approvals;

@@ -23,18 +23,20 @@ pub(super) async fn transition(
 ) -> laravel::Result<()> {
     let identity = Uuid::new_v4();
     let payload = json!({"run_id": run.id, "task_id": run.task_id, "status": state});
-    append(
-        scope,
-        run,
-        &format!("run.{state}"),
-        payload,
-        identity,
-        false,
-    )
-    .await?;
+    append(scope, run, &format!("run.{state}"), payload, identity, None).await?;
     if let Some(task_state) = task_state {
         let payload = json!({"id": run.task_id, "status": task_state, "run_id": run.id});
-        append(scope, run, "task.updated", payload, identity, true).await?;
+        append(
+            scope,
+            run,
+            "task.updated",
+            payload,
+            identity,
+            Some(EventRoute::Task {
+                task_id: run.task_id.to_string().parse()?,
+            }),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -49,7 +51,29 @@ pub(super) async fn tool_completed(
     sequence: i32,
 ) -> laravel::Result<()> {
     let payload = json!({"run_id": run.id, "tool": name, "sequence": sequence});
-    append(scope, run, "run.tool_completed", payload, id, false).await
+    append(scope, run, "run.tool_completed", payload, id, None).await
+}
+
+/// Record a pending approval without exposing arguments or secret-bearing data.
+pub(super) async fn approval_requested(
+    scope: &WorkspaceScope,
+    run: &AgentRun,
+    approval: Uuid,
+    tool: &str,
+) -> laravel::Result<()> {
+    let payload = json!({"run_id": run.id, "id": approval, "tool": tool, "status": "pending"});
+    let route = EventRoute::Approval {
+        approval_id: approval.to_string().parse()?,
+    };
+    append(
+        scope,
+        run,
+        "approval.requested",
+        payload,
+        approval,
+        Some(route),
+    )
+    .await
 }
 
 /// Validate routing identifiers and use the shared event-log transaction API.
@@ -59,7 +83,7 @@ async fn append(
     event_type: &str,
     payload: Value,
     event_key: Uuid,
-    task: bool,
+    route: Option<EventRoute>,
 ) -> laravel::Result<()> {
     let actor_id = run.agent_id.as_deref().and_then(|id| id.parse::<Id>().ok());
     let actor = Actor {
@@ -97,13 +121,7 @@ async fn append(
         None,
     );
     envelope.idempotency_key = Some(format!("runtime:{event_type}:{event_key}"));
-    envelope.route = Some(if task {
-        EventRoute::Task {
-            task_id: run.task_id.to_string().parse()?,
-        }
-    } else {
-        EventRoute::Run { run_id }
-    });
+    envelope.route = Some(route.unwrap_or(EventRoute::Run { run_id }));
     envelope.payload = Some(payload.clone());
     envelope.public_payload = Some(payload);
     laravel::resolve::<EventLog>()

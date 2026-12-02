@@ -381,6 +381,7 @@ pub async fn ensure_run(
                     .set(AgentRun::trigger_message_id, task.trigger_message_id)?
                     .set(AgentRun::kind, kind.as_str())?
                     .set(AgentRun::dispatch_key, dispatch)?
+                    .set(AgentRun::dispatch_lease_epoch, 0i64)?
                     .set(AgentRun::max_attempts, kind.max_attempts())?
                     .set(AgentRun::causality_id, task.causality_id)?
                     .set(AgentRun::causality_depth, task.causality_depth)?
@@ -632,7 +633,7 @@ pub async fn pause(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
                 return Ok(false);
             }
             let task = task_for(scope, &run).await?;
-            if terminal(&task.status) {
+            if terminal(&task.status) || task.status == "paused" {
                 return Ok(false);
             }
             let now = Timestamp::now();
@@ -676,7 +677,7 @@ pub async fn resume(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
                 ScopedChanges::default()
                     .set(AgentRun::status, "queued")?
                     .set(AgentRun::resume_attempt, run.attempt_count > 0)?
-                    .set(AgentRun::dispatch_lease_epoch, None::<i64>)?
+                    .set(AgentRun::dispatch_lease_epoch, 0i64)?
                     .set(AgentRun::updated_at, now)?,
             )
             .await?;

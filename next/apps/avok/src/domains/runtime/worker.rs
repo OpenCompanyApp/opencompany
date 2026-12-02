@@ -117,7 +117,20 @@ impl ProcessAgentRun {
     /// approval resume. A duplicate physical delivery still needs admission.
     pub async fn queue_resume(scope: &WorkspaceScope, run: Uuid) -> laravel::Result<bool> {
         if !runtime::resume(scope, run).await? {
-            return Ok(false);
+            let Some(current) = runtime::find_run(scope, run).await? else {
+                return Ok(false);
+            };
+            if current.status != "running" {
+                return Ok(false);
+            }
+            ResumeAgentRun {
+                workspace: scope.id(),
+                run,
+            }
+            .dispatch()
+            .delay(1.seconds())
+            .await?;
+            return Ok(true);
         }
         Self::publish(scope, run).await?;
         Ok(true)
@@ -241,6 +254,32 @@ impl ProcessAgentRun {
                 )
                 .await?;
             }
+        }
+        Ok(())
+    }
+}
+
+/// Recheck a resume that arrived while an earlier attempt still held the
+/// lease. A human response can race with the runtime's waiting transition.
+#[derive(Queueable)]
+struct ResumeAgentRun {
+    workspace: Uuid,
+    run: Uuid,
+}
+
+#[job(name = "opencompany.runtime.resume", retry_for = 1.hours())]
+impl ResumeAgentRun {
+    /// Wake a parked run without consuming a semantic attempt or competing
+    /// with the current lease owner.
+    async fn handle(self, attempt: &Attempt) -> laravel::Result<()> {
+        let scope = WorkspaceScope::new(self.workspace);
+        let Some(run) = runtime::find_run(&scope, self.run).await? else {
+            return Ok(());
+        };
+        if run.status == "running" {
+            attempt.release(5.seconds());
+        } else if runtime::resume(&scope, self.run).await? {
+            ProcessAgentRun::publish(&scope, self.run).await?;
         }
         Ok(())
     }

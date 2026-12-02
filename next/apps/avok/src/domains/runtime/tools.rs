@@ -76,6 +76,10 @@ impl<'a> ToolContext<'a> {
         }
     }
 
+    pub(super) fn lease(&self) -> Lease {
+        self.lease
+    }
+
     /// Compute the child lineage before a delegation tool creates a task.
     pub async fn check_delegation(&self, agent: &str) -> laravel::Result<runtime::Delegation> {
         runtime::check_delegation(
