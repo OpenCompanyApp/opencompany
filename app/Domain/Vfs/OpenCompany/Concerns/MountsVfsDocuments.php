@@ -141,7 +141,7 @@ trait MountsVfsDocuments
         }
 
         $content = (string) $doc->content;
-        $budget->recordReadVersion($this->version($doc->updated_at?->toIso8601String(), $content));
+        $budget->recordReadVersion($doc->contentVersion());
         $budget->recordCanonicalPath("/docs/by-id/{$doc->id}");
 
         return VfsText::fit($content, $budget, $path);
@@ -212,7 +212,7 @@ trait MountsVfsDocuments
             canonicalPath: "/docs/by-id/{$doc->id}",
             backendType: 'document',
             backendId: $doc->id,
-            version: $this->version($doc->updated_at?->toIso8601String(), $doc->content ?? ''),
+            version: $doc->contentVersion(),
             capabilities: $capabilities,
             metadata: $metadata,
         );

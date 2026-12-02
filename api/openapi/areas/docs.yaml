@@ -42,7 +42,7 @@ paths:
             schema: {$ref: '#/components/schemas/CreateDocumentInput'}
       responses:
         '201':
-          description: The created document and its content version.
+          description: The created document and its revision token.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -90,7 +90,7 @@ paths:
       tags: [Documents]
       responses:
         '200':
-          description: The current document and its content version.
+          description: The current document and its revision token.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -106,7 +106,7 @@ paths:
       x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder, precondition_failed, precondition_required, conflict]
       summary: Update a document
       tags: [Documents]
-      description: Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
+      description: Send If-Match when replacing content or changing its format. When supplied on metadata edits, the same precondition applies. Changes to persisted document fields advance the revision even within the same second. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
       parameters:
         - name: Idempotency-Key
           in: header
@@ -122,7 +122,7 @@ paths:
             schema: {$ref: '#/components/schemas/UpdateDocumentInput'}
       responses:
         '200':
-          description: The updated document and its content version.
+          description: The updated document and its revision token.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -580,7 +580,7 @@ components:
   headers:
     DocumentETag:
       required: true
-      description: Strong entity tag for an optimistic content write or version restore.
+      description: Strong entity tag carrying the document revision for conditional edits and version restores.
       schema: {$ref: '#/components/schemas/DocumentEntityTag'}
   responses:
     DocumentPreconditionFailed:
@@ -624,7 +624,7 @@ components:
       enum: [markdown, html]
     DocumentVersionToken:
       type: string
-      description: Opaque token for the stored content version.
+      description: Opaque persisted document revision token shared with the VFS.
       pattern: '^[a-f0-9]{64}$'
     DocumentEntityTag:
       type: string

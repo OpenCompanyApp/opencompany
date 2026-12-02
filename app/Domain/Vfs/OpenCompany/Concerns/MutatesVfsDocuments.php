@@ -39,7 +39,7 @@ trait MutatesVfsDocuments
             'status' => 'updated',
             'path' => $path,
             'canonical_path' => "/docs/by-id/{$fresh->id}",
-            'version' => $this->version($fresh->updated_at?->toIso8601String(), $fresh->content ?? ''),
+            'version' => $fresh->contentVersion(),
             ...$this->textPatchResultFields($applied),
         ];
     }
@@ -57,7 +57,7 @@ trait MutatesVfsDocuments
                 ?? throw VfsError::notFound($path);
 
             $previousContent = (string) ($locked->content ?? '');
-            $currentVersion = $this->version($locked->updated_at?->toIso8601String(), $previousContent);
+            $currentVersion = $locked->contentVersion();
             $applied = $patch->applyAgainstBase($previousContent, $path, $currentVersion, $version);
 
             if ($previousContent === $applied['content']) {
@@ -67,7 +67,7 @@ trait MutatesVfsDocuments
             $previousTitle = (string) $locked->title;
             $locked->update(['content' => $applied['content']]);
             $fresh = $locked->fresh() ?? $locked;
-            $this->snapshotDocumentVersion($fresh, $previousTitle, $previousContent, $agent, $currentVersion, $this->documentVersionToken($fresh), $changeDescription);
+            $this->snapshotDocumentVersion($fresh, $previousTitle, $previousContent, $agent, $currentVersion, $fresh->contentVersion(), $changeDescription);
 
             return [$fresh, $applied];
         });

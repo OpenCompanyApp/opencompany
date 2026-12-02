@@ -343,11 +343,17 @@ paths:
         schema: {$ref: "../shared.yaml#/components/schemas/Id"}
     post:
       operationId: addChatReaction
-      summary: "Add a reaction to a message"
+      summary: "Ensure a reaction on a message"
+      description: Repeated or concurrent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update.
       tags: [Chat]
       responses:
+        "200":
+          description: The existing reaction.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatReaction"}
         "201":
-          description: "Add a reaction to a message."
+          description: The newly created reaction.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/ChatReaction"}
@@ -638,6 +644,7 @@ paths:
     post:
       operationId: cancelChatResponseTask
       summary: Cancel an agent response in this chat channel
+      description: Malformed UUIDs and tasks outside the selected workspace or channel return the same 404 as a missing task.
       tags: [Chat]
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}

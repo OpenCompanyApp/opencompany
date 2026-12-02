@@ -199,8 +199,8 @@ class Documents
     }
 
     /**
-     * Check the same content token as VFS under the same row lock. An optional
-     * snapshot captures the previous state in the transaction that changes it.
+     * Check the same revision token as VFS under the document row lock.
+     * An optional snapshot captures the previous state in the same transaction.
      *
      * @param  array<string, mixed>  $data
      *

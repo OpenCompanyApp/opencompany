@@ -208,7 +208,7 @@ paths:
       operationId: readTelegramPanel
       tags: [Telegram Mini App]
       summary: Read a Mini App panel or one item in it
-      description: Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch.
+      description: Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch and the exact item ID in the selected workspace.
       security: []
       requestBody:
         required: true
@@ -241,7 +241,7 @@ paths:
       operationId: executeTelegramCommand
       tags: [Telegram Mini App]
       summary: Execute a Mini App command as the linked user
-      description: Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
+      description: Every command requires workspace.write. When the command specifies a target, supply its exact ID in the selected workspace. Unknown and out-of-scope targets return 404. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
       security: []
       parameters:
         - name: Idempotency-Key
@@ -327,6 +327,7 @@ components:
       maxLength: 16384
     TelegramTarget:
       type: string
+      description: Exact opaque resource ID from the selected workspace.
       minLength: 1
       maxLength: 255
       pattern: '^[^\x00]+$'

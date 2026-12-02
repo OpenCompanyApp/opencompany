@@ -65,7 +65,7 @@ trait MutatesVfsAgentArea
                     'hint' => 'Read it first (vfs_read returns version), then pass that version.',
                 ]);
             }
-            $this->assertVersion($version, $this->documentVersionToken($existing), $path);
+            $this->assertVersion($version, $existing->contentVersion(), $path);
             $this->assertMutationToolsAllowed($agent, $path, ['vfs_write'], $toolParameters, $this->channelIdFrom($toolParameters), [
                 'kind' => 'agent_note', 'action_class' => 'reversible_edit', 'mode' => 'overwrite', 'title' => $existing->title,
             ], 'write', actionClass: VfsActionClass::REVERSIBLE_EDIT);
@@ -73,19 +73,19 @@ trait MutatesVfsAgentArea
             $fresh = DB::transaction(function () use ($agent, $existing, $content, $version, $path): Document {
                 $locked = Document::forWorkspace()->whereKey($existing->id)->lockForUpdate()->first() ?? throw VfsError::notFound($path);
                 $previous = (string) ($locked->content ?? '');
-                $before = $this->version($locked->updated_at?->toIso8601String(), $previous);
+                $before = $locked->contentVersion();
                 $this->assertVersion($version, $before, $path);
                 if ($previous === $content) {
                     return $locked;
                 }
                 $locked->update(['content' => $content]);
                 $fresh = $locked->fresh() ?? $locked;
-                $this->snapshotDocumentVersion($fresh, (string) $locked->title, $previous, $agent, $before, $this->documentVersionToken($fresh), 'VFS overwrite');
+                $this->snapshotDocumentVersion($fresh, (string) $locked->title, $previous, $agent, $before, $fresh->contentVersion(), 'VFS overwrite');
 
                 return $fresh;
             });
 
-            return ['status' => 'updated', 'path' => $path, 'canonical_path' => "{$self}/".implode('/', $remaining), 'version' => $this->documentVersionToken($fresh)];
+            return ['status' => 'updated', 'path' => $path, 'canonical_path' => "{$self}/".implode('/', $remaining), 'version' => $fresh->contentVersion()];
         }
 
         if ($version !== null) {
@@ -129,12 +129,12 @@ trait MutatesVfsAgentArea
                 'is_system' => true,
             ]);
             $fresh = $doc->fresh() ?? $doc;
-            $this->snapshotDocumentVersion($fresh, $title, '', $agent, null, $this->documentVersionToken($fresh), 'VFS create');
+            $this->snapshotDocumentVersion($fresh, $title, '', $agent, null, $fresh->contentVersion(), 'VFS create');
 
             return $fresh;
         });
 
-        return ['status' => 'created', 'path' => $path, 'canonical_path' => "{$self}/".implode('/', $remaining), 'version' => $this->documentVersionToken($doc)];
+        return ['status' => 'created', 'path' => $path, 'canonical_path' => "{$self}/".implode('/', $remaining), 'version' => $doc->contentVersion()];
     }
 
     /**
@@ -346,20 +346,22 @@ trait MutatesVfsAgentArea
 
             $locked = Document::onlyTrashed()->where('workspace_id', $agent->workspace_id)->whereKey($doc->id)->lockForUpdate()->first()
                 ?? throw VfsError::notFound($source);
-            $before = $this->documentVersionToken($locked);
+            $before = $locked->contentVersion();
             $previousTitle = (string) $locked->title;
             // Base update: system documents refuse model deletes, and the
             // restore must not depend on the model's trash cascade either.
+            // Advance the revision here because this bypasses the save hook.
             Document::withTrashed()->whereKey($locked->id)->toBase()->update([
                 'deleted_at' => null,
                 'deleted_by' => null,
                 'trash_batch_id' => null,
                 'parent_id' => $parent->id,
                 'title' => $title,
+                'revision' => (string) Str::uuid(),
                 'updated_at' => now(),
             ]);
             $fresh = Document::forWorkspace()->findOrFail($locked->id);
-            $this->snapshotDocumentVersion($fresh, $previousTitle, (string) ($fresh->content ?? ''), $agent, $before, $this->documentVersionToken($fresh), 'VFS restore');
+            $this->snapshotDocumentVersion($fresh, $previousTitle, (string) ($fresh->content ?? ''), $agent, $before, $fresh->contentVersion(), 'VFS restore');
 
             return $fresh;
         });
@@ -369,7 +371,7 @@ trait MutatesVfsAgentArea
             'path' => "/agents/by-id/{$target->id}/".implode('/', $destinationRemaining),
             'canonical_path' => "/agents/by-id/{$target->id}/".implode('/', $destinationRemaining),
             'backend_id' => $fresh->id,
-            'version' => $this->documentVersionToken($fresh),
+            'version' => $fresh->contentVersion(),
         ];
     }
 

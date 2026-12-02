@@ -221,7 +221,7 @@ trait MountsVfsAgents
         }
 
         $content = (string) $doc->content;
-        $budget->recordReadVersion($this->version($doc->updated_at?->toIso8601String(), $content));
+        $budget->recordReadVersion($doc->contentVersion());
         $budget->recordCanonicalPath("/agents/by-id/{$target->id}/".implode('/', $remaining));
 
         return VfsText::fit($content, $budget, $path);
@@ -431,7 +431,7 @@ trait MountsVfsAgents
             canonicalPath: rtrim("/agents/by-id/{$target->id}/".implode('/', $remaining), '/'),
             backendType: 'document',
             backendId: $doc->id,
-            version: $this->version($doc->updated_at?->toIso8601String(), $doc->content ?? ''),
+            version: $doc->contentVersion(),
             capabilities: $doc->is_folder ? ['browse', 'read', 'search'] : $capabilities,
             metadata: $metadata,
         );

@@ -213,10 +213,10 @@ class TelegramMiniApp
             'identity' => $this->identityPanel($workspace, $context),
             'settings' => $this->settingsPanel($workspace, $setting, $context['identity'], $v1),
             'approvals' => $this->approvalsPanel($context['identity']->user, $workspace, $targetId),
-            'tasks' => $this->tasksPanel($context['identity']->user, $workspace, $targetId),
+            'tasks' => $this->tasksPanel($context['identity']->user, $workspace, $targetId, $v1),
             'files' => $this->filesPanel($workspace, $targetId),
             'docs' => $this->docsPanel($workspace, $targetId, $v1 ? $context['identity']->user : null),
-            'routine' => $this->routinePanel($workspace, $targetId),
+            'routine' => $this->routinePanel($workspace, $targetId, $v1),
             'notifications' => $this->notificationsPanel($workspace, $setting),
             default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
@@ -254,9 +254,9 @@ class TelegramMiniApp
             'repair_telegram_state' => $this->repairMiniAppTelegramState($setting, $data),
             'retry_telegram_delivery' => $this->retryMiniAppTelegramDelivery($setting, $data),
             'replay_telegram_receipt' => $this->replayMiniAppTelegramReceipt($setting, $data),
-            'pause_task', 'resume_task', 'cancel_task' => $this->setMiniAppTaskLifecycle($context['identity']->user, $workspace, $data),
+            'pause_task', 'resume_task', 'cancel_task' => $this->setMiniAppTaskLifecycle($context['identity']->user, $workspace, $data, $v1),
             'approve_approval', 'reject_approval' => $this->setMiniAppApprovalDecision($workspace, $context, $data),
-            'run_routine', 'pause_routine', 'resume_routine' => $this->setMiniAppRoutineState($workspace, $data),
+            'run_routine', 'pause_routine', 'resume_routine' => $this->setMiniAppRoutineState($workspace, $data, $v1),
             default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
 
@@ -786,13 +786,28 @@ class TelegramMiniApp
         return strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
     }
 
-    /** @return array<string, mixed>|null */
-    private function tasksPanel(User $actor, Workspace $workspace, ?string $targetId): ?array
+    /**
+     * Resolve tasks the actor may see inside the signed workspace. Native UUID
+     * comparisons need a syntax check before querying. Legacy launch links
+     * accept short IDs.
+     */
+    private function taskTarget(User $actor, Workspace $workspace, string $targetId, bool $v1): ?Task
     {
-        if ($targetId) {
-            $task = app(WorkVisibility::class)->tasks($actor, $workspace)->with(['agent', 'requester', 'channel', 'steps'])
-                ->whereRaw("CAST(id AS text) LIKE ? ESCAPE '!'", [$this->idPrefix($targetId)])
-                ->first();
+        $query = app(WorkVisibility::class)->tasks($actor, $workspace)
+            ->with(['agent', 'requester', 'channel', 'steps']);
+
+        if ($v1) {
+            return Str::isUuid($targetId) ? $query->find($targetId) : null;
+        }
+
+        return $query->whereRaw("CAST(id AS text) LIKE ? ESCAPE '!'", [$this->idPrefix($targetId)])->first();
+    }
+
+    /** @return array<string, mixed>|null */
+    private function tasksPanel(User $actor, Workspace $workspace, ?string $targetId, bool $v1): ?array
+    {
+        if ($targetId !== null) {
+            $task = $this->taskTarget($actor, $workspace, $targetId, $v1);
 
             if (! $task) {
                 return null;
@@ -905,7 +920,7 @@ class TelegramMiniApp
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function setMiniAppTaskLifecycle(User $actor, Workspace $workspace, array $data): array
+    private function setMiniAppTaskLifecycle(User $actor, Workspace $workspace, array $data, bool $v1): array
     {
         $taskId = (string) ($data['task_id'] ?? $data['target_id'] ?? '');
         if ($taskId === '') {
@@ -914,9 +929,7 @@ class TelegramMiniApp
             ]);
         }
 
-        $task = app(WorkVisibility::class)->tasks($actor, $workspace)->with(['agent', 'requester', 'channel', 'steps'])
-            ->whereRaw("CAST(id AS text) LIKE ? ESCAPE '!'", [$this->idPrefix($taskId)])
-            ->first();
+        $task = $this->taskTarget($actor, $workspace, $taskId, $v1);
 
         if (! $task) {
             throw new TelegramMiniAppFailure(404, [
@@ -1010,11 +1023,11 @@ class TelegramMiniApp
     /** @return array<string, mixed>|null */
     private function docsPanel(Workspace $workspace, ?string $targetId, ?User $actor): ?array
     {
-        if ($targetId) {
-            $document = Document::with(['parent:id,title', 'author:id,name'])
-                ->where('workspace_id', $workspace->id)
-                ->where(fn ($query) => $query->where('id', $targetId)->orWhere('id', 'like', $targetId.'%'))
-                ->first();
+        if ($targetId !== null) {
+            $query = Document::with(['parent:id,title', 'author:id,name'])->where('workspace_id', $workspace->id);
+            $document = $actor !== null
+                ? $query->find($targetId)
+                : $query->whereRaw("id LIKE ? ESCAPE '!'", [$this->idPrefix($targetId)])->first();
 
             if (! $document || ($actor && ! $this->authorization->allows($actor, 'document.read', $document, workspace: $workspace))) {
                 return null;
@@ -1074,19 +1087,29 @@ class TelegramMiniApp
         ];
     }
 
-    /** @return array<string, mixed>|null */
-    private function routinePanel(Workspace $workspace, ?string $targetId): ?array
+    /** Resolve a routine within the signed workspace for both details and commands. */
+    private function routineTarget(Workspace $workspace, string $targetId, bool $v1): ?Routine
     {
         $query = Routine::with('agent')
             ->where('workspace_id', $workspace->id);
 
-        if ($targetId) {
-            $routine = (clone $query)
-                ->where(fn ($query) => $query
-                    ->where('id', $targetId)
-                    ->orWhere('id', 'like', $targetId.'%')
-                    ->orWhere('name', 'like', $targetId.'%'))
-                ->first();
+        if ($v1) {
+            return $query->find($targetId);
+        }
+
+        // Existing interactive Telegram links can still use a short ID or name.
+        $prefix = $this->idPrefix($targetId);
+
+        return $query->where(fn ($matches) => $matches
+            ->whereRaw("id LIKE ? ESCAPE '!'", [$prefix])
+            ->orWhereRaw("name LIKE ? ESCAPE '!'", [$prefix]))->first();
+    }
+
+    /** @return array<string, mixed>|null */
+    private function routinePanel(Workspace $workspace, ?string $targetId, bool $v1): ?array
+    {
+        if ($targetId !== null) {
+            $routine = $this->routineTarget($workspace, $targetId, $v1);
 
             if (! $routine) {
                 return null;
@@ -1095,7 +1118,7 @@ class TelegramMiniApp
             return $this->routineDetail($workspace, $routine);
         }
 
-        $routines = $query
+        $routines = Routine::with('agent')->where('workspace_id', $workspace->id)
             ->latest()
             ->limit(20)
             ->get();
@@ -1180,9 +1203,9 @@ class TelegramMiniApp
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function setMiniAppRoutineState(Workspace $workspace, array $data): array
+    private function setMiniAppRoutineState(Workspace $workspace, array $data, bool $v1): array
     {
-        $routine = $this->resolveMiniAppRoutine($workspace, $data);
+        $routine = $this->resolveMiniAppRoutine($workspace, $data, exact: $v1);
 
         match ($data['action']) {
             'run_routine' => app(ManageRoutines::class)->dispatch($routine),
@@ -1208,14 +1231,7 @@ class TelegramMiniApp
             ]);
         }
 
-        $routines = Routine::with('agent')->where('workspace_id', $workspace->id);
-        $routine = $exact
-            ? (Str::isUuid($routineId) ? $routines->find($routineId) : null)
-            : $routines->where(fn ($query) => $query
-                ->whereRaw('CAST(id AS text) = ?', [$routineId])
-                ->orWhereRaw('CAST(id AS text) LIKE ?', [$routineId.'%'])
-                ->orWhere('name', 'like', $routineId.'%'))
-                ->first();
+        $routine = $this->routineTarget($workspace, $routineId, $exact);
 
         if (! $routine) {
             throw new TelegramMiniAppFailure(404, [

@@ -86,7 +86,7 @@ class MessageController
     {
         $reaction = $this->messages->addReaction($request->actor(), $this->resolve($request, $channel, $message), $request->validated('emoji'));
 
-        return (new ReactionResource($reaction))->response()->setStatusCode(201);
+        return (new ReactionResource($reaction))->response()->setStatusCode($reaction->wasRecentlyCreated ? 201 : 200);
     }
 
     public function removeReaction(EmptyRequest $request, string $workspace, string $channel, string $message, string $reaction): Response
