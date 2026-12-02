@@ -467,6 +467,9 @@ async fn replacement_preserves_old_bytes_and_checks_quota_and_signed_version(app
         )
         .await;
     let uploaded = contract(&uploaded, "post", &format!("{PREFIX}/files"), 201);
+    // The multipart client's type is advisory. Files still detect ordinary
+    // text so the SPA can fetch and display a preview.
+    assert_eq!(uploaded["mime_type"], "text/plain");
     let id = id(&uploaded);
 
     let signed = acting(app.post(format!("{base}/{id}/download-url"))).await;
