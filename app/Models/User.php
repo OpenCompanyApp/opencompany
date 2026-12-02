@@ -134,7 +134,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Workspace::class);
     }
 
-    /** Workspaces this human user is a member of. */
+    /**
+     * Workspaces this human user is a member of.
+     *
+     * @return BelongsToMany<Workspace, $this>
+     */
     public function workspaces(): BelongsToMany
     {
         return $this->belongsToMany(Workspace::class, 'workspace_members')
