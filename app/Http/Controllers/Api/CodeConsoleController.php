@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\MrubySandboxService;
+use App\Domain\Developer\Application\RunCodeConsole;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,7 +16,7 @@ use Illuminate\Http\Request;
 final class CodeConsoleController extends Controller
 {
     public function __construct(
-        private MrubySandboxService $sandbox,
+        private RunCodeConsole $console,
     ) {}
 
     public function execute(Request $request): JsonResponse
@@ -26,13 +26,9 @@ final class CodeConsoleController extends Controller
             'mode' => 'nullable|string|in:validate,execute',
         ]);
 
-        // No CodeBridge is passed here by design. Tool-capable execution only
-        // happens on agent/routine paths with an explicit permission owner.
-        $result = $this->sandbox->execute(
-            code: $request->string('code')->toString(),
-            profile: 'console',
-            validateOnly: $request->input('mode', 'execute') === 'validate',
-            sourceName: 'console-code.rb',
+        $result = $this->console->run(
+            $request->string('code')->toString(),
+            $request->input('mode') === 'validate',
         );
 
         return response()->json($result->toArray());

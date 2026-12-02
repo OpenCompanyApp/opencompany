@@ -10,7 +10,6 @@ use Cron\CronExpression;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 /**
  * API adapter for workspace routines (`/api/routines*`).
@@ -161,10 +160,7 @@ class RoutineController extends Controller
     {
         $routine = $this->routines->show($id);
 
-        return DB::table('routine_script_revisions')
-            ->where('workspace_id', $routine->workspace_id)
-            ->where('routine_id', $routine->id)
-            ->select(['id', 'runtime', 'source_digest', 'engine_digest', 'status', 'created_at'])
+        return $this->routines->revisionQuery($routine)
             ->orderByDesc('created_at')->orderByDesc('id')->paginate(20);
     }
 
@@ -172,14 +168,7 @@ class RoutineController extends Controller
     public function scriptRevision(string $id, string $revision): object
     {
         $routine = $this->routines->show($id);
-        $row = DB::table('routine_script_revisions')
-            ->where('workspace_id', $routine->workspace_id)
-            ->where('routine_id', $routine->id)
-            ->where('id', $revision)
-            ->first(['id', 'runtime', 'source', 'source_digest', 'engine_digest', 'status', 'created_at']);
-        abort_if($row === null, 404);
-
-        return $row;
+        return $this->routines->revision($routine, $revision);
     }
 
     public function previewSchedule(Request $request): JsonResponse
