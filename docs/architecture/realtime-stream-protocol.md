@@ -17,8 +17,10 @@ All routes below are under `/api/v1/workspaces/{workspace}`.
 | Replay | `GET /events?topic={encoded-json}&after={cursor}&through={cursor}&limit={n}`. Details below. |
 
 The SPA selects this transport when `ClientConfig.realtime` is `{ driver: "stream", url }`.
-The URL identifies the stream endpoint for the selected workspace. Use its HTTP(S) form for SSE
-and switch to WS(S) for the corresponding upgrade. The client offers the version at connect time. Reject unsupported versions before upgrade with
+The public config supplies the workspace collection URL, normally `/api/v1/workspaces/`.
+Resolve the URL against the configured API origin, then append the selected workspace ID and
+`/stream` as path segments. Use HTTP(S) for SSE and switch to WS(S) for the corresponding
+upgrade. The client offers the version at connect time. Reject unsupported versions before upgrade with
 HTTP 400 and the API error code `unsupported_version`. Upon success, the first server frame is
 `hello` with `protocol`, `workspace_id`, a random `connection_id`, and positive heartbeat
 interval and timeout values in milliseconds. There is no client hello. Keep a separate connection
@@ -67,23 +69,22 @@ metadata. An event can match multiple active subscriptions, once per lane.
 
 ### PHP-to-v1 mapping
 
-The eight authorized channel patterns in `routes/channels.php` are all covered below. The repo
-has eight `ShouldBroadcast` classes and a direct agent-reply broadcast path with six event
-names. `task.{taskId}` is emitted but lacks a channel authorization rule in this baseline.
-`App.Models.User.{id}` is the framework's conventional notification channel. It has an auth
-rule but no producer in this app's broadcast classes.
+The table covers the eight original channel patterns and the task-specific channel authorized
+during the SPA port. The app has eight `ShouldBroadcast` classes and a direct agent reply path
+with six wire event names. `App.Models.User.{id}` is the framework notification channel and
+has no producer among those app classes. [Pusher wire appendix](../../api/openapi/realtime.yaml)
 
 | PHP channel | Broadcast event or presence callback | SPA topic and selectors in v1 | Delivery and client effect |
 |---|---|---|---|
 | `chat.{channelId}` | `MessageSent` | `chat.message.created` + `channel_id` | Durable `message.posted`. Patch from authorized summary or refresh the channel messages. |
 | `chat.{channelId}` | `typing` (`TypingIndicator`) | `chat.typing` + `channel_id` | Ephemeral `typing`. Replace the user's typing state. |
 | `chat.{channelId}` | `stream_start`, `text_start`, `text_delta`, `text_end`, `stream_end`, `stream_failed` | `chat.reply.stream` + `channel_id` | Ephemeral reply preview. The v1 kind `reasoning_delta` is an additional display-safe summary update. |
-| `workspace.{workspaceId}.online` | `UserPresenceUpdated` and Echo `here`, `joining`, `leaving` | `workspace.presence` | Ephemeral `presence_snapshot`, `presence_upsert`, `presence_remove`. |
+| `workspace.{workspaceId}.online` | `App\Events\UserPresenceUpdated` and Echo `here`, `joining`, `leaving` | `workspace.presence` | Ephemeral `presence_snapshot`, `presence_upsert`, `presence_remove`. |
 | `workspace.{workspaceId}.tasks` | `TaskUpdated` | `task.updated` | Durable task lifecycle. Refresh the workspace's task queries. |
 | `task.{taskId}` | `TaskUpdated` | `task.updated` + `task_id` | The same lifecycle entries, filtered to the authorized task. |
 | `workspace.{workspaceId}.agents` | `AgentStatusUpdated` | `agent.status.updated` | Durable `agent.status.updated`. Update or refresh the agent summary. |
-| `workspace.{workspaceId}.approvals` | `ApprovalCreated` | `approval.updated` with optional `approval_id` | Durable lifecycle including `approval.created` and `approval.resolved`. Refresh the queue or wait on one approval. |
-| `notifications.{userId}` | `NotificationCreated` | `notification.created` | Durable `notification.created` for the authenticated recipient in this workspace. |
+| `workspace.{workspaceId}.approvals` | `App\Events\ApprovalCreated` | `approval.updated` with optional `approval_id` | Durable lifecycle including `approval.created` and `approval.resolved`. Refresh the queue or wait on one approval. |
+| `notifications.{userId}` | `App\Events\NotificationCreated` | `notification.created` | Durable `notification.created` for the authenticated recipient in this workspace. |
 | `App.Models.User.{id}` | Laravel convention `Illuminate\\Notifications\\Events\\BroadcastNotificationCreated` | `notification.created` | Same recipient-scoped mapping if an interim adapter uses framework notifications. |
 | `workspace.{workspaceId}.vfs` | `VfsObjectChanged` | `object.changed` | Durable committed object invalidations including VFS writes. Refresh readable objects from the API. |
 
@@ -173,7 +174,7 @@ fence `F` and starts live delivery strictly after it. Use the same race-free ins
 fresh subscribe. Meanwhile the client buffers live durable frames for that lane and:
 
 1. Requests `GET /events` with the same topic (one URL-encoded compact topic JSON object),
-   `after=A`, `through=F` and optional `limit` (default 50, maximum 100). Skip the call
+   `after=A`, `through=F` and optional `limit` (default 25, maximum 100). Skip the call
    when `A == F`. Replay is exclusive of `after` and inclusive of `through`.
 2. Applies `data` in ascending order. Each item has `cursor` and `event`. The response
    `meta.through` echoes `F`. While `meta.has_more` is true, `meta.next_cursor` is the last
@@ -194,7 +195,7 @@ with no matching authorized items. Emit checkpoints only following every earlier
 in the same ordered outbound queue. For a lane in replay, apply neither live events nor live
 checkpoints until replay through `F` finishes. Do not treat arithmetic discontinuities or
 a skipped position as a gap. Other topics, filtered events and unused positions can all be
-interleaved. Gateway position tokens and fences are progress markers, not traffic counts.
+interleaved. Use position tokens and fences only to track progress.
 
 Real gaps are detected by a disconnect or heartbeat failure, a server `gap` or `slow_consumer`
 error, an expired cursor or a malformed ordering/fence in a response. An identical redelivery can
@@ -206,8 +207,8 @@ replay page if pruning raced the replay. If the scanner falls behind the floor, 
 affected lanes. A reset log generation also returns `cursor_expired`; a cursor from a foreign
 workspace or in the future returns `invalid_cursor`. If scope cannot be safely distinguished
 for a foreign or retired namespace, return `invalid_cursor` with `resnapshot`. Both require
-fresh subscribe and API snapshot, clearing the expired progress. Replay uses HTTP 400 for invalid
-inputs/cursors, 410 for `cursor_expired`, and the ordinary API auth/error envelope for the rest.
+fresh subscribe and API snapshot, clearing the expired progress. Replay uses HTTP 422 for invalid
+inputs or cursors, HTTP 410 for `cursor_expired`, and the API auth/error envelope.
 
 SSE reconnection uses the same subscribe and replay flow. Ignore `Last-Event-ID`. Automatic
 EventSource retries open a new connection, so the adapter must use its new `hello` and reinstall
@@ -288,9 +289,10 @@ optional `subscription_id`. No error echoes raw input, tokens or unseen object m
 | `duplicate_subscription`, `unknown_subscription`, `subscription_limit`, `rate_limited` | `none` | Reject the command. Existing lanes remain active. |
 | `gap`, `slow_consumer`, `heartbeat_timeout`, `unavailable` | `reconnect` | Close connection and resume. If history has expired, send `cursor_expired` instead where possible. |
 
-Pre-stream HTTP errors and replay/POST HTTP request errors use API v1's error envelope with
-the same stable code where applicable (401, 403, 413, 429, 503). An authenticated, accepted SSE
-command that fails semantically returns its error on the stream. Treat closure without an error
+Pre-stream HTTP errors and replay/POST request errors use API v1's error envelope. Use
+`unauthenticated` (401) for missing or expired HTTP credentials, `csrf_mismatch` (419)
+for CSRF rejection, and `not_found` (404) for an absent or concealed HTTP resource.
+An authenticated, accepted SSE command that fails semantically returns its error on the stream. Treat closure without an error
 frame as a recoverable disconnect. For WebSocket, close with 1000 on normal completion, 1002 on
 invalid transport framing, 1008 on authentication or authorization loss, and 1013 for retryable
 overload when a close frame can be sent.
