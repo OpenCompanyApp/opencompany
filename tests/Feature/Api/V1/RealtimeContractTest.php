@@ -33,6 +33,25 @@ class RealtimeContractTest extends TestCase
         $this->withHeader('Origin', 'http://localhost');
     }
 
+    public function test_client_config_uses_the_published_reverb_endpoint(): void
+    {
+        config(['reverb.apps.apps.0.options.host' => null]);
+        $this->assertOpenApi($this->get('http://localhost:8000/api/v1/client-config'), 'GET', '/client-config', 200)
+            ->assertJsonPath('realtime.host', 'localhost')
+            ->assertJsonPath('realtime.port', 8000)
+            ->assertJsonPath('realtime.scheme', 'http');
+
+        config([
+            'reverb.apps.apps.0.options.host' => 'socket.example.test',
+            'reverb.apps.apps.0.options.port' => 8443,
+            'reverb.apps.apps.0.options.scheme' => 'https',
+        ]);
+        $this->assertOpenApi($this->get('http://localhost:8000/api/v1/client-config'), 'GET', '/client-config', 200)
+            ->assertJsonPath('realtime.host', 'socket.example.test')
+            ->assertJsonPath('realtime.port', 8443)
+            ->assertJsonPath('realtime.scheme', 'https');
+    }
+
     public function test_only_task_workspace_members_can_subscribe(): void
     {
         $user = User::factory()->create();
