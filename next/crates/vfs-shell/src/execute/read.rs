@@ -1,13 +1,13 @@
 //! Byte-preserving read commands and two-file comparisons.
 
 use super::{Result, Run, Segment};
-use crate::{DiffOptions, Filesystem, LineDiff, Options, ShellError, normalize_path};
+use crate::{DiffOptions, LineDiff, Options, ShellError, normalize_path};
 use serde_json::json;
 use std::borrow::Cow;
 use std::collections::{BTreeSet, VecDeque};
 use std::ops::Range;
 
-impl<F: Filesystem> Run<'_, F> {
+impl Run<'_> {
     /// Head and tail slice bytes or complete lines without inventing line ends.
     pub(super) fn head_tail(
         &mut self,

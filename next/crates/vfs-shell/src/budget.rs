@@ -88,3 +88,44 @@ impl DisplayBudget {
         (self.kept, true)
     }
 }
+
+/// A single script's execution meter. Future nested scripts, loop iterations,
+/// function calls and expansion must debit the same meter.
+pub(crate) struct ScriptBudget {
+    remaining: usize,
+    started: std::time::Instant,
+    wall_time: std::time::Duration,
+}
+
+impl ScriptBudget {
+    pub(crate) fn new(steps: usize, wall_time: std::time::Duration) -> Self {
+        Self {
+            remaining: steps,
+            started: std::time::Instant::now(),
+            wall_time,
+        }
+    }
+
+    /// Check time independently so a mount or builtin that returned after its
+    /// deadline cannot proceed into a new mutation.
+    pub(crate) fn check_time(&self) -> Result<(), crate::ShellError> {
+        if self.started.elapsed() >= self.wall_time {
+            return Err(crate::ShellError::hint(
+                "VFS script exceeded its wall-time budget.",
+                "Narrow the input or split the script into smaller calls.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn step(&mut self) -> Result<(), crate::ShellError> {
+        self.check_time()?;
+        self.remaining = self.remaining.checked_sub(1).ok_or_else(|| {
+            crate::ShellError::hint(
+                "VFS script exceeded its execution step budget.",
+                "Simplify the script or split it into smaller calls.",
+            )
+        })?;
+        Ok(())
+    }
+}

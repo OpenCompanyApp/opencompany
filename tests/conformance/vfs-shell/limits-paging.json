@@ -525,7 +525,17 @@
                 "truncated": false
             },
             "final_cwd": "/files",
-            "events": []
+            "events": [],
+            "expected_fix": {
+                "reason": "A short display budget cuts off the PHP truncation marker and leaves truncated false.",
+                "expected": {
+                    "stdout": "alpha\n[truncated at 6 bytes of 23 — use vfs_read with offset or head/tail/sed -n]\n",
+                    "truncated": true,
+                    "result": {
+                        "truncated": true
+                    }
+                }
+            }
         },
         {
             "name": "cat pipe bypasses display cap",

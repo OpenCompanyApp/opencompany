@@ -14,7 +14,12 @@ pub(super) fn wanted(words: &[String], literal: &[bool]) -> bool {
 
 /// Help and discovery can describe commands whose PHP specs mark them as
 /// recognized but unsupported.
-pub(super) fn dispatch(name: &str, words: &[String], explicit_help: bool) -> Result<Segment> {
+pub(super) fn dispatch(
+    commands: &super::CommandRegistry<'_>,
+    name: &str,
+    words: &[String],
+    explicit_help: bool,
+) -> Result<Segment> {
     let registry = reference()?;
     if explicit_help {
         let (canonical, spec) = lookup(registry, name)?;
@@ -26,6 +31,9 @@ pub(super) fn dispatch(name: &str, words: &[String], explicit_help: bool) -> Res
                 return Err(ShellError::invalid(
                     "help accepts at most one command name.",
                 ));
+            }
+            if let Some(extra) = words.first().and_then(|word| commands.help(word)) {
+                return Ok(document(extra.markdown.clone(), Value::Null));
             }
             return help(
                 registry,
@@ -55,6 +63,11 @@ pub(super) fn dispatch(name: &str, words: &[String], explicit_help: bool) -> Res
             let mut output = String::new();
             let mut entry = Value::Null;
             for word in words {
+                if commands.help(word).is_some() {
+                    output.push_str(super::registry::bin_name(word));
+                    output.push('\n');
+                    continue;
+                }
                 let (canonical, spec) = lookup(registry, word)?;
                 output.push_str(canonical);
                 if spec.status != "implemented" {
@@ -76,6 +89,13 @@ pub(super) fn dispatch(name: &str, words: &[String], explicit_help: bool) -> Res
                     "type requires exactly one command name.",
                 ));
             };
+            if commands.help(word).is_some() {
+                let name = super::registry::bin_name(word);
+                return Ok(document(
+                    format!("{name} is a VFS command; status=implemented; class=app.\n"),
+                    Value::Null,
+                ));
+            }
             let (canonical, spec) = lookup(registry, word)?;
             let alias = if canonical == word {
                 String::new()
@@ -104,13 +124,15 @@ pub(super) fn dispatch(name: &str, words: &[String], explicit_help: bool) -> Res
 }
 
 fn lookup<'a>(registry: &'a Reference, name: &str) -> Result<(&'a str, &'a CommandSpec)> {
-    registry.resolve(name).ok_or_else(|| {
-        ShellError::new(
-            "not_found",
-            format!("Unknown VFS command: {name}. Run `help` to list commands."),
-            json!({ "command": name, "status": "unknown" }),
-        )
-    })
+    registry
+        .resolve(super::registry::bin_name(name))
+        .ok_or_else(|| {
+            ShellError::new(
+                "not_found",
+                format!("Unknown VFS command: {name}. Run `help` to list commands."),
+                json!({ "command": name, "status": "unknown" }),
+            )
+        })
 }
 
 fn help(registry: &Reference, selected: Option<(&str, &CommandSpec)>) -> Result<Segment> {

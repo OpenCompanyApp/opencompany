@@ -74,3 +74,14 @@ tokens before treating their payloads as input.
 `reference.json` has format `opencompany.vfs-reference/v1`. It records the
 shell command catalog, VFS operation descriptions and input schemas, guide
 text, Code Mode catalog and OpenAPI reference from their PHP generators.
+
+## Intentional fixes
+
+An optional `expected_fix` entry documents a deliberate divergence from
+the PHP baseline. Its `reason` is a short explanation and `expected` is an
+object replacing named result fields. It replaces whole values, so a change
+to `result` or `events` supplies the complete replacement. The PHP
+recorder preserves this annotation and verifies the original output. Rust
+compares against the annotated expectation when present and the PHP baseline
+otherwise. See the short display-read case for a truncated marker that PHP
+records without setting the truncation flag.

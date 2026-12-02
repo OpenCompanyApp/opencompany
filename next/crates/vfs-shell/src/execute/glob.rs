@@ -1,14 +1,14 @@
 //! Expand path patterns through permission-filtered mount operations.
 
 use super::{Result, Run};
-use crate::{Entry, FileKind, Filesystem, Options, normalize_path};
+use crate::{Entry, FileKind, Options, normalize_path};
 use std::collections::BTreeSet;
 
 const MAX_DIRECTORIES: usize = 50;
 const MAX_ENTRIES: usize = 1_000;
 const MAX_STATS: usize = 1_000;
 
-impl<F: Filesystem> Run<'_, F> {
+impl Run<'_> {
     /// Expand only operands whose quote mask authorizes pattern matching.
     /// Keep a pattern literally if it has no visible matches.
     pub(super) fn paths(&mut self, args: &Options<'_>, offset: usize) -> Result<Vec<String>> {
@@ -18,7 +18,7 @@ impl<F: Filesystem> Run<'_, F> {
                 paths.push("-".to_owned());
                 continue;
             }
-            let path = normalize_path(operand, &self.cwd);
+            let path = normalize_path(operand, &self.session.cwd);
             if args.operand_glob.get(index).copied().unwrap_or(false) && has_glob(&path) {
                 paths.extend(self.expand(operand, path)?);
             } else {

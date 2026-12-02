@@ -1,6 +1,8 @@
 //! Quote-aware lexer for virtual command lists, pipelines, and redirections.
 
-use crate::{Command, Connector, Group, Redirect, RedirectMode, ShellError, Stream};
+use crate::{
+    Connector, Group, Redirect, RedirectMode, ShellError, SimpleCommand as Command, Stream,
+};
 use serde_json::json;
 use std::mem;
 

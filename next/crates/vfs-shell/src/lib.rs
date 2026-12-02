@@ -17,14 +17,20 @@ mod printf;
 mod redirect;
 mod reference;
 mod sed;
+mod session;
 mod syntax;
 
 pub use budget::DisplayBudget;
 pub use diff::{DiffOptions, LineDiff};
 pub use effect::{Effect, classify_effect};
 pub use error::ShellError;
-pub use execute::{Execution, Limits, execute};
-pub use filesystem::{Content, Entry, FileKind, Filesystem, WriteAuthorization};
+pub use execute::{
+    CommandContext, CommandHelp, CommandRegistry, Execution, Limits, RuntimeCommand as Command,
+    Segment as CommandOutput, execute, execute_registered, execute_with_cursor,
+};
+pub use filesystem::{
+    Content, Entry, FileKind, Filesystem, PageLimits, ReadPage, WriteAuthorization,
+};
 pub use lexer::{STATUS_PLACEHOLDER, parse};
 pub use options::{Options, parse_options};
 pub use paging::{CursorBinding, CursorPayload};
@@ -32,4 +38,8 @@ pub use path::normalize_path;
 pub use printf::{PrintfValue, awk_printf, shell_printf};
 pub use reference::{CommandSpec, Reference, reference};
 pub use sed::SedProgram;
-pub use syntax::{Command, Connector, Group, Redirect, RedirectMode, Stream};
+pub use session::{Session, SessionOptions, Variable};
+pub use syntax::{
+    Command as SimpleCommand, Connector, Group, Pipeline, Redirect, RedirectMode, Script, Stage,
+    Stream, parse_script,
+};

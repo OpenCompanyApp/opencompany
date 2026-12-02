@@ -3,7 +3,8 @@
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use vfs_shell::{
-    Content, Entry, FileKind, Filesystem, Limits, ShellError, WriteAuthorization, execute, parse,
+    Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, PageLimits,
+    ReadPage, Session, ShellError, WriteAuthorization, execute, execute_with_cursor, parse,
     reference,
 };
 
@@ -102,6 +103,72 @@ impl Filesystem for Memory {
         }
     }
 
+    fn read_page(
+        &mut self,
+        path: &str,
+        limits: PageLimits,
+        cursor: Option<&str>,
+    ) -> Result<ReadPage, ShellError> {
+        let mut bytes = self.read_content(path, limits.content)?.bytes;
+        if path != "/files/paged.ndjson" {
+            if cursor.is_some() {
+                return Err(invalid_fixture_cursor());
+            }
+            let length = bytes.len();
+            bytes.truncate(limits.bytes);
+            return Ok(ReadPage {
+                bytes,
+                total_bytes: Some(length),
+                clipped: length > limits.bytes,
+                next_cursor: None,
+                seen_before: 0,
+                returned: 1,
+            });
+        }
+        // The fixture uses serializable payloads in place of random ciphertext.
+        // The production adapter authenticates the opaque token before decode.
+        let binding = CursorBinding {
+            path,
+            adapter: "fixture-ndjson-v1",
+            scope: "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+        };
+        let (offset, seen_before) = if let Some(cursor) = cursor {
+            let value: Value =
+                serde_json::from_str(cursor).map_err(|_| invalid_fixture_cursor())?;
+            let payload = CursorPayload::decode(value)?;
+            let (state, seen) = payload.bind(&binding)?;
+            (
+                state["offset"].as_u64().expect("fixture offset") as usize,
+                seen as usize,
+            )
+        } else {
+            (0, 0)
+        };
+        let records = bytes.split_inclusive(|&byte| byte == b'\n');
+        let total = records.clone().count();
+        let chunk: Vec<_> = records.skip(offset).take(limits.entries).collect();
+        let returned = chunk.len();
+        let offset = offset + returned;
+        let next_cursor = if offset < total {
+            let payload = CursorPayload::new(
+                &binding,
+                json!({ "offset": offset }),
+                (seen_before + returned) as u64,
+            )?;
+            Some(serde_json::to_string(&payload).expect("fixture token"))
+        } else {
+            None
+        };
+        Ok(ReadPage {
+            bytes: chunk.concat(),
+            next_cursor,
+            seen_before,
+            returned,
+            total_bytes: None,
+            clipped: false,
+        })
+    }
+
     fn authorize_write(&mut self, request: WriteAuthorization<'_>) -> Result<(), ShellError> {
         self.events.push(json!({
             "operation": "authorize", "tool": "vfs_exec", "action": "exec_write",
@@ -159,6 +226,10 @@ impl Filesystem for Memory {
     }
 }
 
+fn invalid_fixture_cursor() -> ShellError {
+    CursorPayload::decode(Value::Null).expect_err("invalid cursor")
+}
+
 fn missing(path: &str) -> ShellError {
     ShellError::new(
         "not_found",
@@ -178,6 +249,7 @@ fn runs_implemented_shell_vectors_through_the_filesystem_boundary() {
         include_str!("../../../../tests/conformance/vfs-shell/diff.json"),
         include_str!("../../../../tests/conformance/vfs-shell/sed.json"),
         include_str!("../../../../tests/conformance/vfs-shell/printf.json"),
+        include_str!("../../../../tests/conformance/vfs-shell/limits-paging.json"),
     ];
     let mut matched = 0;
     for source in suites {
@@ -192,6 +264,14 @@ fn runs_implemented_shell_vectors_through_the_filesystem_boundary() {
 }
 
 fn run_case(fixture: &Value, case: &Value) -> bool {
+    let mut expected = case.clone();
+    if let Some(overrides) = case["expected_fix"]["expected"].as_object() {
+        let target = expected.as_object_mut().expect("case object");
+        for (field, value) in overrides {
+            target.insert(field.clone(), value.clone());
+        }
+    }
+    let case = &expected;
     let registry = reference().expect("reference");
     let name = case["name"].as_str().expect("name");
     let command = case["command"].as_str().expect("command");
@@ -236,15 +316,40 @@ fn run_case(fixture: &Value, case: &Value) -> bool {
     if case["fixture_fs"].is_object() {
         fs.nodes.extend(Memory::new(&case["fixture_fs"]).nodes);
     }
-    let result = execute(
+    let mut limits = Limits::default();
+    if let Some(bytes) = case["budget"]["maxBytes"].as_u64() {
+        limits.read_bytes = bytes as usize;
+    }
+    if let Some(entries) = case["budget"]["maxEntries"].as_u64() {
+        limits.max_entries = entries as usize;
+    }
+    if let Some(bytes) = case["budget"]["maxOutputBytes"].as_i64() {
+        limits.output_bytes = Some(bytes);
+    }
+    let cursor = match &case["cursor"] {
+        Value::String(token) => Some(token.clone()),
+        token @ Value::Object(_) => Some(token.to_string()),
+        _ => None,
+    };
+    let result = execute_with_cursor(
         &mut fs,
         command,
-        case["cwd"].as_str().expect("cwd"),
-        Limits::default(),
+        &mut Session::new(case["cwd"].as_str().expect("cwd")),
+        limits,
+        cursor.as_deref(),
     );
     match result {
         Ok(execution) => {
-            let actual = serde_json::to_value(execution).expect("result JSON");
+            let mut actual = serde_json::to_value(execution).expect("result JSON");
+            if let Some(token) = actual["next_cursor"].as_str() {
+                let stdout = actual["stdout"].as_str().expect("stdout").replace(
+                    &format!("pass cursor \"{token}\""),
+                    &format!("pass cursor {token}"),
+                );
+                actual["next_cursor"] = serde_json::from_str(token).expect("decoded fixture token");
+                actual["stdout"] = json!(stdout);
+            }
+            assert_eq!(actual["next_cursor"], case["next_cursor"], "{name}, cursor");
             assert_eq!(actual["cwd"], case["final_cwd"], "{name}, cwd");
             for key in [
                 "ok",
@@ -299,7 +404,7 @@ fn approval_halts_redirections_and_conditional_recovery() {
     let error = execute(
         &mut fs,
         "echo before; echo pending > one > two || echo fallback",
-        "/files",
+        &mut Session::new("/files"),
         Limits::default(),
     )
     .expect_err("approval suspends the whole line");
@@ -318,11 +423,93 @@ fn unsupported_unused_branch_prevents_all_writes() {
     let error = execute(
         &mut fs,
         "echo body > output; false && curl example.invalid",
-        "/files",
+        &mut Session::new("/files"),
         Limits::default(),
     )
     .expect_err("recognized command is refused");
     assert_eq!(error.code, "unsupported");
     assert!(fs.events.is_empty());
     assert!(fs.nodes.is_empty());
+}
+
+#[test]
+fn persists_session_and_resolves_app_commands_in_bin() {
+    struct Report;
+
+    impl vfs_shell::Command for Report {
+        fn run(
+            &self,
+            context: &mut vfs_shell::CommandContext<'_, '_>,
+        ) -> Result<vfs_shell::CommandOutput, ShellError> {
+            context.session().variables.insert(
+                "REPORT_SENT".to_owned(),
+                vfs_shell::Variable {
+                    value: "yes".to_owned(),
+                    exported: true,
+                },
+            );
+            Ok(vfs_shell::CommandOutput {
+                stdout: context.stdin().to_vec(),
+                ..vfs_shell::CommandOutput::default()
+            })
+        }
+    }
+
+    let report = Report;
+    let mut registry = vfs_shell::CommandRegistry::default();
+    registry
+        .register(
+            "report",
+            vfs_shell::CommandHelp {
+                summary: "Collect the provided stdin.".to_owned(),
+                usage: "report".to_owned(),
+                markdown: "Collect the provided stdin.\n".to_owned(),
+            },
+            &report,
+        )
+        .expect("register app command");
+    assert!(registry.lookup("/bin/report").is_some());
+    assert!(registry.names().contains(&"report"));
+
+    let mut fs = Memory::new(&json!({ "/files": null, "/files/sub": null }));
+    let mut session = Session::new("/files");
+    execute(&mut fs, "cd sub; false", &mut session, Limits::default()).expect("first call");
+    let stored = serde_json::to_string(&session).expect("saved session");
+    let mut session = serde_json::from_str(&stored).expect("rehydrated session");
+    let result = vfs_shell::execute_registered(
+        &mut fs,
+        "echo $? | /bin/report; which /bin/report",
+        &mut session,
+        Limits::default(),
+        None,
+        &registry,
+    )
+    .expect("second call");
+    assert_eq!(result.stdout, "1\nreport\n");
+    assert_eq!(result.cwd, "/files/sub");
+    assert!(session.variables["REPORT_SENT"].exported);
+}
+
+#[test]
+fn stops_at_the_execution_budget_before_the_next_mutation() {
+    // The limit is shared across the full list and applies before storage.
+    let mut fs = Memory::default();
+    let mut session = Session::new("/files");
+    let error = execute(
+        &mut fs,
+        "echo first; echo never > target",
+        &mut session,
+        Limits {
+            max_steps: 1,
+            ..Limits::default()
+        },
+    )
+    .expect_err("step budget prevents the second command");
+    assert_eq!(
+        error.message,
+        "VFS script exceeded its execution step budget."
+    );
+    assert_eq!(error.context["stdout"], "first\n");
+    assert_eq!(session.last_status, 2);
+    assert!(fs.events.is_empty());
 }

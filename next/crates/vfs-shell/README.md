@@ -1,0 +1,59 @@
+# VFS shell
+
+This framework-free crate executes the ported virtual commands against a
+workspace-bound `Filesystem`. The PHP baseline vectors live under
+`tests/conformance/vfs-shell`. The crate has tests for the supported executor
+surface, individual engines, syntax and effect classification. The remaining
+PHP command families still need a full Rust replay.
+
+## Syntax and execution
+
+The compatibility lexer preserves PHP diagnostics, redirection order, raw
+source spans and quote masks. It lowers to `Script`, whose pipelines contain
+executable stages. The dispatcher takes a resolved argv and operates on that
+stage's stdin and descriptors. Grammar can grow by adding compound stages and
+lowering their leaf commands into this dispatcher. Compound stages can run a
+nested script with the same execution context. Word expansion belongs before
+argv dispatch so variables, substitutions and globbing can respect quoting.
+
+[brush-parser](https://docs.rs/brush-parser/latest/brush_parser/) provides a
+Bash AST and separate parsers for words, arithmetic and test expressions.
+Keep the compatibility lexer for this slice to preserve the existing syntax
+vectors and refusal messages. For GIN-2799, adapt a rich parser to the shell's
+stages and expansion inputs. Keep the executor, virtual command resolution,
+budget accounting and approval checks in OpenCompany.
+
+Current runs bound source size, execution steps, content, displayed output
+and recursive walks. Commands and writes check monotonic elapsed time at
+execution boundaries. Host adapters must enforce their own I/O deadlines.
+Nested substitution, loops and calls will share the script meter and need
+iteration and call-depth limits. The shell executes virtual commands only.
+
+## Host contract
+
+- `Session` is serializable and supplied by the app per agent and run.
+  The current executor carries cwd and exit status across calls. It stores
+  the remaining session fields for GIN-2808. The app supplies sanitized
+  history and owns retention.
+- `CommandRegistry` holds the built-ins and app-provided commands. The
+  shared `Command` interface receives stdin, argv, a session, budgets,
+  workspace storage and the policy callback. The registry resolves virtual
+  `/bin/NAME` paths and exposes names and documentation for discovery.
+  The app can register permission-filtered tool entries for GIN-2810.
+- The same `Filesystem` instance serves reads, writes and patches.
+  Appends and in-place edits pass the version of the bytes they read.
+  For GIN-2800, the app can supply one copy-on-write overlay per run and
+  commit the resulting change set through policy, approval and audit.
+- Mount adapters own authentication and binding of opaque cursor tokens.
+  The pure cursor module checks decoded payloads and binds their state to
+  the path, adapter and actor scope.
+
+## PHP baseline exceptions
+
+The recorded PHP vectors already show newline separators, status-driven
+conditionals, multi-operand mutation handling, file operands for filters,
+full-content append and archive input, select comparisons and unified diff.
+Code Mode outcomes belong to the app bridge. The short cat display case
+records a PHP truncation-marker fragment with a false truncation flag. Rust
+keeps the file prefix, emits a complete marker and sets the flag using that
+vector's `expected_fix`.

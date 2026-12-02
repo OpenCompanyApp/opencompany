@@ -4,13 +4,17 @@
 mod discovery;
 mod glob;
 mod read;
+mod registry;
 
+pub use registry::{Command as RuntimeCommand, CommandContext, CommandHelp, CommandRegistry};
+
+use crate::budget::ScriptBudget;
 use crate::printf::escapes;
 use crate::redirect::Descriptors;
 use crate::{
-    Command, CommandSpec, Connector, DisplayBudget, Filesystem, RedirectMode, Reference,
-    STATUS_PLACEHOLDER, ShellError, Stream, WriteAuthorization, normalize_path, parse,
-    parse_options, reference, shell_printf,
+    CommandSpec, Connector, DisplayBudget, Filesystem, RedirectMode, Reference, STATUS_PLACEHOLDER,
+    Session, ShellError, SimpleCommand as Command, Stream, WriteAuthorization, normalize_path,
+    parse_options, parse_script, reference,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -20,6 +24,12 @@ type Result<T> = std::result::Result<T, ShellError>;
 /// Byte limits used by the executor.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
+    /// Maximum executor steps across the script.
+    pub max_steps: usize,
+    /// Monotonic time allowed between execution checkpoints.
+    pub wall_time: std::time::Duration,
+    /// Maximum records returned by a page.
+    pub max_entries: usize,
     /// Maximum depth for recursive glob expansion.
     pub max_depth: usize,
     /// Maximum files considered by each bounded recursive operation.
@@ -37,6 +47,9 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
+            max_steps: 20_000,
+            wall_time: std::time::Duration::from_secs(30),
+            max_entries: 100,
             max_depth: 3,
             max_files: 100,
             read_bytes: 100_000,
@@ -65,6 +78,8 @@ pub struct Execution {
     pub stderr: String,
     /// A command truncated its own output.
     pub truncated: bool,
+    /// First continuation token produced by a pageable command.
+    pub next_cursor: Option<String>,
     /// The aggregate display cap discarded bytes.
     pub output_truncated: bool,
     /// Command-specific metadata.
@@ -75,21 +90,60 @@ pub struct Execution {
 /// This entry point rejects commands whose dispatcher implementation is
 /// pending, even in a conditional branch that would not run.
 pub fn execute(
-    filesystem: &mut impl Filesystem,
+    filesystem: &mut dyn Filesystem,
     source: &str,
-    cwd: &str,
+    session: &mut Session,
     limits: Limits,
 ) -> Result<Execution> {
+    execute_with_cursor(filesystem, source, session, limits, None)
+}
+
+/// Execute a command line with an opaque continuation for the first eligible
+/// pageable command. Mounts own cursor validation and authentication.
+pub fn execute_with_cursor(
+    filesystem: &mut dyn Filesystem,
+    source: &str,
+    session: &mut Session,
+    limits: Limits,
+    cursor: Option<&str>,
+) -> Result<Execution> {
+    execute_registered(
+        filesystem,
+        source,
+        session,
+        limits,
+        cursor,
+        &CommandRegistry::default(),
+    )
+}
+
+/// Execute using commands supplied by the app as well as the built-in registry.
+pub fn execute_registered(
+    filesystem: &mut dyn Filesystem,
+    source: &str,
+    session: &mut Session,
+    limits: Limits,
+    cursor: Option<&str>,
+    commands: &CommandRegistry<'_>,
+) -> Result<Execution> {
     filesystem.assert_bound_workspace()?;
-    let groups = parse(source)?;
+    session.cwd = normalize_path(&session.cwd, "/");
+    let budget = ScriptBudget::new(limits.max_steps, limits.wall_time);
+    let script = parse_script(source)?;
     let registry = reference()?;
     // Invariant: validate every branch before any file operation.
-    for command in groups.iter().flat_map(|group| &group.pipeline) {
-        preflight(command, registry)?;
+    for stage in script
+        .pipelines
+        .iter()
+        .flat_map(|pipeline| &pipeline.stages)
+    {
+        budget.check_time()?;
+        preflight(stage.simple(), registry, commands)?;
     }
     let mut run = Run {
         filesystem,
-        cwd: normalize_path(cwd, "/"),
+        budget,
+        session,
         source,
         limits,
         display: DisplayBudget::new(
@@ -98,23 +152,24 @@ pub fn execute(
             limits.read_bytes.min(i64::MAX as usize) as i64,
         ),
         stderr: String::new(),
-        status: 0,
         class: "browse",
         truncated: false,
         glob_was_cut: false,
+        pending_cursor: cursor.filter(|cursor| !cursor.is_empty()),
+        next_cursor: None,
     };
     let mut pending: Option<ShellError> = None;
     let mut metadata = json!([]);
-    for group in groups {
-        if matches!(group.operator, Some(Connector::OnSuccess)) && run.status != 0
-            || matches!(group.operator, Some(Connector::OnFailure)) && run.status == 0
+    for group in script.pipelines {
+        if matches!(group.operator, Some(Connector::OnSuccess)) && run.session.last_status != 0
+            || matches!(group.operator, Some(Connector::OnFailure)) && run.session.last_status == 0
         {
             continue;
         }
         if let Some(error) = pending.take() {
             run.push_stderr(&error.message);
         }
-        match run.pipeline(&group.pipeline, registry) {
+        match run.pipeline(&group.stages, registry, commands) {
             Ok(pipeline) => {
                 pending = pipeline.error;
                 metadata = pipeline.result;
@@ -129,19 +184,27 @@ pub fn execute(
     let (stdout, output_truncated) = run.display.finish();
     Ok(Execution {
         ok: true,
-        exit_code: run.status,
-        cwd: run.cwd,
+        exit_code: run.session.last_status,
+        cwd: run.session.cwd.clone(),
         class: run.class,
         stdout: display_text(stdout)?,
         stderr: run.stderr,
         truncated: run.truncated,
+        next_cursor: run.next_cursor,
         output_truncated,
         result: metadata,
     })
 }
 
-fn preflight(command: &Command, registry: &Reference) -> Result<()> {
-    let (name, spec) = resolve(registry, &command.words[0])?;
+fn preflight(
+    command: &Command,
+    registry: &Reference,
+    commands: &CommandRegistry<'_>,
+) -> Result<()> {
+    if let Some(registered) = commands.app_command(&command.words[0]) {
+        return registered.preflight(&command.words[1..]);
+    }
+    let (name, spec) = resolve(registry, registry::bin_name(&command.words[0]))?;
     if discovery::wanted(&command.words[1..], &command.literal[1..]) {
         return Ok(());
     }
@@ -205,26 +268,7 @@ fn preflight(command: &Command, registry: &Reference) -> Result<()> {
     ) {
         parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
     }
-    if !matches!(
-        name,
-        "pwd"
-            | "cd"
-            | "echo"
-            | "printf"
-            | "cat"
-            | "wc"
-            | "sed"
-            | "diff"
-            | "head"
-            | "tail"
-            | "which"
-            | "type"
-            | "help"
-            | "man"
-            | "command"
-            | "true"
-            | "false"
-    ) {
+    if registry::builtin(name).is_none() {
         return Err(ShellError::new(
             "unsupported",
             format!("The Rust VFS shell does not implement {name} yet."),
@@ -245,26 +289,35 @@ fn resolve<'a>(registry: &'a Reference, name: &str) -> Result<(&'a str, &'a Comm
     ))
 }
 
-struct Run<'a, F> {
-    filesystem: &'a mut F,
-    cwd: String,
+struct Run<'a> {
+    filesystem: &'a mut dyn Filesystem,
+    budget: ScriptBudget,
+    session: &'a mut Session,
     source: &'a str,
     limits: Limits,
     display: DisplayBudget,
     stderr: String,
-    status: u8,
     class: &'static str,
     truncated: bool,
     glob_was_cut: bool,
+    pending_cursor: Option<&'a str>,
+    next_cursor: Option<String>,
 }
 
-struct Segment {
-    stdout: Vec<u8>,
-    stderr: String,
-    status: u8,
-    truncated: bool,
-    result: Value,
-    class: Option<&'static str>,
+/// Output returned by a registered command before stream routing.
+pub struct Segment {
+    /// Byte-preserving standard output.
+    pub stdout: Vec<u8>,
+    /// Diagnostics on standard error.
+    pub stderr: String,
+    /// Command exit status.
+    pub status: u8,
+    /// Whether the command was truncated by a limit.
+    pub truncated: bool,
+    /// Command-specific metadata.
+    pub result: Value,
+    /// Optional class override.
+    pub class: Option<&'static str>,
 }
 
 impl Default for Segment {
@@ -286,21 +339,28 @@ struct Pipeline {
     result: Value,
 }
 
-impl<F: Filesystem> Run<'_, F> {
+impl Run<'_> {
     /// Earlier segment errors become diagnostics. The last status alone
     /// controls the next list group.
-    fn pipeline(&mut self, commands: &[Command], registry: &Reference) -> Result<Pipeline> {
+    fn pipeline(
+        &mut self,
+        stages: &[crate::Stage],
+        registry: &Reference,
+        commands: &CommandRegistry<'_>,
+    ) -> Result<Pipeline> {
         let mut pipeline = Pipeline {
             stdout: Vec::new(),
             error: None,
             result: json!([]),
         };
-        for (i, command) in commands.iter().enumerate() {
-            let last = i + 1 == commands.len();
+        for (i, stage) in stages.iter().enumerate() {
+            self.budget.step()?;
+            let command = stage.simple();
+            let last = i + 1 == stages.len();
             let words: Vec<_> = command
                 .words
                 .iter()
-                .map(|word| word.replace(STATUS_PLACEHOLDER, &self.status.to_string()))
+                .map(|word| word.replace(STATUS_PLACEHOLDER, &self.session.last_status.to_string()))
                 .collect();
             let redirects: Vec<_> = command
                 .redirections
@@ -308,7 +368,7 @@ impl<F: Filesystem> Run<'_, F> {
                 .cloned()
                 .map(|mut redirect| {
                     if redirect.mode != RedirectMode::Merge {
-                        redirect.path = normalize_path(&redirect.path, &self.cwd);
+                        redirect.path = normalize_path(&redirect.path, &self.session.cwd);
                     }
                     redirect
                 })
@@ -322,17 +382,42 @@ impl<F: Filesystem> Run<'_, F> {
                     |text| text.as_bytes().to_vec(),
                 )),
             };
-            let (name, spec) = resolve(registry, &words[0])?;
+            let invocation = registry::bin_name(&words[0]);
+            let (name, spec, command_impl) =
+                if let Some(registered) = commands.app_command(invocation) {
+                    (invocation, None, Some(registered))
+                } else {
+                    let (name, spec) = resolve(registry, invocation)?;
+                    (name, Some(spec), registry::builtin(name))
+                };
             self.glob_was_cut = false;
             let result = input.and_then(|stdin| {
-                self.dispatch(
+                if spec.is_some() && discovery::wanted(&words[1..], &command.literal[1..]) {
+                    return discovery::dispatch(commands, name, &words[1..], true);
+                }
+                if let Some(help) = commands
+                    .help(name)
+                    .filter(|_| discovery::wanted(&words[1..], &command.literal[1..]))
+                {
+                    return Ok(Segment {
+                        stdout: help.markdown.as_bytes().to_vec(),
+                        class: Some("browse"),
+                        ..Segment::default()
+                    });
+                }
+                let command_impl = command_impl
+                    .ok_or_else(|| ShellError::unsupported(format!("Cannot execute {name}.")))?;
+                command_impl.run(&mut CommandContext {
+                    run: self,
+                    commands,
                     name,
                     spec,
-                    command,
-                    &words[1..],
-                    &stdin,
-                    last && descriptor.shows_stdout(),
-                )
+                    argv: &words[1..],
+                    literal: &command.literal[1..],
+                    glob: &command.glob[1..],
+                    stdin: &stdin,
+                    displaying: last && descriptor.shows_stdout(),
+                })
             });
             let (segment, mut error) = match result {
                 Ok(segment) => (segment, None),
@@ -345,6 +430,7 @@ impl<F: Filesystem> Run<'_, F> {
                     Some(error),
                 ),
             };
+            self.budget.check_time()?;
             let delivery = descriptor.deliver(
                 &segment.stdout,
                 &segment.stderr,
@@ -372,7 +458,7 @@ impl<F: Filesystem> Run<'_, F> {
                     "cd" | "pwd" => "browse",
                     _ => "read-transform",
                 });
-                self.status = if command.negate {
+                self.session.last_status = if command.negate {
                     u8::from(segment.status == 0)
                 } else {
                     segment.status
@@ -385,75 +471,6 @@ impl<F: Filesystem> Run<'_, F> {
         Ok(pipeline)
     }
 
-    fn dispatch(
-        &mut self,
-        name: &str,
-        spec: &CommandSpec,
-        command: &Command,
-        words: &[String],
-        stdin: &[u8],
-        display: bool,
-    ) -> Result<Segment> {
-        if discovery::wanted(words, &command.literal[1..]) {
-            return discovery::dispatch(name, words, true);
-        }
-        let mut result = Segment::default();
-        match name {
-            "which" | "type" | "help" | "man" | "command" => {
-                return discovery::dispatch(name, words, false);
-            }
-            "pwd" => result.stdout = format!("{}\n", self.cwd).into_bytes(),
-            "cd" => {
-                if words.len() > 1 {
-                    return Err(ShellError::invalid("cd: too many arguments."));
-                }
-                let path = normalize_path(words.first().map_or("/", String::as_str), &self.cwd);
-                self.filesystem.check_directory(&path).map_err(|error| {
-                    if error.code == "not_readable" {
-                        ShellError::new(
-                            "invalid_request",
-                            format!("cd: {path}: Not a directory"),
-                            json!({ "path": path }),
-                        )
-                    } else {
-                        error
-                    }
-                })?;
-                self.cwd = path;
-            }
-            "echo" => result.stdout = echo(words, &command.literal[1..]),
-            "printf" => result.stdout = shell_printf(words)?,
-            "true" => {}
-            "false" => result.status = 1,
-            "wc" => {
-                let args =
-                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
-                return self.wc(&args, stdin);
-            }
-            "head" | "tail" | "diff" => {
-                let args =
-                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
-                return if name == "diff" {
-                    self.diff(&args, stdin)
-                } else {
-                    self.head_tail(&args, stdin, name == "head")
-                };
-            }
-            "sed" => {
-                let args =
-                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
-                return self.sed(&args, stdin);
-            }
-            "cat" => {
-                let args =
-                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
-                return self.cat(&args, stdin, display);
-            }
-            _ => return Err(ShellError::unsupported(format!("Cannot execute {name}."))),
-        }
-        Ok(result)
-    }
-
     /// Keep a full read separate from a display read so pipeline or redirected
     /// content never contains display truncation text.
     fn cat(&mut self, args: &crate::Options<'_>, stdin: &[u8], display: bool) -> Result<Segment> {
@@ -464,23 +481,24 @@ impl<F: Filesystem> Run<'_, F> {
         if paths.is_empty() {
             segment.stdout.extend_from_slice(stdin);
         }
+        let cursor = (display && paths.len() == 1)
+            .then(|| self.pending_cursor.take())
+            .flatten();
         for path in &paths {
-            let mut chunk = if path == "-" {
-                stdin.to_vec()
-            } else {
-                match self.read(path) {
-                    Ok(file) => file.bytes,
-                    Err(error) if paths.len() == 1 || fatal(&error) => return Err(error),
-                    Err(error) => {
-                        errors.push(error);
-                        continue;
-                    }
+            let input = match (path.as_str(), display) {
+                ("-", _) => Ok((stdin.to_vec(), false)),
+                (_, true) => self.cat_page(path, cursor),
+                (_, false) => self.read(path).map(|file| (file.bytes, false)),
+            };
+            let (chunk, truncated) = match input {
+                Ok(content) => content,
+                Err(error) if paths.len() == 1 || fatal(&error) => return Err(error),
+                Err(error) => {
+                    errors.push(error);
+                    continue;
                 }
             };
-            let limit = self.limits.read_bytes.clamp(1, 2_000_000);
-            if display && path != "-" && chunk.len() > limit {
-                segment.truncated |= limit_display_read(&mut chunk, limit);
-            }
+            segment.truncated |= truncated;
             if !segment.stdout.is_empty() && !segment.stdout.ends_with(b"\n") {
                 segment.stdout.push(b'\n');
             }
@@ -503,6 +521,54 @@ impl<F: Filesystem> Run<'_, F> {
         }
         segment.result = json!({ "truncated": segment.truncated });
         Ok(segment)
+    }
+
+    fn page_limits(&self) -> crate::PageLimits {
+        crate::PageLimits {
+            entries: self.limits.max_entries.clamp(1, 1_000),
+            bytes: self.limits.read_bytes.clamp(1, 2_000_000),
+            scanned: self.limits.max_files.clamp(1, 2_000),
+            content: self.limits.content_bytes.max(1),
+        }
+    }
+
+    fn cat_page(&mut self, path: &str, cursor: Option<&str>) -> Result<(Vec<u8>, bool)> {
+        let limits = self.page_limits();
+        let mut page = self
+            .filesystem
+            .read_page(path, limits, cursor)
+            .map_err(|error| {
+                if error.code == "not_readable" {
+                    let mut context = error.context.as_object().cloned().unwrap_or_default();
+                    context.entry("path").or_insert_with(|| json!(path));
+                    context
+                        .entry("hint")
+                        .or_insert_with(|| json!(format!("Use ls {path} to list it.")));
+                    ShellError::new(
+                        "not_readable",
+                        format!("{path}: Is a directory (or not readable as text)."),
+                        Value::Object(context),
+                    )
+                } else {
+                    error
+                }
+            })?;
+        if let Some(token) = page.next_cursor {
+            let shown = page.seen_before.saturating_add(page.returned);
+            if !page.bytes.is_empty() && !page.bytes.ends_with(b"\n") {
+                page.bytes.push(b'\n');
+            }
+            page.bytes
+                .extend(listing_truncation(shown, "records", Some(&token)).bytes());
+            page.bytes.push(b'\n');
+            if self.next_cursor.is_none() {
+                self.next_cursor = Some(token);
+            }
+            return Ok((page.bytes, true));
+        }
+        let clipped =
+            page.clipped && limit_display_read(&mut page.bytes, limits.bytes, page.total_bytes);
+        Ok((page.bytes, clipped))
     }
 
     /// Count byte or text properties, preserving input order and total widths.
@@ -744,6 +810,7 @@ impl<F: Filesystem> Run<'_, F> {
     }
 
     fn authorize(&mut self, path: &str) -> Result<()> {
+        self.budget.check_time()?;
         if self.glob_was_cut {
             return Err(ShellError::new(
                 "invalid_request",
@@ -784,7 +851,11 @@ impl<F: Filesystem> Run<'_, F> {
         if error.code == "approval_required" {
             data.insert("status".into(), json!("pending_approval"));
         } else {
+            self.session.last_status = 2;
             data.insert("exit_code".into(), json!(2));
+        }
+        if let Some(cursor) = self.next_cursor {
+            data.insert("next_cursor".into(), Value::String(cursor));
         }
         error.context = Value::Object(data);
         error
@@ -827,14 +898,14 @@ fn echo(args: &[String], literal: &[bool]) -> Vec<u8> {
 }
 
 /// Return whether the full VFS display marker fit inside the budget.
-fn limit_display_read(bytes: &mut Vec<u8>, limit: usize) -> bool {
+fn limit_display_read(bytes: &mut Vec<u8>, limit: usize, total_bytes: Option<usize>) -> bool {
     const SUFFIX: &[u8] = b"\n[... truncated]";
-    if limit < SUFFIX.len() {
-        *bytes = SUFFIX[..limit].to_vec();
-        return false;
-    }
-    let total = bytes.len();
-    let shown = limit - SUFFIX.len();
+    let total = total_bytes.map_or_else(|| "more".to_owned(), |len| len.to_string());
+    // At very small budgets PHP displays a fragment of its internal marker
+    // and fails to report truncation. Preserve the actual prefix in this case
+    // and put the complete diagnostic on a separate line.
+    let prefix_limit = limit.checked_sub(SUFFIX.len()).unwrap_or(limit);
+    let shown = prefix_limit.min(bytes.len());
     bytes.truncate(shown);
     if !bytes.ends_with(b"\n") {
         bytes.push(b'\n');
@@ -968,4 +1039,13 @@ fn unique_bytes(haystack: &[u8], needle: &[u8]) -> bool {
     !haystack[first + needle.len()..]
         .windows(needle.len())
         .any(|slice| slice == needle)
+}
+
+fn listing_truncation(shown: usize, noun: &str, cursor: Option<&str>) -> String {
+    let more = shown.saturating_add(1);
+    let hint = cursor.map_or_else(
+        || "raise maxEntries or narrow the path".to_owned(),
+        |cursor| format!("pass cursor \"{cursor}\" or raise maxEntries / narrow the path"),
+    );
+    format!("[truncated: showed {shown} of ≥{more} {noun} — {hint}]")
 }

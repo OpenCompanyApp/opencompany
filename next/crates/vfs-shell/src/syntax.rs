@@ -90,3 +90,55 @@ pub struct Redirect {
     /// Path before normalization, or descriptor marker "&1"/"&2" for a merge.
     pub path: String,
 }
+
+/// A compiled script for the governed executor. The legacy lexer lowers
+/// compatible input into this representation.
+pub struct Script {
+    /// Pipelines in order, including their conditional connectors.
+    pub pipelines: Vec<Pipeline>,
+}
+
+/// One and-or list item. Compound commands can later occupy a pipeline stage
+/// and share its stdin, output descriptors, and exit-status rules.
+pub struct Pipeline {
+    /// Operator connecting this pipeline to the previous one.
+    pub operator: Option<Connector>,
+    /// Stages in pipe order.
+    pub stages: Vec<Stage>,
+}
+
+/// Executable syntax accepted by this version of the script evaluator.
+#[non_exhaustive]
+pub enum Stage {
+    /// A legacy simple command after quote removal. Future rich syntax
+    /// lowers expansion results to the same argv shape before dispatch.
+    Simple(Command),
+}
+
+impl Stage {
+    pub(crate) fn simple(&self) -> &Command {
+        match self {
+            Self::Simple(command) => command,
+        }
+    }
+}
+
+/// Compile compatible VFS source into inert executable syntax. The AST is
+/// independent of storage and cannot open a host process.
+pub fn parse_script(source: &str) -> Result<Script, crate::ShellError> {
+    const MAX_SOURCE_BYTES: usize = 2_000_000;
+    if source.len() > MAX_SOURCE_BYTES {
+        return Err(crate::ShellError::hint(
+            format!("VFS script exceeds the {MAX_SOURCE_BYTES}-byte source limit."),
+            "Split the script into smaller calls.",
+        ));
+    }
+    let pipelines = crate::parse(source)?
+        .into_iter()
+        .map(|group| Pipeline {
+            operator: group.operator,
+            stages: group.pipeline.into_iter().map(Stage::Simple).collect(),
+        })
+        .collect();
+    Ok(Script { pipelines })
+}

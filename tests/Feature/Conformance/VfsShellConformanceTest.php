@@ -204,6 +204,37 @@ final class VfsShellConformanceTest extends TestCase
     private function snapshot(string $name, array $document): void
     {
         $file = base_path("tests/conformance/vfs-shell/{$name}.json");
+        // A Rust exception annotates the PHP baseline. Preserve validated
+        // annotations on record and verify them independently of PHP output.
+        if (isset($document['cases']) && is_file($file)) {
+            $stored = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+            $fixes = [];
+            foreach ($stored['cases'] as $case) {
+                if (! array_key_exists('expected_fix', $case)) {
+                    continue;
+                }
+                $fix = $case['expected_fix'];
+                $this->assertIsArray($fix);
+                $this->assertIsString($fix['reason'] ?? null);
+                $this->assertNotSame('', trim($fix['reason']));
+                $this->assertIsArray($fix['expected'] ?? null);
+                $this->assertNotEmpty($fix['expected']);
+                $this->assertSame([], array_diff(array_keys($fix['expected']), [
+                    'stdout', 'stderr', 'exit_code', 'final_cwd', 'ok', 'class',
+                    'truncated', 'output_truncated', 'next_cursor', 'result', 'events',
+                    'error', 'syntax', 'syntax_error', 'effect',
+                ]));
+                $fixes[$case['name']] = $fix;
+            }
+            foreach ($document['cases'] as &$case) {
+                if (isset($fixes[$case['name']])) {
+                    $case['expected_fix'] = $fixes[$case['name']];
+                    unset($fixes[$case['name']]);
+                }
+            }
+            unset($case);
+            $this->assertSame([], $fixes, "Fix annotations reference removed vectors");
+        }
         $body = json_encode($document, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
         if (getenv('RECORD_VFS_SHELL') === '1') {
             $this->assertSame(strlen($body), file_put_contents($file, $body), $name);

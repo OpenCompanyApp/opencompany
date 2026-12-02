@@ -69,7 +69,7 @@ impl CursorPayload {
     }
 }
 
-fn invalid_cursor() -> ShellError {
+pub(crate) fn invalid_cursor() -> ShellError {
     ShellError::new(
         "invalid_request",
         "cursor is invalid, expired, or belongs to another listing.",

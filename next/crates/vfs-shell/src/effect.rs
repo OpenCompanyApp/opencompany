@@ -29,6 +29,7 @@ pub fn classify_effect(line: &str) -> Effect {
         let mut words = command.words.as_slice();
         let mut literal = command.literal.as_slice();
         while let Some((name, args)) = words.split_first() {
+            let name = name.strip_prefix("/bin/").unwrap_or(name);
             let Some((name, spec)) = registry.resolve(name) else {
                 break;
             };
