@@ -20,6 +20,11 @@ with `Cache-Control: no-cache`. Caddy caches existing hashed assets for one year
 The publish step copies hashed files before replacing the entry documents so
 an in-progress build cannot publish references to missing chunks.
 
+For asset-only builds that omit the Laravel front controller, the publisher
+writes a static distribution to `public/next` with `index.html`, `telegram.html`
+and `assets/`. The Avok image copies this directory into its root document
+directory. Laravel builds reserve the `/next` URL for permanent redirects.
+
 ## Layout and data
 
 - `src/api/` owns credential strategy, CSRF replay, typed errors and browser forms. Import the generated types for resource data and obtain the API from `useRuntime()`.

@@ -42,6 +42,8 @@ COPY package.json package-lock.json ./
 COPY clients/web/package.json ./clients/web/package.json
 RUN npm ci --workspace @opencompany/web --ignore-scripts
 COPY clients/web ./clients/web
+# The front controller selects the Laravel publication layout in the shared build.
+COPY public/index.php ./public/index.php
 RUN npm run build --workspace @opencompany/web
 
 # --- Stage 3: Production image ---
