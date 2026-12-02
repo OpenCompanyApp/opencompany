@@ -2,9 +2,9 @@
 
 This framework-free crate executes the ported virtual commands against a
 workspace-bound `Filesystem`. The PHP baseline vectors live under
-`tests/conformance/vfs-shell`. The crate has tests for the supported executor
-surface, individual engines, syntax and effect classification. The remaining
-PHP command families still need a full Rust replay.
+`tests/conformance/vfs-shell`. The conformance ratchet replays every shell
+vector and tracks parity gaps by command family and case name. The crate
+also tests individual engines and the host interfaces.
 
 ## Syntax and execution
 

@@ -378,10 +378,17 @@ fn shell_conformance_ratchet() {
     suites.sort_unstable();
     let mut pending = BTreeSet::new();
     let pending_file = fs::read_to_string(directory.join("pending.txt")).expect("pending vectors");
+    let mut family = None;
     for line in pending_file.lines() {
         let line = line.trim();
-        if !line.is_empty() && !line.starts_with('#') {
-            assert!(pending.insert(line), "duplicate pending vector {line}");
+        if let Some(header) = line.strip_prefix("# ") {
+            family = Some(header);
+        } else if !line.is_empty() {
+            let id = format!(
+                "{}: {line}",
+                family.expect("pending vector needs a family header")
+            );
+            assert!(pending.insert(id.clone()), "duplicate pending vector {id}");
         }
     }
 
