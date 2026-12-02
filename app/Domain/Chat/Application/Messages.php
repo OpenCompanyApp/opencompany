@@ -128,15 +128,20 @@ class Messages
         $this->invalidate($message, 'message.deleted');
     }
 
+    /** Ensure one reaction per actor and emoji on the authorized message. */
     public function addReaction(User $actor, Message $message, string $emoji): MessageReaction
     {
         $this->authorization->authorize($actor, 'channel.post', $message->channel);
-        $reaction = $message->reactions()->create([
-            'id' => Str::uuid()->toString(),
+        // The relation and unique tuple let firstOrCreate recover the winner
+        // of a concurrent insert, including inside a PostgreSQL savepoint.
+        $reaction = $message->reactions()->firstOrCreate([
             'user_id' => $actor->id,
             'emoji' => $emoji,
-        ]);
-        $this->invalidate($message, 'message.updated');
+        ], ['id' => Str::uuid()->toString()]);
+        if ($reaction->wasRecentlyCreated) {
+            // A keyed API request commits the reaction and receipt together.
+            DB::afterCommit(fn () => $this->invalidate($message, 'message.updated'));
+        }
 
         return $reaction;
     }

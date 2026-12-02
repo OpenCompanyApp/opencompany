@@ -37,8 +37,11 @@ class ConversationRuntime
     /** Stop only a chat response in the selected channel. */
     public function cancel(User $actor, Channel $channel, string $task, ManageTasks $tasks): void
     {
+        // Preserve the missing-resource response for malformed native UUID keys.
+        abort_unless(Str::isUuid($task), 404);
+
         DB::transaction(function () use ($actor, $channel, $task, $tasks): void {
-            $response = $this->responseTasks($channel)->lockForUpdate()->findOrFail(Str::isUuid($task) ? $task : null);
+            $response = $this->responseTasks($channel)->lockForUpdate()->findOrFail($task);
             if (! $response->isTerminal()) {
                 $tasks->transition($actor, $response->id, 'cancel');
             }

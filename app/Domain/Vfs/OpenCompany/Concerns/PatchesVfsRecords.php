@@ -336,7 +336,7 @@ trait PatchesVfsRecords
         $textPatch->applyAgainstBase(
             (string) ($doc->content ?? ''),
             $path,
-            $this->version($doc->updated_at?->toIso8601String(), $doc->content ?? ''),
+            $doc->contentVersion(),
             $version,
         );
 
@@ -376,7 +376,7 @@ trait PatchesVfsRecords
             'status' => 'updated',
             'path' => $path,
             'canonical_path' => $isAgentArea ? "/agents/by-id/{$target->id}/".implode('/', $remaining) : "/docs/by-id/{$doc->id}",
-            'version' => $this->version($fresh->updated_at?->toIso8601String(), $fresh->content ?? ''),
+            'version' => $fresh->contentVersion(),
             'indexing' => $indexing,
             ...$this->textPatchResultFields($applied),
         ];

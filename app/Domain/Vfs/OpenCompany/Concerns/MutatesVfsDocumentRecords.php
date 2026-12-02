@@ -124,7 +124,7 @@ trait MutatesVfsDocumentRecords
     {
         $this->assertDocumentWritable($agent, null, $doc, $path);
 
-        $current = $this->version($doc->updated_at?->toIso8601String(), (string) ($doc->content ?? ''));
+        $current = $doc->contentVersion();
         if ($version === null) {
             throw VfsError::invalid("Overwriting {$path} requires the version you read.", [
                 'path' => $path,
@@ -147,7 +147,7 @@ trait MutatesVfsDocumentRecords
             // Invariant: lock, then read, then compare, then write + snapshot.
             $locked = Document::forWorkspace()->whereKey($doc->id)->lockForUpdate()->first() ?? throw VfsError::notFound($path);
             $previous = (string) ($locked->content ?? '');
-            $before = $this->version($locked->updated_at?->toIso8601String(), $previous);
+            $before = $locked->contentVersion();
             $this->assertVersion($version, $before, $path);
             if ($previous === $content) {
                 return $locked;
@@ -155,7 +155,7 @@ trait MutatesVfsDocumentRecords
 
             $locked->update(['content' => $content]);
             $fresh = $locked->fresh() ?? $locked;
-            $this->snapshotDocumentVersion($fresh, (string) $locked->title, $previous, $agent, $before, $this->documentVersionToken($fresh), 'VFS overwrite');
+            $this->snapshotDocumentVersion($fresh, (string) $locked->title, $previous, $agent, $before, $fresh->contentVersion(), 'VFS overwrite');
 
             return $fresh;
         });
@@ -219,7 +219,7 @@ trait MutatesVfsDocumentRecords
             $fresh = $doc->fresh() ?? $doc;
             if (! $isFolder) {
                 // Creation is part of the run's change set: v1 is "did not exist".
-                $this->snapshotDocumentVersion($fresh, $title, '', $agent, null, $this->documentVersionToken($fresh), 'VFS create');
+                $this->snapshotDocumentVersion($fresh, $title, '', $agent, null, $fresh->contentVersion(), 'VFS create');
             }
 
             return $fresh;
@@ -500,12 +500,12 @@ trait MutatesVfsDocumentRecords
                 $this->restoreDocumentBatch($locked);
             }
 
-            $before = $this->documentVersionToken($locked);
+            $before = $locked->contentVersion();
             $previousTitle = (string) $locked->title;
             $locked->forceFill(['parent_id' => $folder?->id, 'title' => $title])->save();
             $fresh = $locked->fresh() ?? $locked;
             if (! $fresh->is_folder) {
-                $this->snapshotDocumentVersion($fresh, $previousTitle, (string) ($fresh->content ?? ''), $agent, $before, $this->documentVersionToken($fresh), $fromTrash ? 'VFS restore' : 'VFS move');
+                $this->snapshotDocumentVersion($fresh, $previousTitle, (string) ($fresh->content ?? ''), $agent, $before, $fresh->contentVersion(), $fromTrash ? 'VFS restore' : 'VFS move');
             }
 
             return $fresh;
@@ -631,11 +631,6 @@ trait MutatesVfsDocumentRecords
         return $result ?? throw VfsError::notFound($path);
     }
 
-    private function documentVersionToken(Document $doc): string
-    {
-        return $this->version($doc->updated_at?->toIso8601String(), (string) ($doc->content ?? ''));
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -647,7 +642,7 @@ trait MutatesVfsDocumentRecords
             'canonical_path' => "/docs/by-id/{$doc->id}",
             'backend_id' => $doc->id,
             'type' => $doc->is_folder ? 'directory' : 'file',
-            ...($doc->is_folder ? [] : ['version' => $this->documentVersionToken($doc)]),
+            ...($doc->is_folder ? [] : ['version' => $doc->contentVersion()]),
         ];
     }
 

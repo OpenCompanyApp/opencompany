@@ -4,11 +4,14 @@ namespace Tests\Feature\Api\V1;
 
 use App\Events\NotificationCreated;
 use App\Jobs\RecoverTelegramOperation;
+use App\Jobs\RunRoutineJob;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Document;
 use App\Models\IntegrationSetting;
 use App\Models\Notification;
+use App\Models\Routine;
+use App\Models\Task;
 use App\Models\TelegramDelivery;
 use App\Models\User;
 use App\Models\UserExternalIdentity;
@@ -205,6 +208,83 @@ class AccountAreaContractTest extends TestCase
 
         $this->workspace->members()->detach($actor);
         $this->postJson($url, $request + ['init_data' => $this->telegramInitData()], $headers)->assertNotFound();
+    }
+
+    public function test_telegram_panels_and_commands_resolve_exact_workspace_target_ids(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $foreign = Workspace::create(['name' => 'Foreign Targets', 'slug' => 'foreign-targets']);
+        foreach ([$this->workspace, $foreign] as $workspace) {
+            $workspace->members()->attach($user->id, ['id' => (string) Str::uuid(), 'role' => 'admin']);
+            IntegrationSetting::create([
+                'id' => (string) Str::uuid(), 'workspace_id' => $workspace->id,
+                'integration_id' => 'telegram', 'enabled' => true,
+                'config' => ['api_key' => 'fixture-bot-key', 'bot_username' => 'fixture_bot'],
+            ]);
+        }
+        UserExternalIdentity::create([
+            'id' => (string) Str::uuid(), 'provider' => 'telegram', 'external_id' => '1234', 'user_id' => $user->id,
+        ]);
+        $this->withHeader('Origin', 'http://localhost');
+        config(['sanctum.stateful' => ['localhost']]);
+
+        $routineFields = ['workspace_id' => $this->workspace->id, 'cron_expression' => '0 9 * * *', 'timezone' => 'UTC', 'is_active' => true];
+        $decoy = Routine::create(['id' => 'routine-decoy', 'name' => 'routine-daily copy'] + $routineFields);
+        $routine = Routine::create(['id' => 'routine-daily', 'name' => 'Daily summary'] + $routineFields);
+        $outsideRoutine = Routine::create(['id' => 'routine-foreign', 'name' => 'Foreign', 'workspace_id' => $foreign->id] + $routineFields);
+        $taskFields = ['workspace_id' => $this->workspace->id, 'requester_id' => $user->id, 'title' => 'Pending action', 'status' => Task::STATUS_PENDING];
+        $task = Task::create(['id' => 'a1010101-aaaa-4aaa-8aaa-aaaaaaaaaaaa'] + $taskFields);
+        $otherTask = Task::create(['id' => 'a1010101-bbbb-4bbb-8bbb-bbbbbbbbbbbb'] + $taskFields);
+        $outsideTask = Task::create(['id' => (string) Str::uuid(), 'workspace_id' => $foreign->id] + $taskFields);
+        $document = Document::factory()->create(['id' => 'document-exact', 'author_id' => $user->id]);
+
+        $body = ['init_data' => $this->telegramInitData()];
+        $panel = self::TELEGRAM.'/{workspace}/panels/{panel}';
+        $command = self::TELEGRAM.'/{workspace}/commands';
+        $here = '/api/v1'.self::TELEGRAM.'/'.$this->workspace->id;
+
+        // A shared prefix, a name prefix, a missing ID, or a full ID from
+        // another workspace all conceal the target before any mutation.
+        foreach ([
+            ['routine', 'pause_routine', ['routine', 'Daily', 'absent', $outsideRoutine->id]],
+            ['tasks', 'cancel_task', ['a1010101', '%', (string) Str::uuid(), $outsideTask->id]],
+        ] as [$panelName, $operation, $unavailableIds]) {
+            foreach ($unavailableIds as $id) {
+                $target = $body + ['target_id' => $id];
+                $this->assertOpenApi($this->postJson($here.'/panels/'.$panelName, $target), 'POST', $panel, 404)
+                    ->assertJsonPath('code', 'not_found');
+                $this->assertOpenApi($this->postJson($here.'/commands', $target + ['command' => $operation]), 'POST', $command, 404)
+                    ->assertJsonPath('code', 'not_found');
+            }
+        }
+        $this->assertTrue($routine->fresh()->is_active);
+        $this->assertTrue($outsideRoutine->fresh()->is_active);
+        $this->assertSame(Task::STATUS_PENDING, $task->fresh()->status);
+        $this->assertSame(Task::STATUS_PENDING, $outsideTask->fresh()->status);
+
+        foreach ([['routine', $routine->id], ['tasks', $task->id], ['docs', $document->id]] as [$panelName, $id]) {
+            $this->assertOpenApi($this->postJson($here.'/panels/'.$panelName, $body + ['target_id' => $id]), 'POST', $panel, 200)
+                ->assertJsonPath('id', $id);
+        }
+        $this->assertOpenApi($this->postJson($here.'/panels/docs', $body + ['target_id' => 'document']), 'POST', $panel, 404);
+        $run = $body + ['target_id' => $routine->id, 'command' => 'run_routine'];
+        $runHeaders = ['Idempotency-Key' => 'run-exact-target'];
+        $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => 'routine', 'command' => 'run_routine'], $runHeaders), 'POST', $command, 404);
+        $this->assertOpenApi($this->postJson($here.'/commands', $run, $runHeaders), 'POST', $command, 202);
+        $this->assertOpenApi($this->postJson($here.'/commands', $run, $runHeaders), 'POST', $command, 202);
+        Queue::assertPushed(RunRoutineJob::class, 1);
+        $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => $routine->id, 'command' => 'pause_routine']), 'POST', $command, 204);
+        $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => $task->id, 'command' => 'cancel_task']), 'POST', $command, 204);
+        $this->assertFalse($routine->fresh()->is_active);
+        $this->assertTrue($decoy->fresh()->is_active);
+        $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
+        $this->assertSame(Task::STATUS_PENDING, $otherTask->fresh()->status);
+
+        $this->workspace->members()->updateExistingPivot($user->id, ['role' => 'viewer']);
+        $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => $routine->id, 'command' => 'resume_routine']), 'POST', $command, 403)
+            ->assertJsonPath('code', 'role_read_only');
+        $this->assertFalse($routine->fresh()->is_active);
     }
 
     private function telegramInitData(): string

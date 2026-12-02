@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Vfs\Core\VfsError;
+use App\Domain\Vfs\OpenCompany\OpenCompanyVfs;
+use App\Models\AgentPermission;
 use App\Models\Document;
+use App\Models\DocumentChunk;
 use App\Models\DocumentPermission;
 use App\Models\User;
 use App\Models\Workspace;
@@ -98,6 +102,35 @@ class DocsContractTest extends TestCase
             ->assertJsonValidationErrors('query');
     }
 
+    public function test_document_search_keeps_unindexed_text_matches_alongside_ranked_hits(): void
+    {
+        $author = User::factory()->create();
+        $reader = User::factory()->create();
+        $this->actingAs($author);
+        $literal = $this->createDocument(['title' => 'Draft', 'content' => 'Notes about the lighthouse.'])->json('id');
+        $ranked = $this->createDocument(['title' => 'Harbor navigation'])->json('id');
+        $this->createDocument(['title' => 'Private lighthouse', 'editor_ids' => [$author->id]]);
+
+        // A live index can rank related records before the exact match has
+        // been indexed. Keep both sources and collapse overlapping hits.
+        $index = $this->mock(DocumentIndexingService::class);
+        $index->shouldReceive('search')->andReturn(
+            collect([(new DocumentChunk(['document_id' => $ranked]))->forceFill(['similarity' => 0.9])]),
+            collect([
+                (new DocumentChunk(['document_id' => $ranked]))->forceFill(['similarity' => 0.9]),
+                (new DocumentChunk(['document_id' => $literal]))->forceFill(['similarity' => 0.8]),
+            ]),
+        );
+        $this->actingAs($reader);
+        $url = $this->base.'/search?query=lighthouse';
+        foreach (range(1, 2) as $_) {
+            $this->assertOpenApi($this->getJson($url), 'GET', self::COLLECTION.'/search', 200)
+                ->assertJsonCount(2, 'data')
+                ->assertJsonPath('data.0.id', $literal)
+                ->assertJsonPath('data.1.id', $ranked);
+        }
+    }
+
     public function test_content_preconditions_and_version_history_preserve_html(): void
     {
         $this->actingAs(User::factory()->create());
@@ -150,6 +183,64 @@ class DocsContractTest extends TestCase
             ->assertHeader('ETag', $saved->headers->get('ETag'))->assertExactJson($saved->json());
         $this->patchJson($url, $payload + ['change_description' => 'Different intent'], $headers)->assertConflict();
         $this->getJson($url.'/versions')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_same_second_document_edits_advance_the_shared_api_and_vfs_revision(): void
+    {
+        $this->freezeSecond();
+        $this->actingAs(User::factory()->create());
+        $agent = User::factory()->agent()->create();
+        $folder = $this->createDocument(['title' => 'Plans', 'is_folder' => true])->json('id');
+        AgentPermission::create([
+            'id' => (string) Str::uuid(),
+            'agent_id' => $agent->id, 'scope_type' => 'folder', 'scope_key' => $folder,
+            'permission' => 'allow', 'requires_approval' => false,
+        ]);
+        $created = $this->createDocument(['title' => 'Plan', 'content' => 'Same text', 'parent_id' => $folder]);
+        $id = $created->json('id');
+        $url = $this->base.'/'.$id;
+        $vfs = app(OpenCompanyVfs::class);
+        $path = '/docs/by-id/'.$id;
+        $this->assertSame($created->json('version'), $vfs->readContentWithVersion($agent, $path)['version']);
+
+        // A format-only edit and a title-only edit both used to leave the tag
+        // unchanged if the content and second-resolution timestamp matched.
+        $current = $created;
+        foreach ([
+            [['content_format' => 'html'], ['content_format' => 'markdown']],
+            [['title' => 'First rename'], ['title' => 'Stale rename']],
+        ] as [$change, $staleChange]) {
+            $original = $current->headers->get('ETag');
+            $current = $this->assertOpenApi(
+                $this->patchJson($url, $change, ['If-Match' => $original]), 'PATCH', self::DOCUMENT, 200,
+            );
+            $this->assertSame($created->json('updated_at'), $current->json('updated_at'));
+            $this->assertNotSame($original, $current->headers->get('ETag'));
+            $this->assertOpenApi(
+                $this->patchJson($url, $staleChange, ['If-Match' => $original]), 'PATCH', self::DOCUMENT, 412,
+            )->assertHeader('ETag', $current->headers->get('ETag'))->assertJsonPath('document.version', $current->json('version'));
+        }
+
+        try {
+            $vfs->write($agent, $path, 'Stale VFS edit', 'overwrite', $created->json('version'));
+            $this->fail('A VFS overwrite accepted the revision from before the API edits.');
+        } catch (VfsError $error) {
+            $this->assertSame('conflict', $error->errorCode);
+        }
+        $revision = $vfs->readContentWithVersion($agent, $path)['version'];
+        $this->assertSame($current->json('version'), $revision);
+        $saved = $vfs->write($agent, $path, 'Agent edit', 'overwrite', $revision);
+        $this->assertOpenApi(
+            $this->patchJson($url, ['content' => 'Stale API edit'], ['If-Match' => $current->headers->get('ETag')]),
+            'PATCH', self::DOCUMENT, 412,
+        )->assertJsonPath('document.version', $saved['version'])->assertJsonPath('document.content', 'Agent edit');
+
+        $foreign = Workspace::create(['name' => 'Foreign Docs', 'slug' => 'foreign-docs']);
+        $outside = Document::factory()->create(['workspace_id' => $foreign->id]);
+        $this->assertOpenApi(
+            $this->patchJson($this->base.'/'.$outside->id, ['content_format' => 'html'], ['If-Match' => '"'.$outside->contentVersion().'"']),
+            'PATCH', self::DOCUMENT, 404,
+        )->assertJsonPath('code', 'not_found');
     }
 
     public function test_comments_scope_replies_and_allow_resolution_and_removal(): void

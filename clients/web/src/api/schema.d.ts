@@ -250,7 +250,7 @@ export interface paths {
         put?: never;
         /**
          * Read a Mini App panel or one item in it
-         * @description Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch.
+         * @description Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch and the exact item ID in the selected workspace.
          */
         post: operations["readTelegramPanel"];
         delete?: never;
@@ -273,7 +273,7 @@ export interface paths {
         put?: never;
         /**
          * Execute a Mini App command as the linked user
-         * @description Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
+         * @description Every command requires workspace.write. When the command specifies a target, supply its exact ID in the selected workspace. Unknown and out-of-scope targets return 404. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
          */
         post: operations["executeTelegramCommand"];
         delete?: never;
@@ -802,7 +802,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a reaction to a message */
+        /**
+         * Ensure a reaction on a message
+         * @description Independent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update. A retry with the same idempotency key replays the original successful status and body.
+         */
         post: operations["addChatReaction"];
         delete?: never;
         options?: never;
@@ -1009,7 +1012,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel an agent response in this chat channel */
+        /**
+         * Cancel an agent response in this chat channel
+         * @description Malformed UUIDs and tasks outside the selected workspace or channel return the same 404 as a missing task.
+         */
         post: operations["cancelChatResponseTask"];
         delete?: never;
         options?: never;
@@ -1091,7 +1097,7 @@ export interface paths {
         };
         /**
          * Search readable documents by title and content
-         * @description The semantic index ranks up to 20 results. If the index is unavailable or finds no matches, text search returns up to 10 readable results.
+         * @description Up to 10 readable title or content text matches appear first, followed by ranked matches from the semantic index, for up to 20 distinct documents. Text matches remain available when the index is incomplete or unavailable.
          */
         get: operations["searchDocuments"];
         put?: never;
@@ -1123,7 +1129,7 @@ export interface paths {
         head?: never;
         /**
          * Update a document
-         * @description Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
+         * @description Send If-Match when replacing content or changing its format. When supplied on metadata edits, the same precondition applies. Changes to persisted document fields advance the revision even within the same second. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
          */
         patch: operations["updateDocument"];
         trace?: never;
@@ -5150,6 +5156,7 @@ export interface components {
             };
             panels: components["schemas"]["TelegramPanelName"][];
         };
+        /** @description Exact opaque resource ID from the selected workspace. */
         TelegramTarget: string;
         TelegramIdentityWorkspace: {
             id: components["schemas"]["Id"];
@@ -6207,7 +6214,7 @@ export interface components {
             editor_ids?: components["schemas"]["DocumentInputId"][];
         };
         DocumentEntityTag: string;
-        /** @description Opaque token for the stored content version. */
+        /** @description Opaque persisted document revision token shared with the VFS. */
         DocumentVersionToken: string;
         Document: {
             id: components["schemas"]["Id"];
@@ -8610,7 +8617,7 @@ export interface components {
         SessionCookies: string;
         /** @description Seconds before the caller can retry. */
         RetryAfter: number;
-        /** @description Strong entity tag for an optimistic content write or version restore. */
+        /** @description Strong entity tag carrying the document revision for conditional edits and version restores. */
         DocumentETag: components["schemas"]["DocumentEntityTag"];
     };
     pathItems: never;
@@ -10169,6 +10176,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Replays the committed 200 or 201 response for 24 hours. An in-progress request or a different payload using the same key returns 409. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -10184,7 +10193,16 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Add a reaction to a message. */
+            /** @description The existing reaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReaction"];
+                };
+            };
+            /** @description The newly created reaction. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -10196,6 +10214,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -10661,7 +10680,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The created document and its content version. */
+            /** @description The created document and its revision token. */
             201: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -10728,7 +10747,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The current document and its content version. */
+            /** @description The current document and its revision token. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -10800,7 +10819,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The updated document and its content version. */
+            /** @description The updated document and its revision token. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];

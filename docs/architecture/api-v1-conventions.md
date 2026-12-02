@@ -19,6 +19,8 @@ Within the route group, scope object lookups to the resolved workspace and use `
 
 Tasks and approvals linked to a channel inherit `channel.read`. Standalone work remains visible within the workspace. Apply the filter before pagination, aggregation, relationship loading or mutation. A concealed parent task is serialized with a null relationship and ID. Search and the command palette use the same Work scope.
 
+Check native UUID syntax before querying a UUID column. A malformed chat response task ID returns 404, like an absent or out-of-scope task. Telegram Mini App v1 details and commands resolve exact target IDs in the signed workspace. Prefix shortcuts belong to the legacy Telegram interface.
+
 ## Errors
 
 An API failure is a JSON object even without an `Accept` header. Clients branch on `code` and use the localized `message` for display. Validation identifies fields with an `errors` map. `next` and `trace_ref` are optional nullable strings for recovery actions and decision traces.
@@ -75,7 +77,11 @@ The shared replay parameter gives a 24-hour window. Codex device authorization d
 
 PHP keeps deployed 201 receipts in `work_request_replays`. New receipts keep the original status and representation metadata, including `ETag` and `Cache-Control` when present. Responses that issue credentials are encrypted at rest. The helper sorts object fields recursively, preserves array order and streams multipart content into a SHA-256 digest alongside the submitted filename and media type. Scope and authorize references before consulting a receipt, including on retries. The receipt and database writes share a transaction. The database queue joins that commit when it shares the data connection. Other queue connections publish after commit. A new browser intent gets a fresh key, and the transport reuses it if it retries the serialized request. Connection probes, Codex device polling and the live Ollama pull stream have their own request lifecycles.
 
+Chat reaction POST ensures a single row for the message, authenticated actor, and emoji. A new intent returns 201 for insertion or 200 for the existing resource. An optional idempotency key replays the original 200 or 201 response within 24 hours after checking access. Only the committed insertion publishes a realtime update.
+
 For editable records with lost-update protection, return a strong `ETag` encoding the current version, such as `"7"`, and a `version` field if the area needs to carry the value in JSON or realtime. The mutating operation sends `If-Match: "7"`. Check it against the current version in the same transaction as the write. A missing required precondition returns `428 precondition_required`. A stale `If-Match` returns `412 precondition_failed`. A domain-level conflict independent of the HTTP precondition returns `409 conflict`. Return the new version and ETag after the write. M1 profile edits do not define a version precondition.
+
+Documents share an opaque token with the VFS. Each change to the stored document advances its persisted revision as part of the row update, including format and metadata changes. During the revision migration, clients with a cached pre-migration token must refresh before saving.
 
 ## File transport
 

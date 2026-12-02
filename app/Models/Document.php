@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Workspace document or folder.
@@ -39,6 +40,13 @@ class Document extends Model implements RevertibleContent
 
     public $incrementing = false;
 
+    // The database uses the same initial value for existing and imported rows.
+    public const INITIAL_REVISION = '00000000-0000-0000-0000-000000000000';
+
+    protected $attributes = ['revision' => self::INITIAL_REVISION];
+
+    protected $hidden = ['revision'];
+
     protected $fillable = [
         'id',
         'workspace_id',
@@ -63,6 +71,15 @@ class Document extends Model implements RevertibleContent
 
     protected static function booted(): void
     {
+        static::saving(function (Document $doc): void {
+            if ($doc->isDirty()) {
+                // Every writer saves its revision in the same row update. Random
+                // revisions also distinguish successive saves from stale model
+                // instances, without relying on timestamp or counter precision.
+                $doc->setAttribute('revision', (string) Str::uuid());
+            }
+        });
+
         static::deleting(function (Document $doc) {
             if ($doc->is_system) {
                 // AgentDocumentService intentionally unsets is_system before
@@ -143,14 +160,14 @@ class Document extends Model implements RevertibleContent
     }
 
     /**
-     * Optimistic-concurrency token for this document's content.
+     * Opaque optimistic-concurrency token for the persisted document state.
      *
      * Invariant: identical to the version the VFS reports and checks
-     * (ResolvesVfsEntries::version), so human editors (document API) and
-     * agents (VFS) detect each other's writes with one token.
+     * so human editors and agents detect each other's writes with one token.
+     * Include the document key so initialized rows cannot share a token.
      */
     public function contentVersion(): string
     {
-        return hash('sha256', ($this->updated_at?->toIso8601String() ?? '').'|'.hash('sha256', (string) ($this->content ?? '')));
+        return hash('sha256', $this->getKey().'|'.$this->getAttribute('revision').'|'.$this->deleted_at?->toISOString());
     }
 }

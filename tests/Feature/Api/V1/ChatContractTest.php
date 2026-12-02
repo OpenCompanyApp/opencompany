@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Chat\Application\Messages;
+use App\Events\ChatMessageChanged;
 use App\Events\ChatTypingChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
@@ -11,9 +13,11 @@ use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -189,6 +193,7 @@ class ChatContractTest extends TestCase
         $this->chat('GET', $url, self::MESSAGE, 200)->assertJsonPath('id', $message->id);
         $this->chat('POST', $url.'/reactions', self::MESSAGE.'/reactions', 422)->assertJsonValidationErrors(['emoji']);
         $reaction = $this->chat('POST', $url.'/reactions', self::MESSAGE.'/reactions', 201, ['emoji' => '👍'])->json('id');
+        $this->chat('POST', $url.'/reactions', self::MESSAGE.'/reactions', 200, ['emoji' => '👍'])->assertJsonPath('id', $reaction);
         $this->chat('PUT', $url.'/pin', self::MESSAGE.'/pin', 200)->assertJsonPath('reactions.0.id', $reaction);
         $this->chat('GET', "/channels/{$channel->id}/messages?pinned=true", self::CHANNEL.'/messages', 200)->assertJsonCount(1, 'data');
         $this->chat('DELETE', $url.'/pin', self::MESSAGE.'/pin', 204);
@@ -203,6 +208,74 @@ class ChatContractTest extends TestCase
         $this->chat('DELETE', $url, self::MESSAGE, 204);
         $this->chat('GET', $url, self::MESSAGE, 404);
         $this->chat('POST', "/channels/{$channel->id}/compact", self::CHANNEL.'/compact', 422);
+    }
+
+    public function test_overlapping_reaction_adds_return_the_single_winner_and_broadcast_once(): void
+    {
+        $actor = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel->id]);
+        $url = "/channels/{$channel->id}/messages/{$message->id}/reactions";
+        $path = self::MESSAGE.'/reactions';
+        $emoji = '👍';
+        $body = ['emoji' => $emoji];
+        $this->actingAs($actor);
+        Event::fake([ChatMessageChanged::class]);
+
+        // Interleave two ensures after the first has missed the lookup and
+        // before it inserts. The first request must recover from the unique
+        // constraint inside its savepoint and return the winning row.
+        $competing = false;
+        $winner = null;
+        DB::listen(function (QueryExecuted $query) use ($actor, $message, $emoji, &$competing, &$winner): void {
+            if (! $competing && str_starts_with($query->sql, 'select') && str_contains($query->sql, '"message_reactions"')) {
+                $competing = true;
+                $winner = app(Messages::class)->addReaction($actor, $message, $emoji);
+            }
+        });
+        $replay = $this->chat('POST', $url, $path, 200, $body);
+        $this->assertNotNull($winner);
+        $this->assertTrue($winner->wasRecentlyCreated);
+        $replay->assertJsonPath('id', $winner->id);
+        $this->assertSame(1, $message->reactions()->count());
+        Event::assertDispatchedTimes(ChatMessageChanged::class, 1);
+
+        $foreign = Workspace::create(['name' => 'Foreign Chat', 'slug' => 'foreign-chat']);
+        $foreignChannel = Channel::factory()->create(['workspace_id' => $foreign->id]);
+        $foreignMessage = Message::factory()->create(['channel_id' => $foreignChannel->id]);
+        $this->chat('POST', "/channels/{$channel->id}/messages/{$foreignMessage->id}/reactions", $path, 404, $body);
+        $this->role($actor, 'viewer');
+        $this->chat('POST', $url, $path, 403, $body)->assertJsonPath('code', 'role_read_only');
+        Event::assertDispatchedTimes(ChatMessageChanged::class, 1);
+    }
+
+    public function test_reaction_receipts_replay_creation_and_existing_responses_after_authorization(): void
+    {
+        $actor = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel->id]);
+        $url = '/api/v1/workspaces/'.$this->workspace->id."/channels/{$channel->id}/messages/{$message->id}/reactions";
+        $path = self::WORKSPACE.self::MESSAGE.'/reactions';
+        $body = ['emoji' => '👍'];
+        $creation = ['Idempotency-Key' => 'create-reaction'];
+        $existing = ['Idempotency-Key' => 'ensure-existing-reaction'];
+        $this->actingAs($actor);
+        Event::fake([ChatMessageChanged::class]);
+
+        $created = $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 201);
+        $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 201)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, $body, $existing), 'POST', $path, 200)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, $body, $existing), 'POST', $path, 200)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, ['emoji' => '🎉'], $creation), 'POST', $path, 409);
+
+        // A receipt cannot bypass the current write policy.
+        $this->role($actor, 'viewer');
+        $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 403);
+        $this->assertSame(1, $message->reactions()->count());
+        Event::assertDispatchedTimes(ChatMessageChanged::class, 1);
     }
 
     public function test_runtime_tasks_approvals_and_status_stay_within_the_readable_channel(): void
@@ -266,10 +339,26 @@ class ChatContractTest extends TestCase
         $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 404);
         $this->chat('GET', '/chat-status', '/chat-status', 200)->assertJsonPath('messages_total', 0);
 
-        $this->actingAs($actor);
         $cancel = $parent.'/response-tasks/'.$task->id.'/cancel';
-        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
-        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
+        $cancelPath = self::CHANNEL.'/response-tasks/{task}/cancel';
+        $this->chat('POST', $cancel, $cancelPath, 404);
+
+        $this->actingAs($actor);
+        $foreign = Workspace::create(['name' => 'Foreign Runtime', 'slug' => 'foreign-runtime']);
+        $foreignChannel = Channel::factory()->create(['workspace_id' => $foreign->id]);
+        $foreignAgent = User::factory()->agent()->create(['workspace_id' => $foreign->id]);
+        $foreignMessage = Message::factory()->create(['channel_id' => $foreignChannel->id]);
+        $foreignTask = Task::createPending($foreignMessage, $foreignAgent, $foreignChannel->id);
+
+        // A bad UUID, an absent UUID and a foreign UUID have one concealed
+        // response. The bad UUID would previously fail the PostgreSQL query.
+        foreach (['not-a-uuid', (string) Str::uuid(), $foreignTask->id] as $unavailableId) {
+            $this->chat('POST', "{$parent}/response-tasks/{$unavailableId}/cancel", $cancelPath, 404)
+                ->assertJsonPath('code', 'not_found');
+        }
+        $this->assertSame(Task::STATUS_PENDING, $foreignTask->fresh()->status);
+        $this->chat('POST', $cancel, $cancelPath, 204);
+        $this->chat('POST', $cancel, $cancelPath, 204);
         $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
     }
 
