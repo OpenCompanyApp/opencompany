@@ -140,13 +140,14 @@ impl Peer {
             let (tx, mut rx) = mpsc::channel::<String>(QUEUE);
             tokio::spawn(async move {
                 while let Some(body) = rx.recv().await {
-                    let jobs = endpoints.iter().map(|endpoint| async {
-                        let _ = client
+                    let jobs = endpoints.iter().map(|endpoint| {
+                        let request = client
                             .post(endpoint.clone())
                             .header("content-type", "application/octet-stream")
-                            .body(body.clone())
-                            .send()
-                            .await;
+                            .body(body.clone());
+                        async move {
+                            let _ = request.send().await;
+                        }
                     });
                     futures_util::future::join_all(jobs).await;
                 }

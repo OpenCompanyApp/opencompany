@@ -192,13 +192,7 @@ pub(crate) async fn state(scope: &WorkspaceScope) -> Result<LogState> {
 
 /// Check lineage without exposing which other workspace owns a namespace.
 pub(crate) async fn retired(scope: &WorkspaceScope, namespace: [u8; 16]) -> Result<bool> {
-    Ok(laravel::db::default_connection()?
-        .query("SELECT EXISTS (SELECT 1 FROM public.workspace_event_retired_namespaces WHERE workspace_id = $1 AND namespace = $2)")
-        .bind(scope.id())
-        .bind(Uuid::from_bytes(namespace))
-        .scalar::<bool>()
-        .await?
-        .unwrap_or(false))
+    crate::models::events::retired_namespace(scope, Uuid::from_bytes(namespace)).await
 }
 
 /// Scan committed positions, wrapping a missing range and metadata in one MVCC snapshot.

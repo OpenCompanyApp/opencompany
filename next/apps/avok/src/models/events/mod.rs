@@ -40,6 +40,31 @@ impl ScopedModel for WorkspaceEventLog {
 impl WorkspaceOwned for WorkspaceEventLog {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
+/// Retired namespace history. A matching namespace from another workspace is
+/// concealed by the same direct ownership rule as the active log.
+#[model(table = "workspace_event_retired_namespaces")]
+struct RetiredNamespace {
+    #[key]
+    namespace: Uuid,
+    workspace_id: Uuid,
+}
+
+impl ScopedModel for RetiredNamespace {
+    type Owner = Direct;
+}
+
+impl WorkspaceOwned for RetiredNamespace {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
+/// Check if the cursor namespace belongs to this workspace's retired history.
+pub(crate) async fn retired_namespace(
+    scope: &WorkspaceScope,
+    namespace: Uuid,
+) -> laravel::Result<bool> {
+    Ok(scope.find::<RetiredNamespace>(namespace).await?.is_some())
+}
+
 // A narrow facts projection for the authorization engine. The scope predicate
 // is attached before relationship connections are loaded.
 use opencompany_authz::facts::{Channel, ChannelRole, ChannelType};

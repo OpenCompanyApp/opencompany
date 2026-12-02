@@ -104,7 +104,9 @@ pub(crate) async fn open(
             .protocols([WEBSOCKET_SUBPROTOCOL])
             .max_message_size(MAX_CLIENT_BYTES)
             .max_frame_size(MAX_CLIENT_BYTES)
-            .max_write_buffer_size(1024 * 1024)
+            .read_buffer_size(MAX_CLIENT_BYTES)
+            .write_buffer_size(opencompany_stream::MAX_SERVER_BYTES)
+            .max_write_buffer_size(256 * 1024)
             .on_upgrade(move |socket| websocket(socket, session)));
     }
 
@@ -293,7 +295,7 @@ fn check_origin(principal: &Principal, headers: &HeaderMap, strict: bool) -> lar
             .ok()
             .zip(request.as_deref())
             .is_some_and(|(origin, request)| origin == request);
-        let allowed = !strict
+        let allowed = (!strict || !session)
             && match &config.cors.origins {
                 laravel::config::cors::Allowed::Only(allowed) => allowed.contains(origin),
                 _ => false,

@@ -313,12 +313,19 @@ async fn send(socket: &mut Socket, frame: ClientFrame) {
 }
 
 async fn recv(socket: &mut Socket) -> ServerFrame {
-    let message = timeout(HTTP_TIMEOUT, socket.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
-    decode_server(message.to_text().unwrap()).unwrap()
+    loop {
+        let message = timeout(HTTP_TIMEOUT, socket.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        let frame = decode_server(message.to_text().unwrap()).unwrap();
+        if let ServerFrame::Ping { nonce } = frame {
+            send(socket, ClientFrame::Pong { nonce }).await;
+        } else {
+            return frame;
+        }
+    }
 }
 
 async fn recv_sse(response: &mut Response, buffer: &mut String) -> ServerFrame {
