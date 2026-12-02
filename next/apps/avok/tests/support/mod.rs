@@ -87,6 +87,12 @@ impl ScratchDatabase {
             .expect("scratch connection")
     }
 
+    /// Dedicated scratch URL for an application under test. Never log it.
+    #[allow(dead_code)]
+    pub fn url(&self) -> &str {
+        self.url.as_str()
+    }
+
     /// Drive Laravel's actual CLI so tests cover migration registration, history
     /// and transaction semantics in addition to the baseline's SQL.
     pub fn migrate(&self) -> Output {

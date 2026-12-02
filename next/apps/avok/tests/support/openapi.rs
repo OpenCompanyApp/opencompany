@@ -12,6 +12,7 @@ static SPEC: LazyLock<Value> = LazyLock::new(|| {
 });
 
 /// Verify response status, declared headers and JSON body using Draft 2020-12.
+#[allow(dead_code)]
 pub fn assert_response<'a>(
     response: &'a TestResponse,
     method: &str,
@@ -19,13 +20,7 @@ pub fn assert_response<'a>(
     status: u16,
 ) -> &'a TestResponse {
     response.assert_status(status);
-    let operation = &SPEC["paths"][path][method];
-    let responses = &operation["responses"];
-    let result = responses
-        .get(status.to_string())
-        .or_else(|| responses.get("default"))
-        .unwrap_or_else(|| panic!("no response defined for {method} {path} {status}"));
-    let result = resolve(result);
+    let result = declared_response(method, path, status);
     let headers = result["headers"].as_object();
     for key in headers.into_iter().flatten().map(|(key, _)| key) {
         assert!(
@@ -34,17 +29,11 @@ pub fn assert_response<'a>(
         );
     }
 
-    if let Some(schema) = result.pointer("/content/application~1json/schema") {
-        let schema = json!({"allOf": [schema], "components": SPEC["components"]});
-        let validator = jsonschema::draft202012::options()
-            .should_validate_formats(true)
-            .build(&schema)
-            .expect("compile OpenAPI response schema");
-        validator
-            .validate(&response.json())
-            .unwrap_or_else(|error| {
-                panic!("{method} {path} {status} schema violation: {error}");
-            });
+    if result
+        .pointer("/content/application~1json/schema")
+        .is_some()
+    {
+        assert_json_body(method, path, status, &response.json());
     } else {
         assert!(
             response.text().is_empty(),
@@ -52,6 +41,31 @@ pub fn assert_response<'a>(
         );
     }
     response
+}
+
+/// Validate an already decoded JSON body from a real network response.
+pub fn assert_json_body(method: &str, path: &str, status: u16, body: &Value) {
+    let schema = declared_response(method, path, status)
+        .pointer("/content/application~1json/schema")
+        .expect("declared JSON response schema");
+    let schema = json!({"allOf": [schema], "components": SPEC["components"]});
+    let validator = jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&schema)
+        .expect("compile OpenAPI response schema");
+    validator.validate(body).unwrap_or_else(|error| {
+        panic!("{method} {path} {status} schema violation: {error}");
+    });
+}
+
+/// Resolve the matching response, falling back only to a declared default.
+fn declared_response(method: &str, path: &str, status: u16) -> &'static Value {
+    let responses = &SPEC["paths"][path][method]["responses"];
+    let result = responses
+        .get(status.to_string())
+        .or_else(|| responses.get("default"))
+        .unwrap_or_else(|| panic!("no response defined for {method} {path} {status}"));
+    resolve(result)
 }
 
 /// The bundled spec uses local component references for reusable responses.

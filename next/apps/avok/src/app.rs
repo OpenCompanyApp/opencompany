@@ -8,7 +8,16 @@ use laravel::config::{
 };
 use laravel::foundation::{Application, ApplicationBuilder};
 
-use crate::{config, domains::events::EventLog, http, models::accounts::Accounts, routes};
+use crate::{
+    config,
+    domains::events::{
+        EventLog, Gateway,
+        peer::{PEER_PATH, Peer},
+    },
+    http,
+    models::accounts::Accounts,
+    routes,
+};
 
 /// Validate database and ingress settings before Laravel or sqlx sees the environment.
 /// The framework runs each migration plus its history insert in a single transaction.
@@ -19,6 +28,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
     let event_log = EventLog::from_env(&env);
+    let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
@@ -56,6 +66,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(spa)
                 .instance(client_settings)
                 .instance(event_log)
+                .instance(stream_gateway)
                 .instance(Accounts);
             // Use one framework MemoryStore per test application so realtime
             // revalidation reads the same session store used by StartSession.
@@ -84,6 +95,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                                 http::handlers::api_v1::auth::verify_email,
                             );
                         });
+                    router.post(PEER_PATH, http::handlers::api_v1::realtime::peer);
                     router.fallback(http::handlers::spa::serve);
                 });
         })

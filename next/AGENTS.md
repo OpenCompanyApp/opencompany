@@ -110,3 +110,19 @@ let views = scope.query::<DataTableView>()
   `avok schedule:work` process. Laravel for Rust 0.1.4 exposes the native commands but keeps
   their loops internal. Its scheduler command also starts `schedule:run` subprocesses. Keeping
   those native commands preserves queue restart, retries, and shutdown behavior.
+
+## Workspace events and realtime
+
+Append with `EventLog` in the same workspace transaction as the domain change. Use
+`append_current` for scoped repositories that already entered a Laravel transaction. Add a
+namespaced event type with an explicit governing `EventAudience`, preserved on deletion. Generic
+`workspace.event` subscriptions select that exact type. For a specialized feed, stamp its
+`EventRoute` from trusted record IDs and extend the route mapping in `domains/events/replay.rs`
+when adding a new route. Keep raw inputs and secrets in the private payload and put only safe
+invalidation references or bounded summaries in `public_payload`. Publish typing, display-safe
+reply previews and presence through `Gateway` after the relevant authorization check.
+
+Keep SSE connections and their command POSTs on the same Avok process. Replicas use the
+same PostgreSQL event log. To forward volatile updates between processes, configure
+`REALTIME_PEERS` with comma-separated internal HTTPS origins and provision the same separate
+`REALTIME_PEER_KEY` on those peers. Restrict the forwarding route to the private network.
