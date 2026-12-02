@@ -92,7 +92,7 @@ final class TablesListsContractTest extends TestCase
 
         $this->operation('DELETE', '/tables/{table}', 204, $params);
         $this->workspace->update(['governance_preset' => 'team']);
-        $this->operation('DELETE', '/tables/{table}/purge', 403, $params)->assertJsonPath('code', 'approval_required');
+        $this->operation('DELETE', '/tables/{table}/purge', 202, $params)->assertJsonPath('approval.type', 'purge');
         $this->assertDatabaseHas('data_table_rows', ['id' => $row]);
 
         $this->workspace->update(['governance_preset' => 'personal']);
@@ -326,6 +326,6 @@ final class TablesListsContractTest extends TestCase
 
     private function operation(string $method, string $path, int $status, array $params = [], array $body = [], array $query = []): TestResponse
     {
-        return $this->assertOpenApi($this->json($method, $this->url($path, $params, $query), $body, $method === 'POST' && in_array($path, ['/list-templates/{template}/items', '/list-templates', '/list-statuses', '/list-items/{item}/comments', '/list-items', '/tables/{table}/import', '/tables/{table}/views', '/tables/{table}/rows/bulk-create', '/tables/{table}/rows', '/tables/{table}/columns', '/tables/{table}/duplicate', '/tables'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []), $method, self::PREFIX.$path, $status);
+        return $this->assertOpenApi($this->json($method, $this->url($path, $params, $query), $body, str_ends_with($path, '/purge') || $method === 'POST' && in_array($path, ['/list-templates/{template}/items', '/list-templates', '/list-statuses', '/list-items/{item}/comments', '/list-items', '/tables/{table}/import', '/tables/{table}/views', '/tables/{table}/rows/bulk-create', '/tables/{table}/rows', '/tables/{table}/columns', '/tables/{table}/duplicate', '/tables'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []), $method, self::PREFIX.$path, $status);
     }
 }

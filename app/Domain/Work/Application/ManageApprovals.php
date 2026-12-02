@@ -12,6 +12,10 @@ use Illuminate\Support\Str;
 /** Workspace approval reads and creation of human-authored requests with no executable context. */
 class ManageApprovals
 {
+    // Pending tool approvals have no deadline. Purge approvals become
+    // expired at read time even if the scheduled sweep is delayed.
+    private const EFFECTIVE_STATUS = "CASE WHEN status = 'pending' AND expires_at <= ? THEN 'expired' ELSE status END";
+
     public function __construct(private WorkspaceActors $actors, private WorkVisibility $visibility) {}
 
     /** @return Builder<ApprovalRequest> */
@@ -23,7 +27,7 @@ class ManageApprovals
             'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
             'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
         ])
-            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($status !== null, fn ($query) => $query->whereRaw('('.self::EFFECTIVE_STATUS.') = ?', [now(), $status]))
             ->when($type !== null, fn ($query) => $query->where('type', $type))
             ->when($search !== null, fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('title', '%'.$search.'%')
@@ -31,17 +35,18 @@ class ManageApprovals
                 ->orWhereIn('requester_id', $this->actors->constrain(User::query(), $tenant)->whereLike('name', '%'.$search.'%')->select('users.id'))));
     }
 
-    /** @return array{total: int, pending: int, approved: int, rejected: int} */
+    /** @return array{total: int, pending: int, approved: int, rejected: int, expired: int} */
     public function counts(User $actor): array
     {
-        $byStatus = $this->visibility->approvals($actor, workspace())->selectRaw('status, count(*) as count')
-            ->groupBy('status')->pluck('count', 'status');
+        $byStatus = $this->visibility->approvals($actor, workspace())->selectRaw(self::EFFECTIVE_STATUS.' as effective_status, count(*) as count', [now()])
+            ->groupBy('effective_status')->pluck('count', 'effective_status');
 
         return [
             'total' => (int) $byStatus->sum(),
             'pending' => (int) ($byStatus['pending'] ?? 0),
             'approved' => (int) ($byStatus['approved'] ?? 0),
             'rejected' => (int) ($byStatus['rejected'] ?? 0),
+            'expired' => (int) ($byStatus['expired'] ?? 0),
         ];
     }
 

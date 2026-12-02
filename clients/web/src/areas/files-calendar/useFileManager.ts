@@ -376,6 +376,7 @@ export function useFileManager() {
     filesLoading,
     filesError,
     retryFiles: fileQuery.refetch,
+    refreshRestoredFiles: () => Promise.all([fileQuery.refetch(), treeQuery.refetch()]),
     sidebarError,
     writable,
     previewPath,

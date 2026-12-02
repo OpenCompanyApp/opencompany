@@ -20,7 +20,11 @@
       @upload="triggerUpload"
       @mobile-toggle="showMobileTree = true"
       @switch-disk="switchDisk"
-    />
+    >
+      <template #actions>
+        <WorkspaceTrash area="files" @restored="refreshRestoredFiles()" />
+      </template>
+    </FileToolbar>
 
     <!-- Body: Sidebar + Content -->
     <div class="flex-1 flex min-h-0">
@@ -248,6 +252,7 @@ import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import Icon from '@/components/shared/Icon.vue'
 import ContextMenu from '@/components/shared/ContextMenu.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import WorkspaceTrash from '@/areas/trash/WorkspaceTrash.vue'
 import FileToolbar from './components/files/FileToolbar.vue'
 import FileStatusBar from './components/files/FileStatusBar.vue'
 import FinderSidebar from './components/files/FinderSidebar.vue'
@@ -259,7 +264,7 @@ import { useFileManager } from './useFileManager'
 
 const {
   // Core state
-  workspaceId, currentFolderId, filesLoading, folderTree, treeLoading, searchQuery, previewFile, previewPath, writable, filesError, retryFiles, sidebarError,
+  workspaceId, currentFolderId, filesLoading, folderTree, treeLoading, searchQuery, previewFile, previewPath, writable, filesError, retryFiles, refreshRestoredFiles, sidebarError,
   // Disks
   disks, activeDiskId, switchDisk,
   // View

@@ -231,7 +231,18 @@ pub(crate) async fn trash_index(
         repository::trash_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
     Ok(json_page(
         page,
-        |table| json!({"id": table.id, "name": table.name, "deleted_at": timestamp(table.deleted_at), "purge_in_progress": false}),
+        // Governed purge (GIN-2863) is not wired in Avok yet: no purge can be in progress or
+        // awaiting approval, so the honest values are false/false/null until GIN-2873 lands it.
+        |table| {
+            json!({
+                "id": table.id,
+                "name": table.name,
+                "deleted_at": timestamp(table.deleted_at),
+                "purge_in_progress": false,
+                "expired_awaiting_purge_approval": false,
+                "purge_approval_id": null,
+            })
+        },
     ))
 }
 

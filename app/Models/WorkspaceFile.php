@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasPurgeApproval;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  */
 class WorkspaceFile extends Model
 {
-    use BelongsToWorkspace, SoftDeletes;
+    use BelongsToWorkspace, HasPurgeApproval, SoftDeletes;
 
     protected $keyType = 'string';
 

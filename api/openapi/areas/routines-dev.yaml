@@ -169,17 +169,24 @@ paths:
     delete:
       operationId: purgeRoutine
       summary: Purge a trashed routine
-      description: Removes the routine definition and its source revisions. Existing Work task history is retained. The Team and Company presets return approval_required for direct requests.
+      description: Removes the routine definition and its source revisions. Existing Work task history is retained. Team and Company return a 202 approval. Successful responses replay for 24 hours with the same key.
       tags: [Routines]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
-      x-error-codes: [approval_required, role_read_only]
+        - {"$ref": "../shared.yaml#/components/parameters/IdempotencyKey"}
+      x-error-codes: [conflict, role_read_only, validation_failed]
       responses:
+        "202":
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          content:
+            application/json:
+              schema: {$ref: './work.yaml#/components/schemas/WorkPendingPurge'}
         "204": {description: Trash entry permanently removed.}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}
         "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
         "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
         "default": {"$ref": "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routines/{routine}/runs:

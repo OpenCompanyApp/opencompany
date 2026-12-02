@@ -2,6 +2,7 @@
 
 namespace App\Domain\Trash\Application;
 
+use App\Models\ApprovalRequest;
 use App\Models\DataTable;
 use App\Models\Routine;
 use App\Models\User;
@@ -34,7 +35,7 @@ final class DefinitionTrash
      * Apply one workspace-scoped transition and record the outcome atomically.
      *
      * @param  class-string<DataTable|Routine>  $model
-     * @param  'delete'|'restore'|'purge'  $operation
+     * @param  'delete'|'restore'  $operation
      */
     public function mutate(User $actor, Workspace $workspace, string $model, string $id, string $operation): void
     {
@@ -87,11 +88,12 @@ final class DefinitionTrash
     public function purgeExpired(Workspace $workspace, string $model, string $id): void
     {
         DB::transaction(function () use ($workspace, $model, $id): void {
+            $workspace = $this->policy->lockWorkspace($workspace->id);
             $record = $this->query($workspace, $model)
                 ->where('deleted_at', '<=', now()->subDays(TrashPolicy::RETENTION_DAYS))
                 ->lockForUpdate()->find($id);
-            if ($record !== null && ! ($record instanceof Routine && $record->isBuiltin()) && $this->policy->allowsRetentionPurge($workspace->refresh())) {
-                $this->apply(null, $workspace, $record, 'purge');
+            if ($record !== null && ! ($record instanceof Routine && $record->isBuiltin()) && $this->policy->allowsRetentionPurge($workspace)) {
+                $this->finishPurge($workspace, $record, null);
             }
         });
     }
@@ -99,24 +101,21 @@ final class DefinitionTrash
     /** Built-in definitions are protected even when the caller can edit the workspace. */
     private function authorize(User $actor, Workspace $workspace, DataTable|Routine $record, string $operation): void
     {
-        if ($record instanceof Routine && $record->isBuiltin()) {
-            throw ValidationException::withMessages(['routine' => 'Built-in routines are managed by OpenCompany and cannot be deleted.']);
-        }
+        $this->requireMutable($record);
 
         $this->policy->authorize($actor, $workspace, $operation, $record instanceof Routine ? 'routine' : 'table', $record);
     }
 
     /**
-     * Apply an authorized transition to a locked definition. A null actor denotes retention.
+     * Apply an authorized, reversible transition to a locked definition.
      *
-     * @param  'delete'|'restore'|'purge'  $operation
+     * @param  'delete'|'restore'  $operation
      */
-    private function apply(?User $actor, Workspace $workspace, DataTable|Routine $record, string $operation): void
+    private function apply(User $actor, Workspace $workspace, DataTable|Routine $record, string $operation): void
     {
         match ($operation) {
             'delete' => $record->delete(),
             'restore' => $this->restore($record),
-            'purge' => $this->purge($record),
         };
 
         $this->policy->record($actor, $workspace, $operation, $record instanceof Routine ? 'routine' : 'table', $record);
@@ -125,19 +124,31 @@ final class DefinitionTrash
     /** Restart scheduling from the current time without replaying missed ticks. */
     private function restore(DataTable|Routine $record): void
     {
-        $record->restore();
+        $record->forceFill(['purge_approval_id' => null])->restore();
         if ($record instanceof Routine) {
             $record->refreshNextRunAt();
         }
     }
 
-    /** Purge routine source revisions. Task history is owned separately by Work. */
-    private function purge(DataTable|Routine $record): void
+    /** Built-in definitions cannot enter the trash or be purged from legacy trash rows. */
+    public function requireMutable(DataTable|Routine $record): void
+    {
+        if ($record instanceof Routine && $record->isBuiltin()) {
+            throw ValidationException::withMessages(['routine' => 'Built-in routines are managed by OpenCompany and cannot be deleted.']);
+        }
+    }
+
+    /**
+     * Purge a locked definition and commit its audit outcome with the deletion.
+     * Task history is owned separately by Work.
+     */
+    public function finishPurge(Workspace $workspace, DataTable|Routine $record, ?User $actor, ?ApprovalRequest $approval = null, ?User $principal = null): void
     {
         if ($record instanceof Routine) {
             DB::table('routine_script_revisions')->where('workspace_id', $record->workspace_id)
                 ->where('routine_id', $record->id)->delete();
         }
         $record->forceDelete();
+        $this->policy->record($actor, $workspace, 'purge', $record instanceof Routine ? 'routine' : 'table', $record, $approval, $principal);
     }
 }

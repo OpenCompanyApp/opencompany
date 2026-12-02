@@ -167,8 +167,8 @@ class FilesCalendarContractTest extends TestCase
             ->assertCreated()->json('id');
         $file = WorkspaceFile::findOrFail($id);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
-        $this->contract('DELETE', '/files/{file}/purge', 403, actual: "/files/{$id}/purge")
-            ->assertJsonPath('code', 'approval_required');
+        $this->contract('DELETE', '/files/{file}/purge', 202, actual: "/files/{$id}/purge")
+            ->assertJsonPath('approval.type', 'purge');
         $this->assertSoftDeleted($file);
         Storage::disk('local')->assertExists($file->storage_path);
         $this->assertDatabaseHas('authorization_ledger_entries', ['action' => 'trash.purge', 'resource_id' => $id, 'effect' => 'approval_required']);
@@ -374,7 +374,7 @@ class FilesCalendarContractTest extends TestCase
                 $method,
                 $this->url($actual ?? $path, $workspace),
                 $data,
-                $method === 'POST' && in_array($path, ['/calendar/import-url', '/calendar/import-file', '/calendar/feeds', '/calendar/events', '/files/{file}/copy', '/folders', '/files', '/storage-disks'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : [],
+                str_ends_with($path, '/purge') || $method === 'POST' && in_array($path, ['/calendar/import-url', '/calendar/import-file', '/calendar/feeds', '/calendar/events', '/files/{file}/copy', '/folders', '/files', '/storage-disks'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : [],
             ),
             $method, self::PREFIX.$path, $status,
         );

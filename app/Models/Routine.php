@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasPurgeApproval;
 use Carbon\Carbon;
 use Cron\CronExpression;
 use Illuminate\Database\Eloquent\Model;
@@ -67,7 +68,7 @@ use Illuminate\Support\Str;
  */
 class Routine extends Model
 {
-    use BelongsToWorkspace, SoftDeletes;
+    use BelongsToWorkspace, HasPurgeApproval, SoftDeletes;
 
     public const KIND_AGENT = 'agent';
 

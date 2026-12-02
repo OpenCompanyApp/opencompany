@@ -4,6 +4,7 @@ import { QueryClient } from '@tanstack/vue-query'
 import { expect, it, vi } from 'vitest'
 import { createRealtime, type TransportSubscription } from '@/realtime/adapter'
 import { createRuntime, RuntimeKey } from '@/session/runtime'
+import { trashKey } from '@/areas/trash/queries'
 import { workKeys } from './queries'
 import { useWorkRealtime } from './useWorkRealtime'
 
@@ -23,6 +24,10 @@ it('refreshes current workspace work snapshots and releases the previous workspa
   const firstTasks = [...workKeys.tasks('workspace-one'), 'list']
   const secondTasks = [...workKeys.tasks('workspace-two'), 'list']
   const secondApprovals = [...workKeys.approvals('workspace-two'), 'list']
+  const firstTrash = [...trashKey('workspace-one'), 'files']
+  const secondTrash = [...trashKey('workspace-two'), 'files']
+  queries.setQueryData(firstTrash, [])
+  queries.setQueryData(secondTrash, [])
   queries.setQueryData(firstTasks, [])
   queries.setQueryData(secondTasks, [])
   queries.setQueryData(secondApprovals, [])
@@ -46,6 +51,8 @@ it('refreshes current workspace work snapshots and releases the previous workspa
   expect(queries.getQueryState(firstTasks)?.isInvalidated).toBe(false)
   expect(queries.getQueryState(secondTasks)?.isInvalidated).toBe(true)
   expect(queries.getQueryState(secondApprovals)?.isInvalidated).toBe(true)
+  expect(queries.getQueryState(firstTrash)?.isInvalidated).toBe(false)
+  expect(queries.getQueryState(secondTrash)?.isInvalidated).toBe(true)
 
   wrapper.unmount()
   expect(subscribed.size).toBe(0)

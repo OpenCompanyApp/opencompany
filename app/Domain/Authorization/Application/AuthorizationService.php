@@ -92,8 +92,8 @@ class AuthorizationService
 
     /**
      * Decide and throw AuthorizationDenied unless the decision is allow.
-     * approval_required is a denial for direct (HTTP) callers: only the
-     * agent tool pipeline turns it into an approval card.
+     * Workflows that create an approval from approval_required, such as
+     * governed purge and the agent tool pipeline, use decide() instead.
      *
      * @param  array<string, mixed>  $context
      */

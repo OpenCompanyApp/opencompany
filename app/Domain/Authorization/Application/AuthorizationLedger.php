@@ -84,7 +84,7 @@ class AuthorizationLedger
      * @param  array{type: string, id: string|null}|null  $resource
      * @param  array<string, mixed>  $details  before/after summaries; no secrets
      */
-    public function recordChange(string $workspaceId, string $action, array $actor, ?array $resource, array $details = [], string $reasonCode = 'changed'): AuthorizationLedgerEntry
+    public function recordChange(string $workspaceId, string $action, array $actor, ?array $resource, array $details = [], string $reasonCode = 'changed', ?string $onBehalfOfId = null): AuthorizationLedgerEntry
     {
         return $this->append($workspaceId, [
             'kind' => AuthorizationLedgerEntry::KIND_SECURITY_CHANGE,
@@ -94,7 +94,7 @@ class AuthorizationLedger
             'reason' => null,
             'actor_type' => $actor['type'],
             'actor_id' => $actor['id'],
-            'on_behalf_of_id' => null,
+            'on_behalf_of_id' => $onBehalfOfId,
             'resource_type' => $resource['type'] ?? null,
             'resource_id' => $resource['id'] ?? null,
             'policy_version' => PolicyEngine::VERSION,

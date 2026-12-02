@@ -1519,7 +1519,7 @@ export interface paths {
         post?: never;
         /**
          * Purge a trashed file
-         * @description Removes file bytes and metadata for this trash batch. Independently trashed descendants remain in trash. A storage failure can be retried. The Team and Company presets return approval_required for direct requests.
+         * @description Removes file bytes and metadata for this trash batch. Independently trashed descendants remain in trash. A storage failure can be retried. Team and Company return a 202 approval. Successful responses replay for 24 hours with the same key.
          */
         delete: operations["purgeWorkspaceFile"];
         options?: never;
@@ -3244,7 +3244,7 @@ export interface paths {
         post?: never;
         /**
          * Purge a trashed routine
-         * @description Removes the routine definition and its source revisions. Existing Work task history is retained. The Team and Company presets return approval_required for direct requests.
+         * @description Removes the routine definition and its source revisions. Existing Work task history is retained. Team and Company return a 202 approval. Successful responses replay for 24 hours with the same key.
          */
         delete: operations["purgeRoutine"];
         options?: never;
@@ -3551,7 +3551,7 @@ export interface paths {
         post?: never;
         /**
          * Purge a trashed table
-         * @description Removes the table and its rows, columns and views. The Team and Company presets return approval_required for direct requests.
+         * @description Removes the table and its rows, columns and views. Team and Company return a 202 approval. Successful responses replay for 24 hours with the same key.
          */
         delete: operations["purgeTable"];
         options?: never;
@@ -4498,7 +4498,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or reject the recorded scope
-         * @description Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. A second decision returns conflict.
+         * @description Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict.
          */
         post: operations["decideWorkApproval"];
         delete?: never;
@@ -5022,6 +5022,10 @@ export interface components {
             deleted_at: components["schemas"]["Timestamp"];
             /** @description A file purge started and must complete before the entry can leave trash. */
             purge_in_progress: boolean;
+            /** @description The retention window elapsed and the workspace preset requires a human to approve purge. */
+            expired_awaiting_purge_approval: boolean;
+            /** @description The active approval for this trash entry, if one is pending or removal is underway. */
+            purge_approval_id: components["schemas"]["Id"] | null;
         };
         TrashPage: {
             data: components["schemas"]["TrashEntry"][];
@@ -6360,6 +6364,61 @@ export interface components {
             name?: string;
             folder_id?: components["schemas"]["Id"] | null;
             description?: string | null;
+        };
+        WorkActor: {
+            id: components["schemas"]["Id"];
+            name: string;
+            avatar: string | null;
+            /** @enum {string} */
+            type: "agent" | "human";
+            status: string | null;
+            agent_type: string | null;
+        };
+        WorkPurgeScope: {
+            /** @enum {string} */
+            area: "files" | "tables" | "routines";
+            item_id: components["schemas"]["Id"];
+            item_name: string;
+            /** @description Number of trash items covered, including the contents of a trashed folder batch. */
+            item_count: number;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            /** @description Whether this viewer can finish an already approved file purge through the decision endpoint. */
+            can_retry: boolean;
+        };
+        WorkApproval: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "budget" | "action" | "spawn" | "access" | "purge";
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "expired";
+            title: string;
+            description: string | null;
+            amount: number | null;
+            requester_id: components["schemas"]["Id"];
+            requester: components["schemas"]["WorkActor"] | null;
+            responder_id: components["schemas"]["Id"] | null;
+            responder: components["schemas"]["WorkActor"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            responded_at: components["schemas"]["Timestamp"] | null;
+            source: string | null;
+            subject: string | null;
+            scope: string | null;
+            details: string | null;
+            can_resolve: boolean;
+            expires_at: components["schemas"]["Timestamp"] | null;
+            purge: components["schemas"]["WorkPurgeScope"] | null;
+        };
+        WorkPendingPurge: {
+            approval: components["schemas"]["WorkApproval"];
+            /** Format: uri-reference */
+            approval_url: string;
+            /** Format: uri-reference */
+            decision_url: string;
+            /** @description Eligible human workspace roles, excluding the requester. */
+            approver_roles: ("owner" | "admin" | "approver")[];
+            /** @description Private approvals channel. On approval.updated for this approval ID, refresh approval_url. */
+            watch_channel: string;
         };
         CopyWorkspaceFileInput: {
             name?: string | null;
@@ -7783,15 +7842,6 @@ export interface components {
             data: components["schemas"]["ListChannel"][];
             meta: components["schemas"]["CursorMeta"];
         };
-        WorkActor: {
-            id: components["schemas"]["Id"];
-            name: string;
-            avatar: string | null;
-            /** @enum {string} */
-            type: "agent" | "human";
-            status: string | null;
-            agent_type: string | null;
-        };
         WorkTask: {
             id: components["schemas"]["Id"];
             title: string;
@@ -8015,28 +8065,6 @@ export interface components {
             /** @enum {string} */
             step_type?: "action" | "decision" | "approval" | "sub_task" | "message";
         };
-        WorkApproval: {
-            id: components["schemas"]["Id"];
-            /** @enum {string} */
-            type: "budget" | "action" | "spawn" | "access";
-            /** @enum {string} */
-            status: "pending" | "approved" | "rejected";
-            title: string;
-            description: string | null;
-            amount: number | null;
-            requester_id: components["schemas"]["Id"];
-            requester: components["schemas"]["WorkActor"] | null;
-            responder_id: components["schemas"]["Id"] | null;
-            responder: components["schemas"]["WorkActor"] | null;
-            channel_id: components["schemas"]["Id"] | null;
-            created_at: components["schemas"]["Timestamp"] | null;
-            responded_at: components["schemas"]["Timestamp"] | null;
-            source: string | null;
-            subject: string | null;
-            scope: string | null;
-            details: string | null;
-            can_resolve: boolean;
-        };
         WorkApprovalPage: {
             data: components["schemas"]["WorkApproval"][];
             meta: components["schemas"]["CursorMeta"];
@@ -8055,6 +8083,7 @@ export interface components {
             pending: number;
             approved: number;
             rejected: number;
+            expired: number;
         };
         WorkApprovalDecision: {
             /** @enum {string} */
@@ -11669,6 +11698,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -11679,6 +11710,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingPurge"];
+                };
+            };
             /** @description Trash entry permanently removed. */
             204: {
                 headers: {
@@ -11691,6 +11731,7 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -15532,6 +15573,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -15542,6 +15585,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingPurge"];
+                };
+            };
             /** @description Trash entry permanently removed. */
             204: {
                 headers: {
@@ -15553,6 +15605,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -16163,6 +16216,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -16173,6 +16228,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingPurge"];
+                };
+            };
             /** @description Trash entry permanently removed. */
             204: {
                 headers: {
@@ -16184,6 +16248,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -18411,8 +18476,8 @@ export interface operations {
                 /** @description Opaque cursor issued by this list and reused with the same filters and order. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
-                status?: "pending" | "approved" | "rejected";
-                type?: "budget" | "action" | "spawn" | "access";
+                status?: "pending" | "approved" | "rejected" | "expired";
+                type?: "budget" | "action" | "spawn" | "access" | "purge";
                 search?: string;
             };
             header?: never;
@@ -18567,6 +18632,15 @@ export interface operations {
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
+            /** @description An interrupted file purge can be retried on the same approval. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     listWorkActivity: {

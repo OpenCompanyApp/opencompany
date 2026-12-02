@@ -35,8 +35,12 @@ use crate::{
 
 use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_text};
 
+/// Types a caller may create. Purge approvals come only from the governed purge flow.
 const TYPES: &[&str] = &["budget", "action", "spawn", "access"];
-const STATUSES: &[&str] = &["pending", "approved", "rejected"];
+/// List filter types. `purge` and `expired` are valid filters from GIN-2863; they match
+/// nothing until governed purge (GIN-2873) creates such approvals.
+const FILTER_TYPES: &[&str] = &["budget", "action", "spawn", "access", "purge"];
+const STATUSES: &[&str] = &["pending", "approved", "rejected", "expired"];
 
 #[derive(Deserialize)]
 pub(crate) struct List {
@@ -82,7 +86,7 @@ pub(crate) async fn index(
         kind: input
             .kind
             .as_deref()
-            .map(|kind| one_of(kind, "type", TYPES))
+            .map(|kind| one_of(kind, "type", FILTER_TYPES))
             .transpose()?,
         search: input.search.as_deref(),
     };

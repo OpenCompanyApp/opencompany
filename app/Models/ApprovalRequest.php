@@ -29,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $tool_execution_context
  * @property-read User|null $requester
  * @property-read User|null $respondedBy
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $purge_completed_at
  * @property Carbon|null $responded_at
  */
 class ApprovalRequest extends Model
@@ -53,6 +55,7 @@ class ApprovalRequest extends Model
         'status',
         'responded_by_id',
         'responded_at',
+        'expires_at',
         'tool_execution_context',
         'channel_id',
     ];
@@ -113,8 +116,16 @@ class ApprovalRequest extends Model
         return [
             'amount' => 'decimal:2',
             'responded_at' => 'datetime',
+            'expires_at' => 'datetime',
+            'purge_completed_at' => 'datetime',
             'tool_execution_context' => 'array',
         ];
+    }
+
+    /** Pending approvals become unanswerable at their deadline, even between sweeps. */
+    public function effectiveStatus(): string
+    {
+        return $this->status === 'pending' && $this->expires_at?->lte(now()) ? 'expired' : $this->status;
     }
 
     /**

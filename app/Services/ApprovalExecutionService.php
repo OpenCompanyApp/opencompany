@@ -9,6 +9,7 @@ use App\Agents\Tools\ToolRegistry;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Domain\Authorization\Application\OnBehalfOf;
+use App\Domain\Trash\Application\GovernedPurge;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\Core\VfsTextPatch;
 use App\Domain\Vfs\Events\VfsOperationContext;
@@ -32,7 +33,8 @@ use Illuminate\Support\Str;
 use Laravel\Ai\Tools\Request as ToolRequest;
 
 /**
- * Applies approval decisions to pending tool/access requests.
+ * Applies approval decisions to pending tool and access requests and
+ * dispatches governed trash requests to their domain executor.
  *
  * Approval callbacks can arrive from external chat buttons or in-app flows after
  * the original agent job has paused. This service re-binds workspace context,
@@ -69,6 +71,10 @@ class ApprovalExecutionService
     {
         if (! in_array($status, ['approved', 'rejected'], true)) {
             throw new \InvalidArgumentException('Approval status must be approved or rejected.');
+        }
+
+        if ($approval->type === 'purge') {
+            return app(GovernedPurge::class)->resolve($approval, $status, $responder);
         }
 
         // Invariant: authorization is checked BEFORE the atomic pending->status

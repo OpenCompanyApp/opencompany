@@ -9,10 +9,13 @@
             Create and manage structured data tables
           </p>
         </div>
-        <Button @click="showCreateModal = true">
-          <Icon name="ph:plus" class="w-4 h-4 mr-1.5" />
-          New Table
-        </Button>
+        <div class="flex items-center gap-2">
+          <WorkspaceTrash area="tables" @restored="retry" />
+          <Button @click="showCreateModal = true">
+            <Icon name="ph:plus" class="w-4 h-4 mr-1.5" />
+            New Table
+          </Button>
+        </div>
       </div>
     </header>
 
@@ -139,6 +142,7 @@ import Icon from '@/components/shared/Icon.vue'
 import Button from '@/components/shared/Button.vue'
 import DropdownMenu from '@/components/shared/DropdownMenu.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import WorkspaceTrash from '@/areas/trash/WorkspaceTrash.vue'
 import TableCreateModal from './TableCreateModal.vue'
 import { useTableCatalog } from '../queries'
 import { useTableActions } from '../mutations'
