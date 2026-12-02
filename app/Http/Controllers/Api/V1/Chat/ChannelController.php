@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Chat\Application\Channels;
 use App\Events\ChatTypingChanged;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\ChannelListRequest;
 use App\Http\Requests\V1\Chat\CreateChannelRequest;
 use App\Http\Requests\V1\Chat\ParticipantListRequest;

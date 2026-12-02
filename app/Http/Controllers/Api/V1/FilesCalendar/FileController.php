@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
-use App\Domain\Files\Application\WorkspaceFileTrash;
-use App\Http\Resources\V1\Trash\TrashEntryResource;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
-use App\Http\Requests\V1\EmptyRequest;
+use App\Domain\Files\Application\WorkspaceFileTrash;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
+use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CopyFileRequest;
 use App\Http\Requests\V1\FilesCalendar\CreateFolderRequest;
 use App\Http\Requests\V1\FilesCalendar\ListFilesRequest;
@@ -17,6 +16,8 @@ use App\Http\Requests\V1\FilesCalendar\UploadFileRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\FilesCalendar\DownloadUrlResource;
 use App\Http\Resources\V1\FilesCalendar\FileResource;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
+use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use App\Services\FileSystemService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -166,7 +167,7 @@ class FileController
     public function signedDownload(EmptyRequest $request, string $tenant, string $file, string $version): StreamedResponse
     {
         abort_unless(Str::isUuid($tenant), 404);
-        $model = $this->files->find(\App\Models\Workspace::query()->findOrFail($tenant), $file, false);
+        $model = $this->files->find(Workspace::query()->findOrFail($tenant), $file, false);
         $bytes = $this->files->contents($model);
         abort_unless(hash_equals($version, hash('sha256', $bytes)), 404);
 

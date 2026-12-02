@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\RoutinesDev;
 
-use App\Domain\Trash\Application\DefinitionTrash;
-use App\Http\Resources\V1\Trash\TrashEntryResource;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Routines\Application\ManageRoutines;
+use App\Domain\Trash\Application\DefinitionTrash;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\RoutinesDev\BulkRoutineInput;
@@ -19,6 +18,7 @@ use App\Http\Resources\V1\RoutinesDev\RoutineResource;
 use App\Http\Resources\V1\RoutinesDev\RoutineRunResource;
 use App\Http\Resources\V1\RoutinesDev\SchedulePreviewResource;
 use App\Http\Resources\V1\RoutinesDev\ScriptRevisionResource;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Models\Routine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -58,6 +58,7 @@ final class RoutineController
         $input = $request->definition();
         $this->routines->assignedAgent($input['agentId']);
         $this->routines->scheduledTimes($input['cronExpression'], $input['timezone'] ?? 'UTC');
+
         return app(IdempotentReplay::class)->run($request, function () use ($request, $input): JsonResponse {
             $routine = $this->routines->create([...$input, 'createdById' => $request->actor()->id]);
 

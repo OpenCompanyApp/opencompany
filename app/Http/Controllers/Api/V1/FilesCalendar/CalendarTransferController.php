@@ -2,17 +2,17 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
-use Illuminate\Http\JsonResponse;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Calendar\Application\FetchCalendarIcs;
 use App\Domain\Calendar\Application\ManageCalendarEvents;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\FilesCalendar\ImportCalendarFileRequest;
 use App\Http\Requests\V1\FilesCalendar\ImportCalendarUrlRequest;
 use App\Http\Requests\V1\FilesCalendar\ListCalendarEventsRequest;
 use App\Http\Resources\V1\FilesCalendar\CalendarImportResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
- /** Transfers workspace events as iCalendar without exposing storage or fetch details. */
+/** Transfers workspace events as iCalendar without exposing storage or fetch details. */
 class CalendarTransferController
 {
     public function __construct(private ManageCalendarEvents $calendar) {}

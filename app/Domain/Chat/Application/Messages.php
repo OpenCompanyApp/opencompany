@@ -7,6 +7,7 @@ use App\Domain\Authorization\Application\AuthorizationService;
 use App\Events\ChatMessageChanged;
 use App\Events\MessageSent;
 use App\Jobs\AgentRespondJob;
+use App\Jobs\DispatchWithMutation;
 use App\Models\Channel;
 use App\Models\ChannelMember;
 use App\Models\DirectMessage;
@@ -68,7 +69,8 @@ class Messages
     public function post(User $actor, Channel $channel, ?string $content, ?string $replyId = null, array $attachmentIds = [], bool $legacy = false, bool $forceAsync = false): Message
     {
         $this->authorization->authorize($actor, 'channel.post', $channel);
-        $message = DB::transaction(function () use ($actor, $channel, $content, $replyId, $attachmentIds, $legacy): Message {
+
+        return DB::transaction(function () use ($actor, $channel, $content, $replyId, $attachmentIds, $legacy, $forceAsync): Message {
             if ($replyId !== null) {
                 abort_unless($channel->messages()->whereKey($replyId)->exists(), $legacy ? 422 : 404, 'The reply target was not found in this channel.');
             }
@@ -97,21 +99,25 @@ class Messages
                 DirectMessage::query()->where('channel_id', $channel->id)->update(['last_message_at' => now()]);
             }
 
+            $async = $forceAsync || config('app.agent_async', true);
+            if ($async) {
+                $this->handleAgentResponse($message, forceAsync: true);
+            }
+            $this->handleMentionedAgents($message);
+
+            DB::afterCommit(function () use ($message, $async): void {
+                try {
+                    broadcast(new MessageSent($message))->toOthers();
+                } catch (\Throwable $failure) {
+                    Log::warning('Failed to publish chat message.', ['message_id' => $message->id, 'error' => $failure->getMessage()]);
+                }
+                if (! $async) {
+                    $this->handleAgentResponse($message, forceAsync: false);
+                }
+            });
+
             return $message;
         });
-
-        DB::afterCommit(function () use ($message, $forceAsync): void {
-            // Publish the human message before any synchronous or async reply.
-            try {
-                broadcast(new MessageSent($message))->toOthers();
-            } catch (\Throwable $failure) {
-                Log::warning('Failed to publish chat message.', ['message_id' => $message->id, 'error' => $failure->getMessage()]);
-            }
-            $this->handleAgentResponse($message, $forceAsync);
-            $this->handleMentionedAgents($message);
-        });
-
-        return $message;
     }
 
     /** Apply the message moderation rule, then notify channel subscribers. */
@@ -196,7 +202,7 @@ class Messages
         // retries, and runtime events all have a stable task record.
         if ($forceAsync || config('app.agent_async', true)) {
             $task = Task::createPending($message, $otherUser, $message->channel_id);
-            AgentRespondJob::dispatch($message, $otherUser, $message->channel_id, $task->id);
+            DispatchWithMutation::configure(AgentRespondJob::dispatch($message, $otherUser, $message->channel_id, $task->id));
 
             return;
         }
@@ -245,7 +251,7 @@ class Messages
             if (preg_match('/@'.preg_quote($agent->name, '/').'\b/i', $message->content ?? '')
                 && $this->authorization->allows($agent, 'channel.read', $channel)) {
                 $task = Task::createPending($message, $agent, $message->channel_id);
-                AgentRespondJob::dispatch($message, $agent, $message->channel_id, $task->id);
+                DispatchWithMutation::configure(AgentRespondJob::dispatch($message, $agent, $message->channel_id, $task->id));
             }
         }
     }

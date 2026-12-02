@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Api\V1\Work;
 
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Work\Application\ManageApprovals;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Api\V1\ApiProblem;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Work\ApprovalCreateRequest;
 use App\Http\Requests\V1\Work\ApprovalDecisionRequest;
 use App\Http\Requests\V1\Work\ApprovalListRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
-use App\Http\Resources\V1\Work\ApprovalResource;
 use App\Http\Resources\V1\Work\ApprovalCountsResource;
+use App\Http\Resources\V1\Work\ApprovalResource;
 use App\Services\ApprovalExecutionService;
 use Illuminate\Http\JsonResponse;
 

@@ -83,6 +83,28 @@ class WorkContractTest extends TestCase
         }
     }
 
+    public function test_task_and_approval_creation_revalidate_channel_on_every_replay(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
+        $channel->members()->create(['user_id' => $human->id, 'role' => 'member']);
+        $key = ['Idempotency-Key' => 'authorized-channel'];
+        $task = ['title' => 'Review', 'channel_id' => $channel->id, 'agent_id' => $agent->id];
+        $approval = ['title' => 'Review', 'type' => 'access', 'requester_id' => $agent->id, 'channel_id' => $channel->id];
+
+        foreach (['/tasks' => $task, '/approvals' => $approval] as $path => $body) {
+            $first = $this->callWork('POST', $path, 201, $body, headers: $key);
+            $this->callWork('POST', $path, 201, $body, headers: $key)->assertExactJson($first->json());
+        }
+
+        $channel->members()->where('user_id', $human->id)->delete();
+        foreach (['/tasks' => $task, '/approvals' => $approval] as $path => $body) {
+            $this->callWork('POST', $path, 404, $body, headers: $key)->assertJsonPath('code', 'not_found');
+        }
+    }
+
     public function test_task_lifecycle_and_child_resources_use_scoped_ids(): void
     {
         $human = User::factory()->create();

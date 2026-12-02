@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Trash\Application\DefinitionTrash;
-use App\Http\Resources\V1\Trash\TrashEntryResource;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\TableRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\TablesLists\TableResource;
 use App\Http\Resources\V1\TablesLists\TableStatsResource;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Models\DataTable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;

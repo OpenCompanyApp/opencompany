@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\BulkRowsRequest;
 use App\Http\Requests\V1\TablesLists\RowListRequest;

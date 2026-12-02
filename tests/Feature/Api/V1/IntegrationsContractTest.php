@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsOpenApi;
 use Tests\TestCase;
@@ -223,7 +224,7 @@ class IntegrationsContractTest extends TestCase
         Http::fake([
             '*/api/pull' => Http::sequence()
                 ->push("{\"status\":\"pulling\",\"completed\":1,\"total\":2}\n{\"status\":\"success\"}")
-                ->push("{\"error\":\"provider returned private details\"}"),
+                ->push('{"error":"provider returned private details"}'),
         ]);
         $path = '/ollama/model-pulls';
 
@@ -240,7 +241,7 @@ class IntegrationsContractTest extends TestCase
     }
 
     /** Collect flushed chunks as an HTTP client would receive them. */
-    private function streamFrames(\Illuminate\Testing\TestResponse $response): array
+    private function streamFrames(TestResponse $response): array
     {
         $body = '';
         ob_start(function (string $chunk) use (&$body): string {
@@ -318,18 +319,22 @@ class IntegrationsContractTest extends TestCase
             'external_id' => '777', 'display_name' => 'Fixture Telegram',
         ]);
 
+        $this->withHeader('Idempotency-Key', 'telegram-setup');
         $this->requestContract('PUT', '/telegram/webhook', 200)
             ->assertJsonPath('bot_username', 'fixture_bot')->assertDontSee('telegram-fixture-token');
         $this->requestContract('POST', '/telegram/health-check', 200)->assertJsonPath('pending_update_count', 0);
         $this->requestContract('POST', '/telegram/profile-sync', 200)
             ->assertJsonPath('command_sync_status', 'synced');
         $previousSecret = $setting->refresh()->getConfigValue('webhook_secret');
-        $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertJsonMissingPath('webhook_secret');
+        $rotated = $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertJsonMissingPath('webhook_secret');
+        $rotatedSecret = $setting->refresh()->getConfigValue('webhook_secret');
+        $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertExactJson($rotated->json());
+        self::assertSame($rotatedSecret, $setting->refresh()->getConfigValue('webhook_secret'));
         self::assertNotSame($previousSecret, $setting->refresh()->getConfigValue('webhook_secret'));
 
         $this->withHeader('Idempotency-Key', 'telegram-diagnostic-delivery');
         $create = $this->requestContract('POST', '/telegram/test-deliveries', 201)
-            ->assertJsonPath('target', 'Fixture Telegram')->assertJsonPath('delivery.status', 'sent');
+            ->assertJsonPath('target', 'Fixture Telegram')->assertJsonPath('delivery.status', 'pending');
         $this->requestContract('POST', '/telegram/test-deliveries', 201)->assertExactJson($create->json());
         $this->requestContract('GET', '/telegram/deliveries', 200)
             ->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.request_payload');
@@ -343,7 +348,7 @@ class IntegrationsContractTest extends TestCase
             ->assertRedirect('/next/w/'.$this->workspace->slug.'/integrations?q=web+search&category=web-providers');
     }
 
-    private function requestContract(string $method, string $path, int $status, array $body = [], ?string $template = null): \Illuminate\Testing\TestResponse
+    private function requestContract(string $method, string $path, int $status, array $body = [], ?string $template = null): TestResponse
     {
         return $this->assertOpenApi(
             $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$path, $body),

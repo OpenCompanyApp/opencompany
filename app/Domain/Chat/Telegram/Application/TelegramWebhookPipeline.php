@@ -160,6 +160,8 @@ class TelegramWebhookPipeline
             throw new \RuntimeException('This Telegram receipt is already claimed or no longer replayable.');
         }
 
+        $receipt->refresh();
+
         try {
             app()->instance('currentWorkspace', $workspace);
             $conversation = $this->processPayload($payload, $setting, $workspace, $receipt);

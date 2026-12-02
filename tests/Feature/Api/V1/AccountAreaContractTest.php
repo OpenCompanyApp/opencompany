@@ -3,15 +3,18 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Events\NotificationCreated;
+use App\Jobs\RecoverTelegramOperation;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Document;
 use App\Models\IntegrationSetting;
 use App\Models\Notification;
+use App\Models\TelegramDelivery;
 use App\Models\User;
 use App\Models\UserExternalIdentity;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Support\AssertsOpenApi;
 use Tests\TestCase;
@@ -23,6 +26,7 @@ class AccountAreaContractTest extends TestCase
     use RefreshDatabase;
 
     private const WORKSPACE = '/workspaces/{workspace}';
+
     private const TELEGRAM = '/telegram/mini-app/workspaces';
 
     public function test_inbox_is_paginated_and_only_changes_the_callers_workspace_rows(): void
@@ -170,6 +174,37 @@ class AccountAreaContractTest extends TestCase
         $this->assertOpenApi($this->postJson($here.'/commands', $request), 'POST', $command, 204);
         $this->assertSame('approved', $approval->fresh()->status);
         $this->assertOpenApi($this->postJson($here.'/commands', $request), 'POST', $command, 409);
+    }
+
+    public function test_recovery_replays_with_refreshed_signed_credentials(): void
+    {
+        Queue::fake();
+        config(['telegram.mini_app.enabled' => true]);
+        $actor = User::factory()->create();
+        $this->workspace->members()->attach($actor->id, ['id' => (string) Str::uuid(), 'role' => 'admin']);
+        UserExternalIdentity::create([
+            'id' => (string) Str::uuid(), 'provider' => 'telegram', 'external_id' => '1234', 'user_id' => $actor->id,
+        ]);
+        $setting = IntegrationSetting::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id, 'integration_id' => 'telegram',
+            'enabled' => true, 'config' => ['api_key' => 'fixture-bot-key'],
+        ]);
+        $delivery = TelegramDelivery::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id, 'integration_setting_id' => $setting->id,
+            'chat_id' => '1234', 'status' => 'failed', 'attempts' => 1,
+        ]);
+        $url = '/api/v1'.self::TELEGRAM.'/'.$this->workspace->id.'/commands';
+        $request = ['command' => 'retry_telegram_delivery', 'target_id' => $delivery->id];
+        $headers = ['Idempotency-Key' => 'recover-delivery'];
+
+        $this->postJson($url, $request + ['init_data' => $this->telegramInitData()])->assertUnprocessable();
+        $this->postJson($url, $request + ['init_data' => $this->telegramInitData()], $headers)->assertStatus(202);
+        $this->travel(2)->seconds();
+        $this->postJson($url, $request + ['init_data' => $this->telegramInitData()], $headers)->assertStatus(202);
+        Queue::assertPushed(RecoverTelegramOperation::class, 1);
+
+        $this->workspace->members()->detach($actor);
+        $this->postJson($url, $request + ['init_data' => $this->telegramInitData()], $headers)->assertNotFound();
     }
 
     private function telegramInitData(): string

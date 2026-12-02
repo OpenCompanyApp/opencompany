@@ -12508,7 +12508,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -12614,7 +12614,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -12823,6 +12823,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -12847,6 +12849,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -13295,6 +13298,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -13319,6 +13324,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -13422,7 +13428,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -13786,6 +13792,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -13809,6 +13817,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -13819,6 +13828,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -13842,6 +13853,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -13852,6 +13864,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -13875,6 +13889,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -13887,7 +13902,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -13921,6 +13936,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -13948,6 +13965,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -14024,6 +14042,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -14036,8 +14056,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Command completed. */
-            204: {
+            /** @description Telegram recovery was queued. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14046,6 +14066,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -14056,6 +14077,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
             };
@@ -14068,8 +14091,8 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Command completed. */
-            204: {
+            /** @description Telegram recovery was queued. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14078,6 +14101,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -14124,7 +14148,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -14265,7 +14289,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -14406,7 +14430,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {

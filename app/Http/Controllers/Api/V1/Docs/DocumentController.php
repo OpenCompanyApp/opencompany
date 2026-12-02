@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Docs;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Docs\Application\Documents;
 use App\Domain\Docs\Application\DocumentVersionMismatch;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Docs\CreateDocumentRequest;
 use App\Http\Requests\V1\Docs\ListDocumentsRequest;
 use App\Http\Requests\V1\Docs\SearchDocumentsRequest;

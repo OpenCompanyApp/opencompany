@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Calendar\Application\ManageCalendarEvents;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CalendarEventRequest;
 use App\Http\Requests\V1\FilesCalendar\ListCalendarEventsRequest;
@@ -65,6 +65,7 @@ class CalendarEventController
     public function store(CalendarEventRequest $request): JsonResponse
     {
         $input = $this->input($request);
+
         return app(IdempotentReplay::class)->run($request, function () use ($request, $input): JsonResponse {
             $event = $this->calendar->create(workspace(), $request->actor(), $input);
 

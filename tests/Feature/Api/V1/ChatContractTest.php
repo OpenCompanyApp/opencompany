@@ -5,8 +5,8 @@ namespace Tests\Feature\Api\V1;
 use App\Events\ChatTypingChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
-use App\Models\Task;
 use App\Models\Message;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -244,6 +244,25 @@ class ChatContractTest extends TestCase
         $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
         $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
         $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
+    }
+
+    public function test_upload_replay_fingerprints_the_bytes_and_rechecks_channel_access(): void
+    {
+        Storage::fake('local');
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
+        $channel->members()->create(['user_id' => $actor->id, 'role' => 'member']);
+        $url = '/api/v1/workspaces/'.$this->workspace->id.'/channels/'.$channel->id.'/attachments';
+        $upload = fn (string $contents) => $this->post($url, [
+            'file' => UploadedFile::fake()->createWithContent('same.txt', $contents),
+        ], ['Idempotency-Key' => 'upload-notes', 'Accept' => 'application/json']);
+
+        $first = $upload('first')->assertCreated();
+        $upload('first')->assertCreated()->assertExactJson($first->json());
+        $upload('other')->assertConflict()->assertJsonPath('code', 'conflict');
+        $channel->members()->where('user_id', $actor->id)->delete();
+        $upload('first')->assertNotFound();
     }
 
     public function test_staged_upload_claim_is_atomic_and_downloads_are_scoped(): void

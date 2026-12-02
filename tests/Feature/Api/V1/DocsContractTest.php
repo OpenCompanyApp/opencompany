@@ -11,6 +11,7 @@ use App\Services\Memory\DocumentIndexingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AssertsOpenApi;
 use Tests\TestCase;
@@ -133,6 +134,22 @@ class DocsContractTest extends TestCase
             ->assertJsonPath('data.0.content', 'New')->json('meta.next_cursor');
         $this->assertOpenApi($this->getJson($url.'/versions?limit=1&cursor='.$next), 'GET', self::VERSIONS, 200)
             ->assertJsonPath('data.0.id', $first);
+    }
+
+    public function test_snapshot_only_patch_replays_the_etag_and_writes_one_version(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $created = $this->createDocument(['title' => 'History', 'content' => 'Existing content']);
+        $url = $this->base.'/'.$created->json('id');
+        $headers = ['Idempotency-Key' => 'snapshot-only', 'If-Match' => $created->headers->get('ETag')];
+        $payload = ['save_version' => true];
+
+        $this->patchJson($url, $payload)->assertUnprocessable()->assertJsonValidationErrors('idempotency_key');
+        $saved = $this->patchJson($url, $payload, $headers)->assertOk();
+        $this->patchJson($url, $payload, $headers)->assertOk()
+            ->assertHeader('ETag', $saved->headers->get('ETag'))->assertExactJson($saved->json());
+        $this->patchJson($url, $payload + ['change_description' => 'Different intent'], $headers)->assertConflict();
+        $this->getJson($url.'/versions')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_comments_scope_replies_and_allow_resolution_and_removal(): void

@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\WorkspaceAdmin;
 
-use Illuminate\Http\JsonResponse;
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Collaboration\Application\UpdateWorkspaceProfile;
 use App\Domain\Settings\Application\SettingsCommands;
 use App\Domain\Settings\Application\WorkspaceDiagnostics;
 use App\Domain\Settings\Application\WorkspaceSettings;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\UpdateSettingsRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\UpdateWorkspaceProfileRequest;
@@ -18,6 +17,7 @@ use App\Http\Resources\V1\WorkspaceAdmin\SettingsResource;
 use App\Http\Resources\V1\WorkspaceAdmin\WorkspaceProfileResource;
 use App\Models\AppSetting;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Workspace admin settings and diagnostics, after the v1 tenant and write guards. */

@@ -3,7 +3,6 @@
 namespace App\Domain\Work\Application;
 
 use App\Domain\Chat\Application\Channels;
-
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\User;

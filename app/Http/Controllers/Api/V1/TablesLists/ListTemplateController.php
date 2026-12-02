@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Lists\ManageLists;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\ItemRequest;
 use App\Http\Requests\V1\TablesLists\TemplateListRequest;
@@ -40,6 +40,7 @@ final class ListTemplateController extends AreaController
     {
         $fields = $request->validated();
         $lists->checkReferences(workspace(), $fields, $request->actor());
+
         return app(IdempotentReplay::class)->run($request, function () use ($request, $lists, $fields): JsonResponse {
             $template = $lists->createTemplate(workspace(), $fields, $request->actor());
 

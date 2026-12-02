@@ -2,6 +2,8 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Jobs\DispatchWithMutation;
+use App\Jobs\RecoverTelegramOperation;
 use App\Models\Channel;
 use App\Models\IntegrationSetting;
 use App\Models\TelegramConversation;
@@ -287,6 +289,12 @@ class TelegramOperationsService
         return $result;
     }
 
+    /** Schedule recovery of exactly the target generation seen by the command. */
+    public function queueRecovery(TelegramDelivery|TelegramUpdateReceipt $target): void
+    {
+        DispatchWithMutation::configure(RecoverTelegramOperation::dispatch($target));
+    }
+
     public function replayReceipt(TelegramUpdateReceipt $receipt): TelegramUpdateReceipt
     {
         app(TelegramWebhookPipeline::class)->replayReceipt($receipt);
@@ -294,7 +302,7 @@ class TelegramOperationsService
         return $receipt->fresh();
     }
 
-    public function retryDelivery(TelegramDelivery $delivery): TelegramDelivery
+    public function retryDelivery(TelegramDelivery $delivery, bool $initial = false): TelegramDelivery
     {
         $setting = $delivery->integrationSetting;
         if (! $setting) {
@@ -315,7 +323,8 @@ class TelegramOperationsService
         $claimed = TelegramDelivery::query()->whereKey($delivery->id)
             ->where('attempts', $delivery->attempts)
             ->where(fn ($query) => $query->where('status', 'failed')
-                ->orWhere(fn ($pending) => $pending->where('status', 'pending')->where('updated_at', '<=', now()->subMinutes(5))))
+                ->orWhere(fn ($pending) => $pending->where('status', 'pending')
+                    ->when(! $initial, fn ($stale) => $stale->where('updated_at', '<=', now()->subMinutes(5)))))
             ->update([
                 'status' => 'retrying',
                 'provider_error_code' => null,
@@ -325,6 +334,8 @@ class TelegramOperationsService
         if ($claimed !== 1) {
             throw new \RuntimeException('This Telegram delivery is already claimed or no longer retryable.');
         }
+
+        $delivery->refresh();
 
         try {
             $result = $this->sendStoredPayload($delivery, $payload);

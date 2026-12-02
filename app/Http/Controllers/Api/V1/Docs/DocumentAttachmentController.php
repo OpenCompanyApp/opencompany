@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Docs;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Docs\Application\DocumentAttachments;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;

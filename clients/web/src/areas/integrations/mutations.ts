@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
@@ -7,7 +7,6 @@ import { integrationKey, providerPath, type ProviderKind } from './queries'
 
 type Schema = components['schemas']
 type ProviderTarget = { kind: ProviderKind; provider: string; account?: string }
-const replayHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
 
 /** One intent gets one idempotency key and remains bound to its starting workspace. */
 export function useIntegrationMutations(workspaceAtSetup?: string) {
@@ -41,11 +40,11 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       })
     }, false),
     discoverModels: action(async (workspace, provider: string) => requireData(await api.POST(
-      '/workspaces/{workspace}/ai-providers/{provider}/model-discovery', { params: { path: { workspace, provider } } },
+      '/workspaces/{workspace}/ai-providers/{provider}/model-discovery', { params: { path: { workspace, provider }, header: intentHeaders() } },
     ))),
     addAccount: action(async (workspace, { kind, provider, alias }: ProviderTarget & { alias: string }) =>
       requireData(await api.POST(`${providerPath[kind]}/{provider}/accounts` as const, {
-        params: { path: { workspace, provider }, header: replayHeader() }, body: { alias },
+        params: { path: { workspace, provider }, header: intentHeaders() }, body: { alias },
       }))),
     setDefaultAccount: action(async (workspace, { kind, provider, alias }: ProviderTarget & { alias: string }) => {
       await api.PUT(`${providerPath[kind]}/{provider}/accounts/{alias}/default` as const, {
@@ -53,7 +52,7 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       })
     }),
     createMcp: action(async (workspace, body: Schema['McpServerInput']) => requireData(await api.POST(
-      '/workspaces/{workspace}/mcp-servers', { params: { path: { workspace }, header: replayHeader() }, body },
+      '/workspaces/{workspace}/mcp-servers', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     updateMcp: action(async (workspace, { server, body }: { server: string; body: Schema['McpServerPatch'] }) => requireData(await api.PATCH(
       '/workspaces/{workspace}/mcp-servers/{server}', { params: { path: { workspace, server } }, body },
@@ -71,19 +70,19 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       }
     }, false),
     discoverMcp: action(async (workspace, server: string) => requireData(await api.POST(
-      '/workspaces/{workspace}/mcp-servers/{server}/tool-discovery', { params: { path: { workspace, server } } },
+      '/workspaces/{workspace}/mcp-servers/{server}/tool-discovery', { params: { path: { workspace, server }, header: intentHeaders() } },
     ))),
     updateGateway: action(async (workspace, body: Schema['GatewaySettings']) => requireData(await api.PUT(
       '/workspaces/{workspace}/ai-gateway/settings', { params: { path: { workspace } }, body },
     ))),
     issueKey: action(async (workspace, body: Schema['IssueGatewayKeyInput']) => requireData(await api.POST(
-      '/workspaces/{workspace}/ai-gateway/keys', { params: { path: { workspace }, header: replayHeader() }, body },
+      '/workspaces/{workspace}/ai-gateway/keys', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     revokeKey: action(async (workspace, key: string) => {
       await api.DELETE('/workspaces/{workspace}/ai-gateway/keys/{key}', { params: { path: { workspace, key } } })
     }),
     startCodex: action(async (workspace, _: void) => requireData(await api.POST(
-      '/workspaces/{workspace}/installation/codex/device-attempts', { params: { path: { workspace }, header: replayHeader() } },
+      '/workspaces/{workspace}/installation/codex/device-attempts', { params: { path: { workspace }, header: intentHeaders() } },
     )), false),
     pollCodex: action(async (workspace, attempt: string) => requireData(await api.POST(
       '/workspaces/{workspace}/installation/codex/device-attempts/{attempt}/poll', { params: { path: { workspace, attempt } } },
@@ -96,20 +95,22 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
     }),
     telegramProfile: action(async (workspace, command: 'health-check' | 'profile-sync' | 'webhook' | 'webhook/secret-rotation') => {
       const params = { path: { workspace } }
-      if (command === 'webhook') return requireData(await api.PUT('/workspaces/{workspace}/telegram/webhook', { params }))
-      return requireData(await api.POST(`/workspaces/{workspace}/telegram/${command}` as const, { params }))
+      if (command === 'health-check') return requireData(await api.POST('/workspaces/{workspace}/telegram/health-check', { params }))
+      const keyed = { ...params, header: intentHeaders() }
+      if (command === 'webhook') return requireData(await api.PUT('/workspaces/{workspace}/telegram/webhook', { params: keyed }))
+      return requireData(await api.POST(`/workspaces/{workspace}/telegram/${command}` as const, { params: keyed }))
     }),
     testTelegram: action(async (workspace, _: void) => requireData(await api.POST(
-      '/workspaces/{workspace}/telegram/test-deliveries', { params: { path: { workspace }, header: replayHeader() } },
+      '/workspaces/{workspace}/telegram/test-deliveries', { params: { path: { workspace }, header: intentHeaders() } },
     ))),
     repairTelegram: action(async (workspace, body: Schema['TelegramRepairInput']) => requireData(await api.POST(
-      '/workspaces/{workspace}/telegram/repairs', { params: { path: { workspace } }, body },
+      '/workspaces/{workspace}/telegram/repairs', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     retryTelegram: action(async (workspace, delivery: string) => {
-      await api.POST('/workspaces/{workspace}/telegram/deliveries/{delivery}/retry', { params: { path: { workspace, delivery } } })
+      await api.POST('/workspaces/{workspace}/telegram/deliveries/{delivery}/retry', { params: { path: { workspace, delivery }, header: intentHeaders() } })
     }),
     replayTelegram: action(async (workspace, receipt: string) => {
-      await api.POST('/workspaces/{workspace}/telegram/receipts/{receipt}/replay', { params: { path: { workspace, receipt } } })
+      await api.POST('/workspaces/{workspace}/telegram/receipts/{receipt}/replay', { params: { path: { workspace, receipt }, header: intentHeaders() } })
     }),
     updateMemory: action(async (workspace, body: Schema['MemoryModelSettingsPatch']) => requireData(await api.PATCH(
       '/workspaces/{workspace}/memory/settings', { params: { path: { workspace } }, body },

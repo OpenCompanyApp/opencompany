@@ -27,12 +27,15 @@ class RecoverTelegramOperation implements ShouldQueue
 
     private bool $delivery;
 
-    public function __construct(TelegramDelivery|TelegramUpdateReceipt $target)
+    private int $generation;
+
+    public function __construct(TelegramDelivery|TelegramUpdateReceipt $target, private bool $initialDelivery = false)
     {
         $this->targetId = $target->id;
         $this->workspaceId = $target->workspace_id;
         $this->settingId = $target->integration_setting_id;
         $this->delivery = $target instanceof TelegramDelivery;
+        $this->generation = (int) ($target instanceof TelegramDelivery ? $target->attempts : $target->retry_count);
     }
 
     /** Re-resolve the accepted target in the same workspace and integration. */
@@ -41,8 +44,8 @@ class RecoverTelegramOperation implements ShouldQueue
         if ($this->delivery) {
             $delivery = TelegramDelivery::query()->where('workspace_id', $this->workspaceId)
                 ->where('integration_setting_id', $this->settingId)->find($this->targetId);
-            if ($delivery !== null) {
-                $operations->retryDelivery($delivery);
+            if ($delivery !== null && (int) $delivery->attempts === $this->generation && $delivery->integrationSetting?->enabled) {
+                $operations->retryDelivery($delivery, $this->initialDelivery);
             }
 
             return;
@@ -50,7 +53,7 @@ class RecoverTelegramOperation implements ShouldQueue
 
         $receipt = TelegramUpdateReceipt::query()->where('workspace_id', $this->workspaceId)
             ->where('integration_setting_id', $this->settingId)->find($this->targetId);
-        if ($receipt !== null) {
+        if ($receipt !== null && (int) $receipt->retry_count === $this->generation && $receipt->integrationSetting?->enabled) {
             $operations->replayReceipt($receipt);
         }
     }

@@ -6,9 +6,8 @@ use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
-use App\Domain\Work\Application\ManageTasks;
-use App\Jobs\RecoverTelegramOperation;
 use App\Domain\Routines\Application\ManageRoutines;
+use App\Domain\Work\Application\ManageTasks;
 use App\Models\ApprovalRequest;
 use App\Models\Document;
 use App\Models\IntegrationSetting;
@@ -298,7 +297,7 @@ class TelegramMiniApp
     private function prepareRecovery(TelegramDelivery|TelegramUpdateReceipt $target): \Closure
     {
         return static function () use ($target): void {
-            RecoverTelegramOperation::dispatch($target)->afterCommit();
+            app(TelegramOperationsService::class)->queueRecovery($target);
         };
     }
 

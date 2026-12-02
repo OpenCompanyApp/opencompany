@@ -2,9 +2,11 @@
 
 namespace App\Domain\Settings\Application;
 
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Authorization\Engine\PolicyEngine;
 use App\Domain\Work\Application\ManageTasks;
+use App\Jobs\DispatchWithMutation;
 use App\Jobs\IndexDocumentJob;
 use App\Jobs\RunRoutineJob;
 use App\Models\AgentRunRecord;
@@ -77,7 +79,7 @@ class SettingsCommands
      *
      * @return array{message: string, status: int}
      *
-     * @throws \App\Domain\Authorization\Application\AuthorizationDenied
+     * @throws AuthorizationDenied
      * @throws \InvalidArgumentException for unknown commands
      */
     public function run(User $actor, Workspace $workspace, string $command): array
@@ -220,7 +222,7 @@ class SettingsCommands
                     if (! $routine) {
                         continue;
                     }
-                    RunRoutineJob::dispatch($routine)->afterCommit();
+                    DispatchWithMutation::configure(RunRoutineJob::dispatch($routine));
                     $newTaskId = null;
                 } else {
                     $retryTask = $task->replicate();
@@ -345,7 +347,7 @@ class SettingsCommands
         }
 
         foreach ($documents as $document) {
-            IndexDocumentJob::dispatch($document)->afterCommit();
+            DispatchWithMutation::configure(IndexDocumentJob::dispatch($document));
         }
 
         $prefix = $fresh ? 'Fresh reindex' : 'Reindex';

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Calendar\Application\ManageCalendarFeeds;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CalendarFeedRequest;
@@ -39,7 +39,7 @@ class CalendarFeedController
             $feed = $this->feeds->create(workspace(), $request->actor(), $request->validated('name'));
 
             return (new CalendarFeedResource($feed))->response()->setStatusCode(201)->header('Cache-Control', 'no-store');
-        }, encryptBody: true);
+        }, sensitive: true);
     }
 
     public function update(CalendarFeedRequest $request, string $workspace, string $feed): JsonResponse

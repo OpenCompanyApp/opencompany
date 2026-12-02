@@ -3,7 +3,6 @@
 namespace App\Domain\Work\Application;
 
 use App\Domain\Chat\Application\Channels;
-
 use App\Events\TaskUpdated;
 use App\Events\WorkTaskChanged;
 use App\Jobs\AgentRespondJob;

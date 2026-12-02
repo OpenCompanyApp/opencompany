@@ -31,9 +31,9 @@ class IdempotentReplay
      * @param  array<string, mixed>|null  $payload  Override when a precondition header is also part of the intent.
      * @return TResponse
      */
-    public function run(V1Request $request, callable $operation, ?array $payload = null, bool $encryptBody = false): HttpResponse
+    public function run(V1Request $request, callable $operation, ?array $payload = null, bool $sensitive = false, int $ttlMinutes = 1440): HttpResponse
     {
-        return $this->runForActor($request, (string) $request->actor()->id, workspace()->id, $payload ?? $request->validated(), $operation, $encryptBody);
+        return $this->runForActor($request, (string) $request->actor()->id, workspace()->id, $payload ?? $request->validated(), $operation, $sensitive, $ttlMinutes);
     }
 
     /**
@@ -47,7 +47,7 @@ class IdempotentReplay
      * @param  callable(): TResponse  $operation  Returns a Laravel JSON response or a bodyless Laravel response.
      * @return TResponse
      */
-    public function runForActor(V1Request $request, string $actorId, string $workspaceId, array $payload, callable $operation, bool $encryptBody = false): HttpResponse
+    public function runForActor(V1Request $request, string $actorId, string $workspaceId, array $payload, callable $operation, bool $sensitive = false, int $ttlMinutes = 1440): HttpResponse
     {
         $key = $request->header('Idempotency-Key');
         if (! is_string($key) || ! preg_match('/^[A-Za-z0-9._~-]{1,128}$/D', $key)) {
@@ -58,7 +58,7 @@ class IdempotentReplay
         $scope = hash('sha256', json_encode([$actorId, $workspaceId, $request->method(), $request->path(), $key], JSON_THROW_ON_ERROR));
         $hash = hash('sha256', json_encode($this->canonicalize($payload), JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($scope, $hash, $operation, $encryptBody): HttpResponse {
+        return DB::transaction(function () use ($scope, $hash, $operation, $sensitive, $ttlMinutes): HttpResponse {
             if (DB::getDriverName() === 'pgsql'
                 && ! DB::selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$scope])->acquired) {
                 throw new ApiProblem(409, 'conflict', 'A request with this idempotency key is in progress.');
@@ -87,7 +87,15 @@ class IdempotentReplay
                 $headers = json_decode($existing->headers ?? '{}', true, flags: JSON_THROW_ON_ERROR);
                 $status = (int) $existing->status;
 
-                $body = $existing->encrypted_body ? Crypt::decryptString($existing->body) : $existing->body;
+                // Integrations encrypted short-lived credentials before the
+                // receipt recorded its format. A null header column marks that layout.
+                $legacySensitive = $existing->headers === null && $sensitive;
+                if ($legacySensitive) {
+                    $headers['Cache-Control'] = 'no-store';
+                }
+                $body = $existing->encrypted_body || $legacySensitive
+                    ? Crypt::decryptString($existing->body)
+                    : $existing->body;
 
                 /** @var TResponse $response */
                 $response = $body === ''
@@ -111,9 +119,9 @@ class IdempotentReplay
                     'payload_hash' => $hash,
                     'status' => $response->getStatusCode(),
                     'headers' => json_encode($headers, JSON_THROW_ON_ERROR),
-                    'body' => $encryptBody ? Crypt::encryptString((string) $response->getContent()) : $response->getContent(),
-                    'encrypted_body' => $encryptBody,
-                    'expires_at' => now()->addDay(),
+                    'body' => $sensitive ? Crypt::encryptString((string) $response->getContent()) : $response->getContent(),
+                    'encrypted_body' => $sensitive,
+                    'expires_at' => now()->addMinutes($ttlMinutes),
                 ]);
             }
 

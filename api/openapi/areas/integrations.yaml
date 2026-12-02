@@ -283,6 +283,7 @@ paths:
       summary: "Refresh a workspace MCP server tool list"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         "200":
@@ -296,6 +297,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/ai-providers:
     parameters:
@@ -591,6 +593,7 @@ paths:
       summary: "Refresh the AI provider model catalog"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         "200":
@@ -604,6 +607,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/installation/codex/connection:
     parameters:
@@ -921,6 +925,7 @@ paths:
       summary: "Republish Telegram commands and bot profile"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         "200":
@@ -934,6 +939,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/telegram/webhook:
     parameters:
@@ -943,6 +949,7 @@ paths:
       summary: "Register the Telegram webhook for this installation"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         "200":
@@ -956,6 +963,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/telegram/webhook/secret-rotation:
     parameters:
@@ -965,6 +973,7 @@ paths:
       summary: "Rotate the webhook secret and update Telegram"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         "200":
@@ -978,6 +987,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/telegram/test-deliveries:
     parameters:
@@ -1011,6 +1021,7 @@ paths:
       summary: "Repair Telegram runtime state"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: false
@@ -1029,6 +1040,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/telegram/receipts:
     parameters:
@@ -1083,16 +1095,17 @@ paths:
       summary: "Replay a workspace Telegram webhook receipt"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
-        "204":
-          description: "Command completed."
+        "202": {description: Telegram recovery was queued.}
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/telegram/deliveries/{delivery}/retry:
     parameters:
@@ -1103,16 +1116,17 @@ paths:
       summary: "Retry a workspace Telegram delivery"
       tags: [Integrations]
       parameters:
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
-        "204":
-          description: "Command completed."
+        "202": {description: Telegram recovery was queued.}
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/ai-providers/{provider}/accounts:
     parameters:

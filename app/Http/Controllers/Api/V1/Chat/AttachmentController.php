@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Chat\Application\Attachments;
 use App\Domain\Chat\Application\Channels;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\Chat\AttachmentResource;

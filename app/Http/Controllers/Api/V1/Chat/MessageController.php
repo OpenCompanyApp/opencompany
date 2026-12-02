@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
-use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Chat\Application\Channels;
 use App\Domain\Chat\Application\Messages;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\CreateMessageRequest;
 use App\Http\Requests\V1\Chat\CreateReactionRequest;
 use App\Http\Requests\V1\Chat\MessageListRequest;
@@ -68,7 +68,7 @@ class MessageController
         return app(IdempotentReplay::class)->run($request, function () use ($actor, $resolved, $request): JsonResponse {
             $message = $this->messages->post(
                 $actor, $resolved, $request->validated('content'), $request->validated('reply_to_id'),
-                $request->validated('attachment_ids', []),
+                $request->validated('attachment_ids', []), forceAsync: true,
             );
 
             return (new MessageResource($message->load(Messages::RELATIONS)))->response()->setStatusCode(201);
