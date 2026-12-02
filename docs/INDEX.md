@@ -61,6 +61,7 @@ Each is a plan, not an implementation claim.
 | [ui/mockups/apps-and-primitives-2026-11.html](ui/mockups/apps-and-primitives-2026-11.html) | Active (accepted mockup) | Core primitives plus add-on apps (Mail, Calendar, CRM) |
 | [messenger-ui.md](planning/messenger-ui.md) | Active | Phase 1 messenger-first UI: teammate rail, DMs and group chats, inline cards, live run stream, computer panel slot (only for agents with a computer) |
 | [api-first-client-split.md](architecture/api-first-client-split.md) | Active | Pillar 4 API-first (the rule now; Inertia frozen): versioned OpenAPI public API, native-app auth, realtime stream, push, web client |
+| [api-v1-conventions.md](architecture/api-v1-conventions.md) | Active | Binding API v1 resource, session, authorization, error, pagination and realtime contract rules |
 | [computer-provider-contract.md](architecture/computer-provider-contract.md) | Active | Phase 2 `ComputerProvider` contract, provider order, per-agent computer attachment and VFS-only mode, VFS as the governed data path, credential broker, takeover |
 | [governance-model.md](architecture/governance-model.md) | Active | Pillar 5: policy model replacing behaviour modes (Phase 0), roles, approver policies, hard-deny floor, budgets, run audit, trigger and read-only rules (Phase 3) |
 | [agent-native-work-apps.md](planning/agent-native-work-apps.md) | Active | Pillar 7 / Phase 4: Tables, Issues and Docs made agent-native; Workload and Dashboard deleted, Lists folds into Issues |

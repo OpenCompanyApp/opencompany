@@ -1,0 +1,94 @@
+paths:
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      summary: List the current account workspaces
+      tags: [Workspaces]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: A cursor page of member workspaces.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkspacePage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: createWorkspace
+      x-error-codes: [email_verification_required, forbidden, conflict, validation_failed, unauthenticated, csrf_mismatch, rate_limited]
+      summary: Create a workspace as a verified human
+      tags: [Workspaces]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkspaceInput'}
+      responses:
+        '201':
+          description: New workspace and owner membership created.
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/WorkspaceSummary'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: getWorkspace
+      x-error-codes: [unauthenticated, not_found, forbidden, rate_limited]
+      summary: Read a member workspace
+      tags: [Workspaces]
+      responses:
+        '200':
+          description: Workspace details.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Workspace'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    WorkspaceInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
+        slug: {type: string, maxLength: 255, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'}
+        icon: {type: string, minLength: 1, maxLength: 100}
+        color: {type: string, minLength: 1, maxLength: 100}
+    WorkspacePage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '../shared.yaml#/components/schemas/WorkspaceSummary'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    Workspace:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, icon, color, owner_id, preset, created_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        slug: {type: string}
+        icon: {type: [string, 'null']}
+        color: {type: [string, 'null']}
+        owner_id: {type: [string, 'null']}
+        preset: {type: string, enum: [personal, team, company]}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}

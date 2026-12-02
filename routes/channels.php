@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\ChannelMember;
+use App\Models\Task;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Str;
 
 /**
  * Workspace channel authorization. Humans belong to a workspace only through
@@ -13,11 +15,11 @@ $isWorkspaceParticipant = function ($user, string $workspaceId): bool {
         return $user->workspace_id === $workspaceId;
     }
 
-    return $user->workspaces()->where('workspaces.id', $workspaceId)->exists();
+    return Str::isUuid($workspaceId) && $user->workspaces()->where('workspaces.id', $workspaceId)->exists();
 };
 
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+    return (string) $user->id === (string) $id;
 });
 
 // Chat channel - only members can access
@@ -63,7 +65,17 @@ Broadcast::channel('notifications.{userId}', function ($user, $userId) {
 // Workspace-scoped VFS object change signals (App\Events\VfsObjectChanged).
 // The payload is a refresh trigger with ids only; panels refetch through the
 // permission-checked API, so workspace membership is sufficient here.
-Broadcast::channel('workspace.{workspaceId}.vfs', function ($user, $workspaceId) {
-    return $user->workspaces()->where('workspaces.id', $workspaceId)->exists()
-        || $user->workspace_id === $workspaceId;
+Broadcast::channel('workspace.{workspaceId}.vfs', function ($user, $workspaceId) use ($isWorkspaceParticipant) {
+    return $isWorkspaceParticipant($user, (string) $workspaceId);
+});
+
+// The task detail topic inherits the same workspace boundary as task updates.
+Broadcast::channel('task.{id}', function ($user, string $id) use ($isWorkspaceParticipant) {
+    if (! Str::isUuid($id)) {
+        return false;
+    }
+
+    $workspaceId = Task::query()->whereKey($id)->value('workspace_id');
+
+    return is_string($workspaceId) && $isWorkspaceParticipant($user, $workspaceId);
 });

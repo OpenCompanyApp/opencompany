@@ -1,0 +1,85 @@
+paths:
+  /invitations/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: {type: string}
+        description: Opaque invitation token.
+    get:
+      operationId: getInvitation
+      x-error-codes: [not_found, rate_limited]
+      summary: Read an active invitation
+      tags: [Invitations]
+      security: []
+      responses:
+        '200':
+          description: Pending invitation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Invitation'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /invitations/{token}/accept:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: {type: string}
+        description: Opaque invitation token.
+    post:
+      operationId: acceptInvitation
+      x-error-codes: [not_found, forbidden, conflict, validation_failed, csrf_mismatch, rate_limited]
+      summary: Accept an invitation
+      tags: [Invitations]
+      security:
+        - {}
+        - sessionCookie: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InviteRegistrationInput'}
+      responses:
+        '200':
+          description: Membership created or confirmed.
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/WorkspaceEntry'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    InviteRegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [name, password, password_confirmation]
+      properties:
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
+        password: {$ref: '../shared.yaml#/components/schemas/NewPassword'}
+        password_confirmation: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+    Invitation:
+      type: object
+      additionalProperties: false
+      required: [workspace, inviter, email, role, expires_at]
+      properties:
+        workspace: {$ref: '../shared.yaml#/components/schemas/WorkspaceSummary'}
+        inviter: {$ref: '#/components/schemas/Inviter'}
+        email: {type: [string, 'null'], format: email}
+        role: {$ref: '../shared.yaml#/components/schemas/Role'}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+    Inviter:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}

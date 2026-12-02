@@ -1,0 +1,206 @@
+openapi: 3.1.0
+info:
+  title: OpenCompany API
+  version: 1.0.0-beta
+  description: OpenCompany's versioned HTTP contract for first-party and external clients.
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+servers:
+  - url: /api/v1
+x-stability: beta
+security:
+  - sessionCookie: []
+tags:
+  - name: Client config
+    description: Public application boot settings.
+  - name: Auth
+    description: Browser sessions, password recovery and verification.
+  - name: Me
+    description: Current account, profile and memberships.
+  - name: Setup
+    description: First-run initialization.
+  - name: Workspaces
+    description: Workspace discovery, creation and scoped reads.
+  - name: Invitations
+    description: Invitation lookup and membership claim.
+  - name: Realtime
+    description: Reverb subscription authorization for the PHP backend.
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: opencompany-session
+      description: Same-origin browser session. The installation can override the cookie name.
+  parameters:
+    Csrf:
+      name: X-XSRF-TOKEN
+      in: header
+      required: true
+      schema:
+        type: string
+      description: URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request.
+    WorkspaceId:
+      name: workspace
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+      description: Workspace ID from the caller's memberships.
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
+      description: Opaque cursor issued by this list and reused with the same filters and order.
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+  headers:
+    SessionCookies:
+      required: true
+      description: Sets the HTTP-only session cookie and script-readable XSRF-TOKEN in separate Set-Cookie fields.
+      schema:
+        type: string
+    RetryAfter:
+      required: true
+      description: Seconds before the caller can retry.
+      schema:
+        type: integer
+        minimum: 0
+  responses:
+    Error:
+      description: The request failed. Use the machine-readable code to select client behavior.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    RateLimited:
+      description: Request rate exceeded.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            message: Too Many Attempts.
+            code: rate_limited
+  schemas:
+    Id:
+      type: string
+      minLength: 1
+      description: Opaque string identifier.
+    Timestamp:
+      type: string
+      format: date-time
+      pattern: 'Z$'
+      description: Timestamp in UTC.
+    Error:
+      description: >
+        Common codes are validation_failed, unauthenticated, forbidden, not_found,
+        conflict, rate_limited, approval_required, and policy reason codes.
+        Unexpected failures use server_error or service_unavailable. The HTTP
+        layer also uses bad_request, method_not_allowed, precondition_failed,
+        payload_too_large, unsupported_media_type, csrf_mismatch,
+        precondition_required, and http_error.
+      type: object
+      additionalProperties: false
+      required: [message, code]
+      properties:
+        message: {type: string}
+        code:
+          type: string
+          pattern: '^[a-z][a-z0-9_]*$'
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: {type: string}
+        next: {type: [string, 'null']}
+        trace_ref: {type: [string, 'null']}
+    CursorMeta:
+      type: object
+      additionalProperties: false
+      required: [next_cursor, prev_cursor, has_more]
+      properties:
+        next_cursor: {type: [string, 'null']}
+        prev_cursor: {type: [string, 'null']}
+        has_more: {type: boolean}
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, type, name, email, avatar_url, email_verified_at, created_at]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        type: {type: string, enum: [human, agent]}
+        name: {type: string}
+        email: {type: [string, 'null'], format: email}
+        avatar_url: {type: [string, 'null'], format: uri-reference}
+        email_verified_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        created_at: {$ref: '#/components/schemas/Timestamp'}
+    WorkspaceSummary:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, icon, color]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string}
+        slug: {type: string}
+        icon: {type: [string, 'null']}
+        color: {type: [string, 'null']}
+    Role:
+      type: string
+      enum: [owner, admin, approver, member, viewer]
+    Membership:
+      type: object
+      additionalProperties: false
+      required: [workspace, role]
+      properties:
+        workspace: {$ref: '#/components/schemas/WorkspaceSummary'}
+        role: {$ref: '#/components/schemas/Role'}
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user, memberships]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        memberships:
+          type: array
+          items: {$ref: '#/components/schemas/Membership'}
+    WorkspaceEntry:
+      type: object
+      additionalProperties: false
+      required: [me, workspace]
+      properties:
+        me: {$ref: '#/components/schemas/Me'}
+        workspace: {$ref: '#/components/schemas/WorkspaceSummary'}
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 255
+    EmailInput:
+      type: string
+      minLength: 1
+      maxLength: 255
+      format: email
+    PasswordInput:
+      type: string
+      minLength: 1
+      writeOnly: true
+    NewPassword:
+      type: string
+      minLength: 8
+      writeOnly: true

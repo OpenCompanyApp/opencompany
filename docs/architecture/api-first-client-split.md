@@ -47,21 +47,22 @@ Corollaries:
 
 ## Today
 
-Observed in the working tree (2026-11-02); consistent with [CURRENT_STATE.md](../CURRENT_STATE.md):
+Observed in the working tree (API and auth updated 2026-12-02); consistent with [CURRENT_STATE.md](../CURRENT_STATE.md):
 
 - **Monolith:** Laravel 12 + Inertia + Vue 3. `routes/web.php` renders Inertia pages; most pages pass
   only identifiers as props and load data through `useApi()` against `/api/*`. Wayfinder generates
   TypeScript routes/actions from Laravel routes.
-- **API:** `routes/api.php` has a large workspace-scoped group behind `resolve.workspace`, external
-  webhooks, Telegram Mini App endpoints, and the OpenAI-compatible AI Gateway under `/ai-gateway/v1`
-  (bearer keys). The app API has no version prefix and no OpenAPI document.
-- **Auth:** session-cookie auth via Sanctum `statefulApi()`. No token or OAuth flow for native
-  clients was found.
-- **Workspace resolution:** `ResolveWorkspace` uses the route slug, then an `X-Workspace-Id` header,
-  then a **session fallback** (`current_workspace_id`), which stateless clients cannot use.
-- **Realtime:** Laravel Reverb with Echo private/presence channels (`chat.{channelId}`,
-  `workspace.{id}.tasks|agents|approvals|online`, `notifications.{userId}`). Task runtime is partly
-  polled. There is no workspace event log yet (Phase 0 adds it).
+- **API:** The beta `/api/v1` foundation serves session, setup, profile, workspaces, invitation
+  and realtime authorization. Its OpenAPI 3.1 contract is under `api/openapi/`. The unversioned
+  `/api/*` routes still serve the Inertia area screens, external webhooks, Telegram Mini App and
+  OpenAI-compatible AI Gateway.
+- **Auth:** Same-origin Sanctum cookies and CSRF through `/api/v1/auth/*`. Native OAuth and device
+  sessions are tracked in GIN-1754.
+- **Workspace resolution:** v1 scopes by the path workspace ID and caller membership. Legacy
+  `ResolveWorkspace` uses the route slug, then `X-Workspace-Id`, then session and first membership.
+- **Realtime:** Laravel Reverb private and presence channels. v1 exposes a Reverb authorization route
+  and the [API v1 conventions](api-v1-conventions.md) link the channel and event appendix. The
+  OpenCompany stream protocol belongs to the Rust rewrite.
 - **Telegram:** a deep server-side adapter with its own approval rendering and Mini App.
 - **Push:** none.
 - CURRENT_STATE's authorization gaps (channel membership, document permissions, DM creation,

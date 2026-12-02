@@ -3,7 +3,9 @@
 namespace App\Domain\Authorization\Application;
 
 use App\Domain\Authorization\Engine\Decision;
+use App\Http\Api\V1\ApiErrors;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -30,8 +32,12 @@ class AuthorizationDenied extends HttpException
         parent::__construct($hidden ? 404 : 403, $hidden ? 'Not found.' : $decision->reason);
     }
 
-    public function render(): JsonResponse
+    public function render(Request $request): ?JsonResponse
     {
+        if (ApiErrors::applies($request)) {
+            return null; // Let the v1 envelope handle the denial.
+        }
+
         if ($this->getStatusCode() === 404) {
             return response()->json(['message' => 'Not found.'], 404);
         }

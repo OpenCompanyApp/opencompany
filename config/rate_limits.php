@@ -35,6 +35,8 @@ return [
         'guest_per_minute' => (int) env('RATE_LIMIT_API_GUEST_PER_MINUTE', 60),
     ],
 
+    'verification_mail_per_minute' => (int) env('RATE_LIMIT_VERIFICATION_MAIL_PER_MINUTE', 6),
+
     // Chat provider webhooks (POST /api/webhooks/chat/{adapter}). Telegram
     // delivers bursts from a small pool of shared IPs for *every* bot on this
     // instance, so this must stay generous. A 429 makes Telegram retry later

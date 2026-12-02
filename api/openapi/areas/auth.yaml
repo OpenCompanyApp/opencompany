@@ -1,0 +1,201 @@
+paths:
+  /auth/csrf:
+    get:
+      operationId: getCsrfCookie
+      summary: Initialize a browser session
+      tags: [Auth]
+      security: []
+      responses:
+        '204':
+          description: Session initialized. Read XSRF-TOKEN from the cookie jar before sending an unsafe request.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/login:
+    post:
+      operationId: login
+      x-error-codes: [invalid_credentials, validation_failed, conflict, csrf_mismatch, rate_limited]
+      summary: Sign in to the browser session
+      tags: [Auth]
+      security: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LoginInput'}
+      responses:
+        '200':
+          description: Signed-in account and memberships.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/Me'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out of the browser session
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Session invalidated.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/register:
+    post:
+      operationId: register
+      x-error-codes: [registration_closed, validation_failed, conflict, csrf_mismatch, rate_limited]
+      summary: Register a human account
+      tags: [Auth]
+      security: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegistrationInput'}
+      responses:
+        '201':
+          description: Account created and signed in.
+          headers:
+            Set-Cookie: {$ref: '../shared.yaml#/components/headers/SessionCookies'}
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/Me'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Request password reset mail
+      tags: [Auth]
+      security: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EmailRequest'}
+      responses:
+        '202':
+          description: Accepted. The response is the same for known and unknown addresses.
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Reset a password with a broker token
+      tags: [Auth]
+      security: []
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResetInput'}
+      responses:
+        '204':
+          description: Password changed and token consumed.
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/password/confirm:
+    post:
+      operationId: confirmPassword
+      summary: Confirm the current account password
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConfirmInput'}
+      responses:
+        '204':
+          description: Recent password confirmation recorded.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /auth/email/verification-notification:
+    post:
+      operationId: requestEmailVerification
+      summary: Request verification mail
+      tags: [Auth]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '202':
+          description: Accepted. Verified accounts do not receive additional mail.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+        password: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+        remember: {type: boolean, default: false}
+    RegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [name, email, password, password_confirmation]
+      properties:
+        name: {$ref: '../shared.yaml#/components/schemas/PersonName'}
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+        password: {$ref: '../shared.yaml#/components/schemas/NewPassword'}
+        password_confirmation: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+    EmailRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+    ResetInput:
+      type: object
+      additionalProperties: false
+      required: [token, email, password, password_confirmation]
+      properties:
+        token: {type: string, minLength: 1, maxLength: 255}
+        email: {$ref: '../shared.yaml#/components/schemas/EmailInput'}
+        password: {$ref: '../shared.yaml#/components/schemas/NewPassword'}
+        password_confirmation: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}
+    ConfirmInput:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: {$ref: '../shared.yaml#/components/schemas/PasswordInput'}

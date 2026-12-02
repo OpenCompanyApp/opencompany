@@ -1,0 +1,90 @@
+# API v1 conventions
+
+**Stability** is beta. The [bundled OpenAPI 3.1 contract](../../api/openapi/dist/openapi.yaml) declares `x-stability: beta`. PHP is the first implementation. The SPA and the Laravel for Rust rewrite use the same contract. OpenAPI 3.1 supports JSON Schema 2020-12 nullability and discriminated response variants. PHP feature tests validate those schemas with Opis.
+
+## Routes, requests and resources
+
+- Use nouns for collections and explicitly named commands for actions with no resource representation. For example, `GET /api/v1/workspaces/{workspace}/tasks/{task}` reads a task and `POST /api/v1/auth/password/confirm` records password confirmation.
+- Use `snake_case` for JSON properties, query keys, request fields and enum values. Use kebab-case for multiword literal URL segments. Use singular path parameter names such as `{workspace}` and `{task}`.
+- IDs are opaque JSON strings. Serialize timestamps as ISO 8601 UTC strings ending in `Z`. Serialize real booleans. Document nullable properties explicitly and return their keys with `null` when absent.
+- Validate bodies, query parameters and files in `App\Http\Requests\V1` FormRequests. Use validated data and scope path IDs through the authorized parent. Use `V1Request` for body and multipart requests, `EmptyRequest` for operations with no inputs, and `CursorRequest` for a standard list. Match schema constraints to request rules.
+- Use thin `App\Http\Controllers\Api\V1` controllers over domain services. Encode objects using `App\Http\Resources\V1` JsonResources, based on `V1Resource`. A single resource is returned directly, for example `{"id":"h4a2","name":"Ada"}` for a resource with those two fields.
+- Successful reads and updates use `200`. Creation uses `201` with the created resource. Delete and bodyless synchronous commands use `204`, async accept uses `202`. A documented command may return `200` with the result, as invitation acceptance does.
+
+## Workspace scope and authorization
+
+Use `/api/v1/workspaces/{workspace}/…` for tenant resources. The path takes the ID from `Me.memberships`. SPA navigation uses the slug and resolves it to that ID. The resolver queries the caller's memberships before binding `currentWorkspace` for the request. A foreign or missing workspace returns the same 404. The session, headers and first membership never select a workspace for v1.
+
+Within the route group, scope object lookups to the resolved workspace and use `AuthorizationService` for domain decisions. The workspace write guard enforces `workspace.write` for unsafe workspace requests. Resource policies still apply after the guard. Use 404 for objects the caller cannot see and return a 403 with the stable reason code for a visible but denied action.
+
+## Errors
+
+An API failure is a JSON object even without an `Accept` header. Clients branch on `code` and use the localized `message` for display. Validation identifies fields with an `errors` map. `next` and `trace_ref` are optional nullable strings for recovery actions and decision traces.
+
+```json
+{
+  "message": "The name field is required.",
+  "code": "validation_failed",
+  "errors": {"name": ["The name field is required."]}
+}
+```
+
+| HTTP status | Common code |
+| --- | --- |
+| 401 | `unauthenticated` |
+| 403 | `forbidden`, `approval_required`, or a visible authorization-engine reason such as `role_read_only` |
+| 404 | `not_found`, including concealed resources |
+| 409 | `conflict`, including a workspace slug collision |
+| 419 | `csrf_mismatch` |
+| 422 | `validation_failed` or `invalid_credentials` |
+| 429 | `rate_limited`, with `Retry-After` in seconds |
+| 500 | `server_error` |
+
+`setup_complete`, `registration_closed` and `email_verification_required` are scoped 403 codes. Document additional codes and relevant headers in each area's OpenAPI operation. A missing model, out-of-scope model and a concealed authorization denial have the same generic 404 body. Expected HTTP error headers survive rendering, including `Allow` for 405 and `Retry-After` for 429.
+
+## Pagination
+
+A list takes `?cursor=<opaque>&limit=25`. Limits are integers from 1 to 100 and default to 25. Choose deterministic ordering with a unique tie-breaker, verify cursor ordering keys before querying, and keep filters and sort fixed while traversing. Invalid cursors return `422 validation_failed`. Clients send the cursor unchanged and treat it as opaque.
+
+```json
+{
+  "data": [{"id": "workspace-id", "name": "Design", "slug": "design", "icon": null, "color": null}],
+  "meta": {"next_cursor": "opaque", "prev_cursor": null, "has_more": true}
+}
+```
+
+`has_more` indicates a following page. Each cursor is null when its page is unavailable. Use `CursorResourceCollection` with a resource class and a keyset paginator. Return counts through a separately specified operation when the UI needs them.
+
+## Sessions and email links
+
+Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. On PHP, stateful requests have an installation-matching Origin or Referer and use the same session as the Breeze pages. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
+
+Forgot-password requests with valid email syntax always return an empty 202 whether an address exists or has recently requested mail. Direct registration is open only while the installation has no workspace. Setup creates the first human and workspace together and closes as soon as a human exists. An active invitation is single-use, expires seven days after issuance, and a signed-in human must match the invited address. Guests with an existing account sign in before accepting.
+
+During migration `SPA_BASE_PATH` defaults to `/next`. Reset mail opens `{spa}/reset-password/{token}?email=…`. Verification mail opens the authenticated, signed server URL `/email/verify/{id}/{hash}` and ends at `{spa}/?verified=1`. Invitation notifications use `{spa}/invite/{token}`. The installation can set `SPA_BASE_PATH=/` at cutover.
+
+## Mutation retries and record versions
+
+**Planned idempotency.** Require `Idempotency-Key` on create and command mutations whose retry could create another record or repeat a side effect. Each applicable operation must declare the header as required in the spec before enforcement. The key is an opaque 1–128 character ASCII token from `[A-Za-z0-9._~-]`. Generate a fresh key for a new intent and preserve it on retries. Bind the key to actor, workspace, method and path, and compare the normalized payload. Replay the committed status and body for the same request, without repeating the effect. A changed payload or in-progress duplicate returns `409 conflict`. Apply authentication and authorization on every retry. Document the retry window per operation. M1 endpoints do not require the header.
+
+For editable records with lost-update protection, return a strong `ETag` encoding the current version, such as `"7"`, and a `version` field if the area needs to carry the value in JSON or realtime. The mutating operation sends `If-Match: "7"`. Check it against the current version in the same transaction as the write. A missing required precondition returns `428 precondition_required`. A stale `If-Match` returns `412 precondition_failed`. A domain-level conflict independent of the HTTP precondition returns `409 conflict`. Return the new version and ETag after the write. M1 profile edits do not define a version precondition.
+
+## File transport
+
+Upload binary data using `multipart/form-data`, with `file` for one file and repeated `files[]` parts for an array. Metadata fields use snake_case, such as `folder_id`. Let the client set the multipart boundary and document per-operation limits, capped by `client-config.uploads.max_file_size_bytes`. The workspace and file permissions are evaluated before any file is persisted.
+
+The download operation serves an authorized cookie URL and publishes the expected `Content-Type` and `Content-Disposition`. For future bearer clients, use an authenticated `POST …/{file}/download-url` to request a short-lived URL for that file version and return `{url, expires_at}`. The subsequent GET uses the signed URL; it does not require the browser to attach a bearer header. A signed URL mediates only the authorized file download and is a credential until it expires. Device-token issuance and area file routes land separately.
+
+## Realtime
+
+The bundle includes the [realtime appendix](../../api/openapi/realtime.yaml) as `x-realtime`. It lists topic templates, access rules, exact wire event names and payload fields. PHP advertises `driver: reverb` in ClientConfig and signs guarded subscriptions through `POST /api/v1/realtime/auth`. That operation takes the Pusher form fields `socket_id` and `channel_name` and returns `auth` and, on presence topics, `channel_data`.
+
+Keep Echo and Pusher behind the SPA adapter. PHP still emits the current frames, including legacy camelCase payloads. Each area normalizes its resources and event payloads as it ports, and updates the appendix when it changes the wire. The Rust backend advertises `driver: stream` and its URL for the OpenCompany stream protocol (GIN-2783).
+
+## Spec ownership, verification and deprecation
+
+Put one path group in `api/openapi/areas/<area>.yaml` and reuse shared schemas by reference. Route files in `routes/api_v1/<area>.php` are included at the API root. Files in `routes/api_v1/workspace/<area>.php` enter after the authenticated workspace guard. Both loaders automatically discover new area files. Run `npm run api:lint` and `npm run api:bundle` and commit the regenerated bundle. The bundle is generated and must be fresh. Resolve conflicts in source YAML and regenerate it. M2 owns TypeScript client generation.
+
+Feature tests use `Tests\Support\AssertsOpenApi` with the path template, HTTP method and expected status. The route drift test checks paths and methods in both directions. The backend-neutral suite runs with `E2E_BASE_URL` set to a disposable server origin and `npm run api:conformance`. It can provision the first workspace through the API. For an existing installation supply fixture credentials in `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` and optionally run a backend-owned `E2E_SEED_CMD` before the requests.
+
+While beta, coordinate changes with SPA and Rust owners in the same PR and record the migration in the spec. For a stable operation, preserve existing consumers, mark it `deprecated: true`, document the replacement and announce the retirement date before removal. Include `Deprecation`, `Sunset` and a migration `Link` header when applicable. Put incompatible changes to a stable contract under a new major path version.

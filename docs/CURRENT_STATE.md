@@ -49,6 +49,20 @@ rules and approval requests with a backfill.
 | Observability | Laravel logs/Telescope, health/debug surfaces, usage ledgers, Telegram operations, run records, queue heartbeat, and VFS operation events | No unified metrics/tracing/alerting platform, Sentry integration, operational SLOs, or full runbooks |
 | Deployment | Self-hosted Laravel application in Docker (pinned PHP and mruby engine); migrations squashed on 2026-11-02 into a schema baseline (`database/schema/`, loaded by `artisan migrate` on a fresh database; fresh PostgreSQL installs work again); no phone-home: no telemetry SDKs, no update checks or remote flags, every outbound call site is an allowlisted user- or admin-configured destination, and boot plus every scheduled task make no HTTP request (`tests/Feature/DataSovereignty/NoPhoneHomeTest.php`); archive-ready schema (string IDs on every archived table, content-hashed files, append-only events, versions and change records; `.ocarchive` exporter not built); named rate limits, env-configured trusted proxies, allowlisted Telescope; prepared for a prospective AGPL-3.0-only release with Apache-2.0 only where a path notice says so (today `resources/code-docs/`); historical artifacts retain their shipped BSL or FSL terms | Agent computers, managed cloud, regional residency, Helm, air-gapped packaging, corresponding-source automation, and uptime SLA are strategy, not current code; AGPL publication awaits counsel review |
 
+## HTTP API and authentication
+
+The beta `/api/v1` foundation provides browser sessions and CSRF, account setup and recovery,
+profile, workspace discovery and creation, invitation lookup and acceptance, client boot settings,
+and Reverb subscription authorization. The checked-in OpenAPI 3.1 bundle and
+[API v1 conventions](architecture/api-v1-conventions.md) define the client contract. Route drift
+and response shape are checked in PHP feature tests. Area APIs continue to serve Inertia from
+`/api/*` during the port.
+
+The v1 browser session uses same-origin Sanctum cookies and `X-XSRF-TOKEN`. URL-path workspace
+IDs are resolved through membership. v1 never selects a workspace from the legacy session. Breeze
+shares the account services, and new reset and verification mail links lead to the configured SPA.
+Device sessions and native bearer authentication are tracked in GIN-1754.
+
 ## Authorization
 
 Since 2026-11-23 (GIN-1197) one decision service answers "may X do Y to Z":

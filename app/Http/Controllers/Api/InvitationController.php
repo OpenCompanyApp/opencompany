@@ -2,83 +2,57 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Accounts\Application\AccountSessions;
+use App\Domain\Collaboration\Application\WorkspaceInvitations;
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Models\WorkspaceInvitation;
-use App\Models\WorkspaceMember;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
+/** Legacy response and session adapter for the common invitation claim. */
 class InvitationController extends Controller
 {
-    /**
-     * Accept an invitation. Handles both logged-in users and new account creation.
-     */
-    public function accept(Request $request, string $token): JsonResponse
-    {
-        $invitation = WorkspaceInvitation::where('token', $token)
-            ->with('workspace')
-            ->firstOrFail();
-
-        if ($invitation->accepted_at) {
-            return response()->json(['message' => 'Invitation has already been accepted.'], 422);
+    /** Accept an invitation as a signed-in human or create their invited account. */
+    public function accept(
+        Request $request, string $token, WorkspaceInvitations $invitations, AccountSessions $sessions,
+    ): JsonResponse {
+        $existing = WorkspaceInvitation::query()->where('token', $token)->firstOrFail();
+        if (! $existing->isPending()) {
+            return $this->alreadyAccepted();
         }
 
-        $user = $request->user();
+        $actor = $request->user();
+        $registration = $actor !== null ? [] : $request->validate([
+            'name' => 'required|string|max:255',
+            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+        ]);
 
-        // If no logged-in user, create account from request data
-        if (! $user) {
-            $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            ]);
-
-            // Check if user with this email already exists
-            $existing = User::where('email', $invitation->email)->first();
-            if ($existing) {
-                return response()->json([
-                    'message' => 'An account with this email already exists. Please log in first.',
-                ], 422);
+        try {
+            [$user, $invitation] = $invitations->accept($token, $actor, $registration);
+        } catch (ConflictHttpException) {
+            return response()->json(['message' => 'An account with this email already exists. Please log in first.'], 422);
+        } catch (ModelNotFoundException $failure) {
+            if ($existing->fresh()?->accepted_at !== null) {
+                return $this->alreadyAccepted();
             }
 
-            $user = User::create([
-                'id' => 'h'.Str::random(8),
-                'name' => $validated['name'],
-                'email' => $invitation->email,
-                'password' => $validated['password'],
-                'type' => 'human',
-                'email_verified_at' => now(),
-            ]);
-
-            app(\App\Services\HumanAvatarService::class)->generate($user);
-
-            Auth::login($user);
+            throw $failure;
         }
 
-        // Check if already a member
-        $alreadyMember = WorkspaceMember::where('workspace_id', $invitation->workspace_id)
-            ->where('user_id', $user->id)
-            ->exists();
-
-        if (! $alreadyMember) {
-            WorkspaceMember::create([
-                'workspace_id' => $invitation->workspace_id,
-                'user_id' => $user->id,
-                'role' => $invitation->role,
-            ]);
+        if ($actor === null) {
+            $sessions->start($request, $user);
         }
 
-        // Mark invitation as accepted
-        $invitation->update(['accepted_at' => now()]);
-
-        // Store workspace in session
         session(['current_workspace_id' => $invitation->workspace_id]);
 
-        return response()->json([
-            'workspace' => $invitation->workspace,
-        ]);
+        return response()->json(['workspace' => $invitation->workspace]);
+    }
+
+    private function alreadyAccepted(): JsonResponse
+    {
+        return response()->json(['message' => 'Invitation has already been accepted.'], 422);
     }
 }
