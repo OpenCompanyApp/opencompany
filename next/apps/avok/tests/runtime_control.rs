@@ -1,0 +1,780 @@
+//! Exercise durable run admission and control through the scoped repository.
+
+use app::models::{
+    runtime::{self, Admission, RunKind, RunState},
+    workspace_scope::WorkspaceScope,
+};
+use laravel::{str::Uuid, testing::prelude::Application, time::Timestamp};
+
+#[laravel::test]
+async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> laravel::Result<()> {
+    let (scope, foreign, task, next_task) = fixtures().await?;
+    let dispatch = Uuid::new_v4();
+    let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, dispatch).await?;
+    assert_eq!(
+        runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?,
+        run,
+    );
+    let next =
+        runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    // The same IDs must not resolve or mutate from the other workspace.
+    assert!(runtime::find_run(&foreign, run).await?.is_none());
+    assert_eq!(runtime::admit(&foreign, run).await?, Admission::Inactive);
+    assert!(!runtime::cancel(&foreign, run).await?);
+    assert!(
+        runtime::ensure_run(&foreign, task, RunKind::AssignedTask, dispatch)
+            .await
+            .is_err()
+    );
+
+    let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+        panic!("initial admission");
+    };
+    assert_eq!(lease.attempt(), 1);
+    assert_eq!(runtime::admit(&scope, run).await?, Admission::Busy);
+    assert_eq!(runtime::admit(&scope, next).await?, Admission::Busy);
+    assert_eq!(
+        runtime::find_run(&scope, next)
+            .await?
+            .unwrap()
+            .attempt_count,
+        0
+    );
+
+    // Cancel is durable before the owner acknowledges it. Until then another
+    // run cannot enter while the old worker might still be inside a tool call.
+    assert!(runtime::cancel(&scope, run).await?);
+    assert_eq!(runtime::admit(&scope, next).await?, Admission::Busy);
+    assert!(!runtime::checkpoint(&scope, lease).await?);
+    assert!(runtime::settle(&scope, lease, RunState::Completed, None).await?);
+    assert_eq!(
+        runtime::find_run(&scope, run).await?.unwrap().status,
+        "cancelled"
+    );
+    assert_eq!(runtime::admit(&scope, run).await?, Admission::Inactive);
+    assert!(matches!(
+        runtime::admit(&scope, next).await?,
+        Admission::Acquired(_)
+    ));
+    Ok(())
+}
+
+#[laravel::test]
+async fn expired_owner_is_fenced_and_reconciled(_app: Application) -> laravel::Result<()> {
+    let (scope, foreign, task, next_task) = fixtures().await?;
+    let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let next =
+        runtime::ensure_run(&scope, next_task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+        panic!("initial admission");
+    };
+    let expired = Timestamp::now().as_second() - 1;
+    laravel::db::query!("UPDATE agent_runs SET lease_until_epoch = {expired} WHERE id = {run}")
+        .statement()
+        .await?;
+    assert_eq!(runtime::reconcile(&foreign).await?, 0);
+    assert!(!runtime::checkpoint(&scope, lease).await?);
+    assert!(!runtime::settle(&scope, lease, RunState::Completed, None).await?);
+    assert_eq!(runtime::reconcile(&scope).await?, 1);
+    assert_eq!(
+        runtime::find_run(&scope, run).await?.unwrap().status,
+        "failed"
+    );
+    assert!(matches!(
+        runtime::admit(&scope, next).await?,
+        Admission::Acquired(_)
+    ));
+    Ok(())
+}
+
+async fn fixtures() -> laravel::Result<(WorkspaceScope, WorkspaceScope, Uuid, Uuid)> {
+    let owner = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    let task = Uuid::new_v4();
+    let next = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO workspaces (id, name, slug) VALUES ({owner}, 'Owner', 'owner'),
+         ({foreign}, 'Foreign', 'foreign')"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id) VALUES
+         ('runtime-agent', 'Runtime Agent', 'agent', 'idle', {owner}),
+         ('runtime-human', 'Runtime Human', 'human', 'idle', NULL)"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO workspace_members (id, workspace_id, user_id)
+         VALUES (gen_random_uuid(), {owner}, 'runtime-human')"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO tasks (id, workspace_id, title, priority, agent_id, requester_id) VALUES
+         ({task}, {owner}, 'First task', 'medium', 'runtime-agent', 'runtime-human'),
+         ({next}, {owner}, 'Next task', 'medium', 'runtime-agent', 'runtime-human')"
+    )
+    .statement()
+    .await?;
+    Ok((
+        WorkspaceScope::new(owner),
+        WorkspaceScope::new(foreign),
+        task,
+        next,
+    ))
+}
+
+#[laravel::test]
+async fn tool_claims_replay_only_definitive_identical_results(
+    _app: Application,
+) -> laravel::Result<()> {
+    use runtime::{Claim, ToolPosition};
+
+    let (scope, foreign, task, _) = fixtures().await?;
+    let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+        panic!("initial admission");
+    };
+    let signature = "a".repeat(64);
+    let divergent = "b".repeat(64);
+    let position = |sequence, signature| ToolPosition {
+        surface: "provider",
+        sequence,
+        name: "test_tool",
+        signature,
+        invocation: "call_1",
+    };
+    // A lease from another workspace cannot reserve or finish a slot.
+    assert_eq!(
+        runtime::claim_tool(&foreign, lease, position(1, &signature)).await?,
+        Claim::Inactive
+    );
+    let Claim::Fresh(call) = runtime::claim_tool(&scope, lease, position(1, &signature)).await?
+    else {
+        panic!("fresh tool slot");
+    };
+    assert!(!runtime::finish_tool(&foreign, lease, call, Some("foreign".into())).await?);
+    assert!(runtime::finish_tool(&scope, lease, call, Some("encrypted".into())).await?);
+    assert_eq!(
+        runtime::claim_tool(&scope, lease, position(1, &signature)).await?,
+        Claim::Replay("encrypted".into())
+    );
+    assert_eq!(
+        runtime::claim_tool(&scope, lease, position(1, &divergent)).await?,
+        Claim::Ambiguous
+    );
+    assert_eq!(
+        runtime::claim_tool(&scope, lease, position(1, &signature)).await?,
+        Claim::Ambiguous
+    );
+
+    // If a worker stops after claiming, the ledger cannot tell whether the
+    // remote system processed a call. Even identical input is ambiguous.
+    assert!(matches!(
+        runtime::claim_tool(&scope, lease, position(2, &signature)).await?,
+        Claim::Fresh(_)
+    ));
+    assert_eq!(
+        runtime::claim_tool(&scope, lease, position(2, &signature)).await?,
+        Claim::Ambiguous
+    );
+    let count =
+        laravel::db::query!("SELECT count(*) AS total FROM task_steps WHERE task_id = {task}")
+            .select_one()
+            .await?
+            .unwrap()
+            .try_get::<i64>("total")?;
+    assert_eq!(count, 1);
+    let workspace = scope.id();
+    let events = laravel::db::query!(
+        "SELECT count(*) AS total FROM workspace_events
+         WHERE workspace_id = {workspace} AND type = 'run.tool_completed'"
+    )
+    .select_one()
+    .await?
+    .unwrap()
+    .try_get::<i64>("total")?;
+    assert_eq!(events, 1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> laravel::Result<()> {
+    use runtime::{Claim, ToolPosition};
+
+    let (scope, foreign, task, _) = fixtures().await?;
+    let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let Admission::Acquired(first) = runtime::admit(&scope, run).await? else {
+        panic!("initial admission");
+    };
+    let signature = "a".repeat(64);
+    let position = |sequence| ToolPosition {
+        surface: "provider",
+        sequence,
+        name: "test_tool",
+        signature: &signature,
+        invocation: "call_1",
+    };
+    let Claim::Fresh(call) = runtime::claim_tool(&scope, first, position(1)).await? else {
+        panic!("initial tool claim");
+    };
+    assert!(!runtime::pause(&foreign, run).await?);
+    assert!(runtime::pause(&scope, run).await?);
+    // Pause cannot enqueue another owner while the previous call is draining.
+    assert!(!runtime::resume(&scope, run).await?);
+    assert!(!runtime::checkpoint(&scope, first).await?);
+    assert_eq!(
+        runtime::claim_tool(&scope, first, position(2)).await?,
+        Claim::Inactive,
+    );
+    assert!(runtime::finish_tool(&scope, first, call, Some("encrypted".into())).await?);
+    assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
+    assert!(!runtime::resume(&foreign, run).await?);
+    assert!(!runtime::resume_approval(&scope, run).await?);
+    assert!(runtime::resume(&scope, run).await?);
+    let Admission::Acquired(resumed) = runtime::admit(&scope, run).await? else {
+        panic!("resume admission");
+    };
+    assert_eq!(resumed.attempt(), first.attempt());
+    assert!(!runtime::checkpoint(&scope, first).await?);
+    assert!(runtime::checkpoint(&scope, resumed).await?);
+    assert_eq!(
+        runtime::claim_tool(&scope, resumed, position(1)).await?,
+        Claim::Replay("encrypted".into()),
+    );
+    Ok(())
+}
+
+mod loop_tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use app::domains::runtime::{
+        approvals::WorkApprovalHook,
+        tools::{RunBudgets, Tool, ToolContext, ToolPolicy, ToolRegistry, ToolSource, ToolSpec},
+        turns::{
+            DeltaKind, DeltaSink, ProviderTurn, TurnFailure, TurnIdentity, TurnLoop, TurnOutcome,
+            TurnProvider,
+        },
+    };
+    use async_trait::async_trait;
+    use laravel::{
+        config::app::App,
+        crypt::{Cipher, Encrypter},
+        str::Uuid,
+        testing::prelude::Application,
+    };
+    use opencompany_ai::{
+        AiError, AssistantPart, ChatRequest, Event, Message, ReasoningBlock, ReasoningReplay,
+        StopReason, ToolCall, ToolDefinition, Usage,
+    };
+    use opencompany_authz::{facts::ToolContext as PolicyContext, policy::ActionClass};
+    use serde_json::{Value, json};
+
+    use super::{Admission, RunKind, RunState, fixtures, runtime};
+
+    struct FakeProvider {
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl TurnProvider for FakeProvider {
+        fn identity(&self) -> TurnIdentity<'_> {
+            TurnIdentity {
+                requested_provider: "fake",
+                requested_model: "fake-model",
+                resolved_provider: "fake",
+                resolved_model: "fake-model",
+            }
+        }
+
+        fn output_limit(&self) -> u32 {
+            100
+        }
+        fn supports_tools(&self) -> bool {
+            true
+        }
+        fn estimate(&self, _: Usage) -> Option<f64> {
+            Some(0.000002)
+        }
+
+        async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let stop;
+            let mut events = Vec::new();
+            if let Some(Message::Tool { results }) = request.messages.last() {
+                assert_eq!(results.len(), 2);
+                assert_eq!(results[0].name, "needs_approval");
+                assert_eq!(results[1].name, "read_only");
+                assert_eq!(results[0].output["trust"], "untrusted");
+                assert_eq!(results[1].output["data"], "tool content");
+                assert!(matches!(
+                    request.messages.get(request.messages.len() - 2),
+                    Some(Message::Assistant { content }) if matches!(
+                        content.first(), Some(AssistantPart::Reasoning { block })
+                            if block.replay == Some(ReasoningReplay::AnthropicSignature("signed-reasoning".into()))
+                    )
+                ));
+                events.push(Event::TextDelta {
+                    index: 0,
+                    delta: "Done.".into(),
+                });
+                stop = StopReason::Stop;
+            } else {
+                events.push(Event::ReasoningDelta {
+                    index: 0,
+                    delta: "Plan.".into(),
+                });
+                events.push(Event::ReasoningEnd {
+                    index: 0,
+                    block: ReasoningBlock {
+                        text: "Plan.".into(),
+                        replay: Some(ReasoningReplay::AnthropicSignature(
+                            "signed-reasoning".into(),
+                        )),
+                    },
+                });
+                for (index, name) in ["needs_approval", "read_only"].into_iter().enumerate() {
+                    events.push(Event::ToolCallEnd {
+                        index: index + 1,
+                        call: ToolCall {
+                            id: format!("call_{index}"),
+                            name: name.into(),
+                            arguments: json!({}),
+                            signature: None,
+                        },
+                    });
+                }
+                stop = StopReason::ToolCalls;
+            }
+            events.push(Event::Usage {
+                usage: Usage {
+                    input: 5,
+                    output: 2,
+                    ..Usage::default()
+                },
+            });
+            events.push(Event::Stop { reason: stop });
+            Ok(ProviderTurn::Streaming(Box::pin(
+                futures_util::stream::iter(events.into_iter().map(Ok)),
+            )))
+        }
+    }
+
+    struct FakeTool {
+        name: &'static str,
+        class: ActionClass,
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl Tool for FakeTool {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                definition: ToolDefinition {
+                    name: self.name.into(),
+                    description: "Test a runtime tool call".into(),
+                    parameters: json!({"type": "object", "additionalProperties": false}),
+                },
+                action_class: self.class,
+                source: ToolSource::BuiltIn,
+                model_visible: true,
+                definition_revision: None,
+            }
+        }
+
+        async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(json!("tool content"))
+        }
+    }
+
+    struct FakeGovernance;
+
+    #[async_trait]
+    impl ToolPolicy for FakeGovernance {
+        async fn context(
+            &self,
+            _: &ToolContext<'_>,
+            _: &ToolSpec,
+            _: &ToolCall,
+        ) -> laravel::Result<PolicyContext> {
+            Ok(PolicyContext::default())
+        }
+    }
+
+    #[derive(Default)]
+    struct CaptureDeltas {
+        text: AtomicUsize,
+        reasoning: AtomicUsize,
+    }
+
+    impl DeltaSink for CaptureDeltas {
+        fn publish(&self, _: &runtime::AgentRun, _: u32, kind: DeltaKind, _: &str) {
+            match kind {
+                DeltaKind::Text => self.text.fetch_add(1, Ordering::SeqCst),
+                DeltaKind::Reasoning => self.reasoning.fetch_add(1, Ordering::SeqCst),
+            };
+        }
+    }
+
+    fn failure(error: TurnFailure) -> laravel::Error {
+        match error {
+            TurnFailure::Runtime(error) => error,
+            TurnFailure::Provider(error) => error.into(),
+        }
+    }
+
+    #[laravel::test]
+    async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(
+        _app: Application,
+    ) -> laravel::Result<()> {
+        let (scope, foreign, task, _) = fixtures().await?;
+        let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(first) = runtime::admit(&scope, id).await? else {
+            panic!("initial admission");
+        };
+        // Approval comes from an exact persisted tool rule rather than the
+        // workspace default for this reversible action.
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+             VALUES ('runtime-tool-rule', 'runtime-agent', 'tool', 'needs_approval', 'allow', true)"
+        )
+        .statement()
+        .await?;
+        // A deny on a different workspace's agent must leave this read alone.
+        let outside = foreign.id();
+        laravel::db::query!(
+            "INSERT INTO users (id, name, type, status, workspace_id)
+             VALUES ('runtime-outside', 'Foreign agent', 'agent', 'idle', {outside})"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission)
+             VALUES ('runtime-outside-rule', 'runtime-outside', 'tool', 'read_only', 'deny')"
+        )
+        .statement()
+        .await?;
+        let provider = FakeProvider {
+            calls: AtomicUsize::new(0),
+        };
+        let gated = Arc::new(FakeTool {
+            name: "needs_approval",
+            class: ActionClass::ReversibleEdit,
+            calls: AtomicUsize::new(0),
+        });
+        let read = Arc::new(FakeTool {
+            name: "read_only",
+            class: ActionClass::Read,
+            calls: AtomicUsize::new(0),
+        });
+        let mut registry = ToolRegistry::new(scope);
+        registry.register(gated.clone())?;
+        registry.register(read.clone())?;
+        assert!(registry.register(read.clone()).is_err());
+        let governance = FakeGovernance;
+        let key = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let deltas = CaptureDeltas::default();
+        let runner = TurnLoop {
+            provider: &provider,
+            tools: &registry,
+            policy: &governance,
+            approvals: &WorkApprovalHook,
+            deltas: &deltas,
+            encrypter: &key,
+            budgets: RunBudgets {
+                max_steps: 4,
+                max_output_tokens: 80,
+                max_delegation_depth: 2,
+            },
+        };
+        let frame = ChatRequest::new("fake-model", vec![Message::user("Run both tools.")]);
+
+        assert!(!runtime::save_journal(&foreign, first, "foreign".into(), None).await?);
+        let parked = runner
+            .execute(&scope, first, frame.clone())
+            .await
+            .map_err(failure)?;
+        let TurnOutcome::Parked(ids) = parked else {
+            panic!("pending approval");
+        };
+        assert_eq!(ids.len(), 1);
+        let approval_id = ids[0].to_string();
+        assert!(
+            foreign
+                .find::<runtime::RuntimeApproval>(approval_id.clone())
+                .await?
+                .is_none()
+        );
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(read.calls.load(Ordering::SeqCst), 1);
+        let ciphertext = runtime::find_run(&scope, id)
+            .await?
+            .unwrap()
+            .runtime_journal
+            .unwrap();
+        assert!(!ciphertext.contains("signed-reasoning"));
+        assert!(
+            runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?
+        );
+
+        // A human resolution can resume this step without repeating its sibling
+        // or losing the signature carried by the assistant's reasoning block.
+        let owner = scope.id();
+        let now = laravel::time::Timestamp::now();
+        laravel::db::query!(
+            "INSERT INTO users (id, name, type, status) VALUES ('runtime-approver', 'Reviewer', 'human', 'idle')"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO workspace_members (id, workspace_id, user_id, role)
+             VALUES (gen_random_uuid(), {owner}, 'runtime-approver', 'approver')"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "UPDATE approval_requests SET status = 'approved', responded_by_id = 'runtime-approver',
+             responded_at = {now} WHERE id = {approval_id}"
+        )
+        .statement()
+        .await?;
+        assert!(runtime::resume_approval(&scope, id).await?);
+        let Admission::Acquired(resumed) = runtime::admit(&scope, id).await? else {
+            panic!("resumed admission");
+        };
+        assert_eq!(resumed.attempt(), first.attempt());
+        assert!(matches!(
+            runner.execute(&scope, resumed, frame).await.map_err(failure)?,
+            TurnOutcome::Ready(text) if text == "Done."
+        ));
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(read.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(provider.calls.load(Ordering::SeqCst), 2);
+        assert_eq!(deltas.reasoning.load(Ordering::SeqCst), 1);
+        assert_eq!(deltas.text.load(Ordering::SeqCst), 1);
+        let workspace = scope.id();
+        let usage = laravel::db::query!(
+            "SELECT count(*) AS total FROM llm_usage_events WHERE workspace_id = {workspace} AND estimated_cost_usd IS NOT NULL"
+        ).select_one().await?.unwrap().try_get::<i64>("total")?;
+        assert_eq!(usage, 2);
+        Ok(())
+    }
+}
+
+#[laravel::test]
+async fn delegation_rejects_cycles_depth_and_foreign_targets(
+    _app: Application,
+) -> laravel::Result<()> {
+    let (scope, foreign, task, next) = fixtures().await?;
+    let owner = scope.id();
+    let outside = foreign.id();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id) VALUES
+        ('runtime-child', 'Child Agent', 'agent', 'idle', {owner}),
+        ('runtime-foreign', 'Foreign Agent', 'agent', 'idle', {outside})"
+    )
+    .statement()
+    .await?;
+    let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let run = runtime::find_run(&scope, id).await?.unwrap();
+    // Agent-target workspace ownership and cycles are checked before the caller
+    // can create any descendant. Depth derives from durable task relationships.
+    assert!(
+        runtime::check_delegation(&scope, &run, "runtime-agent", 2)
+            .await
+            .is_err()
+    );
+    assert!(
+        runtime::check_delegation(&scope, &run, "runtime-foreign", 2)
+            .await
+            .is_err()
+    );
+    assert!(
+        runtime::check_delegation(&foreign, &run, "runtime-foreign", 2)
+            .await
+            .is_err()
+    );
+    assert!(
+        runtime::check_delegation(&scope, &run, "runtime-child", 0)
+            .await
+            .is_err()
+    );
+    let child = runtime::check_delegation(&scope, &run, "runtime-child", 2).await?;
+    assert_eq!(child.depth, 1);
+    assert_eq!(child.principal.as_deref(), Some("runtime-human"));
+    let chain = child.causality_id;
+    laravel::db::query!(
+        "UPDATE tasks SET agent_id = 'runtime-child', parent_task_id = {task},
+        causality_id = {chain}, causality_depth = 1 WHERE id = {next}"
+    )
+    .statement()
+    .await?;
+    let child_id = runtime::ensure_run(&scope, next, RunKind::Subagent, Uuid::new_v4()).await?;
+    let child_run = runtime::find_run(&scope, child_id).await?.unwrap();
+    assert!(
+        runtime::check_delegation(&scope, &child_run, "runtime-agent", 2)
+            .await
+            .is_err()
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn identity_prompt_cannot_follow_a_foreign_folder(_app: Application) -> laravel::Result<()> {
+    let (scope, foreign, task, _) = fixtures().await?;
+    let owner = scope.id();
+    let outside = foreign.id();
+    laravel::db::query!(
+        "INSERT INTO documents (id, title, content, parent_id, is_folder, is_system, workspace_id, author_id)
+         VALUES ('foreign-root', 'Foreign agent', '', NULL, true, true, {outside}, 'runtime-human'),
+         ('foreign-identity', 'identity', '', 'foreign-root', true, true, {outside}, 'runtime-human'),
+         ('foreign-doc', 'IDENTITY.md', 'foreign identity', 'foreign-identity', false, true, {outside}, 'runtime-human'),
+         ('owner-root', 'Local agent', '', NULL, true, true, {owner}, 'runtime-human'),
+         ('owner-identity', 'identity', '', 'owner-root', true, true, {owner}, 'runtime-human'),
+         ('owner-doc', 'IDENTITY.md', 'local identity', 'owner-identity', false, true, {owner}, 'runtime-human')"
+    ).statement().await?;
+    laravel::db::query!(
+        "UPDATE users SET docs_folder_id = 'foreign-root' WHERE id = 'runtime-agent'"
+    )
+    .statement()
+    .await?;
+    let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+    let run = runtime::find_run(&scope, id).await?.unwrap();
+    // An imported agent setting can contain a globally valid foreign folder
+    // key. Neither selecting the foreign scope nor a foreign root leaks it.
+    assert!(runtime::agent_identity(&foreign, &run).await.is_err());
+    assert!(
+        runtime::agent_identity(&scope, &run)
+            .await?
+            .documents
+            .is_empty()
+    );
+    laravel::db::query!(
+        "UPDATE users SET docs_folder_id = 'owner-root' WHERE id = 'runtime-agent'"
+    )
+    .statement()
+    .await?;
+    assert_eq!(
+        runtime::agent_identity(&scope, &run).await?.documents,
+        vec!["local identity"]
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn provider_settings_never_fall_back_to_another_workspace(
+    _app: Application,
+) -> laravel::Result<()> {
+    use app::domains::runtime::providers::{CodexCredentials, ProviderDefaults, ProviderResolver};
+    use laravel::{
+        config::{Env, app::App},
+        crypt::{Cipher, Encrypter},
+    };
+    use net::{NetPolicy, SafeClient};
+    use opencompany_ai::{Catalog, Credentials};
+    use serde_json::json;
+
+    struct Disconnected;
+    #[async_trait::async_trait]
+    impl CodexCredentials for Disconnected {
+        async fn credentials(&self, _: &WorkspaceScope) -> laravel::Result<Option<Credentials>> {
+            Ok(None)
+        }
+    }
+
+    let (scope, foreign, _, _) = fixtures().await?;
+    let owner = scope.id();
+    let outside = foreign.id();
+    let encrypter = Encrypter::from_config(&App {
+        key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+        ..App::default()
+    })?;
+    let config = encrypter.encrypt_string(
+        &json!({
+            "api_key": "test-provider-key",
+            "default_model": "local-custom",
+        })
+        .to_string(),
+    )?;
+    laravel::db::query!(
+        "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
+         VALUES ('runtime-local-provider', {owner}, 'z', {config}, true),
+                ('runtime-other-provider', {outside}, 'z', 'invalid encrypted value', false)"
+    )
+    .statement()
+    .await?;
+
+    // Both rows use the same provider ID, yet only the selected workspace's
+    // own enabled setting may supply credentials or model metadata.
+    let catalog = Catalog::bundled()?;
+    let defaults = ProviderDefaults::from_env(&Env::from_iter([("AI_DEFAULT_FOR_AGENTS", "z")]));
+    let network = SafeClient::new(NetPolicy::new())?;
+    let resolver = ProviderResolver {
+        catalog: &catalog,
+        defaults: &defaults,
+        encrypter: &encrypter,
+        network: &network,
+        codex: &Disconnected,
+    };
+    assert_eq!(resolver.resolve(&scope, None).await?.model, "local-custom");
+    assert!(resolver.resolve(&foreign, None).await.is_err());
+    Ok(())
+}
+
+#[laravel::test]
+async fn chat_cursors_page_dated_scoped_rows(_app: Application) -> laravel::Result<()> {
+    let (scope, foreign, task, undated) = fixtures().await?;
+    let owner = scope.id();
+    let now = Timestamp::now();
+    laravel::db::query!(
+        "INSERT INTO channels (id, name, workspace_id) VALUES ('runtime-channel', 'Runtime channel', {owner})"
+    ).statement().await?;
+    laravel::db::query!(
+        "UPDATE tasks SET source = 'chat', channel_id = 'runtime-channel' WHERE id IN ({task}, {undated})"
+    ).statement().await?;
+    laravel::db::query!("UPDATE tasks SET created_at = {now} WHERE id = {task}")
+        .statement()
+        .await?;
+    laravel::db::query!(
+        "INSERT INTO approval_requests (id, workspace_id, type, title, description, requester_id, channel_id, created_at)
+         VALUES ('dated-approval', {owner}, 'action', 'Dated', 'Request', 'runtime-agent', 'runtime-channel', {now}),
+                ('undated-approval', {owner}, 'action', 'Undated', 'Request', 'runtime-agent', 'runtime-channel', NULL)"
+    ).statement().await?;
+
+    // A real paginator must accept the timestamp sort and keep workspace
+    // ownership and the legacy NULL filter throughout the query.
+    let tasks = runtime::response_tasks(&scope, "runtime-channel", 10).await?;
+    assert_eq!(
+        tasks.items().iter().map(|row| row.id).collect::<Vec<_>>(),
+        vec![task]
+    );
+    let approvals = runtime::approval_cards(&scope, "runtime-channel", 10).await?;
+    assert_eq!(
+        approvals
+            .items()
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["dated-approval"]
+    );
+    assert!(
+        runtime::response_tasks(&foreign, "runtime-channel", 10)
+            .await?
+            .items()
+            .is_empty()
+    );
+    assert!(
+        runtime::approval_cards(&foreign, "runtime-channel", 10)
+            .await?
+            .items()
+            .is_empty()
+    );
+    Ok(())
+}

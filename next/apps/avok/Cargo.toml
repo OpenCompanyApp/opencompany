@@ -15,37 +15,40 @@ name = "avok"
 path = "src/main.rs"
 
 [dependencies]
+async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["ws"] }
-futures-util = { version = "0.3", features = ["sink"] }
-ipnet = "2"
-opencompany-stream = { path = "../../crates/stream" }
-subtle = "2"
-email_address = { version = "0.2", default-features = false }
-sha2 = "0.11"
-sha1 = "0.11"
-hex = "0.4"
 base64 = "0.22"
 deunicode = "1"
-laravel-rust = { workspace = true, features = ["database-postgres"] }
+email_address = { version = "0.2", default-features = false }
+futures-util = { version = "0.3", features = ["sink"] }
+hex = "0.4"
+ipnet = "2"
+jsonschema = { version = "0.46", default-features = false }
 laravel-core.workspace = true
+laravel-rust = { workspace = true, features = ["database-postgres"] }
+memory-core = { path = "../../crates/memory-core" }
+net = { path = "../../crates/net" }
+opencompany-ai = { path = "../../crates/ai" }
 opencompany-authz = { path = "../../crates/authz" }
-tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.6", features = ["fs"] }
+opencompany-stream = { path = "../../crates/stream" }
 percent-encoding = "2"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
-url = "2"
-
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+sha1 = "0.11"
+sha2 = "0.11"
+subtle = "2"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
 tokio-tungstenite = { version = "0.29", default-features = false }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs"] }
+url = "2"
 
 [dev-dependencies]
-tokio-tungstenite = "0.29"
-jsonschema = { version = "0.46", default-features = false }
 oas3 = { version = "0.22", default-features = false, features = ["yaml-spec"] }
 syn = { version = "2", features = ["full", "visit"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio-tungstenite = "0.29"
 uuid = { version = "1", features = ["v4"] }
 
 [lints]

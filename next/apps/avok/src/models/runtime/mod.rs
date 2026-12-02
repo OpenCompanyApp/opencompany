@@ -1,0 +1,47 @@
+//! Workspace-scoped persistence for the agent runtime and its control evidence.
+
+mod executions;
+
+pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, response_steps};
+mod runs;
+pub(crate) use runs::{
+    dispatch_due, ensure_chat_task, heartbeat_tool, reserve_dispatch, task_prompt,
+};
+
+pub use runs::{
+    Admission, AgentRun, ChatTrigger, Lease, RunKind, RunState, RunTask, admit, cancel,
+    cancel_response_task, checkpoint, complete, ensure_run, find_run, pause, reconcile,
+    response_tasks, resume, resume_approval, settle,
+};
+
+/// Select the scopes that have persisted running work. Scheduled repair
+/// decides lease expiry and writes through the same scoped transitions.
+pub(crate) async fn running_scopes()
+-> laravel::Result<Vec<crate::models::workspace_scope::WorkspaceScope>> {
+    Ok(super::global_tables::running_workspaces()
+        .await?
+        .into_iter()
+        .map(crate::models::workspace_scope::WorkspaceScope::new)
+        .collect())
+}
+
+mod providers;
+pub(crate) use providers::provider_settings;
+
+mod permissions;
+pub(crate) use permissions::tool_permission;
+
+mod journal;
+pub use journal::{TurnUsage, save_journal};
+
+mod delegation;
+pub use delegation::{Delegation, check_delegation};
+
+mod identity;
+pub use identity::{AgentIdentity, agent_identity};
+
+mod events;
+
+mod approvals;
+pub(crate) use approvals::request_approval;
+pub use approvals::{RuntimeApproval, approval_cards};

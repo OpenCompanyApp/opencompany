@@ -104,5 +104,11 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             // The identical IP/CIDR list was checked before constructing the builder.
             let _ = middleware.try_trust_proxies(ingress.proxies);
         })
+        .with_schedule(|schedule, _| {
+            schedule
+                .command("agent-runs:reconcile")
+                .every_minute()
+                .without_overlapping();
+        })
         .with_errors(|errors, _| http::api_v1::register_errors(errors)))
 }
