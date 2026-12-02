@@ -14,6 +14,9 @@ use crate::models::{
     workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope},
 };
 
+// The identity redemption query uses a seven-day interval on UTC timestamps.
+pub(crate) const INVITATION_TTL_HOURS: i64 = 7 * 24;
+
 /// A human membership. Owner status derives from the workspace, never from this row.
 #[model(table = "workspace_members")]
 pub struct Member {
@@ -196,7 +199,9 @@ pub(crate) async fn invitation_conflict(
     {
         return Ok(Some("User is already a member."));
     }
-    let cutoff = laravel::now().timestamp().checked_sub(7.days())?;
+    let cutoff = laravel::now()
+        .timestamp()
+        .checked_sub(INVITATION_TTL_HOURS.hours())?;
     if scope
         .query::<Invitation>()
         .filter(Invitation::accepted_at.is_null())

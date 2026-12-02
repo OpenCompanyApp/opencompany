@@ -24,7 +24,9 @@ use crate::{
         },
     },
     models::{
-        workspace_admin::membership::{self, Invitation, Member, ProfilePatch, RosterEntry},
+        workspace_admin::membership::{
+            self, INVITATION_TTL_HOURS, Invitation, Member, ProfilePatch, RosterEntry,
+        },
         workspace_scope::WorkspaceScope,
     },
 };
@@ -188,7 +190,7 @@ pub(crate) async fn remove_member(
 fn invitation(row: &Invitation) -> Result<Value> {
     Ok(json!({
         "id":row.id, "email":row.email, "role":row.role, "inviter_id":row.inviter_id,
-        "created_at":row.created_at, "expires_at":row.created_at.checked_add(7.days())?,
+        "created_at":row.created_at, "expires_at":row.created_at.checked_add(INVITATION_TTL_HOURS.hours())?,
     }))
 }
 

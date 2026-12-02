@@ -279,10 +279,9 @@ async fn roster_invitation_preset_and_audit_follow_the_workspace_contract(app: A
         .rsplit('/')
         .next()
         .unwrap();
-    api.app
-        .get(format!("/api/v1/invitations/{token}"))
-        .await
-        .assert_ok();
+    let public = api.app.get(format!("/api/v1/invitations/{token}")).await;
+    public.assert_ok();
+    assert_eq!(public.json()["expires_at"], created["expires_at"]);
     let ledger = "/authorization-ledger";
     let pending = api.get(path, path).await;
     assert_eq!(pending["data"][0]["email"], "new@example.test");
