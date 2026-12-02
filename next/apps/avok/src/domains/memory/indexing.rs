@@ -77,14 +77,14 @@ impl IndexDocument {
     /// configured provider failure leaves text searchable while the job retries.
     async fn handle(self) -> laravel::Result<()> {
         let scope = WorkspaceScope::new(self.workspace);
-        let settings = Settings::load(&scope).await?;
-        let model = embedding_model(&scope, &settings).await;
+        let settings = Settings::for_scope(&scope).await?;
+        let embedder = embedding_model(&scope, &settings).await;
         index_document(
             &scope,
             &self.document,
             self.epoch,
             &settings.defaults.chunking,
-            model.as_deref(),
+            embedder.as_deref(),
         )
         .await
     }

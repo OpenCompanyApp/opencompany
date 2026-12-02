@@ -44,14 +44,14 @@ pub(crate) async fn search(
     let limit = limit.clamp(1, config.max_limit);
     let cap = i64::try_from(limit)?;
     let allowed = serde_json::to_string(allowed)?;
-    let settings = Settings::load(scope).await?;
+    let settings = Settings::for_scope(scope).await?;
     let mut vector = Vec::new();
-    if let Some(model) = embedding_model(scope, &settings).await {
+    if let Some(embedder) = embedding_model(scope, &settings).await {
         let hash = hex::encode(Sha256::digest(query));
-        let key = model.space().cache_key(&hash);
+        let key = embedder.space().cache_key(&hash);
         let input = match index::cached(scope, &key).await? {
             Some(input) => Some(input),
-            None => model
+            None => embedder
                 .embed(scope, &[query.to_owned()])
                 .await
                 .ok()
@@ -59,7 +59,7 @@ pub(crate) async fn search(
         };
         if let Some(input) = input.filter(|input| valid_vector(input)) {
             vector =
-                index::vector(scope, &allowed, &model.space().key, &input, cutoff, cap).await?;
+                index::vector(scope, &allowed, &embedder.space().key, &input, cutoff, cap).await?;
         }
     }
     let lexical = index::lexical(scope, &allowed, query, cap).await?;
@@ -127,7 +127,7 @@ pub(crate) async fn agent_memory_allowed(
     human: Option<&str>,
     channel: Option<&str>,
 ) -> laravel::Result<bool> {
-    let settings = Settings::load(scope).await?;
+    let settings = Settings::for_scope(scope).await?;
     let access = ChatAccess::for_agent(scope, agent, human).await?;
     let channel = match channel {
         Some(id) => Some(access.readable_channel(id).await?),

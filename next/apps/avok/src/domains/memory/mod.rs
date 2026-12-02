@@ -58,8 +58,8 @@ impl Defaults {
     }
 }
 
-fn pair(provider: Option<String>, model: Option<String>) -> Option<String> {
-    Some(format!("{}:{}", provider?, model?))
+fn pair(provider: Option<String>, model_name: Option<String>) -> Option<String> {
+    Some(format!("{}:{}", provider?, model_name?))
 }
 
 struct Settings {
@@ -68,7 +68,7 @@ struct Settings {
 }
 
 impl Settings {
-    async fn load(scope: &WorkspaceScope) -> laravel::Result<Self> {
+    async fn for_scope(scope: &WorkspaceScope) -> laravel::Result<Self> {
         Ok(Self {
             defaults: laravel::resolve::<Defaults>().await?,
             workspace: memory::settings(scope).await?,

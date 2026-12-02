@@ -52,8 +52,8 @@ pub(super) async fn embedding_model(
     if !settings.embeddings_enabled() {
         return None;
     }
-    if let Ok(model) = laravel::resolve::<dyn Embedder>().await {
-        return Some(model.into());
+    if let Ok(embedder) = laravel::resolve::<dyn Embedder>().await {
+        return Some(embedder.into());
     }
     let (brain, dimensions) = settings.embedding()?;
     Some(Arc::new(
