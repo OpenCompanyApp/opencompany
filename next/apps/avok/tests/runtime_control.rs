@@ -664,3 +664,63 @@ async fn identity_prompt_cannot_follow_a_foreign_folder(_app: Application) -> la
     );
     Ok(())
 }
+
+#[laravel::test]
+async fn provider_settings_never_fall_back_to_another_workspace(
+    _app: Application,
+) -> laravel::Result<()> {
+    use app::domains::runtime::providers::{CodexCredentials, ProviderDefaults, ProviderResolver};
+    use laravel::{
+        config::{Env, app::App},
+        crypt::{Cipher, Encrypter},
+    };
+    use net::{NetPolicy, SafeClient};
+    use opencompany_ai::{Catalog, Credentials};
+    use serde_json::json;
+
+    struct Disconnected;
+    #[async_trait::async_trait]
+    impl CodexCredentials for Disconnected {
+        async fn credentials(&self, _: &WorkspaceScope) -> laravel::Result<Option<Credentials>> {
+            Ok(None)
+        }
+    }
+
+    let (scope, foreign, _, _) = fixtures().await?;
+    let owner = scope.id();
+    let outside = foreign.id();
+    let encrypter = Encrypter::from_config(&App {
+        key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+        ..App::default()
+    })?;
+    let config = encrypter.encrypt_string(
+        &json!({
+            "api_key": "test-provider-key",
+            "default_model": "local-custom",
+        })
+        .to_string(),
+    )?;
+    laravel::db::query!(
+        "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
+         VALUES ('runtime-local-provider', {owner}, 'z', {config}, true),
+                ('runtime-other-provider', {outside}, 'z', 'invalid encrypted value', false)"
+    )
+    .statement()
+    .await?;
+
+    // Both rows use the same provider ID, yet only the selected workspace's
+    // own enabled setting may supply credentials or model metadata.
+    let catalog = Catalog::bundled()?;
+    let defaults = ProviderDefaults::from_env(&Env::from_iter([("AI_DEFAULT_FOR_AGENTS", "z")]));
+    let network = SafeClient::new(NetPolicy::new())?;
+    let resolver = ProviderResolver {
+        catalog: &catalog,
+        defaults: &defaults,
+        encrypter: &encrypter,
+        network: &network,
+        codex: &Disconnected,
+    };
+    assert_eq!(resolver.resolve(&scope, None).await?.model, "local-custom");
+    assert!(resolver.resolve(&foreign, None).await.is_err());
+    Ok(())
+}
