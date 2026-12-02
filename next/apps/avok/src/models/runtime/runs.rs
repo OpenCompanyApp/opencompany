@@ -565,6 +565,20 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
 
 /// Renew a lease only when neither human control nor expiry has fenced it.
 pub async fn checkpoint(scope: &WorkspaceScope, lease: Lease) -> laravel::Result<bool> {
+    renew_lease(scope, lease, false).await
+}
+
+/// Keep the slot occupied while a claimed tool is still draining. Tool
+/// checkpoints continue to reject starting work after a pause or cancellation.
+pub(crate) async fn heartbeat_tool(scope: &WorkspaceScope, lease: Lease) -> laravel::Result<bool> {
+    renew_lease(scope, lease, true).await
+}
+
+async fn renew_lease(
+    scope: &WorkspaceScope,
+    lease: Lease,
+    draining: bool,
+) -> laravel::Result<bool> {
     scope
         .serialize(async || {
             let Some(run) = find_run(scope, lease.run_id).await? else {
@@ -572,7 +586,7 @@ pub async fn checkpoint(scope: &WorkspaceScope, lease: Lease) -> laravel::Result
             };
             let now = Timestamp::now();
             if !lease.holds(&run, now)
-                || task_override(&run, &task_for(scope, &run).await?).is_some()
+                || (!draining && task_override(&run, &task_for(scope, &run).await?).is_some())
             {
                 return Ok(false);
             }

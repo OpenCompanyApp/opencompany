@@ -2,7 +2,7 @@
 //! and VFS commands. A registry is assembled for one workspace and never cached
 //! across tenants.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use laravel::{crypt::Encrypter, str::Uuid};
@@ -14,6 +14,7 @@ use opencompany_authz::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use tokio::time::{self, MissedTickBehavior};
 
 use crate::{
     http::auth::runtime_facts,
@@ -362,11 +363,10 @@ impl ToolRegistry {
                 Ok(success(call, output, slot.surface))
             }
             Claim::Fresh(id) => {
-                let Ok(output) = entry
-                    .executable
-                    .execute(context, call.arguments.clone())
-                    .await
-                else {
+                let Some(result) = self.execute_claimed(context, entry, call).await? else {
+                    return Ok(Invocation::Inactive);
+                };
+                let Ok(output) = result else {
                     Box::pin(runtime::finish_tool(context.scope, guard.lease, id, None)).await?;
                     return Err(laravel::Error::msg(
                         "Tool outcome is ambiguous; automatic replay stopped.",
@@ -389,6 +389,34 @@ impl ToolRegistry {
                     return Ok(Invocation::Inactive);
                 }
                 Ok(success(call, output, slot.surface))
+            }
+        }
+    }
+
+    /// Renew the owner while a tool drains, even when control requests have
+    /// stopped new work. A lost lease leaves the pre-call claim unresolved.
+    async fn execute_claimed(
+        &self,
+        context: &ToolContext<'_>,
+        entry: &Entry,
+        call: &ToolCall,
+    ) -> laravel::Result<Option<laravel::Result<Value>>> {
+        let execute = entry.executable.execute(context, call.arguments.clone());
+        tokio::pin!(execute);
+        let mut tick = time::interval_at(
+            time::Instant::now() + Duration::from_secs(5),
+            Duration::from_secs(5),
+        );
+        tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                biased;
+                output = &mut execute => return Ok(Some(output)),
+                _ = tick.tick() => {
+                    if !Box::pin(runtime::heartbeat_tool(context.scope, context.lease)).await? {
+                        return Ok(None);
+                    }
+                }
             }
         }
     }

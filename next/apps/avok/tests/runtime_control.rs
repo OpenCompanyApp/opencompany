@@ -202,16 +202,34 @@ async fn tool_claims_replay_only_definitive_identical_results(
 
 #[laravel::test]
 async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> laravel::Result<()> {
+    use runtime::{Claim, ToolPosition};
+
     let (scope, foreign, task, _) = fixtures().await?;
     let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
     let Admission::Acquired(first) = runtime::admit(&scope, run).await? else {
         panic!("initial admission");
+    };
+    let signature = "a".repeat(64);
+    let position = |sequence| ToolPosition {
+        surface: "provider",
+        sequence,
+        name: "test_tool",
+        signature: &signature,
+        invocation: "call_1",
+    };
+    let Claim::Fresh(call) = runtime::claim_tool(&scope, first, position(1)).await? else {
+        panic!("initial tool claim");
     };
     assert!(!runtime::pause(&foreign, run).await?);
     assert!(runtime::pause(&scope, run).await?);
     // Pause cannot enqueue another owner while the previous call is draining.
     assert!(!runtime::resume(&scope, run).await?);
     assert!(!runtime::checkpoint(&scope, first).await?);
+    assert_eq!(
+        runtime::claim_tool(&scope, first, position(2)).await?,
+        Claim::Inactive,
+    );
+    assert!(runtime::finish_tool(&scope, first, call, Some("encrypted".into())).await?);
     assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
     assert!(!runtime::resume(&foreign, run).await?);
     assert!(!runtime::resume_approval(&scope, run).await?);
@@ -222,6 +240,10 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
     assert_eq!(resumed.attempt(), first.attempt());
     assert!(!runtime::checkpoint(&scope, first).await?);
     assert!(runtime::checkpoint(&scope, resumed).await?);
+    assert_eq!(
+        runtime::claim_tool(&scope, resumed, position(1)).await?,
+        Claim::Replay("encrypted".into()),
+    );
     Ok(())
 }
 

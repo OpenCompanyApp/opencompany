@@ -161,9 +161,15 @@ pub async fn finish_tool(
     scope
         .serialize(async || {
             let now = Timestamp::now();
-            let Some((run, task)) = live_task(scope, lease, now).await? else {
+            // A control request prevents new calls, but the live owner must
+            // retain the definitive result of a side effect it already began.
+            let Some(run) = find_run(scope, lease.run_id()).await? else {
                 return Ok(false);
             };
+            if !lease.holds(&run, now) {
+                return Ok(false);
+            }
+            let task = task_for(scope, &run).await?;
             let Some(execution) = scope.find::<Execution>(id).await? else {
                 return Ok(false);
             };
