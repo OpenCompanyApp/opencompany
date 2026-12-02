@@ -147,7 +147,7 @@ impl Principal {
 
     /// Revalidate the exact credential that opened a long-lived request.
     /// The caller rechecks tenant membership and resource policy separately.
-    pub async fn refresh(&self) -> laravel::Result<Self> {
+    pub async fn refresh_credential(&self) -> laravel::Result<Self> {
         match &self.credential {
             Credential::Token { digest, .. } => {
                 let record = global_tables::token_by_digest(digest)
