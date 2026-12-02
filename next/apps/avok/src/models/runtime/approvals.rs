@@ -58,6 +58,14 @@ impl WorkspaceOwned for RuntimeApproval {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
+/// Load a Work decision through the runtime's workspace boundary.
+pub(crate) async fn find_approval(
+    scope: &WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<RuntimeApproval>> {
+    scope.find::<RuntimeApproval>(id.to_owned()).await
+}
+
 /// List pending Work approval cards in a chat channel already authorized for
 /// the caller. The Work authorization rules determine resolve capability.
 pub fn approval_cards(

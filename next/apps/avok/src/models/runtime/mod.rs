@@ -48,5 +48,5 @@ pub use identity::{AgentIdentity, agent_identity};
 mod events;
 
 mod approvals;
-pub(crate) use approvals::request_approval;
 pub use approvals::{RuntimeApproval, approval_cards};
+pub(crate) use approvals::{find_approval, request_approval};

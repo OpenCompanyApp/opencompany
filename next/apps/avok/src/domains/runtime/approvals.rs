@@ -10,7 +10,7 @@ use opencompany_authz::{
 
 use crate::models::{
     global_tables,
-    runtime::{RuntimeApproval, ToolPosition, request_approval},
+    runtime::{RuntimeApproval, ToolPosition, find_approval, request_approval},
     workspace_scope::WorkspaceScope,
 };
 
@@ -61,7 +61,7 @@ impl ApprovalHook for WorkApprovalHook {
 /// Notify the runtime after Work commits a human decision. Legacy approvals
 /// without an exact step binding stay in Work's own execution path.
 pub async fn resume_resolved_step(scope: &WorkspaceScope, approval: &str) -> laravel::Result<bool> {
-    let Some(row) = scope.find::<RuntimeApproval>(approval.to_owned()).await? else {
+    let Some(row) = find_approval(scope, approval).await? else {
         return Ok(false);
     };
     let Some(id) = row.run_id() else {
