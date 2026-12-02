@@ -3,7 +3,6 @@
 namespace App\Agents\Tools\System;
 
 use App\Domain\Work\Application\WorkVisibility;
-use Illuminate\Support\Str;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
@@ -25,12 +24,13 @@ class WaitForApproval implements Tool
         try {
             $approvalId = $request['approvalId'];
 
-            $approval = Str::isUuid($approvalId)
-                ? app(WorkVisibility::class)->approvals($this->agent, $this->agent->workspace)
-                    ->where('requester_id', $this->agent->id)->find($approvalId)
-                : null;
+            $approval = app(WorkVisibility::class)->approvals($this->agent, $this->agent->workspace)->find($approvalId);
             if (!$approval) {
                 return "Error: Approval request '{$approvalId}' not found.";
+            }
+
+            if ($approval->requester_id !== $this->agent->id) {
+                return 'Error: This approval was not requested by you.';
             }
 
             if ($approval->status !== 'pending') {

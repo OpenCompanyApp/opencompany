@@ -97,7 +97,7 @@ class WorkspaceSearch
             $matches = $this->matches($actor, $workspace, $term, $kind, legacy: true);
             $results[$kind] = match ($kind) {
                 'messages' => $matches->with(['author', 'channel'])->latest()->limit(20)->get(),
-                'tasks' => $this->work->withVisibleParent($actor, $matches, $workspace)->with('agent')->limit(10)->get(),
+                'tasks' => $matches->with('agent')->limit(10)->get(),
                 default => $matches->limit(10)->get(),
             };
         }
@@ -108,7 +108,7 @@ class WorkspaceSearch
     /**
      * Scope the query before testing names or content.
      *
-     * @return ($type is 'documents' ? Builder<Document> : Builder<Channel>|Builder<Message>|Builder<Task>|Builder<User>)
+     * @return ($type is 'documents' ? Builder<Document> : ($type is 'tasks' ? Builder<Task> : Builder<Channel>|Builder<Message>|Builder<User>))
      */
     private function matches(User $actor, Workspace $workspace, string $term, string $type, bool $legacy = false): Builder
     {
@@ -128,7 +128,7 @@ class WorkspaceSearch
             }), ['name', 'email']],
             'channels' => [$this->scopes->readableChannels($actor, $workspace), ['name', 'description']],
             'messages' => [Message::query()->whereIn('channel_id', $channels()), ['content']],
-            'tasks' => [$this->work->tasks($actor, $workspace), ['title', 'description']],
+            'tasks' => [$this->visibleTasks($actor, $workspace, $legacy), ['title', 'description']],
             'documents' => [Document::forWorkspace($workspace), ['title', 'content']],
             default => throw new \LogicException('Unvalidated search resource type.'),
         };
@@ -146,6 +146,14 @@ class WorkspaceSearch
                 }
             }
         });
+    }
+
+    /** @return Builder<Task> */
+    private function visibleTasks(User $actor, Workspace $workspace, bool $legacy): Builder
+    {
+        $tasks = $this->work->tasks($actor, $workspace);
+
+        return $legacy ? $this->work->withVisibleParent($actor, $tasks, $workspace) : $tasks;
     }
 
     /**

@@ -91,11 +91,11 @@ class RoutinesToolProvider implements BuiltInToolProvider
 
     public function createTool(string $class, User $agent, array $context = []): Tool
     {
-        // Create/update need the acting agent for workspace and author checks;
-        // the rest resolve scope through forWorkspace().
+        // Editing uses the acting agent for workspace and author checks.
+        // Reading run history uses the agent to scope visible Work.
         return match ($class) {
-            CreateRoutine::class, UpdateRoutine::class, DeleteRoutine::class => new $class($agent),
-            ListRoutines::class, GetRoutine::class, RunRoutine::class => new $class,
+            CreateRoutine::class, UpdateRoutine::class, DeleteRoutine::class, GetRoutine::class => new $class($agent),
+            ListRoutines::class, RunRoutine::class => new $class,
             default => throw new \RuntimeException("Unknown tool class: {$class}"),
         };
     }

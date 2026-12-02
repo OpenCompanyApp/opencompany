@@ -34,7 +34,11 @@ class WorkVisibility
         return $this->constrain(Task::query(), $actor, $workspace);
     }
 
-    /** A run can point at protected work and store its own channel and trace. @return Builder<AgentRunRecord> */
+    /**
+     * A run can point at protected work and store its own channel and trace.
+     *
+     * @return Builder<AgentRunRecord>
+     */
     public function runs(User $actor, Workspace $workspace): Builder
     {
         return $this->constrain(AgentRunRecord::query(), $actor, $workspace)
@@ -93,8 +97,9 @@ class WorkVisibility
      */
     public function withVisibleParent(User $actor, Builder $query, Workspace $workspace): Builder
     {
-        return $query->withExists(['parentTask as parent_is_visible' => fn (Builder $parent) =>
-            $this->constrain($parent, $actor, $workspace)]);
+        return $query->withExists([
+            'parentTask as parent_is_visible' => fn (Builder $parent) => $this->constrain($parent, $actor, $workspace),
+        ]);
     }
 
     /** Resolve a visible task ID without passing malformed values to a UUID column. */

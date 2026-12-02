@@ -32,10 +32,16 @@ class WorkspaceStatusService
      */
     public function gather(string $workspaceId, ?string $channelId = null, ?string $agentId = null, ?User $actor = null): array
     {
-        $tenant = $actor !== null ? Workspace::query()->findOrFail($workspaceId) : null;
-        $readableChannels = $tenant === null ? null : $this->work->channels($actor, $tenant)->select('channels.id');
-        $tasks = $tenant === null ? Task::query()->where('workspace_id', $workspaceId) : $this->work->tasks($actor, $tenant);
-        $approvals = $tenant === null ? ApprovalRequest::query()->where('workspace_id', $workspaceId) : $this->work->approvals($actor, $tenant);
+        if ($actor === null) {
+            $readableChannels = null;
+            $tasks = Task::query()->where('workspace_id', $workspaceId);
+            $approvals = ApprovalRequest::query()->where('workspace_id', $workspaceId);
+        } else {
+            $tenant = Workspace::query()->findOrFail($workspaceId);
+            $readableChannels = $this->work->channels($actor, $tenant)->select('channels.id');
+            $tasks = $this->work->tasks($actor, $tenant);
+            $approvals = $this->work->approvals($actor, $tenant);
+        }
 
         // A legacy status request may provide a channel directly. Never descend
         // into its messages or runs unless the caller can read it.

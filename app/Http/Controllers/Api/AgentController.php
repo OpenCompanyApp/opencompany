@@ -101,7 +101,7 @@ class AgentController extends Controller
     {
         $this->authorization->authorize($request->user(), 'agent.read', workspace());
 
-        return response()->json($query->handle(workspace(), $id));
+        return response()->json($query->handle(workspace(), $id, $request->user()));
     }
 
     /**

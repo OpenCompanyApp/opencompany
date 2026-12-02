@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Events\ApprovalCreated;
 use App\Events\TaskUpdated;
 use App\Events\WorkApprovalChanged;
@@ -367,6 +368,7 @@ class WorkContractTest extends TestCase
         $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'cancel'], ['{task}' => $root->id]);
         $this->assertSame('pending', $hiddenChild->fresh()->status);
         $this->assertSame('pending', $approval->fresh()->status);
+        $this->assertSame(ApprovalResolutionPolicy::DENY_CHANNEL, app(ApprovalResolutionPolicy::class)->decide($approval, $viewer)['code']);
 
         $this->actingAs($participant);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: $taskPath)->assertJsonPath('steps.0.id', $step->id);

@@ -252,9 +252,10 @@ class WorkspaceToolProvider implements BuiltInToolProvider
             // No-arg tools
             ListAgents::class,
             ListMembers::class,
-            GetAgentDetails::class,
             ListIntegrations::class,
             ListAvailableModels::class => new $class,
+
+            GetAgentDetails::class => new GetAgentDetails($agent),
 
             // Needs permissionService + tool_registry (ToolRegistry instance via context)
             GetAgentPermissions::class => new GetAgentPermissions($this->permissionService, $context['tool_registry']),
