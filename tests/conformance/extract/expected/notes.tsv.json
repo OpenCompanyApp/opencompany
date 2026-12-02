@@ -1,0 +1,13 @@
+{
+  "kind": "csv",
+  "content_hash": "53173362508973f15c7fce3fbd37617e36317b20722aa2583ad0884b82fc34da",
+  "extractor_version": 1,
+  "cache_key": "993653a28b3a6e78886813d77ae7f2460b1ee74c625700b50a0a44b99dde41fc",
+  "output": {
+    "type": "text",
+    "text": "Region\tQ1\nNorth\t10\n",
+    "needs_ocr": false,
+    "pages": null
+  },
+  "warnings": []
+}

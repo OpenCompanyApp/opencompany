@@ -1,0 +1,13 @@
+{
+  "kind": "docx",
+  "content_hash": "2154cafac9b4ba8620cb066d770e20d188f6778e1a7443b722a255ddac90c2d4",
+  "extractor_version": 1,
+  "cache_key": "db19e6a5b2108713de1a2e9bb08c868b6003b324c614ad48c8fd80f356f6b6ee",
+  "output": {
+    "type": "text",
+    "text": "# Quarterly report\n\nRevenue grew 12% year over year. See the appendix.1\n\nKept sentence. Inserted sentence.\n\n## Findings\n\n- First bullet\n  - Nested bullet\n- Style-bound bullet\n1. Numbered one\n2. Numbered two\n  a. Letter a\n\n| Region | Q1 | Notes |\n| --- | --- | --- |\n| North | 10 | pipe \\| here<br>second line |\n\nText box contents\n\nA paragraph around the text box.\n\nFooter note reference\n\n## Footnotes\n\n- The footnote text.\n",
+    "needs_ocr": false,
+    "pages": null
+  },
+  "warnings": []
+}

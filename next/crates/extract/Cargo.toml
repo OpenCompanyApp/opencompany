@@ -1,0 +1,32 @@
+[package]
+name = "opencompany-extract"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Text projections for PDF, Office, CSV and image files, extracted in a sandboxed child"
+
+[dependencies]
+calamine = { version = "0.39", features = ["dates"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff", "webp"] }
+# The worker disallows thread creation. Keep lopdf's optional Rayon pool off.
+lopdf = { version = "0.42", default-features = false }
+opencompany-sandbox = { path = "../sandbox" }
+pdf-extract = "0.12"
+quick-xml = "0.42"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+zip = { version = "9.1", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "oc-extract-worker"
+path = "src/bin/oc-extract-worker.rs"
