@@ -16,8 +16,10 @@ use crate::{
     Session, ShellError, SimpleCommand as Command, Stream, WriteAuthorization, normalize_path,
     parse_options, parse_script, reference,
 };
+use crate::{ExecutionMode, ExecutionOptions, IntendedChange, ItemReceipt};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
 
 type Result<T> = std::result::Result<T, ShellError>;
 
@@ -84,6 +86,12 @@ pub struct Execution {
     pub output_truncated: bool,
     /// Command-specific metadata.
     pub result: Value,
+    /// Full preview changes when dry-run was selected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub intended_changes: Option<Vec<IntendedChange>>,
+    /// Outcomes of items run through the batch interface.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub receipts: Vec<ItemReceipt>,
 }
 
 /// Execute a command line against the app's workspace-bound VFS.
@@ -126,7 +134,36 @@ pub fn execute_registered(
     cursor: Option<&str>,
     commands: &CommandRegistry<'_>,
 ) -> Result<Execution> {
+    execute_with_options(
+        filesystem,
+        source,
+        session,
+        limits,
+        commands,
+        ExecutionOptions {
+            cursor,
+            ..ExecutionOptions::default()
+        },
+    )
+}
+
+/// Execute with mode and authenticated resume receipts supplied by the host.
+pub fn execute_with_options(
+    filesystem: &mut dyn Filesystem,
+    source: &str,
+    session: &mut Session,
+    limits: Limits,
+    commands: &CommandRegistry<'_>,
+    options: ExecutionOptions<'_>,
+) -> Result<Execution> {
     filesystem.assert_bound_workspace()?;
+    let mut preview_session;
+    let session = if options.mode == ExecutionMode::DryRun {
+        preview_session = session.clone();
+        &mut preview_session
+    } else {
+        session
+    };
     session.cwd = normalize_path(&session.cwd, "/");
     let budget = ScriptBudget::new(limits.max_steps, limits.wall_time);
     let script = parse_script(source)?;
@@ -138,9 +175,20 @@ pub fn execute_registered(
         .flat_map(|pipeline| &pipeline.stages)
     {
         budget.check_time()?;
-        preflight(stage.simple(), registry, commands)?;
+        preflight(stage.simple(), registry, commands, options.mode)?;
     }
-    let mut run = Run {
+    filesystem.begin_execution(options.mode)?;
+    let run = Run {
+        mode: options.mode,
+        successful_items: options
+            .resume
+            .iter()
+            .filter(|receipt| receipt.proves_success())
+            .map(|receipt| receipt.key.as_str())
+            .collect(),
+        seen_items: BTreeSet::new(),
+        receipts: Vec::new(),
+        item_key: None,
         filesystem,
         budget,
         session,
@@ -155,9 +203,22 @@ pub fn execute_registered(
         class: "browse",
         truncated: false,
         glob_was_cut: false,
-        pending_cursor: cursor.filter(|cursor| !cursor.is_empty()),
+        pending_cursor: options.cursor.filter(|cursor| !cursor.is_empty()),
         next_cursor: None,
     };
+    let result = run_script(run, script, registry, commands);
+    if options.mode == ExecutionMode::DryRun {
+        filesystem.discard_preview();
+    }
+    result
+}
+
+fn run_script(
+    mut run: Run<'_>,
+    script: crate::Script,
+    registry: &Reference,
+    commands: &CommandRegistry<'_>,
+) -> Result<Execution> {
     let mut pending: Option<ShellError> = None;
     let mut metadata = json!([]);
     for group in script.pipelines {
@@ -175,24 +236,41 @@ pub fn execute_registered(
                 metadata = pipeline.result;
                 run.display.append(&pipeline.stdout);
             }
-            Err(error) => return Err(run.with_output(error)),
+            Err(error) => {
+                pending = Some(error);
+                break;
+            }
         }
     }
-    if let Some(error) = pending {
-        return Err(run.with_output(error));
-    }
+    let changes = run.collect_changes();
+    let intended_changes = match (pending, changes) {
+        (Some(error), changes) => return Err(run.with_output(error, changes)),
+        (None, Err(error)) => return Err(run.with_output(error, Ok(None))),
+        (None, Ok(changes)) => changes,
+    };
     let (stdout, output_truncated) = run.display.finish();
+    let stdout = match display_text(stdout) {
+        Ok(text) => text,
+        Err(mut error) => {
+            if let Some(data) = error.context.as_object_mut() {
+                add_run_artifacts(data, &run.receipts, Ok(intended_changes));
+            }
+            return Err(error);
+        }
+    };
     Ok(Execution {
         ok: true,
         exit_code: run.session.last_status,
         cwd: run.session.cwd.clone(),
         class: run.class,
-        stdout: display_text(stdout)?,
+        stdout,
         stderr: run.stderr,
         truncated: run.truncated,
         next_cursor: run.next_cursor,
         output_truncated,
         result: metadata,
+        intended_changes,
+        receipts: run.receipts,
     })
 }
 
@@ -200,8 +278,15 @@ fn preflight(
     command: &Command,
     registry: &Reference,
     commands: &CommandRegistry<'_>,
+    mode: ExecutionMode,
 ) -> Result<()> {
     if let Some(registered) = commands.app_command(&command.words[0]) {
+        let wants_help = discovery::wanted(&command.words[1..], &command.literal[1..]);
+        if mode == ExecutionMode::DryRun && !wants_help && !registered.supports_dry_run() {
+            return Err(ShellError::unsupported(
+                "This command cannot run in dry-run mode.",
+            ));
+        }
         return registered.preflight(&command.words[1..]);
     }
     let (name, spec) = resolve(registry, registry::bin_name(&command.words[0]))?;
@@ -290,6 +375,11 @@ fn resolve<'a>(registry: &'a Reference, name: &str) -> Result<(&'a str, &'a Comm
 }
 
 struct Run<'a> {
+    mode: ExecutionMode,
+    successful_items: BTreeSet<&'a str>,
+    seen_items: BTreeSet<String>,
+    receipts: Vec<ItemReceipt>,
+    item_key: Option<String>,
     filesystem: &'a mut dyn Filesystem,
     budget: ScriptBudget,
     session: &'a mut Session,
@@ -407,6 +497,14 @@ impl Run<'_> {
                 }
                 let command_impl = command_impl
                     .ok_or_else(|| ShellError::unsupported(format!("Cannot execute {name}.")))?;
+                if self.mode == ExecutionMode::DryRun
+                    && spec.is_none()
+                    && !command_impl.supports_dry_run()
+                {
+                    return Err(ShellError::unsupported(
+                        "This command cannot run in dry-run mode.",
+                    ));
+                }
                 command_impl.run(&mut CommandContext {
                     run: self,
                     commands,
@@ -825,6 +923,8 @@ impl Run<'_> {
             .source
             .trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
         self.filesystem.authorize_write(WriteAuthorization {
+            mode: self.mode,
+            item_key: self.item_key.as_deref(),
             command: self.source,
             subject,
             path,
@@ -838,7 +938,18 @@ impl Run<'_> {
         }
     }
 
-    fn with_output(self, mut error: ShellError) -> ShellError {
+    fn collect_changes(&mut self) -> Result<Option<Vec<IntendedChange>>> {
+        if self.mode == ExecutionMode::DryRun {
+            return self.filesystem.intended_changes().map(Some);
+        }
+        Ok(None)
+    }
+
+    fn with_output(
+        self,
+        mut error: ShellError,
+        changes: Result<Option<Vec<IntendedChange>>>,
+    ) -> ShellError {
         let (bytes, _) = self.display.finish();
         let stdout = String::from_utf8(bytes).unwrap_or_default();
         let mut data = error.context.as_object().cloned().unwrap_or_default();
@@ -857,8 +968,29 @@ impl Run<'_> {
         if let Some(cursor) = self.next_cursor {
             data.insert("next_cursor".into(), Value::String(cursor));
         }
+        add_run_artifacts(&mut data, &self.receipts, changes);
         error.context = Value::Object(data);
         error
+    }
+}
+
+/// Preserve batch and preview progress even when a command or display fails.
+fn add_run_artifacts(
+    data: &mut Map<String, Value>,
+    receipts: &[ItemReceipt],
+    changes: Result<Option<Vec<IntendedChange>>>,
+) {
+    if !receipts.is_empty() {
+        data.insert("receipts".into(), json!(receipts));
+    }
+    match changes {
+        Ok(Some(changes)) => {
+            data.insert("intended_changes".into(), json!(changes));
+        }
+        Err(preview_error) => {
+            data.insert("preview_error".into(), json!(preview_error));
+        }
+        Ok(None) => {}
     }
 }
 

@@ -16,6 +16,7 @@ mod path;
 mod printf;
 mod redirect;
 mod reference;
+mod run_options;
 mod sed;
 mod session;
 mod syntax;
@@ -27,6 +28,7 @@ pub use error::ShellError;
 pub use execute::{
     CommandContext, CommandHelp, CommandRegistry, Execution, Limits, RuntimeCommand as Command,
     Segment as CommandOutput, execute, execute_registered, execute_with_cursor,
+    execute_with_options,
 };
 pub use filesystem::{
     Content, Entry, FileKind, Filesystem, PageLimits, ReadPage, WriteAuthorization,
@@ -37,6 +39,9 @@ pub use paging::{CursorBinding, CursorPayload};
 pub use path::normalize_path;
 pub use printf::{PrintfValue, awk_printf, shell_printf};
 pub use reference::{CommandSpec, Reference, reference};
+pub use run_options::{
+    ChangeDetail, ExecutionMode, ExecutionOptions, IntendedChange, ItemOutcome, ItemReceipt,
+};
 pub use sed::SedProgram;
 pub use session::{Session, SessionOptions, Variable};
 pub use syntax::{

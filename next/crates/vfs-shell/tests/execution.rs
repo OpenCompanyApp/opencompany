@@ -13,6 +13,11 @@ struct Memory {
     nodes: BTreeMap<String, Option<Vec<u8>>>,
     events: Vec<Value>,
     needs_approval: bool,
+    preview_enabled: bool,
+    preview_base: Option<BTreeMap<String, Option<Vec<u8>>>>,
+    preview_changes: Vec<vfs_shell::IntendedChange>,
+    item_key: Option<String>,
+    write_items: Vec<Option<String>>,
 }
 
 impl Memory {
@@ -169,7 +174,34 @@ impl Filesystem for Memory {
         })
     }
 
+    fn begin_execution(&mut self, mode: vfs_shell::ExecutionMode) -> Result<(), ShellError> {
+        if mode == vfs_shell::ExecutionMode::DryRun {
+            if !self.preview_enabled {
+                return Err(ShellError::unsupported("Fixture preview disabled."));
+            }
+            self.preview_base = Some(self.nodes.clone());
+        }
+        Ok(())
+    }
+
+    fn intended_changes(&mut self) -> Result<Vec<vfs_shell::IntendedChange>, ShellError> {
+        Ok(std::mem::take(&mut self.preview_changes))
+    }
+
+    fn discard_preview(&mut self) {
+        self.nodes = self.preview_base.take().expect("preview exists");
+    }
+
+    fn set_item_key(&mut self, key: Option<&str>) {
+        self.item_key = key.map(str::to_owned);
+    }
+
     fn authorize_write(&mut self, request: WriteAuthorization<'_>) -> Result<(), ShellError> {
+        assert_eq!(request.item_key, self.item_key.as_deref());
+        if request.mode == vfs_shell::ExecutionMode::DryRun {
+            assert!(self.preview_base.is_some());
+            return Ok(());
+        }
         self.events.push(json!({
             "operation": "authorize", "tool": "vfs_exec", "action": "exec_write",
             "subject": request.subject, "required_tools": ["vfs_exec", "vfs_write"],
@@ -191,7 +223,23 @@ impl Filesystem for Memory {
         bytes: &[u8],
         version: Option<&str>,
     ) -> Result<(), ShellError> {
-        self.nodes.insert(path.into(), Some(bytes.to_vec()));
+        let old = self
+            .nodes
+            .insert(path.into(), Some(bytes.to_vec()))
+            .flatten();
+        if self.preview_base.is_some() {
+            self.preview_changes.push(vfs_shell::IntendedChange {
+                path: path.into(),
+                operation: "overwrite".into(),
+                item_key: self.item_key.clone(),
+                detail: vfs_shell::ChangeDetail::BeforeAfter {
+                    old,
+                    new: Some(bytes.to_vec()),
+                },
+            });
+            return Ok(());
+        }
+        self.write_items.push(self.item_key.clone());
         self.events.push(json!({
             "operation": "write", "path": path, "mode": "overwrite", "version": version,
             "permission_already_checked": true, "content": String::from_utf8_lossy(bytes),
@@ -211,6 +259,7 @@ impl Filesystem for Memory {
             .expect("patch path")
             .as_mut()
             .expect("patch file");
+        let old = self.preview_base.is_some().then(|| entry.clone());
         let body = std::str::from_utf8(entry).expect("text file");
         *entry = body
             .replacen(
@@ -219,6 +268,18 @@ impl Filesystem for Memory {
                 1,
             )
             .into_bytes();
+        if let Some(old) = old {
+            self.preview_changes.push(vfs_shell::IntendedChange {
+                path: path.into(),
+                operation: "patch".into(),
+                item_key: self.item_key.clone(),
+                detail: vfs_shell::ChangeDetail::BeforeAfter {
+                    old: Some(old),
+                    new: Some(entry.clone()),
+                },
+            });
+            return Ok(());
+        }
         self.events.push(
             json!({ "operation": "patch", "path": path, "patch": patch, "version": version }),
         );
@@ -512,4 +573,162 @@ fn stops_at_the_execution_budget_before_the_next_mutation() {
     assert_eq!(error.context["stdout"], "first\n");
     assert_eq!(session.last_status, 2);
     assert!(fs.events.is_empty());
+}
+
+#[test]
+fn previews_changes_with_read_your_writes_and_discards_them_on_exit() {
+    use vfs_shell::{ExecutionMode, ExecutionOptions, execute_with_options};
+    let mut fs = Memory::new(&json!({ "/files": null, "/files/target": "old\n" }));
+    fs.preview_enabled = true;
+    fs.needs_approval = true;
+    let mut session = Session::new("/");
+    let options = ExecutionOptions {
+        mode: ExecutionMode::DryRun,
+        ..ExecutionOptions::default()
+    };
+    let run = execute_with_options(
+        &mut fs,
+        "cd files; echo new >> target; cat target",
+        &mut session,
+        Limits::default(),
+        &Default::default(),
+        options,
+    )
+    .expect("preview can read its own append");
+    assert_eq!(run.stdout, "old\nnew\n");
+    assert_eq!(run.exit_code, 0);
+    let changes = run.intended_changes.expect("preview change set");
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].path, "/files/target");
+    assert!(matches!(&changes[0].detail,
+        vfs_shell::ChangeDetail::BeforeAfter { old: Some(old), new: Some(new) }
+            if old == b"old\n" && new == b"old\nnew\n"
+    ));
+    assert_eq!(
+        fs.nodes["/files/target"].as_deref(),
+        Some(b"old\n".as_slice())
+    );
+    assert_eq!(session.cwd, "/");
+    assert!(fs.events.is_empty());
+
+    let error = execute_with_options(
+        &mut fs,
+        "echo temporary >/files/new; cat /missing",
+        &mut session,
+        Limits::default(),
+        &Default::default(),
+        options,
+    )
+    .expect_err("missing input");
+    assert_eq!(error.context["intended_changes"][0]["path"], "/files/new");
+    assert!(!fs.nodes.contains_key("/files/new"));
+}
+
+#[test]
+fn receipts_skip_only_prior_successes_and_survive_approval() {
+    use vfs_shell::{
+        Command, CommandContext, CommandHelp, CommandOutput, CommandRegistry, ExecutionMode,
+        ExecutionOptions, ItemOutcome, ItemReceipt, execute_with_options,
+    };
+    struct Batch;
+    impl Command for Batch {
+        fn run(&self, cx: &mut CommandContext<'_, '_>) -> Result<CommandOutput, ShellError> {
+            for key in cx.argv().to_vec() {
+                let item = cx.run_item(&key, |cx| {
+                    let path = format!("/files/{key}");
+                    if key == "failed" {
+                        return Err(ShellError::invalid("Fixture item failed."));
+                    }
+                    if key == "approval" {
+                        return Err(ShellError::new(
+                            "approval_required",
+                            "Fixture approval.",
+                            json!({}),
+                        ));
+                    }
+                    cx.authorize_write(&path)?;
+                    cx.filesystem().overwrite(&path, b"done\n", None)
+                });
+                if let Err(error) = item
+                    && error.code == "approval_required"
+                {
+                    return Err(error);
+                }
+            }
+            Ok(CommandOutput::default())
+        }
+    }
+
+    let mut registry = CommandRegistry::default();
+    registry
+        .register(
+            "batch",
+            CommandHelp {
+                summary: "Fixture batch".into(),
+                usage: "batch ITEM ...".into(),
+                markdown: String::new(),
+            },
+            &Batch,
+        )
+        .expect("register batch");
+    let resume = [
+        ItemReceipt {
+            key: "done".into(),
+            mode: ExecutionMode::Apply,
+            outcome: ItemOutcome::Ok,
+            error_code: None,
+        },
+        ItemReceipt {
+            key: "preview".into(),
+            mode: ExecutionMode::DryRun,
+            outcome: ItemOutcome::Ok,
+            error_code: None,
+        },
+    ];
+    let mut fs = Memory::new(&json!({ "/files": null }));
+    let preview_error = execute_with_options(
+        &mut fs,
+        "echo staged >/files/first; batch preview",
+        &mut Session::new("/files"),
+        Limits::default(),
+        &registry,
+        ExecutionOptions {
+            mode: ExecutionMode::DryRun,
+            ..ExecutionOptions::default()
+        },
+    )
+    .expect_err("app commands must opt into previews before any writes");
+    assert_eq!(
+        preview_error.message,
+        "This command cannot run in dry-run mode."
+    );
+    assert!(!fs.nodes.contains_key("/files/first"));
+
+    let result = execute_with_options(
+        &mut fs,
+        "batch done preview failed approval",
+        &mut Session::new("/files"),
+        Limits::default(),
+        &registry,
+        ExecutionOptions {
+            resume: &resume,
+            ..ExecutionOptions::default()
+        },
+    )
+    .expect_err("pending batch approval");
+    let receipts: Vec<ItemReceipt> = serde_json::from_value(result.context["receipts"].clone())
+        .expect("typed receipts survive the error envelope");
+    assert_eq!(
+        receipts.iter().map(|r| r.outcome).collect::<Vec<_>>(),
+        [
+            ItemOutcome::Skipped {
+                previously_succeeded: true
+            },
+            ItemOutcome::Ok,
+            ItemOutcome::Failed,
+            ItemOutcome::NeedsApproval,
+        ]
+    );
+    assert_eq!(fs.write_items, [Some("preview".into())]);
+    assert!(fs.item_key.is_none());
 }

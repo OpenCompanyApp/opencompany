@@ -49,6 +49,57 @@ impl CommandContext<'_, '_> {
         self.run.budget.step()
     }
 
+    /// Whether this invocation is previewing changes.
+    pub fn mode(&self) -> crate::ExecutionMode {
+        self.run.mode
+    }
+
+    /// Run one batch item unless a verified receipt proves it already
+    /// succeeded. A callback reports item failure through its error result.
+    /// Approval errors are recorded and returned for the caller to propagate.
+    pub fn run_item<T>(
+        &mut self,
+        key: &str,
+        execute: impl FnOnce(&mut Self) -> Result<T, ShellError>,
+    ) -> Result<Option<T>, ShellError> {
+        use crate::{ItemOutcome, ItemReceipt};
+        self.checkpoint()?;
+        if key.is_empty() || key.len() > 1024 || !self.run.seen_items.insert(key.to_owned()) {
+            return Err(ShellError::invalid("Invalid or duplicate batch item key."));
+        }
+        let mode = self.run.mode;
+        if self.run.successful_items.contains(key) {
+            self.run.receipts.push(ItemReceipt {
+                key: key.to_owned(),
+                mode,
+                outcome: ItemOutcome::Skipped {
+                    previously_succeeded: true,
+                },
+                error_code: None,
+            });
+            return Ok(None);
+        }
+        let previous = self.run.item_key.replace(key.to_owned());
+        self.run.filesystem.set_item_key(Some(key));
+        let result = execute(self);
+        self.run.item_key = previous;
+        self.run
+            .filesystem
+            .set_item_key(self.run.item_key.as_deref());
+        let outcome = match &result {
+            Ok(_) => ItemOutcome::Ok,
+            Err(error) if error.code == "approval_required" => ItemOutcome::NeedsApproval,
+            Err(_) => ItemOutcome::Failed,
+        };
+        self.run.receipts.push(ItemReceipt {
+            key: key.to_owned(),
+            mode,
+            outcome,
+            error_code: result.as_ref().err().map(|error| error.code.to_owned()),
+        });
+        result.map(Some)
+    }
+
     /// Compose shell and write permission before staging a mutation.
     pub fn authorize_write(&mut self, path: &str) -> Result<(), ShellError> {
         self.run.authorize(path)
@@ -61,6 +112,11 @@ pub trait Command {
     /// Validate the literal argv before any pipeline executes.
     fn preflight(&self, _argv: &[String]) -> Result<(), ShellError> {
         Ok(())
+    }
+
+    /// Opt in only when all effects go through the preview overlay.
+    fn supports_dry_run(&self) -> bool {
+        false
     }
 
     /// Conservative replay effect for app-provided commands.

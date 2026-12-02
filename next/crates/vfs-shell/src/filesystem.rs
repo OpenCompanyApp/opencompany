@@ -1,6 +1,6 @@
 //! App boundary for virtual reads, directory checks and governed writes.
 
-use crate::ShellError;
+use crate::{ExecutionMode, IntendedChange, ShellError};
 
 /// Exact bytes and an optimistic version from the same authorized read.
 pub struct Content {
@@ -41,6 +41,11 @@ pub struct ReadPage {
 
 /// The app evaluates the composed shell/write permission before a file mutation.
 pub struct WriteAuthorization<'a> {
+    /// Dry-run authorization must check visibility and policy without
+    /// submitting an approval or committing any effects.
+    pub mode: ExecutionMode,
+    /// Stable batch item currently staging this mutation, if any.
+    pub item_key: Option<&'a str>,
     /// Original command line for policy and audit.
     pub command: &'a str,
     /// Trimmed line used as the replay subject.
@@ -80,6 +85,36 @@ pub struct Entry {
 /// overlay and commit its changes after execution. Commit, rollback, and
 /// approval of the completed change set remain host responsibilities.
 pub trait Filesystem {
+    /// Select the run's workspace view before the first command. Accepting
+    /// dry-run requires a disposable overlay. Every mutation method stages
+    /// into it and later reads see the staged state. Drop or discard the
+    /// overlay at the end of the invocation and never commit it.
+    fn begin_execution(&mut self, mode: ExecutionMode) -> Result<(), ShellError> {
+        if mode == ExecutionMode::DryRun {
+            return Err(ShellError::unsupported(
+                "This filesystem cannot stage dry-run changes.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Collect all changes staged in the dry-run overlay. The adapter applies
+    /// access checks and returns full change evidence, independently of stdout.
+    fn intended_changes(&mut self) -> Result<Vec<IntendedChange>, ShellError> {
+        Err(ShellError::unsupported(
+            "This filesystem cannot report dry-run changes.",
+        ))
+    }
+
+    /// Discard any dry-run state once the shell has collected the preview,
+    /// including when execution fails. A disposable adapter may drop its
+    /// overlay with the adapter itself.
+    fn discard_preview(&mut self) {}
+
+    /// Tag staged effects with the active batch item. Restore the enclosing
+    /// item (or clear the tag) when the item returns.
+    fn set_item_key(&mut self, _key: Option<&str>) {}
+
     /// Fail before preflight if the binding is absent or mismatched.
     fn assert_bound_workspace(&mut self) -> Result<(), ShellError>;
 
@@ -127,7 +162,7 @@ pub trait Filesystem {
     /// Evaluate the composed permission gate. A pending approval stops the line.
     fn authorize_write(&mut self, request: WriteAuthorization<'_>) -> Result<(), ShellError>;
 
-    /// Write exact bytes after the shell/write gate passes. The mount still
+    /// Write or stage exact bytes after the shell/write gate passes. The mount still
     /// applies resource permissions and atomically checks the version.
     fn overwrite(
         &mut self,
@@ -136,7 +171,7 @@ pub trait Filesystem {
         expected_version: Option<&str>,
     ) -> Result<(), ShellError>;
 
-    /// Apply a targeted text patch through the app policy and version check.
+    /// Apply or stage a targeted text patch through the app policy and version check.
     fn patch_text(
         &mut self,
         path: &str,

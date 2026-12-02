@@ -44,6 +44,16 @@ iteration and call-depth limits. The shell executes virtual commands only.
   Appends and in-place edits pass the version of the bytes they read.
   For GIN-2800, the app can supply one copy-on-write overlay per run and
   commit the resulting change set through policy, approval and audit.
+- `execute_with_options` accepts dry-run mode (GIN-2825). The host supplies a
+  disposable overlay that serves staged writes to subsequent reads. The
+  runner returns the intended changes alongside the shell output and discards
+  the preview. Dry-run uses a copy of the session. App commands must opt in
+  and route their effects through that overlay.
+- Explicit batches can call `CommandContext::run_item` with a stable item key
+  (GIN-2820). The runner tags staged effects with that key and returns item
+  receipts, including on approval pauses. The host checks receipt scope and
+  forwards successful apply receipts only after their effects are durable.
+  Future shell loops and `xargs` can use the same receipt contract.
 - Mount adapters own authentication and binding of opaque cursor tokens.
   The pure cursor module checks decoded payloads and binds their state to
   the path, adapter and actor scope.
