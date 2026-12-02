@@ -260,7 +260,7 @@ impl Mount for TablesMount {
             .await
             .map_err(|error| domain_error(path, error))?;
         let facts = actor.editor_facts(path).await?;
-        let editor = actor.editor(&facts);
+        let editor = actor.mount_editor(&facts);
         if rest == "rows/new.json" {
             let bytes = match write {
                 Write::Content {

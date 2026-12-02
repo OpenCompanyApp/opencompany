@@ -8,7 +8,7 @@ use serde_json::Value;
 use super::{CausalityDepthExceeded, EventLog};
 
 /// A chain shared by events, routines, runs and agent delegations.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Causality {
     id: Uuid,
     depth: u32,
@@ -93,7 +93,7 @@ pub enum EventRoute {
 
 /// New workspace log entry. The authorized scope supplies its workspace and the
 /// repository assigns its event ID, cursor position and first recorded timestamp.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct EventEnvelope {
     pub event_type: EventType,
     pub source: Id,

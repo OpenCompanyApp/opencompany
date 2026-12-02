@@ -397,7 +397,9 @@ impl DirectTool {
             ),
             ..Default::default()
         };
-        let (_, execution) = host::execute(
+        let host::StagedInvocation {
+            result: execution, ..
+        } = host::execute(
             actor,
             mounts,
             self.encryption.clone(),
@@ -410,7 +412,6 @@ impl DirectTool {
                 commands: Vec::new(),
             },
             audit,
-            self.events,
             call,
         )
         .await?;

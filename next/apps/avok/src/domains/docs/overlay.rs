@@ -36,10 +36,22 @@ pub(crate) struct Drafts {
 
 type DirectoryNames = Vec<(String, String, bool)>;
 
+#[derive(serde::Serialize, serde::Deserialize)]
 enum Operation {
     Create(String, Create, String),
     Edit(String, Edit, String),
     Trash(String, bool, String, String),
+}
+
+/// Publication inputs retained while an invocation waits for a decision.
+/// The workspace association is checked against the resumed runtime actor.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct PreparedDocuments {
+    workspace: Option<Uuid>,
+    base: Vec<Document>,
+    metadata: BTreeMap<String, DocumentHeader>,
+    names: Vec<(Option<String>, DirectoryNames)>,
+    journal: Vec<Operation>,
 }
 
 /// A sparse flag override for descendants that do not need a body snapshot.
@@ -397,17 +409,31 @@ impl Drafts {
         Ok(())
     }
 
+    /// Drop the working view while preserving the original versions and edits.
+    pub(crate) fn prepare(self) -> PreparedDocuments {
+        PreparedDocuments {
+            workspace: self.workspace.map(|scope| scope.id()),
+            base: self.base.into_values().map(Arc::unwrap_or_clone).collect(),
+            metadata: self.metadata,
+            names: self.names.into_iter().collect(),
+            journal: self.journal,
+        }
+    }
+}
+
+impl PreparedDocuments {
     /// Validate first-read versions under the caller's workspace write lock
     /// and publish the exact journal through Docs. The caller must propagate
     /// any failure out of its transaction, including receipt/audit failures.
     pub(crate) async fn publish(self, service: &Documents) -> laravel::Result<()> {
-        if self.journal.is_empty() {
+        if self.journal.is_empty() && self.metadata.is_empty() && self.names.is_empty() {
             return Ok(());
         }
-        if self.workspace != Some(service.scope) {
+        if self.workspace != Some(service.scope.id()) {
             return Err(laravel::abort(404));
         }
         let live = Tree::scoped(&service.scope).await?;
+        let bodies: BTreeMap<_, _> = self.base.iter().map(|row| (&row.id, row)).collect();
         for (id, old) in &self.metadata {
             let path = format!("/docs/by-id/{id}");
             let Ok(now) = live.find(id, None) else {
@@ -415,7 +441,7 @@ impl Drafts {
             };
             service.authorize(&live, now, "document.read")?;
             let metadata_changed = !same_revision(old, now);
-            if let Some(base) = self.base.get(id) {
+            if let Some(&base) = bodies.get(id) {
                 let current = docs::document(&service.scope, id).await?;
                 if metadata_changed || version_token(base) != version_token(&current) {
                     return Err(conflict(&path, old, Some(now), Some((base, &current))));

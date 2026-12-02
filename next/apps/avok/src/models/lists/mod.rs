@@ -14,6 +14,7 @@ pub(crate) mod repository;
 
 /// Legacy project or list item. The associated workspace owns the whole tree.
 #[model(table = "list_items")]
+#[derive(serde::Deserialize)]
 pub struct ListItem {
     pub id: String,
     pub workspace_id: Uuid,

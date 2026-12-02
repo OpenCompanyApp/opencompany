@@ -64,6 +64,8 @@ pub struct ToolContext<'a> {
     pub approval: &'a dyn ApprovalHook,
     lease: Lease,
     approved: bool,
+    review_required: bool,
+    grant_authorized: bool,
     authorized_class: ActionClass,
 }
 
@@ -84,6 +86,8 @@ impl<'a> ToolContext<'a> {
             approval,
             on_behalf_of: run.on_behalf_of_user_id.as_deref(),
             approved: false,
+            review_required: false,
+            grant_authorized: false,
             authorized_class: ActionClass::Unknown,
         }
     }
@@ -95,6 +99,12 @@ impl<'a> ToolContext<'a> {
     /// The guard resolved a human decision for this exact invocation.
     pub(crate) fn human_approved(&self) -> bool {
         self.approved
+    }
+
+    /// Preflight authorized this exact claim through a scoped exception.
+    /// A one-time grant is already consumed by the time the tool publishes.
+    pub(crate) fn grant_authorized(&self) -> bool {
+        self.grant_authorized
     }
 
     /// Action class evaluated by the guard for this exact invocation.
@@ -131,6 +141,12 @@ pub trait Tool: Send + Sync {
         None
     }
 
+    /// Allow a trusted publisher to prepare a private change set before
+    /// asking a human. Hard denies still stop the call before staging.
+    fn stages_approval(&self, _arguments: &Value) -> bool {
+        false
+    }
+
     /// Record a rejection or approval pause before any tool effects are claimed.
     async fn gate_audit(
         &self,
@@ -161,18 +177,20 @@ pub enum GateNotice {
     Pending(Uuid),
 }
 
-/// Trusted shell outcome for a single command that requested approval
-/// before claiming side effects. The outer tool may safely retry its slot.
+/// Trusted procedure outcomes that park the original provider slot.
 #[derive(Debug)]
-pub(crate) struct ParkedShell(pub Uuid);
+pub(crate) enum ParkedTool {
+    NestedShell(Uuid),
+    ChangeSet(Uuid),
+}
 
-impl std::fmt::Display for ParkedShell {
+impl std::fmt::Display for ParkedTool {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        out.write_str("The shell command is waiting for approval.")
+        out.write_str("The tool is waiting for approval.")
     }
 }
 
-impl std::error::Error for ParkedShell {}
+impl std::error::Error for ParkedTool {}
 
 /// Authority to discover and invoke other registered tools under the current
 /// run. Nested calls still traverse the registry's normal guard.
@@ -180,9 +198,69 @@ pub struct RegistryCall<'a> {
     registry: &'a ToolRegistry,
     guard: &'a ToolGuard<'a>,
     parent: &'a CallSlot,
+    position: &'a ToolPosition<'a>,
+    pin: &'a CallPin,
+    claim: Uuid,
+    stages_approval: bool,
 }
 
 impl RegistryCall<'_> {
+    /// The authorized preflight deferred consent until the set is staged.
+    pub(crate) fn review_required(&self) -> bool {
+        self.guard.context.review_required
+    }
+
+    /// Persist the exact staged batch and release its execution claim in
+    /// one transition. A resumed invocation can only publish this batch.
+    pub(crate) async fn park_change_set(&self, review: Value) -> laravel::Result<Uuid> {
+        let context = self.guard.context;
+        if !self.stages_approval || context.human_approved() {
+            return Err(laravel::Error::msg(
+                "Cannot park a change set in this slot.",
+            ));
+        }
+        context
+            .scope
+            .serialize(async || {
+                let row = runtime::request_approval(
+                    context.scope,
+                    context.lease,
+                    *self.position,
+                    self.pin,
+                    Some(review),
+                )
+                .await?
+                .ok_or_else(|| laravel::Error::msg("Could not request change-set approval."))?;
+                if !runtime::release_parked_tool(
+                    context.scope,
+                    context.lease,
+                    self.claim,
+                    self.position,
+                )
+                .await?
+                {
+                    return Err(laravel::Error::msg("VFS run ownership was lost."));
+                }
+                Ok(Uuid::parse_str(&row.id)?)
+            })
+            .await
+    }
+
+    /// Load only a decision accepted by normal preflight at this exact slot.
+    pub(crate) async fn approved_change_set(
+        &self,
+    ) -> laravel::Result<Option<runtime::RuntimeApproval>> {
+        let context = self.guard.context;
+        if !self.stages_approval || !context.human_approved() {
+            return Ok(None);
+        }
+        Ok(
+            runtime::approval_for_position(context.scope, context.run.id, self.position)
+                .await?
+                .filter(|row| row.status == "approved" && row.change_set().is_some()),
+        )
+    }
+
     /// Enumerate the effective tool catalog, checking current permission for
     /// each entry. Explicitly denied tools leave no discoverable entry.
     pub(crate) async fn discover(&self) -> laravel::Result<Vec<ToolDefinition>> {
@@ -382,6 +460,8 @@ enum Preflight {
     Claim {
         claim: Claim,
         human_approved: bool,
+        review_required: bool,
+        grant_authorized: bool,
         authorized_class: ActionClass,
     },
     Return(Invocation),
@@ -392,6 +472,7 @@ struct PreflightPolicy<'a> {
     tool: PolicyContext,
     composed: Option<ComposedPolicy>,
     can_park: bool,
+    stages_approval: bool,
 }
 
 struct Entry {
@@ -580,6 +661,9 @@ impl ToolRegistry {
         };
         let pin = CallPin::for_call(context, &position, entry.spec.action_class, composed);
         let policy = guard.policy.context(context, &entry.spec, call).await?;
+        let stages_approval = matches!(slot.surface, Surface::Provider)
+            && entry.spec.source == ToolSource::BuiltIn
+            && entry.executable.stages_approval(&call.arguments);
         // Never hold the workspace lock during tool execution. Keep only the
         // live grant decision, optional consumption and execution claim atomic.
         let outcome = context
@@ -595,19 +679,29 @@ impl ToolRegistry {
                         tool: policy,
                         composed,
                         can_park,
+                        stages_approval,
                     },
                 )
                 .await
             })
             .await?;
-        let (claim, human_approved, authorized_class) = match outcome {
-            Preflight::Claim {
-                claim,
-                human_approved,
-                authorized_class,
-            } => (claim, human_approved, authorized_class),
-            Preflight::Return(invocation) => return Ok(invocation),
-        };
+        let (claim, human_approved, review_required, grant_authorized, authorized_class) =
+            match outcome {
+                Preflight::Claim {
+                    claim,
+                    human_approved,
+                    review_required,
+                    grant_authorized,
+                    authorized_class,
+                } => (
+                    claim,
+                    human_approved,
+                    review_required,
+                    grant_authorized,
+                    authorized_class,
+                ),
+                Preflight::Return(invocation) => return Ok(invocation),
+            };
         match claim {
             Claim::Inactive => Ok(Invocation::Inactive),
             Claim::Ambiguous => Err(laravel::Error::msg(
@@ -625,6 +719,8 @@ impl ToolRegistry {
             Claim::Fresh(id) => {
                 let active = ToolContext {
                     approved: human_approved,
+                    review_required,
+                    grant_authorized,
                     authorized_class,
                     ..*context
                 };
@@ -633,26 +729,40 @@ impl ToolRegistry {
                     ..*guard
                 };
                 let Some(result) = self
-                    .execute_claimed(&active_guard, &slot, entry, call)
+                    .execute_claimed(
+                        &active_guard,
+                        (&slot, &position, &pin, id),
+                        entry,
+                        call,
+                        stages_approval,
+                    )
                     .await?
                 else {
                     return Ok(Invocation::Inactive);
                 };
                 if slot.surface.as_str() == Surface::Provider.as_str()
-                    && call.name == "vfs_exec"
                     && let Err(error) = &result
-                    && let Some(ParkedShell(approval)) = error.downcast_ref::<ParkedShell>()
+                    && let Some(parked) = error.downcast_ref::<ParkedTool>()
                 {
-                    if !Box::pin(runtime::release_parked_shell(
-                        context.scope,
-                        guard.lease,
-                        id,
-                    ))
-                    .await?
-                    {
-                        return Ok(Invocation::Inactive);
+                    match parked {
+                        ParkedTool::ChangeSet(approval) if stages_approval => {
+                            return Ok(Invocation::Parked(*approval));
+                        }
+                        ParkedTool::NestedShell(approval) if call.name == "vfs_exec" => {
+                            if !Box::pin(runtime::release_parked_tool(
+                                context.scope,
+                                guard.lease,
+                                id,
+                                &position,
+                            ))
+                            .await?
+                            {
+                                return Ok(Invocation::Inactive);
+                            }
+                            return Ok(Invocation::Parked(*approval));
+                        }
+                        _ => {}
                     }
-                    return Ok(Invocation::Parked(*approval));
                 }
                 let Ok(output) = result else {
                     Box::pin(runtime::finish_tool(context.scope, guard.lease, id, None)).await?;
@@ -695,6 +805,7 @@ impl ToolRegistry {
             mut tool,
             composed,
             can_park,
+            stages_approval,
         } = policy;
         let context = guard.context;
         let Some((run, task)) =
@@ -767,6 +878,18 @@ impl ToolRegistry {
             }
         }
         if decision.effect == Effect::Deny {
+            if stages_approval
+                && let Some(mut row) =
+                    runtime::approval_for_position(context.scope, run.id, position).await?
+                && row.status == "approved"
+                && let Some(set) = row.change_set()
+                && set["ciphertext"].is_string()
+                && let Some(items) = set["items"].as_array()
+            {
+                let receipts =
+                    runtime::change_set_receipts(items, "aborted", Some(decision.reason_code));
+                runtime::complete_change_set(context.scope, &mut row, receipts).await?;
+            }
             executable
                 .gate_audit(context, call, GateNotice::Denied(decision.reason_code))
                 .await?;
@@ -778,6 +901,8 @@ impl ToolRegistry {
             return Ok(Preflight::Claim {
                 claim: prior,
                 human_approved: false,
+                review_required: false,
+                grant_authorized: false,
                 authorized_class,
             });
         }
@@ -797,10 +922,11 @@ impl ToolRegistry {
         }
         // A later grant cannot silently override an existing rejection or
         // change the binding of a step that already asked a human.
-        let human_approved = if decision.effect == Effect::ApprovalRequired
-            || runtime::approval_for_position(context.scope, context.run.id, position)
-                .await?
-                .is_some()
+        let prior = runtime::approval_for_position(context.scope, context.run.id, position).await?;
+        let review_required =
+            stages_approval && prior.is_none() && decision.effect == Effect::ApprovalRequired;
+        let human_approved = if (decision.effect == Effect::ApprovalRequired && !review_required)
+            || prior.is_some()
         {
             match context
                 .approval
@@ -827,9 +953,9 @@ impl ToolRegistry {
         let claim = Box::pin(runtime::claim_tool(context.scope, guard.lease, *position)).await?;
         // A live grant can authorize the claim without counting as approval of
         // a backing domain operation. Preserve that distinction for the tool.
+        let grant_authorized = !human_approved && decision.reason_code == "policy_grant";
         if matches!(claim, Claim::Fresh(_))
-            && !human_approved
-            && decision.reason_code == "policy_grant"
+            && grant_authorized
             && let Some(id) = grants.once
         {
             grants::consume_once(context.scope, id).await?;
@@ -837,6 +963,8 @@ impl ToolRegistry {
         Ok(Preflight::Claim {
             claim,
             human_approved,
+            review_required,
+            grant_authorized,
             authorized_class,
         })
     }
@@ -846,11 +974,13 @@ impl ToolRegistry {
     async fn execute_claimed(
         &self,
         guard: &ToolGuard<'_>,
-        slot: &CallSlot,
+        invocation: (&CallSlot, &ToolPosition<'_>, &CallPin, Uuid),
         entry: &Entry,
         call: &ToolCall,
+        stages_approval: bool,
     ) -> laravel::Result<Option<laravel::Result<Value>>> {
         let context = guard.context;
+        let (slot, position, pin, claim) = invocation;
         let execute = entry.executable.execute_registered(
             context,
             call.arguments.clone(),
@@ -858,6 +988,10 @@ impl ToolRegistry {
                 registry: self,
                 guard,
                 parent: slot,
+                position,
+                pin,
+                claim,
+                stages_approval,
             },
         );
         tokio::pin!(execute);

@@ -33,7 +33,8 @@ impl ApprovalHook for WorkApprovalHook {
         pin: &CallPin,
         _: &Decision,
     ) -> laravel::Result<Approval> {
-        let Some(row) = request_approval(context.scope, context.lease(), *position, pin).await?
+        let Some(row) =
+            request_approval(context.scope, context.lease(), *position, pin, None).await?
         else {
             return Ok(Approval::Denied);
         };
@@ -74,7 +75,7 @@ pub async fn resume_resolved_step(scope: &WorkspaceScope, approval: &str) -> lar
 
 /// Recheck that the recorded responder is an authorized human in this
 /// workspace. Legacy orphaned or manually forged non-human decisions fail shut.
-async fn valid_human_decision(
+pub(crate) async fn valid_human_decision(
     scope: &WorkspaceScope,
     row: &RuntimeApproval,
 ) -> laravel::Result<bool> {

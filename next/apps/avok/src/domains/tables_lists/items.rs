@@ -22,7 +22,7 @@ pub(crate) const PRIORITIES: &[&str] = &["low", "medium", "high", "urgent"];
 
 /// Values that can be supplied on creation. IDs are resolved in the editor's
 /// workspace and collaborators are validated before replacing the set.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct NewItem {
     pub title: String,
     pub description: Option<String>,
@@ -38,15 +38,40 @@ pub struct NewItem {
 
 /// Changes to an existing project or item. Nested options distinguish a
 /// missing field from a nullable field explicitly cleared by the caller.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ItemEdit {
     pub title: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::domains::docs::present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub description: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "crate::domains::docs::present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub parent_id: Option<Option<String>>,
     pub status: Option<String>,
     pub priority: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "crate::domains::docs::present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub assignee_id: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "crate::domains::docs::present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub channel_id: Option<Option<String>>,
+    #[serde(
+        default,
+        deserialize_with = "crate::domains::docs::present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub due_date: Option<Option<Date>>,
     pub collaborator_ids: Option<Vec<String>>,
     pub position: Option<i32>,

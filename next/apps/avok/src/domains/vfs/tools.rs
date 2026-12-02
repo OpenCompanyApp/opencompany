@@ -14,14 +14,24 @@ use crate::{
     domains::{
         events::EventLog,
         runtime::tools::{
-            ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
-            ToolSpec,
+            ComposedPolicy, GateNotice, ParkedTool, RegistryCall, Tool, ToolContext, ToolRegistry,
+            ToolSource, ToolSpec,
         },
     },
-    models::vfs as store,
+    models::{
+        runtime::{self, RuntimeApproval},
+        vfs as store,
+    },
 };
 
-use super::{Binding, audit::Audit, docs::DocsMount, host, mounts::MountRegistry};
+use super::{
+    Binding,
+    audit::Audit,
+    change_set::{ChangeSet, Publication},
+    docs::DocsMount,
+    host,
+    mounts::{MountRegistry, domain_error},
+};
 
 /// Register the workspace VFS through the same gate as other runtime tools.
 pub fn register_tools(
@@ -108,6 +118,11 @@ impl Tool for ShellTool {
         })
     }
 
+    fn stages_approval(&self, arguments: &Value) -> bool {
+        self.composed_policy(arguments)
+            .is_some_and(|policy| !policy.preview)
+    }
+
     async fn gate_audit(
         &self,
         context: &ToolContext<'_>,
@@ -145,6 +160,24 @@ impl Tool for ShellTool {
             vfs_shell::write_action(command).is_some(),
         )
         .map_err(|error| laravel::Error::msg(error.message))?;
+        if let Some(approval) = call.approved_change_set().await? {
+            let ciphertext = approval
+                .change_set()
+                .and_then(|set| set["ciphertext"].as_str())
+                .ok_or_else(|| laravel::Error::msg("Missing approved VFS journal."))?;
+            let frozen: FrozenShell =
+                serde_json::from_str(&self.encryption.decrypt_string(ciphertext)?)?;
+            if approval.change_set().and_then(|set| set["id"].as_str())
+                != Some(frozen.changes.id.to_string().as_str())
+            {
+                return Err(laravel::Error::msg(
+                    "Approved VFS journal does not match the card.",
+                ));
+            }
+            return self
+                .publish_shell(&actor, &call, frozen, Some(approval))
+                .await;
+        }
         let definitions = call.discover().await?;
         let executable: Vec<_> = definitions
             .iter()
@@ -200,13 +233,16 @@ impl Tool for ShellTool {
             mode,
             commands: executable,
         };
-        let (session, result) = host::execute(
+        let host::StagedInvocation {
+            session,
+            result,
+            changes,
+        } = host::execute(
             &actor,
             &mounts,
             self.encryption.clone(),
             input,
             &mut audit,
-            self.events,
             &call,
         )
         .await?;
@@ -218,22 +254,6 @@ impl Tool for ShellTool {
             result.as_ref().map(|_| None),
         )?;
         audit.flush(actor.scope(), self.events).await?;
-        if mode == ExecutionMode::Apply {
-            let ciphertext = self
-                .encryption
-                .encrypt_string(&serde_json::to_string(&session)?)?;
-            // Check ownership under the same runtime lock as the session
-            // update, so a stopped worker cannot overwrite a resumed cwd.
-            actor
-                .scope()
-                .serialize(async || {
-                    if !context.checkpoint().await? {
-                        return Err(laravel::Error::msg("VFS run ownership was lost."));
-                    }
-                    store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await
-                })
-                .await?;
-        }
         let primary = command
             .split(|c: char| c.is_whitespace() || "|;&".contains(c))
             .next()
@@ -257,7 +277,122 @@ impl Tool for ShellTool {
                 "Run `ls /` to see workspace mounts and `help` for commands. Your working directory persists for this run."
             );
         }
+        if let Some(changes) = changes {
+            return self
+                .publish_shell(
+                    &actor,
+                    &call,
+                    FrozenShell {
+                        changes,
+                        session,
+                        output,
+                    },
+                    None,
+                )
+                .await;
+        }
+        if mode == ExecutionMode::Apply {
+            self.save_session(&actor, &session).await?;
+        }
         Ok(output)
+    }
+}
+
+/// Private shell state preserved with the staged set. Approval never reparses
+/// the source, replays a registered read, or re-resolves a target path.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct FrozenShell {
+    changes: ChangeSet,
+    session: Session,
+    output: Value,
+}
+
+impl ShellTool {
+    async fn publish_shell(
+        &self,
+        actor: &Binding<'_>,
+        call: &RegistryCall<'_>,
+        frozen: FrozenShell,
+        approval: Option<RuntimeApproval>,
+    ) -> laravel::Result<Value> {
+        let FrozenShell {
+            changes,
+            mut session,
+            mut output,
+        } = frozen;
+        let id = changes.id;
+        let items = changes.items();
+        let approval_id = approval.as_ref().map(|row| row.id.clone());
+        match Box::pin(changes.publish(actor, self.events, call.review_required(), approval)).await
+        {
+            Ok(Publication::NeedsApproval(changes)) => {
+                let frozen = FrozenShell {
+                    changes: *changes,
+                    session,
+                    output,
+                };
+                let ciphertext = self
+                    .encryption
+                    .encrypt_string(&serde_json::to_string(&frozen)?)?;
+                let approval = call
+                    .park_change_set(json!({
+                        "id": id, "items": items, "ciphertext": ciphertext,
+                    }))
+                    .await?;
+                return Err(laravel::Error::new(422, ParkedTool::ChangeSet(approval)));
+            }
+            Ok(Publication::Applied(receipt)) => {
+                output["change_set"] = receipt;
+            }
+            Err(error) => {
+                let error = domain_error("/", error);
+                let receipts = runtime::change_set_receipts(&items, "aborted", Some(error.code));
+                let mut audit = Audit::default();
+                audit.failure(actor, "commit", "/", Instant::now(), None, &error)?;
+                audit.flush(actor.scope(), self.events).await?;
+                if let Some(approval) = approval_id {
+                    actor
+                        .scope()
+                        .serialize(async || {
+                            if !actor.context.checkpoint().await? {
+                                return Err(laravel::Error::msg("VFS run ownership was lost."));
+                            }
+                            let mut row = runtime::find_approval(actor.scope(), &approval)
+                                .await?
+                                .ok_or_else(|| laravel::abort(404))?;
+                            runtime::complete_change_set(actor.scope(), &mut row, receipts.clone())
+                                .await
+                        })
+                        .await?;
+                }
+                let mut failure = failure(error);
+                failure["stdout"] = std::mem::take(&mut output["stdout"]);
+                if let Some(receipts) = output.get_mut("receipts") {
+                    host::abort_batch_receipts(receipts);
+                    failure["receipts"] = std::mem::take(receipts);
+                }
+                failure["change_set"] = json!({"id": id, "receipts": receipts});
+                session.last_status = 1;
+                output = failure;
+            }
+        }
+        self.save_session(actor, &session).await?;
+        Ok(output)
+    }
+
+    async fn save_session(&self, actor: &Binding<'_>, session: &Session) -> laravel::Result<()> {
+        let ciphertext = self
+            .encryption
+            .encrypt_string(&serde_json::to_string(session)?)?;
+        actor
+            .scope()
+            .serialize(async || {
+                if !actor.context.checkpoint().await? {
+                    return Err(laravel::Error::msg("VFS run ownership was lost."));
+                }
+                store::save(actor.scope(), actor.context.run.id, actor.agent, ciphertext).await
+            })
+            .await
     }
 }
 
@@ -365,6 +500,7 @@ fn failure(mut error: ShellError) -> Value {
     let stdout = take("stdout").unwrap_or_else(|| json!(""));
     let stderr = take("stderr");
     let receipts = take("receipts");
+    let change_set = take("change_set");
     let mut output = json!({"ok": false, "exit_code": exit_code, "stdout": stdout, "error": error});
     if let Some(stderr) =
         stderr.filter(|stderr| stderr.as_str().is_some_and(|text| !text.is_empty()))
@@ -375,6 +511,9 @@ fn failure(mut error: ShellError) -> Value {
         receipts.filter(|items| items.as_array().is_some_and(|items| !items.is_empty()))
     {
         output["receipts"] = receipts;
+    }
+    if let Some(change_set) = change_set {
+        output["change_set"] = change_set;
     }
     output
 }

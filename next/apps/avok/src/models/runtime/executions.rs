@@ -164,12 +164,14 @@ pub(crate) async fn existing_tool(
     Ok(Some(Claim::Ambiguous))
 }
 
-/// Release an outer shell claim after its single nested command parked
-/// before claiming any effects. Other started claims remain ambiguous.
-pub(crate) async fn release_parked_shell(
+/// Release a provider claim before staged effects publish. The caller has
+/// parked a nested shell command or persisted a frozen change-set approval.
+/// Other started claims remain ambiguous.
+pub(crate) async fn release_parked_tool(
     scope: &WorkspaceScope,
     lease: Lease,
     id: Uuid,
+    position: &ToolPosition<'_>,
 ) -> laravel::Result<bool> {
     scope
         .serialize(async || {
@@ -184,8 +186,12 @@ pub(crate) async fn release_parked_shell(
             };
             if execution.agent_run_id != run.id
                 || execution.status != "running"
-                || execution.tool_name != "vfs_exec"
                 || execution.surface != "provider"
+                || execution.surface != position.surface
+                || execution.sequence != position.sequence
+                || execution.tool_name != position.name
+                || execution.signature != position.signature
+                || execution.tool_invocation_id.as_deref() != Some(position.invocation)
             {
                 return Ok(false);
             }
