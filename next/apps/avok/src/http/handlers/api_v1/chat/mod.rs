@@ -1,6 +1,6 @@
 //! Request adapters for the OpenAPI chat area.
 
-mod pagination;
+pub(crate) mod pagination;
 mod resources;
 mod runtime;
 mod typing;

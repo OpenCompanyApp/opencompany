@@ -5,7 +5,8 @@ mod executions;
 pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, response_steps};
 mod runs;
 pub(crate) use runs::{
-    dispatch_due, ensure_chat_task, heartbeat_tool, overview_tasks, reserve_dispatch, task_prompt,
+    dispatch_due, ensure_chat_task, finish_from_work, heartbeat_tool, overview_tasks,
+    reserve_dispatch, task_prompt,
 };
 
 pub use runs::{
@@ -31,6 +32,7 @@ pub(crate) use providers::{integration_keys, provider_settings, seed_model_setti
 pub(crate) use super::agents::grants::tool_permission;
 
 mod journal;
+pub(crate) use journal::UsageRow;
 pub(crate) use journal::record_compaction_usage;
 pub use journal::{TurnUsage, save_journal};
 

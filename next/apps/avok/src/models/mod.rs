@@ -20,3 +20,4 @@ pub mod workspace_scope;
 pub mod workspaces;
 
 pub mod runtime;
+pub(crate) mod work;

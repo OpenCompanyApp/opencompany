@@ -3,6 +3,7 @@
 mod agents_people;
 mod docs;
 mod tables_lists;
+mod work;
 mod workspace_admin;
 
 use laravel::str::Uuid;
@@ -54,5 +55,6 @@ pub(super) async fn run() -> laravel::Result<()> {
     agents_people::seed(&authorized, &owner.id).await?;
     docs::seed(&authorized, &owner.id).await?;
     tables_lists::seed(authorized.scope(), &owner.id).await?;
-    workspace_admin::seed(authorized.scope()).await
+    workspace_admin::seed(authorized.scope()).await?;
+    work::seed(&authorized, &owner.id).await
 }

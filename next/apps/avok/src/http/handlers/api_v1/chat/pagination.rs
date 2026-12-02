@@ -14,14 +14,24 @@ use super::invalid;
 
 /// Check Laravel's native history cursor before it reaches the query builder.
 /// The builder otherwise silently treats an invalid token as the first page.
-pub(super) fn validate_history_cursor(encoded: Option<&str>) -> laravel::Result<()> {
+pub(crate) fn validate_history_cursor(encoded: Option<&str>) -> laravel::Result<()> {
     validate_timestamp_cursor(encoded, "messages", false)
 }
 
 /// Check an ordered runtime or message cursor, including its native ID type.
-pub(super) fn validate_timestamp_cursor(
+pub(crate) fn validate_timestamp_cursor(
     encoded: Option<&str>,
     table: &str,
+    uuid_key: bool,
+) -> laravel::Result<()> {
+    validate_time_key_cursor(encoded, table, "created_at", uuid_key)
+}
+
+/// Validate an ordered timestamp field and its unique ID tiebreaker.
+pub(crate) fn validate_time_key_cursor(
+    encoded: Option<&str>,
+    table: &str,
+    time_key: &str,
     uuid_key: bool,
 ) -> laravel::Result<()> {
     let Some(encoded) = encoded else {
@@ -29,7 +39,7 @@ pub(super) fn validate_timestamp_cursor(
     };
     let value = decode(encoded)?;
     let timestamp = value
-        .get(format!("{table}.created_at"))
+        .get(format!("{table}.{time_key}"))
         .and_then(Value::as_object);
     let id_key = format!("{table}.id");
     let valid_time = timestamp.is_some_and(|time| {
@@ -64,7 +74,7 @@ pub(super) fn validate_timestamp_cursor(
 
 /// Paginate an already-filtered snapshot by ID. The first and last keys
 /// remain meaningful after a participant or conversation disappears.
-pub(super) fn page_by_id<T>(
+pub(crate) fn page_by_id<T>(
     mut items: Vec<T>,
     id: impl Fn(&T) -> &str,
     limit: usize,
@@ -111,7 +121,7 @@ pub(super) fn page_by_id<T>(
 }
 
 /// Expose only the API v1 cursor metadata from the framework paginator.
-pub(super) fn metadata<T>(page: &CursorPaginator<T>) -> CursorMeta {
+pub(crate) fn metadata<T>(page: &CursorPaginator<T>) -> CursorMeta {
     CursorMeta {
         next_cursor: page.next_cursor(),
         prev_cursor: page.previous_cursor(),
