@@ -16,6 +16,7 @@ final class RoutineRunResource extends V1Resource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        $agent = $this->agent;
         $error = $this->result['error'] ?? null;
         $result = $this->result;
         $duration = $result['execution_time_ms'] ?? $result['generation_time_ms'] ?? null;
@@ -26,7 +27,7 @@ final class RoutineRunResource extends V1Resource
             'status' => $this->status,
             'run_number' => isset($this->context['run_number']) ? (int) $this->context['run_number'] : null,
             'routine_version' => isset($this->context['routine_version']) ? (int) $this->context['routine_version'] : null,
-            'agent_name' => $this->agent?->workspace_id === $this->workspace_id ? $this->agent?->name : null,
+            'agent_name' => $agent !== null && $agent->workspace_id === $this->workspace_id ? $agent->name : null,
             'started_at' => self::timestamp($this->started_at),
             'completed_at' => self::timestamp($this->completed_at),
             'created_at' => self::timestamp($this->created_at),
