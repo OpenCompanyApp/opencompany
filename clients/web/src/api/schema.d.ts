@@ -2230,6 +2230,26 @@ export interface paths {
         patch: operations["updateMemorySettings"];
         trace?: never;
     };
+    "/workspaces/{workspace}/memory/summary-model-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List providers and models available for conversation summaries */
+        get: operations["listMemorySummaryModelProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/embedding-models": {
         parameters: {
             query?: never;
@@ -6299,6 +6319,21 @@ export interface components {
             model_context_windows?: {
                 [key: string]: number;
             };
+        };
+        MemorySummaryModel: {
+            id: string;
+            name: string;
+        };
+        MemorySummaryProvider: {
+            id: components["schemas"]["Id"];
+            name: string;
+            icon: string;
+            configured: boolean;
+            models: components["schemas"]["MemorySummaryModel"][];
+        };
+        MemorySummaryProviderPage: {
+            data: components["schemas"]["MemorySummaryProvider"][];
+            meta: components["schemas"]["CursorMeta"];
         };
         MemoryModel: {
             id: components["schemas"]["Id"];
@@ -12825,6 +12860,39 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listMemorySummaryModelProviders: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of providers and their summary model choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemorySummaryProviderPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];

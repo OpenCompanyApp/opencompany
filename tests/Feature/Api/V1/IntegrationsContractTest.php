@@ -54,6 +54,7 @@ class IntegrationsContractTest extends TestCase
             ['GET', '/mcp-servers/{server}'], ['PATCH', '/mcp-servers/{server}'], ['DELETE', '/mcp-servers/{server}'],
             ['POST', '/mcp-servers/{server}/connection-check'], ['POST', '/mcp-servers/{server}/tool-discovery'],
             ['GET', '/memory/settings'], ['PATCH', '/memory/settings'],
+            ['GET', '/memory/summary-model-providers'],
             ['GET', '/embedding-models'], ['GET', '/reranking-models'],
             ['GET', '/ollama/status'], ['POST', '/ollama/model-pulls'],
             ['GET', '/installation/codex/connection'], ['DELETE', '/installation/codex/connection'],
@@ -187,6 +188,11 @@ class IntegrationsContractTest extends TestCase
     {
         $this->actingAs(User::factory()->create());
         $this->requestContract('GET', '/memory/settings', 200);
+        $path = '/memory/summary-model-providers';
+        $providers = $this->requestContract('GET', $path.'?limit=1', 200, template: $path)
+            ->assertJsonStructure(['data' => [['id', 'configured', 'models']]])
+            ->assertJsonPath('meta.has_more', true);
+        $this->requestContract('GET', $path.'?limit=1&cursor='.$providers->json('meta.next_cursor'), 200, template: $path);
         $this->requestContract('PATCH', '/memory/settings', 200, ['memory_reranking_enabled' => false])
             ->assertJsonPath('memory_reranking_enabled', false);
         $this->requestContract('GET', '/embedding-models', 200)->assertJsonStructure(['data', 'meta']);

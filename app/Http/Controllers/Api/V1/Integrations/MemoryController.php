@@ -10,8 +10,10 @@ use App\Http\Requests\V1\Integrations\MemorySettingsRequest;
 use App\Http\Requests\V1\Integrations\PullOllamaModelRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Integrations\MemoryModelResource;
+use App\Http\Resources\V1\Integrations\MemoryProviderResource;
 use App\Http\Resources\V1\Integrations\MemorySettingsResource;
 use App\Http\Resources\V1\Integrations\OllamaStatusResource;
+use App\Services\Ai\ModelCatalog;
 use App\Services\Ai\ModelRuntimeCatalog;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -38,6 +40,14 @@ class MemoryController
         $this->settings->update($request->validated());
 
         return new MemorySettingsResource($this->settings->read());
+    }
+
+    /** Includes installation-configured providers alongside workspace credentials. */
+    public function summaryProviders(CatalogCursorRequest $request, ModelCatalog $models): CursorResourceCollection
+    {
+        $this->authorization->authorize($request->actor(), 'settings.read', workspace());
+
+        return new CursorResourceCollection($request->page($models->providerOptions(workspace()->id)), MemoryProviderResource::class);
     }
 
     public function embeddingModels(CatalogCursorRequest $request): CursorResourceCollection

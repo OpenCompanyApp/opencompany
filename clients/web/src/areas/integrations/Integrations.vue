@@ -117,6 +117,21 @@
             </button>
             <button
               type="button"
+              :aria-pressed="activeCategory === 'memory' && !searchQuery"
+              :class="[
+                'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-full whitespace-nowrap shrink-0',
+                activeCategory === 'memory' && !searchQuery
+                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+              ]"
+              @click="setCategory('memory')"
+            >
+              <Icon name="ph:brain" class="w-4 h-4 shrink-0" />
+              Memory
+            </button>
+
+            <button
+              type="button"
               class="ai-gateway-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0"
               @click="showAiGatewayConfigModal = true"
             >
@@ -223,6 +238,21 @@
             <span v-if="mcpCategory" class="ml-auto text-[10px] opacity-60">{{ mcpCategory.integrations.length }}</span>
           </button>
 
+          <button
+            type="button"
+            :aria-pressed="activeCategory === 'memory' && !searchQuery"
+            :class="[
+              'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-md w-full text-left',
+              activeCategory === 'memory' && !searchQuery
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+            ]"
+            @click="setCategory('memory')"
+          >
+            <Icon name="ph:brain" class="w-4 h-4 shrink-0" />
+            Memory
+          </button>
+
           <!-- AI Gateway -->
           <button
             type="button"
@@ -248,14 +278,14 @@
         <!-- Main Content -->
         <main class="flex-1 min-w-0 overflow-y-auto">
           <div
-            v-if="integrationStatusError"
+            v-if="integrationStatusError && activeCategory !== 'memory'"
             role="alert"
             class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
           >
             {{ integrationStatusError }}
             <button type="button" class="shrink-0 underline" @click="loadIntegrationStatus">Retry</button>
           </div>
-          <p v-if="loadingDirectory" role="status" class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+          <p v-if="loadingDirectory && activeCategory !== 'memory'" role="status" class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
             Loading integrations…
           </p>
 
@@ -286,6 +316,8 @@
               <p class="text-sm text-neutral-500 dark:text-neutral-400">No integrations match your search</p>
             </div>
           </template>
+
+          <MemoryPanel v-else-if="activeCategory === 'memory'" />
 
           <!-- Installed View -->
           <template v-else-if="activeCategory === 'installed'">
@@ -687,6 +719,7 @@ import ProviderConfigModal from './ProviderConfigModal.vue'
 import CodexConfigModal from './CodexConfigModal.vue'
 import DynamicConfigModal from './DynamicConfigModal.vue'
 import McpConfigModal from './McpConfigModal.vue'
+import MemoryPanel from './MemoryPanel.vue'
 import AiGatewayConfigModal from './AiGatewayConfigModal.vue'
 import { providerKind, useIntegrationQueries, type Provider, type ProviderKind } from './queries'
 import { useIntegrationMutations } from './mutations'

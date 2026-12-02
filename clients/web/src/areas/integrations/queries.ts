@@ -96,6 +96,10 @@ export function useIntegrationQueries() {
     memory: () => read(['memory'], async (workspace, signal) => requireData(await api.GET(
       '/workspaces/{workspace}/memory/settings', { params: { path: { workspace } }, signal },
     ))),
+    memorySummaryProviders: () => read(['memory-summary-providers'], (workspace, signal) =>
+      allPages(async cursor => requireData(await api.GET('/workspaces/{workspace}/memory/summary-model-providers', {
+        params: { path: { workspace }, query: { cursor, limit: 100 } }, signal,
+      })))),
     memoryModels: (kind: 'embedding' | 'reranking') => read(['memory-models', kind], (workspace, signal) =>
       allPages(async cursor => requireData(await api.GET(`/workspaces/{workspace}/${kind}-models` as const, {
         params: { path: { workspace }, query: { cursor, limit: 100 } }, signal,

@@ -1,6 +1,7 @@
 import { ref, reactive, computed, watch, onScopeDispose } from 'vue'
 import type { Ref } from 'vue'
 import type { components } from '@/api/schema'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useIntegrationQueries } from './queries'
 import { useIntegrationMutations } from './mutations'
 import { readOllamaPull } from './ollamaStream'
@@ -8,14 +9,18 @@ import { readOllamaPull } from './ollamaStream'
 type Schema = components['schemas']
 type MemorySettingsData = Schema['MemoryModelSettings']
 type Model = Schema['MemoryModel'] & { providerName: string }
-type ProviderInfo = Pick<Schema['ProviderSettings'], 'id' | 'name' | 'icon' | 'configured'> & {
-  models: { id: string; name: string }[]
-}
+type ProviderInfo = Schema['MemorySummaryProvider']
 type ProviderGroup = { provider: string; providerName: string; configured: boolean; models: Model[] }
+
+// Only the first colon separates the provider from the model. Ollama IDs can include a tag.
+function parseModel(value: string) {
+  const separator = value.indexOf(':')
+  return separator === -1 ? [value, ''] : [value.slice(0, separator), value.slice(separator + 1)]
+}
 
 export function useMemorySettings(initialMemory: MemorySettingsData) {
   const queries = useIntegrationQueries()
-  const mutations = useIntegrationMutations()
+  const mutations = useIntegrationMutations(useCurrentWorkspace().id.value)
   const error = ref('')
   const saving = ref(false)
   const saved = ref(false)
@@ -27,6 +32,7 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
     disposed = true
     download?.abort()
     if (saveTimer) clearTimeout(saveTimer)
+    void saveMemory()
   })
 
   // --- Core settings state ---
@@ -42,7 +48,7 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
   const selectedSummaryModel = ref('')
 
   function parseSummaryModel(value: string) {
-    const parts = value.split(':', 2)
+    const parts = parseModel(value)
     selectedSummaryProvider.value = parts[0] || ''
     selectedSummaryModel.value = parts[1] || ''
   }
@@ -81,7 +87,7 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
   const pullProgress = ref<{ percent: number; status: string } | null>(null)
 
   function parseEmbeddingModel(value: string) {
-    const [provider, model] = value.split(':', 2)
+    const [provider, model] = parseModel(value)
     if (provider === 'ollama') {
       embeddingSource.value = 'self-hosted'
       selectedOllamaModel.value = model || ''
@@ -221,7 +227,7 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
   }
 
   function parseRerankingModel(value: string) {
-    const [provider, model] = value.split(':', 2)
+    const [provider, model] = parseModel(value)
     if (provider === 'ollama') {
       rerankingSource.value = 'self-hosted'
       selectedOllamaRerankModel.value = model || ''
@@ -364,7 +370,7 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
   // Serialize writes so a slow request cannot overwrite more recent edits.
   let dirty = false
   async function saveMemory() {
-    if (saving.value || disposed || !dirty) return
+    if (saving.value || !dirty) return
     dirty = false
     saving.value = true
     saved.value = false
@@ -400,18 +406,13 @@ export function useMemorySettings(initialMemory: MemorySettingsData) {
     loadingRerankingModels.value = true
 
     const results = await Promise.allSettled([
-      queries.providers('ai').then(providers => {
-        allProviders.value = providers.map(provider => ({
-          ...provider,
-          models: Object.entries(provider.models).map(([id, name]) => ({ id, name })),
-        })).filter(provider => provider.models.length > 0)
-      }).finally(() => { loadingProviders.value = false }),
+      queries.memorySummaryProviders().then(providers => { allProviders.value = providers })
+        .finally(() => { loadingProviders.value = false }),
       refreshModels('embedding').finally(() => { loadingEmbeddingModels.value = false }),
       refreshModels('reranking').finally(() => { loadingRerankingModels.value = false }),
       checkOllamaStatus(),
     ])
     if (results.some(result => result.status === 'rejected')) error.value = 'Some model choices could not be loaded.'
-
   }
 
   return {

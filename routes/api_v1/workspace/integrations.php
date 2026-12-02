@@ -43,6 +43,7 @@ Route::post('ai-providers/{provider}/model-discovery', [ProviderController::clas
 
 Route::get('memory/settings', [MemoryController::class, 'show']);
 Route::patch('memory/settings', [MemoryController::class, 'update']);
+Route::get('memory/summary-model-providers', [MemoryController::class, 'summaryProviders']);
 Route::get('embedding-models', [MemoryController::class, 'embeddingModels']);
 Route::get('reranking-models', [MemoryController::class, 'rerankingModels']);
 Route::get('ollama/status', [MemoryController::class, 'ollamaStatus']);

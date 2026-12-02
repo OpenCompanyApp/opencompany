@@ -68,3 +68,62 @@ test('opens a provider from a search link and saves its write-only credential on
   await expect(credential).toHaveAttribute('placeholder', 'Credential saved')
   await expect(credential).toHaveValue('')
 })
+
+test('configures memory and selects an embedding model after Ollama finishes the pull', async ({ page }) => {
+  test.setTimeout(150_000)
+  const model = `fixture-embed-${randomUUID().slice(0, 8)}:latest`
+  let downloaded = false
+  await page.route(url => url.pathname.endsWith('/embedding-models'), route => route.fulfill({
+    json: {
+      data: [{
+        id: `ollama:${model}`, provider: 'ollama', provider_name: 'Ollama',
+        model, name: 'Test Embeddings', configured: true, type: 'local', downloaded,
+        size: '32 MB', parameters: null, memory: null, dimensions: 384, context: 512, description: null,
+      }],
+      meta: { next_cursor: null, prev_cursor: null, has_more: false },
+    },
+  }))
+  await page.route(url => url.pathname.endsWith('/ollama/status'), route => route.fulfill({
+    json: { online: true, models: downloaded ? [model] : [] },
+  }))
+  await page.route(url => url.pathname.endsWith('/ollama/model-pulls'), async route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON()).toEqual({ model })
+    downloaded = true
+    await route.fulfill({
+      contentType: 'text/event-stream',
+      body: [
+        'data: {"status":"pulling","percent":50}\n\n',
+        'data: {"status":"success","done":true,"success":true}\n\n',
+      ].join(''),
+    })
+  })
+
+  await openIntegrations(page)
+  await page.getByRole('button', { name: 'Memory', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Memory', exact: true })).toBeVisible()
+  await expect(page.getByText('Summary Model', { exact: true })).toBeVisible()
+  await expect(page.getByText('Search Reranking', { exact: true })).toBeVisible()
+  await expect(page.getByText('Context Window Overrides', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: `Download embedding model ${model}` }).click()
+  await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible({ timeout: 45_000 })
+
+  const compaction = page.getByRole('checkbox', { name: 'Enable conversation compaction' })
+  const wasEnabled = await compaction.isChecked()
+  const save = page.waitForResponse(response => response.request().method() === 'PATCH'
+    && new URL(response.url()).pathname.endsWith('/memory/settings'), { timeout: 45_000 })
+  await compaction.setChecked(!wasEnabled)
+  const saved = await save
+  expect(saved.ok()).toBe(true)
+  expect(await saved.json()).toMatchObject({
+    memory_embedding_model: `ollama:${model}`,
+    memory_compaction_enabled: !wasEnabled,
+  })
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Memory', exact: true })).toBeVisible()
+  await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible()
+  if (wasEnabled) await expect(compaction).not.toBeChecked()
+  else await expect(compaction).toBeChecked()
+})

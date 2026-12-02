@@ -5181,6 +5181,36 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/memory/summary-model-providers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMemorySummaryModelProviders
+      summary: List providers and models available for conversation summaries
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of providers and their summary model choices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemorySummaryProviderPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
   /workspaces/{workspace}/embedding-models:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -16207,6 +16237,52 @@ components:
             type: integer
             minimum: 1
           maxProperties: 250
+    MemorySummaryModel:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    MemorySummaryProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - icon
+        - configured
+        - models
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        icon:
+          type: string
+        configured:
+          type: boolean
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemorySummaryModel'
+    MemorySummaryProviderPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemorySummaryProvider'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
     MemoryModel:
       type: object
       additionalProperties: false

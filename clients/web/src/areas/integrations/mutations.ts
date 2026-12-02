@@ -10,7 +10,7 @@ type ProviderTarget = { kind: ProviderKind; provider: string; account?: string }
 const replayHeader = () => ({ 'Idempotency-Key': crypto.randomUUID() })
 
 /** One intent gets one idempotency key and remains bound to its starting workspace. */
-export function useIntegrationMutations() {
+export function useIntegrationMutations(workspaceAtSetup?: string) {
   const { api, queries } = useRuntime()
   const { id } = useCurrentWorkspace()
 
@@ -24,7 +24,7 @@ export function useIntegrationMutations() {
     })
 
     return (input: Input) => {
-      const workspace = id.value
+      const workspace = workspaceAtSetup ?? id.value
       if (!workspace) return Promise.reject(new Error('No workspace selected.'))
       return mutation.mutateAsync({ workspace, input }).finally(() => mutation.reset())
     }

@@ -2,14 +2,16 @@
 
 namespace App\Domain\Integrations\Application;
 
+use App\Domain\Settings\Application\WorkspaceSettings;
 use App\Models\AppSetting;
 use App\Models\Workspace;
-use App\Services\Memory\DocumentIndexingService;
 use Illuminate\Support\Facades\DB;
 
 /** Resolves workspace memory defaults and saves overrides as a single unit. */
 class ManageMemorySettings
 {
+    public function __construct(private readonly WorkspaceSettings $settings) {}
+
     /** @return array<string, mixed> */
     public function read(): array
     {
@@ -30,15 +32,7 @@ class ManageMemorySettings
     {
         return DB::transaction(function () use ($settings): bool {
             Workspace::query()->lockForUpdate()->findOrFail(workspace()->id);
-            $previous = $this->read()['memory_embedding_model'];
-            $next = $settings['memory_embedding_model'] ?? $previous;
-            AppSetting::setMany($settings, 'memory');
-
-            if ($previous !== $next) {
-                DocumentIndexingService::resetEmbeddings(workspace()->id);
-            }
-
-            return $previous !== $next;
+            return $this->settings->update('memory', $settings);
         });
     }
 }
