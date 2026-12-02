@@ -300,7 +300,7 @@ async fn issue_reset(email: &str, spa: &Spa) -> laravel::Result<()> {
     let Some(email) = account.email.as_deref() else {
         return Ok(());
     };
-    if global_tables::save_reset_token(email, hash.as_str()).await? {
+    if global_tables::save_reset_token(&account.id, email, hash.as_str()).await? {
         let path = format!(
             "{}/reset-password/{token}",
             spa.base_path().trim_end_matches('/')

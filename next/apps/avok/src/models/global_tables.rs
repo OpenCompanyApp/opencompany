@@ -161,6 +161,9 @@ pub(crate) async fn edit_account(
                     remember_token = CASE WHEN {changed} THEN NULL ELSE remember_token END,
                     updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id}")
             .update().await?;
+        if changed && let Some(previous) = old_email.as_deref() {
+            remove_reset_token(previous).await?;
+        }
         let account = account(id).await?.ok_or_else(|| laravel::abort(401))?;
         Ok((account, changed))
     }).await
@@ -169,9 +172,16 @@ pub(crate) async fn edit_account(
 /// Delete only the confirmed human. Foreign keys keep the deletion atomic.
 pub(crate) async fn delete_account(id: &str) -> laravel::Result<()> {
     db::transaction(async move |_| {
-        db::query!("DELETE FROM public.users WHERE type = 'human' AND id = {id}")
-            .delete()
-            .await?;
+        let deleted = db::query!(
+            "DELETE FROM public.users WHERE type = 'human' AND id = {id} RETURNING email"
+        )
+        .delete_returning()
+        .await?;
+        if let Some(deleted) = deleted
+            && let Some(email) = deleted.try_get::<Option<String>>("email")?
+        {
+            remove_reset_token(&email).await?;
+        }
         db::query!("DELETE FROM public.web_sessions WHERE user_id = {id}")
             .delete()
             .await?;
@@ -394,22 +404,41 @@ pub(crate) fn unique_violation(error: &laravel::Error) -> bool {
 
 /// Replace a previous password reset token only after the send cooldown.
 /// The hash protects both old PHP reset rows and newly issued Rust rows.
-pub(crate) async fn save_reset_token(email: &str, hash: &str) -> laravel::Result<bool> {
-    Ok(db::query!(
-        "INSERT INTO public.password_reset_tokens (email, token, created_at)
-         VALUES ({email}, {hash}, timezone('UTC', now()))
-         ON CONFLICT (email) DO UPDATE SET token = EXCLUDED.token, created_at = EXCLUDED.created_at
-         WHERE public.password_reset_tokens.created_at IS NULL
-            OR public.password_reset_tokens.created_at <= timezone('UTC', now()) - INTERVAL '1 minute'"
-    ).insert().await?.rows_affected() == 1)
+pub(crate) async fn save_reset_token(id: &str, email: &str, hash: &str) -> laravel::Result<bool> {
+    db::transaction(async move |_| {
+        // Lock the account before the broker row. Email changes and deletion
+        // take the same lock order so codes cannot outlive an email assignment.
+        if db::query!("SELECT id FROM public.users WHERE id = {id} AND type = 'human' AND email = {email} FOR UPDATE")
+            .select_one().await?.is_none() {
+            return Ok(false);
+        }
+        Ok(db::query!("INSERT INTO public.password_reset_tokens (email, token, created_at)
+            VALUES ({email}, {hash}, timezone('UTC', now()))
+            ON CONFLICT (email) DO UPDATE SET token = EXCLUDED.token, created_at = EXCLUDED.created_at
+            WHERE public.password_reset_tokens.created_at IS NULL
+              OR public.password_reset_tokens.created_at <= timezone('UTC', now()) - INTERVAL '1 minute'")
+            .insert().await?.rows_affected() == 1)
+    }).await
+}
+
+/// Invalidate recovery links when the old address no longer belongs to the account.
+async fn remove_reset_token(email: &str) -> laravel::Result<()> {
+    db::query!("DELETE FROM public.password_reset_tokens WHERE email = {email}")
+        .delete()
+        .await?;
+    Ok(())
 }
 
 /// Atomically consume a live broker token, even when two reset requests race.
 /// A stale or wrong token never updates any account.
 pub(crate) async fn reset_password(email: &str, token: &str, hash: &str) -> laravel::Result<bool> {
     db::transaction(async move |_| {
-        let Some(account) = account_by_email(email).await? else { return Ok(false) };
-        let Some(email) = account.email.as_deref() else { return Ok(false) };
+        let account = db::query!("SELECT id, email FROM public.users
+            WHERE type = 'human' AND lower(email) = lower({email})
+            ORDER BY CASE WHEN email = {email} THEN 0 ELSE 1 END, id LIMIT 1 FOR UPDATE")
+            .select_one().await?;
+        let Some(account) = account else { return Ok(false) };
+        let email = account.try_get::<String>("email")?;
         let row = db::query!("SELECT token FROM public.password_reset_tokens
                              WHERE email = {email} AND created_at > timezone('UTC', now()) - INTERVAL '1 hour' FOR UPDATE")
             .select_one().await?;
@@ -418,14 +447,14 @@ pub(crate) async fn reset_password(email: &str, token: &str, hash: &str) -> lara
         if !laravel::hash::check(token, expected).await {
             return Ok(false);
         }
-        let id = &account.id;
+        let id = account.try_get::<String>("id")?;
         let changed = db::query!("UPDATE public.users SET password = {hash}, remember_token = NULL, updated_at = timezone('UTC', now())
                                   WHERE type = 'human' AND id = {id} AND email = {email}")
             .update().await?;
         if changed != 1 {
             return Ok(false);
         }
-        db::query!("DELETE FROM public.password_reset_tokens WHERE email = {email}").delete().await?;
+        remove_reset_token(&email).await?;
         db::query!("DELETE FROM public.web_sessions WHERE user_id = {id}").delete().await?;
         Ok(true)
     }).await
@@ -844,7 +873,7 @@ pub(crate) async fn approve_device_grant(
         let row = db::query!(
             "SELECT scopes::text AS scopes FROM public.identity_device_grants
             WHERE workspace_id = {workspace} AND user_code_hash = {hash}
-            AND user_id IS NULL AND expires_at > now() FOR UPDATE"
+            AND user_id IS NULL AND denied_at IS NULL AND expires_at > now() FOR UPDATE"
         )
         .select_one()
         .await?;
@@ -862,6 +891,19 @@ pub(crate) async fn approve_device_grant(
     .await
 }
 
+/// Keep the denial associated with this code until the device reads it or it expires.
+pub(crate) async fn deny_device_grant(scope: &WorkspaceScope, hash: &str) -> laravel::Result<bool> {
+    let workspace = scope.id();
+    Ok(db::query!(
+        "UPDATE public.identity_device_grants SET denied_at = now()
+        WHERE workspace_id = {workspace} AND user_code_hash = {hash}
+          AND user_id IS NULL AND denied_at IS NULL AND expires_at > now()"
+    )
+    .update()
+    .await?
+        == 1)
+}
+
 /// Atomically advance polling or consume an approved device authorization.
 /// The new personal token only exists if the one-time exchange commits.
 pub(crate) async fn exchange_device_grant(
@@ -874,10 +916,14 @@ pub(crate) async fn exchange_device_grant(
         tokens::IssuedToken,
     };
     db::transaction(async move |_| {
-        let row = db::query!("SELECT workspace_id, user_id, scopes::text AS scopes, next_poll_at > now() AS too_fast
+        let row = db::query!("SELECT workspace_id, user_id, scopes::text AS scopes, denied_at IS NOT NULL AS denied, next_poll_at > now() AS too_fast
             FROM public.identity_device_grants WHERE device_hash = {device_hash} AND expires_at > now() FOR UPDATE")
             .select_one().await?;
         let Some(row) = row else { return Ok(DevicePoll::Expired) };
+        if row.try_get::<bool>("denied")? {
+            db::query!("DELETE FROM public.identity_device_grants WHERE device_hash = {device_hash}").delete().await?;
+            return Ok(DevicePoll::Denied);
+        }
         let too_fast = row.try_get::<bool>("too_fast")?;
         let user = row.try_get::<Option<String>>("user_id")?;
         if too_fast || user.is_none() {

@@ -20,7 +20,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             CHECK ((kind = 'personal' AND user_id IS NOT NULL AND host_id IS NULL) OR
                    (kind = 'host' AND host_id IS NOT NULL AND user_id IS NULL))
         )",
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     tx.query(
         "CREATE INDEX identity_tokens_workspace_user_idx ON public.identity_tokens (workspace_id, user_id)",
     ).statement().await?;
@@ -33,8 +35,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             scopes jsonb NOT NULL,
             expires_at timestamptz NOT NULL,
             next_poll_at timestamptz NOT NULL,
+            denied_at timestamptz,
             poll_interval integer NOT NULL CHECK (poll_interval >= 5)
         )",
-    ).statement().await?;
+    )
+    .statement()
+    .await?;
     Ok(())
 }

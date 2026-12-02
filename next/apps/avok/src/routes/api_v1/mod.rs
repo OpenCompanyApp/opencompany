@@ -23,16 +23,19 @@ areas!(
 
 /// Mount each area and render unknown paths using the API error contract.
 pub(crate) fn register(router: &mut Router) {
-    router
-        .prefix("/v1")
-        .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
-        .middleware(StartSession)
-        .middleware(VerifyXsrf)
-        .middleware(laravel::http::middleware::Throttle::per_minute(60).bucket("api-v1"))
-        .group(|router| {
-            for register_area in AREAS {
-                register_area(router);
-            }
-            router.fallback(crate::http::handlers::api_v1::not_found);
-        });
+    router.prefix("/v1").group(|router| {
+        router
+            .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
+            .middleware(StartSession)
+            .middleware(VerifyXsrf)
+            .middleware(laravel::http::middleware::Throttle::per_minute(60).bucket("api-v1"))
+            .group(|router| {
+                for register_area in AREAS {
+                    register_area(router);
+                }
+            });
+        // Unmatched paths preserve the API envelope even before the app has
+        // access to its session or cache tables.
+        router.fallback(crate::http::handlers::api_v1::not_found);
+    });
 }

@@ -21,6 +21,7 @@ pub struct DeviceGrant {
 pub enum DevicePoll {
     Pending,
     SlowDown,
+    Denied,
     Expired,
     Issued(IssuedToken),
 }
@@ -63,6 +64,14 @@ impl DeviceAuthorization {
         let workspace = AuthorizedWorkspace::read(principal, workspace).await?;
         let hash = tokens::digest(&code.trim().to_ascii_uppercase());
         global_tables::approve_device_grant(&workspace, user, &hash).await
+    }
+
+    /// Deny one pending grant from the workspace's signed-in human flow.
+    pub async fn deny(principal: &Principal, workspace: Uuid, code: &str) -> laravel::Result<bool> {
+        tokens::human_session(principal)?;
+        let workspace = AuthorizedWorkspace::read(principal, workspace).await?;
+        let hash = tokens::digest(&code.trim().to_ascii_uppercase());
+        global_tables::deny_device_grant(workspace.scope(), &hash).await
     }
 
     /// Poll the original high-entropy device code. The durable transaction

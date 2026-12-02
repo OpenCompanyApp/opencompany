@@ -150,6 +150,7 @@ fn token_routes() -> Application {
                         router.get("/v1/token-fixture/{workspace}/host", host_probe);
                         router.post("/v1/token-fixture/{workspace}/host/rotate", rotate);
                         router.get("/v1/token-fixture/{workspace}/approve/{code}", approve);
+                        router.get("/v1/token-fixture/{workspace}/deny/{code}", deny_device);
                         router.get("/v1/token-fixture/opening", remember_opening);
                         router.get("/v1/token-fixture/revalidate", revalidate_opening);
                         router.post("/v1/token-fixture/{workspace}/write", write);
@@ -391,6 +392,16 @@ async fn approve(
     Ok(())
 }
 
+async fn deny_device(
+    laravel::routing::Params((workspace, code)): laravel::routing::Params<(Uuid, String)>,
+    principal: Principal,
+) -> laravel::Result<()> {
+    if !app::http::auth::device::DeviceAuthorization::deny(&principal, workspace, &code).await? {
+        return Err(laravel::abort(404));
+    }
+    Ok(())
+}
+
 #[laravel::test(app = token_routes)]
 async fn device_grant_has_a_poll_budget_and_exchanges_once(app: Application) {
     use app::http::auth::device::{DeviceAuthorization, DevicePoll};
@@ -436,5 +447,22 @@ async fn device_grant_has_a_poll_budget_and_exchanges_once(app: Application) {
     assert!(matches!(
         DeviceAuthorization::poll(&grant.device_code).await.unwrap(),
         DevicePoll::Expired
+    ));
+    let rejected = DeviceAuthorization::begin(workspace, &["workspace.read".into()])
+        .await
+        .unwrap();
+    let path = format!(
+        "/api/v1/token-fixture/{workspace}/deny/{}",
+        rejected.user_code
+    );
+    app.get(path)
+        .with_session(app::testing::acting_as("cli-approver"))
+        .await
+        .assert_ok();
+    assert!(matches!(
+        DeviceAuthorization::poll(&rejected.device_code)
+            .await
+            .unwrap(),
+        DevicePoll::Denied
     ));
 }
