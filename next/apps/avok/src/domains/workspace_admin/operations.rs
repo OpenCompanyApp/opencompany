@@ -19,7 +19,7 @@ use crate::{
     http::auth::{AuthorizedWorkspace, Principal},
     models::{
         runtime::provider_settings,
-        workspace_admin::operations::{self, AgentCommand},
+        workspace_admin::operations::{self, AgentCommand, AgentStatusChange},
     },
 };
 
@@ -66,8 +66,8 @@ async fn execute_inner(
                 _ => AgentCommand::Reset,
             };
             let (agents, tasks) = operations::change_agents(scope, mode).await?;
-            for (id, status) in &agents {
-                agent_status(workspace, principal, id, status).await?;
+            for agent in &agents {
+                agent_status(workspace, principal, agent).await?;
             }
             let count = agents.len();
             (
@@ -153,8 +153,7 @@ async fn execute_inner(
 async fn agent_status(
     workspace: &AuthorizedWorkspace,
     principal: &Principal,
-    agent: &str,
-    status: &str,
+    agent: &AgentStatusChange,
 ) -> Result<()> {
     let mut event = EventEnvelope::new(
         "agent.status.updated".parse()?,
@@ -165,9 +164,10 @@ async fn agent_status(
         },
         EventAudience::Workspace,
     );
-    event.subject = Some(format!("agent:{agent}"));
+    event.subject = Some(format!("agent:{}", agent.id));
     event.route = Some(EventRoute::AgentStatus);
-    event.public_payload = Some(json!({"id":agent, "status":status, "current_task":null}));
+    event.public_payload =
+        Some(json!({"id":agent.id, "status":agent.status, "current_task":agent.current_task}));
     laravel::resolve::<EventLog>()
         .await?
         .append_current(workspace.scope(), event)

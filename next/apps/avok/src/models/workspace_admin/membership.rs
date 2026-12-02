@@ -229,7 +229,7 @@ pub(crate) async fn profile(scope: &WorkspaceScope) -> Result<serde_json::Value>
     Ok(serde_json::json!({
         "id":row.id, "name":row.name, "slug":row.slug, "icon":row.icon, "color":row.color,
         "owner_id":row.owner_id, "preset":preset, "governance_preset":row.governance_preset,
-        "created_at":row.created_at.unwrap_or_else(|| laravel::now().timestamp()),
+        "created_at":row.created_at.map_or_else(|| "1970-01-01T00:00:00Z".into(), |at| at.to_string()),
     }))
 }
 

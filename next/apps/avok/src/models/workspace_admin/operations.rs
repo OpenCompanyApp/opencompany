@@ -309,12 +309,19 @@ pub(crate) enum AgentCommand {
     Reset,
 }
 
+/// A committed agent state change and the roster field paired with it.
+pub(crate) struct AgentStatusChange {
+    pub id: String,
+    pub status: &'static str,
+    pub current_task: Option<String>,
+}
+
 /// Apply status changes and reuse the run controller for related live work.
 /// Return each changed agent for broadcasting within the same transaction.
 pub(crate) async fn change_agents(
     scope: &WorkspaceScope,
     command: AgentCommand,
-) -> Result<(Vec<(String, &'static str)>, usize)> {
+) -> Result<(Vec<AgentStatusChange>, usize)> {
     let (match_status, status) = match command {
         AgentCommand::Pause => (
             Agent::status.ne("offline") & Agent::status.ne("paused"),
@@ -337,14 +344,21 @@ pub(crate) async fn change_agents(
                 .set(Agent::awaiting_delegation_ids, None::<Value>)?;
         }
         WorkspaceScope::update(scope, agent.id.clone(), fields).await?;
-        changed.push((agent.id, status));
+        changed.push(AgentStatusChange {
+            id: agent.id,
+            status,
+            current_task: agent.current_task,
+        });
     }
 
     let mut runs = scope
         .query::<AgentRun>()
         .filter(AgentRun::agent_id.is_not_null());
     if matches!(command, AgentCommand::Reset) {
-        let selected = changed.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+        let selected = changed
+            .iter()
+            .map(|agent| agent.id.clone())
+            .collect::<Vec<_>>();
         if selected.is_empty() {
             return Ok((changed, 0));
         }
