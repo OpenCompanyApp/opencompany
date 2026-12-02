@@ -47,7 +47,13 @@ the error in a conditional. Dry-run discards the view and reports its staged
 effects. Both paths use the same mount conversion logic. A registered
 mutation tool in a compound script needs a staging adapter.
 
-This slice uses the runtime's existing composed preflight. Approval of a
-durable staged bundle, atomic revert coverage for document create/move/trash,
-and connecting Code Mode to the same staging API are follow-up work for
-GIN-2800.
+A completed change set has a publication boundary independent of shell state.
+It commits the domain writes, change records, events and one receipt together.
+Work can reverse supported shell writes newest first. Docs records guard
+the affected subtree and the current revisions, so a later human write is
+reported as a conflict. An inverse keeps its new revision, even when it restores
+an earlier value.
+
+The runtime's composed preflight still governs shell calls. Durable whole-set
+approval and connecting Code Mode staging to this boundary are follow-up work
+for GIN-2800.

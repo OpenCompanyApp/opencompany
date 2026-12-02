@@ -102,6 +102,23 @@ pub async fn revert_run(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResul
     Ok(result)
 }
 
+/// Keep table writers and the EventLog counter in the same lock order
+/// when Work reverses several tables and Docs in one transaction.
+pub(crate) async fn lock_run_tables(scope: &WorkspaceScope, run: Uuid) -> Result<()> {
+    let mut ids = std::collections::BTreeSet::new();
+    for record in changes::pending(scope, run, &[ROW]).await? {
+        if let Ok(id) = Uuid::parse_str(&record.subject_id)
+            && let Some(row) = tables::revert_target(scope, id).await?
+        {
+            ids.insert(row.table_id);
+        }
+    }
+    for id in ids {
+        visible(tables::lock_table(scope, id).await)?;
+    }
+    Ok(())
+}
+
 /// Apply the table and list portion for the Work coordinator. It emits
 /// the per-resource changes; the caller owns the aggregate run event.
 pub(crate) async fn revert_records(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResult> {

@@ -449,10 +449,16 @@ impl Drafts {
         for operation in self.journal {
             match operation {
                 Operation::Create(id, input, revision) => {
-                    service.create_at(id, input, revision).await?;
+                    service.create_at(id.clone(), input, revision).await?;
+                    service.record_shell_change(id, "created", None).await?;
                 }
                 Operation::Edit(id, input, revision) => {
                     let current = docs::document(&service.scope, &id).await?;
+                    let recursive = input
+                        .parent_id
+                        .as_ref()
+                        .is_some_and(|parent| *parent != current.parent_id);
+                    let before = service.shell_snapshot(&id, recursive).await?;
                     if !matches!(
                         service
                             .edit_at(&id, input, Some(&version_token(&current)), revision)
@@ -463,10 +469,21 @@ impl Drafts {
                             "Document changed during VFS publication.",
                         ));
                     }
+                    service
+                        .record_shell_change(id, "updated", Some(before))
+                        .await?;
                 }
                 Operation::Trash(id, restoring, revision, batch) => {
+                    let before = service.shell_snapshot(&id, true).await?;
                     service
                         .change_trash_at(&id, restoring, Some((&revision, &batch)))
+                        .await?;
+                    service
+                        .record_shell_change(
+                            id,
+                            if restoring { "restored" } else { "deleted" },
+                            Some(before),
+                        )
                         .await?;
                 }
             }

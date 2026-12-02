@@ -4,6 +4,7 @@
 mod agents;
 mod audit;
 mod catalog;
+mod change_set;
 mod changes;
 mod channels;
 mod direct;

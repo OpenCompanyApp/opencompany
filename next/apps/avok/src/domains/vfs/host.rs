@@ -682,37 +682,13 @@ impl Run<'_, '_> {
                         Some(records) => std::mem::take(&mut *records.lock().await),
                         None => Default::default(),
                     };
-                    let mutations = std::mem::take(&mut self.mutations);
-                    let count = mutations.len();
-                    let publication = actor
-                        .scope()
-                        .serialize(async || {
-                            if !actor.context.checkpoint().await? {
-                                return Err(laravel::Error::msg("VFS run ownership was lost."));
-                            }
-                            actor.recheck_domain_tools().await?;
-                            Box::pin(records.validate(actor)).await?;
-                            let docs = crate::domains::docs::Documents::for_agent(
-                                actor.scope(),
-                                actor.agent,
-                                actor.represented(),
-                            )
-                            .await?
-                            .for_run(actor.context.run.id, actor.causality());
-                            Box::pin(drafts.publish(&docs)).await?;
-                            Box::pin(records.publish(actor)).await?;
-                            for event in mutations {
-                                events.append_current(actor.scope(), event).await?;
-                            }
-                            events
-                                .append_current(
-                                    actor.scope(),
-                                    super::audit::change_set(actor, change_set_id, count)?,
-                                )
-                                .await?;
-                            Ok(())
-                        })
-                        .await;
+                    let set = super::change_set::ChangeSet {
+                        id: change_set_id,
+                        docs: drafts,
+                        records,
+                        mutations: std::mem::take(&mut self.mutations),
+                    };
+                    let publication = Box::pin(set.publish(actor, events)).await;
                     if let Err(error) = publication {
                         let failure = super::mounts::domain_error("/docs", error);
                         self.audit.failure(
