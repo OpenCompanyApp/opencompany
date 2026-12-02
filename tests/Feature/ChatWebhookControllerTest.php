@@ -1804,8 +1804,7 @@ class ChatWebhookControllerTest extends TestCase
             'display_name' => 'Rutger',
         ]);
 
-        $response = $this->miniAppResponse('session', [
-            'workspace_id' => $this->workspace->id,
+        $response = $this->miniAppPost('context', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode([
                     'id' => 111,
@@ -1817,7 +1816,6 @@ class ChatWebhookControllerTest extends TestCase
             ]),
         ])->assertOk()->json();
 
-        $this->assertTrue($response['ok']);
         $this->assertSame($this->workspace->id, $response['workspace']['id']);
         $this->assertSame($user->id, $response['user']['id']);
         $this->assertSame('111', $response['telegram']['user_id']);
@@ -1890,21 +1888,19 @@ class ChatWebhookControllerTest extends TestCase
             'is_default' => true,
         ]);
 
-        $response = $this->miniAppResponse('workspaces', [
+        $response = $this->miniAppPost('', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode(['id' => 111, 'first_name' => 'Rutger']),
                 'start_param' => 'workspace',
             ]),
         ])->assertOk()->json();
 
-        $this->assertTrue($response['ok']);
-        $this->assertSame('111', $response['telegram']['user_id']);
-        $this->assertCount(2, $response['workspaces']);
+        $this->assertCount(2, $response['data']);
         $this->assertEqualsCanonicalizing(
             [$this->workspace->id, $otherWorkspace->id],
-            collect($response['workspaces'])->pluck('id')->all(),
+            collect($response['data'])->pluck('id')->all(),
         );
-        $this->assertNotContains($unsignedWorkspace->id, collect($response['workspaces'])->pluck('id')->all());
+        $this->assertNotContains($unsignedWorkspace->id, collect($response['data'])->pluck('id')->all());
     }
 
     public function test_telegram_mini_app_bookmark_preserves_the_launch_query(): void
@@ -1944,40 +1940,31 @@ class ChatWebhookControllerTest extends TestCase
             ],
         ]);
 
-        $response = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $response = $this->miniAppPost('panels/approvals', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode(['id' => 111, 'first_name' => 'Rutger']),
                 'start_param' => 'approvals',
             ]),
-            'panel' => 'approvals',
             'target_id' => $approval->id,
         ])->assertOk()->json();
 
-        $this->assertTrue($response['ok']);
-        $this->assertSame('approvals', $response['panel']);
-        $this->assertSame('approval_detail', $response['data']['type']);
-        $this->assertSame('Send vendor renewal', $response['data']['title']);
-        $this->assertSame('send_channel_message', $response['data']['tool']);
-        $this->assertSame('Renewal approved', $response['data']['arguments']['content']);
-        $this->assertSame('[redacted]', $response['data']['arguments']['api_key']);
-        $this->assertContains('approve', $response['data']['actions']);
-        $this->assertContains('reject', $response['data']['actions']);
-        $this->assertSame("/w/{$this->workspace->slug}/approvals/{$approval->id}", $response['data']['web_url']);
+        $this->assertSame('approval_detail', $response['type']);
+        $this->assertSame('Send vendor renewal', $response['title']);
+        $this->assertSame('send_channel_message', $response['tool']);
+        $this->assertSame('Renewal approved', $response['arguments']['content']);
+        $this->assertSame('[redacted]', $response['arguments']['api_key']);
+        $this->assertContains('approve', $response['actions']);
+        $this->assertContains('reject', $response['actions']);
+        $this->assertSame("/w/{$this->workspace->slug}/approvals/{$approval->id}", $response['web_url']);
 
-        $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('panels/approvals', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode(['id' => 111, 'first_name' => 'Rutger']),
             ]),
-            'panel' => 'approvals',
             'target_id' => 'apr_missing',
         ])
             ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'panel_target_not_found',
-            ]);
+            ->assertJsonPath('code', 'not_found');
     }
 
     public function test_telegram_mini_app_approval_actions_resolve_pending_requests_once(): void
@@ -2028,12 +2015,14 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ]);
 
-        $approved = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $initData,
-            'action' => 'approve_approval',
-            'approval_id' => $approval->id,
-        ])->assertOk()->json('data.approval');
+            'command' => 'approve_approval',
+            'target_id' => $approval->id,
+        ])->assertNoContent();
+        $approved = $this->miniAppPost('panels/approvals', [
+            'init_data' => $initData, 'target_id' => $approval->id,
+        ])->assertOk()->json();
 
         $this->assertSame('approved', $approved['status']);
         $this->assertSame('Rutger', $approved['responded_by']);
@@ -2041,40 +2030,33 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame('approved', $approval->fresh()->status);
         $this->assertSame($user->id, $approval->fresh()->responded_by_id);
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $initData,
-            'action' => 'reject_approval',
-            'approval_id' => $approval->id,
+            'command' => 'reject_approval',
+            'target_id' => $approval->id,
         ])
-            ->assertUnprocessable()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_approval_already_resolved',
-                'status' => 'approved',
-            ]);
+            ->assertConflict()
+            ->assertJsonPath('code', 'telegram_approval_already_resolved');
 
-        $rejected = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $initData,
-            'action' => 'reject_approval',
-            'approval_id' => $rejectedApproval->id,
-        ])->assertOk()->json('data.approval');
+            'command' => 'reject_approval',
+            'target_id' => $rejectedApproval->id,
+        ])->assertNoContent();
+        $rejected = $this->miniAppPost('panels/approvals', [
+            'init_data' => $initData, 'target_id' => $rejectedApproval->id,
+        ])->assertOk()->json();
 
         $this->assertSame('rejected', $rejected['status']);
         $this->assertSame('rejected', $rejectedApproval->fresh()->status);
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $initData,
-            'action' => 'approve_approval',
-            'approval_id' => $otherApproval->id,
+            'command' => 'approve_approval',
+            'target_id' => $otherApproval->id,
         ])
             ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_approval_not_found',
-            ]);
+            ->assertJsonPath('code', 'not_found');
     }
 
     public function test_telegram_mini_app_serves_identity_file_routine_and_notification_panels(): void
@@ -2172,44 +2154,34 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ]);
 
-        $identity = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $identity = $this->miniAppPost('panels/identity', [
             'init_data' => $initData,
-            'panel' => 'identity',
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
-        $fileDetail = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $fileDetail = $this->miniAppPost('panels/files', [
             'init_data' => $initData,
-            'panel' => 'files',
             'target_id' => $file->id,
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
-        $documentDetail = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $documentDetail = $this->miniAppPost('panels/docs', [
             'init_data' => $initData,
-            'panel' => 'docs',
             'target_id' => $document->id,
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
-        $routineDetail = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $routineDetail = $this->miniAppPost('panels/routine', [
             'init_data' => $initData,
-            'panel' => 'routine',
             'target_id' => $routine->id,
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
-        $notifications = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $notifications = $this->miniAppPost('panels/notifications', [
             'init_data' => $initData,
-            'panel' => 'notifications',
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
         $this->assertSame('identity', $identity['type']);
         $this->assertSame('111', $identity['telegram']['user_id']);
         $this->assertSame('file_detail', $fileDetail['type']);
         $this->assertSame('/Telegram Captures/renewal.txt', $fileDetail['path']);
-        $this->assertSame("/api/files/{$file->id}/download", $fileDetail['download_url']);
+        $this->assertArrayNotHasKey('download_url', $fileDetail);
         $this->assertArrayNotHasKey('telegram_file_path', $fileDetail);
         $this->assertSame('document_detail', $documentDetail['type']);
         $this->assertSame('Telegram Renewal Brief', $documentDetail['title']);
@@ -2293,50 +2265,30 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ]);
 
-        $run = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'run_routine',
-            'routine_id' => substr($routine->id, 0, 12),
-        ])->assertOk()->json('data.routine');
+        $command = ['init_data' => $initData, 'target_id' => $routine->id];
+        $run = $command + ['command' => 'run_routine'];
+        $headers = ['Idempotency-Key' => 'mini-app-run-routine'];
+        $this->miniAppPost('commands', [...$run, 'target_id' => substr($routine->id, 0, 12)], $headers)
+            ->assertNotFound()->assertJsonPath('code', 'not_found');
+        Queue::assertNothingPushed();
+        $this->miniAppPost('commands', $run, $headers)->assertNoContent(202);
+        Queue::assertPushed(RunRoutineJob::class, 1);
+        $this->miniAppPost('panels/routine', $command)->assertOk()
+            ->assertJsonPath('name', 'Morning Digest')->assertJsonPath('is_active', true);
 
-        Queue::assertPushed(RunRoutineJob::class);
-        $this->assertSame('Morning Digest', $run['name']);
-        $this->assertTrue($run['is_active']);
-
-        $paused = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'pause_routine',
-            'routine_id' => $routine->id,
-        ])->assertOk()->json('data.routine');
-
-        $this->assertFalse($paused['is_active']);
-        $this->assertContains('resume', $paused['actions']);
+        $this->miniAppPost('commands', $command + ['command' => 'pause_routine'])->assertNoContent();
+        $this->miniAppPost('panels/routine', $command)->assertOk()
+            ->assertJsonPath('is_active', false)->assertJsonFragment(['actions' => ['run', 'resume', 'open']]);
         $this->assertFalse($routine->fresh()->is_active);
 
-        $resumed = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'resume_routine',
-            'routine_id' => $routine->id,
-        ])->assertOk()->json('data.routine');
-
-        $this->assertTrue($resumed['is_active']);
+        $this->miniAppPost('commands', $command + ['command' => 'resume_routine'])->assertNoContent();
+        $this->assertTrue($routine->fresh()->is_active);
         $this->assertSame(0, $routine->fresh()->consecutive_failures);
         $this->assertNotNull($routine->fresh()->next_run_at);
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'pause_routine',
-            'routine_id' => $otherRoutine->id,
-        ])
-            ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_routine_not_found',
-            ]);
+        $this->miniAppPost('commands', [...$command, 'command' => 'pause_routine', 'target_id' => $otherRoutine->id])
+            ->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->assertTrue($otherRoutine->fresh()->is_active);
     }
 
     public function test_telegram_mini_app_settings_panel_returns_diagnostics_without_secrets(): void
@@ -2435,24 +2387,21 @@ class ChatWebhookControllerTest extends TestCase
             'provider_error_message' => 'Network failed',
         ]);
 
-        $settings = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $settings = $this->miniAppPost('panels/settings', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
             ], 'telegram-token-secret'),
-            'panel' => 'settings',
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
         $this->assertSame('settings', $settings['type']);
-        $this->assertSame('OpenCompanyBot', $settings['bot_username']);
+        $this->assertArrayNotHasKey('bot_username', $settings);
         $this->assertSame('degraded', $settings['health_status']);
         $this->assertSame('missing_allowed_updates', $settings['diagnostics'][0]['code']);
-        $this->assertTrue($settings['feature_flags']['draft_streaming_enabled']);
-        $this->assertFalse($settings['feature_flags']['guest_mode_enabled']);
+        $this->assertArrayNotHasKey('feature_flags', $settings);
         $this->assertSame(1, $settings['linked_identities_count']);
         $this->assertSame(1, $settings['conversations']);
         $this->assertSame('Telegram: Product', $settings['recent_lanes'][0]['channel']);
-        $this->assertSame('Iris', $settings['recent_lanes'][0]['default_agent']);
+        $this->assertSame('Iris', $settings['recent_lanes'][0]['default_agent']['name']);
         $this->assertSame(1, $settings['operations']['receipts_24h']);
         $this->assertSame(1, $settings['operations']['failed_deliveries_24h']);
         $this->assertArrayNotHasKey('api_key', $settings);
@@ -2536,42 +2485,27 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 222, 'first_name' => 'Mallory', 'username' => 'mallory']),
         ], 'telegram-token-secret');
 
-        $settings = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'panel' => 'settings',
-        ])->assertOk()->json('data');
-
-        $this->assertSame($expired->id, $settings['repair_candidates']['expired_open_interactions'][0]['id']);
-        $this->assertSame($orphaned->id, $settings['repair_candidates']['orphaned_conversations'][0]['id']);
-        $this->assertSame($drifted->id, $settings['repair_candidates']['broken_conversation_mappings'][0]['id']);
-
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $memberInitData,
-            'action' => 'repair_telegram_state',
+        $counts = ['expired' => 1, 'orphaned' => 1, 'drifted' => 1];
+        $this->miniAppPost('panels/settings', ['init_data' => $adminInitData])->assertOk()
+            ->assertJsonPath('repair_counts.expired', $counts['expired'])
+            ->assertJsonPath('repair_counts.orphaned', $counts['orphaned'])
+            ->assertJsonPath('repair_counts.drifted', $counts['drifted']);
+        $command = [
+            'command' => 'repair_telegram_state',
             'repair_actions' => ['expire_interactions', 'repair_conversations'],
-        ])
-            ->assertForbidden()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_admin_required',
-            ]);
+        ];
+        $this->miniAppPost('commands', $command + ['init_data' => $memberInitData])
+            ->assertForbidden()->assertJsonPath('code', 'capability_required');
+        $this->assertNull($expired->fresh()->resolved_at);
+        $this->assertNull($orphaned->fresh()->channel_id);
+        $this->assertSame('slack', $driftedChannel->fresh()->external_provider);
 
-        $repair = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'repair_telegram_state',
-            'repair_actions' => ['expire_interactions', 'repair_conversations'],
-        ])->assertOk()->json('data');
+        $this->miniAppPost('commands', $command + ['init_data' => $adminInitData])->assertNoContent();
+        $this->miniAppPost('panels/settings', ['init_data' => $adminInitData])->assertOk()
+            ->assertJsonPath('repair_counts.expired', 0)
+            ->assertJsonPath('repair_counts.orphaned', 0)
+            ->assertJsonPath('repair_counts.drifted', 0);
 
-        $this->assertSame(1, $repair['repair']['expired_interactions']);
-        $this->assertSame(1, $repair['repair']['created_channels']);
-        $this->assertSame(1, $repair['repair']['repaired_channel_mappings']);
-        $this->assertSame(0, $repair['metrics']['expired_open_interactions']);
-        $this->assertSame(0, $repair['metrics']['orphaned_conversations']);
-        $this->assertSame(0, $repair['metrics']['broken_conversation_mappings']);
-        $this->assertSame([], $repair['repair_candidates']['expired_open_interactions']);
 
         $expired->refresh();
         $this->assertSame('expired', $expired->final_status);
@@ -2595,7 +2529,7 @@ class ChatWebhookControllerTest extends TestCase
 
     public function test_telegram_mini_app_settings_panel_exposes_safe_operation_logs_and_replay_actions(): void
     {
-        Queue::fake();
+        Queue::fake([RecoverTelegramOperation::class]);
         Http::fake([
             'api.telegram.org/*/sendMessage' => Http::response([
                 'ok' => true,
@@ -2667,11 +2601,9 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ], 'telegram-token-secret');
 
-        $settings = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $settings = $this->miniAppPost('panels/settings', [
             'init_data' => $initData,
-            'panel' => 'settings',
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
         $this->assertSame($delivery->id, $settings['operations_logs']['deliveries'][0]['id']);
         $this->assertSame('sendMessage', $settings['operations_logs']['deliveries'][0]['method']);
@@ -2680,27 +2612,23 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame('2601', $settings['operations_logs']['receipts'][0]['update_id']);
         $this->assertArrayNotHasKey('payload', $settings['operations_logs']['receipts'][0]);
 
-        $retry = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'retry_telegram_delivery',
-            'delivery_id' => $delivery->id,
-        ])->assertOk()->json('data');
+        $this->miniAppPost('commands', [
+            'init_data' => $initData, 'command' => 'retry_telegram_delivery', 'target_id' => $delivery->id,
+        ], ['Idempotency-Key' => 'mini-app-retry'])->assertNoContent(202);
+        $this->miniAppPost('commands', [
+            'init_data' => $initData, 'command' => 'replay_telegram_receipt', 'target_id' => $receipt->id,
+        ], ['Idempotency-Key' => 'mini-app-replay'])->assertNoContent(202);
+        Queue::assertPushed(RecoverTelegramOperation::class, 2);
+        Http::assertNothingSent();
+        foreach (Queue::pushed(RecoverTelegramOperation::class) as $job) {
+            $job->handle(app(TelegramOperationsService::class));
+        }
 
-        $this->assertSame('sent', $retry['delivery']['status']);
-        $this->assertSame(2, $retry['delivery']['attempts']);
-        $this->assertSame(0, $retry['metrics']['retryable_deliveries']);
-
-        $replay = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'replay_telegram_receipt',
-            'receipt_id' => $receipt->id,
-        ])->assertOk()->json('data');
-
-        $this->assertSame('processed', $replay['receipt']['status']);
-        $this->assertSame(1, $replay['receipt']['retry_count']);
-        $this->assertSame(0, $replay['metrics']['retryable_receipts']);
+        $this->assertSame('sent', $delivery->fresh()->status);
+        $this->assertSame(2, $delivery->fresh()->attempts);
+        $metrics = app(TelegramOperationsService::class)->metrics($setting);
+        $this->assertSame(0, $metrics['retryable_deliveries']);
+        $this->assertSame(0, $metrics['retryable_receipts']);
         $this->assertDatabaseHas('telegram_update_receipts', [
             'id' => $receipt->id,
             'status' => 'processed',
@@ -2770,11 +2698,9 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 222, 'first_name' => 'Mallory', 'username' => 'mallory']),
         ], 'telegram-token-secret');
 
-        $settings = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $settings = $this->miniAppPost('panels/settings', [
             'init_data' => $adminInitData,
-            'panel' => 'settings',
-        ])->assertOk()->json('data');
+        ])->assertOk()->json();
 
         $this->assertCount(2, $settings['linked_identities']);
         $this->assertSame('111', $settings['linked_identities'][0]['telegram_user_id']);
@@ -2784,40 +2710,27 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertTrue($settings['linked_identities'][1]['can_revoke']);
         $this->assertNotContains('333', collect($settings['linked_identities'])->pluck('telegram_user_id')->all());
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $memberInitData,
-            'action' => 'revoke_telegram_identity',
-            'identity_id' => $adminIdentity->id,
+            'command' => 'revoke_telegram_identity',
+            'target_id' => $adminIdentity->id,
         ])
             ->assertForbidden()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_admin_required',
-            ]);
+            ->assertJsonPath('code', 'capability_required');
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $adminInitData,
-            'action' => 'revoke_telegram_identity',
-            'identity_id' => $adminIdentity->id,
+            'command' => 'revoke_telegram_identity',
+            'target_id' => $adminIdentity->id,
         ])
             ->assertUnprocessable()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_identity_self_revoke_not_allowed',
-            ]);
+            ->assertJsonPath('code', 'telegram_identity_self_revoke_not_allowed');
 
-        $revoked = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'revoke_telegram_identity',
-            'identity_id' => $memberIdentity->id,
-        ])->assertOk()->json('data');
-
-        $this->assertSame($memberIdentity->id, $revoked['revoked_identity']['id']);
-        $this->assertCount(1, $revoked['linked_identities']);
-        $this->assertSame('111', $revoked['linked_identities'][0]['telegram_user_id']);
+        $this->miniAppPost('commands', [
+            'init_data' => $adminInitData, 'command' => 'revoke_telegram_identity', 'target_id' => $memberIdentity->id,
+        ])->assertNoContent();
+        $this->miniAppPost('panels/settings', ['init_data' => $adminInitData])->assertOk()
+            ->assertJsonCount(1, 'linked_identities')->assertJsonPath('linked_identities.0.telegram_user_id', '111');
         $this->assertDatabaseMissing('user_external_identities', [
             'id' => $memberIdentity->id,
         ]);
@@ -2891,91 +2804,55 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 222, 'first_name' => 'Mallory', 'username' => 'mallory']),
         ], 'telegram-token-secret');
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $memberInitData,
-            'action' => 'set_conversation_mode',
-            'conversation_id' => $conversation->id,
+            'command' => 'set_conversation_mode',
+            'target_id' => $conversation->id,
             'mode' => 'observed',
         ])
             ->assertForbidden()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_admin_required',
-            ]);
+            ->assertJsonPath('code', 'capability_required');
 
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('commands', [
             'init_data' => $adminInitData,
-            'action' => 'set_default_agent',
-            'conversation_id' => $conversation->id,
+            'command' => 'set_default_agent',
+            'target_id' => $conversation->id,
             'agent_id' => $otherAgent->id,
         ])
             ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_agent_not_found',
-            ]);
+            ->assertJsonPath('code', 'not_found');
 
-        $laneAgent = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'set_default_agent',
-            'conversation_id' => $conversation->id,
-            'agent_id' => $nova->id,
-        ])->assertOk()->json('data.conversation');
-
-        $this->assertSame('Nova', $laneAgent['default_agent']['name']);
+        $launch = ['init_data' => $adminInitData, 'target_id' => $conversation->id];
+        $this->miniAppPost('commands', $launch + [
+            'command' => 'set_default_agent', 'agent_id' => $nova->id,
+        ])->assertNoContent();
+        $this->miniAppPost('commands', $launch + [
+            'command' => 'set_conversation_mode', 'mode' => 'observed',
+        ])->assertNoContent();
         $this->assertSame($nova->id, $conversation->fresh()->default_agent_id);
+        $this->miniAppPost('panels/settings', ['init_data' => $adminInitData])->assertOk()
+            ->assertJsonPath('recent_lanes.0.default_agent.name', 'Nova')
+            ->assertJsonPath('recent_lanes.0.mode', 'observed')
+            ->assertJsonPath('recent_lanes.0.observed_context_enabled', true);
 
-        $mode = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'set_conversation_mode',
-            'conversation_id' => $conversation->id,
-            'mode' => 'observed',
-        ])->assertOk()->json('data.conversation');
-
-        $this->assertSame('observed', $mode['mode']);
-        $this->assertTrue($mode['observed_context_enabled']);
-
-        $notification = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'set_notification',
-            'conversation_id' => $conversation->id,
-            'event_type' => 'approval_needed',
-            'severity' => 'high',
-            'notification_mode' => 'digest',
-        ])->assertOk()->json('data.subscription');
-
-        $this->assertSame('approval_needed', $notification['event_type']);
+        $this->miniAppPost('commands', $launch + [
+            'command' => 'set_notification', 'event_type' => 'approval_needed', 'severity' => 'high', 'notification_mode' => 'digest',
+        ])->assertNoContent();
+        $this->miniAppPost('commands', $launch + [
+            'command' => 'set_digest', 'schedule' => 'weekly', 'time' => '08:30',
+        ])->assertNoContent();
+        $notifications = $this->miniAppPost('panels/notifications', ['init_data' => $adminInitData])->assertOk()->json('items');
+        $notification = collect($notifications)->firstWhere('event_type', 'approval_needed');
         $this->assertSame('high', $notification['severity']);
-        $this->assertSame('digest', $notification['filters']['mode']);
+        $this->assertSame('digest', $notification['mode']);
         $this->assertTrue($notification['enabled']);
-
-        $digest = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'set_digest',
-            'conversation_id' => $conversation->id,
-            'schedule' => 'weekly',
-            'time' => '08:30',
-        ])->assertOk()->json('data.subscription');
-
-        $this->assertSame('workspace_digest', $digest['event_type']);
+        $digest = collect($notifications)->firstWhere('event_type', 'workspace_digest');
         $this->assertSame('weekly', $digest['schedule']);
-        $this->assertSame('08:30', $digest['filters']['time']);
+        $this->assertSame('08:30', $digest['time']);
 
-        $workspaceDefault = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $adminInitData,
-            'action' => 'set_default_agent',
-            'agent_id' => $nova->id,
-        ])->assertOk()->json('data');
-
-        $this->assertSame('workspace', $workspaceDefault['scope']);
-        $this->assertSame('Nova', $workspaceDefault['default_agent']['name']);
+        $this->miniAppPost('commands', [
+            'init_data' => $adminInitData, 'command' => 'set_default_agent', 'agent_id' => $nova->id,
+        ])->assertNoContent();
         $this->assertSame($nova->id, $setting->fresh()->getConfigValue('default_agent_id'));
         $this->assertDatabaseHas('telegram_integration_profiles', [
             'workspace_id' => $this->workspace->id,
@@ -3067,12 +2944,12 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ]);
 
-        $detail = $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'panel' => 'tasks',
-            'target_id' => substr($task->id, 0, 12),
-        ])->assertOk()->json('data');
+        $this->miniAppPost('panels/tasks', [
+            'init_data' => $initData, 'target_id' => substr($task->id, 0, 12),
+        ])->assertNotFound()->assertJsonPath('code', 'not_found');
+        $detail = $this->miniAppPost('panels/tasks', [
+            'init_data' => $initData, 'target_id' => $task->id,
+        ])->assertOk()->json();
 
         $this->assertSame('task_detail', $detail['type']);
         $this->assertSame('Investigate renewal risk', $detail['title']);
@@ -3081,22 +2958,17 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame("/w/{$this->workspace->slug}/tasks/{$task->id}", $detail['web_url']);
         $this->assertSame(2, $detail['step_counts']['total']);
         $this->assertSame('Summarizing renewal blockers', $detail['current_step']['description']);
-        $this->assertSame('[redacted]', $detail['context']['api_key']);
-        $this->assertSame('[redacted]', $detail['result']['token']);
-        $this->assertSame('[redacted]', $detail['steps'][0]['metadata']['secret_token']);
+        $this->assertArrayNotHasKey('context', $detail);
+        $this->assertArrayNotHasKey('result', $detail);
+        $this->assertArrayNotHasKey('metadata', $detail['steps'][0]);
         $this->assertContains('cancel', $detail['actions']);
 
-        $this->miniAppResponse('panel', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('panels/tasks', [
             'init_data' => $initData,
-            'panel' => 'tasks',
             'target_id' => $otherTask->id,
         ])
             ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'panel_target_not_found',
-            ]);
+            ->assertJsonPath('code', 'not_found');
     }
 
     public function test_telegram_mini_app_task_actions_follow_workspace_scope_and_member_auth(): void
@@ -3145,61 +3017,27 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger', 'username' => 'rutger']),
         ]);
 
-        $paused = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'pause_task',
-            'task_id' => substr($task->id, 0, 12),
-        ])->assertOk()->json('data.task');
-
-        $this->assertSame(Task::STATUS_PAUSED, $paused['status']);
-        $this->assertContains('resume', $paused['actions']);
+        $target = ['init_data' => $initData, 'target_id' => $task->id];
+        $pause = $target + ['command' => 'pause_task'];
+        $this->miniAppPost('commands', [...$pause, 'target_id' => substr($task->id, 0, 12)])
+            ->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->miniAppPost('commands', $pause)->assertNoContent();
+        $this->miniAppPost('panels/tasks', $target)->assertOk()->assertJsonPath('status', Task::STATUS_PAUSED)
+            ->assertJsonFragment(['actions' => ['resume', 'cancel', 'open']]);
         $this->assertSame(Task::STATUS_PAUSED, $task->fresh()->status);
 
-        $resumed = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'resume_task',
-            'task_id' => $task->id,
-        ])->assertOk()->json('data.task');
+        $resume = $target + ['command' => 'resume_task'];
+        $this->miniAppPost('commands', $resume)->assertNoContent();
+        $this->assertSame(Task::STATUS_ACTIVE, $task->fresh()->status);
+        $this->miniAppPost('commands', $resume)->assertConflict()->assertJsonPath('code', 'telegram_invalid_task_transition');
 
-        $this->assertSame(Task::STATUS_ACTIVE, $resumed['status']);
-
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'resume_task',
-            'task_id' => $task->id,
-        ])
-            ->assertUnprocessable()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_invalid_task_transition',
-                'status' => Task::STATUS_ACTIVE,
-            ]);
-
-        $cancelled = $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'cancel_task',
-            'task_id' => $task->id,
-        ])->assertOk()->json('data.task');
-
-        $this->assertSame(Task::STATUS_CANCELLED, $cancelled['status']);
-        $this->assertNotContains('cancel', $cancelled['actions']);
+        $this->miniAppPost('commands', $target + ['command' => 'cancel_task'])->assertNoContent();
+        $this->miniAppPost('panels/tasks', $target)->assertOk()->assertJsonPath('status', Task::STATUS_CANCELLED)
+            ->assertJsonPath('actions', ['open']);
         $this->assertNotNull($task->fresh()->completed_at);
-
-        $this->miniAppResponse('action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $initData,
-            'action' => 'cancel_task',
-            'task_id' => $otherTask->id,
-        ])
-            ->assertNotFound()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_task_not_found',
-            ]);
+        $this->miniAppPost('commands', [...$target, 'command' => 'cancel_task', 'target_id' => $otherTask->id])
+            ->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->assertSame(Task::STATUS_ACTIVE, $otherTask->fresh()->status);
     }
 
     public function test_telegram_mini_app_session_rejects_tampered_init_data(): void
@@ -3210,33 +3048,24 @@ class ChatWebhookControllerTest extends TestCase
             'user' => json_encode(['id' => 111, 'first_name' => 'Rutger']),
         ]);
 
-        $this->miniAppResponse('session', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('context', [
             'init_data' => str_replace('Rutger', 'Mallory', $initData),
         ])
             ->assertUnauthorized()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'invalid_init_data',
-            ]);
+            ->assertJsonPath('code', 'invalid_init_data');
     }
 
     public function test_telegram_mini_app_session_requires_linked_workspace_identity(): void
     {
         $this->telegramSetting();
 
-        $this->miniAppResponse('session', [
-            'workspace_id' => $this->workspace->id,
+        $this->miniAppPost('context', [
             'init_data' => $this->signedTelegramInitData([
                 'user' => json_encode(['id' => 111, 'first_name' => 'Rutger']),
             ]),
         ])
             ->assertForbidden()
-            ->assertJson([
-                'ok' => false,
-                'error' => 'telegram_user_not_linked',
-                'needs_link' => true,
-            ]);
+            ->assertJsonPath('code', 'telegram_user_not_linked');
     }
 
     public function test_telegram_mini_app_can_be_disabled_by_runtime_flag(): void
@@ -8554,7 +8383,7 @@ class ChatWebhookControllerTest extends TestCase
 
         return http_build_query($params);
     }
-    /** Inspect shared Mini App workflow results without the removed HTTP adapter. */
+
     private function telegramAdminPath(string $resource): string
     {
         return "/api/v1/workspaces/{$this->workspace->id}/telegram/{$resource}";
@@ -8567,17 +8396,18 @@ class ChatWebhookControllerTest extends TestCase
         Queue::pushed(RecoverTelegramOperation::class)->sole()->handle(app(TelegramOperationsService::class));
     }
 
-    private function miniAppResponse(string $operation, array $data): \Illuminate\Testing\TestResponse
+    /**
+     * Send signed init data through the public Mini App API. The workspace
+     * is in the path for every operation except workspace discovery.
+     *
+     * @param  array<string, mixed>  $body
+     * @param  array<string, string>  $headers
+     */
+    private function miniAppPost(string $operation, array $body, array $headers = []): \Illuminate\Testing\TestResponse
     {
-        $app = app(\App\Domain\Chat\Telegram\Application\TelegramMiniApp::class);
+        $base = '/api/v1/telegram/mini-app/workspaces';
+        $path = $operation === '' ? $base : "$base/{$this->workspace->id}/$operation";
 
-        try {
-            $result = response()->json(['ok' => true] + $app->{$operation}($data));
-        } catch (\App\Domain\Chat\Telegram\Application\TelegramMiniAppFailure $failure) {
-            $result = response()->json(['ok' => false] + $failure->details, $failure->status);
-        }
-
-        return \Illuminate\Testing\TestResponse::fromBaseResponse($result);
+        return $this->postJson($path, $body, $headers);
     }
-
 }
