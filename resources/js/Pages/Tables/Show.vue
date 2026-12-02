@@ -67,12 +67,6 @@
 
       <div class="flex-1" />
 
-      <!-- View Controls -->
-      <div class="flex items-center gap-0.5">
-        <Button variant="ghost" size="sm" icon-left="ph:funnel" icon-only @click="showFilterPanel = !showFilterPanel" />
-        <Button variant="ghost" size="sm" icon-left="ph:sort-ascending" icon-only @click="showSortPanel = !showSortPanel" />
-      </div>
-
       <!-- Selection Actions -->
       <template v-if="selectedRowIds.length > 0 && (!activeView || activeView.type === 'grid')">
         <div class="w-px h-5 bg-neutral-300 dark:bg-neutral-600" />
@@ -258,9 +252,6 @@ const selectedRowIds = ref<string[]>([])
 const showBulkDeleteConfirm = ref(false)
 const showDeleteConfirm = ref(false)
 const showSettingsModal = ref(false)
-const showFilterPanel = ref(false)
-const showHidePanel = ref(false)
-const showSortPanel = ref(false)
 const hiddenColumns = ref<string[]>([])
 const tableGridRef = ref<InstanceType<typeof TableGrid> | null>(null)
 

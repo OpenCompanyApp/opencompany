@@ -42,13 +42,6 @@
       />
     </div>
 
-    <!-- Add Member Modal -->
-    <ChatAddMemberModal
-      v-model:open="showAddMemberModal"
-      :channel="selectedChannel"
-      @members-added="handleMembersAdded"
-    />
-
     <!-- Create Channel Modal -->
     <ChatCreateChannelModal
       v-model:open="showCreateChannelModal"
@@ -65,9 +58,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
-import { router, usePage } from '@inertiajs/vue3'
+import { usePage } from '@inertiajs/vue3'
 import type { AgentTask, ApprovalRequest, Channel, Message, User } from '@/types'
-import ChatAddMemberModal from '@/Components/chat/AddMemberModal.vue'
 import ChatCreateChannelModal from '@/Components/chat/CreateChannelModal.vue'
 import ChatCreateDmModal from '@/Components/chat/CreateDmModal.vue'
 import AssistantChatShell from '@/Components/chat/assistant/AssistantChatShell.vue'
@@ -75,22 +67,13 @@ import type { ComposerAttachment } from '@/Components/chat/assistant/PromptCompo
 import type { WorkspaceStatus } from '@/Components/chat/assistant/AssistantStatusPanel.vue'
 import { useApi } from '@/composables/useApi'
 import { useRealtime } from '@/composables/useRealtime'
-import { useTypingIndicator } from '@/composables/useTypingIndicator'
 import { useIsMobile } from '@/composables/useMediaQuery'
-import { useWorkspace } from '@/composables/useWorkspace'
-
-const { memberUrl } = useWorkspace()
 
 const page = usePage()
 const currentUser = computed(() => (page.props.auth as any)?.user)
 const currentUserId = computed(() => currentUser.value?.id ?? '')
-const { fetchChannels, fetchMessages, sendMessage, markChannelRead, addMessageReaction, fetchMessageThread, removeChannelMember, pinMessage, fetchPinnedMessages, sendTypingIndicator, uploadMessageAttachment, compactChannel, fetchWorkspaceStatus, fetchDm, fetchAgents, fetchAgentTasks, fetchApprovals, respondToApproval, cancelAgentTask } = useApi()
+const { fetchChannels, fetchMessages, sendMessage, markChannelRead, uploadMessageAttachment, compactChannel, fetchWorkspaceStatus, fetchDm, fetchAgents, fetchAgentTasks, fetchApprovals, respondToApproval, cancelAgentTask } = useApi()
 const isMobile = useIsMobile()
-
-interface Thread {
-  parentMessage: Message
-  replies: Message[]
-}
 
 interface CompactChannelResponse {
   message?: string
@@ -102,11 +85,8 @@ interface CompactChannelResponse {
   }>
 }
 
-const activeThread = ref<Thread | null>(null)
-const showAddMemberModal = ref(false)
 const showCreateChannelModal = ref(false)
 const showCreateDmModal = ref(false)
-const showChannelInfo = ref(false)
 const selectedAgentId = ref<string>('')
 const draftingNewAssistantChat = ref(false)
 const assistantTasks = ref<AgentTask[]>([])
@@ -365,47 +345,11 @@ const refreshAssistantRuntime = async () => {
   approvals.value = approvalsResult.data.value ?? []
 }
 
-// Fetch pinned messages for selected channel
-const pinnedMessagesData = ref<Message[]>([])
-
-// Typing indicator state
-const channelIdRef = computed(() => selectedChannel.value?.id ?? null)
-const {
-  typingUsers,
-  typingText,
-  startTyping,
-  stopTyping,
-  init: initTyping,
-  cleanup: cleanupTyping,
-} = useTypingIndicator(channelIdRef, currentUserId.value)
-
-// Convert typing users to User objects
-const typingUsersData = computed(() => {
-  return typingUsers.value.map(t => ({
-    id: t.userId,
-    name: t.userName,
-    type: 'human' as const,
-  }))
-})
-
-const handleTyping = () => {
-  startTyping()
-}
-
-const refreshPinnedMessages = async () => {
-  if (selectedChannel.value) {
-    const result = fetchPinnedMessages(selectedChannel.value.id)
-    await result.promise
-    pinnedMessagesData.value = result.data.value ?? []
-  }
-}
-
 // Refresh messages when channel changes
 watch(selectedChannel, async (channel) => {
   if (channel) {
     draftingNewAssistantChat.value = false
     await refreshMessages()
-    await refreshPinnedMessages()
     await markChannelRead(channel.id)
     await refreshChannels()
     if (isAssistantChannel(channel)) {
@@ -418,7 +362,6 @@ watch(selectedChannel, async (channel) => {
     }
   } else {
     messages.value = []
-    pinnedMessagesData.value = []
     assistantTasks.value = []
     approvals.value = []
   }
@@ -431,7 +374,6 @@ const channelMessages = computed<Message[]>(() => {
   return messages.value.filter(m => (m as any).channel_id === selectedChannel.value?.id || m.channelId === selectedChannel.value?.id)
 })
 
-// Get first few members as viewers
 const selectChannel = async (channel: Channel) => {
   draftingNewAssistantChat.value = false
   composerError.value = null
@@ -676,96 +618,6 @@ const handleApprovalResponse = async (id: string, status: 'approved' | 'rejected
   }
 }
 
-const handleReaction = async (message: Message, emoji: string) => {
-  try {
-    await addMessageReaction(message.id, { emoji, userId: currentUserId.value })
-    await refreshMessages()
-  } catch (error) {
-    console.error('Failed to add reaction:', error)
-  }
-}
-
-const handleOpenThread = async (message: Message) => {
-  try {
-    const result = fetchMessageThread(message.id)
-    await result.promise
-    const threadData = result.data.value as any
-    if (threadData) {
-      activeThread.value = {
-        parentMessage: threadData.parentMessage as Message,
-        replies: threadData.replies as Message[],
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load thread:', error)
-  }
-}
-
-const handleThreadReply = async (parentMessageId: string, content: string) => {
-  if (!selectedChannel.value) return
-
-  try {
-    await sendMessage({
-      content,
-      channelId: selectedChannel.value.id,
-      authorId: currentUserId.value,
-      replyToId: parentMessageId,
-    })
-
-    // Refresh the thread to show the new reply
-    await handleOpenThread({ id: parentMessageId } as Message)
-    await refreshMessages()
-  } catch (error) {
-    console.error('Failed to send thread reply:', error)
-  }
-}
-
-// Member management
-const handleMembersAdded = async () => {
-  await refreshChannels()
-  // Update selected channel with new members
-  if (selectedChannel.value) {
-    const updated = channelsData.value.find(c => c.id === selectedChannel.value?.id)
-    if (updated) {
-      selectedChannel.value = updated
-    }
-  }
-}
-
-const handleMemberRemove = async (member: User) => {
-  if (!selectedChannel.value) return
-
-  try {
-    await removeChannelMember(selectedChannel.value.id, member.id)
-    await refreshChannels()
-    // Update selected channel
-    const updated = channelsData.value.find(c => c.id === selectedChannel.value?.id)
-    if (updated) {
-      selectedChannel.value = updated
-    }
-  } catch (error) {
-    console.error('Failed to remove member:', error)
-  }
-}
-
-const handleMemberClick = (member: User) => {
-  // Navigate to user profile
-  router.visit(memberUrl(member))
-}
-
-const handleMemberMessage = async (member: User) => {
-  try {
-    const newDm = await resolveDmChannel(member.id)
-    if (newDm) {
-      composerError.value = null
-      selectedChannel.value = newDm
-    }
-  } catch (e) {
-    console.error('Failed to open DM:', e)
-    composerError.value = 'Could not open that direct message. Try again.'
-  }
-}
-
 // Channel creation
 const handleChannelCreated = async (channelId: string) => {
   await refreshChannels()
@@ -782,17 +634,6 @@ const handleDmCreated = async (channelId: string) => {
   const newDm = channelsData.value.find(c => c.id === channelId)
   if (newDm) {
     selectedChannel.value = newDm
-  }
-}
-
-// Message pinning
-const handlePinMessage = async (message: Message) => {
-  try {
-    await pinMessage(message.id, currentUserId.value)
-    await refreshMessages()
-    await refreshPinnedMessages()
-  } catch (error) {
-    console.error('Failed to pin/unpin message:', error)
   }
 }
 
@@ -832,10 +673,6 @@ let unsubscribeStreamStart: (() => void) | null = null
 let unsubscribeStreamDelta: (() => void) | null = null
 let unsubscribeStreamEnd: (() => void) | null = null
 let unsubscribeStreamError: (() => void) | null = null
-let unsubscribeReactionAdded: (() => void) | null = null
-let unsubscribeReactionRemoved: (() => void) | null = null
-let unsubscribePinned: (() => void) | null = null
-let unsubscribeUnpinned: (() => void) | null = null
 
 interface StreamEventPayload {
   invocation_id?: string
@@ -909,9 +746,6 @@ onMounted(async () => {
   await Promise.all([refreshChannels(), refreshAgents()])
   window.addEventListener('keydown', handleGlobalKeydown)
 
-  // Initialize typing indicator
-  initTyping()
-
   runtimePoll = window.setInterval(() => {
     if (selectedChannel.value) {
       refreshAssistantRuntime()
@@ -939,30 +773,6 @@ onMounted(async () => {
   unsubscribeStreamDelta = on('message:stream:delta', handleStreamDelta)
   unsubscribeStreamEnd = on('message:stream:end', handleStreamEnd)
   unsubscribeStreamError = on('message:stream:error', handleStreamError)
-
-  // Listen for reaction events
-  unsubscribeReactionAdded = on('message:reaction:added', () => {
-    refreshMessages()
-  })
-
-  unsubscribeReactionRemoved = on('message:reaction:removed', () => {
-    refreshMessages()
-  })
-
-  // Listen for pin events
-  unsubscribePinned = on('message:pinned', (data: { channelId: string }) => {
-    if (data.channelId === selectedChannel.value?.id) {
-      refreshMessages()
-      refreshPinnedMessages()
-    }
-  })
-
-  unsubscribeUnpinned = on('message:unpinned', (data: { channelId: string }) => {
-    if (data.channelId === selectedChannel.value?.id) {
-      refreshMessages()
-      refreshPinnedMessages()
-    }
-  })
 })
 
 onUnmounted(() => {
@@ -972,11 +782,6 @@ onUnmounted(() => {
   unsubscribeStreamDelta?.()
   unsubscribeStreamEnd?.()
   unsubscribeStreamError?.()
-  unsubscribeReactionAdded?.()
-  unsubscribeReactionRemoved?.()
-  unsubscribePinned?.()
-  unsubscribeUnpinned?.()
-  cleanupTyping()
   if (runtimePoll) {
     window.clearInterval(runtimePoll)
     runtimePoll = null

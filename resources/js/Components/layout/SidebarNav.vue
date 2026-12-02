@@ -147,14 +147,14 @@ watch(agentsSectionOpen, (val) => {
 // Agent Work - Tasks, approvals, organization
 const agentWorkItems = computed<NavItemType[]>(() => [
   { to: tasksUrl(), icon: 'ph:check-square', iconActive: 'ph:check-square-fill', label: 'Tasks' },
-  { to: approvalsUrl(), icon: 'ph:seal-check', iconActive: 'ph:seal-check-fill', label: 'Approvals', badge: 3 },
+  { to: approvalsUrl(), icon: 'ph:seal-check', iconActive: 'ph:seal-check-fill', label: 'Approvals' },
   { to: orgUrl(), icon: 'ph:tree-structure', iconActive: 'ph:tree-structure-fill', label: 'Organization' },
   { to: routineUrl(), icon: 'ph:lightning', iconActive: 'ph:lightning-fill', label: 'Routines' },
 ])
 
 // Office - Daily productivity tools
 const officeItems = computed<NavItemType[]>(() => [
-  { to: chatUrl(), icon: 'ph:chat-circle', iconActive: 'ph:chat-circle-fill', label: 'Chat', badge: 15 },
+  { to: chatUrl(), icon: 'ph:chat-circle', iconActive: 'ph:chat-circle-fill', label: 'Chat' },
   { to: docsUrl(), icon: 'ph:file-text', iconActive: 'ph:file-text-fill', label: 'Docs' },
   { to: filesUrl(), icon: 'ph:folder', iconActive: 'ph:folder-fill', label: 'Files' },
   { to: tablesUrl(), icon: 'ph:table', iconActive: 'ph:table-fill', label: 'Tables' },

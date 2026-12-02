@@ -191,7 +191,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { useWorkspace } from '@/composables/useWorkspace'
 import { chat, tasks } from '@/routes'
@@ -201,7 +201,6 @@ import { analytics as taskAnalytics, show as showTaskRoute } from '@/routes/task
 import type { User, Activity } from '@/types'
 import Icon from '@/Components/shared/Icon.vue'
 import { useApi } from '@/composables/useApi'
-import { useRealtime } from '@/composables/useRealtime'
 
 interface ExtendedActivity extends Activity {
   actor?: User
@@ -218,7 +217,6 @@ interface ExtendedActivity extends Activity {
 
 const { workspaceRouteParams } = useWorkspace()
 const { fetchActivities, fetchUsers } = useApi()
-const { on } = useRealtime()
 
 function activityHref(url?: string | null) {
   if (!url) return undefined
@@ -402,17 +400,7 @@ const formatTimeAgo = (date: Date | string): string => {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-// Real-time updates
-let unsubscribe: (() => void) | null = null
-
 onMounted(() => {
   loadActivities()
-  unsubscribe = on('activity:new', () => {
-    loadActivities()
-  })
-})
-
-onUnmounted(() => {
-  unsubscribe?.()
 })
 </script>

@@ -48,4 +48,20 @@ class WorkspaceLandingRedirectTest extends TestCase
             ->get("/w/{$this->workspace->slug}/workload")
             ->assertNotFound();
     }
+
+    public function test_legacy_messages_urls_redirect_to_chat(): void
+    {
+        $user = User::factory()->create(['type' => 'human']);
+        $recipient = User::factory()->create(['type' => 'human']);
+        $slug = $this->workspace->slug;
+
+        // The standalone Messages pages are gone, but DM bookmarks still select their recipient in Chat.
+        $this->actingAs($user)
+            ->get("/w/{$slug}/messages")
+            ->assertRedirect("/w/{$slug}/chat");
+
+        $this->actingAs($user)
+            ->get("/w/{$slug}/messages/{$recipient->id}")
+            ->assertRedirect("/w/{$slug}/chat?dm={$recipient->id}");
+    }
 }
