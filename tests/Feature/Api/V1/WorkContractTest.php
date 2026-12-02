@@ -254,8 +254,13 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/agent-runs', 200)->assertJsonPath('data.0.id', $run->id);
         $this->callWork('GET', '/agent-runs/{run}', 200, parameters: $path)->assertJsonPath('task_id', $task->id);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id])->assertJsonPath('run.id', $run->id);
-        $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path)
+        $this->callWork('POST', '/agent-runs/{run}/revert', 422, parameters: $path, headers: ['Idempotency-Key' => ''])
+            ->assertJsonValidationErrors('idempotency_key');
+        $headers = ['Idempotency-Key' => 'undo-run'];
+        $first = $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path, headers: $headers)
             ->assertExactJson(['reverted' => 0, 'conflicts' => []]);
+        $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path, headers: $headers)
+            ->assertExactJson($first->json());
     }
 
     public function test_work_mutations_emit_the_public_workspace_topics(): void
@@ -265,9 +270,12 @@ class WorkContractTest extends TestCase
         $human = User::factory()->create();
         $this->actingAs($human);
         $task = $this->task($human, $this->workspace);
-        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], [
-            '{task}' => $task->id,
-        ]);
+        $path = ['{task}' => $task->id];
+        $headers = ['Idempotency-Key' => 'start-task'];
+        $first = $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers);
+        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers)
+            ->assertExactJson($first->json());
+        Event::assertDispatchedTimes(WorkTaskChanged::class, 1);
 
         Event::assertDispatched(WorkTaskChanged::class, fn (WorkTaskChanged $event) => $event->broadcastAs() === 'task.updated'
             && array_map(fn ($channel) => $channel->name, $event->broadcastOn()) === [
