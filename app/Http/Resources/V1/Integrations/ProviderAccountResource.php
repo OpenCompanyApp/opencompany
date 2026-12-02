@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Public metadata about an account slot. Configuration is a separate resource. */
 class ProviderAccountResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var IntegrationSetting $setting */

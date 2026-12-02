@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Summarizes a persisted update receipt without its Telegram body. */
 class TelegramReceiptResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var TelegramUpdateReceipt $receipt */

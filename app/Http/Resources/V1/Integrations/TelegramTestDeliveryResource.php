@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** The newly recorded diagnostic delivery and the test target's display label. */
 class TelegramTestDeliveryResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

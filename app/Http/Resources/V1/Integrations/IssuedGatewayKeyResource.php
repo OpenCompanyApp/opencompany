@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Issuance is the one response that can carry the newly minted credential. */
 class IssuedGatewayKeyResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

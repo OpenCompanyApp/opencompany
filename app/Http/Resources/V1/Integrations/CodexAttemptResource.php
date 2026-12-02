@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Only the challenge's user-facing activation details leave the backend. */
 class CodexAttemptResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

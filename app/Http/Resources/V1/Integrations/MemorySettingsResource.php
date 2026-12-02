@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Gives every backend the same shape for memory and model selection. */
 class MemorySettingsResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

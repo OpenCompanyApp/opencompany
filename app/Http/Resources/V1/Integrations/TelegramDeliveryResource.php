@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Summarizes an observed delivery without message text or provider bodies. */
 class TelegramDeliveryResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var TelegramDelivery $delivery */

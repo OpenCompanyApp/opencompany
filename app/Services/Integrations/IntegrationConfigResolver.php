@@ -3,7 +3,9 @@
 namespace App\Services\Integrations;
 
 use App\Models\IntegrationSetting;
+use App\Models\Workspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reads and writes workspace integration configuration.
@@ -222,15 +224,18 @@ class IntegrationConfigResolver
      */
     public function save(string $id, ?string $account, ?bool $enabled, array $data): IntegrationSetting
     {
-        $setting = $this->accounts->findOrNewSetting($id, $account);
-        $config = $setting->config ?? [];
+        return DB::transaction(function () use ($id, $account, $enabled, $data): IntegrationSetting {
+            // Alias creation and default selection share this lock with v1
+            // account commands, so a save cannot recreate a stale default.
+            Workspace::query()->lockForUpdate()->findOrFail(workspace()->id);
+            $setting = $this->accounts->findOrNewSetting($id, $account);
+            $setting->config = array_replace($setting->config ?? [], $data);
+            if ($enabled !== null) {
+                $setting->enabled = $enabled;
+            }
+            $setting->save();
 
-        $setting->config = array_replace($config, $data);
-        if ($enabled !== null) {
-            $setting->enabled = $enabled;
-        }
-        $setting->save();
-
-        return $setting;
+            return $setting;
+        });
     }
 }

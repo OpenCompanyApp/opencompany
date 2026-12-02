@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Lists key metadata only. The hash and plaintext are both excluded. */
 class GatewayKeyResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var AiGatewayApiKey $key */

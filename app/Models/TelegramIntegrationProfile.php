@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * IntegrationSetting. The profile stores provider capabilities, webhook
  * posture, command/profile sync status, and default runtime policy so setup and
  * diagnostics can be inspected without calling Telegram on every page load.
+ *
+ * @property \Illuminate\Support\Carbon|null $last_health_checked_at
  */
 class TelegramIntegrationProfile extends Model
 {

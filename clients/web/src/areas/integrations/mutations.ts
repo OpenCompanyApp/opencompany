@@ -16,6 +16,9 @@ export function useIntegrationMutations() {
 
   function action<Input, Output>(run: (workspace: string, input: Input) => Promise<Output>, invalidate = true) {
     const mutation = useMutation({
+      // Provider inputs and newly issued keys must not linger in mutation cache.
+      gcTime: 0,
+      retry: false,
       mutationFn: ({ workspace, input }: { workspace: string; input: Input }) => run(workspace, input),
       onSuccess: (_, { workspace }) => invalidate ? queries.invalidateQueries({ queryKey: integrationKey(workspace) }) : undefined,
     })
@@ -23,7 +26,7 @@ export function useIntegrationMutations() {
     return (input: Input) => {
       const workspace = id.value
       if (!workspace) return Promise.reject(new Error('No workspace selected.'))
-      return mutation.mutateAsync({ workspace, input })
+      return mutation.mutateAsync({ workspace, input }).finally(() => mutation.reset())
     }
   }
 

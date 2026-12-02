@@ -81,6 +81,9 @@ class ProviderController
     {
         $this->authorize($request);
         $this->providers->definition('ai-models', $provider);
+        if ($provider === 'codex') {
+            $this->authorization->authorize($request->actor(), 'settings.diagnostics.platform', workspace());
+        }
 
         try {
             $models = $this->providers->refreshModels($provider);

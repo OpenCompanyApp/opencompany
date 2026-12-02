@@ -48,8 +48,6 @@ class McpServerController
 
     public function store(McpDefinitionRequest $request, IdempotentReplay $replay): JsonResponse
     {
-        $this->authorize($request);
-
         return $replay->run($request, function () use ($request): JsonResponse {
             $result = $this->servers->register($request->validated());
 
@@ -59,9 +57,6 @@ class McpServerController
 
     public function update(McpDefinitionRequest $request, string $workspace, string $server): McpServerResource
     {
-        $this->authorize($request);
-        abort_unless(Str::isUuid($server), 404);
-
         return new McpServerResource($this->servers->updateDefinition($server, $request->validated(), preserveLegacyMasks: false));
     }
 
@@ -77,8 +72,6 @@ class McpServerController
     /** Test saved settings with optional overrides; credentials are never echoed. */
     public function check(McpDefinitionRequest $request, string $workspace, string $server): Response
     {
-        $this->authorize($request);
-        abort_unless(Str::isUuid($server), 404);
         $result = $this->servers->testConnection($server, $request->validated());
         $this->validateConnection($result['success']);
 
@@ -88,7 +81,6 @@ class McpServerController
     /** Test a draft without persisting it in the workspace. */
     public function checkDraft(McpDefinitionRequest $request): Response
     {
-        $this->authorize($request);
         $result = $this->servers->testUnsavedConnection($request->validated());
         $this->validateConnection($result['success']);
 

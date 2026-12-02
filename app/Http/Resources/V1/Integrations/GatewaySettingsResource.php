@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Public gateway exposure settings are independent of bearer key metadata. */
 class GatewaySettingsResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

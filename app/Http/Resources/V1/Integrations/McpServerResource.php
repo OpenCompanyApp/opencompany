@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
  */
 class McpServerResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var McpServer $server */

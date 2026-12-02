@@ -18,7 +18,7 @@ class ManageAiGateway
 {
     public function __construct(private readonly AuthorizationService $authorization) {}
 
-    /** @return array{enabled: bool, enabled_models: array} */
+    /** @return array{enabled: bool, enabled_models: list<string>} */
     public function settings(): array
     {
         $setting = IntegrationSetting::forWorkspace()->where('integration_id', 'ai-gateway')->first();
@@ -29,7 +29,10 @@ class ManageAiGateway
         ];
     }
 
-    /** @param array{enabled: bool, enabled_models: list<string>} $validated */
+    /**
+     * @param  array{enabled: bool, enabled_models: list<string>}  $validated
+     * @return array{enabled: bool, enabled_models: list<string>}
+     */
     public function updateSettings(array $validated): array
     {
         $setting = IntegrationSetting::forWorkspace()->where('integration_id', 'ai-gateway')->first();
@@ -70,6 +73,7 @@ class ManageAiGateway
      * Issue a human-owned key and audit its scopes. The credential is returned
      * only to the issuing caller and never passes through the ledger.
      *
+     * @param  array<string, mixed>  $validated
      * @return array{key: AiGatewayApiKey, plainTextKey: string}
      */
     public function issue(User $actor, array $validated): array

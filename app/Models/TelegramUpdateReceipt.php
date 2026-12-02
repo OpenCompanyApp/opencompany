@@ -13,6 +13,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * each received update before dispatch gives OpenCompany idempotency, replay
  * diagnostics, and a trustworthy audit trail for inbound messages, callbacks,
  * reactions, edits, topic changes, and future Telegram update types.
+ *
+ * @property \Illuminate\Support\Carbon $received_at
+ * @property \Illuminate\Support\Carbon|null $processed_at
  */
 class TelegramUpdateReceipt extends Model
 {

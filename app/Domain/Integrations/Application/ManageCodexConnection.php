@@ -4,7 +4,7 @@ namespace App\Domain\Integrations\Application;
 
 use App\Domain\Ai\Codex\CodexOAuthService;
 use App\Domain\Ai\Codex\CodexTokenStore;
-use App\Models\IntegrationSetting;
+use App\Services\Ai\ModelCatalog;
 use App\Models\User;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +19,10 @@ use RuntimeException;
  */
 class ManageCodexConnection
 {
-    public function __construct(private readonly CodexOAuthService $oauth) {}
+    public function __construct(
+        private readonly CodexOAuthService $oauth,
+        private readonly ModelCatalog $models,
+    ) {}
 
     /** @return array{id: string, user_code: string, verification_url: string, poll_interval_seconds: int} */
     public function start(User $actor): array
@@ -91,12 +94,7 @@ class ManageCodexConnection
 
     public function probeModel(): string
     {
-        $model = array_key_first(IntegrationSetting::getAvailableIntegrations()['codex']['models'] ?? []);
-        if (! is_string($model)) {
-            throw new RuntimeException('No Codex models are configured.');
-        }
-
-        return $model;
+        return $this->models->defaultModel('codex', workspace()->id);
     }
 
     private function key(User $actor, string $id): string

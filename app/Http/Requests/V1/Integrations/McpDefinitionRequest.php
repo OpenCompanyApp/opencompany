@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\V1\Integrations;
 
+use App\Domain\Authorization\Application\AuthorizationService;
 use App\Http\Requests\V1\V1Request;
 use App\Services\Mcp\McpUrlPolicy;
 use Closure;
+use Illuminate\Support\Str;
 
 /**
  * Validates definitions consistently for persistence and connection checks.
@@ -12,6 +14,19 @@ use Closure;
  */
 class McpDefinitionRequest extends V1Request
 {
+    public function authorize(AuthorizationService $authorization): bool
+    {
+        // URL validation may resolve DNS. Only authorized administrators can
+        // trigger validation, and an unknown server cannot reach that path.
+        $authorization->authorize($this->actor(), 'settings.update', workspace());
+        if (($id = $this->route('server')) !== null) {
+            abort_unless(is_string($id) && Str::isUuid($id), 404);
+            app(\App\Domain\Integrations\Application\ManageMcpServers::class)->find($id);
+        }
+
+        return true;
+    }
+
     public function rules(): array
     {
         $operation = $this->route()?->getActionMethod();
@@ -19,6 +34,7 @@ class McpDefinitionRequest extends V1Request
 
         $rules = [
             'url' => [
+                'bail',
                 in_array($operation, ['store', 'checkDraft'], true) ? 'required' : 'sometimes',
                 'required', 'string', 'max:2048', 'url:http,https',
                 function (string $attribute, mixed $value, Closure $fail): void {

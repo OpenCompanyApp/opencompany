@@ -19,17 +19,15 @@ export function providerKind(category?: string): ProviderKind {
   return category === 'ai-models' ? 'ai' : category === 'web-providers' ? 'web' : 'chat'
 }
 
-export function allPages<T>(load: (cursor?: string) => Promise<{ data: T[]; meta: { next_cursor: string | null } }>): Promise<T[]> {
-  return (async () => {
-    const rows: T[] = []
-    let cursor: string | undefined
-    do {
-      const page = await load(cursor)
-      rows.push(...page.data)
-      cursor = page.meta.next_cursor ?? undefined
-    } while (cursor)
-    return rows
-  })()
+export async function allPages<T>(load: (cursor?: string) => Promise<{ data: T[]; meta: { next_cursor: string | null } }>): Promise<T[]> {
+  const rows: T[] = []
+  let cursor: string | undefined
+  do {
+    const page = await load(cursor)
+    rows.push(...page.data)
+    cursor = page.meta.next_cursor ?? undefined
+  } while (cursor)
+  return rows
 }
 
 /** GETs for the directory and modals share an abortable workspace cache. */

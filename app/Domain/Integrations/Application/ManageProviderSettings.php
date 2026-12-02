@@ -37,7 +37,10 @@ class ManageProviderSettings
         return $definition;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $definition
+     * @return array<string, array<string, mixed>>
+     */
     public function fields(array $definition): array
     {
         return $definition['config_fields'] ?? [
@@ -57,6 +60,7 @@ class ManageProviderSettings
         ];
     }
 
+    /** @param array<string, mixed> $config */
     public function save(string $provider, ?bool $enabled, array $config, ?string $account = null): IntegrationSetting
     {
         return $this->config->save($provider, $account, $enabled, $config);

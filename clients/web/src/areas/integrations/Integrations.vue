@@ -1,25 +1,29 @@
 <template>
-  <div class="h-full overflow-hidden flex flex-col">
+  <div v-if="!isAdmin" class="max-w-6xl mx-auto w-full p-4 md:p-6">
+    <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
+    <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Workspace admins manage integration settings.</p>
+  </div>
+  <div v-else class="h-full overflow-hidden flex flex-col">
     <div class="max-w-6xl mx-auto w-full p-4 md:p-6 flex flex-col flex-1 min-h-0">
       <!-- Header -->
       <header class="mb-4 md:mb-6 shrink-0">
         <div class="flex items-center justify-between">
           <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
           <div class="flex items-center gap-1">
-            <a
-              :href="developerToolsUrl()"
+            <RouterLink
+              :to="{ name: 'developer-tools' }"
               class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
             >
               <Icon name="ph:code" class="w-3.5 h-3.5" />
               Tool Catalog
-            </a>
-            <a
-              :href="developerCodeConsoleUrl()"
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'developer-code-console' }"
               class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
             >
               <Icon name="ph:terminal" class="w-3.5 h-3.5" />
               Code Console
-            </a>
+            </RouterLink>
           </div>
         </div>
         <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
@@ -676,6 +680,7 @@ import type { components } from '@/api/schema'
 import Icon from '@/components/shared/Icon.vue'
 import Modal from '@/components/shared/Modal.vue'
 import { useToast } from '@/composables/useToast'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import IntegrationCard, { type Integration } from './IntegrationCard.vue'
 import ProviderConfigModal from './ProviderConfigModal.vue'
 import CodexConfigModal from './CodexConfigModal.vue'
@@ -688,10 +693,9 @@ import { useIntegrationMutations } from './mutations'
 const route = useRoute()
 const router = useRouter()
 const toasts = useToast()
+const { isAdmin } = useCurrentWorkspace()
 const queries = useIntegrationQueries()
 const mutations = useIntegrationMutations()
-const developerToolsUrl = () => `/w/${encodeURIComponent(String(route.params.ws))}/developer/tools`
-const developerCodeConsoleUrl = () => `/w/${encodeURIComponent(String(route.params.ws))}/developer/code-console`
 
 const activeCategory = ref(typeof route.query.category === 'string' ? route.query.category : route.query.q ? 'all' : 'installed')
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
@@ -805,8 +809,10 @@ onMounted(() => {
     toasts.error(errors[route.query.link_error] ?? 'Could not link the Telegram account.')
   }
   if (route.query.linked || route.query.link_error) replaceIntegrationUrlAfterLink()
-  void loadIntegrationStatus()
-  void loadApiKeys()
+  if (isAdmin.value) {
+    void loadIntegrationStatus()
+    void loadApiKeys()
+  }
 })
 function replaceIntegrationUrlAfterLink() {
   const { linked: _linked, link_error: _error, ...query } = route.query

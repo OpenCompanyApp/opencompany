@@ -85,7 +85,7 @@ paths:
           headers:
             Cache-Control:
               required: true
-              schema: {type: string, const: "no-store"}
+              schema: {type: string, pattern: "(^|, *)no-store(,|$)"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/IssuedGatewayKey"}
@@ -675,7 +675,7 @@ paths:
           headers:
             Cache-Control:
               required: true
-              schema: {type: string, const: "no-store"}
+              schema: {type: string, pattern: "(^|, *)no-store(,|$)"}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/CodexDeviceAttempt"}

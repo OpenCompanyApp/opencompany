@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Runtime availability and downloaded model names, without the private URL. */
 class OllamaStatusResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

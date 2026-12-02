@@ -17,6 +17,7 @@ use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /** Exposes workspace-local aliases for the configured provider catalog. */
 class ProviderAccountController
@@ -56,16 +57,24 @@ class ProviderAccountController
 
     public function setDefault(EmptyRequest $request, string $workspace, string $provider, string $alias, string $provider_category): Response
     {
-        $this->query($request, $provider_category, $provider)->where('account_alias', $alias)->firstOrFail();
-        $this->accounts->setDefaultAccount($provider, $alias);
+        $query = $this->query($request, $provider_category, $provider);
+        DB::transaction(function () use ($query, $workspace, $provider, $alias): void {
+            Workspace::query()->lockForUpdate()->findOrFail($workspace);
+            $query->where('account_alias', $alias)->firstOrFail();
+            $this->accounts->setDefaultAccount($provider, $alias);
+        });
 
         return response()->noContent();
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $provider, string $alias, string $provider_category): Response
     {
-        $this->query($request, $provider_category, $provider)->where('account_alias', $alias)->firstOrFail();
-        $this->accounts->deleteAccount($provider, $alias);
+        $query = $this->query($request, $provider_category, $provider);
+        DB::transaction(function () use ($query, $workspace, $provider, $alias): void {
+            Workspace::query()->lockForUpdate()->findOrFail($workspace);
+            $query->where('account_alias', $alias)->firstOrFail();
+            $this->accounts->deleteAccount($provider, $alias);
+        });
 
         return response()->noContent();
     }

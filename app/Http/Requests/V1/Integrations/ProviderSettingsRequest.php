@@ -22,6 +22,7 @@ class ProviderSettingsRequest extends ProviderAccountRequest
         return $this->onlyBody() + array_intersect_key($this->query(), ['account' => true]);
     }
 
+    /** @return array<string, mixed> */
     private function onlyBody(): array
     {
         $body = $this->isJson() ? $this->json()->all() : $this->request->all();

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Bot diagnostics without raw provider responses or webhook proof material. */
 class TelegramProfileResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var TelegramIntegrationProfile|null $profile */

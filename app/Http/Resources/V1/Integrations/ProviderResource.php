@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Defines the configurable provider and its workspace-local public settings. */
 class ProviderResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         ['id' => $id, 'definition' => $definition, 'setting' => $setting] = $this->resource;
@@ -58,7 +59,7 @@ class ProviderResource extends V1Resource
             'api_format' => $definition['api_format'] ?? null,
             'api_key_url' => $definition['api_key_url'] ?? null,
             'models' => (object) ($setting?->getConfigValue('models') ?? $definition['models'] ?? []),
-            'enabled' => $setting?->enabled ?? false,
+            'enabled' => $setting->enabled ?? false,
             'configured' => $setting?->hasValidConfig() ?? false,
             'fields' => $schema,
             'config' => (object) $config,

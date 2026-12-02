@@ -37,7 +37,7 @@ class IntegrationsContractTest extends TestCase
         });
         Http::fake([
             '*/api/tags' => Http::response(['models' => [['name' => 'example:latest']]]),
-            '*' => Http::response(['error' => 'Offline fixture'], 503),
+            'mcp.example.test/*' => Http::response(['error' => 'Offline fixture'], 503),
         ]);
     }
 
@@ -191,6 +191,49 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', '/reranking-models', 200)->assertJsonStructure(['data', 'meta']);
         $this->requestContract('GET', '/ollama/status', 200)->assertJsonPath('online', true);
         $this->requestContract('POST', '/ollama/model-pulls', 422)->assertJsonValidationErrors(['model']);
+    }
+
+    public function test_ollama_stream_reports_success_and_sanitizes_provider_failures(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Http::fake([
+            '*/api/pull' => Http::sequence()
+                ->push("{\"status\":\"pulling\",\"completed\":1,\"total\":2}\n{\"status\":\"success\"}")
+                ->push("{\"error\":\"provider returned private details\"}"),
+        ]);
+        $path = '/ollama/model-pulls';
+
+        $success = $this->requestContract('POST', $path, 200, ['model' => 'fixture']);
+        self::assertSame([
+            ['status' => 'pulling', 'completed' => 1, 'total' => 2, 'percent' => 50],
+            ['status' => 'success', 'done' => true, 'success' => true],
+        ], $this->streamFrames($success));
+
+        $failure = $this->requestContract('POST', $path, 200, ['model' => 'fixture']);
+        self::assertSame([
+            ['done' => true, 'success' => false, 'error' => 'Ollama could not complete the model pull.'],
+        ], $this->streamFrames($failure));
+    }
+
+    /** Collect flushed chunks as an HTTP client would receive them. */
+    private function streamFrames(\Illuminate\Testing\TestResponse $response): array
+    {
+        $body = '';
+        ob_start(function (string $chunk) use (&$body): string {
+            $body .= $chunk;
+
+            return '';
+        });
+        try {
+            $response->baseResponse->sendContent();
+        } finally {
+            ob_end_flush();
+        }
+
+        return array_map(
+            static fn (string $frame): array => json_decode(substr($frame, 6), true, flags: JSON_THROW_ON_ERROR),
+            explode("\n\n", trim($body)),
+        );
     }
 
     public function test_codex_device_attempts_are_operator_only_and_do_not_return_provider_exchange_data(): void

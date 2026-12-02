@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Portable model metadata for embedding and reranking choices. */
 class MemoryModelResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

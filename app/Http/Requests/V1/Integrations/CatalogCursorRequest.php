@@ -10,10 +10,8 @@ use Illuminate\Pagination\CursorPaginator;
 class CatalogCursorRequest extends CursorRequest
 {
     /**
-     * @template TItem of array{id: string}
-     *
-     * @param iterable<TItem> $items
-     * @return CursorPaginator<int, TItem>
+     * @param iterable<array<string, mixed>> $items
+     * @return CursorPaginator<int, array<string, mixed>>
      */
     public function page(iterable $items): CursorPaginator
     {
