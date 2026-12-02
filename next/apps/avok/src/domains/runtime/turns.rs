@@ -432,7 +432,18 @@ impl TurnLoop<'_> {
         request: &ChatRequest,
     ) -> Result<ChatResponse, AiError> {
         match self.provider.turn(request).await? {
-            ProviderTurn::Collected(response) => Ok(response),
+            ProviderTurn::Collected(response) => {
+                if matches!(
+                    response.stop_reason,
+                    StopReason::Stop | StopReason::MaxTokens
+                ) {
+                    let text = response.text();
+                    if !text.is_empty() {
+                        self.deltas.publish(run, turn, DeltaKind::Text, &text);
+                    }
+                }
+                Ok(response)
+            }
             ProviderTurn::Streaming(mut stream) => {
                 let mut collector = ResponseCollector::default();
                 while let Some(event) = stream.next().await {

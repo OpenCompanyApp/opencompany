@@ -39,8 +39,8 @@ use laravel::{
 };
 use net::{NetPolicy, SafeClient};
 use opencompany_ai::{
-    AiError, Catalog, ChatRequest, Credentials, Event, Message, StopReason, Thinking, ToolCall,
-    Usage,
+    AiError, Catalog, ChatRequest, Credentials, Event, Message, ResponseCollector, StopReason,
+    Thinking, ToolCall, Usage,
 };
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext};
 use serde_json::{Value, json};
@@ -57,10 +57,19 @@ struct LiveHost {
     network: SafeClient,
     encrypter: Encrypter,
     deltas: Arc<AtomicUsize>,
-    live: bool,
+    mode: FixtureMode,
 }
 
-struct FakeProvider;
+#[derive(Clone, Copy)]
+enum FixtureMode {
+    Live,
+    Streaming,
+    Collected,
+}
+
+struct FakeProvider {
+    collected: bool,
+}
 
 #[async_trait]
 impl TurnProvider for FakeProvider {
@@ -111,18 +120,29 @@ impl TurnProvider for FakeProvider {
                 StopReason::ToolCalls,
             )
         };
+        let events = [
+            output,
+            Event::Usage {
+                usage: Usage {
+                    input: 5,
+                    output: 2,
+                    ..Usage::default()
+                },
+            },
+            Event::Stop { reason: stop },
+        ];
+        if self.collected {
+            let mut collector = ResponseCollector::default();
+            for event in &events {
+                collector.push(event);
+            }
+            return collector
+                .complete()
+                .map(ProviderTurn::Collected)
+                .ok_or(AiError::Interrupted);
+        }
         Ok(ProviderTurn::Streaming(Box::pin(
-            futures_util::stream::iter([
-                Ok(output),
-                Ok(Event::Usage {
-                    usage: Usage {
-                        input: 5,
-                        output: 2,
-                        ..Usage::default()
-                    },
-                }),
-                Ok(Event::Stop { reason: stop }),
-            ]),
+            futures_util::stream::iter(events.into_iter().map(Ok)),
         )))
     }
 }
@@ -217,10 +237,10 @@ impl RuntimeHost for LiveHost {
             network: &self.network,
             codex: self,
         };
-        let provider: Box<dyn TurnProvider> = if self.live {
-            Box::new(resolver.resolve(scope, Some(MODEL_PROVIDER)).await?)
-        } else {
-            Box::new(FakeProvider)
+        let provider: Box<dyn TurnProvider> = match self.mode {
+            FixtureMode::Live => Box::new(resolver.resolve(scope, Some(MODEL_PROVIDER)).await?),
+            FixtureMode::Streaming => Box::new(FakeProvider { collected: false }),
+            FixtureMode::Collected => Box::new(FakeProvider { collected: true }),
         };
         let workspace = scope.id();
         let channel = run.channel_id.as_deref().unwrap_or_default();
@@ -321,21 +341,30 @@ async fn streamed_dm_tool_call_through_database_worker() {
         "GLM_URL differs from the coding endpoint"
     );
 
-    verify_queued_dm(catalog, Some((key, url))).await;
+    verify_queued_dm(catalog, Some((key, url)), FixtureMode::Live).await;
 }
 
 #[tokio::test]
 async fn fake_streamed_dm_tool_call_through_database_worker() {
-    verify_queued_dm(Catalog::bundled().unwrap(), None).await;
+    verify_queued_dm(Catalog::bundled().unwrap(), None, FixtureMode::Streaming).await;
 }
 
-/// Both providers enter through the same physical queue and chat trigger.
-async fn verify_queued_dm(catalog: Catalog, credentials: Option<(String, String)>) {
+/// A collected reply follows the same response preview and delivery pipeline.
+#[tokio::test]
+async fn collected_dm_emits_one_text_update_through_database_worker() {
+    verify_queued_dm(Catalog::bundled().unwrap(), None, FixtureMode::Collected).await;
+}
+
+/// All providers enter through the same physical queue and chat trigger.
+async fn verify_queued_dm(
+    catalog: Catalog,
+    credentials: Option<(String, String)>,
+    mode: FixtureMode,
+) {
     support::ScratchDatabase::run(move |db| async move {
         assert!(db.migrate().status.success(), "Scratch database migrations failed");
         let key_material = Encrypter::generate_key(Cipher::Aes256Cbc);
         let encrypter = Encrypter::from_config(&App { key: Some(key_material.clone()), ..App::default() }).unwrap();
-        let live = credentials.is_some();
         let credentials = credentials.map(|(key, url)| {
             encrypter.encrypt_string(&json!({"api_key": key, "url": url}).to_string()).unwrap()
         });
@@ -357,7 +386,7 @@ async fn verify_queued_dm(catalog: Catalog, credentials: Option<(String, String)
                 network: SafeClient::new(NetPolicy::new()).unwrap(),
                 encrypter: encrypter.clone(),
                 deltas: Arc::clone(&delta_count),
-                live,
+                mode,
             }),
             encrypter,
         };
@@ -388,7 +417,12 @@ async fn verify_queued_dm(catalog: Catalog, credentials: Option<(String, String)
         let content: String = sqlx::query_scalar("SELECT content FROM messages WHERE agent_run_id = $1")
             .bind(run).fetch_one(&db.pool).await.unwrap();
         assert!(content.contains(TOKEN), "The delivered DM must use the tool's verified content");
-        assert!(delta_count.load(Ordering::SeqCst) > 0, "Text streamed incrementally");
+        let updates = delta_count.load(Ordering::SeqCst);
+        if matches!(mode, FixtureMode::Collected) {
+            assert_eq!(updates, 1, "The collected answer emits one text update");
+        } else {
+            assert!(updates > 0, "Text streamed incrementally");
+        }
         let tool_completed: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM agent_tool_executions WHERE agent_run_id = $1 AND tool_name = 'read_channel' AND status = 'completed')"
         ).bind(run).fetch_one(&db.pool).await.unwrap();
