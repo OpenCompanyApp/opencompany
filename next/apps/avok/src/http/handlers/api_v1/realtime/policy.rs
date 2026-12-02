@@ -37,15 +37,13 @@ impl ApiStreamAuthorization {
 
     /// Resolve a current channel as a scoped resource and let the existing
     /// channel.read rule evaluate it with current workspace and actor facts.
+    /// The workspace read already enforces the identity service's bearer scope.
     async fn channel(
         &self,
         principal: &Principal,
         workspace: &AuthorizedWorkspace,
         id: &str,
     ) -> Result<bool, AccessLoss> {
-        if principal.require_scope("channel.read").is_err() {
-            return Ok(false);
-        }
         let Some(channel) = events::channel(workspace.scope(), id, principal.id())
             .await
             .map_err(access_loss)?

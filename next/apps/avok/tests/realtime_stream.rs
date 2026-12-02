@@ -178,7 +178,7 @@ impl Web {
         }
     }
 
-    async fn connect_ws(&self) -> Socket {
+    async fn connect_ws(&self, bearer: Option<&str>) -> Socket {
         let uri = format!(
             "{}{}/stream",
             self.origin.replacen("http:", "ws:", 1),
@@ -189,12 +189,18 @@ impl Web {
             "Sec-WebSocket-Protocol",
             WEBSOCKET_SUBPROTOCOL.parse().unwrap(),
         );
-        request
-            .headers_mut()
-            .insert("Origin", self.origin.parse().unwrap());
-        request
-            .headers_mut()
-            .insert("Cookie", self.cookie.parse().unwrap());
+        if let Some(bearer) = bearer {
+            request
+                .headers_mut()
+                .insert("Authorization", format!("Bearer {bearer}").parse().unwrap());
+        } else {
+            request
+                .headers_mut()
+                .insert("Origin", self.origin.parse().unwrap());
+            request
+                .headers_mut()
+                .insert("Cookie", self.cookie.parse().unwrap());
+        }
         let (socket, response) = timeout(HTTP_TIMEOUT, connect_async(request))
             .await
             .unwrap()
@@ -368,7 +374,7 @@ async fn websocket_fences_do_not_lose_racing_commits_and_replay_pages_through_th
         // fence must exclude it even though it started before this upgrade.
         let mut racing = connection.begin().await.unwrap();
         let next = log.append(&scope, event("task.updated", EventAudience::Workspace), &mut racing).await.unwrap();
-        let mut ws = web.connect_ws().await;
+        let mut ws = web.connect_ws(None).await;
         assert!(matches!(recv(&mut ws).await, ServerFrame::Hello { .. }));
         send(&mut ws, subscribe("fresh", topic.clone(), None)).await;
         assert_eq!(fence(recv(&mut ws).await, "fresh"), seed.cursor);
@@ -525,6 +531,23 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
 
         sqlx::query("INSERT INTO public.channel_members (id, channel_id, user_id, role) VALUES ($1,$2,$3,'member')")
             .bind(Uuid::new_v4()).bind(channel.as_str()).bind(&web.user).execute(&db.pool).await.unwrap();
+        // A personal credential's workspace read scope still intersects
+        // with current private-channel membership in the shared engine.
+        {
+            use sha2::{Digest, Sha256};
+
+            let token = format!("oc_pat_{}", laravel_core::str::try_random(48).unwrap());
+            let hash = hex::encode(Sha256::digest(token.as_bytes()));
+            sqlx::query("INSERT INTO identity_tokens (id,workspace_id,user_id,kind,name,secret_hash,scopes,expires_at)
+                VALUES ($1,$2,$3,'personal','stream fixture',$4,to_jsonb(ARRAY['workspace.read']::text[]),now() + interval '1 minute')")
+                .bind(Uuid::new_v4()).bind(scope.id()).bind(&web.user).bind(hash)
+                .execute(&db.pool).await.unwrap();
+            let mut native = web.connect_ws(Some(&token)).await;
+            assert!(matches!(recv(&mut native).await, ServerFrame::Hello { .. }));
+            send(&mut native, subscribe("native-channel", Topic::ChatTyping { channel_id: channel.clone() }, None)).await;
+            assert!(matches!(recv(&mut native).await, ServerFrame::Subscribed { through: None, .. }));
+        }
+
         let typing_topic = Topic::ChatTyping { channel_id: channel.clone() };
         let request = web.command(&connection_id, subscribe("typing", typing_topic.clone(), None)).await;
         assert_eq!(request.status(), StatusCode::ACCEPTED);
@@ -626,7 +649,7 @@ async fn websocket_subscription_cap_keeps_existing_lanes_active() {
     ScratchDatabase::run(|db| async move {
         let app = Running::start(&db).await;
         let web = app.setup(&db).await;
-        let mut ws = web.connect_ws().await;
+        let mut ws = web.connect_ws(None).await;
         assert!(matches!(recv(&mut ws).await, ServerFrame::Hello { .. }));
         let topic = topic("limits.test");
 
