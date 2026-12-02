@@ -401,6 +401,35 @@ async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
     .expect("queued Telegram jobs must become due");
 }
 
+/// Capture committed progress without printing job payloads, message text,
+/// signed link URLs or callback tokens.
+async fn pipeline_state(db: &support::ScratchDatabase) -> String {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object(
+            'agent_status', (SELECT status FROM users WHERE id = 'tg-agent'),
+            'runs', (SELECT jsonb_agg(run) FROM (
+                SELECT id, status FROM agent_runs ORDER BY created_at, id
+            ) run),
+            'queued_jobs', (SELECT jsonb_agg(job) FROM (
+                SELECT id, queue, attempts, available_at, reserved_at
+                FROM web_jobs ORDER BY id
+            ) job),
+            'failed_job_count', (SELECT count(*) FROM web_failed_jobs),
+            'deliveries', (SELECT jsonb_agg(delivery) FROM (
+                SELECT chat_id, avok_key, status, attempts, available_at
+                FROM telegram_deliveries ORDER BY created_at, id
+            ) delivery),
+            'receipts', (SELECT jsonb_agg(receipt) FROM (
+                SELECT update_id, status, retry_count, available_at
+                FROM telegram_update_receipts ORDER BY update_id
+            ) receipt)
+        )::text",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap_or_else(|error| format!("Pipeline state unavailable ({error})"))
+}
+
 #[tokio::test]
 async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
     support::ScratchDatabase::run(|db| async move {
@@ -562,11 +591,16 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
             .json(telegram_message(107, 6, 15, "/link")).await.assert_status(200);
         app.command("queue:work --stop-when-empty").await.assert_successful();
-        let link = {
-            let writes = writes.lock().unwrap();
-            let body = writes.iter().find(|call| call["chat_id"] == "15").unwrap()["text"].as_str().unwrap();
-            url::Url::parse(&body.split_once(": ").unwrap().1.replace("&amp;", "&")).unwrap()
+        let link_text = writes.lock().unwrap().iter()
+            .find(|call| call["chat_id"] == "15")
+            .and_then(|call| call["text"].as_str())
+            .map(str::to_owned);
+        let Some(link_text) = link_text else {
+            panic!("/link produced no Bot API message. {}", pipeline_state(&db).await);
         };
+        let (_, url) = link_text.split_once(": ").expect("Expected the account link notice");
+        let link = url::Url::parse(&url.replace("&amp;", "&"))
+            .expect("Expected an absolute account link");
         let path = format!("{}?{}", link.path(), link.query().unwrap());
         let human_session = app.scope(async || app::testing::acting_as("tg-human")).await;
         let foreign_session = app.scope(async || app::testing::acting_as("tg-foreign")).await;

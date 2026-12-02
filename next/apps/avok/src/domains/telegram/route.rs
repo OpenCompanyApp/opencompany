@@ -70,19 +70,17 @@ pub(super) async fn route(
         return Ok(Outcome::state("processed"));
     }
     let private = to.kind == ConversationKind::Direct && to.channel == actor.id;
-    if let EventKind::Command {
+    let command = if let EventKind::Command {
         name, addressed_to, ..
     } = &event.kind
     {
-        if addressed_to.as_ref().is_some_and(|to| {
-            connection
-                .config
-                .bot_username
-                .as_ref()
-                .is_none_or(|name| !name.eq_ignore_ascii_case(to))
-        }) {
+        let Some(name) = command_for_bot(
+            name,
+            addressed_to.as_deref(),
+            connection.config.bot_username.as_deref(),
+        ) else {
             return Ok(Outcome::state("ignored"));
-        }
+        };
         if name == "link" && private {
             let url = link::issue(scope, &connection.id, actor).await?;
             deliver::record_notice(
@@ -95,7 +93,10 @@ pub(super) async fn route(
             .await?;
             return Ok(Outcome::state("processed"));
         }
-    }
+        Some(name)
+    } else {
+        None
+    };
 
     let Some(human) = global_tables::telegram_identity(&actor.id).await? else {
         return Ok(Outcome::state("untrusted"));
@@ -114,7 +115,7 @@ pub(super) async fn route(
     };
     let access = ChatAccess::human(&workspace, &human);
     let mut lane = telegram::conversation_for_destination(scope, &connection.id, to).await?;
-    if let EventKind::Command { name, .. } = &event.kind {
+    if let Some(name) = command {
         let may_bind_group = to.kind == ConversationKind::Group
             && matches!(
                 workspace.role(),
@@ -332,4 +333,74 @@ fn named(text: &str, name: &str) -> bool {
                 .strip_prefix('@')
                 .is_some_and(|token| token.eq_ignore_ascii_case(name))
         })
+}
+
+/// Map the wire command to the app's command name for this bot. Verified
+/// receipts preserve the adapter's leading slash.
+fn command_for_bot<'a>(
+    name: &'a str,
+    target: Option<&str>,
+    bot_username: Option<&str>,
+) -> Option<&'a str> {
+    if target.is_some_and(|target| bot_username.is_none_or(|bot| !bot.eq_ignore_ascii_case(target)))
+    {
+        return None;
+    }
+    Some(name.strip_prefix('/').unwrap_or(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{HeaderMap, HeaderValue, Method};
+    use opencompany_channels::{
+        Adapter, EventKind, Webhook,
+        telegram::{Config, SECRET_HEADER, Telegram},
+    };
+    use serde_json::json;
+
+    /// Exercise the real Bot API parser at the routing boundary. The account
+    /// link can arrive before an external identity exists for the sender.
+    #[tokio::test]
+    async fn routes_commands_from_verified_webhooks() {
+        let adapter = Telegram::new(
+            Config::hosted("123:fixture-token".into(), "fixture-secret".into()).unwrap(),
+        )
+        .unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(SECRET_HEADER, HeaderValue::from_static("fixture-secret"));
+        for (text, expected) in [
+            ("/link", Some("link")),
+            ("/lane@TEST_BOT", Some("lane")),
+            ("/link@another_bot", None),
+        ] {
+            let body = serde_json::to_vec(&json!({
+                "update_id": 107,
+                "message": {
+                    "message_id": 6, "from": {"id": 15, "is_bot": false, "first_name": "Person"},
+                    "chat": {"id": 15, "type": "private"}, "date": 1780000000, "text": text
+                }
+            }))
+            .unwrap();
+            let inbound = adapter
+                .verify_and_parse(Webhook {
+                    method: &Method::POST,
+                    headers: &headers,
+                    body: &body,
+                    received_at: 1780000000,
+                })
+                .await
+                .unwrap();
+            let EventKind::Command {
+                name, addressed_to, ..
+            } = &inbound.events[0].kind
+            else {
+                panic!("{text} must parse as a Telegram command");
+            };
+            assert_eq!(
+                super::command_for_bot(name, addressed_to.as_deref(), Some("test_bot")),
+                expected,
+                "{text}",
+            );
+        }
+    }
 }
