@@ -56,3 +56,30 @@ async fn purge_expired_files(console: &mut Console) -> u8 {
     }
     0
 }
+
+/// Claim due slots through the workspace event log before queue publication.
+#[command("routines:tick")]
+async fn tick_routines(console: &mut Console) -> u8 {
+    match crate::domains::routines::tick(laravel::time::Timestamp::now()).await {
+        Ok(count) => {
+            if count > 0 {
+                console.info(format!("Dispatched {count} routine(s)."));
+            }
+            0
+        }
+        Err(_) => {
+            console.error("One or more routine slots could not be dispatched.");
+            1
+        }
+    }
+}
+
+/// Purge expired definitions only when the current preset permits it.
+#[command("routines:purge-expired")]
+async fn purge_expired_routines(console: &mut Console) -> u8 {
+    if crate::domains::routines::purge_expired().await.is_err() {
+        console.error("One or more expired routines could not be purged.");
+        return 1;
+    }
+    0
+}

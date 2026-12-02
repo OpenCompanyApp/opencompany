@@ -184,8 +184,27 @@ impl ProcessAgentRun {
         let Some(run) = runtime::find_run(&scope, self.run).await? else {
             return Ok(());
         };
+        if run.kind == "routine_script" {
+            return Box::pin(crate::domains::routines::execution::run_script(
+                &scope, &run, lease,
+            ))
+            .await;
+        }
+        let routine = run.kind == "routine_agent";
+        if routine {
+            let task = runtime::task_for(&scope, &run).await?;
+            if Box::pin(crate::domains::routines::execution::live_definition(
+                &scope, &run, &task,
+            ))
+            .await?
+            .is_none()
+            {
+                runtime::settle(&scope, lease, RunState::Cancelled, None).await?;
+                return Ok(());
+            }
+        }
         let host = worker.host.as_ref();
-        if let Some(text) = host.delivered(&scope, &run).await? {
+        if !routine && let Some(text) = host.delivered(&scope, &run).await? {
             runtime::complete(&scope, lease, &text, async |_| Ok(())).await?;
             return Ok(());
         }
@@ -219,7 +238,11 @@ impl ProcessAgentRun {
                 // Commit message/event and terminal bookkeeping together. A
                 // failure leaves the encrypted final text ready for a retry.
                 match runtime::complete(&scope, lease, &text, async |run| {
-                    host.deliver(&scope, run, &text).await
+                    if routine {
+                        Ok(())
+                    } else {
+                        host.deliver(&scope, run, &text).await
+                    }
                 })
                 .await
                 {

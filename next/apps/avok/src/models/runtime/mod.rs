@@ -6,7 +6,7 @@ pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, res
 mod runs;
 pub(crate) use runs::{
     dispatch_due, ensure_chat_task, finish_from_work, heartbeat_tool, overview_tasks,
-    reserve_dispatch, task_prompt,
+    reserve_dispatch, task_for, task_prompt,
 };
 
 pub use runs::{

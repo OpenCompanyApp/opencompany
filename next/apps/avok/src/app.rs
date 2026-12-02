@@ -44,6 +44,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         catalog: opencompany_ai::Catalog::bundled()?,
         defaults: crate::domains::runtime::providers::ProviderDefaults::from_env(&env),
     };
+    let code = config::code::Code::from_env(&env);
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
     let file_settings = config::files::FileSettings::from_env(&env);
@@ -88,6 +89,8 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(admin_settings)
                 .instance(event_log)
                 .instance(agent_catalog)
+                .instance(code)
+                .instance(crate::domains::routines::builtins::BuiltinRegistry::new([]))
                 .instance(stream_gateway)
                 .instance(Accounts);
             services.singleton(|_| async { Ok(SafeClient::new(NetPolicy::new())?) });
@@ -166,6 +169,14 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .without_overlapping();
             schedule
                 .command("tables:purge-expired")
+                .daily()
+                .without_overlapping();
+            schedule
+                .command("routines:tick")
+                .every_minute()
+                .without_overlapping();
+            schedule
+                .command("routines:purge-expired")
                 .daily()
                 .without_overlapping();
         })

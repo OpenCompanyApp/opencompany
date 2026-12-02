@@ -268,6 +268,7 @@ pub enum Invocation {
 pub enum Surface {
     Provider,
     Vfs,
+    Script,
 }
 
 impl Surface {
@@ -275,6 +276,7 @@ impl Surface {
         match self {
             Self::Provider => "provider",
             Self::Vfs => "vfs",
+            Self::Script => "script",
         }
     }
 }
@@ -407,6 +409,30 @@ impl ToolRegistry {
         }
         if !call.arguments.is_object() || !entry.validator.is_valid(&call.arguments) {
             return Ok(rejected(call, "Input does not match the tool schema."));
+        }
+        if matches!(
+            context.run.kind.as_str(),
+            "routine_agent" | "routine_script"
+        ) {
+            let task = Box::pin(runtime::task_for(context.scope, context.run)).await?;
+            let live = Box::pin(crate::domains::routines::execution::live_definition(
+                context.scope,
+                context.run,
+                &task,
+            ))
+            .await?;
+            let Some(live) = live else {
+                return Ok(Invocation::Inactive);
+            };
+            let originally_read_only = task
+                .context
+                .as_ref()
+                .is_some_and(|ctx| ctx["mode"] == "read_only");
+            if (originally_read_only || live.mode == "read_only")
+                && entry.spec.action_class != ActionClass::Read
+            {
+                return Ok(rejected(call, "Routine is read-only."));
+            }
         }
         let Some(agent) = context.run.agent_id.as_ref() else {
             return Ok(Invocation::Inactive);
@@ -610,7 +636,7 @@ fn success(call: &ToolCall, output: Value, surface: Surface) -> Invocation {
             Surface::Provider => {
                 json!({ "trust": "untrusted", "source": call.name, "data": output })
             }
-            Surface::Vfs => output,
+            Surface::Vfs | Surface::Script => output,
         },
         is_error: false,
     })

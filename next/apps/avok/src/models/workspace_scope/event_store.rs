@@ -52,6 +52,7 @@ pub(crate) async fn append(
             .await?
     {
         return Ok(AppendedEvent {
+            inserted: false,
             id: row.try_get("id")?,
             cursor: cursor(namespace, row.try_get("position")?)?,
         });
@@ -131,6 +132,7 @@ pub(crate) async fn append(
         .await?;
 
     Ok(AppendedEvent {
+        inserted: true,
         id,
         cursor: cursor(namespace, position)?,
     })

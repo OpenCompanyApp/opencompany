@@ -139,7 +139,12 @@ impl RuntimeHost for AppHost {
     ) -> laravel::Result<PreparedRun> {
         let identity = Box::pin(runtime::agent_identity(scope, run)).await?;
         let actor = RunActor::from_run(scope, run)?;
-        let (instruction, history) = Box::pin(prompt_messages(&actor, run)).await?;
+        let use_history = run.kind != "routine_agent"
+            || runtime::task_for(scope, run)
+                .await?
+                .context
+                .is_none_or(|context| context["keep_history"] != false);
+        let (instruction, history) = Box::pin(prompt_messages(&actor, run, use_history)).await?;
         let resolver = self.provider_resolver();
         let provider = Box::pin(resolver.resolve(scope, identity.brain.as_deref())).await?;
         let limits = self.defaults.limits;
@@ -155,7 +160,8 @@ impl RuntimeHost for AppHost {
             }
             None => Vec::new(),
         };
-        if let Some(channel) = run.channel_id.as_deref()
+        if use_history
+            && let Some(channel) = run.channel_id.as_deref()
             && let Some(summary) =
                 runtime::conversation_summary(scope, channel, actor.agent).await?
             && !summary.summary.is_empty()
@@ -315,6 +321,7 @@ impl<'a> RunActor<'a> {
 async fn prompt_messages(
     actor: &RunActor<'_>,
     run: &runtime::AgentRun,
+    use_history: bool,
 ) -> laravel::Result<(String, Vec<Message>)> {
     let task_instruction = runtime::task_prompt(actor.scope, run).await?;
     let Some(channel) = run.channel_id.as_deref() else {
@@ -326,6 +333,9 @@ async fn prompt_messages(
         return Err(chat::not_found());
     }
     access.require_channel_post(channel).await?;
+    if !use_history {
+        return Ok((task_instruction, Vec::new()));
+    }
     let trigger = run.trigger_message_id.as_deref();
     let instruction = if let Some(trigger) = trigger {
         let message = Box::pin(chat::get_message(&access, channel, trigger)).await?;

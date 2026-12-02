@@ -23,6 +23,7 @@ areas!(
     me,
     people,
     realtime,
+    routines_dev,
     setup,
     tables_lists,
     workspace_admin,

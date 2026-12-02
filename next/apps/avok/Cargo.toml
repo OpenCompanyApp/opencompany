@@ -20,6 +20,9 @@ axum = { version = "0.8", default-features = false, features = ["ws"] }
 base64 = "0.22"
 calendar = { path = "../../crates/calendar" }
 csv = "1.4"
+bowerbird-ruby-engine = { git = "https://github.com/OpenCompanyApp/bowerbird-ruby-engine", rev = "eac5896096a4620193260fb61aa1e48b967a0365", features = ["tokio"] }
+calendar = { path = "../../crates/calendar" }
+jiff = "1.0"
 deunicode = "1"
 email_address = { version = "0.2", default-features = false }
 futures-util = { version = "0.3", features = ["sink"] }
@@ -37,7 +40,7 @@ percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["arbitrary_precision"] }
+serde_json = { version = "=1.0.145", features = ["arbitrary_precision"] }
 sha1 = "0.11"
 sha2 = "0.11"
 subtle = "2"
