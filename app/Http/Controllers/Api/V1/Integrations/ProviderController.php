@@ -6,6 +6,7 @@ use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageProviderSettings;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\CatalogCursorRequest;
+use App\Http\Requests\V1\Integrations\ProviderAccountRequest;
 use App\Http\Requests\V1\Integrations\ProviderSettingsRequest;
 use App\Http\Requests\V1\V1Request;
 use App\Http\Resources\V1\CursorResourceCollection;
@@ -25,7 +26,7 @@ class ProviderController
     ) {}
 
     /** Providers come from a finite catalog and use the same cursor contract as stored collections. */
-    public function index(CatalogCursorRequest $request, string $provider_category): CursorResourceCollection
+    public function index(CatalogCursorRequest $request, string $workspace, string $provider_category): CursorResourceCollection
     {
         $this->authorize($request);
         $definitions = $this->providers->definitions($provider_category);
@@ -34,28 +35,29 @@ class ProviderController
         return new CursorResourceCollection($request->page($items), ProviderResource::class);
     }
 
-    public function show(EmptyRequest $request, string $provider, string $provider_category): ProviderResource
+    public function show(ProviderAccountRequest $request, string $workspace, string $provider, string $provider_category): ProviderResource
     {
         $this->authorize($request);
 
-        return new ProviderResource($this->providers->describe($provider_category, $provider));
+        return new ProviderResource($this->providers->describe($provider_category, $provider, $request->validated('account')));
     }
 
-    public function update(ProviderSettingsRequest $request, string $provider, string $provider_category): ProviderResource
+    public function update(ProviderSettingsRequest $request, string $workspace, string $provider, string $provider_category): ProviderResource
     {
         $this->providers->save(
             $provider,
-            $request->has('enabled') ? $request->boolean('enabled') : null,
+            $request->validated('enabled') === null ? null : (bool) $request->validated('enabled'),
             $request->validated('config', []),
+            $request->validated('account'),
         );
 
-        return new ProviderResource($this->providers->describe($provider_category, $provider));
+        return new ProviderResource($this->providers->describe($provider_category, $provider, $request->validated('account')));
     }
 
-    public function check(ProviderSettingsRequest $request, string $provider, string $provider_category): Response
+    public function check(ProviderSettingsRequest $request, string $workspace, string $provider, string $provider_category): Response
     {
         $config = $request->validated('config', []);
-        $data = $config;
+        $data = $config + ['account' => $request->validated('account')];
         if ($provider_category === 'ai-models') {
             $data['apiKey'] = $config['api_key'] ?? null;
             $data['defaultModel'] = $config['default_model'] ?? null;
@@ -75,7 +77,7 @@ class ProviderController
         return response()->noContent();
     }
 
-    public function refresh(EmptyRequest $request, string $provider): ProviderResource
+    public function refresh(EmptyRequest $request, string $workspace, string $provider): ProviderResource
     {
         $this->authorize($request);
         $this->providers->definition('ai-models', $provider);

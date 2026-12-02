@@ -1,0 +1,243 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Domain\Web\Safety\WebRequestGuard;
+use App\Models\IntegrationSetting;
+use App\Models\McpServer;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\AssertsOpenApi;
+use Tests\TestCase;
+
+/** Exercises the integrations contract without live provider accounts or traffic. */
+class IntegrationsContractTest extends TestCase
+{
+    use AssertsOpenApi;
+    use RefreshDatabase;
+
+    private const PREFIX = '/workspaces/{workspace}';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withHeader('Origin', 'http://localhost');
+        $this->app->instance(WebRequestGuard::class, new class extends WebRequestGuard
+        {
+            protected function resolveIpAddresses(string $host): array
+            {
+                return ['93.184.216.34'];
+            }
+        });
+        Http::fake([
+            '*/api/tags' => Http::response(['models' => [['name' => 'example:latest']]]),
+            '*' => Http::response(['error' => 'Offline fixture'], 503),
+        ]);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function boundaryRoutes(): iterable
+    {
+        $id = '11111111-1111-4111-8111-111111111111';
+        $routes = [
+            ['GET', '/ai-gateway/settings'], ['PUT', '/ai-gateway/settings'],
+            ['GET', '/ai-gateway/keys'], ['POST', '/ai-gateway/keys'], ['DELETE', '/ai-gateway/keys/{key}'],
+            ['GET', '/mcp-servers'], ['POST', '/mcp-servers'], ['POST', '/mcp-servers/connection-check'],
+            ['GET', '/mcp-servers/{server}'], ['PATCH', '/mcp-servers/{server}'], ['DELETE', '/mcp-servers/{server}'],
+            ['POST', '/mcp-servers/{server}/connection-check'], ['POST', '/mcp-servers/{server}/tool-discovery'],
+            ['GET', '/memory/settings'], ['PATCH', '/memory/settings'],
+            ['GET', '/embedding-models'], ['GET', '/reranking-models'],
+            ['GET', '/ollama/status'], ['POST', '/ollama/model-pulls'],
+            ['GET', '/installation/codex/connection'], ['DELETE', '/installation/codex/connection'],
+            ['POST', '/installation/codex/connection-check'], ['POST', '/installation/codex/device-attempts'],
+            ['POST', '/installation/codex/device-attempts/{attempt}/poll'],
+            ['GET', '/telegram/diagnostics'], ['POST', '/telegram/health-check'], ['POST', '/telegram/profile-sync'],
+            ['PUT', '/telegram/webhook'], ['POST', '/telegram/webhook/secret-rotation'], ['POST', '/telegram/test-deliveries'],
+            ['POST', '/telegram/repairs'], ['GET', '/telegram/receipts'], ['POST', '/telegram/receipts/{receipt}/replay'],
+            ['GET', '/telegram/deliveries'], ['POST', '/telegram/deliveries/{delivery}/retry'],
+            ['POST', '/ai-providers/{provider}/model-discovery'],
+        ];
+        foreach (['ai-providers', 'web-providers', 'chat-providers'] as $name) {
+            $routes = array_merge($routes, [
+                ['GET', "/{$name}"], ['GET', "/{$name}/{provider}"], ['PATCH', "/{$name}/{provider}"],
+                ['POST', "/{$name}/{provider}/connection-check"], ['GET', "/{$name}/{provider}/accounts"],
+                ['POST', "/{$name}/{provider}/accounts"], ['DELETE', "/{$name}/{provider}/accounts/{alias}"],
+                ['PUT', "/{$name}/{provider}/accounts/{alias}/default"],
+            ]);
+        }
+        foreach ($routes as [$method, $path]) {
+            $route = strtr($path, [
+                '{provider}' => 'test-provider', '{alias}' => 'example',
+                '{key}' => $id, '{server}' => $id, '{attempt}' => $id, '{receipt}' => $id, '{delivery}' => $id,
+            ]);
+            yield "{$method} {$path}" => [$method, $path, $route];
+        }
+    }
+
+    #[DataProvider('boundaryRoutes')]
+    public function test_workspace_boundary_is_checked_before_the_resource(string $method, string $template, string $route): void
+    {
+        $routePrefix = '/api/v1/workspaces/';
+        $this->assertOpenApi($this->json($method, $routePrefix.$this->workspace->id.$route), $method, self::PREFIX.$template, 401);
+
+        $viewer = User::factory()->create();
+        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $viewer->id, 'role' => 'viewer']);
+        $this->actingAs($viewer);
+        $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'foreign']);
+        $this->assertOpenApi($this->json($method, $routePrefix.$foreign->id.$route), $method, self::PREFIX.$template, 404)
+            ->assertJsonPath('code', 'not_found');
+
+        if ($method !== 'GET') {
+            $this->assertOpenApi($this->json($method, $routePrefix.$this->workspace->id.$route), $method, self::PREFIX.$template, 403)
+                ->assertJsonPath('code', 'role_read_only');
+        }
+    }
+
+    public function test_gateway_settings_and_key_lifecycle_keep_issued_credentials_out_of_lists_and_plaintext_replay_storage(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->requestContract('GET', '/ai-gateway/settings', 200)->assertJsonPath('enabled', false);
+        $this->requestContract('PUT', '/ai-gateway/settings', 200, ['enabled' => true, 'enabled_models' => []])
+            ->assertJsonPath('enabled', true);
+
+        $path = '/ai-gateway/keys';
+        $this->requestContract('POST', $path, 422, ['name' => 'Dev'])
+            ->assertJsonValidationErrors(['idempotency_key']);
+        $this->withHeader('Idempotency-Key', 'gateway-key-create');
+        $created = $this->requestContract('POST', $path, 201, ['name' => 'Dev', 'expires_in_days' => 3]);
+        $this->requestContract('POST', $path, 201, ['name' => 'Dev', 'expires_in_days' => 3])
+            ->assertExactJson($created->json());
+        $this->requestContract('POST', $path, 409, ['name' => 'Different']);
+        self::assertStringNotContainsString($created->json('key'), DB::table('work_request_replays')->value('body'));
+
+        $this->withHeader('Idempotency-Key', 'gateway-another-key');
+        $second = $this->requestContract('POST', $path, 201, ['name' => 'Second']);
+        $page = $this->requestContract('GET', $path.'?limit=1', 200, template: $path)
+            ->assertJsonMissingPath('data.0.key')->assertJsonPath('meta.has_more', true);
+        $this->requestContract('GET', $path.'?limit=1&cursor='.$page->json('meta.next_cursor'), 200, template: $path)
+            ->assertJsonPath('meta.has_more', false);
+        $this->requestContract('DELETE', $path.'/'.$second->json('id'), 204, template: $path.'/{key}');
+        $this->requestContract('GET', $path, 200)->assertJsonCount(1, 'data');
+        $this->requestContract('GET', $path.'?include_revoked=true', 200, template: $path)->assertJsonCount(2, 'data');
+    }
+
+    public function test_mcp_server_creation_replays_and_private_urls_and_tokens_stay_write_only(): void
+    {
+        $this->actingAs(User::factory()->create())->withHeader('Idempotency-Key', 'mcp-create');
+        $body = [
+            'name' => 'Fixture server', 'url' => 'https://mcp.example.test/mcp?token=private-url-proof',
+            'auth_type' => 'bearer', 'auth_config' => ['token' => 'example-secret-1234'],
+        ];
+        $created = $this->requestContract('POST', '/mcp-servers', 201, $body)
+            ->assertJsonPath('url', null)
+            ->assertJsonPath('auth_configured', true)
+            ->assertJsonPath('auth_last_four', '1234')
+            ->assertJsonPath('tools_stale', true)
+            ->assertJsonMissingPath('auth_config');
+        $this->requestContract('POST', '/mcp-servers', 201, $body)->assertExactJson($created->json());
+        $path = '/mcp-servers/'.$created->json('id');
+        $this->requestContract('GET', $path, 200, template: '/mcp-servers/{server}');
+        $this->requestContract('PATCH', $path, 200, ['name' => 'Renamed', 'description' => 'Updated'], '/mcp-servers/{server}')
+            ->assertJsonPath('auth_last_four', '1234');
+        $this->requestContract('POST', $path.'/connection-check', 422, template: '/mcp-servers/{server}/connection-check')
+            ->assertDontSee('private-url-proof');
+        $this->requestContract('POST', $path.'/tool-discovery', 422, template: '/mcp-servers/{server}/tool-discovery');
+        $this->requestContract('GET', '/mcp-servers', 200)->assertJsonCount(1, 'data');
+
+        $foreign = Workspace::create(['name' => 'Another workspace', 'slug' => 'another']);
+        McpServer::query()->whereKey($created->json('id'))->update(['workspace_id' => $foreign->id]);
+        $this->requestContract('DELETE', $path, 404, template: '/mcp-servers/{server}');
+        McpServer::query()->whereKey($created->json('id'))->update(['workspace_id' => $this->workspace->id]);
+        $this->requestContract('DELETE', $path, 204, template: '/mcp-servers/{server}');
+    }
+
+    public function test_provider_catalog_and_named_account_use_validated_workspace_configuration(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $path = '/web-providers';
+        $page = $this->requestContract('GET', $path.'?limit=1', 200, template: $path)
+            ->assertJsonPath('meta.has_more', true);
+        $this->requestContract('GET', $path.'?limit=1&cursor='.$page->json('meta.next_cursor'), 200, template: $path)
+            ->assertJsonCount(1, 'data');
+        $provider = "$path/web.tavily";
+        $template = $path.'/{provider}';
+        $this->withHeader('Idempotency-Key', 'provider-account-create');
+        $this->requestContract('POST', "$provider/accounts", 201, ['alias' => 'example'], "$template/accounts")
+            ->assertJsonPath('alias', 'example');
+        $this->requestContract('GET', "$provider/accounts", 200, template: "$template/accounts")->assertJsonCount(1, 'data');
+        $this->requestContract('PATCH', "$provider?account=example", 200, ['enabled' => true, 'config' => ['api_key' => 'provider-test-secret']], $template)
+            ->assertJsonPath('credentials.api_key', true)->assertJsonMissingPath('config.api_key');
+        $this->requestContract('GET', "$provider?account=example", 200, template: $template)->assertDontSee('provider-test-secret');
+        $this->requestContract('POST', "$provider/connection-check?account=example", 204, template: "$template/connection-check");
+        $this->requestContract('PATCH', $provider, 422, ['config' => ['unexpected_key' => 'bogus']], $template)
+            ->assertJsonValidationErrors(['config']);
+        $this->requestContract('PUT', "$provider/accounts/example/default", 204, template: "$template/accounts/{alias}/default");
+        $this->requestContract('DELETE', "$provider/accounts/example", 204, template: "$template/accounts/{alias}");
+    }
+
+    public function test_memory_catalog_settings_and_stream_validation(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->requestContract('GET', '/memory/settings', 200);
+        $this->requestContract('PATCH', '/memory/settings', 200, ['memory_reranking_enabled' => false])
+            ->assertJsonPath('memory_reranking_enabled', false);
+        $this->requestContract('GET', '/embedding-models', 200)->assertJsonStructure(['data', 'meta']);
+        $this->requestContract('GET', '/reranking-models', 200)->assertJsonStructure(['data', 'meta']);
+        $this->requestContract('GET', '/ollama/status', 200)->assertJsonPath('online', true);
+        $this->requestContract('POST', '/ollama/model-pulls', 422)->assertJsonValidationErrors(['model']);
+    }
+
+    public function test_codex_device_attempts_are_operator_only_and_do_not_return_provider_exchange_data(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $this->requestContract('GET', '/installation/codex/connection', 403)->assertJsonPath('code', 'platform_operator_required');
+        config(['authorization.platform_operator_emails' => [$user->email]]);
+        Http::fake([
+            '*/deviceauth/usercode' => Http::response(['user_code' => 'EXAMPLE', 'device_auth_id' => 'private-exchange-id', 'interval' => 5]),
+            '*/deviceauth/token' => Http::response([], 403),
+        ]);
+
+        $this->requestContract('GET', '/installation/codex/connection', 200)->assertJsonPath('authenticated', false);
+        $attempt = $this->withHeader('Idempotency-Key', 'codex-device-attempt')
+            ->requestContract('POST', '/installation/codex/device-attempts', 201)
+            ->assertDontSee('private-exchange-id');
+        $this->requestContract('POST', '/installation/codex/device-attempts/'.$attempt->json('id').'/poll', 200,
+            template: '/installation/codex/device-attempts/{attempt}/poll')->assertJsonPath('status', 'pending');
+        $this->requestContract('DELETE', '/installation/codex/connection', 204);
+    }
+
+    public function test_telegram_diagnostics_and_log_queries_use_the_local_bot(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->requestContract('GET', '/telegram/diagnostics', 404);
+        IntegrationSetting::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
+            'integration_id' => 'telegram', 'enabled' => true, 'config' => [],
+        ]);
+
+        $this->requestContract('GET', '/telegram/diagnostics', 200)->assertJsonPath('failed_receipts_24h', 0);
+        $this->requestContract('GET', '/telegram/receipts', 200)->assertJsonCount(0, 'data');
+        $this->requestContract('GET', '/telegram/deliveries', 200)->assertJsonCount(0, 'data');
+        $this->requestContract('POST', '/telegram/repairs', 200, ['actions' => ['expire_interactions']]);
+        $this->requestContract('POST', '/telegram/repairs', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
+        $this->withHeader('Idempotency-Key', 'telegram-test-send');
+        $this->requestContract('POST', '/telegram/test-deliveries', 422)->assertJsonValidationErrors(['telegram']);
+    }
+
+    private function requestContract(string $method, string $path, int $status, array $body = [], ?string $template = null): \Illuminate\Testing\TestResponse
+    {
+        return $this->assertOpenApi(
+            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$path, $body),
+            $method,
+            self::PREFIX.($template ?? $path),
+            $status,
+        );
+    }
+}

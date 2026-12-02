@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageMcpServers;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\McpDefinitionRequest;
 use App\Http\Requests\V1\V1Request;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Integrations\McpServerResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -36,40 +38,47 @@ class McpServerController
         );
     }
 
-    public function show(EmptyRequest $request, string $server): McpServerResource
+    public function show(EmptyRequest $request, string $workspace, string $server): McpServerResource
     {
         $this->authorize($request);
+        abort_unless(Str::isUuid($server), 404);
 
         return new McpServerResource($this->servers->find($server));
     }
 
-    public function store(McpDefinitionRequest $request): McpServerResource
+    public function store(McpDefinitionRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
-        $result = $this->servers->register($request->validated());
 
-        return new McpServerResource($result['server'], ! isset($result['warning']));
+        return $replay->run($request, function () use ($request): JsonResponse {
+            $result = $this->servers->register($request->validated());
+
+            return (new McpServerResource($result['server']))->response()->setStatusCode(201);
+        });
     }
 
-    public function update(McpDefinitionRequest $request, string $server): McpServerResource
+    public function update(McpDefinitionRequest $request, string $workspace, string $server): McpServerResource
     {
         $this->authorize($request);
+        abort_unless(Str::isUuid($server), 404);
 
         return new McpServerResource($this->servers->updateDefinition($server, $request->validated(), preserveLegacyMasks: false));
     }
 
-    public function destroy(EmptyRequest $request, string $server): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $server): Response
     {
         $this->authorize($request);
+        abort_unless(Str::isUuid($server), 404);
         $this->servers->delete($server);
 
         return response()->noContent();
     }
 
     /** Test saved settings with optional overrides; credentials are never echoed. */
-    public function check(McpDefinitionRequest $request, string $server): Response
+    public function check(McpDefinitionRequest $request, string $workspace, string $server): Response
     {
         $this->authorize($request);
+        abort_unless(Str::isUuid($server), 404);
         $result = $this->servers->testConnection($server, $request->validated());
         $this->validateConnection($result['success']);
 
@@ -87,9 +96,10 @@ class McpServerController
     }
 
     /** Replace the cached tool list and return the updated definition. */
-    public function discover(EmptyRequest $request, string $server): McpServerResource
+    public function discover(EmptyRequest $request, string $workspace, string $server): McpServerResource
     {
         $this->authorize($request);
+        abort_unless(Str::isUuid($server), 404);
         $this->servers->find($server);
 
         try {

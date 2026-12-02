@@ -48,18 +48,18 @@ class ManageProviderSettings
     }
 
     /** @return array<string, mixed> */
-    public function describe(string $category, string $provider): array
+    public function describe(string $category, string $provider, ?string $account = null): array
     {
         return [
             'id' => $provider,
             'definition' => $this->definition($category, $provider),
-            'setting' => $this->accounts->findSetting($provider),
+            'setting' => $this->accounts->findSetting($provider, $account),
         ];
     }
 
-    public function save(string $provider, ?bool $enabled, array $config): IntegrationSetting
+    public function save(string $provider, ?bool $enabled, array $config, ?string $account = null): IntegrationSetting
     {
-        return $this->config->save($provider, null, $enabled, $config);
+        return $this->config->save($provider, $account, $enabled, $config);
     }
 
     /**

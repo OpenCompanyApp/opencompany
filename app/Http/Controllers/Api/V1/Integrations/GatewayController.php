@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageAiGateway;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\GatewayKeyListRequest;
 use App\Http\Requests\V1\Integrations\GatewaySettingsRequest;
@@ -13,6 +14,7 @@ use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Integrations\GatewayKeyResource;
 use App\Http\Resources\V1\Integrations\GatewaySettingsResource;
 use App\Http\Resources\V1\Integrations\IssuedGatewayKeyResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
@@ -54,14 +56,16 @@ class GatewayController
         );
     }
 
-    public function store(IssueGatewayKeyRequest $request): IssuedGatewayKeyResource
+    public function store(IssueGatewayKeyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
 
-        return new IssuedGatewayKeyResource($this->gateway->issue($request->actor(), $request->validated()));
+        return $replay->run($request, fn () => (new IssuedGatewayKeyResource(
+            $this->gateway->issue($request->actor(), $request->validated()),
+        ))->response(), sensitive: true);
     }
 
-    public function destroy(EmptyRequest $request, string $key): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $key): Response
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($key), 404);

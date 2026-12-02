@@ -135,6 +135,17 @@ class ManageMcpServers
             }
         }
 
+        if (! $preserveLegacyMasks) {
+            if (array_key_exists('description', $data)) {
+                $updates['description'] = $data['description'];
+            }
+            $typeChanged = isset($updates['auth_type']) && $updates['auth_type'] !== $server->auth_type;
+            if ($typeChanged || isset($updates['auth_config'])) {
+                $existing = $typeChanged ? [] : ($server->auth_config ?? []);
+                $updates['auth_config'] = array_replace($existing, $updates['auth_config'] ?? []);
+            }
+        }
+
         $server->update($updates);
         $this->syncRegistration($server->refresh());
 

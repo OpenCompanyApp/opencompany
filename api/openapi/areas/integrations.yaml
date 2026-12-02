@@ -73,6 +73,7 @@ paths:
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
         content:
@@ -95,6 +96,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/ai-gateway/keys/{key}:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -143,6 +145,7 @@ paths:
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
         content:
@@ -151,10 +154,6 @@ paths:
       responses:
         "201":
           description: "Server created. A failed discovery leaves the definition saved for correction."
-          headers:
-            MCP-Discovery:
-              required: true
-              schema: {type: string, enum: [complete, failed]}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/McpServer"}
@@ -165,6 +164,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/mcp-servers/connection-check:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -339,12 +339,15 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
     patch:
       operationId: updateAiProvider
       summary: "Update AI provider settings"
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: true
         content:
@@ -373,6 +376,7 @@ paths:
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: false
         content:
@@ -430,12 +434,15 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
     patch:
       operationId: updateWebProvider
       summary: "Update web search and fetch provider settings"
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: true
         content:
@@ -464,6 +471,7 @@ paths:
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: false
         content:
@@ -521,12 +529,15 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
     patch:
       operationId: updateChatProvider
       summary: "Update chat provider settings"
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: true
         content:
@@ -555,6 +566,7 @@ paths:
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {name: account, in: query, schema: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}, description: "Named credential alias. Omit to use the default account."}
       requestBody:
         required: false
         content:
@@ -593,7 +605,9 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /installation/codex/connection:
+  /workspaces/{workspace}/installation/codex/connection:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     get:
       operationId: getCodexConnection
       summary: "Read the installation Codex connection"
@@ -626,7 +640,9 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /installation/codex/connection-check:
+  /workspaces/{workspace}/installation/codex/connection-check:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
       operationId: checkCodexConnection
       summary: "Verify the installation Codex credentials"
@@ -643,13 +659,16 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /installation/codex/device-attempts:
+  /workspaces/{workspace}/installation/codex/device-attempts:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
       operationId: createCodexDeviceAttempt
       summary: "Start device authorization for the installation"
       tags: [Integrations]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       responses:
         "201":
           description: "The human completes the challenge in their browser. The attempt expires after 15 minutes or when the provider challenge expires."
@@ -667,8 +686,11 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /installation/codex/device-attempts/{attempt}/poll:
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+      description: "Device attempt replays expire after 15 minutes."
+  /workspaces/{workspace}/installation/codex/device-attempts/{attempt}/poll:
     parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
       - {name: attempt, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
     post:
       operationId: pollCodexDeviceAttempt
@@ -815,13 +837,527 @@ paths:
           description: "SSE progress and a terminal success or failure frame."
           content:
             text/event-stream:
-              schema: {type: string}
-              description: "Each data frame contains one JSON OllamaPullEvent, terminated by a blank line. The final event sets done to true and indicates success or failure."
+              schema: {type: string, description: "Each data frame contains one JSON OllamaPullEvent, terminated by a blank line. The final event sets done to true and indicates success or failure."}
           x-event-schema: {$ref: "#/components/schemas/OllamaPullEvent"}
           headers:
             X-Accel-Buffering:
               required: true
               schema: {type: string, const: no}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/diagnostics:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: getTelegramDiagnostics
+      summary: "Read Telegram health and repair counts"
+      tags: [Integrations]
+      responses:
+        "200":
+          description: "Read Telegram health and repair counts."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramDiagnostics"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/health-check:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    post:
+      operationId: checkTelegramHealth
+      summary: "Refresh Telegram bot health"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: "Refresh Telegram bot health."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramBotProfile"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/profile-sync:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    post:
+      operationId: syncTelegramProfile
+      summary: "Republish Telegram commands and bot profile"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: "Republish Telegram commands and bot profile."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramBotProfile"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/webhook:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    put:
+      operationId: registerTelegramWebhook
+      summary: "Register the Telegram webhook for this installation"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: "Register the Telegram webhook for this installation."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramBotProfile"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/webhook/secret-rotation:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    post:
+      operationId: rotateTelegramWebhookSecret
+      summary: "Rotate the webhook secret and update Telegram"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: "Rotate the webhook secret and update Telegram."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramBotProfile"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/test-deliveries:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    post:
+      operationId: createTelegramTestDelivery
+      summary: "Send a diagnostic message to a known private Telegram chat"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
+      responses:
+        "201":
+          description: "The delivery is recorded even if Telegram rejects the send. Inspect its status before retrying."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramTestDelivery"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/repairs:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    post:
+      operationId: repairTelegramState
+      summary: "Repair Telegram runtime state"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TelegramRepairInput"}
+      responses:
+        "200":
+          description: "Repair Telegram runtime state."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramDiagnostics"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/receipts:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listTelegramReceipts
+      summary: "List recent Telegram webhook receipts"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: "List recent Telegram webhook receipts."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramReceiptPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/deliveries:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listTelegramDeliveries
+      summary: "List recent Telegram deliveries"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: "List recent Telegram deliveries."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/TelegramDeliveryPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/receipts/{receipt}/replay:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: receipt, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: replayTelegramReceipt
+      summary: "Replay a workspace Telegram webhook receipt"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/telegram/deliveries/{delivery}/retry:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: delivery, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: retryTelegramDelivery
+      summary: "Retry a workspace Telegram delivery"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/ai-providers/{provider}/accounts:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listAiProviderAccounts
+      summary: "List AiProvider accounts"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: "List AiProvider accounts."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccountPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createAiProviderAccount
+      summary: "Create a named AiProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateProviderAccountInput"}
+      responses:
+        "201":
+          description: "Create a named AiProvider account."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccount"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/ai-providers/{provider}/accounts/{alias}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: deleteAiProviderAccount
+      summary: "Delete a named AiProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/ai-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    put:
+      operationId: setDefaultAiProviderAccount
+      summary: "Make a named AiProvider account the default"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/web-providers/{provider}/accounts:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listWebProviderAccounts
+      summary: "List WebProvider accounts"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: "List WebProvider accounts."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccountPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createWebProviderAccount
+      summary: "Create a named WebProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateProviderAccountInput"}
+      responses:
+        "201":
+          description: "Create a named WebProvider account."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccount"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/web-providers/{provider}/accounts/{alias}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: deleteWebProviderAccount
+      summary: "Delete a named WebProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/web-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    put:
+      operationId: setDefaultWebProviderAccount
+      summary: "Make a named WebProvider account the default"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/chat-providers/{provider}/accounts:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listChatProviderAccounts
+      summary: "List ChatProvider accounts"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: "List ChatProvider accounts."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccountPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createChatProviderAccount
+      summary: "Create a named ChatProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CreateProviderAccountInput"}
+      responses:
+        "201":
+          description: "Create a named ChatProvider account."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProviderAccount"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/chat-providers/{provider}/accounts/{alias}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: deleteChatProviderAccount
+      summary: "Delete a named ChatProvider account"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/chat-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: provider, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+      - {name: alias, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    put:
+      operationId: setDefaultChatProviderAccount
+      summary: "Make a named ChatProvider account the default"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204":
+          description: "Command completed."
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
@@ -884,7 +1420,7 @@ components:
     IssueGatewayKeyInput:
       type: object
       additionalProperties: false
-      not: {required: [expires_in_days, expires_at]}
+      not: {required: [expires_in_days, expires_at], properties: {expires_in_days: {type: integer}, expires_at: {type: string}}}
       required: [name]
       properties:
         name: {type: string, minLength: 1, maxLength: 255}
@@ -1119,3 +1655,100 @@ components:
         - {type: object, additionalProperties: false, required: [status], properties: {status: {type: string}, completed: {type: integer, minimum: 0}, total: {type: integer, minimum: 1}, percent: {type: integer, minimum: 0, maximum: 100}}}
         - {type: object, additionalProperties: false, required: [status, done, success], properties: {status: {type: string, const: success}, done: {type: boolean, const: true}, success: {type: boolean, const: true}, completed: {type: integer, minimum: 0}, total: {type: integer, minimum: 1}, percent: {type: integer, minimum: 0, maximum: 100}}}
         - {type: object, additionalProperties: false, required: [done, success, error], properties: {done: {type: boolean, const: true}, success: {type: boolean, const: false}, error: {type: string}}}
+    TelegramBotProfile:
+      type: object
+      additionalProperties: false
+      required: [bot_id, bot_username, webhook_url, health_status, command_sync_status, profile_sync_status, pending_update_count, last_health_checked_at]
+      properties:
+        bot_id: {type: [string, "null"]}
+        bot_username: {type: [string, "null"]}
+        webhook_url: {type: [string, "null"]}
+        health_status: {type: [string, "null"]}
+        command_sync_status: {type: [string, "null"]}
+        profile_sync_status: {type: [string, "null"]}
+        pending_update_count: {type: [integer, "null"]}
+        last_health_checked_at: {type: [string, "null"], format: "date-time"}
+    TelegramDiagnostics:
+      type: object
+      additionalProperties: false
+      required: [profile, failed_receipts_24h, failed_deliveries_24h, stale_health_profile, repair_candidate_count]
+      properties:
+        profile: {$ref: "#/components/schemas/TelegramBotProfile"}
+        failed_receipts_24h: {type: integer}
+        failed_deliveries_24h: {type: integer}
+        stale_health_profile: {type: boolean}
+        repair_candidate_count: {type: integer}
+    TelegramReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, update_id, update_type, status, retry_count, received_at, processed_at]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        update_id: {type: string}
+        update_type: {type: [string, "null"]}
+        status: {type: string}
+        retry_count: {type: integer}
+        received_at: {type: [string, "null"], format: "date-time"}
+        processed_at: {type: [string, "null"], format: "date-time"}
+    TelegramDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, chat_id, telegram_message_id, method, status, attempts, created_at, sent_at]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        chat_id: {type: string}
+        telegram_message_id: {type: [string, "null"]}
+        method: {type: [string, "null"]}
+        status: {type: string}
+        attempts: {type: integer}
+        created_at: {type: [string, "null"], format: "date-time"}
+        sent_at: {type: [string, "null"], format: "date-time"}
+    TelegramReceiptPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/TelegramReceipt"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    TelegramDeliveryPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/TelegramDelivery"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    TelegramTestDelivery:
+      type: object
+      additionalProperties: false
+      required: [target, delivery]
+      properties:
+        target: {type: string}
+        delivery: {$ref: "#/components/schemas/TelegramDelivery"}
+    TelegramRepairInput:
+      type: object
+      additionalProperties: false
+      properties:
+        actions: {type: array, items: {type: string, enum: [expire_interactions, repair_conversations, repair_webhook]}, minItems: 1, maxItems: 3, uniqueItems: true}
+    CreateProviderAccountInput:
+      type: object
+      additionalProperties: false
+      required: [alias]
+      properties:
+        alias: {type: string, minLength: 1, maxLength: 32, pattern: "^[a-z0-9_]+$"}
+    ProviderAccount:
+      type: object
+      additionalProperties: false
+      required: [id, alias, enabled, configured, is_default]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        alias: {type: string, maxLength: 32}
+        enabled: {type: boolean}
+        configured: {type: boolean}
+        is_default: {type: boolean}
+    ProviderAccountPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/ProviderAccount"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}

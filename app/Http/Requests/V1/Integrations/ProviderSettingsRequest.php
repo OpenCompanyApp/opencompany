@@ -4,16 +4,29 @@ namespace App\Http\Requests\V1\Integrations;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageProviderSettings;
-use App\Http\Requests\V1\V1Request;
 
 /** Validates only fields in the matched provider definition. */
-class ProviderSettingsRequest extends V1Request
+class ProviderSettingsRequest extends ProviderAccountRequest
 {
     public function authorize(AuthorizationService $authorization): bool
     {
         $authorization->authorize($this->actor(), 'settings.update', workspace());
 
         return true;
+    }
+
+    public function validationData(): array
+    {
+        // Only the alias comes from the query string. Credentials must remain
+        // in the body and must never be accepted from URL parameters.
+        return $this->onlyBody() + array_intersect_key($this->query(), ['account' => true]);
+    }
+
+    private function onlyBody(): array
+    {
+        $body = $this->isJson() ? $this->json()->all() : $this->request->all();
+
+        return array_intersect_key($body, ['enabled' => true, 'config' => true]);
     }
 
     public function rules(): array
@@ -23,6 +36,7 @@ class ProviderSettingsRequest extends V1Request
         $fields = array_filter($providers->fields($definition), fn (array $field): bool => $field['type'] !== 'oauth_connect');
 
         $rules = [
+            ...parent::rules(),
             'enabled' => ['sometimes', 'required', 'boolean'],
             'config' => ['sometimes', 'array:'.implode(',', array_keys($fields))],
         ];

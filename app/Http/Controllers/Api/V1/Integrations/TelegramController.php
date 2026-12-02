@@ -6,6 +6,7 @@ use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Chat\Telegram\Application\TelegramAdministration;
 use App\Domain\Chat\Telegram\Application\TelegramOperationsService;
 use App\Domain\Chat\Telegram\Application\TelegramSetupService;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\RepairTelegramRequest;
@@ -20,6 +21,7 @@ use App\Models\IntegrationSetting;
 use App\Models\TelegramDelivery;
 use App\Models\TelegramIntegrationProfile;
 use App\Models\TelegramUpdateReceipt;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -73,19 +75,20 @@ class TelegramController
         return $this->profileCommand(fn () => $this->setup->rotateWebhookSecret($setting));
     }
 
-    public function testDelivery(EmptyRequest $request): TelegramTestDeliveryResource
+    public function testDelivery(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
-        $result = $this->admin->sendTest($request->actor(), $this->admin->setting());
+        $setting = $this->admin->setting();
 
-        if ($result === null) {
-            throw ValidationException::withMessages(['telegram' => 'Link a Telegram account or start a private chat with the bot before sending a test message.']);
-        }
-        if ($result['error'] !== null) {
-            throw ValidationException::withMessages(['telegram' => 'Telegram rejected the test message.']);
-        }
+        return $replay->run($request, function () use ($request, $setting): JsonResponse {
+            $result = $this->admin->sendTest($request->actor(), $setting);
+            if ($result === null) {
+                throw ValidationException::withMessages(['telegram' => 'Link a Telegram account or start a private chat with the bot before sending a test message.']);
+            }
 
-        return new TelegramTestDeliveryResource($result);
+            // Even a rejected send records a durable delivery the UI can retry.
+            return (new TelegramTestDeliveryResource($result))->response();
+        });
     }
 
     public function repair(RepairTelegramRequest $request): TelegramDiagnosticsResource
@@ -126,7 +129,7 @@ class TelegramController
         );
     }
 
-    public function replay(EmptyRequest $request, string $receipt): Response
+    public function replay(EmptyRequest $request, string $workspace, string $receipt): Response
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($receipt), 404);
@@ -142,7 +145,7 @@ class TelegramController
         return response()->noContent();
     }
 
-    public function retry(EmptyRequest $request, string $delivery): Response
+    public function retry(EmptyRequest $request, string $workspace, string $delivery): Response
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($delivery), 404);

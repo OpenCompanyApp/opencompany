@@ -4,7 +4,6 @@ namespace App\Http\Resources\V1\Integrations;
 
 use App\Http\Resources\V1\V1Resource;
 use App\Models\McpServer;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -14,11 +13,6 @@ use Illuminate\Support\Str;
  */
 class McpServerResource extends V1Resource
 {
-    public function __construct(McpServer $server, private readonly ?bool $discoveredOnCreate = null)
-    {
-        parent::__construct($server);
-    }
-
     public function toArray(Request $request): array
     {
         /** @var McpServer $server */
@@ -51,11 +45,4 @@ class McpServerResource extends V1Resource
         ];
     }
 
-    public function withResponse(Request $request, JsonResponse $response): void
-    {
-        parent::withResponse($request, $response);
-        if ($this->discoveredOnCreate !== null) {
-            $response->setStatusCode(201)->headers->set('MCP-Discovery', $this->discoveredOnCreate ? 'complete' : 'failed');
-        }
-    }
 }

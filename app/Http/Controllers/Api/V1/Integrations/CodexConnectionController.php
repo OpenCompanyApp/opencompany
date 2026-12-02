@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 use App\Domain\Ai\Codex\CodexTokenStore;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageCodexConnection;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\Integrations\CodexAttemptResource;
 use App\Http\Resources\V1\Integrations\CodexConnectionResource;
 use App\Http\Resources\V1\Integrations\CodexPollResource;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\HttpClientException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -30,19 +32,22 @@ class CodexConnectionController
         return new CodexConnectionResource(CodexTokenStore::current());
     }
 
-    public function start(EmptyRequest $request): CodexAttemptResource
+    public function start(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
-        try {
-            $result = $this->connection->start($request->actor());
-        } catch (HttpClientException) {
-            throw ValidationException::withMessages(['codex' => 'Codex could not start device authorization.']);
-        }
 
-        return new CodexAttemptResource($result);
+        return $replay->run($request, function () use ($request): JsonResponse {
+            try {
+                $result = $this->connection->start($request->actor());
+            } catch (HttpClientException) {
+                throw ValidationException::withMessages(['codex' => 'Codex could not start device authorization.']);
+            }
+
+            return (new CodexAttemptResource($result))->response();
+        }, sensitive: true, ttlMinutes: 15);
     }
 
-    public function poll(EmptyRequest $request, string $attempt): CodexPollResource
+    public function poll(EmptyRequest $request, string $workspace, string $attempt): CodexPollResource
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($attempt), 404);

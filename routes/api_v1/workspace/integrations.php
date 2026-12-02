@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Integrations\CodexConnectionController;
 use App\Http\Controllers\Api\V1\Integrations\GatewayController;
 use App\Http\Controllers\Api\V1\Integrations\McpServerController;
 use App\Http\Controllers\Api\V1\Integrations\MemoryController;
+use App\Http\Controllers\Api\V1\Integrations\ProviderAccountController;
 use App\Http\Controllers\Api\V1\Integrations\ProviderController;
 use App\Http\Controllers\Api\V1\Integrations\TelegramController;
 use Illuminate\Support\Facades\Route;
@@ -32,6 +33,10 @@ foreach (['ai-providers' => 'ai-models', 'web-providers' => 'web-providers', 'ch
     Route::get($collection.'/{provider}', [ProviderController::class, 'show'])->defaults('provider_category', $category);
     Route::patch($collection.'/{provider}', [ProviderController::class, 'update'])->defaults('provider_category', $category);
     Route::post($collection.'/{provider}/connection-check', [ProviderController::class, 'check'])->defaults('provider_category', $category);
+    Route::get($collection.'/{provider}/accounts', [ProviderAccountController::class, 'index'])->defaults('provider_category', $category);
+    Route::post($collection.'/{provider}/accounts', [ProviderAccountController::class, 'store'])->defaults('provider_category', $category);
+    Route::delete($collection.'/{provider}/accounts/{alias}', [ProviderAccountController::class, 'destroy'])->where('alias', '[a-z0-9_]{1,32}')->defaults('provider_category', $category);
+    Route::put($collection.'/{provider}/accounts/{alias}/default', [ProviderAccountController::class, 'setDefault'])->where('alias', '[a-z0-9_]{1,32}')->defaults('provider_category', $category);
 }
 
 Route::post('ai-providers/{provider}/model-discovery', [ProviderController::class, 'refresh']);

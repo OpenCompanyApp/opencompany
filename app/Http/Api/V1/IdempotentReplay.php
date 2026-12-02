@@ -4,6 +4,7 @@ namespace App\Http\Api\V1;
 
 use App\Http\Requests\V1\V1Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,7 +20,7 @@ class IdempotentReplay
      *
      * @param  callable(): JsonResponse  $create
      */
-    public function run(V1Request $request, callable $create): JsonResponse
+    public function run(V1Request $request, callable $create, bool $sensitive = false, int $ttlMinutes = 1440): JsonResponse
     {
         $key = $request->header('Idempotency-Key');
         if (! is_string($key) || ! preg_match('/^[A-Za-z0-9._~-]{1,128}$/D', $key)) {
@@ -31,7 +32,7 @@ class IdempotentReplay
         ], JSON_THROW_ON_ERROR));
         $hash = hash('sha256', json_encode($this->canonicalize($request->validated()), JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($scope, $hash, $create): JsonResponse {
+        return DB::transaction(function () use ($scope, $hash, $create, $sensitive, $ttlMinutes): JsonResponse {
             if (DB::getDriverName() === 'pgsql'
                 && ! DB::selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$scope])->acquired) {
                 throw new ApiProblem(409, 'conflict', 'A request with this idempotency key is in progress.');
@@ -45,7 +46,12 @@ class IdempotentReplay
                     throw new ApiProblem(409, 'conflict', 'This idempotency key was already used with a different payload.');
                 }
 
-                return new JsonResponse($existing->body, 201, [], json: true);
+                // A credential-issuing operation may replay only to its original
+                // actor. Never store its response body in plaintext.
+                $body = $sensitive ? Crypt::decryptString($existing->body) : $existing->body;
+                $headers = $sensitive ? ['Cache-Control' => 'no-store'] : [];
+
+                return new JsonResponse($body, 201, $headers, json: true);
             }
 
             $records->where('expires_at', '<=', now())->delete();
@@ -53,8 +59,8 @@ class IdempotentReplay
             DB::table('work_request_replays')->insert([
                 'scope_hash' => $scope,
                 'payload_hash' => $hash,
-                'body' => $response->getContent(),
-                'expires_at' => now()->addDay(),
+                'body' => $sensitive ? Crypt::encryptString((string) $response->getContent()) : $response->getContent(),
+                'expires_at' => now()->addMinutes($ttlMinutes),
             ]);
 
             return $response;
