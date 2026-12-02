@@ -218,7 +218,9 @@ class DocsContractTest extends TestCase
             $this->assertNotSame($original, $current->headers->get('ETag'));
             $this->assertOpenApi(
                 $this->patchJson($url, $staleChange, ['If-Match' => $original]), 'PATCH', self::DOCUMENT, 412,
-            )->assertHeader('ETag', $current->headers->get('ETag'))->assertJsonPath('document.version', $current->json('version'));
+            )->assertHeader('ETag', $current->headers->get('ETag'))->assertJsonMissingPath('document');
+            $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)
+                ->assertJsonPath('version', $current->json('version'));
         }
 
         try {
@@ -233,7 +235,9 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi(
             $this->patchJson($url, ['content' => 'Stale API edit'], ['If-Match' => $current->headers->get('ETag')]),
             'PATCH', self::DOCUMENT, 412,
-        )->assertJsonPath('document.version', $saved['version'])->assertJsonPath('document.content', 'Agent edit');
+        )->assertJsonMissingPath('document');
+        $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)
+            ->assertJsonPath('version', $saved['version'])->assertJsonPath('content', 'Agent edit');
 
         $foreign = Workspace::create(['name' => 'Foreign Docs', 'slug' => 'foreign-docs']);
         $outside = Document::factory()->create(['workspace_id' => $foreign->id]);
