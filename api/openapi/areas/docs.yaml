@@ -29,10 +29,11 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: createDocument
-      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder]
+      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder, conflict]
       summary: Create a document or folder
       tags: [Documents]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
@@ -53,6 +54,7 @@ paths:
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/documents/search:
     parameters:
@@ -101,11 +103,16 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     patch:
       operationId: updateDocument
-      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder, precondition_failed, precondition_required]
+      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder, precondition_failed, precondition_required, conflict]
       summary: Update a document
       tags: [Documents]
       description: Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
       parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
+          description: Required when save_version is true. When supplied, the replay fingerprint includes If-Match and the committed ETag is replayed. Replays the committed response for 24 hours.
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
         - {$ref: '#/components/parameters/DocumentIfMatch'}
       requestBody:
@@ -129,6 +136,7 @@ paths:
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '428': {$ref: '#/components/responses/DocumentPreconditionRequired'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     delete:
       operationId: trashDocument
@@ -197,10 +205,11 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: createDocumentComment
-      x-error-codes: [role_read_only]
+      x-error-codes: [role_read_only, conflict]
       summary: Add a comment or reply
       tags: [Documents]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
@@ -219,6 +228,7 @@ paths:
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/documents/{document}/comments/{comment}:
     parameters:
@@ -331,10 +341,11 @@ paths:
       - {$ref: '#/components/parameters/VersionId'}
     post:
       operationId: restoreDocumentVersion
-      x-error-codes: [role_read_only, system_document, document_editor_required, precondition_failed, precondition_required]
+      x-error-codes: [role_read_only, system_document, document_editor_required, precondition_failed, precondition_required, conflict]
       summary: Restore saved content and snapshot the replaced content
       tags: [Documents]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
         - {$ref: '#/components/parameters/DocumentRestoreIfMatch'}
       responses:
@@ -353,6 +364,7 @@ paths:
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '428': {$ref: '#/components/responses/DocumentPreconditionRequired'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/documents/{document}/attachments:
     parameters:
@@ -379,10 +391,11 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: uploadDocumentAttachment
-      x-error-codes: [role_read_only, system_document, document_editor_required]
+      x-error-codes: [role_read_only, system_document, document_editor_required, conflict]
       summary: Upload one attachment
       tags: [Documents]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
@@ -402,6 +415,7 @@ paths:
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/documents/{document}/attachments/{attachment}:
     parameters:

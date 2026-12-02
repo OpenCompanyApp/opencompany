@@ -140,14 +140,7 @@ class Documents
     public function create(User $actor, array $data): Document
     {
         return $this->mutate(function () use ($actor, $data): Document {
-            $parent = $this->destination($actor, $data['parent_id'] ?? null);
-            $shares = array_replace(
-                array_fill_keys($data['viewer_ids'] ?? [], 'viewer'),
-                array_fill_keys($data['editor_ids'] ?? [], 'editor'),
-            );
-            if ($this->outsideWorkspace(array_keys($shares)) !== []) {
-                throw (new ModelNotFoundException)->setModel(User::class);
-            }
+            [$parent, $shares] = $this->resolveCreateReferences($actor, $data, lock: true);
 
             $document = Document::create([
                 'id' => Str::uuid()->toString(),
@@ -168,6 +161,41 @@ class Documents
 
             return $document->refresh();
         });
+    }
+
+    /**
+     * Check the destination policy and all proposed share recipients before a
+     * receipt can return a document created under these references.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{?Document, array<string, string>}
+     */
+    public function resolveCreateReferences(User $actor, array $data, bool $lock = false): array
+    {
+        $parent = $this->destination($actor, $data['parent_id'] ?? null, $lock);
+        $shares = array_replace(
+            array_fill_keys($data['viewer_ids'] ?? [], 'viewer'),
+            array_fill_keys($data['editor_ids'] ?? [], 'editor'),
+        );
+        if ($this->outsideWorkspace(array_keys($shares)) !== []) {
+            throw (new ModelNotFoundException)->setModel(User::class);
+        }
+
+        return [$parent, $shares];
+    }
+
+    /**
+     * Resolve the live document and proposed destination before checking a
+     * snapshot receipt. Its old ETag may still match the recorded intent.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function assertUpdateReferences(User $actor, string $id, array $data): void
+    {
+        $document = $this->authorized($actor, $id, 'document.write');
+        if (array_key_exists('parent_id', $data) && $data['parent_id'] !== $document->parent_id) {
+            $this->destination($actor, $data['parent_id'], lock: false);
+        }
     }
 
     /**
@@ -293,9 +321,9 @@ class Documents
         return $result;
     }
 
-    private function destination(User $actor, ?string $id): ?Document
+    private function destination(User $actor, ?string $id, bool $lock = true): ?Document
     {
-        $parent = $id === null ? null : $this->authorized($actor, $id, lock: true);
+        $parent = $id === null ? null : $this->authorized($actor, $id, lock: $lock);
         $this->authorization->authorize($actor, 'document.create', $parent ?? workspace());
 
         return $parent;

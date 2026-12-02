@@ -2,6 +2,8 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Jobs\DispatchWithMutation;
+use App\Jobs\RecoverTelegramOperation;
 use App\Models\Channel;
 use App\Models\IntegrationSetting;
 use App\Models\TelegramConversation;
@@ -287,6 +289,12 @@ class TelegramOperationsService
         return $result;
     }
 
+    /** Schedule recovery of exactly the target generation seen by the command. */
+    public function queueRecovery(TelegramDelivery|TelegramUpdateReceipt $target): void
+    {
+        DispatchWithMutation::configure(RecoverTelegramOperation::dispatch($target));
+    }
+
     public function replayReceipt(TelegramUpdateReceipt $receipt): TelegramUpdateReceipt
     {
         app(TelegramWebhookPipeline::class)->replayReceipt($receipt);
@@ -294,12 +302,8 @@ class TelegramOperationsService
         return $receipt->fresh();
     }
 
-    public function retryDelivery(TelegramDelivery $delivery): TelegramDelivery
+    public function retryDelivery(TelegramDelivery $delivery, bool $initial = false): TelegramDelivery
     {
-        if (! in_array($delivery->status, ['failed', 'pending'], true)) {
-            throw new \RuntimeException('Only failed or pending Telegram deliveries can be retried.');
-        }
-
         $setting = $delivery->integrationSetting;
         if (! $setting) {
             throw new \RuntimeException('Telegram delivery is missing its integration setting.');
@@ -314,11 +318,24 @@ class TelegramOperationsService
             throw new \RuntimeException('Telegram delivery request payload is not retryable.');
         }
 
-        $delivery->update([
-            'status' => 'pending',
-            'provider_error_code' => null,
-            'provider_error_message' => null,
-        ]);
+        // The claim must survive process failure before a non-idempotent
+        // provider call. A concurrent operator or worker sees retrying.
+        $claimed = TelegramDelivery::query()->whereKey($delivery->id)
+            ->where('attempts', $delivery->attempts)
+            ->where(fn ($query) => $query->where('status', 'failed')
+                ->orWhere(fn ($pending) => $pending->where('status', 'pending')
+                    ->when(! $initial, fn ($stale) => $stale->where('updated_at', '<=', now()->subMinutes(5)))))
+            ->update([
+                'status' => 'retrying',
+                'provider_error_code' => null,
+                'provider_error_message' => null,
+                'attempts' => $delivery->attempts + 1,
+            ]);
+        if ($claimed !== 1) {
+            throw new \RuntimeException('This Telegram delivery is already claimed or no longer retryable.');
+        }
+
+        $delivery->refresh();
 
         try {
             $result = $this->sendStoredPayload($delivery, $payload);
@@ -330,7 +347,6 @@ class TelegramOperationsService
                     : $delivery->telegram_message_id,
                 'parse_mode' => $this->parseModeFromResult($delivery, $result),
                 'response_payload' => $result,
-                'attempts' => $delivery->attempts + 1,
                 'sent_at' => now(),
             ]);
         } catch (\Throwable $e) {
@@ -338,7 +354,6 @@ class TelegramOperationsService
                 'status' => 'failed',
                 'provider_error_code' => $e::class,
                 'provider_error_message' => Str::limit($e->getMessage(), 2000),
-                'attempts' => $delivery->attempts + 1,
             ];
 
             if ($e instanceof TelegramRateLimitException) {

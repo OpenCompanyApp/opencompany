@@ -48,6 +48,8 @@ class McpServerController
 
     public function store(McpDefinitionRequest $request, IdempotentReplay $replay): JsonResponse
     {
+        $this->authorize($request);
+
         return $replay->run($request, function () use ($request): JsonResponse {
             $result = $this->servers->register($request->validated());
 
@@ -88,19 +90,21 @@ class McpServerController
     }
 
     /** Replace the cached tool list and return the updated definition. */
-    public function discover(EmptyRequest $request, string $workspace, string $server): McpServerResource
+    public function discover(EmptyRequest $request, string $workspace, string $server, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($server), 404);
         $this->servers->find($server);
 
-        try {
-            $this->servers->refreshTools($server);
-        } catch (\RuntimeException) {
-            throw ValidationException::withMessages(['url' => 'Could not discover tools on the MCP server.']);
-        }
+        return $replay->run($request, function () use ($server): JsonResponse {
+            try {
+                $this->servers->refreshTools($server);
+            } catch (\RuntimeException) {
+                throw ValidationException::withMessages(['url' => 'Could not discover tools on the MCP server.']);
+            }
 
-        return new McpServerResource($this->servers->find($server));
+            return (new McpServerResource($this->servers->find($server)))->response();
+        });
     }
 
     /** The directory and discovery data are available only to workspace admins. */

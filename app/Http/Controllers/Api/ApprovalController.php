@@ -69,7 +69,7 @@ class ApprovalController extends Controller
             'toolExecutionContext' => ['prohibited'],
         ]);
 
-        return app(ManageApprovals::class)->create([
+        return app(ManageApprovals::class)->create($request->user(), [
             ...$data,
             'requester_id' => $data['requesterId'],
             'channel_id' => $data['channelId'],

@@ -4,13 +4,15 @@ namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
 use App\Domain\Calendar\Application\FetchCalendarIcs;
 use App\Domain\Calendar\Application\ManageCalendarEvents;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\FilesCalendar\ImportCalendarFileRequest;
 use App\Http\Requests\V1\FilesCalendar\ImportCalendarUrlRequest;
 use App\Http\Requests\V1\FilesCalendar\ListCalendarEventsRequest;
 use App\Http\Resources\V1\FilesCalendar\CalendarImportResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
- /** Transfers workspace events as iCalendar without exposing storage or fetch details. */
+/** Transfers workspace events as iCalendar without exposing storage or fetch details. */
 class CalendarTransferController
 {
     public function __construct(private ManageCalendarEvents $calendar) {}
@@ -25,18 +27,22 @@ class CalendarTransferController
         ]);
     }
 
-    public function importFile(ImportCalendarFileRequest $request): CalendarImportResource
+    public function importFile(ImportCalendarFileRequest $request): JsonResponse
     {
-        $contents = $request->validated('file')->get();
-        $events = $this->calendar->importIcsContent(workspace(), $request->actor(), $contents);
+        return app(IdempotentReplay::class)->run($request, function () use ($request): JsonResponse {
+            $contents = $request->validated('file')->get();
+            $events = $this->calendar->importIcsContent(workspace(), $request->actor(), $contents);
 
-        return new CalendarImportResource($events->count());
+            return (new CalendarImportResource($events->count()))->response();
+        });
     }
 
-    public function importUrl(ImportCalendarUrlRequest $request, FetchCalendarIcs $fetcher): CalendarImportResource
+    public function importUrl(ImportCalendarUrlRequest $request, FetchCalendarIcs $fetcher): JsonResponse
     {
-        $events = $this->calendar->importIcsContent(workspace(), $request->actor(), $fetcher->fetch($request->validated('url')));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $fetcher): JsonResponse {
+            $events = $this->calendar->importIcsContent(workspace(), $request->actor(), $fetcher->fetch($request->validated('url')));
 
-        return new CalendarImportResource($events->count());
+            return (new CalendarImportResource($events->count()))->response();
+        });
     }
 }

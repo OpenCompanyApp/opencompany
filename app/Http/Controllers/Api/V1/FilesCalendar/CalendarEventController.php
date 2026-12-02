@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
 use App\Domain\Calendar\Application\ManageCalendarEvents;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CalendarEventRequest;
 use App\Http\Requests\V1\FilesCalendar\ListCalendarEventsRequest;
@@ -13,7 +14,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /** Calendar records and range-based occurrence reads for the path workspace. */
@@ -65,9 +65,12 @@ class CalendarEventController
     public function store(CalendarEventRequest $request): JsonResponse
     {
         $input = $this->input($request);
-        $event = DB::transaction(fn () => $this->calendar->create(workspace(), $request->actor(), $input));
 
-        return (new CalendarEventResource($event))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $input): JsonResponse {
+            $event = $this->calendar->create(workspace(), $request->actor(), $input);
+
+            return (new CalendarEventResource($event))->response()->setStatusCode(201);
+        });
     }
 
     public function update(CalendarEventRequest $request, string $workspace, string $event): CalendarEventResource

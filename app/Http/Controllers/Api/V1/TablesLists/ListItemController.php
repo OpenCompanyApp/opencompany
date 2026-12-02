@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Work\Application\Lists\ManageLists;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\ItemListRequest;
 use App\Http\Requests\V1\TablesLists\ItemRequest;
@@ -43,9 +44,13 @@ final class ListItemController extends AreaController
 
     public function store(ItemRequest $request, ManageLists $lists): JsonResponse
     {
-        $record = $lists->createItem(workspace(), $request->validated(), (string) $request->actor()->id, $request->actor());
+        $lists->assertItemReferences(workspace(), $request->validated(), $request->actor());
 
-        return $this->created(new ItemResource($record->load('collaboratorPivots')));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $lists): JsonResponse {
+            $record = $lists->createItem(workspace(), $request->validated(), (string) $request->actor()->id, $request->actor());
+
+            return $this->created(new ItemResource($record->load('collaboratorPivots')));
+        });
     }
 
     public function update(ItemRequest $request, string $workspace, string $item, ManageLists $lists): ItemResource

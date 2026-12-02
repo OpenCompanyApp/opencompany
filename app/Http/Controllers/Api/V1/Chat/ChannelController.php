@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Chat;
 
 use App\Domain\Chat\Application\Channels;
 use App\Events\ChatTypingChanged;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\ChannelListRequest;
 use App\Http\Requests\V1\Chat\CreateChannelRequest;
 use App\Http\Requests\V1\Chat\ParticipantListRequest;
@@ -54,12 +55,16 @@ class ChannelController
 
     public function store(CreateChannelRequest $request): JsonResponse
     {
-        $channel = $this->channels->create(
-            $request->actor(), $request->validated('name'), $request->validated('type', 'public'),
-            $request->validated('description'), $request->validated('member_ids', []),
-        );
+        $this->channels->authorizeCreation($request->actor(), $request->validated('member_ids', []));
 
-        return (new ChannelResource($channel->load(self::RELATIONS)))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request): JsonResponse {
+            $channel = $this->channels->create(
+                $request->actor(), $request->validated('name'), $request->validated('type', 'public'),
+                $request->validated('description'), $request->validated('member_ids', []),
+            );
+
+            return (new ChannelResource($channel->load(self::RELATIONS)))->response()->setStatusCode(201);
+        });
     }
 
     /** Return the canonical channel for a pair. Repeating the request opens the same DM. */

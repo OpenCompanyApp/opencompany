@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useRuntime } from '@/session/runtime'
 import type { components } from '@/api/schema'
@@ -48,10 +48,10 @@ export function useFileMutations() {
   const key = filesCalendarKeys.files
   return {
     createFolder: mutation(key, (workspace, body: Schemas['CreateFolderInput']) => api.POST('/workspaces/{workspace}/folders', {
-      params: { path: { workspace } }, body,
+      params: { path: { workspace }, header: intentHeaders() }, body,
     }), filesCalendarKeys.disks),
     uploadFile: mutation(key, (workspace, body: { file: File; folder_id?: string; disk_id?: string }) => api.POST('/workspaces/{workspace}/files', {
-      params: { path: { workspace } },
+      params: { path: { workspace }, header: intentHeaders() },
       body: { ...body, file: body.file.name },
       bodySerializer: () => multipart(body),
     }), filesCalendarKeys.disks),
@@ -70,7 +70,7 @@ export function useCalendarMutations() {
   const feedKey = filesCalendarKeys.feeds
   return {
     createEvent: mutation(key, (workspace, body: Schemas['CreateCalendarEventInput']) => api.POST('/workspaces/{workspace}/calendar/events', {
-      params: { path: { workspace } }, body,
+      params: { path: { workspace }, header: intentHeaders() }, body,
     })),
     updateEvent: mutation(key, (workspace, { event, body }: { event: string; body: Schemas['UpdateCalendarEventInput'] }) =>
       api.PATCH('/workspaces/{workspace}/calendar/events/{event}', { params: { path: { workspace, event } }, body })),
@@ -78,13 +78,13 @@ export function useCalendarMutations() {
       params: { path: { workspace, event } },
     })),
     importFile: mutation(key, (workspace, file: File) => api.POST('/workspaces/{workspace}/calendar/import-file', {
-      params: { path: { workspace } }, body: { file: file.name }, bodySerializer: () => multipart({ file }),
+      params: { path: { workspace }, header: intentHeaders() }, body: { file: file.name }, bodySerializer: () => multipart({ file }),
     })),
     importUrl: mutation(key, async (workspace, url: string) => requireData(await api.POST('/workspaces/{workspace}/calendar/import-url', {
-      params: { path: { workspace } }, body: { url },
+      params: { path: { workspace }, header: intentHeaders() }, body: { url },
     }))),
     createFeed: mutation(feedKey, (workspace, name: string) => api.POST('/workspaces/{workspace}/calendar/feeds', {
-      params: { path: { workspace } }, body: { name },
+      params: { path: { workspace }, header: intentHeaders() }, body: { name },
     })),
     deleteFeed: mutation(feedKey, (workspace, feed: string) => api.DELETE('/workspaces/{workspace}/calendar/feeds/{feed}', {
       params: { path: { workspace, feed } },

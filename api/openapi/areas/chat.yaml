@@ -71,8 +71,10 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: true
@@ -276,8 +278,10 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: true
@@ -458,8 +462,10 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: true
@@ -562,9 +568,11 @@ paths:
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       description: "Returns an empty result list when there is too little history to summarize. A channel with no participating agents returns 422."
   /workspaces/{workspace}/chat-status:

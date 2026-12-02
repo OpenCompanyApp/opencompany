@@ -4,6 +4,7 @@ namespace App\Domain\Routines\Application;
 
 use App\Domain\Routines\Domain\RoutineSchedule;
 use App\Domain\Trash\Application\DefinitionTrash;
+use App\Jobs\DispatchWithMutation;
 use App\Jobs\RunBuiltinRoutineJob;
 use App\Jobs\RunRoutineJob;
 use App\Models\Routine;
@@ -293,15 +294,15 @@ class ManageRoutines
     }
 
     /** Manual dispatch; no trigger event, so the run starts a root chain. */
-    private function dispatch(Routine $routine): void
+    public function dispatch(Routine $routine): void
     {
         if ($routine->isBuiltin()) {
-            RunBuiltinRoutineJob::dispatch($routine);
+            DispatchWithMutation::configure(RunBuiltinRoutineJob::dispatch($routine));
 
             return;
         }
 
-        RunRoutineJob::dispatch($routine);
+        DispatchWithMutation::configure(RunRoutineJob::dispatch($routine));
     }
 
     /** @throws ValidationException */

@@ -58,12 +58,7 @@ class Channels
      */
     public function create(User $actor, string $name, string $type, ?string $description, array $memberIds, bool $concealForeign = true): Channel
     {
-        $this->authorization->authorize($actor, 'channel.create', workspace());
-        $memberIds = array_values(array_unique(array_diff($memberIds, [(string) $actor->id])));
-        if ($this->participants()->whereKey($memberIds)->count() !== count($memberIds)) {
-            abort_if($concealForeign, 404);
-            throw ValidationException::withMessages(['memberIds' => 'Every member must belong to this workspace.']);
-        }
+        $memberIds = $this->authorizeCreation($actor, $memberIds, $concealForeign);
 
         return DB::transaction(function () use ($actor, $name, $type, $description, $memberIds): Channel {
             $channel = Channel::create([
@@ -82,6 +77,24 @@ class Channels
 
             return $channel;
         });
+    }
+
+    /**
+     * Authorize channel creation and verify proposed members before replay.
+     *
+     * @param  list<string>  $memberIds
+     * @return list<string>
+     */
+    public function authorizeCreation(User $actor, array $memberIds, bool $concealForeign = true): array
+    {
+        $this->authorization->authorize($actor, 'channel.create', workspace());
+        $memberIds = array_values(array_unique(array_diff($memberIds, [(string) $actor->id])));
+        if ($this->participants()->whereKey($memberIds)->count() !== count($memberIds)) {
+            abort_if($concealForeign, 404);
+            throw ValidationException::withMessages(['memberIds' => 'Every member must belong to this workspace.']);
+        }
+
+        return $memberIds;
     }
 
     /** Public self-join and administrator invitations use distinct policy decisions. */

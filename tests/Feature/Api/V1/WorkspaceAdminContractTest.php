@@ -5,6 +5,7 @@ namespace Tests\Feature\Api\V1;
 use App\Models\AuthorizationLedgerEntry;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceEvent;
 use App\Models\WorkspaceInvitation;
 use App\Models\WorkspaceMember;
 use App\Services\TelegramService;
@@ -128,7 +129,7 @@ class WorkspaceAdminContractTest extends TestCase
             ->assertJsonPath('name', 'Renamed')->assertJsonPath('preset', 'company')->assertJsonPath('governance_preset', 'company');
         $this->callAdmin('PATCH', $path, 200, ['governance_preset' => null])->assertJsonPath('preset', 'personal')
             ->assertJsonPath('governance_preset', null);
-        $this->assertSame(2, \App\Models\WorkspaceEvent::where('workspace_id', $this->workspace->id)->where('type', 'workspace.governance_preset_changed')->count());
+        $this->assertSame(2, WorkspaceEvent::where('workspace_id', $this->workspace->id)->where('type', 'workspace.governance_preset_changed')->count());
     }
 
     public function test_diagnostics_and_commands_respect_the_owner_boundary_and_audit_execution(): void
@@ -336,7 +337,7 @@ class WorkspaceAdminContractTest extends TestCase
         $parameters += ['workspace' => $this->workspace->id];
         $url = preg_replace_callback('/\{(\w+)\}/', fn ($match) => (string) $parameters[$match[1]], self::PREFIX.$path);
 
-        $creation = $method === 'POST' && in_array($path, ['/invitations', '/agents/{agent}/policy-grants', '/storage-disks'], true);
+        $creation = $method === 'POST' && in_array($path, ['/invitations', '/agents/{agent}/policy-grants', '/storage-disks', '/settings/commands/{command}'], true);
         $headers = $creation && $key !== '' ? ['Idempotency-Key' => $key ?? (string) Str::uuid()] : [];
 
         return $this->assertOpenApi($this->json($method, '/api/v1'.$url.$query, $body, $headers), $method, self::PREFIX.$path, $status);

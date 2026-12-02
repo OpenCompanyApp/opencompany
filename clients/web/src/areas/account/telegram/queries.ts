@@ -1,9 +1,10 @@
-import createClient from 'openapi-fetch'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { onScopeDispose, ref, shallowRef, type Ref } from 'vue'
-import { requireData } from '@/api/client'
+import { createApiClient, intentHeaders, requireData } from '@/api/client'
 import { ApiError, isUnavailableResource } from '@/api/errors'
-import type { components, paths } from '@/api/schema'
+import type { components } from '@/api/schema'
+
+const replayableCommands = new Set(['run_routine', 'retry_telegram_delivery', 'replay_telegram_receipt'])
 
 type Schemas = components['schemas']
 type WithoutLaunch<T> = T extends { init_data: string } ? Omit<T, 'init_data'> : never
@@ -11,16 +12,9 @@ export type Command = WithoutLaunch<Schemas['TelegramCommand']>
 export type PanelName = Schemas['TelegramPanelName']
 
 /** The standalone entry sends the Telegram launch credential in the body and omits browser cookies. */
-const api = createClient<paths>({
-  baseUrl: '/api/v1',
-  credentials: 'omit',
+const api = createApiClient({
+  platform: { credentials: 'none' },
   cache: 'no-store',
-  headers: { Accept: 'application/json' },
-})
-api.use({
-  async onResponse({ response }) {
-    if (!response.ok) throw await ApiError.from(response)
-  },
 })
 
 /** A private query client is mounted by this entry. No auth material goes into query keys or storage. */
@@ -40,7 +34,7 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
     gcTime: 0,
     mutationFn: async (body: Command) => {
       await api.POST('/telegram/mini-app/workspaces/{workspace}/commands', {
-        params: { path: { workspace: workspace.value } },
+        params: { path: { workspace: workspace.value }, header: replayableCommands.has(body.command) ? intentHeaders() : undefined },
         body: { ...body, init_data: initData.value },
         parseAs: 'text',
       })

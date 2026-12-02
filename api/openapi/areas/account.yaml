@@ -243,14 +243,20 @@ paths:
       summary: Execute a Mini App command as the linked user
       description: Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
       security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
+          description: Required for run_routine, retry_telegram_delivery and replay_telegram_receipt. Refreshing signed init_data does not change the intent. Replays the committed response for 24 hours.
       requestBody:
         required: true
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TelegramCommand'}
-      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, approval_role_required, approval_self_resolution_forbidden, approval_workspace_unknown, approval_agent_cannot_resolve, rate_limited]
+      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, approval_role_required, approval_self_resolution_forbidden, approval_workspace_unknown, approval_agent_cannot_resolve, rate_limited, conflict]
       responses:
-        '202': {description: The routine run was queued.}
+        '202': {description: The routine run or Telegram recovery operation was queued.}
         '204': {description: The command completed.}
         '401': {$ref: '../shared.yaml#/components/responses/Error'}
         '403': {$ref: '../shared.yaml#/components/responses/Error'}

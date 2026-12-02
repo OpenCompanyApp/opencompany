@@ -35,6 +35,10 @@ class WorkContractTest extends TestCase
             ...$parameters,
         ]);
 
+        if ($method === 'POST' && in_array($path, ['/agent-runs/{run}/revert', '/tasks/{task}/transitions'], true)) {
+            $headers += ['Idempotency-Key' => (string) Str::uuid()];
+        }
+
         return $this->assertOpenApi(
             $this->json($method, $url, $body, $headers),
             $method, self::PREFIX.explode('?', $path)[0], $status,
@@ -76,6 +80,28 @@ class WorkContractTest extends TestCase
             WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $viewer->id)
                 ->update(['role' => 'viewer']);
             $this->callWork($method, $path, 403, parameters: $ids)->assertJsonPath('code', 'role_read_only');
+        }
+    }
+
+    public function test_task_and_approval_creation_revalidate_channel_on_every_replay(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
+        $channel->members()->create(['user_id' => $human->id, 'role' => 'member']);
+        $key = ['Idempotency-Key' => 'authorized-channel'];
+        $task = ['title' => 'Review', 'channel_id' => $channel->id, 'agent_id' => $agent->id];
+        $approval = ['title' => 'Review', 'type' => 'access', 'requester_id' => $agent->id, 'channel_id' => $channel->id];
+
+        foreach (['/tasks' => $task, '/approvals' => $approval] as $path => $body) {
+            $first = $this->callWork('POST', $path, 201, $body, headers: $key);
+            $this->callWork('POST', $path, 201, $body, headers: $key)->assertExactJson($first->json());
+        }
+
+        $channel->members()->where('user_id', $human->id)->delete();
+        foreach (['/tasks' => $task, '/approvals' => $approval] as $path => $body) {
+            $this->callWork('POST', $path, 404, $body, headers: $key)->assertJsonPath('code', 'not_found');
         }
     }
 
@@ -228,8 +254,13 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/agent-runs', 200)->assertJsonPath('data.0.id', $run->id);
         $this->callWork('GET', '/agent-runs/{run}', 200, parameters: $path)->assertJsonPath('task_id', $task->id);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id])->assertJsonPath('run.id', $run->id);
-        $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path)
+        $this->callWork('POST', '/agent-runs/{run}/revert', 422, parameters: $path, headers: ['Idempotency-Key' => ''])
+            ->assertJsonValidationErrors('idempotency_key');
+        $headers = ['Idempotency-Key' => 'undo-run'];
+        $first = $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path, headers: $headers)
             ->assertExactJson(['reverted' => 0, 'conflicts' => []]);
+        $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path, headers: $headers)
+            ->assertExactJson($first->json());
     }
 
     public function test_work_mutations_emit_the_public_workspace_topics(): void
@@ -239,9 +270,12 @@ class WorkContractTest extends TestCase
         $human = User::factory()->create();
         $this->actingAs($human);
         $task = $this->task($human, $this->workspace);
-        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], [
-            '{task}' => $task->id,
-        ]);
+        $path = ['{task}' => $task->id];
+        $headers = ['Idempotency-Key' => 'start-task'];
+        $first = $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers);
+        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers)
+            ->assertExactJson($first->json());
+        Event::assertDispatchedTimes(WorkTaskChanged::class, 1);
 
         Event::assertDispatched(WorkTaskChanged::class, fn (WorkTaskChanged $event) => $event->broadcastAs() === 'task.updated'
             && array_map(fn ($channel) => $channel->name, $event->broadcastOn()) === [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Work\Application\Lists\ManageLists;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\ReorderRequest;
@@ -32,7 +33,7 @@ final class ListStatusController extends AreaController
 
     public function store(StatusRequest $request, ManageLists $lists): JsonResponse
     {
-        return $this->created(new StatusResource($lists->createStatus(workspace(), $request->validated())));
+        return app(IdempotentReplay::class)->run($request, fn () => $this->created(new StatusResource($lists->createStatus(workspace(), $request->validated()))));
     }
 
     public function update(StatusRequest $request, string $workspace, string $status, ManageLists $lists): StatusResource

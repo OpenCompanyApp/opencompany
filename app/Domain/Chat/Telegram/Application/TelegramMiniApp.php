@@ -6,9 +6,8 @@ use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Domain\Routines\Application\ManageRoutines;
 use App\Domain\Work\Application\ManageTasks;
-use App\Jobs\RunBuiltinRoutineJob;
-use App\Jobs\RunRoutineJob;
 use App\Models\ApprovalRequest;
 use App\Models\Document;
 use App\Models\IntegrationSetting;
@@ -241,25 +240,9 @@ class TelegramMiniApp
      */
     public function action(array $data, bool $v1 = false): array
     {
-        $this->ensureEnabled();
-        $context = $v1
-            ? $this->resolveV1Context($data['workspace_id'], $data['init_data'])
-            : $this->resolveMiniAppContext($data['workspace_id'], $data['init_data']);
+        $context = $this->commandContext($data, $v1);
         $workspace = $context['workspace'];
         $setting = $context['setting'];
-        $resourceCommand = str_ends_with($data['action'], '_task')
-            || str_ends_with($data['action'], '_approval')
-            || str_ends_with($data['action'], '_routine');
-
-        if ($v1) {
-            $actor = $context['identity']->user;
-            $this->authorization->authorize($actor, 'workspace.write', $workspace, workspace: $workspace);
-            if (! $resourceCommand) {
-                $this->authorization->authorize($actor, 'settings.update', $workspace, workspace: $workspace);
-            }
-        } elseif (! $resourceCommand && ! $this->canManageTelegramSettings($context)) {
-            throw new TelegramMiniAppFailure(403, ['error' => 'telegram_admin_required']);
-        }
 
         $payload = match ($data['action']) {
             'set_default_agent' => $this->setMiniAppDefaultAgent($workspace, $setting, $data),
@@ -280,6 +263,72 @@ class TelegramMiniApp
             'action' => $data['action'],
             'data' => $payload,
         ];
+    }
+
+    /**
+     * Resolve policy and the exact target before a v1 command may replay.
+     * The returned operation enqueues work using only the verified target.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{actor_id: string, operation: \Closure(): void}
+     */
+    public function prepareReplayableCommand(array $data): array
+    {
+        $context = $this->commandContext($data, v1: true);
+        $workspace = $context['workspace'];
+        $setting = $context['setting'];
+        $operation = match ($data['action']) {
+            'run_routine' => $this->prepareRoutineRun($this->resolveMiniAppRoutine($workspace, $data, exact: true)),
+            'retry_telegram_delivery' => $this->prepareRecovery($this->resolveMiniAppDelivery($setting, $data)),
+            'replay_telegram_receipt' => $this->prepareRecovery($this->resolveMiniAppReceipt($setting, $data)),
+            default => throw new \LogicException('Unvalidated replayable Mini App command.'),
+        };
+
+        return ['actor_id' => (string) $context['identity']->user_id, 'operation' => $operation];
+    }
+
+    private function prepareRoutineRun(Routine $routine): \Closure
+    {
+        return function () use ($routine): void {
+            app(ManageRoutines::class)->dispatch($routine);
+        };
+    }
+
+    private function prepareRecovery(TelegramDelivery|TelegramUpdateReceipt $target): \Closure
+    {
+        return static function () use ($target): void {
+            app(TelegramOperationsService::class)->queueRecovery($target);
+        };
+    }
+
+    /**
+     * Bind the signed actor to the workspace before making a policy decision.
+     *
+     * @param  array<string, mixed>  $data
+     * @return LaunchContext
+     */
+    private function commandContext(array $data, bool $v1): array
+    {
+        $this->ensureEnabled();
+        $context = $v1
+            ? $this->resolveV1Context($data['workspace_id'], $data['init_data'])
+            : $this->resolveMiniAppContext($data['workspace_id'], $data['init_data']);
+        $workspace = $context['workspace'];
+        $resourceCommand = str_ends_with($data['action'], '_task')
+            || str_ends_with($data['action'], '_approval')
+            || str_ends_with($data['action'], '_routine');
+
+        if ($v1) {
+            $actor = $context['identity']->user;
+            $this->authorization->authorize($actor, 'workspace.write', $workspace, workspace: $workspace);
+            if (! $resourceCommand) {
+                $this->authorization->authorize($actor, 'settings.update', $workspace, workspace: $workspace);
+            }
+        } elseif (! $resourceCommand && ! $this->canManageTelegramSettings($context)) {
+            throw new TelegramMiniAppFailure(403, ['error' => 'telegram_admin_required']);
+        }
+
+        return $context;
     }
 
     /**
@@ -1149,29 +1198,10 @@ class TelegramMiniApp
      */
     private function setMiniAppRoutineState(Workspace $workspace, array $data): array
     {
-        $routineId = (string) ($data['routine_id'] ?? '');
-        if ($routineId === '') {
-            throw new TelegramMiniAppFailure(404, [
-                'error' => 'telegram_routine_not_found',
-            ]);
-        }
-
-        $routine = Routine::with('agent')
-            ->where('workspace_id', $workspace->id)
-            ->where(fn ($query) => $query
-                ->where('id', $routineId)
-                ->orWhere('id', 'like', $routineId.'%')
-                ->orWhere('name', 'like', $routineId.'%'))
-            ->first();
-
-        if (! $routine) {
-            throw new TelegramMiniAppFailure(404, [
-                'error' => 'telegram_routine_not_found',
-            ]);
-        }
+        $routine = $this->resolveMiniAppRoutine($workspace, $data);
 
         match ($data['action']) {
-            'run_routine' => $routine->isBuiltin() ? RunBuiltinRoutineJob::dispatch($routine) : RunRoutineJob::dispatch($routine),
+            'run_routine' => app(ManageRoutines::class)->dispatch($routine),
             'pause_routine' => $routine->update(['is_active' => false]),
             'resume_routine' => $routine->update([
                 'is_active' => true,
@@ -1181,9 +1211,35 @@ class TelegramMiniApp
             default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
 
-        return [
-            'routine' => $this->routineDetail($workspace, $routine->fresh('agent')),
-        ];
+        return ['routine' => $this->routineDetail($workspace, $routine->fresh('agent'))];
+    }
+
+    /** @param array<string, mixed> $data */
+    private function resolveMiniAppRoutine(Workspace $workspace, array $data, bool $exact = false): Routine
+    {
+        $routineId = (string) ($data['routine_id'] ?? '');
+        if ($routineId === '') {
+            throw new TelegramMiniAppFailure(404, [
+                'error' => 'telegram_routine_not_found',
+            ]);
+        }
+
+        $routines = Routine::with('agent')->where('workspace_id', $workspace->id);
+        $routine = $exact
+            ? (Str::isUuid($routineId) ? $routines->find($routineId) : null)
+            : $routines->where(fn ($query) => $query
+                ->whereRaw('CAST(id AS text) = ?', [$routineId])
+                ->orWhereRaw('CAST(id AS text) LIKE ?', [$routineId.'%'])
+                ->orWhere('name', 'like', $routineId.'%'))
+                ->first();
+
+        if (! $routine) {
+            throw new TelegramMiniAppFailure(404, [
+                'error' => 'telegram_routine_not_found',
+            ]);
+        }
+
+        return $routine;
     }
 
     /** @return array<string, mixed> */
@@ -1296,19 +1352,7 @@ class TelegramMiniApp
      */
     private function retryMiniAppTelegramDelivery(IntegrationSetting $setting, array $data): array
     {
-        $deliveryId = (string) ($data['delivery_id'] ?? '');
-        $delivery = Str::isUuid($deliveryId)
-            ? TelegramDelivery::where('workspace_id', $setting->workspace_id)
-                ->where('integration_setting_id', $setting->id)
-                ->where('id', $deliveryId)
-                ->first()
-            : null;
-
-        if (! $delivery) {
-            throw new TelegramMiniAppFailure(404, [
-                'error' => 'telegram_delivery_not_found',
-            ]);
-        }
+        $delivery = $this->resolveMiniAppDelivery($setting, $data);
 
         $operations = app(TelegramOperationsService::class);
 
@@ -1343,19 +1387,7 @@ class TelegramMiniApp
      */
     private function replayMiniAppTelegramReceipt(IntegrationSetting $setting, array $data): array
     {
-        $receiptId = (string) ($data['receipt_id'] ?? '');
-        $receipt = Str::isUuid($receiptId)
-            ? TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)
-                ->where('integration_setting_id', $setting->id)
-                ->where('id', $receiptId)
-                ->first()
-            : null;
-
-        if (! $receipt) {
-            throw new TelegramMiniAppFailure(404, [
-                'error' => 'telegram_receipt_not_found',
-            ]);
-        }
+        $receipt = $this->resolveMiniAppReceipt($setting, $data);
 
         $operations = app(TelegramOperationsService::class);
 
@@ -1378,6 +1410,36 @@ class TelegramMiniApp
             ],
             ...$this->telegramOperationsSnapshot($setting),
         ];
+    }
+
+    /** @param array<string, mixed> $data */
+    private function resolveMiniAppDelivery(IntegrationSetting $setting, array $data): TelegramDelivery
+    {
+        $id = (string) ($data['delivery_id'] ?? '');
+        $target = Str::isUuid($id)
+            ? TelegramDelivery::where('workspace_id', $setting->workspace_id)
+                ->where('integration_setting_id', $setting->id)->find($id)
+            : null;
+        if ($target === null) {
+            throw new TelegramMiniAppFailure(404, ['error' => 'telegram_delivery_not_found']);
+        }
+
+        return $target;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function resolveMiniAppReceipt(IntegrationSetting $setting, array $data): TelegramUpdateReceipt
+    {
+        $id = (string) ($data['receipt_id'] ?? '');
+        $target = Str::isUuid($id)
+            ? TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)
+                ->where('integration_setting_id', $setting->id)->find($id)
+            : null;
+        if ($target === null) {
+            throw new TelegramMiniAppFailure(404, ['error' => 'telegram_receipt_not_found']);
+        }
+
+        return $target;
     }
 
     /**

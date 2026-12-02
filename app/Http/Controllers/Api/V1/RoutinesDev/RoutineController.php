@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\RoutinesDev;
 
-use App\Domain\Trash\Application\DefinitionTrash;
-use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Routines\Application\ManageRoutines;
+use App\Domain\Trash\Application\DefinitionTrash;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\RoutinesDev\BulkRoutineInput;
@@ -18,6 +18,7 @@ use App\Http\Resources\V1\RoutinesDev\RoutineResource;
 use App\Http\Resources\V1\RoutinesDev\RoutineRunResource;
 use App\Http\Resources\V1\RoutinesDev\SchedulePreviewResource;
 use App\Http\Resources\V1\RoutinesDev\ScriptRevisionResource;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Models\Routine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -57,9 +58,12 @@ final class RoutineController
         $input = $request->definition();
         $this->routines->assignedAgent($input['agentId']);
         $this->routines->scheduledTimes($input['cronExpression'], $input['timezone'] ?? 'UTC');
-        $routine = $this->routines->create([...$input, 'createdById' => $request->actor()->id]);
 
-        return (new RoutineResource($routine))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $input): JsonResponse {
+            $routine = $this->routines->create([...$input, 'createdById' => $request->actor()->id]);
+
+            return (new RoutineResource($routine))->response()->setStatusCode(201);
+        });
     }
 
     /** Preserve omitted fields and check new references before editing the scoped routine. */
@@ -123,14 +127,18 @@ final class RoutineController
         $ids = $request->validated('routine_ids');
         $this->routines->assertSelectionExists($ids);
 
-        return (new RoutineBatchResource($this->routines->bulkRun($ids)))->response()->setStatusCode(202);
+        return app(IdempotentReplay::class)->run($request, fn () => (new RoutineBatchResource($this->routines->bulkRun($ids)))->response()->setStatusCode(202));
     }
 
     public function run(EmptyRequest $request, string $workspace, string $routine): Response
     {
-        $this->routines->run($routine);
+        $this->routines->show($routine);
 
-        return response()->noContent(202);
+        return app(IdempotentReplay::class)->run($request, function () use ($routine): Response {
+            $this->routines->run($routine);
+
+            return response()->noContent(202);
+        });
     }
 
     public function runs(CursorRequest $request, string $workspace, string $routine): CursorResourceCollection

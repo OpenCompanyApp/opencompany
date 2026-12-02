@@ -23,6 +23,7 @@ type ClientPaths = {
 
 interface ClientOptions {
     platform?: Platform
+    cache?: RequestCache
     fetch?: (request: Request) => Promise<Response>
     onUnauthorized?: (request: Request) => void
 }
@@ -35,6 +36,7 @@ const isUnsafe = (method: string) => !['GET', 'HEAD', 'OPTIONS'].includes(method
  */
 export function createApiClient({
     platform = browserPlatform,
+    cache,
     fetch: send = globalThis.fetch.bind(globalThis),
     onUnauthorized,
 }: ClientOptions = {}) {
@@ -58,14 +60,24 @@ export function createApiClient({
     const client = createClient<ClientPaths>({
         baseUrl,
         credentials: platform.credentials === 'cookie' ? 'same-origin' : 'omit',
+        cache,
         fetch: async request => {
-            if (platform.credentials !== 'cookie' || !isUnsafe(request.method)) return send(request)
+            const usesCsrf = platform.credentials === 'cookie' && isUnsafe(request.method)
+            const replayable = request.headers.has('Idempotency-Key')
+            if (!usesCsrf && !replayable) return send(request)
 
-            // Preserve the serialized body before fetch consumes it. Only a CSRF
-            // rejection can replay a mutation, and the replay carries the fresh token.
+            // Clone before fetch consumes the body. The browser may lose a
+            // committed response, so retry keyed requests once with the same
+            // serialized body, upload boundary and intent key.
             const retry = request.clone()
-            const response = await send(request)
-            if (response.status !== 419) return response
+            let response: Response
+            try {
+                response = await send(request)
+            } catch (error) {
+                if (!replayable || retry.signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error
+                response = await send(retry.clone())
+            }
+            if (!usesCsrf || response.status !== 419) return response
 
             await refreshCsrf()
             retry.headers.delete('X-XSRF-TOKEN')
@@ -84,7 +96,7 @@ export function createApiClient({
                 return request
             }
 
-            if (isUnsafe(request.method)) {
+            if (platform.credentials === 'cookie' && isUnsafe(request.method)) {
                 if (!readToken() || schemaPath === '/auth/login') await refreshCsrf()
                 const token = readToken()
                 if (token) request.headers.set('X-XSRF-TOKEN', token)
@@ -101,6 +113,11 @@ export function createApiClient({
         },
     })
     return client
+}
+
+/** Call once per mutation intent. The transport preserves this key on retries. */
+export function intentHeaders(): { 'Idempotency-Key': string } {
+    return { 'Idempotency-Key': crypto.randomUUID() }
 }
 
 /** Unwrap a typed successful response that the spec guarantees has a JSON body. */

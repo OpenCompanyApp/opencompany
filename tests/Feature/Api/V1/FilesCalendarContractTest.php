@@ -9,10 +9,10 @@ use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -96,7 +96,7 @@ class FilesCalendarContractTest extends TestCase
         $upload = $this->post($this->url('/files'), [
             'file' => UploadedFile::fake()->createWithContent('note.txt', 'Hello'),
             'folder_id' => $folder,
-        ]);
+        ], ['Idempotency-Key' => (string) Str::uuid()]);
         $file = $this->assertOpenApi($upload, 'POST', self::PREFIX.'/files', 201)
             ->assertJsonPath('folder_id', $folder)->assertJsonPath('size_bytes', 5)->json();
         $id = $file['id'];
@@ -130,7 +130,7 @@ class FilesCalendarContractTest extends TestCase
         $independent = $this->post($this->url('/files'), [
             'file' => UploadedFile::fake()->createWithContent('independent.txt', 'Keep me'),
             'folder_id' => $folder,
-        ])->assertCreated()->json('id');
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('id');
         $independentFile = WorkspaceFile::query()->findOrFail($independent);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$independent}");
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$folder}");
@@ -163,7 +163,7 @@ class FilesCalendarContractTest extends TestCase
         $actor = $this->actAsOwner();
         $this->workspace->update(['governance_preset' => 'team']);
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $actor->id)->update(['role' => 'member']);
-        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('private.txt', 'Private')])
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('private.txt', 'Private')], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertCreated()->json('id');
         $file = WorkspaceFile::findOrFail($id);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
@@ -183,7 +183,7 @@ class FilesCalendarContractTest extends TestCase
     public function test_partial_purge_keeps_the_batch_retryable_and_blocks_restore(): void
     {
         $this->actAsOwner();
-        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')])
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertCreated()->json('id');
         $file = WorkspaceFile::findOrFail($id);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
@@ -274,7 +274,7 @@ class FilesCalendarContractTest extends TestCase
         $this->actAsOwner();
         $ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Imported event\r\nDTSTART:20261202T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         $this->assertOpenApi(
-            $this->post($this->url('/calendar/import-file'), ['file' => UploadedFile::fake()->createWithContent('events.ics', $ics)]),
+            $this->post($this->url('/calendar/import-file'), ['file' => UploadedFile::fake()->createWithContent('events.ics', $ics)], ['Idempotency-Key' => (string) Str::uuid()]),
             'POST', self::PREFIX.'/calendar/import-file', 200,
         )->assertJsonPath('imported_count', 1);
         $this->contract('POST', '/calendar/import-url', 422, ['url' => 'http://127.0.0.1/calendar.ics'])->assertJsonValidationErrors('url');
@@ -352,7 +352,7 @@ class FilesCalendarContractTest extends TestCase
                 $method,
                 $this->url($actual ?? $path, $workspace),
                 $data,
-                $method === 'POST' && $path === '/storage-disks' ? ['Idempotency-Key' => (string) Str::uuid()] : [],
+                $method === 'POST' && in_array($path, ['/calendar/import-url', '/calendar/import-file', '/calendar/feeds', '/calendar/events', '/files/{file}/copy', '/folders', '/files', '/storage-disks'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : [],
             ),
             $method, self::PREFIX.$path, $status,
         );

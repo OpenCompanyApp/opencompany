@@ -1041,7 +1041,7 @@ const syncTelegramBotProfile = () => runTelegramAction('sync', async () => {
 const sendTelegramTest = () => runTelegramAction('test', async () => {
   const { delivery, target } = await mutations.testTelegram()
   if (delivery.status === 'failed') throw new Error('Telegram rejected the test message.')
-  return `Telegram test sent to ${target}.`
+  return delivery.status === 'sent' ? `Telegram test sent to ${target}.` : `Telegram test queued for ${target}.`
 })
 const setupTelegramWebhook = () => {
   if (!window.confirm('Reset the live Telegram webhook to this OpenCompany URL?')) return
@@ -1063,11 +1063,11 @@ const repairTelegramLocalState = () => runTelegramAction('repair', async () => {
 })
 const retryTelegramDelivery = (delivery: string) => runTelegramAction('retry', async () => {
   await mutations.retryTelegram(delivery)
-  return 'Telegram delivery retried.'
+  return 'Telegram delivery retry queued.'
 })
 const replayTelegramReceipt = (receipt: string) => runTelegramAction('replay', async () => {
   await mutations.replayTelegram(receipt)
-  return 'Telegram webhook receipt replayed.'
+  return 'Telegram webhook receipt replay queued.'
 })
 
 const generateApiKey = () => { showAiGatewayConfigModal.value = true }

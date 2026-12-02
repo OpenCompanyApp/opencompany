@@ -15,6 +15,7 @@ use App\Http\Resources\V1\Work\TaskCountsResource;
 use App\Http\Resources\V1\Work\TaskDetailResource;
 use App\Http\Resources\V1\Work\TaskResource;
 use App\Models\Task;
+use App\Models\User;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -70,11 +71,11 @@ class TaskController
         $data = $this->taskInput($request->validated());
         $data['requesterId'] = (string) $request->actor()->id;
 
-        return $replay->run($request, function () use ($data): JsonResponse {
-            $created = $this->apply(fn () => $this->tasks->create($data));
+        return $this->apply(fn () => $replay->run($request, function () use ($data, $request): JsonResponse {
+            $created = $this->tasks->create($data, $request->actor());
 
             return (new TaskResource($this->tasks->refreshSummary($created)))->response()->setStatusCode(201);
-        });
+        }), $data, $request->actor());
     }
 
     public function update(TaskWriteRequest $request, string $workspace, string $task): TaskResource
@@ -93,17 +94,21 @@ class TaskController
         return response()->noContent();
     }
 
-    public function transition(TaskTransitionRequest $request, string $workspace, string $task): TaskResource
+    public function transition(TaskTransitionRequest $request, string $workspace, string $task): JsonResponse
     {
         $input = $request->validated();
         $action = $input['action'];
         $payload = $input['result'] ?? $input['reason'] ?? null;
 
-        $updated = $this->apply(fn () => $action === 'start'
-            ? $this->tasks->start($task)
-            : $this->tasks->transition($task, $action, $payload));
+        $this->tasks->detail($task);
 
-        return new TaskResource($this->tasks->refreshSummary($updated));
+        return app(IdempotentReplay::class)->run($request, function () use ($action, $payload, $task): JsonResponse {
+            $updated = $this->apply(fn () => $action === 'start'
+                ? $this->tasks->start($task)
+                : $this->tasks->transition($task, $action, $payload));
+
+            return (new TaskResource($this->tasks->refreshSummary($updated)))->response();
+        });
     }
 
     /**
@@ -141,10 +146,10 @@ class TaskController
      * @param  array<string, mixed>  $references
      * @return TResult
      */
-    private function apply(callable $operation, array $references = []): mixed
+    private function apply(callable $operation, array $references = [], ?User $actor = null): mixed
     {
         try {
-            $this->tasks->assertWorkspaceReferences($references);
+            $this->tasks->assertWorkspaceReferences($references, actor: $actor);
 
             return $operation();
         } catch (UnknownTaskReference) {

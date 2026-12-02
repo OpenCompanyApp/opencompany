@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRuntime } from '@/session/runtime'
 import { routinesKey } from './queries'
@@ -20,7 +20,7 @@ export function useRoutineMutations() {
 
     const create = useMutation({
         mutationFn: async ({ workspace, body }: Workspace & { body: CreateRoutineInput }) =>
-            requireData(await api.POST('/workspaces/{workspace}/routines', { params: { path: { workspace } }, body })),
+            requireData(await api.POST('/workspaces/{workspace}/routines', { params: { path: { workspace }, header: intentHeaders() }, body })),
         onSuccess: invalidate,
     })
     const update = useMutation({
@@ -38,7 +38,7 @@ export function useRoutineMutations() {
     })
     const run = useMutation({
         mutationFn: async (target: Target) => {
-            await api.POST('/workspaces/{workspace}/routines/{routine}/runs', { params: { path: target } })
+            await api.POST('/workspaces/{workspace}/routines/{routine}/runs', { params: { path: target, header: intentHeaders() } })
         },
         onSuccess: invalidate,
     })
@@ -61,7 +61,7 @@ export function useRoutineMutations() {
             let skipped = 0
             for (const routine_ids of routineBatches(ids)) {
                 const result = requireData(await api.POST('/workspaces/{workspace}/routine-runs', {
-                    params: { path: { workspace } }, body: { routine_ids },
+                    params: { path: { workspace }, header: intentHeaders() }, body: { routine_ids },
                 }))
                 triggered += result.triggered
                 skipped += result.skipped

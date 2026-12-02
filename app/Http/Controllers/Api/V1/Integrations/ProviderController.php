@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageProviderSettings;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\CatalogCursorRequest;
 use App\Http\Requests\V1\Integrations\ProviderAccountRequest;
@@ -12,6 +13,7 @@ use App\Http\Requests\V1\V1Request;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Integrations\ProviderResource;
 use App\Services\Integrations\IntegrationConnectionTester;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +31,7 @@ class ProviderController
     public function index(CatalogCursorRequest $request, string $workspace, string $provider_category): CursorResourceCollection
     {
         $this->authorize($request, 'settings.read');
+
         return new CursorResourceCollection($request->page($this->providers->list($provider_category)), ProviderResource::class);
     }
 
@@ -76,7 +79,7 @@ class ProviderController
         return response()->noContent();
     }
 
-    public function refresh(EmptyRequest $request, string $workspace, string $provider): ProviderResource
+    public function refresh(EmptyRequest $request, string $workspace, string $provider, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $this->providers->definition('ai-models', $provider);
@@ -84,20 +87,22 @@ class ProviderController
             $this->authorization->authorize($request->actor(), 'settings.diagnostics.platform', workspace());
         }
 
-        try {
-            $models = $this->providers->refreshModels($provider);
-        } catch (\Exception) {
-            $models = [];
-        }
+        return $replay->run($request, function () use ($provider): JsonResponse {
+            try {
+                $models = $this->providers->refreshModels($provider);
+            } catch (\Exception) {
+                $models = [];
+            }
 
-        if ($models === []) {
-            throw ValidationException::withMessages(['provider' => 'The provider did not return any models.']);
-        }
+            if ($models === []) {
+                throw ValidationException::withMessages(['provider' => 'The provider did not return any models.']);
+            }
 
-        $result = $this->providers->describe('ai-models', $provider);
-        $result['definition']['models'] = $models;
+            $result = $this->providers->describe('ai-models', $provider);
+            $result['definition']['models'] = $models;
 
-        return new ProviderResource($result);
+            return (new ProviderResource($result))->response();
+        });
     }
 
     private function authorize(V1Request $request, string $action = 'settings.update'): void

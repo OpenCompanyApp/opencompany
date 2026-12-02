@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Work\Application\Lists\ManageLists;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\CommentRequest;
@@ -32,12 +33,17 @@ final class ListCommentController extends AreaController
 
     public function store(CommentRequest $request, string $workspace, string $item, ManageLists $lists): JsonResponse
     {
-        $comment = $lists->comment(
-            ListItem::forWorkspace()->findOrFail($item), (string) $request->actor()->id,
-            $request->validated('content'), $request->validated('parent_id'),
-        );
+        $record = ListItem::forWorkspace()->findOrFail($item);
+        $lists->assertCommentParent($record, $request->validated('parent_id'));
 
-        return $this->created(new CommentResource($comment));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $record, $lists): JsonResponse {
+            $comment = $lists->comment(
+                $record, (string) $request->actor()->id,
+                $request->validated('content'), $request->validated('parent_id'),
+            );
+
+            return $this->created(new CommentResource($comment));
+        });
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $item, string $comment): Response

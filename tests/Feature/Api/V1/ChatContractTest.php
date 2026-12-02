@@ -5,8 +5,8 @@ namespace Tests\Feature\Api\V1;
 use App\Events\ChatTypingChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
-use App\Models\Task;
 use App\Models\Message;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -246,6 +246,25 @@ class ChatContractTest extends TestCase
         $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
     }
 
+    public function test_upload_replay_fingerprints_the_bytes_and_rechecks_channel_access(): void
+    {
+        Storage::fake('local');
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
+        $channel->members()->create(['user_id' => $actor->id, 'role' => 'member']);
+        $url = '/api/v1/workspaces/'.$this->workspace->id.'/channels/'.$channel->id.'/attachments';
+        $upload = fn (string $contents) => $this->post($url, [
+            'file' => UploadedFile::fake()->createWithContent('same.txt', $contents),
+        ], ['Idempotency-Key' => 'upload-notes', 'Accept' => 'application/json']);
+
+        $first = $upload('first')->assertCreated();
+        $upload('first')->assertCreated()->assertExactJson($first->json());
+        $upload('other')->assertConflict()->assertJsonPath('code', 'conflict');
+        $channel->members()->where('user_id', $actor->id)->delete();
+        $upload('first')->assertNotFound();
+    }
+
     public function test_staged_upload_claim_is_atomic_and_downloads_are_scoped(): void
     {
         Storage::fake('local');
@@ -260,7 +279,7 @@ class ChatContractTest extends TestCase
 
         $staged = $this->assertOpenApi($this->post($url, [
             'file' => UploadedFile::fake()->createWithContent('notes.txt', 'Planning notes'),
-        ]), 'POST', self::WORKSPACE.$spec, 201);
+        ], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::WORKSPACE.$spec, 201);
         $id = $staged->json('id');
         $download = $staged->json('download_url');
 
@@ -299,7 +318,7 @@ class ChatContractTest extends TestCase
     private function chat(string $method, string $uri, string $path, int $status, array $body = []): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$uri, $body),
+            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$uri, $body, $method === 'POST' && in_array($path, ['/channels/{channel}/compact', '/channels/{channel}/attachments', '/channels/{channel}/messages', '/channels'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
             $method, self::WORKSPACE.$path, $status,
         );
     }

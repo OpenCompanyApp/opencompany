@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
-use App\Domain\Files\Application\WorkspaceFileTrash;
-use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
-use App\Http\Requests\V1\EmptyRequest;
+use App\Domain\Files\Application\WorkspaceFileTrash;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
+use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CopyFileRequest;
 use App\Http\Requests\V1\FilesCalendar\CreateFolderRequest;
 use App\Http\Requests\V1\FilesCalendar\ListFilesRequest;
@@ -16,6 +16,8 @@ use App\Http\Requests\V1\FilesCalendar\UploadFileRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\FilesCalendar\DownloadUrlResource;
 use App\Http\Resources\V1\FilesCalendar\FileResource;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
+use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use App\Services\FileSystemService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -50,13 +52,15 @@ class FileController
         $disk = $request->validated('disk_id');
         $this->files->checkDestination(workspace(), $folder, $disk);
 
-        try {
-            $file = $this->storage->uploadFile(workspace()->id, $folder, $request->validated('file'), $request->actor()->id, $disk);
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
+            try {
+                $file = $this->storage->uploadFile(workspace()->id, $folder, $request->validated('file'), $request->actor()->id, $disk);
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($file))->response()->setStatusCode(201);
+            return (new FileResource($file))->response()->setStatusCode(201);
+        });
     }
 
     public function createFolder(CreateFolderRequest $request): JsonResponse
@@ -65,13 +69,15 @@ class FileController
         $disk = $request->validated('disk_id');
         $this->files->checkDestination(workspace(), $folder, $disk);
 
-        try {
-            $file = $this->storage->createFolder(workspace()->id, $folder, $request->validated('name'), $request->actor()->id, $disk);
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
+            try {
+                $file = $this->storage->createFolder(workspace()->id, $folder, $request->validated('name'), $request->actor()->id, $disk);
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($file))->response()->setStatusCode(201);
+            return (new FileResource($file))->response()->setStatusCode(201);
+        });
     }
 
     public function show(EmptyRequest $request, string $workspace, string $file): FileResource
@@ -122,13 +128,15 @@ class FileController
         $folder = $request->validated('folder_id');
         $this->files->checkDestination(workspace(), $folder, null);
 
-        try {
-            $copy = $this->storage->copyFile($source, $folder, $request->validated('name'));
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $source): JsonResponse {
+            try {
+                $copy = $this->storage->copyFile($source, $folder, $request->validated('name'));
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($copy))->response()->setStatusCode(201);
+            return (new FileResource($copy))->response()->setStatusCode(201);
+        });
     }
 
     public function download(EmptyRequest $request, string $workspace, string $file): StreamedResponse
@@ -159,7 +167,7 @@ class FileController
     public function signedDownload(EmptyRequest $request, string $tenant, string $file, string $version): StreamedResponse
     {
         abort_unless(Str::isUuid($tenant), 404);
-        $model = $this->files->find(\App\Models\Workspace::query()->findOrFail($tenant), $file, false);
+        $model = $this->files->find(Workspace::query()->findOrFail($tenant), $file, false);
         $bytes = $this->files->contents($model);
         abort_unless(hash_equals($version, hash('sha256', $bytes)), 404);
 

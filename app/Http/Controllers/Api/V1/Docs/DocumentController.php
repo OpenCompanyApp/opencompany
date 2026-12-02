@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Docs;
 
 use App\Domain\Docs\Application\Documents;
 use App\Domain\Docs\Application\DocumentVersionMismatch;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Docs\CreateDocumentRequest;
 use App\Http\Requests\V1\Docs\ListDocumentsRequest;
 use App\Http\Requests\V1\Docs\SearchDocumentsRequest;
@@ -66,20 +67,39 @@ class DocumentController
 
     public function store(CreateDocumentRequest $request): JsonResponse
     {
-        $created = $this->documents->create($request->actor(), $request->validated());
+        $this->documents->resolveCreateReferences($request->actor(), $request->validated());
 
-        return (new DocumentResource($created->load('author')))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request): JsonResponse {
+            $created = $this->documents->create($request->actor(), $request->validated());
+
+            return (new DocumentResource($created->load('author')))->response()->setStatusCode(201);
+        });
     }
 
-    public function update(UpdateDocumentRequest $request, string $workspace, string $document): DocumentResource|DocumentVersionProblemResource
+    public function update(UpdateDocumentRequest $request, string $workspace, string $document): JsonResponse
     {
-        try {
-            $updated = $this->documents->update($request->actor(), $document, $request->validated(), $request->baseVersion());
-        } catch (DocumentVersionMismatch $failure) {
-            return new DocumentVersionProblemResource($failure);
+        $actor = $request->actor();
+        $data = $request->validated();
+        $baseVersion = $request->baseVersion();
+        $operation = function () use ($actor, $document, $data, $baseVersion): JsonResponse {
+            try {
+                $updated = $this->documents->update($actor, $document, $data, $baseVersion);
+            } catch (DocumentVersionMismatch $failure) {
+                return (new DocumentVersionProblemResource($failure))->response();
+            }
+
+            return (new DocumentResource($updated->load('author')))->response();
+        };
+
+        if (! ($data['save_version'] ?? false) && ! $request->hasHeader('Idempotency-Key')) {
+            return $operation();
         }
 
-        return new DocumentResource($updated->load('author'));
+        $this->documents->assertUpdateReferences($actor, $document, $data);
+
+        return app(IdempotentReplay::class)->run($request, $operation, [
+            'document' => $data, 'if_match' => $baseVersion,
+        ]);
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $document): Response

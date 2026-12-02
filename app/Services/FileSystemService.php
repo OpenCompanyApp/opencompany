@@ -337,31 +337,43 @@ class FileSystemService
      */
     public function createFolder(string $workspaceId, ?string $parentId, string $name, string $ownerId, ?string $diskId = null): WorkspaceFile
     {
-        $this->validateParentFolder($workspaceId, $parentId);
+        return DB::transaction(function () use ($workspaceId, $parentId, $name, $ownerId, $diskId): WorkspaceFile {
+            // The existing unique index treats NULL parents as distinct. The
+            // workspace lock serializes check-and-create even at the root and
+            // even when callers have different HTTP keys or use tools/VFS.
+            $workspace = DB::table('workspaces')->where('id', $workspaceId);
+            if (DB::getDriverName() === 'sqlite') {
+                $workspace->update(['id' => DB::raw('id')]);
+            } else {
+                $workspace->lockForUpdate()->first();
+            }
 
-        // Folder creation is idempotent for tools and UI flows that ensure a
-        // path before writing several files into it.
-        $existing = WorkspaceFile::where('workspace_id', $workspaceId)
-            ->where('parent_id', $parentId)
-            ->where('name', $name)
-            ->where('is_folder', true)
-            ->first();
+            $this->validateParentFolder($workspaceId, $parentId);
 
-        if ($existing) {
-            return $existing;
-        }
+            // Folder creation is idempotent for tools and UI flows that ensure a
+            // path before writing several files into it.
+            $existing = WorkspaceFile::where('workspace_id', $workspaceId)
+                ->where('parent_id', $parentId)
+                ->where('name', $name)
+                ->where('is_folder', true)
+                ->first();
 
-        $workspaceDisk = $this->resolveWorkspaceDisk($workspaceId, $diskId);
+            if ($existing) {
+                return $existing;
+            }
 
-        return WorkspaceFile::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => $workspaceId,
-            'parent_id' => $parentId,
-            'name' => $name,
-            'is_folder' => true,
-            'workspace_disk_id' => $workspaceDisk->id,
-            'owner_id' => $ownerId,
-        ]);
+            $workspaceDisk = $this->resolveWorkspaceDisk($workspaceId, $diskId);
+
+            return WorkspaceFile::create([
+                'id' => Str::uuid()->toString(),
+                'workspace_id' => $workspaceId,
+                'parent_id' => $parentId,
+                'name' => $name,
+                'is_folder' => true,
+                'workspace_disk_id' => $workspaceDisk->id,
+                'owner_id' => $ownerId,
+            ]);
+        });
     }
 
     /**

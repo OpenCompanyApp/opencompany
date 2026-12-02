@@ -332,7 +332,7 @@ class RoutinesDevContractTest extends TestCase
     private function contract(string $method, string $template, string $path, int $status, array $body = [], ?string $workspace = null): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body),
+            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body, $method === 'POST' && in_array($template, ['/routine-runs', '/routines/{routine}/runs', '/routines'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
             $method,
             self::PREFIX.$template,
             $status,

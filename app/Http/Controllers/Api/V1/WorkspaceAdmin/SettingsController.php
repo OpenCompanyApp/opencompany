@@ -7,6 +7,7 @@ use App\Domain\Collaboration\Application\UpdateWorkspaceProfile;
 use App\Domain\Settings\Application\SettingsCommands;
 use App\Domain\Settings\Application\WorkspaceDiagnostics;
 use App\Domain\Settings\Application\WorkspaceSettings;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\UpdateSettingsRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\UpdateWorkspaceProfileRequest;
@@ -16,6 +17,7 @@ use App\Http\Resources\V1\WorkspaceAdmin\SettingsResource;
 use App\Http\Resources\V1\WorkspaceAdmin\WorkspaceProfileResource;
 use App\Models\AppSetting;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Workspace admin settings and diagnostics, after the v1 tenant and write guards. */
@@ -77,11 +79,17 @@ class SettingsController
     }
 
     /** Commands own their capability and audit trail, independently of profile updates. */
-    public function command(EmptyRequest $request, SettingsCommands $commands, string $workspaceId, string $command): CommandResultResource
+    public function command(EmptyRequest $request, SettingsCommands $commands, string $workspaceId, string $command): JsonResponse
     {
-        $result = $commands->run($request->actor(), workspace(), str_replace('-', '_', $command));
-        abort_if($result['status'] !== 200, $result['status'], $result['message']);
+        $actor = $request->actor();
+        $name = str_replace('-', '_', $command);
+        $commands->authorize($actor, workspace(), $name);
 
-        return new CommandResultResource($result['message']);
+        return app(IdempotentReplay::class)->run($request, function () use ($commands, $actor, $name): JsonResponse {
+            $result = $commands->run($actor, workspace(), $name);
+            abort_if($result['status'] !== 200, $result['status'], $result['message']);
+
+            return (new CommandResultResource($result['message']))->response();
+        });
     }
 }

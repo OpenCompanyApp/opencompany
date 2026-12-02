@@ -2,6 +2,7 @@
 
 namespace App\Domain\Work\Application;
 
+use App\Domain\Chat\Application\Channels;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\User;
@@ -42,8 +43,14 @@ class ManageApprovals
         ];
     }
 
-    /** @param array<string, mixed> $data Validated fields from a human client. */
-    public function create(array $data): ApprovalRequest
+    /**
+     * Resolve the requester and authorize the channel on every attempt,
+     * including attempts that can replay a stored approval response.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{User, Channel}
+     */
+    public function resolveCreateReferences(User $actor, array $data): array
     {
         $requester = User::query()
             ->where('id', $data['requester_id'])
@@ -51,10 +58,13 @@ class ManageApprovals
             ->where('workspace_id', workspace()->id)
             ->firstOrFail();
 
-        $channel = Channel::query()
-            ->where('id', $data['channel_id'])
-            ->where('workspace_id', workspace()->id)
-            ->firstOrFail();
+        return [$requester, app(Channels::class)->resolve($actor, $data['channel_id'])];
+    }
+
+    /** @param array<string, mixed> $data Validated fields from a human client. */
+    public function create(User $actor, array $data): ApprovalRequest
+    {
+        [$requester, $channel] = $this->resolveCreateReferences($actor, $data);
 
         $approval = ApprovalRequest::create([
             'id' => Str::uuid()->toString(),

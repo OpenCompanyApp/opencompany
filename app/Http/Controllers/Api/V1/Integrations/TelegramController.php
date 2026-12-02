@@ -51,28 +51,28 @@ class TelegramController
         return $this->profileCommand(fn () => $this->setup->health($setting));
     }
 
-    public function sync(EmptyRequest $request): TelegramProfileResource
+    public function sync(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $setting = $this->admin->setting();
 
-        return $this->profileCommand(fn () => $this->setup->syncBotCommandsAndProfile($setting));
+        return $replay->run($request, fn () => $this->profileCommand(fn () => $this->setup->syncBotCommandsAndProfile($setting))->response());
     }
 
-    public function registerWebhook(EmptyRequest $request): TelegramProfileResource
+    public function registerWebhook(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $setting = $this->admin->setting();
 
-        return $this->profileCommand(fn () => $this->setup->setupWebhook($setting));
+        return $replay->run($request, fn () => $this->profileCommand(fn () => $this->setup->setupWebhook($setting))->response());
     }
 
-    public function rotateWebhookSecret(EmptyRequest $request): TelegramProfileResource
+    public function rotateWebhookSecret(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $setting = $this->admin->setting();
 
-        return $this->profileCommand(fn () => $this->setup->rotateWebhookSecret($setting));
+        return $replay->run($request, fn () => $this->profileCommand(fn () => $this->setup->rotateWebhookSecret($setting))->response());
     }
 
     public function testDelivery(EmptyRequest $request, IdempotentReplay $replay): JsonResponse
@@ -80,27 +80,29 @@ class TelegramController
         $this->authorize($request);
         $setting = $this->admin->setting();
 
-        return $replay->run($request, function () use ($request, $setting): JsonResponse {
-            $result = $this->admin->sendTest($request->actor(), $setting);
-            if ($result === null) {
-                throw ValidationException::withMessages(['telegram' => 'Link a Telegram account or start a private chat with the bot before sending a test message.']);
-            }
+        $target = $this->admin->resolveTestTarget($request->actor(), $setting);
+        if ($target === null) {
+            throw ValidationException::withMessages(['telegram' => 'Link a Telegram account or start a private chat with the bot before sending a test message.']);
+        }
 
-            // Even a rejected send records a durable delivery the UI can retry.
-            return (new TelegramTestDeliveryResource($result))->response();
-        });
+        return $replay->run($request, fn () => (new TelegramTestDeliveryResource(
+            $this->admin->queueTestDelivery($setting, $target),
+        ))->response());
     }
 
-    public function repair(RepairTelegramRequest $request): TelegramDiagnosticsResource
+    public function repair(RepairTelegramRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $setting = $this->admin->setting();
-        $result = $this->operations->repairLocalState($setting, $request->validated('actions', []));
-        if (($result['webhook_repair']['success'] ?? null) === false) {
-            throw ValidationException::withMessages(['telegram' => 'Telegram webhook repair did not complete.']);
-        }
 
-        return $this->diagnosticResource($setting);
+        return $replay->run($request, function () use ($request, $setting): JsonResponse {
+            $result = $this->operations->repairLocalState($setting, $request->validated('actions', []));
+            if (($result['webhook_repair']['success'] ?? null) === false) {
+                throw ValidationException::withMessages(['telegram' => 'Telegram webhook repair did not complete.']);
+            }
+
+            return $this->diagnosticResource($setting)->response();
+        });
     }
 
     public function receipts(CursorRequest $request): CursorResourceCollection
@@ -129,36 +131,32 @@ class TelegramController
         );
     }
 
-    public function replay(EmptyRequest $request, string $workspace, string $receipt): Response
+    public function replay(EmptyRequest $request, string $workspace, string $receipt, IdempotentReplay $replay): Response
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($receipt), 404);
         $row = TelegramUpdateReceipt::forWorkspace()
             ->where('integration_setting_id', $this->admin->setting()->id)->findOrFail($receipt);
 
-        try {
-            $this->operations->replayReceipt($row);
-        } catch (\Exception) {
-            throw ValidationException::withMessages(['receipt' => 'Could not replay this Telegram receipt.']);
-        }
+        return $replay->run($request, function () use ($row): Response {
+            $this->operations->queueRecovery($row);
 
-        return response()->noContent();
+            return response()->noContent(202);
+        });
     }
 
-    public function retry(EmptyRequest $request, string $workspace, string $delivery): Response
+    public function retry(EmptyRequest $request, string $workspace, string $delivery, IdempotentReplay $replay): Response
     {
         $this->authorize($request);
         abort_unless(Str::isUuid($delivery), 404);
         $row = TelegramDelivery::forWorkspace()
             ->where('integration_setting_id', $this->admin->setting()->id)->findOrFail($delivery);
 
-        try {
-            $this->operations->retryDelivery($row);
-        } catch (\Exception) {
-            throw ValidationException::withMessages(['delivery' => 'Could not retry this Telegram delivery.']);
-        }
+        return $replay->run($request, function () use ($row): Response {
+            $this->operations->queueRecovery($row);
 
-        return response()->noContent();
+            return response()->noContent(202);
+        });
     }
 
     /** @param callable(): array<string, mixed> $command */

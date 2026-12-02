@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Chat;
 
 use App\Domain\Chat\Application\Channels;
 use App\Domain\Chat\Application\Messages;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\CreateMessageRequest;
 use App\Http\Requests\V1\Chat\CreateReactionRequest;
 use App\Http\Requests\V1\Chat\MessageListRequest;
@@ -62,12 +63,16 @@ class MessageController
     {
         $actor = $request->actor();
         $resolved = $this->channels->resolve($actor, $channel);
-        $message = $this->messages->post(
-            $actor, $resolved, $request->validated('content'), $request->validated('reply_to_id'),
-            $request->validated('attachment_ids', []),
-        );
+        $this->messages->assertPostReferences($actor, $resolved, $request->validated('reply_to_id'), $request->validated('attachment_ids', []));
 
-        return (new MessageResource($message->load(Messages::RELATIONS)))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($actor, $resolved, $request): JsonResponse {
+            $message = $this->messages->post(
+                $actor, $resolved, $request->validated('content'), $request->validated('reply_to_id'),
+                $request->validated('attachment_ids', []), forceAsync: true,
+            );
+
+            return (new MessageResource($message->load(Messages::RELATIONS)))->response()->setStatusCode(201);
+        });
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $channel, string $message): Response
@@ -105,14 +110,18 @@ class MessageController
         return response()->noContent();
     }
 
-    public function compact(EmptyRequest $request, string $workspace, string $channel): CompactionResource
+    public function compact(EmptyRequest $request, string $workspace, string $channel): JsonResponse
     {
-        $results = $this->messages->compact($this->channels->resolve($request->actor(), $channel, 'channel.post'));
-        if ($results === null) {
-            throw ValidationException::withMessages(['channel' => 'No agents in this channel.']);
-        }
+        $resolved = $this->channels->resolve($request->actor(), $channel, 'channel.post');
 
-        return new CompactionResource($results);
+        return app(IdempotentReplay::class)->run($request, function () use ($resolved): JsonResponse {
+            $results = $this->messages->compact($resolved);
+            if ($results === null) {
+                throw ValidationException::withMessages(['channel' => 'No agents in this channel.']);
+            }
+
+            return (new CompactionResource($results))->response();
+        });
     }
 
     /** Readability is checked before looking up any child identifier. */

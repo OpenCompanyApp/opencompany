@@ -71,6 +71,19 @@ final class ManageTables
     }
 
     /**
+     * Resolve submitted column IDs before an HTTP receipt can return rows.
+     *
+     * @param  list<array<array-key, mixed>>  $rows
+     */
+    public function assertRowReferences(DataTable $table, array $rows): void
+    {
+        $columns = array_fill_keys($table->columns()->pluck('id')->all(), true);
+        foreach ($rows as $data) {
+            $this->checkCellKeys($data, $columns);
+        }
+    }
+
+    /**
      * Consume the import atomically without keeping every persisted model in memory.
      *
      * @param  iterable<array<array-key, mixed>>  $cells
@@ -193,6 +206,16 @@ final class ManageTables
         }
 
         return $fields;
+    }
+
+    /**
+     * Persist a view after its columns have been resolved in the same table.
+     *
+     * @param  array<string, mixed>  $fields  Storage fields from viewFields().
+     */
+    public function createView(DataTable $table, array $fields): DataTableView
+    {
+        return $table->views()->create($fields);
     }
 
     /** Clone the live table. Every copied cell and view points at its new schema. */

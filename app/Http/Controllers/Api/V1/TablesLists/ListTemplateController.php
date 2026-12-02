@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Work\Application\Lists\ManageLists;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\ItemRequest;
 use App\Http\Requests\V1\TablesLists\TemplateListRequest;
@@ -13,7 +14,6 @@ use App\Http\Resources\V1\TablesLists\TemplateResource;
 use App\Models\ListTemplate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Support\Str;
 
 /** Manages reusable item defaults and creation from an authorized template. */
 final class ListTemplateController extends AreaController
@@ -40,13 +40,12 @@ final class ListTemplateController extends AreaController
     {
         $fields = $request->validated();
         $lists->checkReferences(workspace(), $fields, $request->actor());
-        $template = ListTemplate::create($fields + [
-            'id' => (string) Str::uuid(),
-            'workspace_id' => workspace()->id,
-            'created_by_id' => $request->actor()->id,
-        ]);
 
-        return $this->created(new TemplateResource($template->refresh()));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $lists, $fields): JsonResponse {
+            $template = $lists->createTemplate(workspace(), $fields, $request->actor());
+
+            return $this->created(new TemplateResource($template->refresh()));
+        });
     }
 
     public function update(TemplateRequest $request, string $workspace, string $template, ManageLists $lists): TemplateResource
@@ -68,8 +67,13 @@ final class ListTemplateController extends AreaController
 
     public function instantiate(ItemRequest $request, string $workspace, string $template, ManageLists $lists): JsonResponse
     {
-        $item = $lists->instantiate(workspace(), ListTemplate::forWorkspace()->findOrFail($template), $request->validated(), $request->actor());
+        $record = ListTemplate::forWorkspace()->findOrFail($template);
+        $lists->assertTemplateItemReferences(workspace(), $record, $request->validated(), $request->actor());
 
-        return $this->created(new ItemResource($item->load('collaboratorPivots')));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $record, $lists): JsonResponse {
+            $item = $lists->instantiate(workspace(), $record, $request->validated(), $request->actor());
+
+            return $this->created(new ItemResource($item->load('collaboratorPivots')));
+        });
     }
 }

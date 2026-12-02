@@ -95,6 +95,11 @@ Closed on 2026-11-02 with tests: workspace scoping of list automation rules (API
 direct-message participant validation, the approver role and no-self-approval rule, and
 workspace-owned approvals reachable without a channel.
 
+The v1 replay contract keeps task and approval channel authorization on every creation attempt,
+including replay. Retryable creates and commands declare `Idempotency-Key` in OpenAPI. Receipts
+preserve status and stable headers, fingerprint uploaded bytes and are scoped to actor, workspace,
+method and path. Telegram recovery uses a queued operation and a database claim before delivery.
+
 Still open: no members-settings UI for roles (API only); agent document access still uses the VFS
 document rules (`AuthorizesVfsDocuments`), not the engine; document and message attachment files
 are served from the public disk; agent identity and memory documents are readable by every member;

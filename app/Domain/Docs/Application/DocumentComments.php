@@ -23,13 +23,21 @@ class DocumentComments
         return $this->documents->authorized($actor, $id)->comments()->with(['author', 'resolvedBy']);
     }
 
-    /** Resolve the reply target through the same document before persisting a comment. */
-    public function create(User $actor, string $id, string $content, ?string $parentId): DocumentComment
+    /** Authorize commenting and require a parent in the same document before replay. */
+    public function resolveCreateReferences(User $actor, string $id, ?string $parentId): Document
     {
         $document = $this->documents->authorized($actor, $id, 'document.comment');
         if ($parentId !== null) {
             $document->comments()->findOrFail($parentId);
         }
+
+        return $document;
+    }
+
+    /** Resolve the reply target through the same document before persisting a comment. */
+    public function create(User $actor, string $id, string $content, ?string $parentId): DocumentComment
+    {
+        $document = $this->resolveCreateReferences($actor, $id, $parentId);
 
         return $document->comments()->create([
             'id' => Str::uuid()->toString(),

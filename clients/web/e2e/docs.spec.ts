@@ -76,7 +76,7 @@ test('resolves a comment, downloads an attachment, and trashes a document', asyn
   await openDocs(page)
   const { writeHeaders, collection } = await docsApi(page)
   const title = `Docs Review ${randomUUID().slice(0, 8)}`
-  const created = await page.request.post(collection, { headers: writeHeaders, data: { title } })
+  const created = await page.request.post(collection, { headers: { ...writeHeaders, 'Idempotency-Key': randomUUID() }, data: { title } })
   expect(created.status()).toBe(201)
   const { id } = await created.json()
   await openDocumentAfterReload(page, title)
@@ -117,7 +117,7 @@ test('keeps the local draft and stops autosave when the server version changes',
   await openDocs(page)
   const { headers, writeHeaders, collection } = await docsApi(page)
   const title = `Conflict ${randomUUID().slice(0, 8)}`
-  const created = await page.request.post(collection, { headers: writeHeaders, data: { title, content: 'Starting draft' } })
+  const created = await page.request.post(collection, { headers: { ...writeHeaders, 'Idempotency-Key': randomUUID() }, data: { title, content: 'Starting draft' } })
   expect(created.status()).toBe(201)
   const document = await created.json()
   const url = `${collection}/${document.id}`

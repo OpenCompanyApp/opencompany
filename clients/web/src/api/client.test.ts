@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createApiClient } from './client'
+import { createApiClient, intentHeaders } from './client'
 import { ApiError } from './errors'
 
 const base = 'https://test.example/api/v1'
@@ -27,6 +27,30 @@ describe('API transport', () => {
             { token: 'fresh=', body: JSON.stringify(body) },
         ])
         expect(fetch).toHaveBeenCalledTimes(4)
+    })
+
+    it('replays a lost mutation response with the serialized body and original intent key', async () => {
+        const sent: { key: string | null; body: string }[] = []
+        const fetch = vi.fn(async (request: Request) => {
+            sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.text() })
+            if (sent.length === 1) throw new TypeError('Response was lost')
+            return Response.json({ id: 'one-channel' }, { status: 201 })
+        })
+        const api = createApiClient({
+            fetch,
+            platform: { apiBaseUrl: base, credentials: 'bearer', getToken: async () => 'fixture' },
+        })
+        const body = { name: 'Planning' }
+        const path = { workspace: 'workspace' }
+        const header = intentHeaders()
+
+        await api.POST('/workspaces/{workspace}/channels', { params: { path, header }, body })
+        await api.POST('/workspaces/{workspace}/channels', { params: { path, header: intentHeaders() }, body })
+
+        expect(sent).toHaveLength(3)
+        expect(sent[1]).toEqual(sent[0])
+        expect(sent[0]).toEqual({ key: header['Idempotency-Key'], body: JSON.stringify(body) })
+        expect(sent[2]?.key).not.toBe(sent[0]?.key)
     })
 
     it('returns the second CSRF failure without replaying again', async () => {

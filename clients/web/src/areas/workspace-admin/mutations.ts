@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { filesCalendarKeys } from '@/areas/files-calendar/queries'
@@ -32,7 +32,7 @@ export function useSettingsCommand() {
       const workspace = id.value
       if (!workspace) throw new Error('No workspace selected.')
       const result = requireData(await api.POST(
-        '/workspaces/{workspace}/settings/commands/{command}', { params: { path: { workspace, command } } },
+        '/workspaces/{workspace}/settings/commands/{command}', { params: { path: { workspace, command }, header: intentHeaders() } },
       ))
       return { workspace, result }
     },

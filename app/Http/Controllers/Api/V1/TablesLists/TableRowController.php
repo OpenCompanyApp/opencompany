@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Work\Application\Tables\ManageTables;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\BulkRowsRequest;
 use App\Http\Requests\V1\TablesLists\RowListRequest;
@@ -41,9 +42,15 @@ final class TableRowController extends AreaController
 
     public function store(RowRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), [$request->validated('data')], (string) $request->actor()->id, strict: true);
+        $record = TableController::find($table);
+        $data = [$request->validated('data')];
+        $tables->assertRowReferences($record, $data);
 
-        return $this->created(new RowResource($rows->first()));
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $data, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, $data, (string) $request->actor()->id, strict: true);
+
+            return $this->created(new RowResource($rows->first()));
+        });
     }
 
     public function update(RowRequest $request, string $workspace, string $table, string $row, ManageTables $tables): RowResource
@@ -71,9 +78,15 @@ final class TableRowController extends AreaController
 
     public function bulkCreate(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), array_column($request->validated('rows'), 'data'), (string) $request->actor()->id, strict: true);
+        $record = TableController::find($table);
+        $data = array_column($request->validated('rows'), 'data');
+        $tables->assertRowReferences($record, $data);
 
-        return $this->created(new RowBatchResource($rows));
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $data, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, $data, (string) $request->actor()->id, strict: true);
+
+            return $this->created(new RowBatchResource($rows));
+        });
     }
 
     public function bulkDelete(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): Response

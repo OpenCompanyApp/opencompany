@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\TablesLists;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Domain\Work\Application\Tables\TransferTableRows;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\TablesLists\ExportRequest;
 use App\Http\Requests\V1\TablesLists\ImportRequest;
 use App\Http\Resources\V1\TablesLists\ColumnResource;
@@ -59,13 +60,16 @@ final class TableTransferController extends AreaController
         return $this->stream($request, $record, $transfer);
     }
 
-    public function import(ImportRequest $request, string $workspace, string $table, TransferTableRows $transfer, ManageTables $tables): ImportResultResource
+    public function import(ImportRequest $request, string $workspace, string $table, TransferTableRows $transfer, ManageTables $tables): JsonResponse
     {
         $record = TableController::find($table);
-        $cells = $transfer->read($record, $request->validated('file'), $request->validated('format'));
-        $count = $tables->importRows($record, $cells, (string) $request->actor()->id);
 
-        return new ImportResultResource(['imported_count' => $count]);
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $request, $transfer, $tables): JsonResponse {
+            $cells = $transfer->read($record, $request->validated('file'), $request->validated('format'));
+            $count = $tables->importRows($record, $cells, (string) $request->actor()->id);
+
+            return (new ImportResultResource(['imported_count' => $count]))->response();
+        });
     }
 
     /** Both access paths emit the same attachment and disable intermediary caching. */

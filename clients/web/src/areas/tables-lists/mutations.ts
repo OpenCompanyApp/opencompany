@@ -1,6 +1,6 @@
 import { toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { useToast } from '@/composables/useToast'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useRuntime } from '@/session/runtime'
@@ -41,7 +41,7 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
   return {
     pending,
     createTable: (body: Schema['TableCreate']) => run(async workspace => requireData(await api.POST(
-      '/workspaces/{workspace}/tables', { params: { path: { workspace } }, body },
+      '/workspaces/{workspace}/tables', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     updateTable: (body: Schema['TableUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}', { params: { path }, body },
@@ -53,11 +53,11 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
       const table = toValue(tableId)
       if (!table) throw new Error('Select a table first.')
       return run(async workspace => requireData(await api.POST(
-        '/workspaces/{workspace}/tables/{table}/duplicate', { params: { path: { workspace, table } } },
+        '/workspaces/{workspace}/tables/{table}/duplicate', { params: { path: { workspace, table }, header: intentHeaders() } },
       )))
     },
     createColumn: (body: Schema['TableColumnCreate']) => inTable(async path => requireData(await api.POST(
-      '/workspaces/{workspace}/tables/{table}/columns', { params: { path }, body },
+      '/workspaces/{workspace}/tables/{table}/columns', { params: { path, header: intentHeaders() }, body },
     )), 'columns'),
     updateColumn: (column: string, body: Schema['TableColumnUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}/columns/{column}', { params: { path: { ...path, column } }, body },
@@ -66,13 +66,13 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
       '/workspaces/{workspace}/tables/{table}/columns/{column}', { params: { path: { ...path, column } } },
     ), 'columns'),
     createView: (body: Schema['TableViewCreate']) => inTable(async path => requireData(await api.POST(
-      '/workspaces/{workspace}/tables/{table}/views', { params: { path }, body },
+      '/workspaces/{workspace}/tables/{table}/views', { params: { path, header: intentHeaders() }, body },
     )), 'views'),
     updateView: (view: string, body: Schema['TableViewUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}/views/{view}', { params: { path: { ...path, view } }, body },
     )), 'views'),
     createRow: (body: Schema['TableRowCreate']) => inTable(async path => requireData(await api.POST(
-      '/workspaces/{workspace}/tables/{table}/rows', { params: { path }, body },
+      '/workspaces/{workspace}/tables/{table}/rows', { params: { path, header: intentHeaders() }, body },
     )), 'rows'),
     updateRow: (row: string, body: Schema['TableRowUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}/rows/{row}', { params: { path: { ...path, row } }, body },
@@ -88,7 +88,7 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
     ), 'rows'),
     importRows: (file: File, format: Schema['TableImport']['format']) => inTable(async path => requireData(await api.POST(
       '/workspaces/{workspace}/tables/{table}/import', {
-        params: { path },
+        params: { path, header: intentHeaders() },
         body: { format, file: file.name },
         bodySerializer: () => {
           const form = new FormData()
@@ -117,7 +117,7 @@ export function useListActions() {
   return {
     pending,
     createItem: (body: Schema['ListItemCreate']) => run(async workspace => requireData(await api.POST(
-      '/workspaces/{workspace}/list-items', { params: { path: { workspace } }, body },
+      '/workspaces/{workspace}/list-items', { params: { path: { workspace }, header: intentHeaders() }, body },
     )), ['items']),
     updateItem: (item: string, body: Schema['ListItemUpdate']) => run(async workspace => requireData(await api.PATCH(
       '/workspaces/{workspace}/list-items/{item}', { params: { path: { workspace, item } }, body },
@@ -129,13 +129,13 @@ export function useListActions() {
       '/workspaces/{workspace}/list-items/order', { params: { path: { workspace } }, body: { positions } },
     ), ['items']),
     addComment: (item: string, body: Schema['ListCommentCreate']) => run(async workspace => requireData(await api.POST(
-      '/workspaces/{workspace}/list-items/{item}/comments', { params: { path: { workspace, item } }, body },
+      '/workspaces/{workspace}/list-items/{item}/comments', { params: { path: { workspace, item }, header: intentHeaders() }, body },
     )), ['comments', item]),
     deleteComment: (item: string, comment: string) => run(workspace => api.DELETE(
       '/workspaces/{workspace}/list-items/{item}/comments/{comment}', { params: { path: { workspace, item, comment } } },
     ), ['comments', item]),
     createStatus: (body: Schema['ListStatusCreate']) => run(async workspace => requireData(await api.POST(
-      '/workspaces/{workspace}/list-statuses', { params: { path: { workspace } }, body },
+      '/workspaces/{workspace}/list-statuses', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),
     updateStatus: (status: string, body: Schema['ListStatusUpdate']) => run(async workspace => requireData(await api.PATCH(
       '/workspaces/{workspace}/list-statuses/{status}', { params: { path: { workspace, status } }, body },
