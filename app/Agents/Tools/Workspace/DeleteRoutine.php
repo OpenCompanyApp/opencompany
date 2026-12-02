@@ -2,20 +2,24 @@
 
 namespace App\Agents\Tools\Workspace;
 
+use App\Domain\Routines\Application\ManageRoutines;
 use App\Models\Routine;
+use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
 /**
  * Agent tool `delete_routine`: deletes a routine in the current workspace.
- * Script revisions survive deletion; built-in routines are refused.
+ * The tool pipeline gates the trash move. Built-in routines are refused.
  */
 class DeleteRoutine implements Tool
 {
+    public function __construct(private User $agent) {}
+
     public function description(): string
     {
-        return 'Delete a routine and its schedule permanently.';
+        return 'Move a routine to trash and stop its schedule.';
     }
 
     public function handle(Request $request): string
@@ -35,9 +39,9 @@ class DeleteRoutine implements Tool
             }
 
             $name = $routine->name;
-            $routine->delete();
+            app(ManageRoutines::class)->delete($this->agent, $routineId);
 
-            return "Routine deleted: {$name}";
+            return "Routine moved to trash: {$name}";
         } catch (\Throwable $e) {
             return "Error: {$e->getMessage()}";
         }

@@ -3,6 +3,7 @@
 namespace App\Domain\Routines\Application;
 
 use App\Domain\Routines\Domain\RoutineSchedule;
+use App\Domain\Trash\Application\DefinitionTrash;
 use App\Jobs\RunBuiltinRoutineJob;
 use App\Jobs\RunRoutineJob;
 use App\Models\Routine;
@@ -140,12 +141,10 @@ class ManageRoutines
         return $routine->load(['agent', 'channel', 'createdBy']);
     }
 
-    /** @throws ValidationException for built-in routines */
-    public function delete(string $id): void
+    /** Move a user-managed routine to trash. */
+    public function delete(User $actor, string $id): void
     {
-        $routine = Routine::forWorkspace()->findOrFail($id);
-        $this->assertEditable($routine);
-        $routine->delete();
+        app(DefinitionTrash::class)->mutate($actor, workspace(), Routine::class, $id, 'delete');
     }
 
     /**
@@ -154,14 +153,9 @@ class ManageRoutines
      * @param  array<int, string>  $ids
      * @return array{deleted: int}
      */
-    public function bulkDelete(array $ids): array
+    public function bulkDelete(User $actor, array $ids, bool $strict = false): array
     {
-        return [
-            'deleted' => Routine::forWorkspace()
-                ->whereIn('id', $ids)
-                ->where('kind', '!=', Routine::KIND_BUILTIN)
-                ->delete(),
-        ];
+        return ['deleted' => app(DefinitionTrash::class)->deleteRoutines($actor, workspace(), $ids, $strict)];
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use Carbon\Carbon;
 use Cron\CronExpression;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -66,7 +67,7 @@ use Illuminate\Support\Str;
  */
 class Routine extends Model
 {
-    use BelongsToWorkspace;
+    use BelongsToWorkspace, SoftDeletes;
 
     public const KIND_AGENT = 'agent';
 
@@ -172,7 +173,7 @@ class Routine extends Model
                 && ! $routine->wasChanged(['script', 'script_runtime', 'script_engine_digest']))) {
                 return;
             }
-            // Revisions are append-only and survive routine deletion. They
+            // Revisions are append-only and survive moving a routine to trash. They
             // remain workspace-owned; public resources never fetch them globally.
             DB::table('routine_script_revisions')->insertOrIgnore([
                 'id' => (string) Str::uuid(), 'workspace_id' => $routine->workspace_id,

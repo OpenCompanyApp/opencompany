@@ -336,7 +336,24 @@ final class PolicyEngine
             ? self::SETTINGS_COMMANDS[substr($action, strlen('settings.command.'))]
             : self::ACTION_CAPABILITY[$action];
 
-        return $this->requireCapability($role, $capability, $trace) ?? $this->allow($trace, 'capability', "Role {$role} holds {$capability}.");
+        $denied = $this->requireCapability($role, $capability, $trace);
+        if ($denied !== null) {
+            return $denied;
+        }
+
+        // The PHP trash domain supplies this context after resolving a
+        // workspace resource. Keep the shared workspace.write action and
+        // its context-free decision compatible with the cross-runtime policy.
+        $trashClass = $action !== 'workspace.write' ? null : match ($context['trash_operation'] ?? null) {
+            'delete' => C::DELETE,
+            'purge' => C::PURGE,
+            'restore' => C::REVERSIBLE_EDIT,
+            default => null,
+        };
+
+        return $trashClass === null
+            ? $this->allow($trace, 'capability', "Role {$role} holds {$capability}.")
+            : $this->presetDecision($trashClass, $workspace, $trace, 'approval_required');
     }
 
     /**
@@ -838,13 +855,22 @@ final class PolicyEngine
             }
         }
 
+        return $this->presetDecision($class, $workspace, $trace, 'preset_requires_approval');
+    }
+
+    /**
+     * @param  array<string, mixed>  $workspace
+     * @param  list<string>  $trace
+     */
+    private function presetDecision(string $class, array $workspace, array &$trace, string $approvalCode): Decision
+    {
         $preset = (string) ($workspace['preset'] ?? 'team');
         $gate = (new PresetGates)->gate($class, $preset);
         $trace[] = "preset:{$preset}:{$gate}";
 
         return match ($gate) {
             PresetGates::DENY => $this->deny($trace, 'preset_deny', "The {$preset} preset denies {$class} actions."),
-            PresetGates::APPROVAL => $this->approval($trace, 'preset_requires_approval', "The {$preset} preset asks before {$class} actions."),
+            PresetGates::APPROVAL => $this->approval($trace, $approvalCode, "The {$preset} preset asks before {$class} actions."),
             default => $this->allow($trace, 'preset_allows', "The {$preset} preset allows {$class} actions."),
         };
     }

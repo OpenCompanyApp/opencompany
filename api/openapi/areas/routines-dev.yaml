@@ -104,14 +104,14 @@ paths:
         default: {$ref: "../shared.yaml#/components/responses/Error"}
     delete:
       operationId: "deleteRoutine"
-      summary: "Delete a routine"
+      summary: "Move a routine to trash"
       tags: ["Routines"]
-      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only"]
+      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only", "approval_required"]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         '204':
-          description: "Routine removed. Built-in routines return validation_failed."
+          description: "Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed."
         '401': {$ref: "../shared.yaml#/components/responses/Error"}
         '403': {$ref: "../shared.yaml#/components/responses/Error"}
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
@@ -119,6 +119,67 @@ paths:
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/routines/trash:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listRoutinesTrash
+      summary: List routine trash
+      tags: [Routines]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema: {"$ref": "../shared.yaml#/components/schemas/TrashPage"}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/routines/{routine}/restore:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: routine, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: restoreRoutine
+      summary: Restore a trashed routine
+      description: Restores the routine and resumes its previous scheduling state without replaying missed ticks.
+      tags: [Routines]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Trash entry restored.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/routines/{routine}/purge:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: routine, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: purgeRoutine
+      summary: Purge a trashed routine
+      description: Removes the routine definition and its source revisions. Existing Work task history is retained. The Team and Company presets return approval_required for direct requests.
+      tags: [Routines]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      x-error-codes: [approval_required, role_read_only]
+      responses:
+        "204": {description: Trash entry permanently removed.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routines/{routine}/runs:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -221,10 +282,10 @@ paths:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:
       operationId: "deleteRoutines"
-      summary: "Delete selected routines"
+      summary: "Move selected routines to trash"
       tags: ["Routines"]
       description: "All IDs must resolve inside the workspace. Built-in routines are skipped."
-      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only"]
+      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only", "approval_required"]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
@@ -234,7 +295,7 @@ paths:
             schema: {$ref: "#/components/schemas/RoutineSelection"}
       responses:
         '200':
-          description: "Delete selected routines."
+          description: "Move selected routines to trash."
           content:
             application/json:
               schema: {$ref: "#/components/schemas/RoutineDeletionCounts"}

@@ -1347,10 +1347,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Permanently remove a file or folder
-         * @description Purges bytes and metadata, including descendants of a folder.
+         * Move a file or folder to trash
+         * @description Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
          */
-        delete: operations["purgeWorkspaceFile"];
+        delete: operations["trashWorkspaceFile"];
         options?: never;
         head?: never;
         /**
@@ -1358,6 +1358,74 @@ export interface paths {
          * @description Set folder_id to null to move to root.
          */
         patch: operations["updateWorkspaceFile"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/files/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List file trash */
+        get: operations["listWorkspaceFilesTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/files/{file}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                file: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a trashed file
+         * @description Restores the file or folder to its original location, or the workspace root if its original folder was purged. Only descendants in the same trash batch are restored. An unavailable destination or duplicate name returns conflict.
+         */
+        post: operations["restoreWorkspaceFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/files/{file}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                file: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge a trashed file
+         * @description Removes file bytes and metadata for this trash batch. Independently trashed descendants remain in trash. A storage failure can be retried. The Team and Company presets return approval_required for direct requests.
+         */
+        delete: operations["purgeWorkspaceFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspace}/files/{file}/copy": {
@@ -3006,7 +3074,7 @@ export interface paths {
         get: operations["getRoutine"];
         put?: never;
         post?: never;
-        /** Delete a routine */
+        /** Move a routine to trash */
         delete: operations["deleteRoutine"];
         options?: never;
         head?: never;
@@ -3015,6 +3083,74 @@ export interface paths {
          * @description Omitted fields are preserved. Set is_active to pause or enable. Built-in routines cannot be changed.
          */
         patch: operations["updateRoutine"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List routine trash */
+        get: operations["listRoutinesTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a trashed routine
+         * @description Restores the routine and resumes its previous scheduling state without replaying missed ticks.
+         */
+        post: operations["restoreRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge a trashed routine
+         * @description Removes the routine definition and its source revisions. Existing Work task history is retained. The Team and Company presets return approval_required for direct requests.
+         */
+        delete: operations["purgeRoutine"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspace}/routines/{routine}/runs": {
@@ -3095,7 +3231,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Delete selected routines
+         * Move selected routines to trash
          * @description All IDs must resolve inside the workspace. Built-in routines are skipped.
          */
         post: operations["deleteRoutines"];
@@ -3248,12 +3384,80 @@ export interface paths {
         get: operations["getTable"];
         put?: never;
         post?: never;
-        /** Delete a table */
+        /** Move a table to trash */
         delete: operations["deleteTable"];
         options?: never;
         head?: never;
         /** Update a table */
         patch: operations["updateTable"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List table trash */
+        get: operations["listTablesTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a trashed table
+         * @description Restores the table with the same rows, columns and views. Previously trashed rows stay in row trash.
+         */
+        post: operations["restoreTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tables/{table}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge a trashed table
+         * @description Removes the table and its rows, columns and views. The Team and Company presets return approval_required for direct requests.
+         */
+        delete: operations["purgeTable"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspace}/tables/stats": {
@@ -4703,6 +4907,17 @@ export interface components {
             next_cursor: string | null;
             prev_cursor: string | null;
             has_more: boolean;
+        };
+        TrashEntry: {
+            id: components["schemas"]["Id"];
+            name: string;
+            deleted_at: components["schemas"]["Timestamp"];
+            /** @description A file purge started and must complete before the entry can leave trash. */
+            purge_in_progress: boolean;
+        };
+        TrashPage: {
+            data: components["schemas"]["TrashEntry"][];
+            meta: components["schemas"]["CursorMeta"];
         };
         User: {
             id: components["schemas"]["Id"];
@@ -10949,7 +11164,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    purgeWorkspaceFile: {
+    trashWorkspaceFile: {
         parameters: {
             query?: never;
             header: {
@@ -11015,6 +11230,103 @@ export interface operations {
             409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspaceFilesTrash: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace trash entries ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreWorkspaceFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                file: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry restored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    purgeWorkspaceFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                file: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry permanently removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -14691,7 +15003,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Routine removed. Built-in routines return validation_failed. */
+            /** @description Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -14741,6 +15053,101 @@ export interface operations {
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoutinesTrash: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace trash entries ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreRoutine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry restored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    purgeRoutine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry permanently removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -14893,7 +15300,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Delete selected routines. */
+            /** @description Move selected routines to trash. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15218,7 +15625,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Delete a table. */
+            /** @description Table moved to trash with its rows, views and columns. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -15267,6 +15674,101 @@ export interface operations {
             404: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTablesTrash: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workspace trash entries ordered by ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry restored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    purgeTable: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                table: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trash entry permanently removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

@@ -62,6 +62,9 @@ class FilesCalendarContractTest extends TestCase
             '/files' => ['GET', 'POST'],
             '/folders' => ['POST'],
             '/files/{file}' => ['GET', 'PATCH', 'DELETE'],
+            '/files/trash' => ['GET'],
+            '/files/{file}/restore' => ['POST'],
+            '/files/{file}/purge' => ['DELETE'],
             '/files/{file}/copy' => ['POST'],
             '/files/{file}/download' => ['GET'],
             '/files/{file}/download-url' => ['POST'],
@@ -123,9 +126,81 @@ class FilesCalendarContractTest extends TestCase
         $this->assertOpenApi($this->get($signed), 'GET', '/file-downloads/{tenant}/{file}/{version}', 403);
         $this->travelBack();
 
+        // Child trash created first is independent of the folder batch.
+        $independent = $this->post($this->url('/files'), [
+            'file' => UploadedFile::fake()->createWithContent('independent.txt', 'Keep me'),
+            'folder_id' => $folder,
+        ])->assertCreated()->json('id');
+        $independentFile = WorkspaceFile::query()->findOrFail($independent);
+        $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$independent}");
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$folder}");
+        $this->assertSoftDeleted($model);
+        Storage::disk('local')->assertExists($model->storage_path);
+        $trash = $this->contract('GET', '/files/trash', 200, actual: '/files/trash?limit=1')
+            ->assertJsonPath('meta.has_more', true);
+        $next = $this->contract('GET', '/files/trash', 200, actual: '/files/trash?cursor='.$trash->json('meta.next_cursor'));
+        $this->assertEqualsCanonicalizing([$folder, $independent], [$trash->json('data.0.id'), $next->json('data.0.id')]);
+        $this->contract('GET', '/files/{file}/download', 404, actual: "/files/{$id}/download");
+        $this->contract('POST', '/files/{file}/restore', 404, actual: "/files/{$id}/restore");
+        $this->contract('POST', '/files/{file}/restore', 409, actual: "/files/{$independent}/restore");
+        $this->contract('POST', '/files/{file}/restore', 204, actual: "/files/{$folder}/restore");
+        $this->contract('GET', '/files/{file}/download', 200, actual: "/files/{$id}/download")
+            ->assertStreamedContent('Replaced');
+        $this->assertSoftDeleted($independentFile);
+
+        $this->contract('DELETE', '/files/{file}/purge', 404, actual: "/files/{$folder}/purge");
+        $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$folder}");
+        $this->contract('DELETE', '/files/{file}/purge', 204, actual: "/files/{$folder}/purge");
         $this->assertDatabaseMissing('workspace_files', ['id' => $id]);
         Storage::disk('local')->assertMissing($model->storage_path);
+        Storage::disk('local')->assertExists($independentFile->storage_path);
+        $this->contract('POST', '/files/{file}/restore', 204, actual: "/files/{$independent}/restore");
+        $this->contract('GET', '/files/{file}', 200, actual: "/files/{$independent}")->assertJsonPath('folder_id', null);
+    }
+
+    public function test_file_purge_requires_the_preset_gate_and_uses_the_path_workspace(): void
+    {
+        $actor = $this->actAsOwner();
+        $this->workspace->update(['governance_preset' => 'team']);
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $actor->id)->update(['role' => 'member']);
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('private.txt', 'Private')])
+            ->assertCreated()->json('id');
+        $file = WorkspaceFile::findOrFail($id);
+        $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
+        $this->contract('DELETE', '/files/{file}/purge', 403, actual: "/files/{$id}/purge")
+            ->assertJsonPath('code', 'approval_required');
+        $this->assertSoftDeleted($file);
+        Storage::disk('local')->assertExists($file->storage_path);
+        $this->assertDatabaseHas('authorization_ledger_entries', ['action' => 'trash.purge', 'resource_id' => $id, 'effect' => 'approval_required']);
+
+        $foreign = Workspace::create(['name' => 'Other', 'slug' => 'other']);
+        WorkspaceMember::create(['workspace_id' => $foreign->id, 'user_id' => $actor->id, 'role' => 'admin']);
+        $this->contract('GET', '/files/trash', 200, workspace: $foreign)->assertJsonCount(0, 'data');
+        $this->contract('POST', '/files/{file}/restore', 404, actual: "/files/{$id}/restore", workspace: $foreign);
+        $this->contract('DELETE', '/files/{file}/purge', 404, actual: "/files/{$id}/purge", workspace: $foreign);
+    }
+
+    public function test_partial_purge_keeps_the_batch_retryable_and_blocks_restore(): void
+    {
+        $this->actAsOwner();
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')])
+            ->assertCreated()->json('id');
+        $file = WorkspaceFile::findOrFail($id);
+        $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
+
+        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk->shouldReceive('delete')->once()->with($file->storage_path)->andReturnFalse();
+        $this->mock(\App\Services\FileSystemService::class)->shouldReceive('getDiskForFile')->once()->andReturn($disk);
+
+        $this->contract('DELETE', '/files/{file}/purge', 500, actual: "/files/{$id}/purge");
+        $this->contract('GET', '/files/trash', 200)->assertJsonPath('data.0.purge_in_progress', true);
+        $this->contract('POST', '/files/{file}/restore', 409, actual: "/files/{$id}/restore");
+        $this->assertDatabaseMissing('workspace_events', ['type' => 'file.purge', 'subject' => $id]);
+
+        app()->forgetInstance(\App\Services\FileSystemService::class);
+        $this->contract('DELETE', '/files/{file}/purge', 204, actual: "/files/{$id}/purge");
+        Storage::disk('local')->assertMissing($file->storage_path);
+        $this->assertDatabaseHas('workspace_events', ['type' => 'file.purge', 'subject' => $id]);
     }
 
     public function test_disk_management_is_authorized_and_keeps_configuration_private(): void

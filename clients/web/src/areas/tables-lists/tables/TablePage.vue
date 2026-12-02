@@ -209,10 +209,10 @@
     <!-- Delete Table Confirmation -->
     <ConfirmDialog
       :open="showDeleteConfirm"
-      title="Delete Table"
-      :description="`Are you sure you want to delete '${table?.name}'? This will permanently delete all data and cannot be undone.`"
+      title="Move table to trash"
+      :description="`Move '${table?.name}' to trash? Its rows, columns, and views will be kept.`"
       variant="danger"
-      confirm-label="Delete Table"
+      confirm-label="Move to trash"
       @confirm="handleDeleteTable"
       @update:open="showDeleteConfirm = false"
     />

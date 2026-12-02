@@ -203,9 +203,9 @@ export function useFileManager() {
       await deleteFile.mutateAsync(file.id)
       if (previewFile.value?.id === file.id) previewFile.value = null
       selectedIds.delete(file.id)
-      success('Deleted')
-    } catch {
-      error('Failed to delete')
+      success('Moved to trash')
+    } catch (failure) {
+      error('Could not move to trash', failure instanceof Error ? failure.message : undefined)
     } finally {
       showDeleteDialog.value = false
       fileToDelete.value = null

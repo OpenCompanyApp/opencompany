@@ -122,10 +122,10 @@
     <!-- Delete Table Confirmation -->
     <ConfirmDialog
       :open="!!tableToDelete"
-      title="Delete Table"
-      :description="`Are you sure you want to delete '${tableToDelete?.name}'? This will permanently delete all columns, rows, and data in this table.`"
+      title="Move table to trash"
+      :description="`Move '${tableToDelete?.name}' to trash? Its rows, columns, and views will be kept.`"
       variant="danger"
-      confirm-label="Delete Table"
+      confirm-label="Move to trash"
       @confirm="handleDeleteTable"
       @update:open="open => { if (!open && !pending) tableToDelete = null }"
     />

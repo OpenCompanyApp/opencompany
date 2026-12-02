@@ -41,6 +41,9 @@ class RoutinesDevContractTest extends TestCase
         yield 'show' => ['GET', '/routines/{routine}', '/routines/example'];
         yield 'update' => ['PATCH', '/routines/{routine}', '/routines/example'];
         yield 'delete' => ['DELETE', '/routines/{routine}', '/routines/example'];
+        yield 'trash' => ['GET', '/routines/trash', '/routines/trash'];
+        yield 'restore' => ['POST', '/routines/{routine}/restore', '/routines/example/restore'];
+        yield 'purge' => ['DELETE', '/routines/{routine}/purge', '/routines/example/purge'];
         yield 'history' => ['GET', '/routines/{routine}/runs', '/routines/example/runs'];
         yield 'dispatch' => ['POST', '/routines/{routine}/runs', '/routines/example/runs'];
         yield 'revisions' => ['GET', '/routines/{routine}/script-revisions', '/routines/example/script-revisions'];
@@ -162,6 +165,11 @@ class RoutinesDevContractTest extends TestCase
                 ->assertJsonPath('code', 'validation_failed');
         }
 
+        $foreignRoutine->delete();
+        $this->contract('POST', '/routines/{routine}/restore', '/routines/'.$id.'/restore', 404);
+        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$id.'/purge', 404);
+        $this->assertSoftDeleted($foreignRoutine);
+
         Bus::assertNothingDispatched();
         $this->assertModelExists($own);
         $this->assertModelExists($foreignRoutine);
@@ -209,6 +217,24 @@ class RoutinesDevContractTest extends TestCase
             'routine_ids' => [$active->id, $paused->id, $builtin->id],
         ])->assertExactJson(['deleted' => 2]);
         $this->assertModelExists($builtin);
+        $this->assertSoftDeleted($active);
+        $this->assertSoftDeleted($paused);
+        $this->contract('GET', '/routines/trash', '/routines/trash', 200)->assertJsonCount(2, 'data');
+        $this->contract('POST', $template, $path, 404);
+        Bus::assertDispatchedTimes(RunRoutineJob::class, 2);
+
+        // A restore retains Work history and resumes from a future schedule slot.
+        $this->travel(2)->days();
+        $this->contract('POST', '/routines/{routine}/restore', '/routines/'.$active->id.'/restore', 204);
+        $this->assertTrue($active->fresh()->next_run_at->isFuture());
+        $this->contract('GET', $template, $path, 200)->assertJsonCount(2, 'data');
+
+        $this->workspace->update(['governance_preset' => 'company']);
+        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$paused->id.'/purge', 403)
+            ->assertJsonPath('code', 'approval_required');
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$paused->id.'/purge', 204);
+        $this->assertModelMissing($paused);
     }
 
     public function test_ruby_edits_admit_the_body_and_keep_source_history_immutable(): void

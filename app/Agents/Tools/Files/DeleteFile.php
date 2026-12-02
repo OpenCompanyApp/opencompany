@@ -2,6 +2,7 @@
 
 namespace App\Agents\Tools\Files;
 
+use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Models\User;
 use App\Services\AgentPermissionService;
 use App\Services\FileSystemService;
@@ -9,6 +10,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
+/** Moves files to the same batch trash as VFS rm and HTTP DELETE. */
 class DeleteFile implements Tool
 {
     public function __construct(
@@ -19,7 +21,7 @@ class DeleteFile implements Tool
 
     public function description(): string
     {
-        return 'Delete a file or folder. Non-empty folders require recursive=true.';
+        return 'Move a file or folder to trash. Non-empty folders require recursive=true.';
     }
 
     public function handle(Request $request): string
@@ -46,7 +48,7 @@ class DeleteFile implements Tool
                 return "Error: folder '{$path}' is not empty. Set recursive=true to delete it and all its contents.";
             }
 
-            $this->fileSystemService->deleteFile($file);
+            app(WorkspaceFileTrash::class)->delete($this->agent, workspace(), $file->id, $recursive);
 
             return json_encode([
                 'success' => true,

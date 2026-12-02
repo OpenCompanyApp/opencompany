@@ -167,26 +167,20 @@ class FileSystemService
             throw new \RuntimeException('The storage disk could not write the file.');
         }
 
-        try {
-            return WorkspaceFile::create([
-                'id' => Str::uuid()->toString(),
-                'workspace_id' => $workspaceId,
-                'parent_id' => $parentId,
-                'name' => $file->getClientOriginalName(),
-                'is_folder' => false,
-                'storage_disk' => $workspaceDisk->driver,
-                'workspace_disk_id' => $workspaceDisk->id,
-                'storage_path' => $storagePath,
-                'mime_type' => $file->getMimeType(),
-                'size' => $file->getSize(),
-                'content_hash' => hash('sha256', $bytes),
-                'owner_id' => $ownerId,
-            ]);
-        } catch (\Throwable $failure) {
-            $filesystem->delete($storagePath);
-
-            throw $failure;
-        }
+        return $this->createStoredFile($filesystem, $storagePath, [
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $workspaceId,
+            'parent_id' => $parentId,
+            'name' => $file->getClientOriginalName(),
+            'is_folder' => false,
+            'storage_disk' => $workspaceDisk->driver,
+            'workspace_disk_id' => $workspaceDisk->id,
+            'storage_path' => $storagePath,
+            'mime_type' => $file->getMimeType(),
+            'size' => $file->getSize(),
+            'content_hash' => hash('sha256', $bytes),
+            'owner_id' => $ownerId,
+        ]);
     }
 
     /**
@@ -218,7 +212,7 @@ class FileSystemService
         $storagePath = $this->generateStoragePath($workspaceId, $extension);
         $filesystem->put($storagePath, $contents);
 
-        return WorkspaceFile::create([
+        return $this->createStoredFile($filesystem, $storagePath, [
             'id' => Str::uuid()->toString(),
             'workspace_id' => $workspaceId,
             'parent_id' => $parentId,
@@ -310,7 +304,7 @@ class FileSystemService
         $storagePath = $this->generateStoragePath($workspaceId, $extension);
         $filesystem->put($storagePath, $content);
 
-        return WorkspaceFile::create([
+        return $this->createStoredFile($filesystem, $storagePath, [
             'id' => Str::uuid()->toString(),
             'workspace_id' => $workspaceId,
             'parent_id' => $parentId,
@@ -391,29 +385,6 @@ class FileSystemService
     }
 
     /**
-     * Delete a file or folder (and all descendants for folders).
-     */
-    public function deleteFile(WorkspaceFile $file): bool
-    {
-        if ($file->is_folder) {
-            // Delete metadata and storage recursively so folders cannot leave
-            // unreachable physical files behind.
-            foreach ($file->children()->withTrashed()->get() as $child) {
-                $this->deleteFile($child);
-            }
-        } else {
-            if ($file->storage_path) {
-                $this->getDiskForFile($file)->delete($file->storage_path);
-            }
-        }
-
-        // The bytes are gone, so this is a purge, not a trash move: a soft
-        // deleted row without bytes could never be restored. Trash (soft
-        // delete, bytes kept) is the VFS `rm` path.
-        return (bool) $file->forceDelete();
-    }
-
-    /**
      * Move a file or folder to a new parent (and optionally rename).
      */
     public function moveFile(WorkspaceFile $file, ?string $newParentId, ?string $newName = null): WorkspaceFile
@@ -451,24 +422,35 @@ class FileSystemService
             throw new \RuntimeException('The storage disk could not write the file.');
         }
 
+        return $this->createStoredFile($disk, $newStoragePath, [
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $file->workspace_id,
+            'parent_id' => $newParentId,
+            'name' => $newName ?? $file->name,
+            'is_folder' => false,
+            'storage_disk' => $file->storage_disk,
+            'workspace_disk_id' => $file->workspace_disk_id,
+            'storage_path' => $newStoragePath,
+            'mime_type' => $file->mime_type,
+            'size' => $file->size,
+            'content_hash' => $file->content_hash,
+            'owner_id' => $file->owner_id,
+            'metadata' => $file->metadata,
+        ]);
+    }
+
+    /**
+     * Release a newly written object if metadata creation fails, including
+     * when a concurrent trash move made the destination folder unavailable.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createStoredFile(Filesystem $disk, string $path, array $attributes): WorkspaceFile
+    {
         try {
-            return WorkspaceFile::create([
-                'id' => Str::uuid()->toString(),
-                'workspace_id' => $file->workspace_id,
-                'parent_id' => $newParentId,
-                'name' => $newName ?? $file->name,
-                'is_folder' => false,
-                'storage_disk' => $file->storage_disk,
-                'workspace_disk_id' => $file->workspace_disk_id,
-                'storage_path' => $newStoragePath,
-                'mime_type' => $file->mime_type,
-                'size' => $file->size,
-                'content_hash' => $file->content_hash,
-                'owner_id' => $file->owner_id,
-                'metadata' => $file->metadata,
-            ]);
+            return WorkspaceFile::create($attributes);
         } catch (\Throwable $failure) {
-            $disk->delete($newStoragePath);
+            $disk->delete($path);
 
             throw $failure;
         }

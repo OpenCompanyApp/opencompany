@@ -2,6 +2,8 @@
 
 namespace App\Domain\Vfs\OpenCompany\Concerns;
 
+use App\Domain\Files\Application\WorkspaceFileTrash;
+
 use App\Domain\Vfs\Core\VfsBudget;
 use App\Domain\Vfs\Core\VfsEntry;
 use App\Domain\Vfs\Core\VfsError;
@@ -215,13 +217,13 @@ trait MountsVfsFiles
             throw VfsError::notReadable($path);
         }
 
-        return WorkspaceFile::onlyTrashed()
-            ->where('workspace_id', $agent->workspace_id)
+        return app(WorkspaceFileTrash::class)->query(workspace())
+            ->whereNull('purge_started_at')
             ->orderByDesc('deleted_at')
             ->orderBy('id')
             ->limit(max(1, $budget->maxFiles))
             ->get()
-            ->filter(fn (WorkspaceFile $file): bool => is_array($file->metadata['trash'] ?? null) && $this->canAccessTrashedFile($agent, $file))
+            ->filter(fn (WorkspaceFile $file): bool => $this->canAccessTrashedFile($agent, $file))
             ->take($budget->maxEntries)
             ->map(function (WorkspaceFile $file): VfsEntry {
                 $original = (string) ($file->metadata['trash']['original_name'] ?? $file->name);

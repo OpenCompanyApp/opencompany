@@ -81,8 +81,52 @@ final class TablesListsContractTest extends TestCase
         $this->operation('GET', '/tables/{table}/views', 200, ['table' => $copy])->assertJsonPath('data.0.config.title_column_id', $copiedColumn);
         $this->operation('GET', $path, 200, ['table' => $copy])->assertJsonCount(1, 'data')->assertJsonPath('data.0.data.'.$copiedColumn, 'Monitor');
         $this->operation('GET', '/tables/{table}/rows/{row}', 404, ['table' => $copy, 'row' => $row]);
-        $this->operation('DELETE', '/tables/{table}/views/{view}', 204, $params + ['view' => $view]);
         $this->operation('DELETE', '/tables/{table}', 204, $params);
+        $this->operation('GET', '/tables/{table}/rows', 404, $params);
+        $this->operation('GET', '/tables/trash', 200)->assertJsonPath('data.0.id', $table);
+        $this->operation('POST', '/tables/{table}/restore', 204, $params);
+        $this->operation('GET', '/tables/{table}/columns', 200, $params)->assertJsonPath('data.0.id', $column);
+        $this->operation('GET', '/tables/{table}/views/{view}', 200, $params + ['view' => $view])->assertJsonPath('name', 'Assets');
+        $this->operation('GET', '/tables/{table}/rows', 200, $params)->assertJsonPath('data.0.id', $row);
+        $this->operation('GET', '/tables/{table}/rows', 200, $params, query: ['state' => 'trashed'])->assertJsonPath('data.0.id', $batch);
+
+        $this->operation('DELETE', '/tables/{table}', 204, $params);
+        $this->workspace->update(['governance_preset' => 'team']);
+        $this->operation('DELETE', '/tables/{table}/purge', 403, $params)->assertJsonPath('code', 'approval_required');
+        $this->assertDatabaseHas('data_table_rows', ['id' => $row]);
+
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $this->operation('DELETE', '/tables/{table}/purge', 204, $params);
+        $this->assertDatabaseMissing('data_tables', ['id' => $table]);
+        $this->assertDatabaseMissing('data_table_rows', ['id' => $row]);
+        $this->assertDatabaseMissing('data_table_columns', ['id' => $column]);
+        $this->assertDatabaseMissing('data_table_views', ['id' => $view]);
+    }
+
+    public function test_retention_purges_only_expired_trash_in_an_allowing_workspace(): void
+    {
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $team = Workspace::create(['name' => 'Team', 'slug' => 'team', 'governance_preset' => 'team']);
+
+        $old = DataTable::create(['workspace_id' => $this->workspace->id, 'name' => 'Expired']);
+        $recent = DataTable::create(['workspace_id' => $this->workspace->id, 'name' => 'Recent']);
+        $held = DataTable::create(['workspace_id' => $team->id, 'name' => 'Held for approval']);
+        foreach ([$old, $recent, $held] as $table) {
+            $table->delete();
+        }
+        foreach ([$old, $held] as $table) {
+            $table->forceFill(['deleted_at' => now()->subDays(30)])->save();
+        }
+
+        $this->artisan('trash:purge-expired')->assertSuccessful();
+        $this->assertModelMissing($old);
+        $this->assertSoftDeleted($recent);
+        $this->assertSoftDeleted($held);
+        $this->assertDatabaseHas('workspace_events', ['type' => 'table.purge', 'subject' => $old->id, 'actor_type' => 'system']);
+        $this->operation('DELETE', '/tables/{table}/purge', 404, ['table' => $held->id]);
+        $this->operation('POST', '/tables/{table}/restore', 404, ['table' => $held->id]);
     }
 
     public function test_import_is_atomic_and_exports_can_be_redeemed_with_or_without_a_session(): void

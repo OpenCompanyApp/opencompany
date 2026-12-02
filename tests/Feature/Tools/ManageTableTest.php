@@ -84,10 +84,8 @@ class ManageTableTest extends TestCase
 
         $result = $tool->handle($request);
 
-        $this->assertStringContainsString('Table To Delete deleted', $result);
-        $this->assertDatabaseMissing('data_tables', [
-            'id' => $table->id,
-        ]);
+        $this->assertStringContainsString('Table To Delete moved to trash', $result);
+        $this->assertSoftDeleted($table);
     }
 
     public function test_adds_column(): void
@@ -215,7 +213,7 @@ class ManageTableTest extends TestCase
 
         $this->assertStringContainsString('Create a new data table', $createTool->description());
         $this->assertStringContainsString('Update an existing data table', $updateTool->description());
-        $this->assertStringContainsString('Delete a data table', $deleteTool->description());
+        $this->assertStringContainsString('Move a data table to trash', $deleteTool->description());
         $this->assertStringContainsString('Add a new column', $addColumnTool->description());
         $this->assertStringContainsString('Delete a column', $deleteColumnTool->description());
     }

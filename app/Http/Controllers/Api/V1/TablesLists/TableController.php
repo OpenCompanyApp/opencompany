@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Domain\Trash\Application\DefinitionTrash;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -58,9 +60,33 @@ final class TableController extends AreaController
         return new TableResource($record);
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $table): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $table, DefinitionTrash $trash): Response
     {
-        self::find($table)->delete();
+        $trash->mutate($request->actor(), workspace(), DataTable::class, $table, 'delete');
+
+        return response()->noContent();
+    }
+
+    public function trash(CursorRequest $request, DefinitionTrash $trash): CursorResourceCollection
+    {
+        $this->authorizeRead($request);
+        $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && Str::isUuid($id)]);
+        $page = $trash->query(workspace(), DataTable::class)->orderBy('id')
+            ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
+
+        return new CursorResourceCollection($page, TrashEntryResource::class);
+    }
+
+    public function restore(EmptyRequest $request, string $workspace, string $table, DefinitionTrash $trash): Response
+    {
+        $trash->mutate($request->actor(), workspace(), DataTable::class, $table, 'restore');
+
+        return response()->noContent();
+    }
+
+    public function purge(EmptyRequest $request, string $workspace, string $table, DefinitionTrash $trash): Response
+    {
+        $trash->mutate($request->actor(), workspace(), DataTable::class, $table, 'purge');
 
         return response()->noContent();
     }
