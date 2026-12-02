@@ -1,0 +1,773 @@
+tags:
+  - name: Documents
+    description: Workspace document trees, content, comments, history and attachments.
+paths:
+  /workspaces/{workspace}/documents:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: listDocuments
+      summary: List readable documents and folders
+      tags: [Documents]
+      description: Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants.
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/DocumentParentFilter'}
+        - {$ref: '#/components/parameters/DocumentStateFilter'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: createDocument
+      summary: Create a document or folder
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDocumentInput'}
+      responses:
+        '201':
+          description: Document operation succeeded.
+          headers:
+            ETag: {$ref: '#/components/headers/DocumentETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/search:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: searchDocuments
+      summary: Search readable documents by title and content
+      tags: [Documents]
+      description: The semantic index ranks up to 20 results. If the index is unavailable or finds no matches, text search returns up to 10 readable results.
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+        - {$ref: '#/components/parameters/DocumentSearchQuery'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+    get:
+      operationId: getDocument
+      summary: Read an active document
+      tags: [Documents]
+      responses:
+        '200':
+          description: Document operation succeeded.
+          headers:
+            ETag: {$ref: '#/components/headers/DocumentETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    patch:
+      operationId: updateDocument
+      summary: Update a document
+      tags: [Documents]
+      description: Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+        - {$ref: '#/components/parameters/DocumentIfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateDocumentInput'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          headers:
+            ETag: {$ref: '#/components/headers/DocumentETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/DocumentPreconditionFailed'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/DocumentPreconditionRequired'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    delete:
+      operationId: trashDocument
+      summary: Move a document and its live subtree to trash
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Completed.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/restore:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+    post:
+      operationId: restoreDocument
+      summary: Restore a trashed document and its batch in place
+      tags: [Documents]
+      description: The original parent must be active and writable. Restore the parent first if it is in trash.
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          headers:
+            ETag: {$ref: '#/components/headers/DocumentETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/comments:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+    get:
+      operationId: listDocumentComments
+      summary: List document comments and replies
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentCommentPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: createDocumentComment
+      summary: Add a comment or reply
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateDocumentCommentInput'}
+      responses:
+        '201':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentComment'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/comments/{comment}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/CommentId'}
+    patch:
+      operationId: updateDocumentComment
+      summary: Edit or resolve a comment
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateDocumentCommentInput'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentComment'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    delete:
+      operationId: deleteDocumentComment
+      summary: Delete a comment
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Completed.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/versions:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+    get:
+      operationId: listDocumentVersions
+      summary: List saved document versions newest first
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersionPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/versions/{version}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/VersionId'}
+    get:
+      operationId: getDocumentVersion
+      summary: Read a saved document version
+      tags: [Documents]
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentVersion'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/versions/{version}/restore:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/VersionId'}
+    post:
+      operationId: restoreDocumentVersion
+      summary: Restore saved content and snapshot the replaced content
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+        - {$ref: '#/components/parameters/DocumentRestoreIfMatch'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          headers:
+            ETag: {$ref: '#/components/headers/DocumentETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Document'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '412': {$ref: '#/components/responses/DocumentPreconditionFailed'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '428': {$ref: '#/components/responses/DocumentPreconditionRequired'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/attachments:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+    get:
+      operationId: listDocumentAttachments
+      summary: List attachment metadata
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentAttachmentPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: uploadDocumentAttachment
+      summary: Upload one attachment
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/UploadDocumentAttachmentInput'}
+      responses:
+        '201':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentAttachment'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '413': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/attachments/{attachment}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/AttachmentId'}
+    get:
+      operationId: getDocumentAttachment
+      summary: Read attachment metadata
+      tags: [Documents]
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentAttachment'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    delete:
+      operationId: deleteDocumentAttachment
+      summary: Delete a document attachment
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: Completed.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/attachments/{attachment}/download:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/AttachmentId'}
+    get:
+      operationId: downloadDocumentAttachment
+      summary: Download an attachment with an authorized session
+      tags: [Documents]
+      responses:
+        '200': {$ref: '#/components/responses/AttachmentBytes'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/documents/{document}/attachments/{attachment}/download-url:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/AttachmentId'}
+    post:
+      operationId: createDocumentAttachmentDownloadUrl
+      summary: Issue a download URL that expires in five minutes
+      tags: [Documents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '200':
+          description: Document operation succeeded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttachmentDownloadGrant'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /document-attachment-downloads/{workspace}/{document}/{attachment}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {$ref: '#/components/parameters/DocumentId'}
+      - {$ref: '#/components/parameters/AttachmentId'}
+    get:
+      operationId: redeemDocumentAttachmentDownloadUrl
+      summary: Redeem an attachment download URL
+      tags: [Documents]
+      security: []
+      description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl.
+      parameters:
+        - {$ref: '#/components/parameters/AttachmentGrantActor'}
+        - {$ref: '#/components/parameters/AttachmentGrantExpires'}
+        - {$ref: '#/components/parameters/AttachmentGrantSignature'}
+      responses:
+        '200': {$ref: '#/components/responses/AttachmentBytes'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  parameters:
+    DocumentId:
+      name: document
+      in: path
+      required: true
+      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    CommentId:
+      name: comment
+      in: path
+      required: true
+      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    VersionId:
+      name: version
+      in: path
+      required: true
+      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    AttachmentId:
+      name: attachment
+      in: path
+      required: true
+      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    DocumentIfMatch:
+      name: If-Match
+      in: header
+      description: Required on content or content format changes. Send the document's strong ETag.
+      schema: {$ref: '#/components/schemas/DocumentEntityTag'}
+    DocumentRestoreIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: The current document's strong ETag.
+      schema: {$ref: '#/components/schemas/DocumentEntityTag'}
+    DocumentParentFilter:
+      name: parent_id
+      in: query
+      description: Return only immediate children of this document ID.
+      schema: {$ref: '#/components/schemas/DocumentInputId'}
+    DocumentStateFilter:
+      name: state
+      in: query
+      schema: {type: string, enum: [active, trashed], default: active}
+    DocumentSearchQuery:
+      name: query
+      in: query
+      required: true
+      schema: {type: string, minLength: 2, maxLength: 255}
+    AttachmentGrantActor:
+      name: actor
+      in: query
+      required: true
+      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    AttachmentGrantExpires:
+      name: expires
+      in: query
+      required: true
+      schema: {type: integer, minimum: 1}
+    AttachmentGrantSignature:
+      name: signature
+      in: query
+      required: true
+      schema: {type: string, minLength: 1}
+  headers:
+    DocumentETag:
+      required: true
+      description: Strong entity tag for an optimistic content write or version restore.
+      schema: {$ref: '#/components/schemas/DocumentEntityTag'}
+  responses:
+    DocumentPreconditionFailed:
+      description: The supplied version is stale. No changes were saved.
+      headers:
+        ETag: {$ref: '#/components/headers/DocumentETag'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DocumentPreconditionProblem'}
+    DocumentPreconditionRequired:
+      description: An If-Match header is required for this content write.
+      headers:
+        ETag: {$ref: '#/components/headers/DocumentETag'}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/DocumentPreconditionProblem'}
+    AttachmentBytes:
+      description: Attachment bytes served with the stored MIME type.
+      headers:
+        Content-Disposition:
+          required: true
+          schema: {type: string}
+          description: Attachment disposition with the original filename.
+        Cache-Control:
+          required: true
+          schema: {type: string}
+          description: Private response which must not be stored.
+        X-Content-Type-Options:
+          required: true
+          schema: {type: string, const: nosniff}
+      content:
+        '*/*':
+          schema: {type: string, format: binary}
+  schemas:
+    DocumentInputId:
+      type: string
+      minLength: 1
+      maxLength: 255
+    DocumentContentFormat:
+      type: string
+      enum: [markdown, html]
+    DocumentVersionToken:
+      type: string
+      description: Opaque token for the stored content version.
+      pattern: '^[a-f0-9]{64}$'
+    DocumentEntityTag:
+      type: string
+      pattern: '^"[a-f0-9]{64}"$'
+    DocumentAuthor:
+      type: object
+      additionalProperties: false
+      required: [id, type, name, avatar_url]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        type: {type: string, enum: [human, agent]}
+        name: {type: string}
+        avatar_url: {type: [string, 'null']}
+    NullableDocumentAuthor:
+      anyOf:
+        - {$ref: '#/components/schemas/DocumentAuthor'}
+        - {type: 'null'}
+    NullableDocumentTimestamp:
+      anyOf:
+        - {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        - {type: 'null'}
+    DocumentSummary:
+      type: object
+      additionalProperties: false
+      required: [id, title, parent_id, is_folder, is_system, color, icon, author, created_at, updated_at, deleted_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        parent_id: {type: [string, 'null'], minLength: 1}
+        is_folder: {type: boolean}
+        is_system: {type: boolean}
+        color: {type: [string, 'null']}
+        icon: {type: [string, 'null']}
+        author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        deleted_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+    Document:
+      type: object
+      additionalProperties: false
+      required: [id, title, parent_id, is_folder, is_system, color, icon, author, created_at, updated_at, deleted_at, content, content_format, version]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        parent_id: {type: [string, 'null'], minLength: 1}
+        is_folder: {type: boolean}
+        is_system: {type: boolean}
+        color: {type: [string, 'null']}
+        icon: {type: [string, 'null']}
+        author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        deleted_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        content: {type: string}
+        content_format: {$ref: '#/components/schemas/DocumentContentFormat'}
+        version: {$ref: '#/components/schemas/DocumentVersionToken'}
+    DocumentPreconditionProblem:
+      type: object
+      additionalProperties: false
+      required: [message, code, document]
+      properties:
+        message: {type: string}
+        code: {type: string, enum: [precondition_failed, precondition_required]}
+        document: {$ref: '#/components/schemas/Document'}
+    DocumentComment:
+      type: object
+      additionalProperties: false
+      required: [id, document_id, parent_id, content, author, resolved, resolved_by, resolved_at, created_at, updated_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        document_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        parent_id: {type: [string, 'null'], minLength: 1}
+        content: {type: string}
+        author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        resolved: {type: boolean}
+        resolved_by: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        resolved_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+    DocumentVersion:
+      type: object
+      additionalProperties: false
+      required: [id, document_id, title, content, content_format, version_number, change_description, author, created_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        document_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        content: {type: string}
+        content_format: {$ref: '#/components/schemas/DocumentContentFormat'}
+        version_number: {type: integer, minimum: 1}
+        change_description: {type: [string, 'null']}
+        author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+    DocumentAttachment:
+      type: object
+      additionalProperties: false
+      required: [id, document_id, name, mime_type, size_bytes, download_url, uploaded_by, created_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        document_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        mime_type: {type: string}
+        size_bytes: {type: integer, minimum: 0}
+        download_url: {type: string, format: uri-reference}
+        uploaded_by: {$ref: '#/components/schemas/NullableDocumentAuthor'}
+        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+    AttachmentDownloadGrant:
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url: {type: string, format: uri}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+    DocumentPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/DocumentSummary'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    DocumentCommentPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/DocumentComment'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    DocumentVersionPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/DocumentVersion'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    DocumentAttachmentPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/DocumentAttachment'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    CreateDocumentInput:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        content: {type: [string, 'null']}
+        content_format: {$ref: '#/components/schemas/DocumentContentFormat'}
+        parent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
+        color: {type: [string, 'null'], maxLength: 255}
+        icon: {type: [string, 'null'], maxLength: 255}
+        is_folder: {type: boolean, default: false}
+        viewer_ids: {type: array, items: {$ref: '#/components/schemas/DocumentInputId'}, maxItems: 100, uniqueItems: true}
+        editor_ids: {type: array, items: {$ref: '#/components/schemas/DocumentInputId'}, maxItems: 100, uniqueItems: true}
+    UpdateDocumentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        content: {type: [string, 'null']}
+        content_format: {$ref: '#/components/schemas/DocumentContentFormat'}
+        parent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
+        color: {type: [string, 'null'], maxLength: 255}
+        icon: {type: [string, 'null'], maxLength: 255}
+        save_version: {type: boolean, default: false}
+        change_description: {type: [string, 'null'], maxLength: 2000}
+    CreateDocumentCommentInput:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 20000}
+        parent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
+    UpdateDocumentCommentInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        content: {type: string, minLength: 1, maxLength: 20000}
+        resolved: {type: boolean}
+    UploadDocumentAttachmentInput:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file: {type: string, format: binary, description: One file bounded by client-config uploads.max_file_size_bytes.}
