@@ -119,6 +119,13 @@ impl StoredEvent {
         }
     }
 
+    /// A removal may outlive the target row. Its governing audience is the
+    /// authoritative subject for a previously installed lane.
+    pub(crate) fn removes_target(&self) -> bool {
+        self.event.event_type.as_str().ends_with(".deleted")
+            || self.event.event_type.as_str().ends_with(".trashed")
+    }
+
     /// Filter with current authorization, including when a broad lane is used.
     /// The stored summary is explicitly for this audience. Private payloads,
     /// causality parent links and external dedupe keys never reach this adapter.
@@ -164,7 +171,7 @@ impl StoredEvent {
             | EventRoute::Run { .. }
             | EventRoute::ChangeSet { .. }),
         ) = &self.route
-            && !self.event.event_type.as_str().ends_with(".deleted")
+            && !self.removes_target()
             && !auth.topic(&route.topic()).await?
         {
             return Ok(None);

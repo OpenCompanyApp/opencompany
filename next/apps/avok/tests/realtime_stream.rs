@@ -19,7 +19,6 @@ use laravel::{
     crypt::{Cipher, Encrypter},
     db::sqlx,
 };
-use laravel_core::config::EnvInternals;
 use opencompany_stream::{
     ClientFrame, Cursor, Ephemeral, ErrorCode, EventPage, Id, PresenceMember, ServerFrame, Topic,
     VERSION, WEBSOCKET_SUBPROTOCOL, decode_server, decode_sse_event, encode_client,
@@ -490,7 +489,7 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
         tx.commit().await.unwrap();
         let first = recv_sse(&mut response, &mut buffer).await;
         assert!(matches!(first, ServerFrame::Event { cursor, event, .. }
-            if cursor == own.cursor && event.idempotency_key.is_none() && event.payload.unwrap()["notification"]["id"] == "safe"));
+            if cursor == own.cursor && event.idempotency_key.is_none() && event.payload.as_ref().is_some_and(|payload| payload["notification"]["id"] == "safe")));
         assert!(matches!(recv_sse(&mut response, &mut buffer).await, ServerFrame::Checkpoint { cursor, .. } if cursor == own.cursor));
         let page: EventPage = web.replay(&notification, before, own.cursor, 25).await.json().await.unwrap();
         assert_eq!(page.data.len(), 1);
@@ -567,6 +566,38 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             assert!(matches!(recv_sse(&mut response, &mut buffer).await,
                 ServerFrame::Ephemeral { subscription_id, seq, update: received, .. }
                 if subscription_id == id("reply") && seq.get() == index as u32 + 1 && received == update));
+        }
+
+        // A previously authorized exact lane can receive the deletion
+        // after its task row disappears, using the retained channel audience.
+        let task_topic = Topic::TaskUpdated { task_id: Some(id(&task.to_string())) };
+        let accepted = web.command(&connection_id, subscribe("task", task_topic, None)).await;
+        assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+        fence(recv_sse(&mut response, &mut buffer).await, "task");
+        let mut tx = connection.begin().await.unwrap();
+        tx.query("DELETE FROM tasks WHERE id = $1 AND workspace_id = $2")
+            .bind(task).bind(scope.id()).statement().await.unwrap();
+        let mut removed = event("task.deleted", typing_audience);
+        removed.route = Some(EventRoute::Task { task_id: id(&task.to_string()) });
+        let removed = log.append(&scope, removed, &mut tx).await.unwrap();
+        tx.commit().await.unwrap();
+        // Lanes can advance in either order. The exact lane must receive
+        // its event before its own checkpoint.
+        let mut advanced = 0;
+        loop {
+            let frame = recv_sse(&mut response, &mut buffer).await;
+            if matches!(frame, ServerFrame::Event { ref subscription_id, cursor, .. }
+                if subscription_id == &id("task") && cursor == removed.cursor)
+            {
+                break;
+            }
+            assert!(matches!(frame, ServerFrame::Checkpoint { ref subscription_id, .. } if subscription_id != &id("task")));
+            advanced += 1;
+        }
+        while advanced < 2 {
+            assert!(matches!(recv_sse(&mut response, &mut buffer).await,
+                ServerFrame::Checkpoint { cursor, .. } if cursor == removed.cursor));
+            advanced += 1;
         }
 
         let unknown = web.command(&id("unknown-connection"), subscribe("missing", notification, None)).await;

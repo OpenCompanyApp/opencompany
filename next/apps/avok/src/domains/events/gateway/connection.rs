@@ -114,7 +114,7 @@ impl Session {
                             cursor,
                             event,
                         } => {
-                            if !auth.topic(&topic).await? {
+                            if !event.removes_target() && !auth.topic(&topic).await? {
                                 return Ok(None);
                             }
                             let Some(event) = event.project(auth.as_ref()).await? else {
@@ -580,21 +580,21 @@ impl Actor {
             .await
             .map_err(|_| ErrorCode::Unavailable)?;
         let through = batch.state.high;
-        let mut invalid = Vec::new();
-        for (id, lane) in &self.lanes {
-            if let Some(cursor) = lane.cursor {
-                if cursor.namespace() != through.namespace()
-                    || cursor.position() < batch.state.floor
-                {
-                    invalid.push((id.clone(), ErrorCode::CursorExpired));
-                } else if !self.auth.topic(&lane.topic).await.map_err(loss_code)? {
-                    invalid.push((id.clone(), ErrorCode::Forbidden));
-                }
-            }
-        }
-        for (id, code) in invalid {
+        let invalid: Vec<_> = self
+            .lanes
+            .iter()
+            .filter(|(_, lane)| {
+                lane.cursor.is_some_and(|cursor| {
+                    cursor.namespace() != through.namespace()
+                        || cursor.position() < batch.state.floor
+                })
+            })
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in invalid {
             self.lanes.remove(&id);
-            self.control_error(code, Some(id)).await?;
+            self.control_error(ErrorCode::CursorExpired, Some(id))
+                .await?;
         }
         if after.namespace() != through.namespace() || after.position() < batch.state.floor {
             return Ok(self.lanes.values().any(|lane| lane.cursor.is_some()));
