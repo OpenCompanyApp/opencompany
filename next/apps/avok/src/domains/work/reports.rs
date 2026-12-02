@@ -8,9 +8,8 @@ use serde_json::{Value, json};
 
 use crate::models::{
     chat,
-    runtime::RuntimeApproval,
     runtime::UsageRow,
-    work::{approvals::visible_approvals, usage},
+    work::{approvals::pending_count, usage},
     workspaces::list_participants,
 };
 
@@ -22,10 +21,7 @@ pub(crate) async fn status(access: &WorkAccess<'_>) -> laravel::Result<Value> {
     let scope = access.scope();
     let today = Timestamp::from_second(Timestamp::now().as_second().div_euclid(86_400) * 86_400)?;
     let counts = chat::status_counts(scope, &readable, today).await?;
-    let pending = visible_approvals(scope, &readable)
-        .filter(RuntimeApproval::status.eq("pending"))
-        .count()
-        .await?;
+    let pending = pending_count(scope, &readable).await?;
     let mut agents = list_participants(scope)
         .await?
         .into_iter()

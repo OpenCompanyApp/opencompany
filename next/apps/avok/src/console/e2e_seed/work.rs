@@ -3,7 +3,7 @@
 use crate::{
     http::auth::AuthorizedWorkspace,
     models::{
-        runtime::{RunTask, ToolStep, seed_fixture_agent},
+        runtime::{RunTask, seed_fixture_agent},
         work::tasks::{self, TaskDraft},
         workspace_scope::WorkspaceScope,
     },
@@ -27,11 +27,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
                 )
                 .await?;
                 let description = "Read the migration notes";
-                if !tasks::steps(scope, root.id)
-                    .filter(ToolStep::description.eq(description))
-                    .exists()
-                    .await?
-                {
+                if !tasks::fixture_step_exists(scope, root.id, description).await? {
                     tasks::add_step(scope, root.id, description, "action").await?;
                 }
                 task_fixture(

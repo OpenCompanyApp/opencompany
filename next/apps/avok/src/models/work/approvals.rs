@@ -5,20 +5,17 @@ use crate::models::{
     workspace_scope::{ScopedChanges, ScopedQuery, WorkspaceScope},
     workspaces::list_participants,
 };
-use laravel::{numeric::Decimal, str::Uuid, time::Timestamp};
+use laravel::{numeric::Decimal, pagination::CursorPaginator, str::Uuid, time::Timestamp};
 
 /// Restrict lists and counters to the current channel authorization set.
-pub(crate) fn visible_approvals(
-    scope: &WorkspaceScope,
-    readable: &[String],
-) -> ScopedQuery<RuntimeApproval> {
+fn visible_approvals(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<RuntimeApproval> {
     scope
         .query::<RuntimeApproval>()
         .filter(super::visible(RuntimeApproval::channel_id, readable))
 }
 
 /// Match captions and workspace-visible requester names.
-pub(crate) async fn search(
+async fn search(
     scope: &WorkspaceScope,
     query: ScopedQuery<RuntimeApproval>,
     search: &str,
@@ -127,4 +124,85 @@ pub(crate) async fn seed_preview(
     )
     .await?;
     Ok(())
+}
+
+/// Parsed approval list filters. No executable request fields can be searched.
+pub(crate) struct ApprovalFilters<'a> {
+    pub status: Option<&'a str>,
+    pub kind: Option<&'a str>,
+    pub search: Option<&'a str>,
+}
+
+/// Page visible approvals newest first with a stable ID tie-breaker.
+pub(crate) async fn page(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    filters: ApprovalFilters<'_>,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<RuntimeApproval>> {
+    let mut list = visible_approvals(scope, readable);
+    if let Some(status) = filters.status {
+        list = list.filter(RuntimeApproval::status.eq(status));
+    }
+    if let Some(kind) = filters.kind {
+        list = list.filter(RuntimeApproval::kind.eq(kind));
+    }
+    if let Some(term) = filters.search {
+        list = search(scope, list, term).await?;
+    }
+    list.filter(RuntimeApproval::created_at.is_not_null())
+        .order_by(RuntimeApproval::created_at.expr().desc())
+        .order_by(RuntimeApproval::id.desc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
+/// Total and status counters for the visible approval queue.
+#[derive(serde::Serialize)]
+pub(crate) struct ApprovalCounts {
+    total: u64,
+    pending: u64,
+    approved: u64,
+    rejected: u64,
+}
+
+/// Count approvals with the same workspace and channel predicate as the page.
+pub(crate) async fn counts(
+    scope: &WorkspaceScope,
+    readable: &[String],
+) -> laravel::Result<ApprovalCounts> {
+    let visible = || visible_approvals(scope, readable);
+    Ok(ApprovalCounts {
+        total: visible().count().await?,
+        pending: pending_count(scope, readable).await?,
+        approved: visible()
+            .filter(RuntimeApproval::status.eq("approved"))
+            .count()
+            .await?,
+        rejected: visible()
+            .filter(RuntimeApproval::status.eq("rejected"))
+            .count()
+            .await?,
+    })
+}
+
+/// Count pending requests for the workspace status report.
+pub(crate) async fn pending_count(
+    scope: &WorkspaceScope,
+    readable: &[String],
+) -> laravel::Result<u64> {
+    visible_approvals(scope, readable)
+        .filter(RuntimeApproval::status.eq("pending"))
+        .count()
+        .await
+}
+
+/// Lock the tenant's pending-target row before authorizing a decision.
+pub(crate) async fn lock_approval(
+    scope: &WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<RuntimeApproval>> {
+    scope.lock::<RuntimeApproval>(id.to_owned()).await
 }

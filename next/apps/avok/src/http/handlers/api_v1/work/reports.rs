@@ -18,14 +18,14 @@ use crate::{
     models::workspaces::list_participants,
 };
 
-use super::{Page, query};
+use super::{Page, parse_query};
 
 /// List actors from workspace membership and workspace-owned agent rows.
 pub(crate) async fn participants(
     workspace: AuthorizedWorkspace,
     input: Result<Query<Page>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.limit()? as usize;
     let people = list_participants(workspace.scope()).await?;
     let (page, meta) =
@@ -57,7 +57,7 @@ pub(crate) async fn usage(
     principal: Principal,
     input: Result<Query<UsageQuery>, QueryRejection>,
 ) -> laravel::Result<Json<Value>> {
-    let query = query(input)?;
+    let query = parse_query(input)?;
     let days = match query.period.as_deref() {
         Some("7") => Some(7),
         None | Some("30") => Some(30),

@@ -193,9 +193,7 @@ async fn cancel_tree(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<()> {
             repository::set_state(scope, &row, "cancelled", None).await?;
         }
         pending.extend(
-            repository::tasks(scope, &readable)
-                .filter(RunTask::parent_task_id.eq(id))
-                .get()
+            repository::child_tasks(scope, &readable, id)
                 .await?
                 .into_iter()
                 .map(|child| child.id),
@@ -233,7 +231,7 @@ pub(crate) async fn summary(
     task: &RunTask,
 ) -> laravel::Result<Value> {
     let scope = access.scope();
-    let steps = || repository::steps(scope, task.id);
+    let (subtasks, steps, completed_steps) = repository::progress(scope, readable, task.id).await?;
     Ok(json!({
         "id": task.id, "title": task.title, "description": task.description, "type": task.kind,
         "status": task.status, "priority": task.priority, "source": task.source,
@@ -243,9 +241,9 @@ pub(crate) async fn summary(
         "started_at": timestamp(task.started_at), "completed_at": timestamp(task.completed_at),
         "due_at": timestamp(task.due_at), "agent": resolve_actor(scope, task.agent_id.as_deref()).await?,
         "requester": resolve_actor(scope, Some(&task.requester_id)).await?,
-        "subtask_count": repository::tasks(scope, readable).filter(RunTask::parent_task_id.eq(task.id)).count().await?,
-        "step_count": steps().count().await?,
-        "completed_step_count": steps().filter(ToolStep::status.eq("completed")).count().await?,
+        "subtask_count": subtasks,
+        "step_count": steps,
+        "completed_step_count": completed_steps,
     }))
 }
 
@@ -254,23 +252,12 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
     let scope = access.scope();
     let readable = access.readable().await?;
     let mut value = summary(access, &readable, &task).await?;
-    let visible_tasks = || repository::tasks(scope, &readable);
     let mut subtasks = Vec::new();
-    for child in visible_tasks()
-        .filter(RunTask::parent_task_id.eq(task.id))
-        .order_by(RunTask::created_at.asc())
-        .order_by(RunTask::id.asc())
-        .get()
-        .await?
-    {
+    for child in repository::child_tasks(scope, &readable, task.id).await? {
         subtasks.push(summary(access, &readable, &child).await?);
     }
     let parent = if let Some(parent) = task.parent_task_id {
-        match visible_tasks()
-            .filter(RunTask::id.eq(parent))
-            .first()
-            .await?
-        {
+        match repository::related_task(scope, &readable, parent).await? {
             Some(row) => summary(access, &readable, &row).await?,
             None => Value::Null,
         }
@@ -294,10 +281,7 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
             .is_none_or(|id| readable.contains(id))
     })
     .map(|item| json!({"id":item.id,"title":item.title}));
-    let run = repository::runs(scope, &readable)
-        .filter(AgentRun::task_id.eq(task.id))
-        .first()
-        .await?;
+    let run = repository::related_run(scope, &readable, task.id).await?;
     let steps = runtime::response_steps(scope, task.id).await?;
     value["channel"] = channel;
     value["list_item"] = json!(item);

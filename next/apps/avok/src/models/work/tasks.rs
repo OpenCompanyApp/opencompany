@@ -4,7 +4,7 @@ use crate::models::{
     runtime::{AgentRun, RunTask, ToolStep},
     workspace_scope::{ScopedChanges, ScopedQuery, WorkspaceScope},
 };
-use laravel::{str::Uuid, time::Timestamp};
+use laravel::{pagination::CursorPaginator, str::Uuid, time::Timestamp};
 use serde_json::Value;
 
 /// Resolve a non-trashed list item through the shared Lists repository.
@@ -20,14 +20,14 @@ pub(crate) async fn list_item(
 }
 
 /// Compose a task query with the current channel visibility.
-pub(crate) fn tasks(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<RunTask> {
+fn tasks(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<RunTask> {
     scope
         .query::<RunTask>()
         .filter(super::visible(RunTask::channel_id, readable))
 }
 
 /// Scope runs before applying Work filters or keyset order.
-pub(crate) fn runs(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<AgentRun> {
+fn runs(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<AgentRun> {
     scope
         .query::<AgentRun>()
         .filter(super::visible(AgentRun::channel_id, readable))
@@ -46,7 +46,7 @@ pub(crate) async fn task_run(
 }
 
 /// Read steps through their parent task and preserve actual execution order.
-pub(crate) fn steps(scope: &WorkspaceScope, task: Uuid) -> ScopedQuery<ToolStep> {
+fn steps(scope: &WorkspaceScope, task: Uuid) -> ScopedQuery<ToolStep> {
     scope.query::<ToolStep>().filter(ToolStep::task_id.eq(task))
 }
 
@@ -239,5 +239,205 @@ pub(crate) async fn find_title(
         .query::<RunTask>()
         .filter(RunTask::title.eq(title))
         .first()
+        .await
+}
+
+/// Validated filters for a workspace root task listing.
+pub(crate) struct TaskFilters<'a> {
+    pub status: Vec<&'a str>,
+    pub agent_id: Option<&'a str>,
+    pub requester_id: Option<&'a str>,
+    pub channel_id: Option<&'a str>,
+    pub kind: Option<&'a str>,
+    pub priority: Option<&'a str>,
+    pub source: Option<&'a str>,
+    pub search: Option<&'a str>,
+}
+
+/// Page root tasks newest first, applying all filters before cursoring.
+pub(crate) async fn root_page(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    filters: TaskFilters<'_>,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<RunTask>> {
+    let mut list = tasks(scope, readable).filter(RunTask::parent_task_id.is_null());
+    if !filters.status.is_empty() {
+        list = list.filter(RunTask::status.is_in(filters.status));
+    }
+    for condition in [
+        filters.agent_id.map(|value| RunTask::agent_id.eq(value)),
+        filters
+            .requester_id
+            .map(|value| RunTask::requester_id.eq(value)),
+        filters
+            .channel_id
+            .map(|value| RunTask::channel_id.eq(value)),
+        filters.kind.map(|value| RunTask::kind.eq(value)),
+        filters.priority.map(|value| RunTask::priority.eq(value)),
+        filters.source.map(|value| RunTask::source.eq(value)),
+        filters.search.map(|value| {
+            let pattern = format!("%{value}%");
+            RunTask::title.like(&pattern) | RunTask::description.like(&pattern)
+        }),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        list = list.filter(condition);
+    }
+    list.filter(RunTask::created_at.is_not_null())
+        .order_by(RunTask::created_at.expr().desc())
+        .order_by(RunTask::id.desc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
+/// Root task status totals for the current channel authorization set.
+#[derive(serde::Serialize)]
+pub(crate) struct TaskCounts {
+    total: u64,
+    pending: u64,
+    active: u64,
+    completed: u64,
+}
+
+/// Count only direct roots, matching the root-task list.
+pub(crate) async fn root_counts(
+    scope: &WorkspaceScope,
+    readable: &[String],
+) -> laravel::Result<TaskCounts> {
+    let roots = || tasks(scope, readable).filter(RunTask::parent_task_id.is_null());
+    Ok(TaskCounts {
+        total: roots().count().await?,
+        pending: roots()
+            .filter(RunTask::status.eq("pending"))
+            .count()
+            .await?,
+        active: roots().filter(RunTask::status.eq("active")).count().await?,
+        completed: roots()
+            .filter(RunTask::status.eq("completed"))
+            .count()
+            .await?,
+    })
+}
+
+/// Direct children visible to the caller, ordered for both detail and lists.
+fn children(scope: &WorkspaceScope, readable: &[String], parent: Uuid) -> ScopedQuery<RunTask> {
+    tasks(scope, readable)
+        .filter(RunTask::parent_task_id.eq(parent))
+        .order_by(RunTask::created_at.expr().asc())
+        .order_by(RunTask::id.asc())
+}
+
+/// Page the visible children of an already authorized task.
+pub(crate) async fn child_page(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    parent: Uuid,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<RunTask>> {
+    children(scope, readable, parent)
+        .filter(RunTask::created_at.is_not_null())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
+/// Load the visible children for task detail or lifecycle propagation.
+pub(crate) async fn child_tasks(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    parent: Uuid,
+) -> laravel::Result<Vec<RunTask>> {
+    children(scope, readable, parent).get().await
+}
+
+/// Resolve a related task through the same list visibility rules.
+pub(crate) async fn related_task(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    task: Uuid,
+) -> laravel::Result<Option<RunTask>> {
+    tasks(scope, readable)
+        .filter(RunTask::id.eq(task))
+        .first()
+        .await
+}
+
+/// Resolve the run on a task detail page under the same channel boundary.
+pub(crate) async fn related_run(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    task: Uuid,
+) -> laravel::Result<Option<AgentRun>> {
+    runs(scope, readable)
+        .filter(AgentRun::task_id.eq(task))
+        .first()
+        .await
+}
+
+/// Count visible direct children, steps and completed steps for one summary.
+pub(crate) async fn progress(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    task: Uuid,
+) -> laravel::Result<(u64, u64, u64)> {
+    let count = tasks(scope, readable)
+        .filter(RunTask::parent_task_id.eq(task))
+        .count()
+        .await?;
+    let total_steps = steps(scope, task).count().await?;
+    let completed = steps(scope, task)
+        .filter(ToolStep::status.eq("completed"))
+        .count()
+        .await?;
+    Ok((count, total_steps, completed))
+}
+
+/// Page the runtime trace in execution order, starting at an opaque cursor.
+pub(crate) async fn step_page(
+    scope: &WorkspaceScope,
+    task: Uuid,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<ToolStep>> {
+    steps(scope, task)
+        .filter(ToolStep::created_at.is_not_null())
+        .order_by(ToolStep::created_at.expr().asc())
+        .order_by(ToolStep::id.asc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
+/// Page runs in channels the caller can read.
+pub(crate) async fn run_page(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<AgentRun>> {
+    runs(scope, readable)
+        .filter(AgentRun::created_at.is_not_null())
+        .order_by(AgentRun::created_at.expr().desc())
+        .order_by(AgentRun::id.desc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
+/// Check the stable step fixture description without loading runtime metadata.
+pub(crate) async fn fixture_step_exists(
+    scope: &WorkspaceScope,
+    task: Uuid,
+    description: &str,
+) -> laravel::Result<bool> {
+    steps(scope, task)
+        .filter(ToolStep::description.eq(description))
+        .exists()
         .await
 }

@@ -9,7 +9,7 @@ use laravel::{
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{Page, key, query};
+use super::{Page, key, parse_query};
 use crate::{
     domains::{
         chat::not_found,
@@ -20,10 +20,7 @@ use crate::{
         auth::{AuthorizedWorkspace, Principal},
         handlers::api_v1::chat::pagination,
     },
-    models::{
-        runtime::AgentRun,
-        work::{replay, tasks as repository},
-    },
+    models::work::{replay, tasks as repository},
 };
 
 #[derive(Deserialize)]
@@ -37,19 +34,13 @@ pub(crate) async fn index(
     principal: Principal,
     input: Result<Query<Page>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.limit()?;
     let cursor = input.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "agent_runs", true)?;
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    let page = repository::runs(access.scope(), &readable)
-        .filter(AgentRun::created_at.is_not_null())
-        .order_by(AgentRun::created_at.expr().desc())
-        .order_by(AgentRun::id.desc())
-        .cursor_paginate(limit)
-        .cursor(cursor)
-        .await?;
+    let page = repository::run_page(access.scope(), &readable, limit, cursor).await?;
     let meta = pagination::metadata(&page);
     let mut data = Vec::new();
     for row in page.into_items() {

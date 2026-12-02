@@ -21,7 +21,7 @@ use crate::{
     models::{work::activity as repository, workspaces::participant},
 };
 
-use super::{Page, one_of, query, valid_text};
+use super::{Page, one_of, parse_query, valid_text};
 
 #[derive(Deserialize)]
 pub(crate) struct List {
@@ -39,7 +39,7 @@ pub(crate) async fn index(
     principal: Principal,
     input: Result<Query<List>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.page.limit()?;
     let cursor = input.page.cursor.as_deref();
     pagination::validate_time_key_cursor(cursor, "workspace_events", "occurred_at", true)?;

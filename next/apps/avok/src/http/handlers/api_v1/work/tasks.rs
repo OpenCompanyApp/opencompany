@@ -31,12 +31,12 @@ use crate::{
         runtime::RunTask,
         work::{
             replay,
-            tasks::{self as repository, TaskDraft},
+            tasks::{self as repository, TaskCounts, TaskDraft, TaskFilters},
         },
     },
 };
 
-use super::{Page, body, key, nullable_text, one_of, query, text, valid_text};
+use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_text};
 
 const TYPES: &[&str] = &[
     "ticket", "request", "analysis", "content", "research", "custom",
@@ -83,60 +83,56 @@ pub(crate) async fn index(
     principal: Principal,
     input: Result<Query<List>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let list = query(input)?;
+    let list = parse_query(input)?;
     let limit = list.page.limit()?;
     let cursor = list.page.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "tasks", true)?;
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    let mut tasks =
-        repository::tasks(access.scope(), &readable).filter(RunTask::parent_task_id.is_null());
-    if let Some(value) = list.status.as_deref() {
-        if value.len() > 63 {
-            return Err(invalid("status", "Invalid status filter."));
-        }
-        let status = value
-            .split(',')
-            .map(|status| one_of(status, "status", STATUSES))
-            .collect::<laravel::Result<Vec<_>>>()?;
-        tasks = tasks.filter(RunTask::status.is_in(status));
-    }
+    let status = list
+        .status
+        .as_deref()
+        .map(|value| {
+            if value.len() > 63 {
+                return Err(invalid("status", "Invalid status filter."));
+            }
+            value
+                .split(',')
+                .map(|status| one_of(status, "status", STATUSES))
+                .collect::<laravel::Result<Vec<_>>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
     for (field, value) in [
-        ("agent_id", list.agent_id),
-        ("requester_id", list.requester_id),
-        ("channel_id", list.channel_id),
-        ("type", list.kind),
-        ("priority", list.priority),
-        ("source", list.source),
-        ("search", list.search),
+        ("agent_id", list.agent_id.as_deref()),
+        ("requester_id", list.requester_id.as_deref()),
+        ("channel_id", list.channel_id.as_deref()),
+        ("source", list.source.as_deref()),
+        ("search", list.search.as_deref()),
     ] {
-        let Some(value) = value else {
-            continue;
-        };
-        if !valid_text(&value, 255) {
+        if value.is_some_and(|value| !valid_text(value, 255)) {
             return Err(invalid(field, "Invalid filter."));
         }
-        let condition = match field {
-            "agent_id" => RunTask::agent_id.eq(value),
-            "requester_id" => RunTask::requester_id.eq(value),
-            "channel_id" => RunTask::channel_id.eq(value),
-            "type" => RunTask::kind.eq(one_of(&value, field, TYPES)?),
-            "priority" => RunTask::priority.eq(one_of(&value, field, PRIORITIES)?),
-            "source" => RunTask::source.eq(value),
-            _ => {
-                let pattern = format!("%{value}%");
-                RunTask::title.like(&pattern) | RunTask::description.like(&pattern)
-            }
-        };
-        tasks = tasks.filter(condition);
     }
-    let page = tasks
-        .filter(RunTask::created_at.is_not_null())
-        .order_by(RunTask::created_at.expr().desc())
-        .order_by(RunTask::id.desc())
-        .cursor_paginate(limit)
-        .cursor(cursor)
-        .await?;
+    let filters = TaskFilters {
+        status,
+        agent_id: list.agent_id.as_deref(),
+        requester_id: list.requester_id.as_deref(),
+        channel_id: list.channel_id.as_deref(),
+        source: list.source.as_deref(),
+        search: list.search.as_deref(),
+        kind: list
+            .kind
+            .as_deref()
+            .map(|kind| one_of(kind, "type", TYPES))
+            .transpose()?,
+        priority: list
+            .priority
+            .as_deref()
+            .map(|priority| one_of(priority, "priority", PRIORITIES))
+            .transpose()?,
+    };
+    let page = repository::root_page(access.scope(), &readable, filters, limit, cursor).await?;
     task_page(&access, &readable, page).await
 }
 
@@ -144,17 +140,12 @@ pub(crate) async fn index(
 pub(crate) async fn counts(
     workspace: AuthorizedWorkspace,
     principal: Principal,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Json<TaskCounts>> {
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    let roots =
-        || repository::tasks(access.scope(), &readable).filter(RunTask::parent_task_id.is_null());
-    Ok(Json(json!({
-        "total": roots().count().await?,
-        "pending": roots().filter(RunTask::status.eq("pending")).count().await?,
-        "active": roots().filter(RunTask::status.eq("active")).count().await?,
-        "completed": roots().filter(RunTask::status.eq("completed")).count().await?,
-    })))
+    Ok(Json(
+        repository::root_counts(access.scope(), &readable).await?,
+    ))
 }
 
 /// Read a task, its visible relationships, and the runtime trace.
@@ -176,21 +167,14 @@ pub(crate) async fn subtasks(
     Params(path): Params<TaskPath>,
     input: Result<Query<Page>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.limit()?;
     let cursor = input.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "tasks", true)?;
     let access = WorkAccess::new(&workspace, &principal);
     let root = tasks::visible(&access, path.id()?).await?;
     let readable = access.readable().await?;
-    let page = repository::tasks(access.scope(), &readable)
-        .filter(RunTask::parent_task_id.eq(root.id))
-        .filter(RunTask::created_at.is_not_null())
-        .order_by(RunTask::created_at.expr().asc())
-        .order_by(RunTask::id.asc())
-        .cursor_paginate(limit)
-        .cursor(cursor)
-        .await?;
+    let page = repository::child_page(access.scope(), &readable, root.id, limit, cursor).await?;
     task_page(&access, &readable, page).await
 }
 

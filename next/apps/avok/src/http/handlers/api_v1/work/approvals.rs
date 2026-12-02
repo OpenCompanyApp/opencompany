@@ -25,13 +25,15 @@ use crate::{
         handlers::api_v1::chat::pagination,
     },
     models::{
-        runtime::RuntimeApproval,
-        work::{approvals as repository, replay},
+        work::{
+            approvals::{self as repository, ApprovalCounts, ApprovalFilters},
+            replay,
+        },
         workspaces::participant,
     },
 };
 
-use super::{Page, body, key, nullable_text, one_of, query, text, valid_text};
+use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_text};
 
 const TYPES: &[&str] = &["budget", "action", "spawn", "access"];
 const STATUSES: &[&str] = &["pending", "approved", "rejected"];
@@ -57,33 +59,34 @@ pub(crate) async fn index(
     principal: Principal,
     input: Result<Query<List>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.page.limit()?;
     let cursor = input.page.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "approval_requests", false)?;
     let access = WorkAccess::new(&workspace, &principal);
     let scope = access.scope();
     let readable = access.readable().await?;
-    let mut list = repository::visible_approvals(scope, &readable);
-    if let Some(status) = &input.status {
-        list = list.filter(RuntimeApproval::status.eq(one_of(status, "status", STATUSES)?));
+    if input
+        .search
+        .as_deref()
+        .is_some_and(|search| !valid_text(search, 255))
+    {
+        return Err(invalid("search", "Invalid search text."));
     }
-    if let Some(kind) = &input.kind {
-        list = list.filter(RuntimeApproval::kind.eq(one_of(kind, "type", TYPES)?));
-    }
-    if let Some(search) = input.search {
-        if !valid_text(&search, 255) {
-            return Err(invalid("search", "Invalid search text."));
-        }
-        list = repository::search(scope, list, &search).await?;
-    }
-    let page = list
-        .filter(RuntimeApproval::created_at.is_not_null())
-        .order_by(RuntimeApproval::created_at.expr().desc())
-        .order_by(RuntimeApproval::id.desc())
-        .cursor_paginate(limit)
-        .cursor(cursor)
-        .await?;
+    let filters = ApprovalFilters {
+        status: input
+            .status
+            .as_deref()
+            .map(|status| one_of(status, "status", STATUSES))
+            .transpose()?,
+        kind: input
+            .kind
+            .as_deref()
+            .map(|kind| one_of(kind, "type", TYPES))
+            .transpose()?,
+        search: input.search.as_deref(),
+    };
+    let page = repository::page(scope, &readable, filters, limit, cursor).await?;
     let meta = pagination::metadata(&page);
     let mut data = Vec::with_capacity(page.items().len());
     for row in page.into_items() {
@@ -96,16 +99,10 @@ pub(crate) async fn index(
 pub(crate) async fn counts(
     workspace: AuthorizedWorkspace,
     principal: Principal,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Json<ApprovalCounts>> {
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    let visible = || repository::visible_approvals(access.scope(), &readable);
-    Ok(Json(json!({
-        "total": visible().count().await?,
-        "pending": visible().filter(RuntimeApproval::status.eq("pending")).count().await?,
-        "approved": visible().filter(RuntimeApproval::status.eq("approved")).count().await?,
-        "rejected": visible().filter(RuntimeApproval::status.eq("rejected")).count().await?,
-    })))
+    Ok(Json(repository::counts(access.scope(), &readable).await?))
 }
 
 /// Read one approval and its redacted scope preview.

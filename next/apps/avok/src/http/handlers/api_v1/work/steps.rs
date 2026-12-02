@@ -31,7 +31,7 @@ use crate::{
     },
 };
 
-use super::{Page, body, key, one_of, query, tasks::TaskPath, text};
+use super::{Page, body, key, one_of, parse_query, tasks::TaskPath, text};
 
 const KINDS: &[&str] = &["action", "decision", "approval", "sub_task", "message"];
 
@@ -57,19 +57,13 @@ pub(crate) async fn index(
     Params(path): Params<TaskPath>,
     input: Result<Query<Page>, QueryRejection>,
 ) -> laravel::Result<Json<CursorPage<Value>>> {
-    let input = query(input)?;
+    let input = parse_query(input)?;
     let limit = input.limit()?;
     let cursor = input.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "task_steps", true)?;
     let access = WorkAccess::new(&workspace, &principal);
     let task = tasks::visible(&access, path.id()?).await?;
-    let page = repository::steps(access.scope(), task.id)
-        .filter(ToolStep::created_at.is_not_null())
-        .order_by(ToolStep::created_at.expr().asc())
-        .order_by(ToolStep::id.asc())
-        .cursor_paginate(limit)
-        .cursor(cursor)
-        .await?;
+    let page = repository::step_page(access.scope(), task.id, limit, cursor).await?;
     let meta = pagination::metadata(&page);
     Ok(Json(CursorPage {
         data: page.items().iter().map(tasks::step_resource).collect(),

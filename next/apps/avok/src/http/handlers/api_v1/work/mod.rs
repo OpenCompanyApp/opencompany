@@ -21,7 +21,7 @@ pub(crate) mod steps;
 pub(crate) mod tasks;
 
 /// Read query input without falling back to framework plain-text errors.
-pub(super) fn query<T>(input: Result<Query<T>, QueryRejection>) -> laravel::Result<T> {
+pub(super) fn parse_query<T>(input: Result<Query<T>, QueryRejection>) -> laravel::Result<T> {
     input
         .map(|Query(query)| query)
         .map_err(|_| invalid("query", "Invalid query parameters."))

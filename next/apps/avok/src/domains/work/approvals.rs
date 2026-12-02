@@ -68,8 +68,7 @@ pub(crate) async fn resolve(
     let responder = access.principal.id();
     let result = scope
         .serialize(async || {
-            let row = scope
-                .lock::<RuntimeApproval>(id.to_owned())
+            let row = repository::lock_approval(scope, id)
                 .await?
                 .ok_or_else(not_found)?;
             // Refresh membership under the workspace lock before claiming.
