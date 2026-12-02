@@ -9,9 +9,42 @@ use crate::{
 
 use super::{Comment, Document, Version, comment, document, inserted};
 
+/// Construct the transient representation of a new document. It has no row
+/// or event until the VFS publishes its change set through the Docs service.
+pub(crate) fn draft_document(
+    scope: &WorkspaceScope,
+    id: String,
+    input: &Create,
+    actor: &str,
+    revision: String,
+) -> Document {
+    let now = Timestamp::now();
+    Document {
+        __connection: Default::default(),
+        id,
+        workspace_id: scope.id(),
+        title: input.title.clone(),
+        content: input.content.clone().unwrap_or_default(),
+        content_format: input.content_format.as_str().into(),
+        author_id: actor.to_owned(),
+        parent_id: input.parent_id.clone(),
+        is_folder: input.is_folder,
+        is_system: false,
+        color: input.color.clone(),
+        icon: input.icon.clone(),
+        created_at: Some(now),
+        updated_at: Some(now),
+        deleted_at: None,
+        deleted_by: None,
+        trash_batch_id: None,
+        content_token: Some(revision),
+    }
+}
+
 /// Insert a new record in the selected workspace with its first content token.
 pub(crate) async fn insert_document(
     scope: &WorkspaceScope,
+    id: String,
     input: Create,
     actor: &str,
     token: String,
@@ -20,7 +53,7 @@ pub(crate) async fn insert_document(
     inserted(
         WorkspaceScope::create(
             scope,
-            Uuid::new_v4().to_string(),
+            id,
             (),
             ScopedChanges::default()
                 .set(Document::title, input.title)?

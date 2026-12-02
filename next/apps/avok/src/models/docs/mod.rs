@@ -9,7 +9,8 @@ use laravel::{
 mod writes;
 
 pub(crate) use writes::{
-    edit_document, insert_comment, insert_document, replace_content, set_trash, update_comment,
+    draft_document, edit_document, insert_comment, insert_document, replace_content, set_trash,
+    update_comment,
 };
 
 use super::{
@@ -65,6 +66,7 @@ pub struct DocumentHeader {
     pub updated_at: Option<Timestamp>,
     pub deleted_at: Option<Timestamp>,
     pub trash_batch_id: Option<String>,
+    pub content_token: Option<String>,
 }
 
 impl ScopedModel for DocumentHeader {
@@ -73,6 +75,27 @@ impl ScopedModel for DocumentHeader {
 
 impl WorkspaceOwned for DocumentHeader {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
+/// Use the same lightweight shape for live and staged document trees.
+pub(crate) fn draft_header(row: &Document) -> DocumentHeader {
+    DocumentHeader {
+        __connection: Default::default(),
+        id: row.id.clone(),
+        workspace_id: row.workspace_id,
+        title: row.title.clone(),
+        author_id: row.author_id.clone(),
+        parent_id: row.parent_id.clone(),
+        is_folder: row.is_folder,
+        is_system: row.is_system,
+        color: row.color.clone(),
+        icon: row.icon.clone(),
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        deleted_at: row.deleted_at,
+        trash_batch_id: row.trash_batch_id.clone(),
+        content_token: row.content_token.clone(),
+    }
 }
 
 /// A viewer or editor listed on a document or folder.

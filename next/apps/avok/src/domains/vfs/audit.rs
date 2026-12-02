@@ -209,6 +209,18 @@ pub(super) fn mutation(
     Ok(event)
 }
 
+/// One receipt for the applied shell bundle. Object invalidations each carry
+/// this ID, and the summary is written in the same commit as the objects.
+pub(super) fn change_set(
+    actor: &Binding<'_>,
+    id: laravel::str::Uuid,
+    count: usize,
+) -> laravel::Result<EventEnvelope> {
+    let mut event = write_event(actor, "vfs.change_set.applied", &id.to_string())?;
+    event.payload = Some(json!({"change_set_id": id, "mutation_count": count}));
+    Ok(event)
+}
+
 fn write_event(actor: &Binding<'_>, kind: &str, subject: &str) -> laravel::Result<EventEnvelope> {
     let run = actor.context.run;
     let mut event = EventEnvelope::new(
@@ -239,7 +251,8 @@ pub(super) async fn tool_gate(
     notice: crate::domains::runtime::tools::GateNotice,
 ) -> laravel::Result<()> {
     use crate::domains::runtime::tools::GateNotice;
-    let actor = Binding::new(context, log).map_err(|error| laravel::Error::new(422, error))?;
+    let actor =
+        Binding::new(context, log, false).map_err(|error| laravel::Error::new(422, error))?;
     let path = call.arguments["path"]
         .as_str()
         .filter(|path| path.len() <= 4096 && !path.contains('\0'))

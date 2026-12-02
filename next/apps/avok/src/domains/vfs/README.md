@@ -31,3 +31,19 @@ live file matcher and consumes the normal search budget.
 
 Run an approval-gated `/bin` command as the sole command, without redirections.
 The runtime can then resume the original tool slot after approval.
+
+One shell invocation owns a private mutation view. Docs stage by canonical ID,
+including creates, moves and trash state. They record the first visible
+revision and verify it under the workspace write lock after the shell finishes.
+Tables and Lists serve shell reads. Their writes use the direct table and list
+tools until both mounts have in-memory staging adapters.
+
+A write failure invalidates the run's staged items even if the script handles
+the error in a conditional. Dry-run discards the view and reports its staged
+effects. Both paths use the same mount conversion logic. A registered
+mutation tool in a compound script needs a staging adapter.
+
+This slice uses the runtime's existing composed preflight. Tables and Lists
+journals, approval of a durable staged bundle, atomic revert coverage for document create/move/trash,
+and connecting Code Mode to the same staging API are follow-up work for
+GIN-2800.

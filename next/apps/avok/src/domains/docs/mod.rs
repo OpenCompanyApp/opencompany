@@ -4,6 +4,7 @@ mod attachments;
 pub(crate) use attachments::DocumentAttachment;
 mod comments;
 pub use comments::{CreateComment, EditComment};
+pub(crate) mod overlay;
 mod policy;
 mod purge;
 
@@ -318,7 +319,18 @@ impl Documents {
     }
 
     /// Create at the root or inside a writable folder, with validated share targets.
-    pub async fn create(&self, mut input: Create) -> laravel::Result<Document> {
+    pub async fn create(&self, input: Create) -> laravel::Result<Document> {
+        self.create_at(Uuid::new_v4().to_string(), input, new_token())
+            .await
+    }
+
+    /// Keep a server-assigned draft ID stable when publishing a VFS change set.
+    async fn create_at(
+        &self,
+        id: String,
+        mut input: Create,
+        revision: String,
+    ) -> laravel::Result<Document> {
         use std::collections::{BTreeMap, BTreeSet};
 
         check_length("title", &input.title, 1, 255)?;
@@ -357,7 +369,7 @@ impl Documents {
                 return Err(laravel::abort(404));
             }
             let document =
-                docs::insert_document(&self.scope, input, &self.actor, new_token()).await?;
+                docs::insert_document(&self.scope, id, input, &self.actor, revision).await?;
             for (id, role) in shares {
                 docs::share(&self.scope, &document.id, &id, role).await?;
             }
@@ -372,6 +384,17 @@ impl Documents {
     /// Edit or move a document. Content and format writes use the same
     /// precondition here regardless of the transport that invokes it.
     pub async fn edit(&self, id: &str, input: Edit, base: Option<&str>) -> laravel::Result<Save> {
+        self.edit_at(id, input, base, new_token()).await
+    }
+
+    /// Use the staged revision when publishing a VFS edit.
+    async fn edit_at(
+        &self,
+        id: &str,
+        input: Edit,
+        base: Option<&str>,
+        token: String,
+    ) -> laravel::Result<Save> {
         optional_length("title", input.title.as_deref(), 1, 255)?;
         optional_length(
             "parent_id",
@@ -404,25 +427,7 @@ impl Documents {
             if let Some(parent) = &input.parent_id
                 && *parent != doc.parent_id
             {
-                self.authorize_destination(&tree, parent.as_deref())?;
-                if matches!(
-                    self.facts.actors.get(&self.actor),
-                    Some(PolicyActor::Agent(_))
-                ) {
-                    for child in tree.descendants(doc, |row| row.deleted_at.is_none()) {
-                        self.authorize(&tree, child, "document.write")?;
-                    }
-                }
-                if let Some(parent) = parent
-                    && tree
-                        .ancestry(parent)?
-                        .iter()
-                        .any(|entry| entry.id == doc.id)
-                {
-                    return Err(InvalidInput::new()
-                        .with("parent_id", "A document cannot be moved inside itself.")
-                        .into());
-                }
+                self.authorize_move(&tree, doc, parent.as_deref())?;
             }
 
             let doc = docs::document(&self.scope, id).await?;
@@ -436,7 +441,6 @@ impl Documents {
                     missing_base: base.is_none(),
                 });
             }
-            let token = new_token();
             if input.save_version && !doc.content.is_empty() {
                 docs::snapshot(
                     &self.scope,
@@ -486,6 +490,16 @@ impl Documents {
     }
 
     async fn change_trash(&self, id: &str, restoring: bool) -> laravel::Result<Document> {
+        self.change_trash_at(id, restoring, None).await
+    }
+
+    /// The VFS supplies the root revision and batch ID from its staged view.
+    async fn change_trash_at(
+        &self,
+        id: &str,
+        restoring: bool,
+        staged: Option<(&str, &str)>,
+    ) -> laravel::Result<Document> {
         docs::mutate(&self.scope, async || {
             let tree = Tree::scoped(&self.scope).await?;
             let root = tree.find(id, Some(restoring))?;
@@ -508,7 +522,9 @@ impl Documents {
                 self.authorize(&tree, child, action)?;
             }
             let now = Timestamp::now();
-            let batch = (!restoring).then(|| Uuid::new_v4().to_string());
+            let batch = (!restoring).then(|| {
+                staged.map_or_else(|| Uuid::new_v4().to_string(), |(_, batch)| batch.to_owned())
+            });
             let mut root_row = None;
             for row in std::iter::once(root).chain(descendants) {
                 let updated = docs::set_trash(
@@ -517,7 +533,7 @@ impl Documents {
                     batch.as_deref(),
                     &self.actor,
                     now,
-                    new_token(),
+                    staged.map_or_else(new_token, |(revision, _)| revision.to_owned()),
                 )
                 .await?;
                 let kind = if restoring {

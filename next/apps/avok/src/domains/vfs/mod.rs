@@ -18,6 +18,8 @@ mod workspace;
 pub use tools::register_tools;
 
 use crate::{domains::runtime::tools::ToolContext, models::workspace_scope::WorkspaceScope};
+use std::collections::BTreeMap;
+
 use vfs_shell::ShellError;
 
 /// Borrow the persisted runtime identity for the lifetime of an invocation.
@@ -26,12 +28,15 @@ pub(super) struct Binding<'a> {
     context: &'a ToolContext<'a>,
     agent: &'a str,
     events: crate::domains::events::EventLog,
+    drafts: tokio::sync::Mutex<crate::domains::docs::overlay::Drafts>,
+    tools: tokio::sync::Mutex<BTreeMap<String, String>>,
 }
 
 impl<'a> Binding<'a> {
     fn new(
         context: &'a ToolContext<'a>,
         events: crate::domains::events::EventLog,
+        tracking: bool,
     ) -> Result<Self, ShellError> {
         let agent = context
             .run
@@ -43,6 +48,11 @@ impl<'a> Binding<'a> {
             context,
             agent,
             events,
+            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
+                context.scope,
+                tracking,
+            )),
+            tools: Default::default(),
         };
         binding.check()?;
         Ok(binding)
@@ -63,6 +73,26 @@ impl<'a> Binding<'a> {
     /// Keep a stored underlying document-tool deny or approval requirement
     /// effective through shell aliases and direct VFS tools.
     async fn require_domain_tool(&self, tool: &str, path: &str) -> Result<(), ShellError> {
+        self.check_domain_tool(tool, path).await?;
+        self.tools
+            .lock()
+            .await
+            .entry(tool.to_owned())
+            .or_insert_with(|| path.to_owned());
+        Ok(())
+    }
+
+    /// Check all domain grants again under the same lock as publication.
+    async fn recheck_domain_tools(&self) -> laravel::Result<()> {
+        for (tool, path) in self.tools.lock().await.iter() {
+            self.check_domain_tool(tool, path)
+                .await
+                .map_err(|error| laravel::Error::new(403, error))?;
+        }
+        Ok(())
+    }
+
+    async fn check_domain_tool(&self, tool: &str, path: &str) -> Result<(), ShellError> {
         use opencompany_authz::facts::Permission;
         let rule = crate::models::runtime::tool_permission(self.scope(), self.agent, tool)
             .await
