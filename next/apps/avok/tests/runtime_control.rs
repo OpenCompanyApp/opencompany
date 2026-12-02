@@ -727,3 +727,54 @@ async fn provider_settings_never_fall_back_to_another_workspace(
     assert!(resolver.resolve(&foreign, None).await.is_err());
     Ok(())
 }
+
+#[laravel::test]
+async fn chat_cursors_page_dated_scoped_rows(_app: Application) -> laravel::Result<()> {
+    let (scope, foreign, task, undated) = fixtures().await?;
+    let owner = scope.id();
+    let now = Timestamp::now();
+    laravel::db::query!(
+        "INSERT INTO channels (id, name, workspace_id) VALUES ('runtime-channel', 'Runtime channel', {owner})"
+    ).statement().await?;
+    laravel::db::query!(
+        "UPDATE tasks SET source = 'chat', channel_id = 'runtime-channel' WHERE id IN ({task}, {undated})"
+    ).statement().await?;
+    laravel::db::query!("UPDATE tasks SET created_at = {now} WHERE id = {task}")
+        .statement()
+        .await?;
+    laravel::db::query!(
+        "INSERT INTO approval_requests (id, workspace_id, type, title, description, requester_id, channel_id, created_at)
+         VALUES ('dated-approval', {owner}, 'action', 'Dated', 'Request', 'runtime-agent', 'runtime-channel', {now}),
+                ('undated-approval', {owner}, 'action', 'Undated', 'Request', 'runtime-agent', 'runtime-channel', NULL)"
+    ).statement().await?;
+
+    // A real paginator must accept the timestamp sort and keep workspace
+    // ownership and the legacy NULL filter throughout the query.
+    let tasks = runtime::response_tasks(&scope, "runtime-channel", 10).await?;
+    assert_eq!(
+        tasks.items().iter().map(|row| row.id).collect::<Vec<_>>(),
+        vec![task]
+    );
+    let approvals = runtime::approval_cards(&scope, "runtime-channel", 10).await?;
+    assert_eq!(
+        approvals
+            .items()
+            .iter()
+            .map(|row| row.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["dated-approval"]
+    );
+    assert!(
+        runtime::response_tasks(&foreign, "runtime-channel", 10)
+            .await?
+            .items()
+            .is_empty()
+    );
+    assert!(
+        runtime::approval_cards(&foreign, "runtime-channel", 10)
+            .await?
+            .items()
+            .is_empty()
+    );
+    Ok(())
+}

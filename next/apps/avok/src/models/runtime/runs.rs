@@ -242,7 +242,10 @@ pub fn response_tasks(
         .filter(RunTask::channel_id.eq(channel))
         .filter(RunTask::source.eq("chat"))
         .filter(RunTask::parent_task_id.is_null())
-        .order_by(RunTask::created_at.desc())
+        // A cursor requires a concrete timestamp. Imported rows may have
+        // NULL here, so filter them before using the qualified expression.
+        .filter(RunTask::created_at.is_not_null())
+        .order_by(RunTask::created_at.expr().desc())
         .order_by(RunTask::id.desc())
         .cursor_paginate(per_page)
 }

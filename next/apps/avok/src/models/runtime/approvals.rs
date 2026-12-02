@@ -69,7 +69,10 @@ pub fn approval_cards(
         .query::<RuntimeApproval>()
         .filter(RuntimeApproval::channel_id.eq(channel))
         .filter(RuntimeApproval::status.eq("pending"))
-        .order_by(RuntimeApproval::created_at.desc())
+        // A cursor requires a concrete timestamp. Imported rows may have
+        // NULL here, so filter them before using the qualified expression.
+        .filter(RuntimeApproval::created_at.is_not_null())
+        .order_by(RuntimeApproval::created_at.expr().desc())
         .order_by(RuntimeApproval::id.desc())
         .cursor_paginate(per_page)
 }
