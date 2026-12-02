@@ -8,6 +8,7 @@ use App\Events\TaskUpdated;
 use App\Events\WorkApprovalChanged;
 use App\Models\DirectMessage;
 use App\Events\WorkTaskChanged;
+use App\Jobs\AgentRespondJob;
 use App\Models\AgentRunRecord;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
@@ -18,6 +19,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -302,6 +304,10 @@ class WorkContractTest extends TestCase
 
     public function test_private_chat_work_is_concealed_across_work_search_relationships_and_mutations(): void
     {
+        // Rejecting the pending request can resume the agent. This fixture
+        // exercises visibility and resolution without invoking an AI provider.
+        Queue::fake([AgentRespondJob::class]);
+
         $viewer = User::factory()->create();
         $participant = User::factory()->create();
         $this->actingAs($participant);
