@@ -1,0 +1,89 @@
+//! Commit a retryable command and its response together. Reference checks
+//! execute before replay so a retained receipt cannot bypass current access.
+
+use futures_util::future::BoxFuture;
+use laravel::{
+    Result,
+    http::{Json, Request, StatusCode},
+    time::ToSpan,
+};
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+use super::Body;
+use crate::{
+    domains::tables_lists::{invalid, now},
+    http::api_v1::{ErrorCode, problem},
+    models::{api_replays, workspace_scope::WorkspaceScope},
+};
+
+pub(super) async fn command<'a>(
+    scope: &WorkspaceScope,
+    actor: &str,
+    request: &Request,
+    payload: &Value,
+    operation: impl FnOnce() -> BoxFuture<'a, Result<Body>> + Send + 'a,
+) -> Result<Body> {
+    let key = request
+        .header("idempotency-key")
+        .filter(|key| {
+            (1..=128).contains(&key.len())
+                && key
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"._~-".contains(&c))
+        })
+        .ok_or_else(|| {
+            invalid(
+                "idempotency_key",
+                "A valid Idempotency-Key header is required.",
+            )
+        })?;
+    let key = hash(&serde_json::to_vec(&(
+        scope.id(),
+        actor,
+        request.method().as_str(),
+        request.uri().path(),
+        key,
+    ))?);
+    let payload_hash = hash(&serde_json::to_vec(payload)?);
+    let conflict = |message| problem(StatusCode::CONFLICT, ErrorCode::Conflict, message);
+    WorkspaceScope::transaction(|| {
+        Box::pin(async move {
+            if !scope.claim_replay(&key).await? {
+                return Err(conflict(
+                    "A request with this idempotency key is in progress.",
+                ));
+            }
+            let at = now();
+            if let Some(record) = api_replays::receipt(scope, &key, at).await? {
+                if record.payload_hash != payload_hash {
+                    return Err(conflict(
+                        "This idempotency key was already used with a different payload.",
+                    ));
+                }
+                let status = u16::try_from(record.status)
+                    .ok()
+                    .and_then(|code| StatusCode::from_u16(code).ok())
+                    .ok_or_else(|| laravel::Error::msg("Invalid replay status."))?;
+                return Ok((status, Json(record.body)));
+            }
+
+            let (status, Json(body)) = operation().await?;
+            api_replays::store(
+                scope,
+                key,
+                payload_hash,
+                status.as_u16(),
+                body.clone(),
+                at.checked_add(24.hours())?,
+            )
+            .await?;
+            Ok((status, Json(body)))
+        })
+    })
+    .await
+}
+
+fn hash(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}

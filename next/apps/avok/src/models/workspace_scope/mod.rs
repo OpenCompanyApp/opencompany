@@ -21,14 +21,14 @@ pub trait WorkspaceOwned: ScopedModel<Owner = Direct> {
 }
 
 /// A row owned by a parent through a non-null foreign key to that parent's primary key.
-pub trait OwnedThrough<P: WorkspaceOwned>: ScopedModel<Owner = Through<P>> {
+pub trait OwnedThrough<P: ScopedModel>: ScopedModel<Owner = Through<P>> {
     const PARENT_KEY: Column<Self, P::Key>;
 }
 
 /// Direct ownership through the model's workspace column.
 pub struct Direct;
 
-/// Ownership through a directly workspace-owned parent.
+/// Ownership through a scoped parent.
 pub struct Through<P>(PhantomData<P>);
 
 /// The sealed rules for attaching ownership predicates and assigning ownership on insert.
@@ -51,7 +51,7 @@ mod sealed {
     pub trait Rule<M> {}
 
     impl<M: super::WorkspaceOwned> Rule<M> for super::Direct {}
-    impl<P: super::WorkspaceOwned, M: super::OwnedThrough<P>> Rule<M> for super::Through<P> {}
+    impl<P: super::ScopedModel, M: super::OwnedThrough<P>> Rule<M> for super::Through<P> {}
 }
 
 impl<M: WorkspaceOwned> Ownership<M> for Direct {
@@ -74,7 +74,7 @@ impl<M: WorkspaceOwned> Ownership<M> for Direct {
     }
 }
 
-impl<P: WorkspaceOwned, M: OwnedThrough<P>> Ownership<M> for Through<P> {
+impl<P: ScopedModel, M: OwnedThrough<P>> Ownership<M> for Through<P> {
     type ParentKey = P::Key;
 
     fn predicate(scope: &WorkspaceScope) -> Condition {
@@ -145,6 +145,25 @@ impl WorkspaceScope {
             // Runtime transitions compose several transactional repository
             // calls. Keep the closure's async state out of the DB future.
             Box::pin(transition()).await
+        })
+        .await
+    }
+
+    /// Claim one scoped request fingerprint without waiting on an in-flight retry.
+    pub(crate) async fn claim_replay(&self, fingerprint: &str) -> laravel::Result<bool> {
+        let key = format!("{}:{fingerprint}", self.id);
+        db::transaction(async move |tx| {
+            if tx.level() < 2 {
+                return Err(laravel::Error::msg(
+                    "Replay claim requires a caller transaction.",
+                ));
+            }
+            Ok(tx
+                .query("SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))")
+                .bind(key)
+                .scalar::<bool>()
+                .await?
+                .unwrap_or(false))
         })
         .await
     }

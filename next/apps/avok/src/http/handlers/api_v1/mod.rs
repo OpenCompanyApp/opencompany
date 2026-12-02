@@ -15,4 +15,5 @@ pub mod invitations;
 pub mod me;
 pub mod realtime;
 pub mod setup;
+pub(crate) mod tables_lists;
 pub mod workspaces;

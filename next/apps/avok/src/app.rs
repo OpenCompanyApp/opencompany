@@ -109,6 +109,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .command("agent-runs:reconcile")
                 .every_minute()
                 .without_overlapping();
+            schedule
+                .command("tables:purge-expired")
+                .daily()
+                .without_overlapping();
         })
         .with_errors(|errors, _| http::api_v1::register_errors(errors)))
 }

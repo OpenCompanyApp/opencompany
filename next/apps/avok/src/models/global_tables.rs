@@ -1009,3 +1009,15 @@ pub(super) async fn document_folder_grants(
         denied_folders,
     })
 }
+/// Maintenance enumerates only workspaces with table definitions past the
+/// cutoff. Actual deletion goes through the scoped repository and policy.
+pub(crate) async fn table_retention_workspaces(
+    cutoff: laravel::time::civil::DateTime,
+) -> laravel::Result<Vec<Uuid>> {
+    db::query!("SELECT DISTINCT workspace_id FROM public.data_tables WHERE deleted_at <= {cutoff}")
+        .select()
+        .await?
+        .iter()
+        .map(|row| row.try_get("workspace_id"))
+        .collect()
+}
