@@ -31,8 +31,8 @@ pub(crate) use providers::{integration_keys, provider_settings, seed_model_setti
 pub(crate) use super::agents::grants::tool_permission;
 
 mod journal;
-pub(crate) use journal::record_compaction_usage;
 pub(crate) use journal::UsageRow;
+pub(crate) use journal::record_compaction_usage;
 pub use journal::{TurnUsage, save_journal};
 
 mod compaction;

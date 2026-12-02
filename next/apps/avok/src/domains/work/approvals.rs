@@ -12,20 +12,23 @@ use serde_json::{Value, json};
 
 use super::{WorkAccess, conflict, resolve_actor, timestamp};
 use crate::{
-    domains::{chat::not_found, events::EventRoute, runtime::worker::ProcessAgentRun},
+    domains::{chat::not_found, events::EventRoute, runtime::approvals::resume_resolved_step},
     http::{
         api_v1::{ErrorCode, problem},
         auth::{AuthorizationLedger, AuthorizedWorkspace},
     },
-    models::{runtime::RuntimeApproval, work::approvals as repository},
+    models::{
+        runtime::{RuntimeApproval, find_approval},
+        work::approvals as repository,
+    },
 };
 
 /// Resolve the approval only after the current caller can see its channel.
 pub(crate) async fn visible(access: &WorkAccess<'_>, id: &str) -> laravel::Result<RuntimeApproval> {
-    if id.is_empty() || id.len() > 1020 || id.contains('\0') {
+    if id.is_empty() || id.chars().count() > 255 || id.contains('\0') {
         return Err(not_found());
     }
-    let record = repository::find_approval(access.scope(), id)
+    let record = find_approval(access.scope(), id)
         .await?
         .ok_or_else(not_found)?;
     access.require_visible(record.channel_id.as_deref()).await?;
@@ -119,9 +122,7 @@ pub(crate) async fn resolve(
 
     // Run after commit. This callback cannot lift a manual pause, and handles
     // resolution racing the worker's transition to approval wait.
-    if let Some(run) = result.run_id() {
-        ProcessAgentRun::queue_approval_resume(scope, run).await?;
-    }
+    resume_resolved_step(scope, &result.id).await?;
     Ok(result)
 }
 

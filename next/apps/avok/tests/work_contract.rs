@@ -402,11 +402,17 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
 
     // A later human edit keeps its value, while unchanged agent work can
     // be reverted through the existing Docs policy and mutation path.
-    for (id, current) in [("unchanged", "Agent title"), ("human-edited", "Human title")] {
+    for (id, current) in [
+        ("unchanged", "Agent title"),
+        ("human-edited", "Human title"),
+    ] {
         laravel::db::query!(
             "INSERT INTO documents (id, workspace_id, title, content, author_id)
              VALUES ({id}, {workspace}, {current}, '', {actor})"
-        ).insert().await.unwrap();
+        )
+        .insert()
+        .await
+        .unwrap();
         let change = Uuid::new_v4();
         let document = r"App\Models\Document";
         let before = json!({"title":"Original"}).to_string();
@@ -418,7 +424,8 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
         ).insert().await.unwrap();
     }
     let undo = acting(app.post(format!("{path}/revert")), actor)
-        .header("Idempotency-Key", "undo-changes").await;
+        .header("Idempotency-Key", "undo-changes")
+        .await;
     assert_work(&undo, "post", "/agent-runs/{run}/revert", 200);
     assert_eq!(undo.json()["reverted"], 1);
     assert_eq!(undo.json()["conflicts"][0]["subject_id"], "human-edited");

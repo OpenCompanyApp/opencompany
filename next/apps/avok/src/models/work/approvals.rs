@@ -93,14 +93,6 @@ pub(crate) async fn claim(
         .ok_or_else(|| laravel::Error::msg("Approval could not be resolved."))
 }
 
-/// Resolve a Work approval by ID within this workspace.
-pub(crate) async fn find_approval(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<RuntimeApproval>> {
-    scope.find::<RuntimeApproval>(id.to_owned()).await
-}
-
 /// Install the E2E-only legacy VFS scope preview used by the SPA tests.
 pub(crate) async fn seed_preview(
     scope: &WorkspaceScope,

@@ -82,7 +82,10 @@ pub(crate) fn page(
         .filter(|(candidate, _)| kind.is_none_or(|kind| candidate == &kind))
         .map(|(_, predicate)| predicate)
         .reduce(|left, right| left | right);
-    let mut query = scope.query::<E>().filter(E::audience.is_not_null()).filter(permission);
+    let mut query = scope
+        .query::<E>()
+        .filter(E::audience.is_not_null())
+        .filter(permission);
     if let Some(types) = types {
         query = query.filter(types);
     }

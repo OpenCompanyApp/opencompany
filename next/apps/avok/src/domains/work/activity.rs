@@ -7,9 +7,7 @@ use serde_json::{Value, json};
 use crate::{
     domains::events::EventRoute,
     models::{
-        chat,
-        work::activity::ActivityEvent,
-        work::{approvals, tasks},
+        chat, runtime::find_approval, work::activity::ActivityEvent, work::tasks,
         workspaces::participant,
     },
 };
@@ -90,8 +88,7 @@ pub(crate) async fn resource(
             let Some(EventRoute::Approval { approval_id }) = route else {
                 return Ok(None);
             };
-            let Some(approval) = approvals::find_approval(scope, approval_id.as_str()).await?
-            else {
+            let Some(approval) = find_approval(scope, approval_id.as_str()).await? else {
                 return Ok(None);
             };
             if !can_read(approval.channel_id.as_deref()) {
