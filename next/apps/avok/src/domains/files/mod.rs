@@ -35,13 +35,22 @@ pub(super) fn mutate<'a, T: Send + 'a, F>(
 where
     F: Future<Output = laravel::Result<T>> + Send + 'a,
 {
-    // Keep the storage operation out of the transaction's inline state.
-    WorkspaceScope::transaction(move || {
-        let operation = Box::pin(operation());
-        Box::pin(async {
-            scope.serialize_workspace("files").await?;
-            operation.await
-        })
+    WorkspaceScope::transaction(move || mutation_body(scope, operation))
+}
+
+fn mutation_body<'a, T, F>(
+    scope: &'a WorkspaceScope,
+    operation: impl FnOnce() -> F,
+) -> futures_util::future::BoxFuture<'a, laravel::Result<T>>
+where
+    F: Future<Output = laravel::Result<T>> + Send + 'a,
+{
+    // Construct and box the operation only inside the transaction. Its state
+    // can include the SDK's multipart upload even when the disk is local.
+    let operation = Box::pin(operation());
+    Box::pin(async move {
+        scope.serialize_workspace("files").await?;
+        operation.await
     })
 }
 
@@ -438,7 +447,7 @@ pub async fn versions(
 
 #[cfg(test)]
 mod tests {
-    use super::{Uuid, WorkspaceScope, mutate};
+    use super::{Uuid, WorkspaceScope, mutation_body};
     use laravel::{config::filesystems::Filesystems, storage::StorageManager};
     use std::{mem::size_of_val, path::Path};
 
@@ -451,14 +460,17 @@ mod tests {
         // With the S3 feature the storage future is large even for a local disk.
         // Compare with the pre-fix shape, which captured the whole state inline.
         let storage = async { disk.put("fixture", "bytes").await };
-        let inline = async { storage.await };
-        let boxed = mutate(&scope, || async { disk.put("fixture", "bytes").await });
+        let inline = async {
+            scope.serialize_workspace("files").await?;
+            storage.await
+        };
+        let boxed = mutation_body(&scope, || async { disk.put("fixture", "bytes").await });
         eprintln!(
             "Files storage future inline: {} bytes, boxed transaction: {} bytes",
             size_of_val(&inline),
             size_of_val(&boxed)
         );
         assert!(size_of_val(&boxed) < size_of_val(&inline));
-        assert!(size_of_val(&boxed) <= 16 * 1024);
+        assert_eq!(size_of_val(&boxed), 2 * size_of_val(&0usize));
     }
 }
