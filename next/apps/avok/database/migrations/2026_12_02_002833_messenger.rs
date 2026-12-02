@@ -90,21 +90,25 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         -- Files metadata with its original disk/path. Unrecognized or unsafe
         -- locations keep their historical row but are never served.
         WITH legacy AS (
-            SELECT a.*, m.workspace_id, m.channel_id, gen_random_uuid()::text AS file_id
+            -- PHP also stores a channel for staged attachments. Use the
+            -- posted message's channel to scope the imported file link.
+            SELECT a.id, a.message_id, a.original_name, a.url, a.mime_type,
+                a.size, a.uploaded_by_id, a.created_at, a.updated_at,
+                m.workspace_id, m.channel_id, gen_random_uuid()::text AS file_id
             FROM public.message_attachments a JOIN public.messages m ON m.id = a.message_id
             WHERE a.size >= 0 AND a.filename NOT IN ('.', '..')
                 AND a.filename ~ '^[A-Za-z0-9._-]+$'
                 AND a.url IN (m.workspace_id || '/message-attachments/' || a.filename,
                             '/storage/' || m.workspace_id || '/message-attachments/' || a.filename)
         ), adopted AS (
-            INSERT INTO public.workspace_files
+            INSERT INTO public.workspace_files AS f
                 (id, workspace_id, name, storage_disk, storage_path, mime_type,
                 size, owner_id, created_at, updated_at, chat_attachment_only)
-            SELECT file_id, workspace_id, original_name,
-                CASE WHEN url LIKE '/storage/%' THEN 'public' ELSE 'local' END,
-                regexp_replace(url, '^/storage/', ''),
-                mime_type, size, uploaded_by_id, created_at, updated_at, true
-            FROM legacy RETURNING id
+            SELECT l.file_id, l.workspace_id, l.original_name,
+                CASE WHEN l.url LIKE '/storage/%' THEN 'public' ELSE 'local' END,
+                regexp_replace(l.url, '^/storage/', ''),
+                l.mime_type, l.size, l.uploaded_by_id, l.created_at, l.updated_at, true
+            FROM legacy l RETURNING f.id
         )
         INSERT INTO public.chat_attachments (id, workspace_id, channel_id, file_id, message_id)
             SELECT l.id, l.workspace_id, l.channel_id, l.file_id, l.message_id
