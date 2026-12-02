@@ -786,7 +786,7 @@ export interface paths {
         };
         /**
          * List readable documents and folders
-         * @description Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants.
+         * @description Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants. The parent filter accepts a live or trashed parent in this view.
          */
         get: operations["listDocuments"];
         put?: never;
@@ -6723,7 +6723,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description A stable cursor page of authorized tree entries. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6759,7 +6759,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The created document and its content version. */
             201: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -6795,7 +6795,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description A page of ranked, readable document matches. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6825,7 +6825,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The current document and its content version. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -6895,7 +6895,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The updated document and its content version. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -6932,7 +6932,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The restored document at its original location. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -6967,7 +6967,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description One page of comments and replies, keyed by parent ID. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7004,7 +7004,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The stored comment or reply. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -7105,7 +7105,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The updated comment. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7140,7 +7140,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description One page of immutable content snapshots. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7171,7 +7171,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The selected version snapshot. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7206,7 +7206,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description The document after applying the selected snapshot. */
             200: {
                 headers: {
                     ETag: components["headers"]["DocumentETag"];
@@ -7244,7 +7244,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description One page of attachment metadata. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7281,7 +7281,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description Metadata for the stored attachment. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -7314,7 +7314,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description Metadata and an authorized cookie download path. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7401,7 +7401,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Document operation succeeded. */
+            /** @description A short-lived download URL for this attachment. */
             200: {
                 headers: {
                     [name: string]: unknown;

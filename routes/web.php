@@ -7,6 +7,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TelegramLinkController;
 use App\Http\Controllers\WorkSpaRedirectController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\WorkspaceInvitation;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
@@ -140,6 +141,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         Route::get('/lists', $redirectTablesAndLists)->name('lists');
 
         // Keep old Docs links and shortcuts working during the SPA migration.
+        // Skip the Inertia asset version check here so it cannot overwrite
+        // the redirect destination with the old URL.
         Route::get('/docs', function () {
             $slug = rawurlencode((string) request()->route('workspace_slug'));
             $path = SpaLinks::path("w/{$slug}/docs");
@@ -149,7 +152,7 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             // A plain visit redirects with 302. Inertia links need the
             // protocol handoff so the browser loads the SPA as a new page.
             return Inertia::location(redirect()->to($destination));
-        })->name('docs');
+        })->withoutMiddleware(HandleInertiaRequests::class)->name('docs');
 
         // Bookmarks keep their original query bytes. Inertia navigation uses
         // a location response so the old client leaves its application shell.

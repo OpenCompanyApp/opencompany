@@ -9,7 +9,7 @@ paths:
       operationId: listDocuments
       summary: List readable documents and folders
       tags: [Documents]
-      description: Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants.
+      description: Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants. The parent filter accepts a live or trashed parent in this view.
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Cursor'}
         - {$ref: '../shared.yaml#/components/parameters/Limit'}
@@ -17,7 +17,7 @@ paths:
         - {$ref: '#/components/parameters/DocumentStateFilter'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: A stable cursor page of authorized tree entries.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentPage'}
@@ -29,6 +29,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: createDocument
+      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder]
       summary: Create a document or folder
       tags: [Documents]
       parameters:
@@ -40,7 +41,7 @@ paths:
             schema: {$ref: '#/components/schemas/CreateDocumentInput'}
       responses:
         '201':
-          description: Document operation succeeded.
+          description: The created document and its content version.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -67,7 +68,7 @@ paths:
         - {$ref: '#/components/parameters/DocumentSearchQuery'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: A page of ranked, readable document matches.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentPage'}
@@ -87,7 +88,7 @@ paths:
       tags: [Documents]
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The current document and its content version.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -100,6 +101,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     patch:
       operationId: updateDocument
+      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder, precondition_failed, precondition_required]
       summary: Update a document
       tags: [Documents]
       description: Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
@@ -113,7 +115,7 @@ paths:
             schema: {$ref: '#/components/schemas/UpdateDocumentInput'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The updated document and its content version.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -130,6 +132,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     delete:
       operationId: trashDocument
+      x-error-codes: [role_read_only, system_document, document_editor_required]
       summary: Move a document and its live subtree to trash
       tags: [Documents]
       parameters:
@@ -149,6 +152,7 @@ paths:
       - {$ref: '#/components/parameters/DocumentId'}
     post:
       operationId: restoreDocument
+      x-error-codes: [role_read_only, system_document, document_editor_required, document_parent_not_folder]
       summary: Restore a trashed document and its batch in place
       tags: [Documents]
       description: The original parent must be active and writable. Restore the parent first if it is in trash.
@@ -156,7 +160,7 @@ paths:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The restored document at its original location.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -181,7 +185,7 @@ paths:
         - {$ref: '../shared.yaml#/components/parameters/Limit'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: One page of comments and replies, keyed by parent ID.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentCommentPage'}
@@ -193,6 +197,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: createDocumentComment
+      x-error-codes: [role_read_only]
       summary: Add a comment or reply
       tags: [Documents]
       parameters:
@@ -204,7 +209,7 @@ paths:
             schema: {$ref: '#/components/schemas/CreateDocumentCommentInput'}
       responses:
         '201':
-          description: Document operation succeeded.
+          description: The stored comment or reply.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentComment'}
@@ -237,6 +242,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     patch:
       operationId: updateDocumentComment
+      x-error-codes: [role_read_only, comment_owner_required]
       summary: Edit or resolve a comment
       tags: [Documents]
       parameters:
@@ -248,7 +254,7 @@ paths:
             schema: {$ref: '#/components/schemas/UpdateDocumentCommentInput'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The updated comment.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentComment'}
@@ -261,6 +267,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     delete:
       operationId: deleteDocumentComment
+      x-error-codes: [role_read_only, comment_owner_required]
       summary: Delete a comment
       tags: [Documents]
       parameters:
@@ -287,7 +294,7 @@ paths:
         - {$ref: '../shared.yaml#/components/parameters/Limit'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: One page of immutable content snapshots.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentVersionPage'}
@@ -308,7 +315,7 @@ paths:
       tags: [Documents]
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The selected version snapshot.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentVersion'}
@@ -324,6 +331,7 @@ paths:
       - {$ref: '#/components/parameters/VersionId'}
     post:
       operationId: restoreDocumentVersion
+      x-error-codes: [role_read_only, system_document, document_editor_required, precondition_failed, precondition_required]
       summary: Restore saved content and snapshot the replaced content
       tags: [Documents]
       parameters:
@@ -331,7 +339,7 @@ paths:
         - {$ref: '#/components/parameters/DocumentRestoreIfMatch'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: The document after applying the selected snapshot.
           headers:
             ETag: {$ref: '#/components/headers/DocumentETag'}
           content:
@@ -359,7 +367,7 @@ paths:
         - {$ref: '../shared.yaml#/components/parameters/Limit'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: One page of attachment metadata.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentAttachmentPage'}
@@ -371,6 +379,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     post:
       operationId: uploadDocumentAttachment
+      x-error-codes: [role_read_only, system_document, document_editor_required]
       summary: Upload one attachment
       tags: [Documents]
       parameters:
@@ -382,7 +391,7 @@ paths:
             schema: {$ref: '#/components/schemas/UploadDocumentAttachmentInput'}
       responses:
         '201':
-          description: Document operation succeeded.
+          description: Metadata for the stored attachment.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentAttachment'}
@@ -405,7 +414,7 @@ paths:
       tags: [Documents]
       responses:
         '200':
-          description: Document operation succeeded.
+          description: Metadata and an authorized cookie download path.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/DocumentAttachment'}
@@ -416,6 +425,7 @@ paths:
         default: {$ref: '../shared.yaml#/components/responses/Error'}
     delete:
       operationId: deleteDocumentAttachment
+      x-error-codes: [role_read_only, system_document, document_editor_required]
       summary: Delete a document attachment
       tags: [Documents]
       parameters:
@@ -452,13 +462,14 @@ paths:
       - {$ref: '#/components/parameters/AttachmentId'}
     post:
       operationId: createDocumentAttachmentDownloadUrl
+      x-error-codes: [role_read_only]
       summary: Issue a download URL that expires in five minutes
       tags: [Documents]
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       responses:
         '200':
-          description: Document operation succeeded.
+          description: A short-lived download URL for this attachment.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttachmentDownloadGrant'}
