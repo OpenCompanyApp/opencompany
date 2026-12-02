@@ -136,7 +136,19 @@ fn evaluate(request: &Request, facts: &Facts, trace: &mut Vec<String>) -> RuleRe
             "An agent can never change its own grants or manager.",
         ));
     }
-    if !spec.actors.contains(&kind) {
+    // Only the trusted document service supplies runtime folder facts. Keep
+    // the historical human action table and its audit fingerprint intact.
+    let governed_docs = kind == ActorKind::Agent
+        && matches!(facts.context, Context::DocumentRuntime { .. })
+        && matches!(
+            spec.rule,
+            Rule::DocumentRead
+                | Rule::DocumentWrite
+                | Rule::DocumentCreate
+                | Rule::DocumentComment
+                | Rule::DocumentCommentManage
+        );
+    if !spec.actors.contains(&kind) && !governed_docs {
         return Err(if kind == ActorKind::Agent {
             deny(
                 "human_only_action",

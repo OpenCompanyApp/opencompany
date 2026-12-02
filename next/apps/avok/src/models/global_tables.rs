@@ -960,3 +960,52 @@ pub(crate) async fn running_workspaces() -> laravel::Result<Vec<laravel::str::Uu
     .await?;
     rows.iter().map(|row| row.try_get("workspace_id")).collect()
 }
+
+/// Hold a read lock across document-tree and permission queries.
+pub(super) async fn inspect_document_snapshot<T>(
+    scope: &WorkspaceScope,
+    read: impl AsyncFnOnce() -> laravel::Result<T>,
+) -> laravel::Result<T> {
+    let id = scope.id();
+    db::transaction(async move |tx| {
+        db::query!(
+            tx,
+            "SELECT id FROM public.workspaces WHERE id = {id} FOR SHARE"
+        )
+        .scalar::<Uuid>()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+        Box::pin(read()).await
+    })
+    .await
+}
+
+/// Resolve folder grants for an actor known to belong to the selected workspace.
+pub(super) async fn document_folder_grants(
+    scope: &WorkspaceScope,
+    actor: &str,
+) -> laravel::Result<opencompany_authz::facts::Context> {
+    let workspace = scope.id();
+    let rows = db::query!(
+        "SELECT p.scope_key, p.permission
+        FROM public.agent_permissions p JOIN public.users u ON u.id = p.agent_id
+        WHERE u.id = {actor} AND u.workspace_id = {workspace} AND u.type = 'agent'
+          AND p.scope_type = 'folder'"
+    )
+    .select()
+    .await?;
+    let mut allowed_folders = Vec::new();
+    let mut denied_folders = Vec::new();
+    for row in rows {
+        let key = row.try_get("scope_key")?;
+        if row.try_get::<String>("permission")? == "allow" {
+            allowed_folders.push(key);
+        } else {
+            denied_folders.push(key);
+        }
+    }
+    Ok(opencompany_authz::facts::Context::DocumentRuntime {
+        allowed_folders,
+        denied_folders,
+    })
+}

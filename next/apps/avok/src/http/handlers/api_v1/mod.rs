@@ -2,6 +2,7 @@
 
 pub(crate) mod chat;
 pub(crate) mod client_config;
+pub(crate) mod docs;
 pub(crate) mod identity;
 
 /// Render a generic 404 regardless of whether a missing path resembles a

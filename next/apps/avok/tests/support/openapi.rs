@@ -45,6 +45,12 @@ pub fn assert_response<'a>(
                 .and_then(|header| header.to_str().ok()),
             Some("application/octet-stream"),
         );
+    } else if result
+        .pointer("/content/*~1*/schema/format")
+        .and_then(Value::as_str)
+        == Some("binary")
+    {
+        assert!(response.header("content-type").is_some());
     } else {
         assert!(
             response.text().is_empty(),
