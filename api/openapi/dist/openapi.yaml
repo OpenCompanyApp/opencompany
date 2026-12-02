@@ -1564,9 +1564,12 @@ paths:
     post:
       operationId: addChatReaction
       summary: Ensure a reaction on a message
-      description: Repeated or concurrent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update.
+      description: Independent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update. A retry with the same idempotency key replays the original successful status and body.
       tags:
         - Chat
+      x-error-codes:
+        - conflict
+        - validation_failed
       responses:
         '200':
           description: The existing reaction.
@@ -1586,6 +1589,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
         '422':
@@ -1596,6 +1601,15 @@ paths:
           $ref: '#/components/responses/Error'
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          description: Replays the committed 200 or 201 response for 24 hours. An in-progress request or a different payload using the same key returns 409.
       requestBody:
         required: true
         content:

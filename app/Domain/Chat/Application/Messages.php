@@ -139,7 +139,8 @@ class Messages
             'emoji' => $emoji,
         ], ['id' => Str::uuid()->toString()]);
         if ($reaction->wasRecentlyCreated) {
-            $this->invalidate($message, 'message.updated');
+            // A keyed API request commits the reaction and receipt together.
+            DB::afterCommit(fn () => $this->invalidate($message, 'message.updated'));
         }
 
         return $reaction;

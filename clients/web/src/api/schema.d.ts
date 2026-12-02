@@ -717,7 +717,7 @@ export interface paths {
         put?: never;
         /**
          * Ensure a reaction on a message
-         * @description Repeated or concurrent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update.
+         * @description Independent requests for the same message, authenticated actor, and emoji return the same reaction. Only creation publishes a message update. A retry with the same idempotency key replays the original successful status and body.
          */
         post: operations["addChatReaction"];
         delete?: never;
@@ -9894,6 +9894,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Replays the committed 200 or 201 response for 24 hours. An in-progress request or a different payload using the same key returns 409. */
+                "Idempotency-Key"?: string;
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -9930,6 +9932,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];

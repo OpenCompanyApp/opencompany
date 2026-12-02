@@ -84,9 +84,17 @@ class MessageController
 
     public function addReaction(CreateReactionRequest $request, string $workspace, string $channel, string $message): JsonResponse
     {
-        $reaction = $this->messages->addReaction($request->actor(), $this->resolve($request, $channel, $message), $request->validated('emoji'));
+        $actor = $request->actor();
+        $record = $this->resolve($request, $channel, $message, 'channel.post');
+        $ensure = function () use ($request, $actor, $record): JsonResponse {
+            $reaction = $this->messages->addReaction($actor, $record, $request->validated('emoji'));
 
-        return (new ReactionResource($reaction))->response()->setStatusCode($reaction->wasRecentlyCreated ? 201 : 200);
+            return (new ReactionResource($reaction))->response()->setStatusCode($reaction->wasRecentlyCreated ? 201 : 200);
+        };
+
+        return $request->hasHeader('Idempotency-Key')
+            ? app(IdempotentReplay::class)->run($request, $ensure)
+            : $ensure();
     }
 
     public function removeReaction(EmptyRequest $request, string $workspace, string $channel, string $message, string $reaction): Response
@@ -125,9 +133,9 @@ class MessageController
     }
 
     /** Readability is checked before looking up any child identifier. */
-    private function resolve(V1Request $request, string $channel, string $message): Message
+    private function resolve(V1Request $request, string $channel, string $message, string $action = 'channel.read'): Message
     {
-        $resolved = $this->channels->resolve($request->actor(), $channel);
+        $resolved = $this->channels->resolve($request->actor(), $channel, $action);
         $record = $resolved->messages()->findOrFail($message);
         $record->setRelation('channel', $resolved);
 

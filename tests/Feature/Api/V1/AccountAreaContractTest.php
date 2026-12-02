@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1;
 
 use App\Events\NotificationCreated;
 use App\Jobs\RecoverTelegramOperation;
+use App\Jobs\RunRoutineJob;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Document;
@@ -211,6 +212,7 @@ class AccountAreaContractTest extends TestCase
 
     public function test_telegram_panels_and_commands_resolve_exact_workspace_target_ids(): void
     {
+        Queue::fake();
         $user = User::factory()->create();
         $foreign = Workspace::create(['name' => 'Foreign Targets', 'slug' => 'foreign-targets']);
         foreach ([$this->workspace, $foreign] as $workspace) {
@@ -266,6 +268,12 @@ class AccountAreaContractTest extends TestCase
                 ->assertJsonPath('id', $id);
         }
         $this->assertOpenApi($this->postJson($here.'/panels/docs', $body + ['target_id' => 'document']), 'POST', $panel, 404);
+        $run = $body + ['target_id' => $routine->id, 'command' => 'run_routine'];
+        $runHeaders = ['Idempotency-Key' => 'run-exact-target'];
+        $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => 'routine', 'command' => 'run_routine'], $runHeaders), 'POST', $command, 404);
+        $this->assertOpenApi($this->postJson($here.'/commands', $run, $runHeaders), 'POST', $command, 202);
+        $this->assertOpenApi($this->postJson($here.'/commands', $run, $runHeaders), 'POST', $command, 202);
+        Queue::assertPushed(RunRoutineJob::class, 1);
         $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => $routine->id, 'command' => 'pause_routine']), 'POST', $command, 204);
         $this->assertOpenApi($this->postJson($here.'/commands', $body + ['target_id' => $task->id, 'command' => 'cancel_task']), 'POST', $command, 204);
         $this->assertFalse($routine->fresh()->is_active);

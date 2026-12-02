@@ -249,6 +249,35 @@ class ChatContractTest extends TestCase
         Event::assertDispatchedTimes(ChatMessageChanged::class, 1);
     }
 
+    public function test_reaction_receipts_replay_creation_and_existing_responses_after_authorization(): void
+    {
+        $actor = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel->id]);
+        $url = '/api/v1/workspaces/'.$this->workspace->id."/channels/{$channel->id}/messages/{$message->id}/reactions";
+        $path = self::WORKSPACE.self::MESSAGE.'/reactions';
+        $body = ['emoji' => '👍'];
+        $creation = ['Idempotency-Key' => 'create-reaction'];
+        $existing = ['Idempotency-Key' => 'ensure-existing-reaction'];
+        $this->actingAs($actor);
+        Event::fake([ChatMessageChanged::class]);
+
+        $created = $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 201);
+        $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 201)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, $body, $existing), 'POST', $path, 200)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, $body, $existing), 'POST', $path, 200)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, ['emoji' => '🎉'], $creation), 'POST', $path, 409);
+
+        // A receipt cannot bypass the current write policy.
+        $this->role($actor, 'viewer');
+        $this->assertOpenApi($this->postJson($url, $body, $creation), 'POST', $path, 403);
+        $this->assertSame(1, $message->reactions()->count());
+        Event::assertDispatchedTimes(ChatMessageChanged::class, 1);
+    }
+
     public function test_runtime_tasks_approvals_and_status_stay_within_the_readable_channel(): void
     {
         $actor = User::factory()->create();

@@ -64,8 +64,9 @@ IDs are resolved through membership. v1 never selects a workspace from the legac
 shares the account services, and new reset and verification mail links lead to the configured SPA.
 Device sessions and native bearer authentication are tracked in GIN-1754.
 
-Chat reaction POST returns the existing reaction on a repeat and emits one realtime update
-for a new reaction. Chat response cancellation conceals malformed, missing, and out-of-scope
+Chat reaction POST ensures one reaction per actor, message, and emoji. An optional idempotency
+key replays the original response, and only a committed insertion emits a realtime update.
+Chat response cancellation conceals malformed, missing, and out-of-scope
 task IDs with 404. Telegram Mini App v1 details and commands resolve exact target IDs in
 the signed workspace. Legacy Telegram links still accept their documented prefix shortcuts.
 
