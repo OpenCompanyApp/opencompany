@@ -187,7 +187,7 @@ pub(super) async fn record_digest(
     channel: &str,
     human: &str,
     text: String,
-) -> laravel::Result<()> {
+) -> laravel::Result<Uuid> {
     store(
         scope,
         setting,
@@ -208,8 +208,7 @@ pub(super) async fn record_digest(
         },
         None,
     )
-    .await?;
-    Ok(())
+    .await
 }
 
 /// Persist a redacted approval card. In the queue, eligibility is checked

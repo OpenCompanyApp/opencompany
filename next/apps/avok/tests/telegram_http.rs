@@ -18,8 +18,8 @@ use app::{
         runtime::{
             approvals::WorkApprovalHook,
             tools::{
-                Approval, ApprovalHook, CallSlot, RunBudgets, Tool, ToolContext, ToolPolicy, ToolSource,
-                ToolRegistry, ToolSpec,
+                Approval, ApprovalHook, CallSlot, RunBudgets, Tool, ToolContext, ToolPolicy,
+                ToolRegistry, ToolSource, ToolSpec,
             },
             turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
             worker::{PreparedRun, RuntimeHost, RuntimeWorker},

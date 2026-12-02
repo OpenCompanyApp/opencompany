@@ -24,7 +24,8 @@ pub(crate) use subscriptions::digest_subscriptions;
 
 pub(crate) use conversations::{
     Conversation, Mapping, bind_conversation, conversation, conversation_for_destination,
-    detach_invalid, map_message, mapping_for_external, mapping_for_message, remember_conversation,
+    detach_invalid, has_split_alias, map_message, mapping_for_external, mapping_for_message,
+    remember_conversation,
 };
 pub(crate) use deliveries::{
     Delivery, DeliveryDraft, claim_delivery, deliveries, delivery, delivery_state, due_deliveries,

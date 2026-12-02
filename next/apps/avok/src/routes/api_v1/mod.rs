@@ -76,10 +76,17 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
 
 /// Mount each area and render unknown paths using the API error contract.
 pub(crate) fn register(router: &mut Router) {
-    router.post(
-        "/webhooks/chat/telegram",
-        crate::domains::telegram::verify::webhook,
-    );
+    telegram_mini_app::register_legacy(router);
+    router
+        .middleware(
+            laravel::http::middleware::Throttle::per_minute(1200).bucket("telegram-webhook"),
+        )
+        .group(|router| {
+            router.post(
+                "/webhooks/chat/telegram",
+                crate::domains::telegram::verify::webhook,
+            );
+        });
     router.post(
         "/webhooks/telegram",
         crate::domains::telegram::verify::retired,

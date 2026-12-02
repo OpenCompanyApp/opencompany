@@ -303,3 +303,20 @@ pub(crate) async fn detach_invalid(scope: &WorkspaceScope, setting: &str) -> lar
     }
     Ok(())
 }
+
+/// Detect merged messages whose individual provider fragments cannot be
+/// edited without replacing someone else's text in the logical post.
+pub(crate) async fn has_split_alias(
+    scope: &WorkspaceScope,
+    mapping: &Mapping,
+) -> laravel::Result<bool> {
+    scope
+        .query::<Mapping>()
+        .filter(
+            Mapping::telegram_conversation_id.eq(mapping.telegram_conversation_id)
+                & Mapping::message_id.eq(&mapping.message_id)
+                & Mapping::mapping_type.eq("avok_split"),
+        )
+        .exists()
+        .await
+}

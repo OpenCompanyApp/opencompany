@@ -106,12 +106,14 @@ pub(crate) async fn deliveries(
         query.cursor.as_deref(),
     )
     .await?;
-    Ok(Json(page(rows, |row| {
-        json!({"id": row.id, "chat_id": row.chat_id, "telegram_message_id": row.telegram_message_id,
+    Ok(Json(page(rows, |row| delivery_resource(&row))))
+}
+
+fn delivery_resource(row: &telegram::Delivery) -> Value {
+    json!({"id": row.id, "chat_id": row.chat_id, "telegram_message_id": row.telegram_message_id,
         "method": row.request_payload.as_ref().and_then(crate::domains::telegram::deliver::method),
         "status": row.status, "attempts": row.attempts, "created_at": row.created_at.map(|time| time.to_string()),
         "sent_at": row.sent_at.map(|time| time.to_string())})
-    })))
 }
 
 /// Schedule one receipt replay or safe delivery retry with shared idempotency.
@@ -300,4 +302,38 @@ pub(crate) async fn configure(
     })
     .await?;
     Ok(body)
+}
+
+/// Queue one diagnostic send to the caller's own linked private chat.
+pub(crate) async fn test_delivery(
+    workspace: AuthorizedWorkspace,
+    principal: Principal,
+    request: Request,
+) -> laravel::Result<Response> {
+    use sha2::{Digest, Sha256};
+    crate::domains::workspace_admin::authorize(
+        &workspace,
+        &principal,
+        "settings.update",
+        workspace.facts(),
+    )
+    .await?;
+    let scope = workspace.scope();
+    let setting = operations::setting(scope).await?;
+    let fingerprint = Sha256::digest(serde_json::to_vec(&(
+        principal.id(),
+        request.header("idempotency-key"),
+    ))?);
+    let key = format!("test:{}", hex::encode(fingerprint));
+    let (status, body) = replay::command(scope, principal.id(), &request, &Value::Null, || {
+        Box::pin(async {
+            let row = operations::queue_test(&workspace, principal.id(), &setting, &key).await?;
+            Ok((
+                StatusCode::CREATED,
+                Json(json!({"target":row.chat_id,"delivery":delivery_resource(&row)})),
+            ))
+        })
+    })
+    .await?;
+    Ok(Response::new((status, body)))
 }

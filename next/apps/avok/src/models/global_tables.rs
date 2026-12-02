@@ -1383,3 +1383,17 @@ pub(crate) async fn telegram_display_name(
         .transpose()?
         .flatten())
 }
+
+/// Resolve already linked Telegram IDs of the authenticated human for a
+/// scoped private test delivery. The caller still checks a known bot lane.
+pub(crate) async fn telegram_external_ids(actor: &str) -> laravel::Result<Vec<String>> {
+    let rows = db::query!(
+        "SELECT external_id FROM public.user_external_identities
+        WHERE provider = 'telegram' AND user_id = {actor} ORDER BY created_at DESC, id LIMIT 20"
+    )
+    .select()
+    .await?;
+    rows.into_iter()
+        .map(|row| row.try_get("external_id"))
+        .collect()
+}

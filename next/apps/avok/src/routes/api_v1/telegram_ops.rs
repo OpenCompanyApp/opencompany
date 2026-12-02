@@ -14,5 +14,6 @@ pub(super) fn register(router: &mut Router) {
         router.post("/receipts/{receipt}/replay", telegram::recover);
         router.post("/deliveries/{delivery}/retry", telegram::recover);
         router.post("/repairs", telegram::repair);
+        router.post("/test-deliveries", telegram::test_delivery);
     });
 }

@@ -46,7 +46,10 @@ pub(super) async fn route(
     };
     // Business and guest events have different reply envelopes. Retain the
     // verified receipt without treating their IDs as standard Bot API lanes.
-    if !matches!(event.provider_kind.as_str(), "message" | "callback_query") {
+    if !matches!(
+        event.provider_kind.as_str(),
+        "message" | "edited_message" | "callback_query"
+    ) {
         return Ok(Outcome::state("ignored"));
     }
     let (Some(actor), Some(to)) = (&event.actor, &event.destination) else {
@@ -135,6 +138,34 @@ pub(super) async fn route(
             return Ok(Outcome::state("processed"));
         }
         return Ok(Outcome::state("ignored"));
+    }
+    if let EventKind::Edit { message } = &event.kind {
+        let Some(lane) = lane.filter(|lane| lane.active() && lane.destination() == *to) else {
+            return Ok(Outcome::state("ignored"));
+        };
+        let Some(mapping) = telegram::mapping_for_external(scope, &lane, &message.id)
+            .await?
+            .filter(|mapping| {
+                mapping.mapping_type == "avok_inbound"
+                    && mapping.avok_sender_id.as_deref() == Some(&actor.id)
+                    && lane.channel_id.as_deref() == Some(mapping.channel_id.as_str())
+            })
+        else {
+            return Ok(Outcome::state("ignored"));
+        };
+        // One part of a batched prompt cannot replace the other fragments.
+        if telegram::has_split_alias(scope, &mapping).await? {
+            return Ok(Outcome::state("ignored"));
+        }
+        chat::edit_message(
+            events,
+            &access,
+            &mapping.channel_id,
+            &mapping.message_id,
+            &message.text,
+        )
+        .await?;
+        return Ok(Outcome::state("processed"));
     }
     let messages: Vec<&Message> = batch
         .iter()

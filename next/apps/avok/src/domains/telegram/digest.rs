@@ -84,7 +84,8 @@ pub async fn run_due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<
                 );
                 let key = format!("digest:{}:{window}", sub.id);
                 deliver::record_digest(scope, &connection.id, &key, &lane, channel, &human, text)
-                    .await
+                    .await?;
+                Ok(())
             })
             .await?;
     }

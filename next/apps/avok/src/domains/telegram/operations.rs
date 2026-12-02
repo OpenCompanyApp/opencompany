@@ -195,3 +195,59 @@ pub(crate) async fn require_recovery_target(
 fn conflict(message: &'static str) -> laravel::Error {
     problem(StatusCode::CONFLICT, ErrorCode::Conflict, message)
 }
+
+/// Resolve a real private Telegram destination for the authenticated human.
+/// A test send cannot target a supplied chat ID or a different linked user.
+pub(crate) async fn queue_test(
+    workspace: &AuthorizedWorkspace,
+    human: &str,
+    setting: &str,
+    key: &str,
+) -> laravel::Result<telegram::Delivery> {
+    use crate::{
+        domains::chat::{ChatAccess, invalid},
+        models::global_tables,
+    };
+    use opencompany_channels::{ConversationKind, Destination};
+    let scope = workspace.scope();
+    scope
+        .serialize(async || {
+            for external in global_tables::telegram_external_ids(human).await? {
+                let to = Destination {
+                    channel: external,
+                    thread: None,
+                    kind: ConversationKind::Direct,
+                };
+                let Some(lane) = telegram::conversation_for_destination(scope, setting, &to)
+                    .await?
+                    .filter(|lane| lane.active() && lane.destination() == to)
+                else {
+                    continue;
+                };
+                let Some(channel) = &lane.channel_id else {
+                    continue;
+                };
+                ChatAccess::human(workspace, human)
+                    .readable_channel(channel)
+                    .await?;
+                let delivery = super::deliver::record_digest(
+                    scope,
+                    setting,
+                    key,
+                    &lane,
+                    channel,
+                    human,
+                    "OpenCompany Telegram test message.".to_owned(),
+                )
+                .await?;
+                return telegram::delivery(scope, delivery)
+                    .await?
+                    .ok_or_else(|| laravel::abort(404));
+            }
+            Err(invalid(
+                "telegram",
+                "Link your account and send a private message to the bot first.",
+            ))
+        })
+        .await
+}

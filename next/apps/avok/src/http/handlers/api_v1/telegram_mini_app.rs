@@ -99,15 +99,19 @@ pub(crate) async fn context(
 ) -> laravel::Result<Json<Value>> {
     let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
     let session = session(&settings, &path.workspace, &input.init_data).await?;
+    Ok(Json(context_resource(&session).await?))
+}
+
+async fn context_resource(session: &Session) -> laravel::Result<Value> {
     let scope = session.workspace.scope();
     let (name, slug) = global_tables::telegram_workspace_label(scope).await?;
-    Ok(Json(json!({
+    Ok(json!({
         "workspace": {"id": scope.id(), "name": name, "slug": slug},
-        "user": user(&session).await?,
+        "user": user(session).await?,
         "telegram": {"user_id": session.external, "username": session.verified["user"]["username"].as_str(),
             "start_param": session.verified["start_param"].as_str(), "chat_type": session.verified["chat_type"].as_str()},
         "panels": ["identity", "approvals"]
-    })))
+    }))
 }
 
 /// Read a panel using the launch identity and no ambient browser session.
@@ -118,29 +122,33 @@ pub(crate) async fn panel(
 ) -> laravel::Result<Json<Value>> {
     let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
     let session = session(&settings, &path.workspace, &input.init_data).await?;
-    if input
-        .target_id
-        .as_ref()
-        .is_some_and(|id| id.is_empty() || id.contains('\0') || id.chars().count() > 255)
-    {
+    Ok(Json(
+        panel_resource(&session, path.panel.as_deref(), input.target_id.as_deref()).await?,
+    ))
+}
+
+async fn panel_resource(
+    session: &Session,
+    panel: Option<&str>,
+    target: Option<&str>,
+) -> laravel::Result<Value> {
+    if target.is_some_and(|id| id.is_empty() || id.contains('\0') || id.chars().count() > 255) {
         return Err(invalid("target_id", "Enter a valid target ID."));
     }
-    if path.panel.as_deref() == Some("approvals") {
-        return Ok(Json(
-            mini_app::approvals(&session, input.target_id.as_deref()).await?,
-        ));
+    if panel == Some("approvals") {
+        return mini_app::approvals(session, target).await;
     }
-    if path.panel.as_deref() != Some("identity") {
+    if panel != Some("identity") || target.is_some() {
         return Err(laravel::abort(404));
     }
     let scope = session.workspace.scope();
     let (name, _) = global_tables::telegram_workspace_label(scope).await?;
     let display = global_tables::telegram_display_name(&session.external, &session.human).await?;
-    Ok(Json(json!({
+    Ok(json!({
         "type": "identity", "workspace": {"id": scope.id(), "name": name},
-        "user": user(&session).await?,
+        "user": user(session).await?,
         "telegram": {"user_id": session.external, "username": session.verified["user"]["username"].as_str(), "display_name": display}
-    })))
+    }))
 }
 
 async fn session(
@@ -260,4 +268,169 @@ pub(crate) async fn command(
     )
     .await?;
     Ok(status)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct LegacyRequest {
+    init_data: String,
+    workspace_id: Option<String>,
+    panel: Option<String>,
+    target_id: Option<String>,
+    action: Option<String>,
+    approval_id: Option<String>,
+    delivery_id: Option<String>,
+    receipt_id: Option<String>,
+}
+
+/// The historical discovery response keeps its original envelope, but still
+/// validates signatures before revealing any eligible workspace.
+pub(crate) async fn legacy_workspaces(
+    settings: Inject<TelegramSettings>,
+    body: Result<Json<LegacyRequest>, JsonRejection>,
+) -> laravel::Result<laravel::http::Response> {
+    let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
+    let result = async {
+        let sessions = mini_app::sessions(&settings, checked(&input.init_data)?).await?;
+        let external = sessions
+            .values()
+            .next()
+            .ok_or_else(mini_app::unlinked)?
+            .external
+            .clone();
+        let mut rows = Vec::new();
+        for session in sessions.into_values() {
+            let scope = session.workspace.scope();
+            let (name, slug) = global_tables::telegram_workspace_label(scope).await?;
+            rows.push(json!({"id": scope.id(), "name": name, "slug": slug,
+                "role": role(&session)?, "bot_username": session.connection.config.bot_username}));
+        }
+        rows.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+        Ok(json!({"telegram": {"user_id":external}, "workspaces":rows}))
+    }
+    .await;
+    legacy(result)
+}
+
+/// Resolve the same signed context while retaining the legacy response shape.
+pub(crate) async fn legacy_session(
+    settings: Inject<TelegramSettings>,
+    body: Result<Json<LegacyRequest>, JsonRejection>,
+) -> laravel::Result<laravel::http::Response> {
+    let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
+    let result = async {
+        let workspace = input
+            .workspace_id
+            .as_deref()
+            .ok_or_else(|| invalid("workspace_id", "Supply the workspace ID."))?;
+        let session = session(&settings, workspace, &input.init_data).await?;
+        context_resource(&session).await
+    }
+    .await;
+    legacy(result)
+}
+
+/// Read an available panel using the original route and placement keys.
+pub(crate) async fn legacy_panel(
+    settings: Inject<TelegramSettings>,
+    body: Result<Json<LegacyRequest>, JsonRejection>,
+) -> laravel::Result<laravel::http::Response> {
+    let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
+    let result = async {
+        let workspace = input
+            .workspace_id
+            .as_deref()
+            .ok_or_else(|| invalid("workspace_id", "Supply the workspace ID."))?;
+        let session = session(&settings, workspace, &input.init_data).await?;
+        let result =
+            panel_resource(&session, input.panel.as_deref(), input.target_id.as_deref()).await?;
+        Ok(json!({"panel": input.panel, "data": result}))
+    }
+    .await;
+    legacy(result)
+}
+
+/// Run the common governed approval or recovery operations from older WebViews.
+pub(crate) async fn legacy_action(
+    settings: Inject<TelegramSettings>,
+    body: Result<Json<LegacyRequest>, JsonRejection>,
+) -> laravel::Result<laravel::http::Response> {
+    use crate::domains::{telegram::operations, work::approvals};
+    let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
+    let result = async {
+        let workspace = input
+            .workspace_id
+            .as_deref()
+            .ok_or_else(|| invalid("workspace_id", "Supply the workspace ID."))?;
+        let session = session(&settings, workspace, &input.init_data).await?;
+        operations::require(&session.workspace, &session.human, "workspace.write")?;
+        let action = input
+            .action
+            .as_deref()
+            .ok_or_else(|| invalid("action", "Supply a Telegram action."))?;
+        let scope = session.workspace.scope();
+        let data = match action {
+            "approve_approval" | "reject_approval" => {
+                let id = input
+                    .approval_id
+                    .as_deref()
+                    .ok_or_else(|| invalid("approval_id", "Supply the approval ID."))?;
+                let row = approvals::resolve_for_human(
+                    &session.workspace,
+                    &session.human,
+                    id,
+                    if action == "approve_approval" {
+                        "approved"
+                    } else {
+                        "rejected"
+                    },
+                )
+                .await?;
+                json!({"approval":mini_app::approvals(&session, Some(&row.id)).await?})
+            }
+            "replay_telegram_receipt" | "retry_telegram_delivery" => {
+                operations::require(&session.workspace, &session.human, "settings.update")?;
+                let receipt = action == "replay_telegram_receipt";
+                let id = if receipt {
+                    input.receipt_id
+                } else {
+                    input.delivery_id
+                }
+                .and_then(|id| Uuid::parse_str(&id).ok())
+                .ok_or_else(|| laravel::abort(404))?;
+                if receipt {
+                    operations::replay(scope, &session.connection.id, id).await?;
+                } else {
+                    operations::retry(scope, &session.connection.id, id).await?;
+                }
+                json!({"status":"queued"})
+            }
+            _ => return Err(invalid("action", "This Telegram action is unavailable.")),
+        };
+        Ok(json!({"action":action,"data":data}))
+    }
+    .await;
+    legacy(result)
+}
+
+fn legacy(result: laravel::Result<Value>) -> laravel::Result<laravel::http::Response> {
+    use laravel::http::{Json as LaravelJson, Response, StatusCode};
+    match result {
+        Ok(mut body) => {
+            body["ok"] = Value::Bool(true);
+            Ok(Response::new(LaravelJson(body)))
+        }
+        Err(error) if matches!(error.status().as_u16(), 401 | 403 | 404 | 409) => {
+            let code = match error.status() {
+                StatusCode::UNAUTHORIZED => "invalid_init_data",
+                StatusCode::FORBIDDEN => "forbidden",
+                StatusCode::NOT_FOUND => "not_found",
+                _ => "conflict",
+            };
+            Ok(Response::new((
+                error.status(),
+                LaravelJson(json!({"ok":false, "error":code})),
+            )))
+        }
+        Err(error) => Err(error),
+    }
 }
