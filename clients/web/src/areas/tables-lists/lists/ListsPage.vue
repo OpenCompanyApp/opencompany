@@ -124,6 +124,7 @@
 
     <Modal v-model:open="mobileProjectsOpen" title="Projects">
       <ListsProjectList
+        compact
         :tasks="listItems"
         :selected-id="selectedProjectId"
         @select="handleProjectSelect"

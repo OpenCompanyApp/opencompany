@@ -4,7 +4,7 @@
     <div class="p-4 border-b border-neutral-200 dark:border-neutral-700">
       <div class="flex items-center justify-between mb-3">
         <div>
-          <h2 class="text-sm font-semibold text-neutral-900 dark:text-white">Projects</h2>
+          <h2 v-if="!compact" class="text-sm font-semibold text-neutral-900 dark:text-white">Projects</h2>
           <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
             {{ projectCount }} {{ projectCount === 1 ? 'project' : 'projects' }}
           </p>
@@ -116,6 +116,7 @@ import ProjectTreeItem from './ProjectTreeItem.vue'
 const props = defineProps<{
   tasks: ListItem[]
   selectedId: string | null
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -141,9 +142,17 @@ const totalTaskCount = computed(() =>
 const filteredProjects = computed(() => {
   if (!searchQuery.value) return projects.value
   const query = searchQuery.value.toLowerCase()
-  return projects.value.filter(p =>
-    p.title.toLowerCase().includes(query)
-  )
+  const byId = new Map(projects.value.map(project => [project.id, project]))
+  const matches = new Set<string>()
+  for (const project of projects.value) {
+    if (!project.title.toLowerCase().includes(query)) continue
+    let current: ListItem | undefined = project
+    while (current && !matches.has(current.id)) {
+      matches.add(current.id)
+      current = current.parent_id ? byId.get(current.parent_id) : undefined
+    }
+  }
+  return projects.value.filter(project => matches.has(project.id))
 })
 
 const displayedProjects = computed(() => filteredProjects.value)

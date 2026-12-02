@@ -117,6 +117,9 @@ final class TablesListsContractTest extends TestCase
         $this->assertOpenApi($captured, 'GET', self::PREFIX.$path.'/signed', 200)
             ->assertJsonPath('rows.0.data.'.$column, 'Monitor');
         $this->get($link.'&extra=tampered')->assertForbidden();
+        $this->travel(6)->minutes();
+        $this->get($link)->assertForbidden();
+        $this->travelBack();
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $actor->id)->delete();
         $this->get($link)->assertNotFound();
     }
@@ -220,6 +223,52 @@ final class TablesListsContractTest extends TestCase
                 $this->operation($method, $path, 403, $params)->assertJsonPath('code', 'role_read_only');
             }
         }
+    }
+
+    public function test_area_forms_and_cursor_parameters_are_validated_before_resource_queries(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $params = array_fill_keys(['table', 'row', 'column', 'view', 'item', 'status', 'template'], Str::uuid()->toString());
+        $invalidBodies = [
+            ['POST', '/tables', ['name' => []], 'name'],
+            ['PATCH', '/tables/{table}', ['icon' => []], 'icon'],
+            ['POST', '/tables/{table}/columns', ['name' => 'Column', 'type' => 'invalid'], 'type'],
+            ['PATCH', '/tables/{table}/columns/{column}', ['order' => -1], 'order'],
+            ['PUT', '/tables/{table}/columns/order', ['positions' => [['id' => 'invalid', 'position' => 0]]], 'positions.0.id'],
+            ['POST', '/tables/{table}/rows', ['data' => 'invalid'], 'data'],
+            ['PATCH', '/tables/{table}/rows/{row}', ['data' => [], 'replace' => 'invalid'], 'replace'],
+            ['POST', '/tables/{table}/rows/bulk-create', ['rows' => [[]]], 'rows.0.data'],
+            ['POST', '/tables/{table}/rows/bulk-trash', ['row_ids' => ['invalid']], 'row_ids.0'],
+            ['POST', '/tables/{table}/views', ['name' => 'View', 'type' => 'invalid'], 'type'],
+            ['PATCH', '/tables/{table}/views/{view}', ['config' => ['group_by_column_id' => 'invalid']], 'config.group_by_column_id'],
+            ['POST', '/tables/{table}/import', ['format' => 'csv'], 'file'],
+            ['POST', '/tables/{table}/export/download-url', ['format' => 'invalid'], 'format'],
+            ['POST', '/list-items', ['title' => 'Item', 'priority' => 'invalid'], 'priority'],
+            ['PATCH', '/list-items/{item}', ['due_date' => 'tomorrow'], 'due_date'],
+            ['PUT', '/list-items/order', ['positions' => [['id' => 'item']]], 'positions.0.position'],
+            ['POST', '/list-items/{item}/comments', ['content' => ''], 'content'],
+            ['POST', '/list-statuses', ['name' => 'Open', 'is_done' => 'invalid'], 'is_done'],
+            ['PATCH', '/list-statuses/{status}', ['is_default' => 'invalid'], 'is_default'],
+            ['PUT', '/list-statuses/order', ['positions' => []], 'positions'],
+            ['POST', '/list-templates', ['name' => 'Template'], 'default_title'],
+            ['PATCH', '/list-templates/{template}', ['estimated_cost' => -2], 'estimated_cost'],
+            ['POST', '/list-templates/{template}/items', ['title' => 'Item'], 'parent_id'],
+        ];
+
+        foreach ($invalidBodies as [$method, $path, $body, $field]) {
+            $this->operation($method, $path, 422, $params, $body)->assertJsonValidationErrors($field);
+        }
+
+        foreach ([
+            '/tables', '/tables/stats', '/tables/{table}/columns', '/tables/{table}/rows', '/tables/{table}/views',
+            '/list-items', '/list-items/{item}/comments', '/list-statuses', '/list-templates', '/list-assignees', '/list-channels',
+        ] as $path) {
+            $this->operation('GET', $path, 422, $params, query: ['limit' => 101])->assertJsonValidationErrors('limit');
+        }
+
+        $this->operation('GET', '/tables/{table}/export', 422, $params, query: ['format' => 'invalid'])->assertJsonValidationErrors('format');
+        $this->operation('DELETE', '/list-statuses/{status}', 422, $params, query: ['replacement_status' => str_repeat('a', 51)])
+            ->assertJsonValidationErrors('replacement_status');
     }
 
     private function url(string $path, array $params = [], array $query = []): string

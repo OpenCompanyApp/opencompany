@@ -171,7 +171,7 @@
             'hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors',
             sizeConfig[size].emptyButton
           ]"
-          @click="$emit('addTask', props.statuses?.find(status => status.is_default)?.slug ?? props.statuses?.[0]?.slug ?? 'backlog')"
+          @click="$emit('addTask', defaultStatus.value)"
         >
           <Icon name="ph:plus-bold" class="w-4 h-4" />
           <span>Create task</span>
@@ -406,6 +406,8 @@ const tasksByStatus = computed(() => {
   return grouped
 })
 
+const defaultStatus = computed(() => props.statuses?.find(status => status.is_default)?.slug
+  ?? props.statuses?.find(status => !status.is_done)?.slug ?? 'backlog')
 const totalTasks = computed(() => props.tasks.length)
 
 const columnStats = computed<ColumnStat[]>(() => {
@@ -449,7 +451,7 @@ const handleKeydown = (event: KeyboardEvent) => {
     case 'n':
       if (props.canCreate) {
         event.preventDefault()
-        emit('addTask', props.statuses?.find(status => status.is_default)?.slug ?? props.statuses?.[0]?.slug ?? 'backlog')
+        emit('addTask', defaultStatus.value)
       }
       break
   }

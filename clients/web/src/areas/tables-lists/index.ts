@@ -7,7 +7,13 @@ export const nav: NavItem[] = [
 ]
 
 export const routes: RouteRecordRaw[] = [
-  { path: 'tables', name: 'tables', component: () => import('./tables/TablesPage.vue') },
-  { path: 'tables/:tableId', name: 'table', props: true, component: () => import('./tables/TablePage.vue') },
+  {
+    path: 'tables',
+    name: 'tables',
+    component: () => import('./tables/TablesLayout.vue'),
+    children: [
+      { path: ':tableId', name: 'table', props: true, component: () => import('./tables/TablePage.vue') },
+    ],
+  },
   { path: 'lists', name: 'lists', component: () => import('./lists/ListsPage.vue') },
 ]

@@ -67,10 +67,8 @@
       <SearchInput
         v-model="searchQuery"
         placeholder="Search..."
-        class="w-36 sm:w-48 shrink-0"
+        class="min-w-32 flex-1"
       />
-
-      <div class="flex-1" />
 
       <Button
         variant="ghost"

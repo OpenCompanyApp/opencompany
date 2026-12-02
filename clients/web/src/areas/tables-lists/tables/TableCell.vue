@@ -108,7 +108,7 @@
         <span v-else class="text-sm text-neutral-400 flex-1 truncate">{{ value || '-' }}</span>
         <button
           type="button"
-          class="p-0.5 opacity-0 group-hover/url:opacity-100 rounded hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-all shrink-0"
+          class="p-0.5 opacity-100 md:opacity-0 md:group-hover/url:opacity-100 md:focus:opacity-100 rounded hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-all shrink-0"
           @click="startEditingUrl"
         >
           <Icon name="ph:pencil" class="w-3.5 h-3.5 text-neutral-400" />
@@ -141,7 +141,7 @@
         <span v-else class="text-sm text-neutral-400 flex-1">-</span>
         <button
           type="button"
-          class="p-0.5 opacity-0 group-hover/email:opacity-100 rounded hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-all shrink-0"
+          class="p-0.5 opacity-100 md:opacity-0 md:group-hover/email:opacity-100 md:focus:opacity-100 rounded hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-all shrink-0"
           @click="startEditingEmail"
         >
           <Icon name="ph:pencil" class="w-3.5 h-3.5 text-neutral-400" />

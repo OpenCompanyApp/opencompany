@@ -65,38 +65,36 @@ final class ManageTables
      */
     public function addRows(DataTable $table, iterable $cells, ?string $creatorId, bool $strict = false): Collection
     {
-        return DB::transaction(function () use ($table, $cells, $creatorId, $strict): Collection {
-            $columns = $strict ? array_fill_keys($table->columns()->pluck('id')->all(), true) : null;
-            $rows = (new DataTableRow)->newCollection();
-            foreach ($cells as $data) {
-                if ($columns !== null) {
-                    $this->checkCellKeys($data, $columns);
-                }
-                $rows->push($table->rows()->create(['data' => $data, 'created_by' => $creatorId]));
-            }
-
-            return $rows;
-        });
+        return DB::transaction(fn (): Collection => (new DataTableRow)->newCollection(
+            iterator_to_array($this->insertRows($table, $cells, $creatorId, $strict), preserve_keys: false),
+        ));
     }
 
     /**
      * Consume the import atomically without keeping every persisted model in memory.
      *
-     * @param  iterable<array<string, mixed>>  $cells
+     * @param  iterable<array<array-key, mixed>>  $cells
      */
     public function importRows(DataTable $table, iterable $cells, string $creatorId): int
     {
-        return DB::transaction(function () use ($table, $cells, $creatorId): int {
-            $columns = array_fill_keys($table->columns()->pluck('id')->all(), true);
-            $count = 0;
-            foreach ($cells as $data) {
-                $this->checkCellKeys($data, $columns);
-                $table->rows()->create(['data' => $data, 'created_by' => $creatorId]);
-                $count++;
-            }
+        return DB::transaction(fn (): int => iterator_count($this->insertRows($table, $cells, $creatorId, strict: true)));
+    }
 
-            return $count;
-        });
+    /**
+     * Yield persisted rows to a caller that owns the transaction boundary.
+     *
+     * @param  iterable<array<array-key, mixed>>  $cells
+     * @return \Generator<int, DataTableRow>
+     */
+    private function insertRows(DataTable $table, iterable $cells, ?string $creatorId, bool $strict): \Generator
+    {
+        $columns = $strict ? array_fill_keys($table->columns()->pluck('id')->all(), true) : null;
+        foreach ($cells as $data) {
+            if ($columns !== null) {
+                $this->checkCellKeys($data, $columns);
+            }
+            yield $table->rows()->create(['data' => $data, 'created_by' => $creatorId]);
+        }
     }
 
     /**

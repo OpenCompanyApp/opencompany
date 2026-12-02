@@ -4,12 +4,9 @@
     <form class="space-y-4" @submit.prevent="handleSubmit">
       <!-- Name -->
       <div>
-        <label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-          Name
-        </label>
         <Input
           v-model="form.name"
-          aria-label="Table name"
+          label="Name"
           placeholder="e.g., Customer Database"
           required
         />
