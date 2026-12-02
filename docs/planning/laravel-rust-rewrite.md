@@ -43,14 +43,16 @@ in production.**
   are the oracle, and the PHP app is the reference until cutover.
 - **PHP freezes now:** fixes and security only. New backend features (the MCP client rebuild, Drive,
   routines from chat, artifacts) are built in Rust, not twice.
-- **Effort:** about **95 to 130 agent sessions**. With four to six sessions in parallel, that is
-  roughly **7 to 10 weeks** of calendar time, including review and CI waits. The range is wide: the
-  VFS shell and the agent runtime are the uncertain parts.
+- **Effort:** about **100 to 135 agent sessions** (the tier without a computer added about six to
+  R4). With four to six sessions in parallel, that is roughly **7 to 10 weeks** of calendar time,
+  including review and CI waits. The range is wide: the VFS shell and the agent runtime are the
+  uncertain parts.
 - **Phase 1 product work:** the backend part pauses for the length of the rewrite; the SPA and the
   `oc` CLI continue against the spec, so the pause costs less than it looks.
 - **Top risks:** a framework that is three days old (0.x, pinned to `=0.1.4`); the AI runtime has no
   Rust equivalent of `laravel/ai`, so we write our own (about 10k lines); the VFS shell (awk, sed and
-  jq interpreters) must match byte for byte; momentum on the product while the port runs.
+  jq interpreters) must match byte for byte, except the audited defects marked `expected_fix`
+  (GIN-2798); momentum on the product while the port runs.
 - **Go now** for everything (owner decision 1). The cutover (R7) happens when the parity gates are
   green and the SPA covers daily use.
 
@@ -76,7 +78,7 @@ is comment-heavy by policy.
 
 | Area | Lines | What it does | Complexity |
 |---|---:|---|---|
-| `Domain/Vfs` | 32,175 | The agent-facing virtual filesystem: a safe Unix-like shell (lexer, pipes, paging) with its own `awk`, `sed`, `jq`, `diff` and `printf` engines (15.2k), mounts over every workspace object (14.5k), schema and guide generation, audit sink | **High:** largest area, security-critical, behaviour must match exactly |
+| `Domain/Vfs` | 32,175 | The agent-facing virtual filesystem: a safe Unix-like shell (lexer, pipes, paging) with its own `awk`, `sed`, `jq`, `diff` and `printf` engines (15.2k), mounts over every workspace object (14.5k), schema and guide generation, audit sink | **High:** largest area, security-critical, behaviour must match exactly except the vectors marked `expected_fix` (GIN-2798) |
 | `app/Agents` (tools and runtime) | 21,773 | `OpenCompanyAgent`, 153 tool classes in 17 families, `ToolRegistry`, run objects, subagent orchestration | **High:** every tool is written against `laravel/ai`'s tool contract |
 | `Domain/Chat` (Telegram) | 10,634 | App-owned Telegram runtime: webhook pipeline (one 5,146-line class), receipts and idempotency, cards, notifications, digest, Mini App verifier | **High:** external I/O, idempotency, one oversized class |
 | `app/Services` | 13,625 | Older service layer: Telegram service, approval execution, files, mruby sandbox, memory (chunking, embeddings, hybrid search, reranking, compaction), MCP client, Chatogrator bridge, model catalogs | **Med-High** |
@@ -408,16 +410,50 @@ Chatogrator package (12.4k lines). The rewrite replaces both with one modular sy
 
 - **`crates/vfs-shell` (framework-free):** lexer, pipes, redirections, paging cursors, budgets, and
   the `awk`, `sed`, `jq`, `diff` and `printf` engines. Port by hand from the PHP parsers. An existing
-  Rust jq (`jaq`) is tempting, but output must match the PHP engine exactly, so we only adopt it if
-  it passes the golden cases unchanged.
+  Rust jq (`jaq`) is tempting, but output must match the PHP engine exactly, except the vectors
+  marked `expected_fix`, so we only adopt it if it passes the golden cases unchanged. The parser and
+  executor are built for the full bash-like grammar from the start (GIN-2799, see
+  [Tier without a computer](#tier-without-a-computer)), not for PHP's smaller grammar.
 - **Golden cases first:** before porting, turn the 24 VFS feature test files (11.2k lines) into
   language-neutral cases (`command + fixture → stdout, stderr, exit code, events`) that the PHP app
-  produces and both implementations run, as the authorization vectors do.
+  produces and both implementations run, as the authorization vectors do. Rust output must match PHP
+  exactly, **except vectors marked `expected_fix`** (GIN-2798): those encode defects found in the
+  [2026-11 VFS audit](../architecture/vfs-agent-friendliness-audit-2026-11.md) (truncated-read
+  write-back, exception-only exit codes, newlines not separating commands, multi-argument `rm`, and
+  others), and Rust produces the fixed output recorded in the vector instead of porting the bug.
 - **Mounts in the app:** the 13 built-in mounts call the same domain services as the API, through the
   authorization engine and the on-behalf-of intersection. The mount registry stays the extension
   point for connector, skill and app mounts.
 - **Tool schemas:** snapshot every tool's JSON schema and guide text from PHP; the Rust tools must
   emit the same, because prompts and evals depend on them.
+
+### Tier without a computer
+
+Owner decision, 2026-12-02 (epic GIN-2797). Design: [computerless-tier.md](computerless-tier.md).
+
+Agents without a computer get VFS plus mruby Code Mode as their full workspace, and the rewrite builds
+the pieces that make that real: the shell grows to a full bash-like grammar so the VFS emulates a
+computer as fully as we can in Rust, and every write still lands as one governed change set through a
+copy-on-write overlay.
+
+| Piece | Ticket | Where | When |
+|---|---|---|---|
+| `expected_fix` exemptions in the golden cases | GIN-2798 | `tests/conformance/vfs-shell/` | Now, before the shell port reaches those paths |
+| Full shell grammar (variables, control flow, functions, substitution, heredocs) | GIN-2799 | `crates/vfs-shell` | R4 |
+| Copy-on-write overlay, one change set per run | GIN-2800 | app (VFS) | Starts in R4; committing into change sets lands with R5 |
+| Text projections for PDF, Office files and images | GIN-2801 | `crates/doc-worker` (sandboxed child process) | R4 |
+| `sql` and `app.sql` on DataFusion | GIN-2802 | `crates/sql` | After cutover |
+| `app.render.*`: Typst PDF, XLSX, charts, DOCX | GIN-2803 | `crates/doc-worker` | After cutover |
+| Durable routine steps, `app.state`, `job` profile | GIN-2804 | app (routines) | After cutover |
+| Missing mounts (`/issues`, `/connections`, `/artifacts`, `/skills`, `/scratch`, `/repos`) | GIN-2805 | app (VFS) | `/issues` in R5; the rest after cutover |
+| Guarded web fetch, optional stateless render sidecar | GIN-2806 | `crates/net`, `crates/web` | Fetch in R6; sidecar after cutover |
+| WASI programs over the overlay (spike) | GIN-2807 | spike | After cutover |
+| Agent ergonomics: shell session and layout, git-style change sets, `/bin` tools, writable files, `sudo` approvals, process model on routines, `curl` and `mail`, `ruby -e`, familiar utility names | GIN-2808 to GIN-2816 | `crates/vfs-shell`, app | Session state in R4; the rest after cutover |
+| Real-life scenario commands: `llm`, audio and vision, parallel batches with batch approval, templating and PDF forms, XLSX editing on IronCalc, connections and events as SQL tables, claims, dry runs and snapshots, Belgian business utilities, redline, `artifact` | GIN-2818 to GIN-2828 | `crates/vfs-shell`, `crates/doc-worker`, `crates/sql`, app | After cutover |
+
+Rules that hold across all of it: no host process execution; parsers of untrusted files never run in
+the server process; mruby stays the only Code Mode scripting runtime; SQL runs on DataFusion, not
+DuckDB, so self-host stays one binary.
 
 ### Governance, carried by the vectors
 
@@ -490,8 +526,12 @@ next/
     src/config/ src/console/ database/migrations/ tests/
   crates/authz/         policy engine; runs tests/conformance/authorization unchanged
   crates/ai/            wire formats, streaming, embeddings, rerank, usage
-  crates/vfs-shell/     lexer, awk, sed, jq, diff, printf, budgets
+  crates/vfs-shell/     lexer, parser and executor for the bash-like grammar, awk, sed, jq, diff,
+                        printf, budgets
+  crates/net/           SSRF-safe HTTP client
   crates/stream/        event envelope and stream protocol types
+  crates/doc-worker/    sandboxed child process: text extraction (R4), rendering (after cutover)
+  crates/sql/           DataFusion over permitted Tables and tabular files (after cutover)
   api/openapi.yaml      the /api/v1 contract (also consumed by the SPA and oc)
 ```
 
@@ -523,16 +563,25 @@ different sessions can do at the same time.
 | **R1 · Platform** | `crates/authz` passing all 197 vectors; ledger; auth (sessions, PATs, host tokens, device flow, composite guard); workspaces, members, invitations, roles; event log; realtime gateway (SSE and WebSocket, cursors, resume); vault and credential broker | Vectors green; a signed-in SPA receives live events; `oc login` works against Rust | 12–16 | authz (can start before R0 ends) · auth · realtime |
 | **R2 · Messenger core** | Channels, DMs, threads, messages, reactions, pins, attachments into one Files store, notifications, search, presence and typing, Home feed basics | The SPA runs human-to-human chat on Rust | 8–10 | Channels and messages · files · search and Home |
 | **R3 · AI runtime** | `crates/ai` (five formats, streaming, caching, usage and cost, embeddings, rerank); catalog as data; Codex OAuth; AI Gateway with streaming; tool trait and loop; run control plane (runs, leases, heartbeats, reconcile, idempotent executor, approvals wrapping, delegation guard); prompt frame, memory, compaction | An agent answers in a DM with streaming, tool calls and an approval card; recorded fixtures pass for all five formats; Codex sign-in works | 18–24 | crates/ai · run control plane · memory |
-| **R4 · VFS, tools and Code Mode** | `crates/vfs-shell`; mounts; 153 tools (many become thin wrappers over VFS and domain services); tool schemas identical to the snapshots; mruby host on the engine's library target | VFS golden cases and schema snapshots green; mruby security tests pass; Code Mode and VFS live evals match PHP's results | 22–30 | Shell engines · mounts · tool families · Code Mode |
+| **R4 · VFS, tools and Code Mode** | `crates/vfs-shell` with the full bash-like grammar and persistent session state (GIN-2799, GIN-2808); copy-on-write overlay (GIN-2800); text projections in the sandboxed `crates/doc-worker` (GIN-2801); mounts; 153 tools (many become thin wrappers over VFS and domain services); tool schemas identical to the snapshots; mruby host on the engine's library target | VFS golden cases green (`expected_fix` vectors with the fixed output) plus the new grammar vectors; schema snapshots green; mruby security tests pass; Code Mode and VFS live evals match or beat PHP's results | 28–38 | Shell engines · mounts · tool families · Code Mode |
 | **R5 · Work objects and routines** | Tables, Lists folded into Issues, Docs (versions, comments, sharing, optimistic concurrency), calendar and ICS, routines and the scheduler, change records and "revert this run", trash and purge | Ported feature scenarios green; routines tick and run; revert works | 12–16 | Tables · Docs · routines · calendar |
 | **R6 · Edges** | Telegram and Mini App; web search and fetch; MCP client on `rmcp` with pinned tool definitions; one SSRF-safe HTTP client; SMTP transport | Telegram fixtures green and a live bot works end to end; MCP servers connect with SSRF tests passing | 10–14 | Telegram · MCP and SSRF · web |
 | **R7 · Parity and cutover** | Full contract suite; eval reruns; data takeover rehearsal; Docker image and compose for self-host; docs (`CURRENT_STATE`, README); move `next/` to root, delete PHP | All gates in [Cutover](#cutover) green | 5–8 | Image and self-host · docs · rehearsal |
-| **Total** | | | **95–128** | |
+| **Total** | | | **101–136** | |
 
 At four to six sessions in parallel, plus review, CI and the owner's reading time, that is about
 **7 to 10 weeks**. The critical path is R0 → R1 → R3 → R4 → R7; R2, R5 and R6 fill the parallel
 lanes. Estimates are relative to Ginger's first Laravel for Rust ports and are uncertain by a
 factor of about 1.5 either way.
+
+### After cutover: the rest of the tier without a computer
+
+These build on the Rust backend once it is live, and are not cutover gates: `sql` on DataFusion
+(GIN-2802), `app.render.*` (GIN-2803), durable routine steps and `app.state` (GIN-2804), the mounts
+other than `/issues` (GIN-2805), the render sidecar (GIN-2806), the WASI spike (GIN-2807) and the agent
+ergonomics layer apart from session state (GIN-2809 to GIN-2816) and the real-life scenario commands
+(GIN-2818 to GIN-2828). Order and scope are in
+[computerless-tier.md](computerless-tier.md#order-of-work).
 
 ### What is deliberately left out
 
@@ -548,7 +597,7 @@ four layers instead:
 
 | Layer | What | Runs against |
 |---|---|---|
-| 1. Language-neutral vectors | The 197 authorization cases (exist); VFS golden cases; tool-schema snapshots; provider stream fixtures; Telegram webhook fixtures | PHP (produces and checks them) and Rust |
+| 1. Language-neutral vectors | The 197 authorization cases (exist); VFS golden cases (PHP's output, except vectors marked `expected_fix`, GIN-2798) and vectors for the new shell grammar (GIN-2799); tool-schema snapshots; provider stream fixtures; Telegram webhook fixtures | PHP (produces and checks them) and Rust |
 | 2. Contract tests | Every `/api/v1` response validated against the OpenAPI document; scenario tests written once against the generated TypeScript client, so the SPA team can reuse them | The Rust binary in CI |
 | 3. Ported scenarios | Each domain's pull request maps its PHP test methods (1,331 in total) to Rust tests or to "dropped, because …". Scenarios, not line-by-line ports | Rust (`#[laravel::test]`, PostgreSQL copies) |
 | 4. Live evals | The Code Mode GLM evals (6/6 on PHP) and VFS evals | Rust, compared with PHP's last results |
@@ -652,7 +701,8 @@ PHP ignores. After the window, a reviewed PR drops the PHP-only tables.
 | **Missing modules** (Sanctum, OpenAPI, global scopes, soft deletes, SMTP, production WebSockets, 2FA) | Certain | All planned for above; each is small except the token and OAuth work |
 | **`arbitrary_precision` breaks JSON parsing** in our LLM, MCP or Telegram code | Medium | Test all JSON paths under the app's feature set; recorded fixtures per provider; watch #461 |
 | **AI ecosystem gaps.** No `laravel/ai` equivalent; provider APIs change often | Medium | Own thin wire formats with recorded fixtures; the catalog stays data |
-| **VFS behaviour drift** (awk, sed, jq output differs) | Medium | Golden cases from PHP before porting; evals before cutover |
+| **VFS behaviour drift** (awk, sed, jq output differs) | Medium | Golden cases from PHP before porting, with audited defects marked `expected_fix` so bugs are fixed rather than ported (GIN-2798); evals before cutover |
+| **Shell grammar growth** (GIN-2799). A bash-like grammar is a large surface: more code to get right, more ways to run away, and a bigger R4 on the critical path | High | Owner decision: worth it. Use a proven parser (`brush-parser`) and keep our own executor; hard budgets on steps, wall time, output, loops and recursion; no host exec; vectors from real bash; review R4 size after the grammar lands and move ergonomics work after cutover if it slips |
 | **Workspace scoping without global scopes** (a missed filter is a cross-workspace leak) | Medium | One scope helper, a CI check over all queries on workspace tables, and the authorization feature scenarios ported first |
 | **Momentum.** Two months with no new backend features; the product looks still | High | SPA and `oc` keep shipping visible progress; new backend features start in Rust the moment their base exists (Drive after R5) |
 | **Scope creep** ("while we're at it") | High | Port behaviour as it is, except where the direction already deletes something; redesigns go to issues |
@@ -699,7 +749,9 @@ one `sqlx` (0.9) in the tree.** That rules out crates still on reqwest 0.12 or s
 | OpenAPI | spec-first YAML (OAS 3.1); `typify` for types; `oas3` + `jsonschema` for contract tests | 0.10 / 0.22 / 0.64 | Use; `utoipa` only for code-first extras |
 | SSRF-safe HTTP | `reqwest` + `hickory-resolver` + `ipnet` | 0.13 / 0.26 / 2 | Port the guard (about 150 lines); review `reqwest-ssrf-guard` |
 | SVG and charts | `resvg` | | Use |
-| Documents (later connectors) | `pdf-extract`, `docx-rs`, `calamine`, `htmd` | | Use when needed |
+| Documents: extraction and rendering | `calamine`, a PDF text crate or pdfium, `docx-rs`, `htmd`, `image`, `typst`, `rust_xlsxwriter` | | Use, only inside the sandboxed `crates/doc-worker` (GIN-2801, GIN-2803) |
+| SQL over Tables and files | `datafusion` | | Use, after cutover (GIN-2802); not DuckDB |
+| Shell grammar | `brush-parser` | | Evaluate for GIN-2799; the executor stays ours |
 | Queue fallback | `apalis` with `apalis-postgres` | 1.3 | Only if the framework queue falls short |
 
 ## Execution
