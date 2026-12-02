@@ -6381,7 +6381,7 @@ export interface components {
             stale_health_profile: boolean;
             repair_candidate_count: number;
         };
-        TelegramDelivery: {
+        TelegramIntegrationDelivery: {
             id: components["schemas"]["Id"];
             chat_id: string;
             telegram_message_id: string | null;
@@ -6395,12 +6395,12 @@ export interface components {
         };
         TelegramTestDelivery: {
             target: string;
-            delivery: components["schemas"]["TelegramDelivery"];
+            delivery: components["schemas"]["TelegramIntegrationDelivery"];
         };
         TelegramRepairInput: {
             actions?: ("expire_interactions" | "repair_conversations" | "repair_webhook")[];
         };
-        TelegramReceipt: {
+        TelegramIntegrationReceipt: {
             id: components["schemas"]["Id"];
             update_id: string;
             update_type: string | null;
@@ -6411,12 +6411,12 @@ export interface components {
             /** Format: date-time */
             processed_at: string | null;
         };
-        TelegramReceiptPage: {
-            data: components["schemas"]["TelegramReceipt"][];
+        TelegramIntegrationReceiptPage: {
+            data: components["schemas"]["TelegramIntegrationReceipt"][];
             meta: components["schemas"]["CursorMeta"];
         };
-        TelegramDeliveryPage: {
-            data: components["schemas"]["TelegramDelivery"][];
+        TelegramIntegrationDeliveryPage: {
+            data: components["schemas"]["TelegramIntegrationDelivery"][];
             meta: components["schemas"]["CursorMeta"];
         };
         ProviderAccount: {
@@ -13287,7 +13287,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TelegramReceiptPage"];
+                    "application/json": components["schemas"]["TelegramIntegrationReceiptPage"];
                 };
             };
             401: components["responses"]["Error"];
@@ -13320,7 +13320,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TelegramDeliveryPage"];
+                    "application/json": components["schemas"]["TelegramIntegrationDeliveryPage"];
                 };
             };
             401: components["responses"]["Error"];

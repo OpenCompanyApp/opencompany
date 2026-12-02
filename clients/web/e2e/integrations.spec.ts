@@ -113,7 +113,7 @@ test('configures memory and selects an embedding model after Ollama finishes the
   const wasEnabled = await compaction.isChecked()
   const save = page.waitForResponse(response => response.request().method() === 'PATCH'
     && new URL(response.url()).pathname.endsWith('/memory/settings'), { timeout: 45_000 })
-  await compaction.setChecked(!wasEnabled)
+  await page.getByText('Enable conversation compaction', { exact: true }).click()
   const saved = await save
   expect(saved.ok()).toBe(true)
   expect(await saved.json()).toMatchObject({
@@ -123,7 +123,7 @@ test('configures memory and selects an embedding model after Ollama finishes the
 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Memory', exact: true })).toBeVisible()
-  await expect(page.getByText('Ready', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('radio', { name: `Use ${model} for embeddings` })).toBeChecked()
   if (wasEnabled) await expect(compaction).not.toBeChecked()
   else await expect(compaction).toBeChecked()
 })

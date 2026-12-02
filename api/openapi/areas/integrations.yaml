@@ -1045,7 +1045,7 @@ paths:
           description: "List recent Telegram webhook receipts."
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/TelegramReceiptPage"}
+              schema: {$ref: "#/components/schemas/TelegramIntegrationReceiptPage"}
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
@@ -1067,7 +1067,7 @@ paths:
           description: "List recent Telegram deliveries."
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/TelegramDeliveryPage"}
+              schema: {$ref: "#/components/schemas/TelegramIntegrationDeliveryPage"}
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
@@ -1700,7 +1700,7 @@ components:
         failed_deliveries_24h: {type: integer}
         stale_health_profile: {type: boolean}
         repair_candidate_count: {type: integer}
-    TelegramReceipt:
+    TelegramIntegrationReceipt:
       type: object
       additionalProperties: false
       required: [id, update_id, update_type, status, retry_count, received_at, processed_at]
@@ -1712,7 +1712,7 @@ components:
         retry_count: {type: integer}
         received_at: {type: [string, "null"], format: "date-time"}
         processed_at: {type: [string, "null"], format: "date-time"}
-    TelegramDelivery:
+    TelegramIntegrationDelivery:
       type: object
       additionalProperties: false
       required: [id, chat_id, telegram_message_id, method, status, attempts, created_at, sent_at]
@@ -1725,19 +1725,19 @@ components:
         attempts: {type: integer}
         created_at: {type: [string, "null"], format: "date-time"}
         sent_at: {type: [string, "null"], format: "date-time"}
-    TelegramReceiptPage:
+    TelegramIntegrationReceiptPage:
       type: object
       additionalProperties: false
       required: [data, meta]
       properties:
-        data: {type: array, items: {$ref: "#/components/schemas/TelegramReceipt"}}
+        data: {type: array, items: {$ref: "#/components/schemas/TelegramIntegrationReceipt"}}
         meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
-    TelegramDeliveryPage:
+    TelegramIntegrationDeliveryPage:
       type: object
       additionalProperties: false
       required: [data, meta]
       properties:
-        data: {type: array, items: {$ref: "#/components/schemas/TelegramDelivery"}}
+        data: {type: array, items: {$ref: "#/components/schemas/TelegramIntegrationDelivery"}}
         meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
     TelegramTestDelivery:
       type: object
@@ -1745,7 +1745,7 @@ components:
       required: [target, delivery]
       properties:
         target: {type: string}
-        delivery: {$ref: "#/components/schemas/TelegramDelivery"}
+        delivery: {$ref: "#/components/schemas/TelegramIntegrationDelivery"}
     TelegramRepairInput:
       type: object
       additionalProperties: false

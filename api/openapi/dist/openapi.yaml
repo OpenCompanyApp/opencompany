@@ -5641,7 +5641,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TelegramReceiptPage'
+                $ref: '#/components/schemas/TelegramIntegrationReceiptPage'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -5671,7 +5671,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TelegramDeliveryPage'
+                $ref: '#/components/schemas/TelegramIntegrationDeliveryPage'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -16451,7 +16451,7 @@ components:
           type: boolean
         repair_candidate_count:
           type: integer
-    TelegramDelivery:
+    TelegramIntegrationDelivery:
       type: object
       additionalProperties: false
       required:
@@ -16500,7 +16500,7 @@ components:
         target:
           type: string
         delivery:
-          $ref: '#/components/schemas/TelegramDelivery'
+          $ref: '#/components/schemas/TelegramIntegrationDelivery'
     TelegramRepairInput:
       type: object
       additionalProperties: false
@@ -16516,7 +16516,7 @@ components:
           minItems: 1
           maxItems: 3
           uniqueItems: true
-    TelegramReceipt:
+    TelegramIntegrationReceipt:
       type: object
       additionalProperties: false
       required:
@@ -16550,7 +16550,7 @@ components:
             - string
             - 'null'
           format: date-time
-    TelegramReceiptPage:
+    TelegramIntegrationReceiptPage:
       type: object
       additionalProperties: false
       required:
@@ -16560,10 +16560,10 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/TelegramReceipt'
+            $ref: '#/components/schemas/TelegramIntegrationReceipt'
         meta:
           $ref: '#/components/schemas/CursorMeta'
-    TelegramDeliveryPage:
+    TelegramIntegrationDeliveryPage:
       type: object
       additionalProperties: false
       required:
@@ -16573,7 +16573,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/TelegramDelivery'
+            $ref: '#/components/schemas/TelegramIntegrationDelivery'
         meta:
           $ref: '#/components/schemas/CursorMeta'
     ProviderAccount:

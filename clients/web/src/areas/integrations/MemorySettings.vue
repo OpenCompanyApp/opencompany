@@ -58,6 +58,8 @@
                   <button
                     type="button"
                     class="p-0.5 -ml-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
+                    :aria-label="`Details for ${model.model}`"
+                    :aria-expanded="expandedOllamaModel === model.model"
                     @click.stop="toggleOllamaModelExpand(model.model)"
                   >
                     <Icon
@@ -66,9 +68,18 @@
                       :class="{ 'rotate-90': expandedOllamaModel === model.model }"
                     />
                   </button>
-                  <!-- Radio indicator -->
+                  <input
+                    type="radio"
+                    name="ollama-embedding-model"
+                    class="peer sr-only"
+                    :aria-label="`Use ${model.model} for embeddings`"
+                    :checked="embeddingSource === 'self-hosted' && selectedOllamaModel === model.model"
+                    :disabled="!model.downloaded || !ollamaStatus.online"
+                    @click.stop
+                    @change="selectOllamaModel(model.model)"
+                  />
                   <div
-                    class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center"
+                    class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
                     :class="embeddingSource === 'self-hosted' && selectedOllamaModel === model.model
                       ? 'border-neutral-900 dark:border-white'
                       : 'border-neutral-300 dark:border-neutral-600'"
@@ -335,6 +346,8 @@
                       <button
                         type="button"
                         class="p-0.5 -ml-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
+                        :aria-label="`Details for ${model.model}`"
+                        :aria-expanded="expandedOllamaRerankModel === model.model"
                         @click.stop="toggleOllamaRerankModelExpand(model.model)"
                       >
                         <Icon
@@ -343,9 +356,18 @@
                           :class="{ 'rotate-90': expandedOllamaRerankModel === model.model }"
                         />
                       </button>
-                      <!-- Radio indicator -->
+                      <input
+                        type="radio"
+                        name="ollama-reranking-model"
+                        class="peer sr-only"
+                        :aria-label="`Use ${model.model} for reranking`"
+                        :checked="rerankingSource === 'self-hosted' && selectedOllamaRerankModel === model.model"
+                        :disabled="!model.downloaded || !ollamaStatus.online"
+                        @click.stop
+                        @change="selectOllamaRerankModel(model.model)"
+                      />
                       <div
-                        class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center"
+                        class="w-3.5 h-3.5 rounded-full border-2 shrink-0 flex items-center justify-center peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
                         :class="rerankingSource === 'self-hosted' && selectedOllamaRerankModel === model.model
                           ? 'border-neutral-900 dark:border-white'
                           : 'border-neutral-300 dark:border-neutral-600'"
@@ -381,6 +403,7 @@
                         type="button"
                         class="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap"
                         :disabled="pullingRerankModel !== null || !ollamaStatus.online"
+                        :aria-label="`Download reranking model ${model.model}`"
                         @click.stop="pullOllamaRerankModel(model.model)"
                       >
                         <Icon name="ph:download-simple" class="w-3.5 h-3.5" />
