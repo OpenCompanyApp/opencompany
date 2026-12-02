@@ -65,12 +65,12 @@ impl AgentCatalog {
             if !configured(provider, &self.defaults, &settings) {
                 continue;
             }
-            for (model, name) in effective_models(provider, &settings) {
+            for (model_id, name) in effective_models(provider, &settings) {
                 options.push(ModelOption {
-                    id: format!("{}:{model}", provider.id),
+                    id: format!("{}:{model_id}", provider.id),
                     provider: provider.id.clone(),
                     provider_name: provider.name.clone(),
-                    model_id: model,
+                    model_id,
                     name,
                     icon: provider
                         .icon
