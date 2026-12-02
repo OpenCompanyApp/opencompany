@@ -19,7 +19,7 @@ async function writeCode(page: Page, source: string) {
     await page.keyboard.insertText(source)
 }
 
-test('creates, edits, pauses and deletes a routine, and opens an archived revision', async ({ page }, testInfo) => {
+test('opens archived source, then creates, runs, edits, pauses and deletes a script routine', async ({ page }, testInfo) => {
     await signIn(page, 'routines')
     await expect(page.getByRole('heading', { name: 'Routines' })).toBeVisible()
     if (testInfo.project.name === 'dark') await expect(page.locator('html')).toHaveClass('dark')
@@ -37,12 +37,19 @@ test('creates, edits, pauses and deletes a routine, and opens an archived revisi
     const name = `Browser routine ${randomUUID().slice(0, 8)}`
     await page.getByRole('textbox', { name: 'Routine name' }).fill(name)
     await page.getByLabel('Agent', { exact: true }).selectOption({ label: 'Test Agent' })
-    await writeCode(page, 'Summarize the test workspace.')
+    await page.getByRole('button', { name: 'Script', exact: true }).click()
+    await writeCode(page, 'puts "routine smoke output"')
     await expect(page.getByText('Next runs', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(page.getByText(name, { exact: true })).toBeVisible()
     await page.getByRole('button', { name: `Actions for ${name}` }).click()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
+
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await page.getByRole('button', { name: /^completed/ }).click()
+    const run = page.getByRole('dialog', { name: 'Run Details' })
+    await expect(run.getByText('routine smoke output', { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
 
     const edited = `${name} edited`
     await page.getByRole('textbox', { name: 'Routine name' }).fill(edited)
