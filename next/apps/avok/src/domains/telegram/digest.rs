@@ -1,5 +1,5 @@
-//! Telegram digest built-in handler. The routines registry can bind
-//! `telegram.digest` to this handler with an already authorized workspace.
+//! Telegram digest built-in handler. A routine slot selects a workspace and
+//! the digest checks each subscription's schedule, identity and lane.
 
 use laravel::{
     str::Uuid,
@@ -12,13 +12,28 @@ use super::{
     settings::{ChatAdapterSettings, StoredSettings},
 };
 use crate::{
-    domains::chat::ChatAccess,
+    domains::{chat::ChatAccess, events::Causality, routines::builtins::BuiltinRoutine},
     http::auth::AuthorizedWorkspace,
-    models::{chat, global_tables, telegram, workspace_scope::WorkspaceScope},
+    models::{chat, global_tables, routines::Routine, telegram, workspace_scope::WorkspaceScope},
 };
 
 /// Identifier used by the built-in routines registry and existing PHP records.
 pub const ROUTINE: &str = "telegram.digest";
+
+/// Stage workspace digest deliveries with the routine's slot transaction.
+pub(crate) struct TelegramDigest;
+
+#[async_trait::async_trait]
+impl BuiltinRoutine for TelegramDigest {
+    async fn stage(
+        &self,
+        scope: &WorkspaceScope,
+        _: &Routine,
+        _: Causality,
+    ) -> laravel::Result<()> {
+        run_due(scope, Timestamp::now()).await
+    }
+}
 
 /// Queue a digest once per eligible subscription and local calendar window.
 /// Routines supply their trusted workspace. The delivery worker revalidates

@@ -252,8 +252,7 @@ impl ProcessAgentRun {
                         Ok(())
                     } else {
                         host.deliver(&scope, run, &text).await?;
-                        Box::pin(crate::domains::telegram::deliver::record_reply(&scope, run))
-                            .await
+                        Box::pin(crate::domains::telegram::deliver::record_reply(&scope, run)).await
                     }
                 })
                 .await
