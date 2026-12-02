@@ -1,6 +1,12 @@
-//! Route registration for the me OpenAPI area.
+//! Current-account operations from the me area.
 
-use laravel::routing::Router;
+use laravel::{routing::Router, http::Method};
+use crate::http::handlers::api_v1::me;
 
-/// The area implementation adds routes here when its handlers are ported.
-pub(super) fn register(_router: &mut Router) {}
+/// Mount account read, edit, deletion and password operations.
+pub(super) fn register(router: &mut Router) {
+    router.get("/me", me::show);
+    router.patch("/me", me::patch_profile);
+    router.on(&[Method::DELETE], "/me", me::delete_profile);
+    router.put("/me/password", me::change_password);
+}

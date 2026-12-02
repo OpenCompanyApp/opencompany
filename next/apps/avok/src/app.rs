@@ -8,7 +8,7 @@ use laravel::config::{
 };
 use laravel::foundation::{Application, ApplicationBuilder};
 
-use crate::{config, domains::events::EventLog, http, routes};
+use crate::{config, domains::events::EventLog, http, models::accounts::Accounts, routes};
 
 /// Validate database and ingress settings before Laravel or sqlx sees the environment.
 /// The framework runs each migration plus its history insert in a single transaction.
@@ -55,7 +55,17 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(vault)
                 .instance(spa)
                 .instance(client_settings)
-                .instance(event_log);
+                .instance(event_log)
+                .instance(Accounts);
+            // Use one framework MemoryStore per test application so realtime
+            // revalidation reads the same session store used by StartSession.
+            services.singleton(|_| async { Ok(laravel::session::MemoryStore::default()) });
+            services.sessions().extend("memory", |app| async move {
+                app.resolve::<laravel::session::MemoryStore>().await
+            });
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Accounts>();
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_routing(|routing, _| {
@@ -63,6 +73,17 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .health("/up")
                 .api(routes::api_v1::register)
                 .routes(|router| {
+                    router
+                        .middleware((
+                            laravel::cookie::EncryptCookies::default(),
+                            laravel::session::StartSession,
+                        ))
+                        .group(|router| {
+                            router.get(
+                                "/email/verify/{id}/{hash}",
+                                http::handlers::api_v1::auth::verify_email,
+                            );
+                        });
                     router.fallback(http::handlers::spa::serve);
                 });
         })

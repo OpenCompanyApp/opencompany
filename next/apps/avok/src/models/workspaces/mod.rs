@@ -31,3 +31,42 @@ impl ScopedModel for WorkspaceDisk {
 impl WorkspaceOwned for WorkspaceDisk {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
+
+use super::{global_tables, workspace_scope::WorkspaceScope};
+
+/// The workspace-authorized projection used by chat and agent callers.
+#[derive(Clone, Debug, serde::Serialize, laravel::db::FromRow)]
+pub struct Participant {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub avatar: Option<String>,
+    pub agent_type: Option<String>,
+    pub status: String,
+    pub presence: String,
+}
+
+/// Resolve one ID through the human membership or the agent's workspace owner.
+pub async fn participant(scope: &WorkspaceScope, id: &str) -> laravel::Result<Option<Participant>> {
+    Ok(participants(scope, &[id.to_owned()])
+        .await?
+        .into_iter()
+        .next())
+}
+
+/// Resolve explicit IDs. An empty set returns no participants.
+pub async fn participants(
+    scope: &WorkspaceScope,
+    ids: &[String],
+) -> laravel::Result<Vec<Participant>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    global_tables::scoped_participants(scope, Some(ids)).await
+}
+
+/// List all human members and resident agents in the authorized workspace.
+pub async fn list_participants(scope: &WorkspaceScope) -> laravel::Result<Vec<Participant>> {
+    global_tables::scoped_participants(scope, None).await
+}

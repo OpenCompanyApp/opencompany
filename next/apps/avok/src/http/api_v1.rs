@@ -230,3 +230,16 @@ pub(crate) fn register_errors(errors: &mut Errors) {
 fn is_api(path: &str) -> bool {
     path == "/api/v1" || path.starts_with("/api/v1/")
 }
+
+/// Build an expected API failure without exposing backend error text.
+pub(crate) fn problem(
+    status: StatusCode,
+    code: ErrorCode,
+    message: impl Into<String>,
+) -> laravel::Error {
+    ApiError {
+        status,
+        body: ErrorEnvelope::new(code, message),
+    }
+    .into_laravel_error()
+}

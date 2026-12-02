@@ -1,6 +1,7 @@
 //! Route plug-ins mirror api/openapi/areas. Each plug-in owns its paths relative
 //! to /api/v1 even when it also groups routes under an authorized workspace.
 
+use crate::http::auth::browser::VerifyXsrf;
 use laravel::{cookie::EncryptCookies, routing::Router, session::StartSession};
 
 macro_rules! areas {
@@ -24,8 +25,10 @@ areas!(
 pub(crate) fn register(router: &mut Router) {
     router
         .prefix("/v1")
-        .middleware(EncryptCookies::default())
+        .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
         .middleware(StartSession)
+        .middleware(VerifyXsrf)
+        .middleware(laravel::http::middleware::Throttle::per_minute(60).bucket("api-v1"))
         .group(|router| {
             for register_area in AREAS {
                 register_area(router);

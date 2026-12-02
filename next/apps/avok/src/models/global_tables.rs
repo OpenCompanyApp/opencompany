@@ -22,17 +22,6 @@ pub(crate) async fn account_flags() -> laravel::Result<(bool, bool)> {
     ))
 }
 
-/// Resolve a server-side session only if its human account still exists.
-/// The identifier is a bound parameter and no account attributes are returned.
-pub(crate) async fn human_exists(id: &str) -> laravel::Result<bool> {
-    Ok(
-        laravel::db::query!("SELECT 1 FROM public.users WHERE id = {id} AND type = 'human'")
-            .select_one()
-            .await?
-            .is_some(),
-    )
-}
-
 /// Load the minimal workspace facts at the pre-scope boundary. The query
 /// selects only the named human's membership of the named workspace.
 pub(crate) async fn workspace_facts(
@@ -85,4 +74,802 @@ pub(crate) async fn workspace_facts(
         },
         role,
     )))
+}
+
+use super::accounts::Account;
+use laravel::{
+    db::{self, FromRow},
+    str::Uuid,
+};
+use serde::Serialize;
+
+/// Load one human account by the installation-wide authenticated ID.
+pub(crate) async fn account(id: &str) -> laravel::Result<Option<Account>> {
+    db::query!("SELECT id, name, email, avatar, password, remember_token,
+                to_char(email_verified_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS verified,
+                to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
+                FROM public.users WHERE type = 'human' AND id = {id}")
+        .select_one_as().await
+}
+
+/// Login and invitation discovery may look up a human by normalized email.
+pub(crate) async fn account_by_email(email: &str) -> laravel::Result<Option<Account>> {
+    db::query!("SELECT id, name, email, avatar, password, remember_token,
+                to_char(email_verified_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS verified,
+                to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
+                FROM public.users WHERE type = 'human' AND lower(email) = lower({email})
+                ORDER BY CASE WHEN email = {email} THEN 0 ELSE 1 END, id LIMIT 1")
+        .select_one_as().await
+}
+
+/// Update a human credential, invalidating the old remember token.
+pub(crate) async fn set_password(id: &str, hash: &str) -> laravel::Result<()> {
+    db::query!(
+        "UPDATE public.users SET password = {hash}, remember_token = NULL,
+                updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id}"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
+/// Persist a fresh remember token for the framework guard.
+pub(crate) async fn set_remember_token(id: &str, token: &str) -> laravel::Result<()> {
+    db::query!(
+        "UPDATE public.users SET remember_token = {token} WHERE type = 'human' AND id = {id}"
+    )
+    .update()
+    .await?;
+    Ok(())
+}
+
+/// Create a normalized account inside the caller's transaction.
+pub(crate) async fn create_account(
+    name: &str,
+    email: &str,
+    hash: &str,
+    verified: bool,
+) -> laravel::Result<Account> {
+    let id = format!("h{}", laravel::str::ulid());
+    db::query!("INSERT INTO public.users (id, name, type, email, password, email_verified_at, created_at, updated_at)
+                VALUES ({id}, {name}, 'human', {email}, {hash}, CASE WHEN {verified} THEN timezone('UTC', now()) END,
+                timezone('UTC', now()), timezone('UTC', now()))")
+        .insert().await?;
+    account(&id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Account insert returned no human."))
+}
+
+/// Update only the authenticated human. An email change clears verification
+/// and the remember token atomically. Returns whether to send verification.
+pub(crate) async fn edit_account(
+    id: &str,
+    name: Option<&str>,
+    email: Option<&str>,
+) -> laravel::Result<(Account, bool)> {
+    db::transaction(async move |_| {
+        let old_email = db::query!("SELECT email FROM public.users WHERE type = 'human' AND id = {id} FOR UPDATE")
+            .select_one().await?.ok_or_else(|| laravel::abort(401))?
+            .try_get::<Option<String>>("email")?;
+        let changed = email.is_some() && email != old_email.as_deref();
+        db::query!("UPDATE public.users SET name = COALESCE({name}, name), email = COALESCE({email}, email),
+                    email_verified_at = CASE WHEN {changed} THEN NULL ELSE email_verified_at END,
+                    remember_token = CASE WHEN {changed} THEN NULL ELSE remember_token END,
+                    updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id}")
+            .update().await?;
+        let account = account(id).await?.ok_or_else(|| laravel::abort(401))?;
+        Ok((account, changed))
+    }).await
+}
+
+/// Delete only the confirmed human. Foreign keys keep the deletion atomic.
+pub(crate) async fn delete_account(id: &str) -> laravel::Result<()> {
+    db::transaction(async move |_| {
+        db::query!("DELETE FROM public.users WHERE type = 'human' AND id = {id}")
+            .delete()
+            .await?;
+        db::query!("DELETE FROM public.web_sessions WHERE user_id = {id}")
+            .delete()
+            .await?;
+        Ok(())
+    })
+    .await
+}
+
+/// Verify only the address the link signed, even if it changed concurrently.
+pub(crate) async fn verify_account(id: &str, email: &str) -> laravel::Result<bool> {
+    Ok(db::query!("UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, timezone('UTC', now())),
+                   updated_at = timezone('UTC', now()) WHERE type = 'human' AND id = {id} AND email = {email}")
+        .update().await? == 1)
+}
+
+/// Linked workspace information projected to clients.
+#[derive(Clone, Serialize, laravel::db::FromRow)]
+pub(crate) struct WorkspaceSummary {
+    pub id: String,
+    pub name: String,
+    pub slug: String,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+}
+
+/// Membership-scoped projection for the account switcher.
+pub(crate) async fn memberships(id: &str) -> laravel::Result<Vec<Membership>> {
+    db::query!("SELECT w.id::text AS id, w.name, w.slug, w.icon, w.color,
+                CASE WHEN w.owner_id = {id} THEN 'owner'
+                     WHEN m.role IN ('admin', 'approver', 'member', 'viewer') THEN m.role ELSE 'viewer' END AS role
+                FROM public.workspace_members m JOIN public.workspaces w ON w.id = m.workspace_id
+                WHERE m.user_id = {id} ORDER BY w.id")
+        .select().await?.into_iter().map(|row| Ok(Membership {
+            workspace: WorkspaceSummary::from_row(&row)?,
+            role: row.try_get("role")?,
+        })).collect()
+}
+
+/// A human's effective role in their workspace. The fallback can only lower access.
+#[derive(Serialize)]
+pub(crate) struct Membership {
+    pub workspace: WorkspaceSummary,
+    pub role: String,
+}
+
+/// Default and explicitly selected presentation data for a new workspace.
+pub(crate) struct NewWorkspace<'a> {
+    pub name: &'a str,
+    pub slug: &'a str,
+    pub icon: &'a str,
+    pub color: &'a str,
+}
+
+/// Atomically create the first human and workspace. The same lock order is
+/// used by registration, workspace creation, and guest invitation acceptance.
+pub(crate) async fn bootstrap(
+    name: &str,
+    email: &str,
+    hash: &str,
+    workspace: NewWorkspace<'_>,
+) -> laravel::Result<Option<(Account, WorkspaceSummary)>> {
+    db::transaction(async move |_| {
+        lock_onboarding().await?;
+        if !account_flags().await?.0 {
+            return Ok(None);
+        }
+        let owner = create_account(name, email, hash, false).await?;
+        let workspace = insert_workspace(&owner.id, workspace).await?;
+        Ok(Some((owner, workspace)))
+    })
+    .await
+}
+
+/// Atomically register a human if the installation is still open to signups.
+pub(crate) async fn register_account(
+    name: &str,
+    email: &str,
+    hash: &str,
+) -> laravel::Result<Option<Account>> {
+    db::transaction(async move |_| {
+        lock_onboarding().await?;
+        if !account_flags().await?.1 {
+            return Ok(None);
+        }
+        create_account(name, email, hash, false).await.map(Some)
+    })
+    .await
+}
+
+/// Prevent a registration from racing past the first workspace insert.
+async fn lock_onboarding() -> laravel::Result<()> {
+    db::query!("LOCK TABLE public.users, public.workspaces IN SHARE ROW EXCLUSIVE MODE")
+        .statement()
+        .await?;
+    Ok(())
+}
+
+/// Create a workspace and its initial records as one transaction.
+pub(crate) async fn provision_workspace(
+    owner: &str,
+    workspace: NewWorkspace<'_>,
+) -> laravel::Result<WorkspaceSummary> {
+    db::transaction(async move |_| {
+        lock_onboarding().await?;
+        insert_workspace(owner, workspace).await
+    })
+    .await
+}
+
+/// Bootstrap only the new tenant. Every child uses the freshly inserted UUID
+/// (or the ID of its fresh parent). This operation cannot target an existing tenant.
+async fn insert_workspace(
+    owner: &str,
+    input: NewWorkspace<'_>,
+) -> laravel::Result<WorkspaceSummary> {
+    let NewWorkspace {
+        name,
+        slug,
+        icon,
+        color,
+    } = input;
+    let id = laravel::str::uuid();
+    let workspace = db::query!(
+        "INSERT INTO public.workspaces (id, name, slug, icon, color, owner_id, created_at, updated_at)
+         VALUES ({id}, {name}, {slug}, {icon}, {color}, {owner}, timezone('UTC', now()), timezone('UTC', now()))
+         RETURNING id::text AS id, name, slug, icon, color"
+    ).insert_returning_as().await?.ok_or_else(|| laravel::Error::msg("Workspace insert returned no row."))?;
+    attach_member(id, owner, "admin").await?;
+
+    let system_id = format!("sys-{}", laravel::str::ulid());
+    db::query!("INSERT INTO public.users (id, workspace_id, name, type, agent_type, status, presence, created_at, updated_at)
+                VALUES ({system_id}, {id}, 'Automation', 'agent', 'system', 'idle', 'online',
+                        timezone('UTC', now()), timezone('UTC', now()))")
+        .insert().await?;
+    let channel = laravel::str::uuid().to_string();
+    db::query!("INSERT INTO public.channels (id, workspace_id, name, type, description, creator_id, created_at, updated_at)
+                VALUES ({channel}, {id}, 'general', 'public', 'General discussion and announcements', {owner},
+                        timezone('UTC', now()), timezone('UTC', now()))")
+        .insert().await?;
+    let member = laravel::str::uuid();
+    db::query!("INSERT INTO public.channel_members (id, channel_id, user_id, role, joined_at, created_at, updated_at)
+                VALUES ({member}, {channel}, {owner}, 'admin', timezone('UTC', now()),
+                        timezone('UTC', now()), timezone('UTC', now()))")
+        .insert().await?;
+    Ok(workspace)
+}
+
+/// Insert a membership during bootstrap or redemption of a locked invitation.
+/// Existing roles survive repeated grants.
+async fn attach_member(workspace: Uuid, user: &str, role: &str) -> laravel::Result<()> {
+    let id = laravel::str::uuid();
+    db::query!("INSERT INTO public.workspace_members (id, workspace_id, user_id, role, created_at, updated_at)
+                VALUES ({id}, {workspace}, {user}, {role}, timezone('UTC', now()), timezone('UTC', now()))
+                ON CONFLICT (workspace_id, user_id) DO NOTHING")
+        .insert().await?;
+    Ok(())
+}
+
+/// Page across the caller's memberships. Keyset predicates keep the tenant
+/// join in force in either direction and never use the cursor as authority.
+pub(crate) async fn list_workspaces(
+    id: &str,
+    restricted: Option<Uuid>,
+    anchor: Option<Uuid>,
+    backward: bool,
+    limit: u32,
+) -> laravel::Result<Vec<WorkspaceSummary>> {
+    let limit = i64::from(limit);
+    db::query!(
+        "SELECT w.id::text AS id, w.name, w.slug, w.icon, w.color
+         FROM public.workspace_members m JOIN public.workspaces w ON w.id = m.workspace_id
+         WHERE m.user_id = {id} AND ({restricted}::uuid IS NULL OR w.id = {restricted}) AND (
+             {anchor}::uuid IS NULL OR (NOT {backward} AND w.id > {anchor}) OR ({backward} AND w.id < {anchor})
+         )
+         ORDER BY CASE WHEN {backward} THEN w.id END DESC, CASE WHEN NOT {backward} THEN w.id END ASC
+         LIMIT {limit}"
+    ).select_as().await
+}
+
+/// Read the details of an already authorized workspace root.
+pub(crate) async fn workspace_details(
+    scope: &super::workspace_scope::WorkspaceScope,
+) -> laravel::Result<(WorkspaceSummary, String)> {
+    let id = scope.id();
+    let row = db::query!("SELECT id::text AS id, name, slug, icon, color,
+                         to_char(COALESCE(created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created
+                         FROM public.workspaces WHERE id = {id}")
+        .select_one().await?.ok_or_else(|| laravel::abort(404))?;
+    Ok((WorkspaceSummary::from_row(&row)?, row.try_get("created")?))
+}
+
+/// Classify a database uniqueness failure without returning private row details.
+pub(crate) fn unique_violation(error: &laravel::Error) -> bool {
+    db::is_unique_violation(error)
+}
+
+/// Replace a previous password reset token only after the send cooldown.
+/// The hash protects both old PHP reset rows and newly issued Rust rows.
+pub(crate) async fn save_reset_token(email: &str, hash: &str) -> laravel::Result<bool> {
+    Ok(db::query!(
+        "INSERT INTO public.password_reset_tokens (email, token, created_at)
+         VALUES ({email}, {hash}, timezone('UTC', now()))
+         ON CONFLICT (email) DO UPDATE SET token = EXCLUDED.token, created_at = EXCLUDED.created_at
+         WHERE public.password_reset_tokens.created_at IS NULL
+            OR public.password_reset_tokens.created_at <= timezone('UTC', now()) - INTERVAL '1 minute'"
+    ).insert().await?.rows_affected() == 1)
+}
+
+/// Atomically consume a live broker token, even when two reset requests race.
+/// A stale or wrong token never updates any account.
+pub(crate) async fn reset_password(email: &str, token: &str, hash: &str) -> laravel::Result<bool> {
+    db::transaction(async move |_| {
+        let Some(account) = account_by_email(email).await? else { return Ok(false) };
+        let Some(email) = account.email.as_deref() else { return Ok(false) };
+        let row = db::query!("SELECT token FROM public.password_reset_tokens
+                             WHERE email = {email} AND created_at > timezone('UTC', now()) - INTERVAL '1 hour' FOR UPDATE")
+            .select_one().await?;
+        let Some(row) = row else { return Ok(false) };
+        let expected = row.try_get::<String>("token")?;
+        if !laravel::hash::check(token, expected).await {
+            return Ok(false);
+        }
+        let id = &account.id;
+        let changed = db::query!("UPDATE public.users SET password = {hash}, remember_token = NULL, updated_at = timezone('UTC', now())
+                                  WHERE type = 'human' AND id = {id} AND email = {email}")
+            .update().await?;
+        if changed != 1 {
+            return Ok(false);
+        }
+        db::query!("DELETE FROM public.password_reset_tokens WHERE email = {email}").delete().await?;
+        db::query!("DELETE FROM public.web_sessions WHERE user_id = {id}").delete().await?;
+        Ok(true)
+    }).await
+}
+
+/// Detect relations that prevent deletion without leaking their contents.
+pub(crate) fn foreign_key_violation(error: &laravel::Error) -> bool {
+    db::is_foreign_key_violation(error)
+}
+
+/// Invitation metadata selected only by possession of one live token.
+#[derive(Serialize)]
+pub(crate) struct Invitation {
+    #[serde(skip)]
+    id: Uuid,
+    pub workspace: WorkspaceSummary,
+    inviter: Inviter,
+    pub email: String,
+    role: String,
+    expires_at: String,
+}
+
+/// Public inviter identity without private account fields.
+#[derive(Serialize)]
+struct Inviter {
+    id: String,
+    name: String,
+}
+
+/// The token is the pre-scope credential for reading and accepting an invite.
+/// Only active invites are returned. Redemption locks the row before using it.
+pub(crate) async fn active_invitation(
+    token: &str,
+    lock: bool,
+) -> laravel::Result<Option<Invitation>> {
+    if token.is_empty() || token.len() > 64 {
+        return Ok(None);
+    }
+    // Both branches use the same transaction-bound connection and exact token predicate.
+    let row = if lock {
+        db::query!("SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
+                           to_char(i.created_at + INTERVAL '7 days', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at
+                    FROM public.workspace_invitations i WHERE i.token = {token} AND i.accepted_at IS NULL
+                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days' FOR UPDATE")
+            .select_one().await?
+    } else {
+        db::query!("SELECT i.id, i.workspace_id, i.email, i.role, i.inviter_id,
+                           to_char(i.created_at + INTERVAL '7 days', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at
+                    FROM public.workspace_invitations i WHERE i.token = {token} AND i.accepted_at IS NULL
+                    AND i.created_at > timezone('UTC', now()) - INTERVAL '7 days'")
+            .select_one().await?
+    };
+    let Some(row) = row else { return Ok(None) };
+    let workspace_id: Uuid = row.try_get("workspace_id")?;
+    let inviter_id: String = row.try_get("inviter_id")?;
+    let summary = db::query!("SELECT id::text AS id, name, slug, icon, color FROM public.workspaces WHERE id = {workspace_id}")
+        .select_one_as().await?.ok_or_else(|| laravel::abort(404))?;
+    let inviter = db::query!("SELECT name FROM public.users WHERE id = {inviter_id}")
+        .select_one()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    let role = row.try_get::<String>("role")?;
+    let role = match role.as_str() {
+        "admin" | "approver" | "member" | "viewer" => role,
+        _ => "viewer".to_owned(),
+    };
+    Ok(Some(Invitation {
+        id: row.try_get("id")?,
+        workspace: summary,
+        inviter: Inviter {
+            id: inviter_id,
+            name: inviter.try_get("name")?,
+        },
+        email: row.try_get("email")?,
+        role,
+        expires_at: row.try_get("expires_at")?,
+    }))
+}
+
+/// A validated account sign-in or a browser guest's new credentials.
+pub(crate) enum Recipient<'a> {
+    Member(&'a str),
+    Guest { name: &'a str, hash: &'a str },
+}
+
+/// Consume an invitation and grant membership atomically. Recheck the
+/// account's email under the same lock used for concurrent onboarding.
+pub(crate) async fn accept_invitation(
+    token: &str,
+    recipient: Recipient<'_>,
+) -> laravel::Result<(Account, WorkspaceSummary)> {
+    db::transaction(async move |_| {
+        lock_onboarding().await?;
+        let invite = active_invitation(token, true).await?.ok_or_else(|| laravel::abort(404))?;
+        let account = match recipient {
+            Recipient::Member(id) => {
+                let account = account(id).await?.ok_or_else(|| laravel::abort(401))?;
+                if !account.email.as_ref().is_some_and(|email| email.to_lowercase() == invite.email.to_lowercase()) {
+                    return Err(laravel::abort(403));
+                }
+                account
+            }
+            Recipient::Guest { name, hash } => {
+                if account_by_email(&invite.email).await?.is_some() {
+                    return Err(laravel::abort(409));
+                }
+                create_account(name, &invite.email.to_lowercase(), hash, true).await?
+            }
+        };
+        let workspace_id = Uuid::parse_str(&invite.workspace.id).map_err(|_| laravel::Error::msg("Invalid stored workspace ID."))?;
+        attach_member(workspace_id, &account.id, &invite.role).await?;
+        let id = invite.id;
+        db::query!("UPDATE public.workspace_invitations SET accepted_at = timezone('UTC', now()), updated_at = timezone('UTC', now()) WHERE id = {id} AND workspace_id = {workspace_id}")
+            .update().await?;
+        Ok((account, invite.workspace))
+    }).await
+}
+
+/// Projection for listing or attaching a participant. The query requires a
+/// previously authorized scope for both humans and agents.
+pub(super) async fn scoped_participants(
+    scope: &super::workspace_scope::WorkspaceScope,
+    ids: Option<&[String]>,
+) -> laravel::Result<Vec<super::workspaces::Participant>> {
+    let workspace = scope.id();
+    let ids = ids.map(serde_json::to_string).transpose()?;
+    db::query!(
+        "SELECT u.id, u.name, u.type AS kind, u.avatar, u.agent_type, u.status, u.presence
+              FROM public.users u WHERE
+              ((u.type = 'agent' AND u.workspace_id = {workspace})
+                OR (u.type = 'human' AND EXISTS (SELECT 1 FROM public.workspace_members m
+                         WHERE m.workspace_id = {workspace} AND m.user_id = u.id)))
+              AND ({ids}::jsonb IS NULL OR jsonb_exists({ids}::jsonb, u.id))
+              ORDER BY u.name, u.id"
+    )
+    .select_as()
+    .await
+}
+
+/// Return only the agent facts and configured grants in an authorized workspace.
+pub(crate) async fn agent_facts(
+    scope: &super::workspace_scope::WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<opencompany_authz::facts::Agent>> {
+    use opencompany_authz::facts::{Agent, Permission, PermissionRule};
+
+    let workspace = scope.id();
+    let row = db::query!(
+        "SELECT u.name, u.manager_id FROM public.users u
+                        WHERE u.id = {id} AND u.workspace_id = {workspace} AND u.type = 'agent'"
+    )
+    .select_one()
+    .await?;
+    let Some(row) = row else { return Ok(None) };
+    let grants = db::query!(
+        "SELECT p.scope_type, p.scope_key, p.permission, p.requires_approval
+        FROM public.agent_permissions p JOIN public.users u ON u.id = p.agent_id
+        WHERE u.id = {id} AND u.workspace_id = {workspace} AND u.type = 'agent'
+          AND p.scope_type IN ('channel', 'agent')"
+    )
+    .select()
+    .await?;
+    let mut facts = Agent {
+        name: Some(row.try_get("name")?),
+        workspace_id: Some(workspace.to_string()),
+        manager_id: row.try_get("manager_id")?,
+        channel_grants: None,
+        contact_rules: Default::default(),
+    };
+    for row in grants {
+        let kind: String = row.try_get("scope_type")?;
+        let key: String = row.try_get("scope_key")?;
+        let permission = match row.try_get::<String>("permission")?.as_str() {
+            "allow" => Permission::Allow,
+            _ => Permission::Deny,
+        };
+        if kind == "channel" && permission == Permission::Allow {
+            facts.channel_grants.get_or_insert_with(Vec::new).push(key);
+        } else if kind == "agent" {
+            facts.contact_rules.insert(
+                key,
+                PermissionRule {
+                    permission,
+                    requires_approval: row.try_get("requires_approval")?,
+                },
+            );
+        }
+    }
+    Ok(Some(facts))
+}
+
+/// Load the root policy facts for a tenant already bound by a trusted server
+/// operation, including the same contextual preset used for HTTP requests.
+pub(crate) async fn scoped_workspace_policy(
+    scope: &super::workspace_scope::WorkspaceScope,
+) -> laravel::Result<opencompany_authz::facts::Workspace> {
+    use opencompany_authz::{facts::Workspace, policy::Preset};
+    let id = scope.id();
+    let row = db::query!(
+        "SELECT owner_id, governance_preset,
+        (SELECT COUNT(*) FROM public.workspace_members m WHERE m.workspace_id = w.id) AS members
+        FROM public.workspaces w WHERE w.id = {id}"
+    )
+    .select_one()
+    .await?
+    .ok_or_else(|| laravel::abort(404))?;
+    let mode: Option<String> = row.try_get("governance_preset")?;
+    let preset = match mode.as_deref() {
+        Some("personal") => Preset::Personal,
+        Some("company") => Preset::Company,
+        Some("team") => Preset::Team,
+        _ if row.try_get::<i64>("members")? <= 1 => Preset::Personal,
+        _ => Preset::Team,
+    };
+    Ok(Workspace {
+        id: id.to_string(),
+        owner_id: row.try_get("owner_id")?,
+        preset,
+    })
+}
+
+/// PHP and Rust writers serialize on the same tenant root row. The sequence
+/// and predecessor are read and assigned while that lock is held.
+pub(crate) async fn append_authorization_entry(
+    scope: &super::workspace_scope::WorkspaceScope,
+    mut entry: opencompany_authz::ledger::LedgerEntry,
+) -> laravel::Result<String> {
+    use opencompany_authz::ledger::{EntryKind, entry_hash, redact_details};
+    let workspace_id = scope.id();
+    if entry.workspace_id != workspace_id.to_string() {
+        return Err(laravel::Error::msg(
+            "The audit entry belongs to a different workspace.",
+        ));
+    }
+    db::transaction(async move |_| {
+        db::query!("SELECT id FROM public.workspaces WHERE id = {workspace_id} FOR UPDATE")
+            .select_one().await?.ok_or_else(|| laravel::abort(404))?;
+        let previous = db::query!("SELECT sequence, entry_hash FROM public.authorization_ledger_entries
+                                  WHERE workspace_id = {workspace_id} ORDER BY sequence DESC LIMIT 1")
+            .select_one().await?;
+        let (sequence, previous_hash) = if let Some(previous) = previous {
+            let sequence = previous.try_get::<i64>("sequence")?.checked_add(1)
+                .ok_or_else(|| laravel::Error::msg("The audit chain sequence is exhausted."))?;
+            (sequence, Some(previous.try_get::<String>("entry_hash")?))
+        } else { (1, None) };
+        entry.sequence = u64::try_from(sequence)?;
+        let timestamp: laravel::time::Timestamp = entry.occurred_at.parse()?;
+        // PHP hashes and stores second precision. Truncate first so PostgreSQL's
+        // timestamp(0) assignment cannot round to a different hashed instant.
+        let occurred_at = laravel::time::Timestamp::from_second(timestamp.as_second())?;
+        entry.occurred_at = occurred_at.to_string();
+        let hash = entry_hash(&entry, previous_hash.as_deref())?;
+        let details = serde_json::to_string(&redact_details(&entry.details))?;
+        let trace = entry.trace.as_ref().map(serde_json::to_string).transpose()?;
+        let id = laravel::str::ulid().to_string();
+        let kind = match entry.kind { EntryKind::Decision => "decision", EntryKind::SecurityChange => "security_change" };
+        let opencompany_authz::ledger::LedgerEntry {
+            action, effect, reason_code, reason, actor_type, actor_id, on_behalf_of_id,
+            resource_type, resource_id, policy_version, policy_hash, correlation_id, run_id, ..
+        } = entry;
+        let effect = effect.as_str();
+        db::query!("INSERT INTO public.authorization_ledger_entries
+                    (id, workspace_id, sequence, kind, action, effect, reason_code, reason, actor_type, actor_id,
+                     on_behalf_of_id, resource_type, resource_id, policy_version, policy_hash, correlation_id,
+                     run_id, details, trace, occurred_at, prev_hash, entry_hash)
+                    VALUES ({id}, {workspace_id}, {sequence}, {kind}, {action}, {effect}, {reason_code}, {reason},
+                            {actor_type}, {actor_id}, {on_behalf_of_id}, {resource_type}, {resource_id},
+                            {policy_version}, {policy_hash}, {correlation_id}, {run_id}, {details}::json,
+                            {trace}::json, {occurred_at}, {previous_hash}, {hash})")
+            .insert().await?;
+        Ok(hash)
+    }).await
+}
+
+use crate::http::auth::tokens::{NewToken, TokenMetadata, TokenRecord};
+
+/// Resolve exactly one unexpired, unrevoked bearer secret hash.
+pub(crate) async fn token_by_digest(hash: &str) -> laravel::Result<Option<TokenRecord>> {
+    db::query!("SELECT id, workspace_id, user_id, host_id, kind, scopes::text AS scopes
+        FROM public.identity_tokens WHERE secret_hash = {hash} AND revoked_at IS NULL AND expires_at > now()")
+        .select_one_as().await
+}
+
+/// Persist newly issued credential metadata and its digest, never the secret.
+pub(crate) async fn save_token(input: NewToken<'_>) -> laravel::Result<TokenMetadata> {
+    let NewToken {
+        id,
+        workspace,
+        user_id,
+        host_id,
+        name,
+        kind,
+        hash,
+        scopes,
+        lifetime_seconds,
+    } = input;
+    if !(1..=31_536_000).contains(&lifetime_seconds)
+        || !(1..=100).contains(&name.trim().chars().count())
+    {
+        return Err(laravel::abort(422));
+    }
+    let scopes_json = serde_json::to_string(scopes)?;
+    let row = db::query!("INSERT INTO public.identity_tokens
+        (id, workspace_id, user_id, host_id, name, kind, secret_hash, scopes, expires_at)
+        VALUES ({id}, {workspace}, {user_id}, {host_id}, {name}, {kind}, {hash}, {scopes_json}::jsonb,
+                now() + {lifetime_seconds} * INTERVAL '1 second')
+        RETURNING to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at")
+        .insert_returning().await?.ok_or_else(|| laravel::Error::msg("Credential insert returned no row."))?;
+    Ok(TokenMetadata {
+        id,
+        name: name.into(),
+        scopes: scopes.to_vec(),
+        expires_at: row.try_get("expires_at")?,
+        revoked_at: None,
+    })
+}
+
+/// List only the named human's personal tokens from the scoped tenant.
+pub(crate) async fn list_personal_tokens(
+    scope: &super::workspace_scope::WorkspaceScope,
+    user: &str,
+) -> laravel::Result<Vec<TokenMetadata>> {
+    let workspace = scope.id();
+    db::query!("SELECT id, name, scopes::text AS scopes,
+                to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS expires_at,
+                to_char(revoked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS revoked_at
+         FROM public.identity_tokens WHERE workspace_id = {workspace} AND user_id = {user} AND kind = 'personal'
+         ORDER BY created_at DESC, id DESC").select().await?.into_iter().map(|row| Ok(TokenMetadata {
+            id: row.try_get("id")?, name: row.try_get("name")?,
+            scopes: serde_json::from_str(&row.try_get::<String>("scopes")?)?,
+            expires_at: row.try_get("expires_at")?, revoked_at: row.try_get("revoked_at")?,
+         })).collect()
+}
+
+/// Revoke only a credential owned by this human in the selected workspace.
+pub(crate) async fn revoke_personal_token(
+    scope: &super::workspace_scope::WorkspaceScope,
+    user: &str,
+    id: Uuid,
+) -> laravel::Result<bool> {
+    let workspace = scope.id();
+    Ok(db::query!(
+        "UPDATE public.identity_tokens SET revoked_at = COALESCE(revoked_at, now())
+        WHERE workspace_id = {workspace} AND user_id = {user} AND id = {id} AND kind = 'personal'"
+    )
+    .update()
+    .await?
+        == 1)
+}
+
+/// Swap the live credential for that exact approved host. If insertion fails,
+/// rollback preserves the old credential for a retry.
+pub(crate) async fn rotate_host_token(
+    id: Uuid,
+    new: NewToken<'_>,
+) -> laravel::Result<TokenMetadata> {
+    let workspace = new.workspace;
+    let host = new.host_id;
+    db::transaction(async move |_| {
+        let revoked = db::query!(
+            "UPDATE public.identity_tokens SET revoked_at = now()
+            WHERE workspace_id = {workspace} AND host_id = {host} AND id = {id} AND kind = 'host'
+              AND revoked_at IS NULL AND expires_at > now()"
+        )
+        .update()
+        .await?;
+        if revoked != 1 {
+            return Err(laravel::abort(401));
+        }
+        save_token(new).await
+    })
+    .await
+}
+
+/// Recheck that the exact server-side session remains live. Read the stored
+/// activity timestamp using Laravel's same configured idle window.
+pub(crate) async fn live_session(id: &str, user: &str, idle_seconds: i64) -> laravel::Result<bool> {
+    Ok(db::query!(
+        "SELECT 1 FROM public.web_sessions WHERE id = {id} AND user_id = {user}
+        AND last_activity >= timezone('UTC', now()) - {idle_seconds} * INTERVAL '1 second'"
+    )
+    .select_one()
+    .await?
+    .is_some())
+}
+
+/// Only persist the user and device code digests, with a bounded lifetime.
+pub(crate) async fn save_device_grant(
+    workspace: Uuid,
+    device_hash: &str,
+    user_code_hash: &str,
+    scopes: &[String],
+) -> laravel::Result<()> {
+    let scopes = serde_json::to_string(scopes)?;
+    db::query!(
+        "INSERT INTO public.identity_device_grants
+        (device_hash, user_code_hash, workspace_id, scopes, expires_at, next_poll_at, poll_interval)
+        VALUES ({device_hash}, {user_code_hash}, {workspace}, {scopes}::jsonb,
+                now() + INTERVAL '10 minutes', now() + INTERVAL '5 seconds', 5)"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
+
+/// Approve one live code, preserving any previous authorization. The
+/// requested scopes must be a subset of the approving user's capabilities.
+pub(crate) async fn approve_device_grant(
+    access: &crate::http::auth::AuthorizedWorkspace,
+    user: &str,
+    hash: &str,
+) -> laravel::Result<bool> {
+    let workspace = access.scope().id();
+    db::transaction(async move |_| {
+        let row = db::query!(
+            "SELECT scopes::text AS scopes FROM public.identity_device_grants
+            WHERE workspace_id = {workspace} AND user_code_hash = {hash}
+            AND user_id IS NULL AND expires_at > now() FOR UPDATE"
+        )
+        .select_one()
+        .await?;
+        let Some(row) = row else { return Ok(false) };
+        let scopes = serde_json::from_str::<Vec<String>>(&row.try_get::<String>("scopes")?)?;
+        crate::http::auth::tokens::validate_personal_scopes(access, &scopes)?;
+        db::query!(
+            "UPDATE public.identity_device_grants SET user_id = {user}
+                    WHERE workspace_id = {workspace} AND user_code_hash = {hash}"
+        )
+        .update()
+        .await?;
+        Ok(true)
+    })
+    .await
+}
+
+/// Atomically advance polling or consume an approved device authorization.
+/// The new personal token only exists if the one-time exchange commits.
+pub(crate) async fn exchange_device_grant(
+    device_hash: &str,
+    secret: String,
+    hash: String,
+) -> laravel::Result<crate::http::auth::device::DevicePoll> {
+    use crate::http::auth::{
+        device::{DevicePoll, issue_grant_token},
+        tokens::IssuedToken,
+    };
+    db::transaction(async move |_| {
+        let row = db::query!("SELECT workspace_id, user_id, scopes::text AS scopes, next_poll_at > now() AS too_fast
+            FROM public.identity_device_grants WHERE device_hash = {device_hash} AND expires_at > now() FOR UPDATE")
+            .select_one().await?;
+        let Some(row) = row else { return Ok(DevicePoll::Expired) };
+        let too_fast = row.try_get::<bool>("too_fast")?;
+        let user = row.try_get::<Option<String>>("user_id")?;
+        if too_fast || user.is_none() {
+            db::query!("UPDATE public.identity_device_grants SET
+                poll_interval = LEAST(poll_interval + CASE WHEN {too_fast} THEN 5 ELSE 0 END, 600),
+                next_poll_at = now() + LEAST(poll_interval + CASE WHEN {too_fast} THEN 5 ELSE 0 END, 600) * INTERVAL '1 second'
+                WHERE device_hash = {device_hash}").update().await?;
+            return Ok(if too_fast { DevicePoll::SlowDown } else { DevicePoll::Pending });
+        }
+        let Some(user) = user else { return Ok(DevicePoll::Pending) };
+        let workspace: Uuid = row.try_get("workspace_id")?;
+        let scopes = serde_json::from_str::<Vec<String>>(&row.try_get::<String>("scopes")?)?;
+        let metadata = issue_grant_token(workspace, &user, &scopes, &hash).await?;
+        db::query!("DELETE FROM public.identity_device_grants WHERE device_hash = {device_hash}").delete().await?;
+        Ok(DevicePoll::Issued(IssuedToken { metadata, secret }))
+    }).await
+}
+
+/// Revoke an approved host's live credentials for the workspace kill switch.
+pub(crate) async fn revoke_host_tokens(workspace: Uuid, host: Uuid) -> laravel::Result<u64> {
+    db::query!("UPDATE public.identity_tokens SET revoked_at = now()
+        WHERE workspace_id = {workspace} AND host_id = {host} AND kind = 'host' AND revoked_at IS NULL")
+        .update().await
 }
