@@ -139,6 +139,7 @@ pub struct ResolvedProvider {
     pub requested_model: String,
     pub model: String,
     pub model_info: ModelInfo,
+    pub(crate) endpoint: Url,
 }
 
 /// Resolve a brain, workspace settings and secrets within one run. Catalog
@@ -158,6 +159,26 @@ impl ProviderResolver<'_> {
         &self,
         scope: &WorkspaceScope,
         brain: Option<&str>,
+    ) -> laravel::Result<ResolvedProvider> {
+        self.resolve_model(scope, brain, true).await
+    }
+
+    /// Embedding and reranking models are explicitly selected in memory
+    /// settings and may be absent from the workspace's chat model picker.
+    /// The provider's enabled status, credential and endpoint rules still apply.
+    pub(crate) async fn resolve_memory_model(
+        &self,
+        scope: &WorkspaceScope,
+        brain: &str,
+    ) -> laravel::Result<ResolvedProvider> {
+        self.resolve_model(scope, Some(brain), false).await
+    }
+
+    async fn resolve_model(
+        &self,
+        scope: &WorkspaceScope,
+        brain: Option<&str>,
+        restrict_to_chat_models: bool,
     ) -> laravel::Result<ResolvedProvider> {
         if self.network.policy().redirect_policy() != RedirectPolicy::None {
             return Err(laravel::Error::msg(
@@ -192,7 +213,8 @@ impl ProviderResolver<'_> {
             .catalog
             .resolve(provider_key, requested_model)
             .ok_or_else(|| laravel::Error::msg("Agent model could not be resolved."))?;
-        if !settings.enabled_models.is_empty()
+        if restrict_to_chat_models
+            && !settings.enabled_models.is_empty()
             && !settings.enabled_models.contains(&model_id)
             && !settings
                 .enabled_models
@@ -259,6 +281,7 @@ impl ProviderResolver<'_> {
             requested_model: requested_model.to_owned(),
             model: model_id,
             model_info,
+            endpoint: target_url,
         })
     }
 }

@@ -1,0 +1,2 @@
+# Byte-for-byte inputs, including PDF cross-references and CSV CRLF records.
+documents/* binary

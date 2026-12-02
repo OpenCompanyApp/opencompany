@@ -14,7 +14,10 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::{
-    domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog},
+    domains::{
+        events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog},
+        memory,
+    },
     http::auth::{AuthorizedWorkspace, Principal, runtime_facts},
     models::{
         docs::{self, Document, DocumentHeader, Version},
@@ -178,41 +181,55 @@ impl Documents {
         }))
     }
 
-    /// Rank IDs from the workspace semantic index when available, and fall
-    /// back to literal title/content matching. The domain rechecks every hit
-    /// before truncating results, including stale or foreign index entries.
-    pub async fn search(
+    /// Query the index with a snapshot of the caller's readable active documents.
+    /// Recheck every offered result after provider work and merge literal matches.
+    pub async fn search(&self, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
+        check_length("query", query, 2, 255)?;
+        let allowed = Tree::scoped(&self.scope)
+            .await?
+            .into_visible(self, |doc| !doc.is_folder && doc.deleted_at.is_none())
+            .into_iter()
+            .map(|doc| doc.id)
+            .collect::<Vec<_>>();
+        let ranked = memory::search(&self.scope, &allowed, query, 20, 0.3)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|hit| hit.document_id)
+            .collect::<Vec<_>>();
+        Box::pin(self.merge_search_hits(query, &ranked)).await
+    }
+
+    /// Reserve the first ten positions for readable literal matches and
+    /// supplement them with distinct index hits, as the v1 contract requires.
+    async fn merge_search_hits(
         &self,
         query: &str,
         semantic_ids: &[String],
     ) -> laravel::Result<Vec<DocumentHeader>> {
-        check_length("query", query, 2, 255)?;
         docs::inspect(&self.scope, async || {
             let mut tree = Tree::scoped(&self.scope).await?;
-            let mut ranked = Vec::new();
-            let mut seen = std::collections::BTreeSet::new();
-            for id in semantic_ids {
-                if let Ok(doc) = tree.find(id, Some(false))
-                    && !doc.is_folder
-                    && seen.insert(id)
-                    && self.authorize(&tree, doc, "document.read").is_ok()
-                {
-                    ranked.push(id);
-                    if ranked.len() == 20 {
+            let mut results = Vec::new();
+            for doc in docs::text_matches(&self.scope, query).await? {
+                if self.authorize(&tree, &doc, "document.read").is_ok() {
+                    results.push(tree.take(&doc.id)?);
+                    if results.len() == 10 {
                         break;
                     }
                 }
             }
-            if !ranked.is_empty() {
-                return ranked.into_iter().map(|id| tree.take(id)).collect();
+            for id in semantic_ids {
+                if let Ok(doc) = tree.find(id, Some(false))
+                    && !doc.is_folder
+                    && self.authorize(&tree, doc, "document.read").is_ok()
+                {
+                    results.push(tree.take(id)?);
+                    if results.len() == 20 {
+                        break;
+                    }
+                }
             }
-
-            let matches = docs::text_matches(&self.scope, query).await?;
-            Ok(matches
-                .into_iter()
-                .filter(|doc| self.authorize(&tree, doc, "document.read").is_ok())
-                .take(10)
-                .collect())
+            Ok(results)
         })
         .await
     }
@@ -273,6 +290,7 @@ impl Documents {
             }
             self.event("document.created", &document.id, &document.id)
                 .await?;
+            memory::queue_document(&self.scope, &document).await?;
             Ok(document)
         })
         .await
@@ -335,6 +353,9 @@ impl Documents {
             }
 
             let doc = docs::document(&self.scope, id).await?;
+            let index_changed = input.content.is_some()
+                || input.content_format.is_some()
+                || input.parent_id.is_some();
             let content_write = input.content.is_some() || input.content_format.is_some();
             if (content_write || base.is_some()) && base != Some(version_token(&doc).as_str()) {
                 return Ok(Save::Conflict {
@@ -353,6 +374,9 @@ impl Documents {
             }
             let updated = docs::edit_document(&self.scope, id, input, new_token()).await?;
             self.event("document.updated", id, id).await?;
+            if index_changed {
+                memory::queue_document(&self.scope, &updated).await?;
+            }
             Ok(Save::Saved(updated))
         })
         .await
@@ -423,6 +447,7 @@ impl Documents {
                     "document.trashed"
                 };
                 self.event(kind, &row.id, &row.id).await?;
+                memory::queue_document(&self.scope, &updated).await?;
                 if row.id == id {
                     root_row = Some(updated);
                 }
@@ -476,6 +501,7 @@ impl Documents {
             docs::snapshot(&self.scope, &doc, &self.actor, Some(&description)).await?;
             let updated = docs::replace_content(&self.scope, id, snapshot, new_token()).await?;
             self.event("document.version_restored", id, version).await?;
+            memory::queue_document(&self.scope, &updated).await?;
             Ok(Save::Saved(updated))
         })
         .await

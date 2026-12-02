@@ -1,0 +1,13 @@
+{
+  "kind": "pdf",
+  "content_hash": "fda31452bf8741b0d09d2aca808916de8ed7a1ae3747b428256e9be7675384e6",
+  "extractor_version": 1,
+  "cache_key": "2e6df15a5b2981873a33b951023dc5d5ef2c87f180d79a441a60bafad92210f5",
+  "output": {
+    "type": "text",
+    "text": "Hello from OpenCompany.\n\nThe quick brown fox jumps over the lazy dog.\n\nCafé coïcidental naïve\n",
+    "needs_ocr": false,
+    "pages": 1
+  },
+  "warnings": []
+}

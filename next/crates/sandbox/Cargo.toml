@@ -1,0 +1,27 @@
+[package]
+name = "opencompany-sandbox"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Runs untrusted parsing in a disposable child process behind hard OS limits"
+
+[dependencies]
+close_fds = "0.3"
+rustix = { version = "1.1", features = ["event", "fs", "process", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+seccompiler = "0.5"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "oc-sandbox-probe"
+path = "src/bin/oc-sandbox-probe.rs"

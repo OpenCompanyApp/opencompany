@@ -19,6 +19,7 @@ use crate::{
             EventLog, Gateway,
             peer::{PEER_PATH, Peer},
         },
+        memory::Defaults as MemoryDefaults,
         runtime::{
             app_host::{AppHost, DisconnectedCodex, RuntimeDefaults},
             prompt::MemorySource,
@@ -39,6 +40,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
     let event_log = EventLog::from_env(&env);
+    let memory_defaults = MemoryDefaults::from_env(&env);
     let runtime_defaults = Arc::new(RuntimeDefaults::from_env(&env));
     let agent_catalog = crate::domains::agents::catalog::AgentCatalog {
         catalog: opencompany_ai::Catalog::bundled()?,
@@ -81,6 +83,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         })
         .with_services(move |services| {
             services
+                .instance(memory_defaults)
                 .instance(vault)
                 .instance(file_settings)
                 .instance(spa)
