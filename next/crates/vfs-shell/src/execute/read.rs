@@ -287,7 +287,8 @@ impl Run<'_> {
         }
     }
 
-    fn input_file<'a>(&mut self, path: &str, stdin: &'a [u8]) -> Result<Cow<'a, [u8]>> {
+    /// Read a complete file or borrow the current pipe input for a dash operand.
+    pub(super) fn input_file<'a>(&mut self, path: &str, stdin: &'a [u8]) -> Result<Cow<'a, [u8]>> {
         if path == "-" {
             Ok(Cow::Borrowed(stdin))
         } else {
@@ -308,7 +309,8 @@ fn label(prefix: char, path: &str) -> String {
     }
 }
 
-fn natural(args: &Options<'_>, command: &str, option: &str) -> Result<Option<usize>> {
+/// Interpret an option as a non-negative integer using the shared diagnostic.
+pub(super) fn natural(args: &Options<'_>, command: &str, option: &str) -> Result<Option<usize>> {
     args.value(option)
         .map(|value| {
             if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {

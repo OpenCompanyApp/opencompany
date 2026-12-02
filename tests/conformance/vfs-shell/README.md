@@ -17,16 +17,14 @@ committed JSON files and compare the results they produce.
 ## Rust conformance ratchet
 
 From `next/`, run `cargo test --locked -p vfs-shell --test execution
-shell_conformance_ratchet -- --nocapture` to see the pass and pending counts
+shell_conformance_ratchet -- --nocapture` to see the pass and failure counts
 for each command family. The runner executes every shell vector against a fresh
 in-memory filesystem and compares the recorded result, trace and effect, plus
 syntax where present. It validates continuation payloads by running `cursor_from`
 when specified.
 
-`pending.txt` lists one case name per line under each `# family` header.
-The test fails on a mismatch outside that list, an unknown entry or an entry
-that now passes. Remove a case's entry when implementing its behavior.
-Deliberate fixes recorded in `expected_fix` must pass.
+`pending.txt` must stay empty. Every mismatch fails the test, including a
+mismatch against a deliberate fix recorded in `expected_fix`.
 
 ## Shell files
 

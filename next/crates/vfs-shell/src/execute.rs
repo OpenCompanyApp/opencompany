@@ -2,8 +2,11 @@
 //! permissions and approval requests always go through the app facade.
 
 mod archive;
+mod arithmetic;
 mod batch;
+mod binary;
 mod browse;
+mod compare;
 mod discovery;
 mod filters;
 mod find;
@@ -370,6 +373,24 @@ fn preflight(
     if name == "find" {
         find::validate(words)?;
     }
+    if name == "rg" {
+        if let Some(normalized) =
+            search::normalize_rg(words, &command.literal[1..], &command.glob[1..], spec)?
+        {
+            parse_options(
+                name,
+                spec,
+                &normalized.words,
+                &normalized.literal,
+                &normalized.glob,
+            )?;
+        } else {
+            parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
+        }
+    }
+    if name == "seq" {
+        arithmetic::seq_options(spec, words, &command.literal[1..])?;
+    }
     if !matches!(
         name,
         "echo"
@@ -383,6 +404,10 @@ fn preflight(
             | "printenv"
             | "find"
             | "xargs"
+            | "rg"
+            | "seq"
+            | "expr"
+            | "bc"
     ) {
         parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
     }

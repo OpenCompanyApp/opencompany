@@ -660,36 +660,22 @@ fn jq_preserves_integer_precision_and_large_integer_inputs() {
 
 #[test]
 fn shell_conformance_ratchet() {
-    // Every command case is replayed. A new failure or a stale pending entry
-    // fails the test, so the baseline cannot drift in either direction.
+    // Replay the complete corpus. Keep the empty file as an explicit lock
+    // against reintroducing a deferred parity list.
     let directory =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance/vfs-shell");
+    let pending = fs::read(directory.join("pending.txt")).expect("pending vectors");
+    assert!(pending.is_empty(), "pending.txt must be empty");
     let mut suites: Vec<_> = fs::read_dir(&directory)
         .expect("conformance directory")
         .map(|entry| entry.expect("directory entry").path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
         .collect();
     suites.sort_unstable();
-    let mut pending = BTreeSet::new();
-    let pending_file = fs::read_to_string(directory.join("pending.txt")).expect("pending vectors");
-    let mut family = None;
-    for line in pending_file.lines() {
-        let line = line.trim();
-        if let Some(header) = line.strip_prefix("# ") {
-            family = Some(header);
-        } else if !line.is_empty() {
-            let id = format!(
-                "{}: {line}",
-                family.expect("pending vector needs a family header")
-            );
-            assert!(pending.insert(id.clone()), "duplicate pending vector {id}");
-        }
-    }
-
     let mut problems = Vec::new();
     let mut identities = BTreeSet::new();
     let mut total_pass = 0;
-    let mut total_pending = 0;
+    let mut total_failed = 0;
     for path in suites {
         let family = path
             .file_stem()
@@ -705,30 +691,24 @@ fn shell_conformance_ratchet() {
             "{family} format"
         );
         let mut pass = 0;
-        let mut known = 0;
+        let mut failed = 0;
         for case in suite["cases"].as_array().expect("cases") {
             let name = case["name"].as_str().expect("name");
             let id = format!("{family}: {name}");
             assert!(identities.insert(id.clone()), "duplicate vector {id}");
-            let listed = pending.remove(id.as_str());
             let differences = replay_case(&suite["fixture_fs"], case);
             if differences.is_empty() {
                 pass += 1;
-                if listed {
-                    problems.push(format!("REMOVE {id}"));
-                }
-            } else if listed && case["expected_fix"].is_null() {
-                known += 1;
             } else {
+                failed += 1;
                 problems.push(format!("MISMATCH {id} | {}", differences.join(", ")));
             }
         }
-        println!("{family}: {pass} pass, {known} pending");
+        println!("{family}: {pass} pass, {failed} failed");
         total_pass += pass;
-        total_pending += known;
+        total_failed += failed;
     }
-    problems.extend(pending.into_iter().map(|id| format!("UNKNOWN {id}")));
-    println!("total: {total_pass} pass, {total_pending} pending");
+    println!("total: {total_pass} pass, {total_failed} failed, 0 pending");
     assert!(
         problems.is_empty(),
         "conformance ratchet changes:\n{}",
@@ -1258,4 +1238,137 @@ fn xargs_mutations_stage_and_resume_with_item_receipts() {
             previously_succeeded: true
         }
     )));
+}
+
+#[test]
+fn archive_extraction_reads_complete_files_even_with_a_short_display_limit() {
+    // A display read clips these archives at maxBytes. Extraction must still
+    // validate the full inputs and write exactly the original member bytes.
+    let mut fs = Memory::new(&json!({
+        "/files": null, "/files/out": null, "/files/other": null, "/files/a": "alpha\nbeta\n"
+    }));
+    let limits = Limits {
+        read_bytes: 32,
+        ..Limits::default()
+    };
+    let mut session = Session::new("/files");
+    for command in [
+        "tar -cf a.tar a; tar -xf a.tar -C out",
+        "zip -q a.zip a; unzip -q -d other a.zip",
+    ] {
+        execute(&mut fs, command, &mut session, limits).expect("complete archive read");
+    }
+    for path in ["/files/out/a", "/files/other/a"] {
+        assert_eq!(
+            fs.nodes.get(path).and_then(Option::as_deref),
+            Some(&b"alpha\nbeta\n"[..])
+        );
+    }
+}
+
+#[test]
+fn truncated_archives_never_stage_even_the_complete_members() {
+    // A valid first member must stay unwritten when a later member or the
+    // ZIP directory is truncated. Exercise both path and pipeline inputs.
+    let mut fs = Memory::new(&json!({
+        "/files": null, "/files/out": null, "/files/a": "alpha\n", "/files/b": "beta\n"
+    }));
+    let limits = Limits::default();
+    let mut session = Session::new("/files");
+    execute(
+        &mut fs,
+        "tar -cf a.tar a b; zip -q a.zip a b",
+        &mut session,
+        limits,
+    )
+    .expect("create fixtures");
+    fs.nodes
+        .get_mut("/files/a.tar")
+        .and_then(Option::as_mut)
+        .expect("tar")
+        .truncate(3 * 512 + 2);
+    let prefix = fs.nodes["/files/a.tar"].as_ref().expect("tar bytes")[..1024].to_vec();
+    fs.nodes.insert("/files/prefix.tar".into(), Some(prefix));
+    let zip = fs
+        .nodes
+        .get_mut("/files/a.zip")
+        .and_then(Option::as_mut)
+        .expect("zip");
+    zip.truncate(zip.len() - 10);
+    for command in [
+        "tar -xf a.tar -C out",
+        "cat a.tar | tar -xf - -C out",
+        "tar -xf prefix.tar -C out",
+        "unzip -d out a.zip",
+        "cat a.zip | unzip -d out -",
+    ] {
+        fs.events.clear();
+        let error = execute(&mut fs, command, &mut session, limits).expect_err("truncated archive");
+        assert_eq!(error.code, "invalid_request", "{command}");
+        assert!(fs.events.is_empty(), "{command}: {:?}", fs.events);
+    }
+}
+
+#[test]
+fn archive_extraction_prechecks_member_count() {
+    // All member quotas apply before the extraction write gate, including
+    // when the first member would be valid on its own.
+    let mut fs = Memory::new(&json!({
+        "/files": null, "/files/out": null, "/files/a": "alpha", "/files/b": "beta"
+    }));
+    let mut session = Session::new("/files");
+    execute(
+        &mut fs,
+        "tar -cf a.tar a b; zip -q a.zip a b",
+        &mut session,
+        Limits::default(),
+    )
+    .expect("create archive fixtures");
+    let limits = Limits {
+        max_files: 1,
+        ..Limits::default()
+    };
+    for command in ["tar -xf a.tar -C out", "unzip -d out a.zip"] {
+        fs.events.clear();
+        let error = execute(&mut fs, command, &mut session, limits).expect_err("member limit");
+        assert!(error.message.contains("maxFiles (1)"), "{command}: {error}");
+        assert!(fs.events.is_empty(), "{command}: {:?}", fs.events);
+    }
+}
+
+#[test]
+fn archive_extraction_caps_compression_ratio_and_rejects_traversal() {
+    // Check quotas even when the absolute byte ceiling is high enough, and
+    // ensure unsafe member paths fail before write authorization.
+    use std::io::{Cursor, Write};
+    let mut fs = Memory::new(&json!({
+        "/files": null, "/files/out": null, "/files/repetitive": "a".repeat(100_000)
+    }));
+    let limits = Limits::default();
+    let mut session = Session::new("/files");
+    execute(
+        &mut fs,
+        "gzip repetitive > data.gz; zip -q data.zip repetitive",
+        &mut session,
+        limits,
+    )
+    .expect("create compressed fixtures");
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("../outside", zip::write::SimpleFileOptions::default())
+        .expect("zip member");
+    zip.write_all(b"member").expect("zip body");
+    fs.nodes.insert(
+        "/files/unsafe.zip".into(),
+        Some(zip.finish().expect("zip").into_inner()),
+    );
+    for (command, diagnostic) in [
+        ("gzip -d data.gz", "compression ratio"),
+        ("unzip -d out data.zip", "compression ratio"),
+        ("unzip -d out unsafe.zip", "unsafe"),
+    ] {
+        fs.events.clear();
+        let error = execute(&mut fs, command, &mut session, limits).expect_err("archive rejected");
+        assert!(error.message.contains(diagnostic), "{command}: {error}");
+        assert!(fs.events.is_empty(), "{command}: {:?}", fs.events);
+    }
 }

@@ -8,12 +8,15 @@ use super::{
     registry,
 };
 use crate::{FileKind, Options, ShellError, normalize_path};
-use flate2::{Compression, GzBuilder, read::GzDecoder};
+use flate2::{Compression, GzBuilder};
 use serde_json::json;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{Cursor, Read, Write};
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 const FACTOR: usize = 10;
+const MAX_ARCHIVE_BYTES: usize = 20 * 1024 * 1024;
+const MAX_ARCHIVE_MEMBERS: usize = 2_000;
 type Members = Vec<(String, Vec<u8>)>;
 
 pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
@@ -36,15 +39,30 @@ fn encode_gzip(bytes: &[u8], level: u32) -> Result<Vec<u8>> {
     encoder.finish().map_err(|_| invalid())
 }
 
-fn cap(cx: &CommandContext<'_, '_>) -> usize {
+/// Bound expanded bytes independently of the size of the compressed input.
+pub(super) fn cap(cx: &CommandContext<'_, '_>) -> usize {
     cx.run
         .limits
         .read_bytes
         .max(1)
         .saturating_mul(FACTOR)
         .min(cx.run.limits.content_bytes)
+        .min(MAX_ARCHIVE_BYTES)
 }
 
+// Absolute decompression limits remain in force even when the ratio permits
+// more output. The ratio applies to gzip streams and individual ZIP members.
+const MAX_COMPRESSION_RATIO: usize = 200;
+
+fn ratio_error(label: &str) -> ShellError {
+    ShellError::new(
+        "invalid_request",
+        format!("{label} exceeds the VFS compression ratio limit ({MAX_COMPRESSION_RATIO}:1)."),
+        json!({"max_compression_ratio":MAX_COMPRESSION_RATIO}),
+    )
+}
+
+/// Read one extra byte to distinguish an exact fit from a clipped stream.
 fn read_limited(mut source: impl Read, cap: usize) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     source
@@ -54,7 +72,8 @@ fn read_limited(mut source: impl Read, cap: usize) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn decode_gzip(bytes: &[u8], limit: usize, label: &str) -> Result<Vec<u8>> {
+/// Decode one gzip stream while enforcing both byte and expansion limits.
+pub(super) fn decode_gzip(bytes: &[u8], limit: usize, label: &str) -> Result<Vec<u8>> {
     if !bytes.starts_with(&[0x1f, 0x8b]) {
         return Err(ShellError::new(
             "invalid_request",
@@ -71,7 +90,9 @@ fn decode_gzip(bytes: &[u8], limit: usize, label: &str) -> Result<Vec<u8>> {
             json!({"max_decompressed_bytes":limit,"hint":"Raise maxBytes, or decompress a smaller archive."}),
         )
     };
-    let decoded = read_limited(GzDecoder::new(bytes), limit).map_err(|_| too_large())?;
+    let mut decoder = flate2::bufread::GzDecoder::new(bytes);
+    let ratio_limit = bytes.len().saturating_mul(MAX_COMPRESSION_RATIO);
+    let decoded = read_limited(&mut decoder, limit.min(ratio_limit)).map_err(|_| too_large())?;
     if decoded.len() > limit {
         if decoded.len() == limit.saturating_add(1)
             && bytes
@@ -86,9 +107,15 @@ fn decode_gzip(bytes: &[u8], limit: usize, label: &str) -> Result<Vec<u8>> {
         }
         return Err(too_large());
     }
+    // Use consumed bytes so junk after the gzip stream cannot inflate the allowance.
+    let consumed = bytes.len().saturating_sub(decoder.get_ref().len());
+    if decoded.len() > consumed.saturating_mul(MAX_COMPRESSION_RATIO) {
+        return Err(ratio_error(label));
+    }
     Ok(decoded)
 }
 
+/// Compression joins operands as text. Decompression concatenates raw streams.
 fn gzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let decode = cx.name != "gzip" || args.has("-d");
     let mut paths = cx.run.paths(args, 0)?;
@@ -113,7 +140,11 @@ fn gzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> 
             }
             source.as_ref()
         };
-        cx.run.check_pipe(bytes.len().saturating_add(chunk.len()))?;
+        let expanded = bytes.len().saturating_add(chunk.len());
+        cx.run.check_pipe(expanded)?;
+        if decode {
+            check_archive_size(expanded)?;
+        }
         bytes.extend_from_slice(chunk);
     }
     if decode {
@@ -138,6 +169,7 @@ fn binary_output(stdout: Vec<u8>) -> Segment {
     }
 }
 
+/// Build a ZIP in memory and write it once through the workspace mount.
 fn zip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let (destination, sources) = args.operands.split_first().ok_or_else(|| {
         ShellError::invalid("zip requires an archive path and inputs: zip -r out.zip DIR")
@@ -173,6 +205,7 @@ fn zip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     }
     let bytes = writer.finish().map_err(|_| invalid())?.into_inner();
     cx.run.check_pipe(bytes.len())?;
+    check_archive_size(bytes.len())?;
     cx.run.filesystem.overwrite(&destination, &bytes, None)?;
     Ok(Segment {
         class: Some("write"),
@@ -181,10 +214,17 @@ fn zip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     })
 }
 
+/// Validate filenames, sizes and checksums before listing or extracting.
 fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     let bytes = archive_input(cx, args.operands.first().copied())?;
     let invalid = || ShellError::invalid("unzip input is not a valid zip archive.");
     let mut reader = ZipArchive::new(Cursor::new(bytes)).map_err(|_| invalid())?;
+    if !reader.is_empty() {
+        check_members(cx, reader.len() - 1, "zip")?;
+    }
+    if reader.has_duplicate_names() {
+        return Err(invalid());
+    }
     let limit = cap(cx);
     let too_large = || {
         ShellError::new(
@@ -200,18 +240,31 @@ fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
     for index in 0..reader.len() {
         cx.checkpoint()?;
         let item = reader.by_index(index).map_err(|_| invalid())?;
-        if item.is_dir() {
+        let name = safe_path(&item.name().map_err(|_| invalid())?)?;
+        if item.is_dir() || item.is_symlink() {
             continue;
         }
         let remaining = limit.saturating_sub(size);
-        check_members(cx, members.len(), "zip")?;
-        if item.size() > remaining as u64 {
+        let declared = item.size();
+        if declared > remaining as u64 {
             return Err(too_large());
         }
-        let name = safe_path(&item.name().map_err(|_| invalid())?)?;
-        let bytes = read_limited(item, remaining).map_err(|_| invalid())?;
+        let ratio = item
+            .compressed_size()
+            .saturating_mul(MAX_COMPRESSION_RATIO as u64);
+        if declared > ratio {
+            return Err(ratio_error(&name));
+        }
+        // Validate the full decoded length and checksum before any member is written.
+        let bytes = read_limited(item, remaining.min(ratio as usize)).map_err(|_| invalid())?;
         if bytes.len() > remaining {
             return Err(too_large());
+        }
+        if bytes.len() as u64 > ratio {
+            return Err(ratio_error(&name));
+        }
+        if bytes.len() as u64 != declared {
+            return Err(invalid());
         }
         size += bytes.len();
         members.push((name, bytes));
@@ -242,6 +295,7 @@ fn unzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment>
     extract(cx, members, args.value("-d"), 0, Some(args))
 }
 
+/// Create, list or extract ordinary tar members through workspace storage.
 fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
     if ["-c", "-x", "-t"]
         .into_iter()
@@ -278,6 +332,7 @@ fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
         let bytes = archive
             .into_inner()
             .map_err(|_| ShellError::invalid("tar could not create the archive."))?;
+        check_archive_size(bytes.len())?;
         let bytes = if args.has("-z") {
             encode_gzip(&bytes, 6)?
         } else {
@@ -314,25 +369,61 @@ fn tar(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> {
             json!({"hint":"The archive is incomplete; fetch or create it again."}),
         ));
     }
-    let mut reader = tar::Archive::new(Cursor::new(bytes));
+    check_archive_size(bytes.len())?;
+    let archive_size = bytes.len() as u64;
+    let mut reader = tar::Archive::new(Cursor::new(&bytes));
     let invalid = || ShellError::invalid("Input is not a valid tar archive.");
     let mut members = Vec::new();
     let mut size = 0usize;
-    for item in reader.entries().map_err(|_| invalid())? {
+    let mut end_of_members = 0;
+    for (index, item) in reader
+        .entries()
+        .map_err(|_| invalid())?
+        .raw(true)
+        .enumerate()
+    {
         cx.checkpoint()?;
         let item = item.map_err(|_| invalid())?;
+        check_members(cx, index, "tar")?;
+        let path = item.path().map_err(|_| invalid())?;
+        let path = path.to_str().ok_or_else(invalid)?;
+        let remaining_input = archive_size.saturating_sub(item.raw_file_position());
+        let declared = item.size();
+        if declared > remaining_input {
+            return Err(ShellError::hint(
+                format!(
+                    "tar archive is truncated: member {path} declares {declared} bytes but only {remaining_input} remain."
+                ),
+                "The archive is incomplete; fetch or create it again.",
+            ));
+        }
+        // The aligned end must precede an end-of-archive block before
+        // extraction can distinguish this stream from an aligned prefix.
+        end_of_members = item.raw_file_position() + declared.div_ceil(512) * 512;
         // Never install host links, special files, ownership or modes.
         if !item.header().entry_type().is_file() {
             continue;
         }
-        check_members(cx, members.len(), "tar")?;
-        let path = item.path().map_err(|_| invalid())?;
-        let name = safe_path(path.to_str().ok_or_else(invalid)?)?;
+        let name = safe_path(path)?;
         let remaining = cx.run.limits.content_bytes.saturating_sub(size);
         let bytes = read_limited(item, remaining).map_err(|_| invalid())?;
+        if bytes.len() as u64 != declared && bytes.len() <= remaining {
+            return Err(invalid());
+        }
         size = size.saturating_add(bytes.len());
         cx.run.check_pipe(size)?;
         members.push((name, bytes));
+    }
+    if args.has("-x")
+        && !bytes
+            .get(end_of_members as usize..)
+            .and_then(<[u8]>::first_chunk::<512>)
+            .is_some_and(|header| header.iter().all(|&byte| byte == 0))
+    {
+        return Err(ShellError::hint(
+            "tar archive is truncated: missing end-of-archive block.",
+            "The archive is incomplete; fetch or create it again.",
+        ));
     }
     if args.has("-t") {
         let lines = members
@@ -378,6 +469,7 @@ fn collect(
         .map(|pattern| Pattern::parse(pattern))
         .collect();
     let mut members: Members = Vec::new();
+    let max_files = cx.run.limits.max_files.clamp(1, MAX_ARCHIVE_MEMBERS);
     let mut bytes = 0usize;
     for operand in sources {
         let root = normalize_path(operand, base);
@@ -396,51 +488,61 @@ fn collect(
             )
         };
         let limit = cx.run.limits;
-        let mut work = vec![(cx.run.filesystem.stat(&root)?, 0)];
+        let mut work = VecDeque::from([(cx.run.filesystem.stat(&root)?, 0)]);
+        let mut seen = BTreeSet::new();
         let mut files = 0usize;
-        while let Some((entry, depth)) = work.pop() {
+        while let Some((entry, depth)) = work.pop_front() {
             cx.checkpoint()?;
+            let identity = entry.canonical_path.as_ref().unwrap_or(&entry.path);
+            if !seen.insert(identity.clone()) {
+                continue;
+            }
             if entry.kind == FileKind::Directory {
                 if depth >= limit.max_depth.min(100) {
-                    return Err(truncated(limit.max_files, limit.max_depth));
+                    return Err(truncated(max_files, limit.max_depth));
                 }
                 let children = cx.run.filesystem.list_bounded(&entry.path, 1001, 2002)?;
                 if children.len() > 1000 {
-                    return Err(truncated(limit.max_files, limit.max_depth));
+                    return Err(truncated(max_files, limit.max_depth));
                 }
-                let (dirs, children): (Vec<_>, Vec<_>) = children
-                    .into_iter()
-                    .filter(|child| !child.alias)
-                    .partition(|child| child.kind == FileKind::Directory);
+                // Process shallower members first, preserving the mount's
+                // order among siblings and dropping alias entries.
                 work.extend(
-                    dirs.into_iter()
-                        .rev()
-                        .chain(children.into_iter().rev())
+                    children
+                        .into_iter()
+                        .filter(|child| !child.alias)
                         .map(|child| (child, depth + 1)),
                 );
                 continue;
             }
             files += 1;
-            if files > limit.max_files {
-                return Err(truncated(limit.max_files, limit.max_depth));
+            if files > max_files {
+                return Err(truncated(max_files, limit.max_depth));
             }
             let suffix = entry
                 .path
                 .strip_prefix(&root)
                 .ok_or_else(|| ShellError::invalid("Invalid archive source path."))?;
-            let name = safe_path(&format!("{root_name}{suffix}"))?;
+            let name = if suffix.is_empty() {
+                safe_path(root_name)?
+            } else {
+                safe_path(&format!(
+                    "{}/{}",
+                    root_name.trim_end_matches('/'),
+                    suffix.trim_start_matches('/')
+                ))?
+            };
             if excludes
                 .iter()
                 .any(|pattern| pattern.matches(&name) || pattern.matches(leaf(&name)))
             {
                 continue;
             }
-            if members.len() >= limit.max_files {
+            if members.len() >= max_files {
                 return Err(ShellError::new(
                     "invalid_request",
                     format!(
-                        "archive would contain more than maxFiles ({}) members; nothing was written.",
-                        limit.max_files
+                        "archive would contain more than maxFiles ({max_files}) members; nothing was written."
                     ),
                     json!({"hint":"Raise maxFiles or archive fewer paths."}),
                 ));
@@ -473,21 +575,37 @@ fn collect(
     Ok(members)
 }
 
+/// Read binary archive operands through full-content I/O. Display paging is
+/// never a source of bytes for listing or extraction.
 fn archive_input(cx: &mut CommandContext<'_, '_>, path: Option<&str>) -> Result<Vec<u8>> {
-    if let Some(path) = path.filter(|path| *path != "-") {
+    let bytes = if let Some(path) = path.filter(|path| *path != "-") {
         let path = normalize_path(path, &cx.run.session.cwd);
-        return Ok(cx.run.read(&path)?.bytes);
-    }
-    if !cx.has_stdin {
-        return Err(ShellError::invalid(
-            "archive command requires an archive path (-f FILE) or stdin.",
-        ));
-    }
-    Ok(cx.stdin.to_vec())
+        cx.run.read(&path)?.bytes
+    } else {
+        if !cx.has_stdin {
+            return Err(ShellError::invalid(
+                "archive command requires an archive path (-f FILE) or stdin.",
+            ));
+        }
+        check_archive_size(cx.stdin.len())?;
+        cx.stdin.to_vec()
+    };
+    check_archive_size(bytes.len())?;
+    Ok(bytes)
 }
 
+fn check_archive_size(len: usize) -> Result<()> {
+    if len > MAX_ARCHIVE_BYTES {
+        return Err(ShellError::invalid(format!(
+            "Archive data exceeds the VFS archive limit ({MAX_ARCHIVE_BYTES} bytes)."
+        )));
+    }
+    Ok(())
+}
+
+/// Check the total member count, including entries that will be skipped.
 fn check_members(cx: &CommandContext<'_, '_>, count: usize, archive: &str) -> Result<()> {
-    let limit = cx.run.limits.max_files;
+    let limit = cx.run.limits.max_files.clamp(1, MAX_ARCHIVE_MEMBERS);
     if count >= limit {
         return Err(ShellError::new(
             "invalid_request",
@@ -498,19 +616,24 @@ fn check_members(cx: &CommandContext<'_, '_>, count: usize, archive: &str) -> Re
     Ok(())
 }
 
+/// Reject absolute and parent-relative members before resolving any VFS path.
 fn safe_path(name: &str) -> Result<String> {
     let name = name.replace('\\', "/");
-    if name.contains('\0') {
+    if name.starts_with('/') || name.contains('\0') || name.split('/').any(|part| part == "..") {
         return Err(ShellError::invalid(
             "archive entry path is empty or unsafe.",
         ));
     }
     let safe = name
         .split('/')
-        .filter(|part| !matches!(*part, "" | "." | ".."))
+        .filter(|part| !matches!(*part, "" | "."))
         .collect::<Vec<_>>()
         .join("/");
-    if safe.is_empty() {
+    let drive_prefix = safe
+        .as_bytes()
+        .get(..2)
+        .is_some_and(|prefix| prefix[0].is_ascii_alphabetic() && prefix[1] == b':');
+    if safe.is_empty() || drive_prefix || safe.ends_with([' ', '\t', '\n', '\r', '\x0b']) {
         return Err(ShellError::invalid(
             "archive entry path is empty or unsafe.",
         ));
