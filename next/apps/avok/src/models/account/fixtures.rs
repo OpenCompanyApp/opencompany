@@ -19,6 +19,8 @@ pub(crate) async fn seed_telegram(
 ) -> laravel::Result<()> {
     let config = serde_json::json!({
         "api_key": "e2e-telegram-fixture",
+        // Avok loads the same connection shape for webhooks and signed launches.
+        "webhook_secret": "e2e-telegram-webhook-fixture",
         "bot_username": "e2e_fixture_bot",
     });
     let config = laravel::crypt::encrypt_string(&serde_json::to_string(&config)?)?;

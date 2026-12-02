@@ -6,6 +6,7 @@ mod chat;
 mod docs;
 mod files_calendar;
 mod integrations;
+mod purge;
 mod routines_dev;
 mod tables_lists;
 mod work;
@@ -62,9 +63,11 @@ pub(super) async fn run() -> laravel::Result<()> {
     chat::seed(authorized.scope(), &owner.id).await?;
     docs::seed(&authorized, &owner.id).await?;
     tables_lists::seed(authorized.scope(), &owner.id).await?;
-    files_calendar::seed(&authorized, &owner.id).await?;
+    // The folder fixtures use the same local default disk as Workspace Admin.
     workspace_admin::seed(authorized.scope()).await?;
+    files_calendar::seed(&authorized, &owner.id).await?;
     work::seed(&authorized, &owner.id).await?;
     integrations::seed(&authorized).await?;
-    routines_dev::seed(authorized.scope(), &owner.id).await
+    routines_dev::seed(authorized.scope(), &owner.id).await?;
+    purge::seed().await
 }
