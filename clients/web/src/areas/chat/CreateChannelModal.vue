@@ -31,7 +31,7 @@
           Channel Name
         </label>
         <div class="relative">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-500">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400">
             <Icon :name="channelTypeIcon" class="h-4 w-4" />
           </span>
           <input
@@ -39,7 +39,7 @@
             v-model="channelName"
             type="text"
             placeholder="e.g. marketing, engineering"
-            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
             :class="{ 'border-red-500 focus:ring-red-500': nameError }"
           >
         </div>
@@ -51,29 +51,29 @@
 
       <div>
         <label for="channel-description" class="mb-2 block text-sm font-medium text-neutral-700 dark:text-neutral-200">
-          Description <span class="text-neutral-400 dark:text-neutral-500">(optional)</span>
+          Description <span class="text-neutral-400">(optional)</span>
         </label>
         <textarea
           id="channel-description"
           v-model="description"
           rows="3"
           placeholder="What's this channel about?"
-          class="w-full resize-none rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+          class="w-full resize-none rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
         />
       </div>
 
       <div>
         <label class="mb-2 block text-sm font-medium text-neutral-700 dark:text-neutral-200">
-          Add Members <span class="text-neutral-400 dark:text-neutral-500">(optional)</span>
+          Add Members <span class="text-neutral-400">(optional)</span>
         </label>
 
         <div class="relative mb-2">
-          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
+          <Icon name="ph:magnifying-glass" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
           <input
             v-model="memberSearch"
             type="text"
             placeholder="Search users to add..."
-            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
           >
         </div>
 

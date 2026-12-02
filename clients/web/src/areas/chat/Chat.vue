@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <div v-if="channelsQuery.isPending.value || participantsQuery.isPending.value" role="status" class="p-6 text-sm text-neutral-500">
+    <div v-if="channelsQuery.isPending.value || participantsQuery.isPending.value" role="status" class="p-6 text-sm text-neutral-500 dark:text-neutral-400">
       Loading conversations…
     </div>
     <div v-else-if="channelsQuery.isError.value || participantsQuery.isError.value" class="space-y-3 p-6">
@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import './icons'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { InfiniteData } from '@tanstack/vue-query'

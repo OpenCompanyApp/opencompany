@@ -99,6 +99,10 @@ test('renders versioned stream frames through the chat subscription', async ({ p
 })
 
 test('approves inline and shows the decision in Work', async ({ page }, testInfo) => {
+    // The card and message actions must have actual SVG glyphs without a CDN response.
+    if (testInfo.project.name === 'dark') {
+        await page.route(/^https:\/\/api\.(iconify\.design|simplesvg\.com|unisvg\.com)\//, route => route.abort())
+    }
     await page.goto(spa('/w/test-workspace/chat?channel=chat-e2e-lobby'))
     await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
     await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
@@ -107,6 +111,11 @@ test('approves inline and shows the decision in Work', async ({ page }, testInfo
     const title = `Review chat request (${testInfo.project.name})`
     const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) })
     await expect(card).toBeVisible()
+    if (testInfo.project.name === 'dark') {
+        await expect(page.locator('html')).toHaveClass(/dark/)
+        await expect(card.locator('svg[data-testid="approval-warning-icon"] path')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Copy', exact: true }).first().locator('svg path')).toBeVisible()
+    }
     const detail = await card.getByRole('link', { name: 'Open approval' }).getAttribute('href')
     const decision = page.waitForResponse(response =>
         response.request().method() === 'POST' && response.url().endsWith('/decision'),

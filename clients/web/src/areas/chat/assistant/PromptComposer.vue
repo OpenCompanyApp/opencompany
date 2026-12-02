@@ -27,7 +27,7 @@
         v-model="prompt"
         :disabled="disabled"
         rows="1"
-        class="max-h-52 min-h-20 w-full resize-none bg-transparent px-4 pt-4 text-[15px] leading-6 text-neutral-950 outline-none placeholder:text-neutral-400 disabled:opacity-60 dark:text-white dark:placeholder:text-neutral-500"
+        class="max-h-52 min-h-20 w-full resize-none bg-transparent px-4 pt-4 text-[15px] leading-6 text-neutral-950 outline-none placeholder:text-neutral-400 disabled:opacity-60 dark:text-white dark:placeholder:text-neutral-400"
         :placeholder="placeholder"
         @input="handleInput"
         @keydown="handleKeydown"
@@ -93,7 +93,7 @@
     <p v-if="error" class="mt-2 px-2 text-center text-xs font-medium text-red-600 dark:text-red-400">
       {{ error }}
     </p>
-    <p v-else-if="showAiActions" class="mt-2 px-2 text-center text-xs text-neutral-400 dark:text-neutral-500">
+    <p v-else-if="showAiActions" class="mt-2 px-2 text-center text-xs text-neutral-400">
       OpenCompany can use tools and may ask for approval before making changes.
     </p>
   </div>

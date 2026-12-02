@@ -81,15 +81,15 @@
             </div>
             <div class="grid gap-2 text-xs text-neutral-500 dark:text-neutral-400 sm:grid-cols-3">
               <div>
-                <span class="block text-neutral-400 dark:text-neutral-500">Used</span>
+                <span class="block text-neutral-400">Used</span>
                 <span class="font-mono text-neutral-700 dark:text-neutral-200">{{ formatTokens(contextStats.usedTokens) }} / {{ formatTokens(contextStats.contextWindow) }}</span>
               </div>
               <div>
-                <span class="block text-neutral-400 dark:text-neutral-500">Before compaction</span>
+                <span class="block text-neutral-400">Before compaction</span>
                 <span class="font-mono text-neutral-700 dark:text-neutral-200">{{ formatTokens(contextStats.remainingToCompaction) }} remaining</span>
               </div>
               <div>
-                <span class="block text-neutral-400 dark:text-neutral-500">Basis</span>
+                <span class="block text-neutral-400">Basis</span>
                 <span class="text-neutral-700 dark:text-neutral-200">{{ contextStats.estimated ? 'Estimated from chat' : 'Last run usage' }}</span>
               </div>
             </div>
