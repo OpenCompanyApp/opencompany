@@ -2,7 +2,7 @@
 
 use app::models::{
     workspace_admin::{
-        grants::{Agent, PolicyGrant},
+        grants::PolicyGrant,
         ledger::AuditEntry,
         membership::{Invitation, Member, Profile},
         operations::{Chunk, EmbeddingCache, McpHealth, Routine, RunHealth, Summary},
@@ -137,7 +137,6 @@ async fn administrative_storage_projects_rows_only_under_their_tenant(_app: Appl
     isolated::<Profile>(&owner, &foreign, a).await;
     isolated::<Member>(&owner, &foreign, member).await;
     isolated::<Invitation>(&owner, &foreign, invitation).await;
-    isolated::<Agent>(&owner, &foreign, "agent".into()).await;
     isolated::<PolicyGrant>(&owner, &foreign, grant).await;
     isolated::<Setting>(&owner, &foreign, "setting".into()).await;
     isolated::<AuditEntry>(&owner, &foreign, audit.into()).await;

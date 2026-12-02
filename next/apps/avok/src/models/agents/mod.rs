@@ -42,7 +42,7 @@ pub(crate) struct Agent {
     pub sleeping_reason: Option<String>,
     pub bootstrapped_at: Option<Timestamp>,
     pub created_at: Option<Timestamp>,
-    updated_at: Option<Timestamp>,
+    pub(crate) updated_at: Option<Timestamp>,
 }
 
 impl ScopedModel for Agent {
@@ -227,4 +227,11 @@ pub(crate) async fn fixture_agent(
         .order_by(Agent::id.asc())
         .first()
         .await
+}
+
+/// Start a query with both workspace ownership and the agent discriminator.
+pub(crate) fn resident_agents(
+    scope: &WorkspaceScope,
+) -> super::workspace_scope::ScopedQuery<Agent> {
+    scope.query::<Agent>().filter(Agent::kind.eq("agent"))
 }

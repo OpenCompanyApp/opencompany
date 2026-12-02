@@ -17,7 +17,10 @@ use crate::{
         auth::{AuthorizedWorkspace, Principal},
         handlers::api_v1::replay,
     },
-    models::workspace_admin::grants::{self, Agent, GrantInput, PolicyGrant},
+    models::{
+        agents::Agent,
+        workspace_admin::grants::{self, GrantInput, PolicyGrant},
+    },
 };
 
 fn agent_id(path: &Path) -> Result<&str> {

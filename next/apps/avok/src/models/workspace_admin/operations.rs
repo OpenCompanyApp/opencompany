@@ -8,8 +8,8 @@ use laravel::{
 };
 use serde_json::{Value, json};
 
-use super::grants::{self, Agent};
 use crate::models::{
+    agents::{Agent, resident_agents},
     docs::Document,
     runtime::{self, AgentRun, RunKind, RunTask},
     workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope},
@@ -135,7 +135,7 @@ pub(crate) async fn diagnostics(scope: &WorkspaceScope) -> Result<Value> {
         "tool_count":server.discovered_tools.as_ref().and_then(Value::as_array).map_or(0, Vec::len),
         "is_stale":stale(server),
     })).collect();
-    let agents = grants::agents(scope).get().await?;
+    let agents = resident_agents(scope).get().await?;
     let agent_items: Vec<_> = agents
         .iter()
         .map(|agent| {
@@ -323,12 +323,12 @@ pub(crate) async fn change_agents(
         AgentCommand::Resume => (Agent::status.is_in(["paused", "sleeping"]), "idle"),
         AgentCommand::Reset => (Agent::status.ne("offline"), "idle"),
     };
-    let agents = grants::agents(scope).filter(match_status).get().await?;
+    let agents = resident_agents(scope).filter(match_status).get().await?;
     let mut changed = Vec::new();
     for agent in agents {
         let mut fields = ScopedChanges::default()
             .set(Agent::status, status)?
-            .set(Agent::updated_at, Some(laravel::now().timestamp()))?;
+            .set(Agent::updated_at, laravel::now().timestamp())?;
         if matches!(command, AgentCommand::Reset) {
             fields = fields
                 .set(Agent::sleeping_until, None::<Timestamp>)?

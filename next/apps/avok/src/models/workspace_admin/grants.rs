@@ -8,34 +8,11 @@ use laravel::{
 };
 
 use crate::models::{
+    agents::{Agent, find_agent},
     runtime::{AgentRun, RunTask},
     tables_lists_page::Page,
     workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope},
 };
-
-/// Administrative projection of a resident agent. Humans cannot be grant targets.
-#[model(table = "users")]
-pub struct Agent {
-    pub id: String,
-    pub workspace_id: Uuid,
-    #[column("type")]
-    pub kind: String,
-    pub manager_id: Option<String>,
-    pub name: String,
-    pub status: Option<String>,
-    pub sleeping_until: Option<Timestamp>,
-    pub sleeping_reason: Option<String>,
-    pub awaiting_approval_id: Option<String>,
-    pub awaiting_delegation_ids: Option<serde_json::Value>,
-    pub updated_at: Option<Timestamp>,
-}
-
-impl ScopedModel for Agent {
-    type Owner = Direct;
-}
-impl WorkspaceOwned for Agent {
-    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
-}
 
 /// A human-issued, exact-match exception. Revocation preserves the row.
 #[model(table = "policy_grants")]
@@ -73,16 +50,9 @@ impl WorkspaceOwned for PolicyGrant {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
-/// Discover resident agents using both ownership and actor type.
-pub(crate) fn agents(scope: &WorkspaceScope) -> crate::models::workspace_scope::ScopedQuery<Agent> {
-    scope.query::<Agent>().filter(Agent::kind.eq("agent"))
-}
-
 /// Look up the agent before exposing any grant facts.
 pub(crate) async fn agent(scope: &WorkspaceScope, id: &str) -> Result<Agent> {
-    agents(scope)
-        .filter(Agent::id.eq(id))
-        .first()
+    find_agent(scope, id)
         .await?
         .ok_or_else(|| laravel::abort(404))
 }
