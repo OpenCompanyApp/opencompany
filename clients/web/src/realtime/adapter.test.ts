@@ -13,6 +13,7 @@ it('shares a subscription per workspace and leaves only after the last listener'
     const leaveOther = adapter.subscribe('workspace.agent.status', { workspaceId: 'ws' }, other)
     expect(transport.subscribe).toHaveBeenCalledExactlyOnceWith(
         { kind: 'private', channel: 'workspace.ws.agents', event: '.AgentStatusUpdated' }, expect.any(Function),
+        { topic: 'workspace.agent.status', params: { workspaceId: 'ws' } },
     )
     const receive = vi.mocked(transport.subscribe).mock.calls[0][1]
     receive({ id: 'agent', status: 'idle', currentTask: null })

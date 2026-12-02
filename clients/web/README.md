@@ -18,7 +18,30 @@ and Rust backends can serve the same build.
 - Global queries use a resource prefix such as `['session', 'me']` or `['client-config']`. Workspace resources use `['workspace', id, resource, …]`. Use the membership's workspace **ID** and include any detail ID and normalized filters after the resource name. Define keys once so mutations and subscriptions can update the relevant scope.
 - `src/session/` resolves users and memberships and gates navigation. Route parameters carry the workspace slug. The temporary `/w/:ws/shell` landing page is removed when Chat is ported. Until then `/w/:ws` opens the legacy Chat URL.
 - `src/shell/` owns the rail, main view, optional named context view and command palette.
-- `src/realtime/` owns typed topics. Add channel/event mapping and payload types in `topics.ts` with the corresponding contract appendix entry. Subscribe with `subscribe(topic, params, handler)`, dispose the returned function on view or workspace change and patch or invalidate the matching query keys. Invalidate affected snapshots after reconnect. Echo and Pusher stay in the Reverb transport. The stream driver is reserved for GIN-2783.
+## Realtime
+
+`src/realtime/` exposes `subscribe(topic, params, handler)`. Dispose the
+returned function on view or workspace change. Share the topic types in
+`topics.ts` and keep wire names, selectors and event normalization in the
+transport. When a handler patches cached data, make the patch idempotent and
+invalidate entries that have only an event reference. Use `onReconnect` to
+refresh affected snapshots through the API. The Stream adapter also calls
+this hook after a fresh durable fence, including after an expired cursor.
+
+`ClientConfig.realtime.driver` selects Reverb or Stream. Reverb keeps Echo and
+Pusher behind its adapter. Stream uses the configured workspace collection
+URL, the authenticated workspace ID and the
+[OpenCompany stream v1 contract](../../docs/architecture/realtime-stream-protocol.md).
+It prefers WebSocket and falls back to SSE when a WebSocket cannot open.
+SSE uses serial command POSTs with the API's XSRF header. The browser uses
+same-origin session cookies for both modes. Native bearer authentication
+will need a header-capable stream opener.
+
+Each durable subscription resumes from its last applied cursor, replays
+through the new fence, then releases buffered live events. Ephemeral
+subscriptions start again on reconnect. Run the transport tests with
+`npm test --workspace @opencompany/web -- src/realtime`. They use the shared
+protocol fixtures with fake WebSocket, EventSource and replay responses.
 
 ## Add an area
 
