@@ -130,7 +130,7 @@ class FilesCalendarContractTest extends TestCase
         $independent = $this->post($this->url('/files'), [
             'file' => UploadedFile::fake()->createWithContent('independent.txt', 'Keep me'),
             'folder_id' => $folder,
-        ])->assertCreated()->json('id');
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('id');
         $independentFile = WorkspaceFile::query()->findOrFail($independent);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$independent}");
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$folder}");
@@ -163,7 +163,7 @@ class FilesCalendarContractTest extends TestCase
         $actor = $this->actAsOwner();
         $this->workspace->update(['governance_preset' => 'team']);
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $actor->id)->update(['role' => 'member']);
-        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('private.txt', 'Private')])
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('private.txt', 'Private')], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertCreated()->json('id');
         $file = WorkspaceFile::findOrFail($id);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
@@ -183,7 +183,7 @@ class FilesCalendarContractTest extends TestCase
     public function test_partial_purge_keeps_the_batch_retryable_and_blocks_restore(): void
     {
         $this->actAsOwner();
-        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')])
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertCreated()->json('id');
         $file = WorkspaceFile::findOrFail($id);
         $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
