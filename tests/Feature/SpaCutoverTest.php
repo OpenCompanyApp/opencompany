@@ -29,11 +29,11 @@ class SpaCutoverTest extends TestCase
             $this->getJson('/api/v1/client-config')->assertJsonPath('spa_base_path', '/');
             foreach (['/', '/login', '/register', '/forgot-password', '/reset-password/token?email=a%2Bb%40example.test',
                 '/verify-email', '/confirm-password', '/setup', '/invite/token', '/create-workspace',
-                '/w/example/chat', '/w/example/docs?document=example'] as $path) {
+                '/w/example/chat', '/w/example/docs?document=example', '/w/example/profile/person.with.dots'] as $path) {
                 $this->get($path)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
             }
 
-            foreach (['/api/example', '/app-assets/missing.js',
+            foreach (['/api/example', '/app-assets/missing.js', '/missing.css',
                 '/broadcasting/missing', '/email/verify/missing', '/sanctum/missing'] as $path) {
                 $this->get($path)->assertNotFound();
             }

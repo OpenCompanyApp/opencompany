@@ -32,7 +32,7 @@ class SettingsController
         return new SettingsResource(AppSetting::allWithDefaults());
     }
 
-    /** Authorizes before persisting settings. The legacy action-policy storage key stays readable by Inertia. */
+    /** Authorizes before persisting settings. Preserves action-policy settings from older installations. */
     public function update(UpdateSettingsRequest $request, WorkspaceSettings $settings): SettingsResource
     {
         $patch = $request->validated();

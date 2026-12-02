@@ -58,11 +58,15 @@ Route::get('/next/{path?}', function (Request $request) {
 
 // Keep reserved paths outside the fallback's match entirely. Otherwise a POST
 // to an unknown API route would become 405 because this GET route matches it.
+// Match root asset names separately so opaque nested route IDs can contain dots.
 $serverPaths = 'api|ai-gateway|webhooks|broadcasting|sanctum|storage|app|app-assets|up|cal|email/verify|telegram/link|internal/chatogrator';
+if (SpaLinks::basePath() !== '/') {
+    $serverPaths .= '|'.preg_quote(trim(SpaLinks::path('app-assets'), '/'), '#');
+}
 Route::match(['GET', 'HEAD'], '{spaPath?}', function () {
     $entry = public_path(ltrim(SpaLinks::path('spa.html'), '/'));
     abort_unless(is_file($entry), 404);
 
     return response()->file($entry, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=utf-8']);
-})->where('spaPath', '(?!(?:'.$serverPaths.')(?:/|$))(?!.*\.[^/]+$).*')
+})->where('spaPath', '(?!(?:'.$serverPaths.')(?:/|$))(?![^/]+\.[^/]+$).*')
     ->fallback()->withoutMiddleware('web');
