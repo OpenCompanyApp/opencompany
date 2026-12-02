@@ -42,4 +42,7 @@ Ledger details should use ordinary named keys and stable JSON values. PHP
 compares numeric-looking map keys numerically when both sides are numeric,
 which can yield inconsistent ordering when mixed with textual keys. Use
 lists for numeric collections, and avoid using floating-point values where
-an exact decimal or a historical database round trip matters.
+an exact decimal or a historical database round trip matters. Unicode
+width tables can vary between runtimes for newly assigned characters.
+Verification hashes the stored redaction, so it does not depend on the
+Unicode table used when the entry was appended.

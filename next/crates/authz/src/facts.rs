@@ -119,7 +119,8 @@ pub struct Human {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Agent {
     pub name: Option<String>,
-    pub workspace_id: String,
+    /// A detached legacy agent has no workspace membership.
+    pub workspace_id: Option<String>,
     pub manager_id: Option<String>,
     /// None means unrestricted by the list. An empty list grants no channels.
     pub channel_grants: Option<Vec<String>>,

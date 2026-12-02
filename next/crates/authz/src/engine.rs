@@ -471,7 +471,7 @@ fn belongs(id: &str, actor: &Actor, workspace: &Workspace) -> bool {
         Actor::Human(human) => {
             human.workspace_role.is_some() || workspace.owner_id.as_deref() == Some(id)
         }
-        Actor::Agent(agent) => agent.workspace_id == workspace.id,
+        Actor::Agent(agent) => agent.workspace_id.as_deref() == Some(workspace.id.as_str()),
         Actor::ApiKey(key) => key.workspace_id == workspace.id,
         Actor::Unknown => false,
     }

@@ -133,3 +133,35 @@ fn every_known_action_is_covered() -> Result<(), Box<dyn std::error::Error>> {
     assert!(uncovered.is_empty(), "no vector for {uncovered:?}");
     Ok(())
 }
+
+#[test]
+fn legacy_agent_without_workspace_has_no_workspace_authority()
+-> Result<(), Box<dyn std::error::Error>> {
+    // The PHP facts loader can still encounter agents with no workspace.
+    // They fail membership and are refused as approval responders.
+    let mut request = Request {
+        action: "channel.read".into(),
+        workspace: Some("ws1".into()),
+        actor: Some("agent".into()),
+        on_behalf_of: None,
+    };
+    let base = json!({
+        "workspace": {"id": "ws1"},
+        "actors": {"agent": {"kind": "agent", "workspace_id": null}},
+    });
+    let facts = vectors::facts(&request, base.clone(), Value::Null)?;
+    let decision = decide(&request, &facts);
+    assert_eq!(
+        (decision.effect, decision.reason_code),
+        (Effect::Deny, "actor_not_in_workspace")
+    );
+
+    request.action = "approval.resolve".into();
+    let facts = vectors::facts(&request, base, Value::Null)?;
+    let decision = decide(&request, &facts);
+    assert_eq!(
+        (decision.effect, decision.reason_code),
+        (Effect::Deny, "approval_agent_cannot_resolve")
+    );
+    Ok(())
+}
