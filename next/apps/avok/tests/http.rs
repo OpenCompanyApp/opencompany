@@ -116,6 +116,11 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
     env.set(vec![
         ("APP_ENV".into(), "staging".into()),
         ("APP_URL".into(), "http://localhost".into()),
+        ("SESSION_DRIVER".into(), "memory".into()),
+        (
+            "APP_KEY".into(),
+            laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
+        ),
         ("SPA_BASE_PATH".into(), "/next".into()),
         (
             "SPA_DIST_DIR".into(),
@@ -132,6 +137,9 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .with_routing(|routing, _| {
             routing.api(|router| {
                 router.get("/v1/invalid", invalid_input);
+            });
+            routing.web(|router| {
+                router.get("/api/v1/invalid-session", invalid_input);
             });
         })
         .try_create()
@@ -164,6 +172,11 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
             "code": "validation_failed",
             "errors": {"name": ["The name field is required."]}
         }));
+    app.get("/api/v1/invalid-session")
+        .header("accept", "text/html")
+        .await
+        .assert_status(422)
+        .assert_json_path("code", "validation_failed");
     app.post("/api/v1/invalid")
         .await
         .assert_status(405)

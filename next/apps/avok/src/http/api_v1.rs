@@ -191,13 +191,20 @@ pub(crate) fn register_errors(errors: &mut Errors) {
             return response;
         }
         let original = response.into_http();
-        let status = original.status();
+        let invalid = error.downcast_ref::<InvalidInput>();
+        // Laravel may render validation as a redirect when a session is present.
+        // The API contract always reports field validation at 422.
+        let status = if invalid.is_some() {
+            StatusCode::UNPROCESSABLE_ENTITY
+        } else {
+            original.status()
+        };
         let envelope = if status == StatusCode::NOT_FOUND {
             ErrorEnvelope::new(ErrorCode::NotFound, "Not found.")
         } else if let Some(error) = error.downcast_ref::<ApiError>() {
             error.body.clone()
-        } else if let Some(error) = error.downcast_ref::<InvalidInput>() {
-            ErrorEnvelope::validation(error)
+        } else if let Some(invalid) = invalid {
+            ErrorEnvelope::validation(invalid)
         } else {
             ErrorEnvelope::new(
                 ErrorCode::for_status(status),
