@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Calendar\Application\FetchCalendarIcs;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceFile;
@@ -10,6 +11,7 @@ use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -238,11 +240,13 @@ class FilesCalendarContractTest extends TestCase
     {
         $this->actAsOwner();
         config(['app.spa_base_path' => '/next']);
+        $version = app(HandleInertiaRequests::class)->version(Request::create('/'));
 
         foreach (['files', 'calendar'] as $area) {
             $legacy = "/w/{$this->workspace->slug}/{$area}?view=first&view=second&label=hello%20world";
             $this->get($legacy)->assertStatus(302)->assertRedirect('/next'.$legacy);
-            $this->get($legacy, ['X-Inertia' => 'true'])->assertStatus(409)->assertHeader('X-Inertia-Location', '/next'.$legacy);
+            $this->get($legacy, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''])
+                ->assertStatus(409)->assertHeader('X-Inertia-Location', '/next'.$legacy);
         }
     }
 
