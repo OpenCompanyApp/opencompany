@@ -33,7 +33,7 @@ class CursorRequest extends V1Request
      *
      * @param  array<string, callable(mixed): bool>  $keys
      */
-    public function cursor(array $keys): ?Cursor
+    public function cursor(array $keys): ?string
     {
         $encoded = $this->validated('cursor');
         if ($encoded === null) {
@@ -52,6 +52,6 @@ class CursorRequest extends V1Request
             }
         }
 
-        return new Cursor(array_intersect_key($parameters, $keys), $parameters['_pointsToNextItems']);
+        return (new Cursor(array_intersect_key($parameters, $keys), $parameters['_pointsToNextItems']))->encode();
     }
 }

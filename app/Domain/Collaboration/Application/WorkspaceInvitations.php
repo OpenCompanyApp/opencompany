@@ -54,11 +54,11 @@ class WorkspaceInvitations
             $email = $invitation->email;
 
             if ($actor !== null) {
-                if (! $actor->isHuman() || ($email !== null && strcasecmp((string) $actor->email, $email) !== 0)) {
+                if (! $actor->isHuman() || strcasecmp((string) $actor->email, $email) !== 0) {
                     throw new AccessDeniedHttpException('Sign in with the invited email address.');
                 }
             } else {
-                if ($email === null || User::query()->whereRaw('LOWER(email) = ?', [strtolower($email)])->exists()) {
+                if (User::query()->whereRaw('LOWER(email) = ?', [strtolower($email)])->exists()) {
                     throw new ConflictHttpException('Sign in with the invited email address to accept this invitation.');
                 }
 
