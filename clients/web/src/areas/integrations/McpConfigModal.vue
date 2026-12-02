@@ -368,6 +368,9 @@ watch(isOpen, async (open) => {
     } else {
       resetForm()
     }
+  } else {
+    form.auth_token = ''
+    form.header_value = ''
   }
 }, { immediate: true })
 

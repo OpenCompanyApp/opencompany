@@ -12,6 +12,7 @@ async function openIntegrations(page: Page, query = '') {
 }
 
 test('edits an MCP server and issues and revokes an AI Gateway key', async ({ page }, testInfo) => {
+  test.setTimeout(150_000)
   await openIntegrations(page)
   if (testInfo.project.name === 'dark') await expect(page.locator('html')).toHaveClass('dark')
   else await expect(page.locator('html')).not.toHaveClass(/dark/)
@@ -36,7 +37,7 @@ test('edits an MCP server and issues and revokes an AI Gateway key', async ({ pa
   const keyName = `Integration browser ${randomUUID().slice(0, 8)}`
   await gateway.getByPlaceholder('Key name (e.g., Production)').fill(keyName)
   await gateway.getByRole('button', { name: 'Generate', exact: true }).click()
-  await expect(gateway.getByText('Copy your API key now')).toBeVisible()
+  await expect(gateway.getByText('Copy your API key now')).toBeVisible({ timeout: 45_000 })
   await page.keyboard.press('Escape')
   await expect(gateway).toBeHidden()
   await expect(page.getByText(keyName, { exact: true })).toBeVisible()

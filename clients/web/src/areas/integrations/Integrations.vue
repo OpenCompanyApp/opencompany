@@ -666,8 +666,8 @@
     <McpConfigModal
       v-model:open="showMcpConfigModal"
       :server-id="activeMcpServerId"
-      @saved="loadIntegrationStatus"
-      @deleted="loadIntegrationStatus"
+      @saved="loadMcpServers"
+      @deleted="loadMcpServers"
     />
 
   </div>
@@ -753,6 +753,14 @@ async function loadApiKeys() {
     apiKeys.value = await queries.gatewayKeys()
   } catch (error) {
     apiKeysError.value = errorMessage(error, 'Could not load API keys.')
+  }
+}
+
+async function loadMcpServers() {
+  try {
+    mcpServers.value = await queries.mcpServers()
+  } catch (error) {
+    toasts.error('Could not reload MCP servers', errorMessage(error, 'Try again.'))
   }
 }
 
@@ -1055,7 +1063,7 @@ async function handleInstall(integration: Integration) {
   try {
     const server = await mutations.createMcp({ ...config, name: integration.name })
     if (!server.enabled) toasts.error('MCP server saved', 'Tool discovery failed. Open its settings to check the connection.')
-    await loadIntegrationStatus()
+    await loadMcpServers()
   } catch (error) {
     toasts.error('Could not register MCP server', errorMessage(error, 'Try again.'))
   } finally {
@@ -1082,6 +1090,7 @@ async function handleUninstall(integration: Integration) {
     if (integration.mcpServerId) {
       if (!window.confirm('Delete this MCP server and its associated permissions?')) return
       await mutations.deleteMcp(integration.mcpServerId)
+      return loadMcpServers()
     } else if (integration.configId === 'codex') {
       if (!window.confirm('Disconnect the installation Codex account?')) return
       await mutations.disconnectCodex()

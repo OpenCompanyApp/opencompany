@@ -228,6 +228,8 @@ const testResult = ref<{ success: boolean; message: string } | null>(null)
 watch([isOpen, () => props.integrationId], async ([open]) => {
   if (open) {
     await loadConfig()
+  } else {
+    apiKey.value = ''
   }
 }, { immediate: true })
 
