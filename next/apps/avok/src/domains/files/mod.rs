@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// Serialize hierarchy, quota and disk configuration changes in the same scope.
-pub(super) fn mutate<'a, T: Send + 'a, F>(
+pub(crate) fn mutate<'a, T: Send + 'a, F>(
     scope: &'a WorkspaceScope,
     operation: impl FnOnce() -> F + Send + 'a,
 ) -> impl Future<Output = laravel::Result<T>> + Send + 'a

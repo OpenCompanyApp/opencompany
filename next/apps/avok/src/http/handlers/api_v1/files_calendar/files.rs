@@ -500,17 +500,22 @@ pub(crate) async fn list_trash(
         |row| row.id.clone(),
         |id| service::valid_id(id),
     )?;
-    let data = page
-        .data
-        .into_iter()
-        .map(|row| {
-            json!({
-                "id": row.id, "name": trash::original_name(&row).unwrap_or(&row.name),
-                "deleted_at": row.deleted_at.map(|time| time.to_string()),
-                "purge_in_progress": row.purge_started_at.is_some(),
-            })
-        })
-        .collect();
+    let mut data = Vec::new();
+    let cutoff = Timestamp::now().checked_sub(SignedDuration::from_secs(30 * 86_400))?;
+    let requires_review = crate::domains::work::purge::requires_approval(&workspace);
+    for row in page.data {
+        let active =
+            crate::domains::work::purge::active_file(scope, row.purge_approval_id.as_deref())
+                .await?;
+        let started = row.purge_started_at.is_some();
+        data.push(json!({
+            "id": row.id, "name": trash::original_name(&row).unwrap_or(&row.name),
+            "deleted_at": row.deleted_at.map(|time| time.to_string()),
+            "purge_in_progress": started,
+            "expired_awaiting_purge_approval": !started && requires_review && row.deleted_at.is_some_and(|at| at <= cutoff),
+            "purge_approval_id": active.map(|approval| approval.id),
+        }));
+    }
     Ok(Json(CursorPage {
         data,
         meta: page.meta,
@@ -559,26 +564,25 @@ pub(crate) async fn restore_file(
     Ok(NoContent)
 }
 
-/// Permanently remove a named batch only after the preset permits it.
+/// Return the Work decision or remove the exact trash batch in Personal.
 pub(crate) async fn purge_file(
     workspace: AuthorizedWorkspace,
     actor: Principal,
-    settings: Inject<FileSettings>,
-    log: Inject<EventLog>,
     Params(path): Params<FilePath>,
-) -> laravel::Result<NoContent> {
-    let scope = workspace.scope();
-    trash::root(scope, &path.file).await?;
-    trash::gate(
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let (status, body) = crate::domains::work::purge::request_file(
         &workspace,
         &actor,
         &path.file,
-        "purge",
-        opencompany_authz::policy::ActionClass::Purge,
+        super::super::work::key(&headers)?,
     )
     .await?;
-    trash::purge(scope, &log, &settings, actor.id(), &path.file).await?;
-    Ok(NoContent)
+    if status == 204 {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    Ok((StatusCode::ACCEPTED, axum::Json(body)).into_response())
 }
 
 /// Disk mutation additionally requires the shared settings capability.

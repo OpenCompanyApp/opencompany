@@ -1073,25 +1073,29 @@ async fn retention_honors_the_preset_and_cutoff(app: Application) {
         .statement()
         .await
         .unwrap();
-    api.call(
-        "delete",
-        &format!("/tables/{old}/purge"),
-        "/tables/{table}/purge",
-        403,
-        Value::Null,
-    )
-    .await;
+    let path = format!("/tables/{old}/purge");
+    let pending = api
+        .call("delete", &path, "/tables/{table}/purge", 202, Value::Null)
+        .await;
+    assert_eq!(pending["approval"]["purge"]["area"], "tables");
+    let approval_id = text(&pending["approval"], "id");
+    let duplicate = api
+        .call("delete", &path, "/tables/{table}/purge", 202, Value::Null)
+        .await;
+    assert_eq!(duplicate["approval"]["id"], approval_id);
     api.app
         .command("tables:purge-expired")
         .await
         .assert_successful();
-    assert_eq!(
-        api.simple("get", "/tables/trash", 200, Value::Null).await["data"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
-    );
+    let trash = api.simple("get", "/tables/trash", 200, Value::Null).await;
+    let entries = trash["data"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    let expired = entries
+        .iter()
+        .find(|row| row["id"] == old.to_string())
+        .unwrap();
+    assert_eq!(expired["expired_awaiting_purge_approval"], true);
+    assert_eq!(expired["purge_approval_id"], approval_id);
 
     laravel::db::query!("UPDATE workspaces SET governance_preset='personal' WHERE id={workspace}")
         .statement()
@@ -1104,4 +1108,89 @@ async fn retention_honors_the_preset_and_cutoff(app: Application) {
     let response = api.simple("get", "/tables/trash", 200, Value::Null).await;
     assert_eq!(response["data"].as_array().unwrap().len(), 1);
     assert_eq!(response["data"][0]["id"], recent.to_string());
+}
+
+/// A Work decision may purge only its original trash visit. Restoring and
+/// trashing the same table invalidates the first card.
+#[laravel::test]
+async fn approved_table_purge_checks_the_trash_visit_and_removes_only_that_target(
+    app: Application,
+) {
+    let api = Browser::owner(app).await;
+    let workspace = Uuid::parse_str(&api.tenant).unwrap();
+    let item = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO data_tables (id,workspace_id,name,deleted_at)
+         VALUES ({item},{workspace},'To purge',CURRENT_TIMESTAMP)"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!("UPDATE workspaces SET governance_preset='team' WHERE id={workspace}")
+        .statement()
+        .await
+        .unwrap();
+    let approver = "table-purge-reviewer";
+    laravel::db::query!("INSERT INTO users (id,name,type) VALUES ({approver},'Reviewer','human')")
+        .statement()
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO workspace_members (id,workspace_id,user_id,role)
+         VALUES (gen_random_uuid(),{workspace},{approver},'approver')"
+    )
+    .statement()
+    .await
+    .unwrap();
+
+    let path = format!("/tables/{item}/purge");
+    let first = api
+        .call("delete", &path, "/tables/{table}/purge", 202, Value::Null)
+        .await;
+    api.call(
+        "post",
+        &format!("/tables/{item}/restore"),
+        "/tables/{table}/restore",
+        204,
+        Value::Null,
+    )
+    .await;
+    api.call(
+        "delete",
+        &format!("/tables/{item}"),
+        "/tables/{table}",
+        204,
+        Value::Null,
+    )
+    .await;
+    let second = api
+        .call("delete", &path, "/tables/{table}/purge", 202, Value::Null)
+        .await;
+    assert_ne!(first["approval"]["id"], second["approval"]["id"]);
+
+    for (response, status) in [(first, 409), (second, 200)] {
+        let decision = api
+            .app
+            .post(text(&response, "decision_url"))
+            .with_session(app::testing::acting_as(approver))
+            .with_session(json!({"_token":"purge-test-xsrf"}))
+            .header("x-xsrf-token", "purge-test-xsrf")
+            .json(json!({"decision":"approved"}))
+            .await;
+        conforms(
+            &decision,
+            "post",
+            "/workspaces/{workspace}/approvals/{approval}/decision",
+            status,
+        );
+        if status == 200 {
+            assert!(decision.json()["purge"]["completed_at"].is_string());
+        }
+    }
+    assert!(
+        api.simple("get", "/tables/trash", 200, Value::Null).await["data"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }

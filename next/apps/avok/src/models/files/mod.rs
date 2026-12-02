@@ -13,7 +13,7 @@ pub(crate) use store::{
     child_count, children, clear_trash, delete_disk, delete_item, detach, disk, disk_count, disks,
     expired, insert_disk, insert_folder, insert_stored, item, items, mark_purge, move_item,
     page_disks, page_files, preset, record_version, rename_trash, replace_storage, restore_root,
-    set_content_hash, sibling, used_bytes, version, versions,
+    set_content_hash, set_purge_approval, sibling, used_bytes, version, versions,
 };
 
 use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
@@ -32,6 +32,7 @@ pub struct WorkspaceFile {
     pub trash_batch_id: Option<String>,
     pub deleted_by: Option<String>,
     pub purge_started_at: Option<Timestamp>,
+    pub purge_approval_id: Option<String>,
     pub is_folder: bool,
     pub storage_disk: Option<String>,
     pub storage_path: Option<String>,
