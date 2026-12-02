@@ -19,6 +19,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -146,11 +147,28 @@ class ManageTasks
             'requester',
             'channel',
             'listItem',
-            'parentTask' => fn ($relation) => $this->visibility->constrain($relation->getQuery(), $actor, workspace()),
-            'subtasks' => fn ($relation) => $this->visibility->withVisibleParent($actor,
-                $this->visibility->constrain($relation->getQuery(), $actor, workspace()), workspace())->with('agent'),
+            'parentTask' => fn ($relation) => $this->legacyRelatedTask($actor, $relation),
+            'subtasks' => fn ($relation) => $this->legacyRelatedTask($actor, $relation)->with('agent'),
             'steps',
         ])->findOrFail($id);
+    }
+
+    /**
+     * @param  BelongsTo<Task, Task>|HasMany<Task, Task>  $relation
+     * @return Builder<Task>
+     */
+    private function visibleTaskRelation(User $actor, BelongsTo|HasMany $relation): Builder
+    {
+        return $this->visibility->constrain($relation->getQuery(), $actor, workspace());
+    }
+
+    /**
+     * @param  BelongsTo<Task, Task>|HasMany<Task, Task>  $relation
+     * @return Builder<Task>
+     */
+    private function legacyRelatedTask(User $actor, BelongsTo|HasMany $relation): Builder
+    {
+        return $this->visibility->withVisibleParent($actor, $this->visibleTaskRelation($actor, $relation), workspace());
     }
 
     /**
@@ -174,14 +192,14 @@ class ManageTasks
     {
         $tenant = workspace();
 
-        return $this->summaries($actor, $this->visible($actor), workspace())->with([
+        return $this->summaries($actor, $this->visible($actor))->with([
             'channel' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
             'listItem' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
-            'parentTask' => fn ($relation) => $this->summaries($actor, $this->visibility->constrain($relation->getQuery(), $actor, $tenant)),
-            'subtasks' => fn ($relation) => $this->summaries($actor, $this->visibility->constrain($relation->getQuery(), $actor, $tenant))
+            'parentTask' => fn ($relation) => $this->summaries($actor, $this->visibleTaskRelation($actor, $relation)),
+            'subtasks' => fn ($relation) => $this->summaries($actor, $this->visibleTaskRelation($actor, $relation))
                 ->orderBy('created_at')->orderBy('id'),
             'steps' => fn ($relation) => $relation->orderBy('id'),
-            'agentRun' => fn ($relation) => $this->visibility->constrain($relation->getQuery(), $actor, $tenant),
+            'agentRun' => fn ($relation) => $relation->whereIn('id', $this->visibility->runs($actor, $tenant)->select('id')),
         ])->findOrFail($id);
     }
 
@@ -194,7 +212,7 @@ class ManageTasks
     private function progressCounts(User $actor): array
     {
         return [
-            'subtasks' => fn ($query) => $this->visibility->constrain($query, $actor, workspace()),
+            'subtasks' => fn ($query) => $query->whereIn($query->qualifyColumn('id'), $this->visible($actor)->select('id')),
             'steps',
             'steps as completed_steps_count' => fn ($query) => $query->where('status', TaskStep::STATUS_COMPLETED),
         ];

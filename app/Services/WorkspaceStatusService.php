@@ -122,6 +122,7 @@ class WorkspaceStatusService
      * "how much room is left?" without leaking conversation text into generic
      * workspace status logs or unrelated consumers.
      *
+     * @param  Builder<Task>  $tasks
      * @return array<string, mixed>|null
      */
     private function conversationStatus(Builder $tasks, string $workspaceId, ?string $channelId, ?string $agentId): ?array

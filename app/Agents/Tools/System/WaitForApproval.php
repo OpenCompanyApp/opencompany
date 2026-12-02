@@ -24,7 +24,9 @@ class WaitForApproval implements Tool
         try {
             $approvalId = $request['approvalId'];
 
-            $approval = app(WorkVisibility::class)->approvals($this->agent, $this->agent->workspace)->find($approvalId);
+            $workspace = $this->agent->workspace;
+            $approval = $workspace === null ? null : app(WorkVisibility::class)
+                ->approvals($this->agent, $workspace)->find($approvalId);
             if (!$approval) {
                 return "Error: Approval request '{$approvalId}' not found.";
             }

@@ -102,6 +102,14 @@ class WorkVisibility
         ]);
     }
 
+    /** Resolve tool targets against the agent's own workspace, even outside HTTP. */
+    public function taskForAgent(User $agent, string $id): ?Task
+    {
+        $workspace = $agent->workspace;
+
+        return $workspace === null ? null : $this->task($agent, $workspace, $id);
+    }
+
     /** Resolve a visible task ID without passing malformed values to a UUID column. */
     public function task(User $actor, Workspace $workspace, string $id): ?Task
     {

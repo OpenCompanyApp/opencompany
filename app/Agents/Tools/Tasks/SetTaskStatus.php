@@ -57,7 +57,7 @@ class SetTaskStatus implements Tool
         try {
             $taskId = $request['taskId'];
 
-            $task = app(WorkVisibility::class)->task($this->agent, $this->agent->workspace, $taskId);
+            $task = app(WorkVisibility::class)->taskForAgent($this->agent, $taskId);
             if (!$task) {
                 return "Error: Task '{$taskId}' not found.";
             }
