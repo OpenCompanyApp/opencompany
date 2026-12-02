@@ -1,0 +1,228 @@
+{
+  "$defs": {
+    "Actor": {
+      "description": "Public projection of the event actor, with identity where disclosure is allowed.",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/ActorType"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ActorType": {
+      "description": "Authenticated or system-stamped kind of principal that caused an event.",
+      "enum": [
+        "human",
+        "agent",
+        "connection",
+        "system",
+        "form_visitor",
+        "host"
+      ],
+      "type": "string"
+    },
+    "Cursor": {
+      "description": "Opaque position in a workspace log generation.",
+      "maxLength": 52,
+      "minLength": 52,
+      "pattern": "^v1\\.[0-9a-f]{32}\\.[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "EventEntry": {
+      "description": "One durable replay result from the authorized events API.",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "event": {
+          "$ref": "#/$defs/EventEnvelope"
+        }
+      },
+      "required": [
+        "cursor",
+        "event"
+      ],
+      "type": "object"
+    },
+    "EventEnvelope": {
+      "description": "The workspace log envelope as delivered after authorization and field projection.\n\nPayload is untrusted JSON. Topic routing, actor identity and causality are stamped by\nthe app. A projected event may omit references or payload that the subscriber cannot see.",
+      "properties": {
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "causality_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "depth": {
+          "format": "uint32",
+          "maximum": 4294967295.0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "parent_event_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": true,
+        "recorded_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/EventType"
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "workspace_id",
+        "type",
+        "source",
+        "actor",
+        "occurred_at",
+        "recorded_at",
+        "causality_id",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "EventPageMeta": {
+      "description": "Replay pagination through a fixed subscribe fence.",
+      "properties": {
+        "has_more": {
+          "description": "Whether another page remains through the requested fence.",
+          "type": "boolean"
+        },
+        "next_cursor": {
+          "$ref": "#/$defs/NextCursor",
+          "description": "Exclusive start for the next page. Null means the fence has been reached."
+        },
+        "prev_cursor": {
+          "description": "Replay is forward-only. This field is always null.",
+          "type": "null"
+        },
+        "through": {
+          "$ref": "#/$defs/Cursor",
+          "description": "The inclusive fence used by this replay."
+        }
+      },
+      "required": [
+        "next_cursor",
+        "prev_cursor",
+        "has_more",
+        "through"
+      ],
+      "type": "object"
+    },
+    "EventType": {
+      "description": "Exact namespaced event type in the workspace log.",
+      "maxLength": 128,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "type": "string"
+    },
+    "Id": {
+      "description": "Case-sensitive, opaque identifier used in routing and correlation.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "type": "string"
+    },
+    "NextCursor": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Cursor"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Nullable next-page token. The replay schema always includes this member."
+    },
+    "Timestamp": {
+      "description": "A UTC RFC 3339 timestamp sent by the event log.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A page of ordered, authorized entries. Replay ends when has_more is false.",
+  "properties": {
+    "data": {
+      "items": {
+        "$ref": "#/$defs/EventEntry"
+      },
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/EventPageMeta"
+    }
+  },
+  "required": [
+    "data",
+    "meta"
+  ],
+  "title": "EventPage",
+  "type": "object"
+}

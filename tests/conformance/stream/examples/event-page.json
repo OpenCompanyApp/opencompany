@@ -1,0 +1,54 @@
+[
+  {
+    "data": [
+      {
+        "cursor": "v1.12121212121212121212121212121212.0000000000000011",
+        "event": {
+          "id": "event-17",
+          "workspace_id": "ws-1",
+          "type": "message.posted",
+          "source": "chat",
+          "subject": "message-17",
+          "actor": {
+            "type": "agent",
+            "id": "agent-3"
+          },
+          "occurred_at": "2026-12-02T14:00:00.123456Z",
+          "recorded_at": "2026-12-02T14:00:00.125000Z",
+          "idempotency_key": "delivery-17",
+          "payload": {
+            "message_id": "message-17"
+          },
+          "causality_id": "chain-1",
+          "parent_event_id": "event-15",
+          "depth": 1,
+          "run_id": "run-4"
+        }
+      }
+    ],
+    "meta": {
+      "next_cursor": null,
+      "through": "v1.12121212121212121212121212121212.0000000000000013",
+      "prev_cursor": null,
+      "has_more": false
+    }
+  },
+  {
+    "data": [],
+    "meta": {
+      "next_cursor": null,
+      "through": "v1.12121212121212121212121212121212.0000000000000015",
+      "prev_cursor": null,
+      "has_more": false
+    }
+  },
+  {
+    "data": [],
+    "meta": {
+      "next_cursor": "v1.12121212121212121212121212121212.0000000000000012",
+      "prev_cursor": null,
+      "has_more": true,
+      "through": "v1.12121212121212121212121212121212.0000000000000013"
+    }
+  }
+]

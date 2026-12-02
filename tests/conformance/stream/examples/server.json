@@ -1,0 +1,199 @@
+[
+  {
+    "type": "hello",
+    "protocol": "opencompany.stream/v1",
+    "workspace_id": "ws-1",
+    "connection_id": "conn-1",
+    "heartbeat_interval_ms": 20000,
+    "heartbeat_timeout_ms": 10000
+  },
+  {
+    "type": "subscribed",
+    "subscription_id": "messages",
+    "through": "v1.12121212121212121212121212121212.0000000000000010"
+  },
+  {
+    "type": "event",
+    "subscription_id": "messages",
+    "cursor": "v1.12121212121212121212121212121212.0000000000000011",
+    "event": {
+      "id": "event-17",
+      "workspace_id": "ws-1",
+      "type": "message.posted",
+      "source": "chat",
+      "subject": "message-17",
+      "actor": {
+        "type": "agent",
+        "id": "agent-3"
+      },
+      "occurred_at": "2026-12-02T14:00:00.123456Z",
+      "recorded_at": "2026-12-02T14:00:00.125000Z",
+      "idempotency_key": "delivery-17",
+      "payload": {
+        "message_id": "message-17"
+      },
+      "causality_id": "chain-1",
+      "parent_event_id": "event-15",
+      "depth": 1,
+      "run_id": "run-4"
+    }
+  },
+  {
+    "type": "subscribed",
+    "subscription_id": "reply"
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 1,
+    "update": {
+      "kind": "stream_start",
+      "run_id": "run-4",
+      "agent_id": "agent-3"
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 2,
+    "update": {
+      "kind": "reasoning_delta",
+      "segment_id": "summary-1",
+      "delta": "I found the document."
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 3,
+    "update": {
+      "kind": "text_start",
+      "segment_id": "answer-1"
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 4,
+    "update": {
+      "kind": "text_delta",
+      "segment_id": "answer-1",
+      "delta": "Here is the draft."
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 5,
+    "update": {
+      "kind": "text_end",
+      "segment_id": "answer-1"
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-91",
+    "seq": 6,
+    "update": {
+      "kind": "stream_end"
+    }
+  },
+  {
+    "type": "checkpoint",
+    "subscription_id": "messages",
+    "cursor": "v1.12121212121212121212121212121212.0000000000000013"
+  },
+  {
+    "type": "unsubscribed",
+    "subscription_id": "reply"
+  },
+  {
+    "type": "ping",
+    "nonce": "ping-1"
+  },
+  {
+    "type": "error",
+    "subscription_id": "messages",
+    "code": "cursor_expired",
+    "message": "Refresh current state and subscribe again.",
+    "action": "resnapshot"
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "reply",
+    "stream_id": "preview-92",
+    "seq": 2,
+    "update": {
+      "kind": "stream_failed"
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "typing",
+    "stream_id": "typing-1",
+    "seq": 1,
+    "update": {
+      "kind": "typing",
+      "user_id": "user-9",
+      "user_name": "Rina",
+      "is_typing": true
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "presence",
+    "stream_id": "roster-1",
+    "seq": 1,
+    "update": {
+      "kind": "presence_snapshot",
+      "members": [
+        {
+          "user_id": "user-9",
+          "name": "Rina",
+          "presence": "online"
+        }
+      ],
+      "complete": true
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "presence",
+    "stream_id": "roster-1",
+    "seq": 2,
+    "update": {
+      "kind": "presence_upsert",
+      "member": {
+        "user_id": "user-9",
+        "name": "Rina",
+        "presence": "away"
+      }
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "presence",
+    "stream_id": "roster-1",
+    "seq": 3,
+    "update": {
+      "kind": "presence_remove",
+      "user_id": "user-9"
+    }
+  },
+  {
+    "type": "ephemeral",
+    "subscription_id": "computer",
+    "stream_id": "video-1",
+    "seq": 1,
+    "update": {
+      "kind": "frame_ready",
+      "frame_id": "frame-1"
+    }
+  }
+]
