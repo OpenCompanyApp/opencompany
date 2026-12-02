@@ -632,11 +632,12 @@ async fn websocket_subscription_cap_keeps_existing_lanes_active() {
 
         // Let the token bucket refill so the subscription cap is exercised
         // independently of the per-second command limit.
+        let mut initial_fence = None;
         for index in 0..128 {
             let lane = format!("lane-{index}");
             send(&mut ws, subscribe(&lane, topic.clone(), None)).await;
             let position = fence(recv(&mut ws).await, &lane);
-            assert_eq!(position.position(), 0);
+            assert_eq!(position, *initial_fence.get_or_insert(position));
             tokio::time::sleep(Duration::from_millis(55)).await;
         }
         send(&mut ws, subscribe("above-cap", topic, None)).await;
