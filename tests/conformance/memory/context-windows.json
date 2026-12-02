@@ -1,0 +1,323 @@
+{
+    "format": "opencompany.memory.context-windows/v1",
+    "description": "ModelContextRegistry::getContextWindow lookup order over a synthetic AI catalog.",
+    "catalog": {
+        "providers": [
+            {
+                "id": "north",
+                "aliases": [
+                    "NORTH",
+                    "north-ai"
+                ],
+                "default_context_window": 64000,
+                "models": {
+                    "north-1": {
+                        "context_window": 128000
+                    },
+                    "north-1-mini": {
+                        "context_window": 64000
+                    },
+                    "north-2-pro": {
+                        "context_window": 200000
+                    }
+                }
+            },
+            {
+                "id": "south",
+                "aliases": [],
+                "default_context_window": 32000,
+                "models": {
+                    "north-1": {
+                        "context_window": 11111
+                    },
+                    "south-small": {
+                        "context_window": 8000
+                    },
+                    "south-large": {
+                        "context_window": 32000
+                    }
+                }
+            },
+            {
+                "id": "tiny",
+                "aliases": [
+                    "t"
+                ],
+                "default_context_window": 4096,
+                "models": {
+                    "beta-x": {
+                        "context_window": 1000
+                    },
+                    "beta-y": {
+                        "context_window": 2000
+                    }
+                }
+            }
+        ]
+    },
+    "cases": [
+        {
+            "name": "known provider, known model",
+            "model": "north-1",
+            "provider": "north",
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "known provider, unknown model uses the provider default",
+            "model": "north-9",
+            "provider": "north",
+            "overrides": {},
+            "config": {},
+            "expect": 64000
+        },
+        {
+            "name": "provider alias is canonicalized",
+            "model": "north-1",
+            "provider": "NORTH",
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "unknown provider skips the catalog lookup",
+            "model": "north-1",
+            "provider": "ghost",
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "no provider, exact catalog id",
+            "model": "south-small",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 8000
+        },
+        {
+            "name": "no provider, longest prefix wins",
+            "model": "north-1-mini-preview",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 64000
+        },
+        {
+            "name": "no provider, prefix",
+            "model": "north-1x",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "no provider, prefix shared with a longer id",
+            "model": "north-2-production",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 200000
+        },
+        {
+            "name": "duplicate id resolves to the first provider",
+            "model": "north-1",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "no provider, fuzzy within five edits",
+            "model": "north-l",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "no provider, fuzzy tie keeps the first registry entry",
+            "model": "beta-z",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 1000
+        },
+        {
+            "name": "no provider, a case change is five edits",
+            "model": "NORTH-1",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "no provider, five edits still match",
+            "model": "south-abcde",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 32000
+        },
+        {
+            "name": "no provider, six edits use the default",
+            "model": "southabcdef",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 32000
+        },
+        {
+            "name": "no provider, unrelated id",
+            "model": "zzzzzzzzzzzz",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 32000
+        },
+        {
+            "name": "empty model id",
+            "model": "",
+            "provider": null,
+            "overrides": {},
+            "config": {},
+            "expect": 32000
+        },
+        {
+            "name": "provider without models",
+            "model": "anything",
+            "provider": "tiny",
+            "overrides": {},
+            "config": {},
+            "expect": 4096
+        },
+        {
+            "name": "exact override wins over the catalog",
+            "model": "north-1",
+            "provider": "north",
+            "overrides": {
+                "north-1": 999999
+            },
+            "config": {},
+            "expect": 999999
+        },
+        {
+            "name": "provider-scoped override wins over the catalog",
+            "model": "north-1",
+            "provider": "south",
+            "overrides": {
+                "south:north-1": 55555
+            },
+            "config": {},
+            "expect": 55555
+        },
+        {
+            "name": "scoped override of another provider is ignored",
+            "model": "north-1",
+            "provider": "north",
+            "overrides": {
+                "south:north-1": 55555
+            },
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "scoped override wins over the plain override",
+            "model": "north-1",
+            "provider": "north",
+            "overrides": {
+                "north-1": 1,
+                "north:north-1": 2
+            },
+            "config": {},
+            "expect": 2
+        },
+        {
+            "name": "unknown provider with exact override",
+            "model": "custom-xl",
+            "provider": "ghost",
+            "overrides": {
+                "custom-xl": 500000
+            },
+            "config": {},
+            "expect": 500000
+        },
+        {
+            "name": "override replaces the catalog window in prefix matches",
+            "model": "south-small-v2",
+            "provider": null,
+            "overrides": {
+                "south-small": 7000
+            },
+            "config": {},
+            "expect": 7000
+        },
+        {
+            "name": "override-only prefix",
+            "model": "custom-xl-2026",
+            "provider": null,
+            "overrides": {
+                "custom-xl": 500000
+            },
+            "config": {},
+            "expect": 500000
+        },
+        {
+            "name": "override-only fuzzy",
+            "model": "custom-x1",
+            "provider": null,
+            "overrides": {
+                "custom-xl": 500000
+            },
+            "config": {},
+            "expect": 500000
+        },
+        {
+            "name": "scoped override is not used without a provider",
+            "model": "north-1",
+            "provider": null,
+            "overrides": {
+                "north:north-1": 2
+            },
+            "config": {},
+            "expect": 128000
+        },
+        {
+            "name": "known provider never prefix-matches inside the catalog",
+            "model": "south-small-v2",
+            "provider": "south",
+            "overrides": {},
+            "config": {},
+            "expect": 32000
+        },
+        {
+            "name": "alias provider with prefix-only model",
+            "model": "north-1-preview",
+            "provider": "north-ai",
+            "overrides": {},
+            "config": {},
+            "expect": 64000
+        },
+        {
+            "name": "small default window",
+            "model": "unrelated-model",
+            "provider": null,
+            "overrides": {},
+            "config": {
+                "default": 8192
+            },
+            "expect": 8192
+        },
+        {
+            "name": "default applies when nothing matches",
+            "model": "totally-unknown",
+            "provider": "unknown-provider",
+            "overrides": {},
+            "config": {
+                "default": 12345
+            },
+            "expect": 12345
+        }
+    ]
+}

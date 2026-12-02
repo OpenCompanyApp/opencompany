@@ -1,0 +1,1519 @@
+{
+    "format": "opencompany.memory.search/v1",
+    "description": "DocumentIndexingService hybrid rank fusion, score normalisation and tsquery building.",
+    "cases": [
+        {
+            "name": "disjoint result sets",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.91
+                ],
+                [
+                    "v2",
+                    0.8
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.081
+                ],
+                [
+                    "f2",
+                    0.0124
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9881673475137345
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.935953420669578
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.9308822838897498
+                }
+            ]
+        },
+        {
+            "name": "overlap on the first result",
+            "limit": 10,
+            "vector": [
+                [
+                    "a",
+                    0.9
+                ],
+                [
+                    "b",
+                    0.7
+                ],
+                [
+                    "c",
+                    0.6
+                ]
+            ],
+            "fts": [
+                [
+                    "a",
+                    0.05
+                ],
+                [
+                    "d",
+                    0.03
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "a",
+                    "similarity": 1
+                },
+                {
+                    "id": "b",
+                    "similarity": 0.9428763440860216
+                },
+                {
+                    "id": "c",
+                    "similarity": 0.9319444444444445
+                },
+                {
+                    "id": "d",
+                    "similarity": 0.8882168458781363
+                }
+            ]
+        },
+        {
+            "name": "overlap on a later result",
+            "limit": 10,
+            "vector": [
+                [
+                    "a",
+                    0.9
+                ],
+                [
+                    "b",
+                    0.7
+                ]
+            ],
+            "fts": [
+                [
+                    "d",
+                    0.2
+                ],
+                [
+                    "b",
+                    0.1
+                ],
+                [
+                    "e",
+                    0.01
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "b",
+                    "similarity": 1
+                },
+                {
+                    "id": "a",
+                    "similarity": 0.9698087431693988
+                },
+                {
+                    "id": "d",
+                    "similarity": 0.9076958105646631
+                },
+                {
+                    "id": "e",
+                    "similarity": 0.898015873015873
+                }
+            ]
+        },
+        {
+            "name": "identical order",
+            "limit": 10,
+            "vector": [
+                [
+                    "a",
+                    0.9
+                ],
+                [
+                    "b",
+                    0.8
+                ]
+            ],
+            "fts": [
+                [
+                    "a",
+                    0.2
+                ],
+                [
+                    "b",
+                    0.1
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "a",
+                    "similarity": 1
+                },
+                {
+                    "id": "b",
+                    "similarity": 0.9838709677419356
+                }
+            ]
+        },
+        {
+            "name": "reversed order",
+            "limit": 10,
+            "vector": [
+                [
+                    "a",
+                    0.9
+                ],
+                [
+                    "b",
+                    0.8
+                ]
+            ],
+            "fts": [
+                [
+                    "b",
+                    0.2
+                ],
+                [
+                    "a",
+                    0.1
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "a",
+                    "similarity": 1
+                },
+                {
+                    "id": "b",
+                    "similarity": 0.9935170178282008
+                }
+            ]
+        },
+        {
+            "name": "tiny keyword ranks",
+            "limit": 10,
+            "vector": [
+                [
+                    "a",
+                    0.5
+                ],
+                [
+                    "b",
+                    0.5
+                ]
+            ],
+            "fts": [
+                [
+                    "c",
+                    0.0001
+                ],
+                [
+                    "d",
+                    7.0e-5
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "a",
+                    "similarity": 1
+                },
+                {
+                    "id": "b",
+                    "similarity": 0.9881673475137345
+                },
+                {
+                    "id": "c",
+                    "similarity": 0.935953420669578
+                },
+                {
+                    "id": "d",
+                    "similarity": 0.9308822838897498
+                }
+            ]
+        },
+        {
+            "name": "keyword results only",
+            "limit": 10,
+            "vector": [],
+            "fts": [
+                [
+                    "f1",
+                    0.081
+                ],
+                [
+                    "f2",
+                    0.0124
+                ],
+                [
+                    "f3",
+                    0.0031
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "f1",
+                    "similarity": 1
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.1530864197530864
+                },
+                {
+                    "id": "f3",
+                    "similarity": 0.0382716049382716
+                }
+            ]
+        },
+        {
+            "name": "keyword results tied at the top",
+            "limit": 10,
+            "vector": [],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.1
+                ],
+                [
+                    "f3",
+                    0.05
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "f1",
+                    "similarity": 1
+                },
+                {
+                    "id": "f2",
+                    "similarity": 1
+                },
+                {
+                    "id": "f3",
+                    "similarity": 0.5
+                }
+            ]
+        },
+        {
+            "name": "vector results only",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.91
+                ],
+                [
+                    "v2",
+                    0.75
+                ]
+            ],
+            "fts": [],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 0.91
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.75
+                }
+            ]
+        },
+        {
+            "name": "vector results keep raw similarities",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.91
+                ],
+                [
+                    "v2",
+                    0.9
+                ],
+                [
+                    "v3",
+                    0.2
+                ]
+            ],
+            "fts": [],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 0.91
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.2
+                }
+            ]
+        },
+        {
+            "name": "no results",
+            "limit": 10,
+            "vector": [],
+            "fts": [],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": []
+        },
+        {
+            "name": "limit below the fused size",
+            "limit": 4,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ],
+                [
+                    "v3",
+                    0.7
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.05
+                ],
+                [
+                    "v2",
+                    0.01
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v2",
+                    "similarity": 1
+                },
+                {
+                    "id": "v1",
+                    "similarity": 0.9980461925712534
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.9753516021458605
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.9670990238093541
+                }
+            ]
+        },
+        {
+            "name": "limit of one",
+            "limit": 1,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.05
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                }
+            ]
+        },
+        {
+            "name": "limit of zero",
+            "limit": 0,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": []
+        },
+        {
+            "name": "limit above the fused size",
+            "limit": 50,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.7890382626680454
+                }
+            ]
+        },
+        {
+            "name": "equal similarities keep the vector order",
+            "limit": 5,
+            "vector": [
+                [
+                    "v1",
+                    0.6
+                ],
+                [
+                    "v2",
+                    0.6
+                ],
+                [
+                    "v3",
+                    0.6
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.1
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9883979813971897
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.9771642808452624
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.9631901840490796
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.958217890362161
+                }
+            ]
+        },
+        {
+            "name": "zero and negative keyword scores",
+            "limit": 10,
+            "vector": [],
+            "fts": [
+                [
+                    "f1",
+                    0
+                ],
+                [
+                    "f2",
+                    -0.5
+                ],
+                [
+                    "f3",
+                    0.2
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "f1",
+                    "similarity": 0
+                },
+                {
+                    "id": "f2",
+                    "similarity": -2.5
+                },
+                {
+                    "id": "f3",
+                    "similarity": 1
+                }
+            ]
+        },
+        {
+            "name": "zero keyword scores only",
+            "limit": 10,
+            "vector": [],
+            "fts": [
+                [
+                    "f1",
+                    0
+                ],
+                [
+                    "f2",
+                    0
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "f1",
+                    "similarity": 0
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0
+                }
+            ]
+        },
+        {
+            "name": "negative keyword scores only",
+            "limit": 10,
+            "vector": [],
+            "fts": [
+                [
+                    "f1",
+                    -0.1
+                ],
+                [
+                    "f2",
+                    -0.5
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "f1",
+                    "similarity": -0.1
+                },
+                {
+                    "id": "f2",
+                    "similarity": -0.5
+                }
+            ]
+        },
+        {
+            "name": "single fused result",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ]
+            ],
+            "fts": [
+                [
+                    "v1",
+                    0.4
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                }
+            ]
+        },
+        {
+            "name": "equal weights",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ],
+                [
+                    "v3",
+                    0.7
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.05
+                ],
+                [
+                    "v2",
+                    0.01
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": {
+                        "semantic": 0.5,
+                        "keyword": 0.5
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "id": "v2",
+                    "similarity": 1
+                },
+                {
+                    "id": "v1",
+                    "similarity": 0.9462622950819672
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.9462622950819672
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.9380000000000001
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.9299999999999999
+                }
+            ]
+        },
+        {
+            "name": "keyword heavy weights",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ],
+                [
+                    "v3",
+                    0.7
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.05
+                ],
+                [
+                    "v2",
+                    0.01
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": {
+                        "semantic": 0.2,
+                        "keyword": 0.8
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "id": "v2",
+                    "similarity": 1
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.9980101207105582
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.9847266881028938
+                },
+                {
+                    "id": "v1",
+                    "similarity": 0.9036424015602761
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.8971061093247589
+                }
+            ]
+        },
+        {
+            "name": "semantic only weight",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    0.9
+                ],
+                [
+                    "v2",
+                    0.8
+                ],
+                [
+                    "v3",
+                    0.7
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.1
+                ],
+                [
+                    "f2",
+                    0.05
+                ],
+                [
+                    "v2",
+                    0.01
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": {
+                        "semantic": 1,
+                        "keyword": 0
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9838709677419354
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.9682539682539681
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.8472222222222221
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.8472222222222221
+                }
+            ]
+        },
+        {
+            "name": "integer similarities",
+            "limit": 10,
+            "vector": [
+                [
+                    "v1",
+                    1
+                ],
+                [
+                    "v2",
+                    0
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    1
+                ],
+                [
+                    "f2",
+                    0
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9881673475137345
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.935953420669578
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.9308822838897498
+                }
+            ]
+        },
+        {
+            "name": "larger sets",
+            "limit": 15,
+            "vector": [
+                [
+                    "v1",
+                    0.95
+                ],
+                [
+                    "v2",
+                    0.9
+                ],
+                [
+                    "v3",
+                    0.85
+                ],
+                [
+                    "v4",
+                    0.8
+                ],
+                [
+                    "v5",
+                    0.75
+                ],
+                [
+                    "v6",
+                    0.7
+                ],
+                [
+                    "v7",
+                    0.65
+                ],
+                [
+                    "v8",
+                    0.6
+                ],
+                [
+                    "v9",
+                    0.55
+                ],
+                [
+                    "v10",
+                    0.5
+                ],
+                [
+                    "v11",
+                    0.45
+                ],
+                [
+                    "v12",
+                    0.4
+                ]
+            ],
+            "fts": [
+                [
+                    "f1",
+                    0.099
+                ],
+                [
+                    "f2",
+                    0.098
+                ],
+                [
+                    "f3",
+                    0.097
+                ],
+                [
+                    "f4",
+                    0.096
+                ],
+                [
+                    "f5",
+                    0.095
+                ],
+                [
+                    "f6",
+                    0.094
+                ],
+                [
+                    "f7",
+                    0.093
+                ],
+                [
+                    "f8",
+                    0.092
+                ],
+                [
+                    "f9",
+                    0.091
+                ],
+                [
+                    "f10",
+                    0.09
+                ],
+                [
+                    "f11",
+                    0.089
+                ],
+                [
+                    "f12",
+                    0.088
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "v1",
+                    "similarity": 1
+                },
+                {
+                    "id": "v2",
+                    "similarity": 0.9879590742560986
+                },
+                {
+                    "id": "v3",
+                    "similarity": 0.9763004001231147
+                },
+                {
+                    "id": "v4",
+                    "similarity": 0.9650060595567866
+                },
+                {
+                    "id": "v5",
+                    "similarity": 0.9540592371617302
+                },
+                {
+                    "id": "v6",
+                    "similarity": 0.943444136657433
+                },
+                {
+                    "id": "v7",
+                    "similarity": 0.9331459048249059
+                },
+                {
+                    "id": "v8",
+                    "similarity": 0.9231505621639238
+                },
+                {
+                    "id": "v9",
+                    "similarity": 0.9134449395800714
+                },
+                {
+                    "id": "f1",
+                    "similarity": 0.9113573407202216
+                },
+                {
+                    "id": "f2",
+                    "similarity": 0.9061969439728353
+                },
+                {
+                    "id": "v10",
+                    "similarity": 0.904016620498615
+                },
+                {
+                    "id": "f3",
+                    "similarity": 0.9012003693444137
+                },
+                {
+                    "id": "f4",
+                    "similarity": 0.8963599376731303
+                },
+                {
+                    "id": "v11",
+                    "similarity": 0.8948538878701572
+                }
+            ]
+        },
+        {
+            "name": "interleaved larger sets",
+            "limit": 10,
+            "vector": [
+                [
+                    "c1",
+                    0.9667
+                ],
+                [
+                    "c2",
+                    0.9333
+                ],
+                [
+                    "c3",
+                    0.9
+                ],
+                [
+                    "c4",
+                    0.8667
+                ],
+                [
+                    "c5",
+                    0.8333
+                ],
+                [
+                    "c6",
+                    0.8
+                ],
+                [
+                    "c7",
+                    0.7667
+                ],
+                [
+                    "c8",
+                    0.7333
+                ],
+                [
+                    "c9",
+                    0.7
+                ],
+                [
+                    "c10",
+                    0.6667
+                ],
+                [
+                    "c11",
+                    0.6333
+                ],
+                [
+                    "c12",
+                    0.6
+                ],
+                [
+                    "c13",
+                    0.5667
+                ],
+                [
+                    "c14",
+                    0.5333
+                ],
+                [
+                    "c15",
+                    0.5
+                ]
+            ],
+            "fts": [
+                [
+                    "c2",
+                    0.198
+                ],
+                [
+                    "c4",
+                    0.196
+                ],
+                [
+                    "c6",
+                    0.194
+                ],
+                [
+                    "c8",
+                    0.192
+                ],
+                [
+                    "c10",
+                    0.19
+                ],
+                [
+                    "c12",
+                    0.188
+                ],
+                [
+                    "c14",
+                    0.186
+                ],
+                [
+                    "c16",
+                    0.184
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "c2",
+                    "similarity": 1
+                },
+                {
+                    "id": "c4",
+                    "similarity": 0.9733380913539968
+                },
+                {
+                    "id": "c1",
+                    "similarity": 0.9650625339858618
+                },
+                {
+                    "id": "c6",
+                    "similarity": 0.948150816013785
+                },
+                {
+                    "id": "c3",
+                    "similarity": 0.9425865506615914
+                },
+                {
+                    "id": "c8",
+                    "similarity": 0.9243144851741676
+                },
+                {
+                    "id": "c5",
+                    "similarity": 0.9214937047726608
+                },
+                {
+                    "id": "c10",
+                    "similarity": 0.9017191617517882
+                },
+                {
+                    "id": "c7",
+                    "similarity": 0.9016601332651587
+                },
+                {
+                    "id": "c9",
+                    "similarity": 0.8829763340189611
+                }
+            ]
+        },
+        {
+            "name": "limit of two with wide overlap",
+            "limit": 2,
+            "vector": [
+                [
+                    "c1",
+                    0.975
+                ],
+                [
+                    "c2",
+                    0.95
+                ],
+                [
+                    "c3",
+                    0.925
+                ],
+                [
+                    "c4",
+                    0.9
+                ],
+                [
+                    "c5",
+                    0.875
+                ],
+                [
+                    "c6",
+                    0.85
+                ],
+                [
+                    "c7",
+                    0.825
+                ],
+                [
+                    "c8",
+                    0.8
+                ],
+                [
+                    "c9",
+                    0.775
+                ],
+                [
+                    "c10",
+                    0.75
+                ]
+            ],
+            "fts": [
+                [
+                    "c0",
+                    0.3
+                ],
+                [
+                    "c3",
+                    0.295
+                ],
+                [
+                    "c6",
+                    0.29
+                ],
+                [
+                    "c9",
+                    0.285
+                ],
+                [
+                    "c12",
+                    0.28
+                ],
+                [
+                    "c15",
+                    0.275
+                ]
+            ],
+            "config": {
+                "search": {
+                    "hybrid_weights": []
+                }
+            },
+            "expect": [
+                {
+                    "id": "c1",
+                    "similarity": 1
+                },
+                {
+                    "id": "c2",
+                    "similarity": 0.9885486427074279
+                }
+            ]
+        }
+    ],
+    "ts_query": [
+        {
+            "query": "",
+            "expect": ""
+        },
+        {
+            "query": " ",
+            "expect": ""
+        },
+        {
+            "query": "hello world",
+            "expect": "hello & world"
+        },
+        {
+            "query": "  padded  ",
+            "expect": "padded"
+        },
+        {
+            "query": "hello-world-wide web",
+            "expect": "helloworldwide & web"
+        },
+        {
+            "query": "a1 b2 c3",
+            "expect": "a1 & b2 & c3"
+        },
+        {
+            "query": "x",
+            "expect": ""
+        },
+        {
+            "query": "x y",
+            "expect": ""
+        },
+        {
+            "query": "café naïve",
+            "expect": "caf & nave"
+        },
+        {
+            "query": "日本語 テスト",
+            "expect": ""
+        },
+        {
+            "query": "and & or",
+            "expect": "and & or"
+        },
+        {
+            "query": "tab\tsep",
+            "expect": "tabsep"
+        },
+        {
+            "query": "e-mail",
+            "expect": "email"
+        },
+        {
+            "query": "C++ vs C#",
+            "expect": "C & vs & C"
+        },
+        {
+            "query": "a-b-c-d",
+            "expect": "abcd"
+        },
+        {
+            "query": "  --  ",
+            "expect": ""
+        },
+        {
+            "query": "it's",
+            "expect": "its"
+        },
+        {
+            "query": "one  two   three",
+            "expect": "one & two & three"
+        },
+        {
+            "query": "ABC 123 abc",
+            "expect": "ABC & 123 & abc"
+        },
+        {
+            "query": "  mixed -  42  ",
+            "expect": "mixed & 42"
+        },
+        {
+            "query": "foo(bar) baz[qux]",
+            "expect": "foobar & bazqux"
+        },
+        {
+            "query": "quote's",
+            "expect": "quotes"
+        },
+        {
+            "query": "日本 中文",
+            "expect": ""
+        },
+        {
+            "query": "a-b",
+            "expect": "ab"
+        },
+        {
+            "query": "!! ??",
+            "expect": ""
+        },
+        {
+            "query": "ab-cd-ef",
+            "expect": "abcdef"
+        },
+        {
+            "query": "ünïcödé wörds",
+            "expect": "ncd & wrds"
+        },
+        {
+            "query": "x1",
+            "expect": "x1"
+        },
+        {
+            "query": "12 34",
+            "expect": "12 & 34"
+        }
+    ]
+}
