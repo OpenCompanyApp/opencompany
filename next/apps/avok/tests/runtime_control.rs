@@ -1038,14 +1038,42 @@ mod loop_tests {
         assert_eq!(rows[0].try_get::<String>("content")?, "Human edited");
         assert_eq!(rows[1].try_get::<String>("title")?, "published");
         assert!(rows[1].try_get::<bool>("trashed")?);
-        let row_count = laravel::db::query!(
-            "SELECT count(*) AS total FROM public.data_table_rows WHERE table_id = {table}"
+        let table_rows = laravel::db::query!(
+            "SELECT id, data::text AS cells FROM public.data_table_rows WHERE table_id = {table}"
+        )
+        .select()
+        .await?;
+        // Only the successful script publishes. The preview and denied script
+        // each staged a different value and must leave no extra row.
+        assert_eq!(table_rows.len(), 1);
+        let row_id = table_rows[0].try_get::<Uuid>("id")?.to_string();
+        let cells = table_rows[0].try_get::<String>("cells")?;
+        assert_eq!(
+            serde_json::from_str::<Value>(&cells)?,
+            json!({label_column.to_string(): "staged row"})
+        );
+        let records = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.change_records
+             WHERE workspace_id = {workspace} AND run_id = {run}
+               AND subject_id = {row_id} AND operation = 'created'"
         )
         .select_one()
         .await?
-        .expect("row count")
+        .expect("row change count")
         .try_get::<i64>("total")?;
-        assert_eq!(row_count, 0, "an unstaged table write leaves no row");
+        assert_eq!(records, 1, "the journal publishes the row once");
+        let receipts = laravel::db::query!(
+            "SELECT (receipt.payload->>'mutation_count')::integer AS mutation_count
+               FROM public.workspace_events AS mutation
+               JOIN public.workspace_events AS receipt
+                 ON receipt.workspace_id = mutation.workspace_id AND receipt.run_id = mutation.run_id
+                AND receipt.payload->>'change_set_id' = mutation.payload->>'change_set_id'
+              WHERE mutation.workspace_id = {workspace} AND mutation.run_id = {run}
+                AND mutation.type = 'vfs.record.created' AND mutation.payload->'subject'->>'backend_id' = {row_id}
+                AND receipt.type = 'vfs.change_set.applied'"
+        ).select().await?;
+        assert_eq!(receipts.len(), 1, "the row belongs to one publish receipt");
+        assert_eq!(receipts[0].try_get::<i32>("mutation_count")?, 2);
 
         let list_count = laravel::db::query!(
             "SELECT count(*) AS total FROM public.list_items WHERE workspace_id = {workspace}
