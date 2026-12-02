@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\Chat;
 
 use App\Http\Requests\V1\CursorRequest;
 
+/** Keyset and optional message anchors for one readable channel. */
 class MessageListRequest extends CursorRequest
 {
     public function rules(): array

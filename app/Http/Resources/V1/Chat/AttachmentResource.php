@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Attachment metadata with a channel-scoped download URL for session clients. */
 class AttachmentResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var MessageAttachment $attachment */

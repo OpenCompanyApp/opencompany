@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** One reaction and its author ID within a message. */
 class ReactionResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var MessageReaction $reaction */

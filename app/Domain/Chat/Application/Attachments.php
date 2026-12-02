@@ -79,8 +79,16 @@ class Attachments
         }
 
         abort_unless($disk->exists($path), 404);
+        $stream = $disk->readStream($path);
+        abort_unless(is_resource($stream), 404);
 
-        return $disk->download($path, $attachment->original_name, [
+        return response()->streamDownload(function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, $attachment->original_name, [
             'Content-Type' => 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',

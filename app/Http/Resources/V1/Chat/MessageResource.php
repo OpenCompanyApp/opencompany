@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Durable chat message. Runtime and approval internals stay with their owning areas. */
 class MessageResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Message $message */

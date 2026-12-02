@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** A channel visible to the caller. Bridge configuration stays server-side. */
 class ChannelResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Channel $channel */

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Events\ChatTypingChanged;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\User;
@@ -9,6 +10,8 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AssertsOpenApi;
@@ -39,6 +42,7 @@ class ChatContractTest extends TestCase
         $actor = User::factory()->create();
         $reader = User::factory()->create();
         $hiddenFrom = User::factory()->create();
+        $this->role($reader, 'member');
         $this->role($hiddenFrom, 'admin');
         $this->chat('GET', '/channels', '/channels', 401);
         $this->actingAs($actor);
@@ -64,6 +68,7 @@ class ChatContractTest extends TestCase
     {
         $actor = User::factory()->create();
         $member = User::factory()->create();
+        $this->role($member, 'member');
         $outsideWorkspace = Workspace::create(['name' => 'Other', 'slug' => 'other']);
         $outsider = User::factory()->create(['workspace_id' => $outsideWorkspace->id]);
         WorkspaceMember::query()->where('user_id', $outsider->id)->where('workspace_id', $this->workspace->id)->delete();
@@ -91,11 +96,31 @@ class ChatContractTest extends TestCase
         $this->chat('PUT', "{$path}/{$member->id}", $members, 403);
     }
 
+    public function test_typing_is_transient_and_uses_the_authenticated_participant(): void
+    {
+        Event::fake([ChatTypingChanged::class]);
+        $actor = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $this->actingAs($actor);
+        $url = "/channels/{$channel->id}/typing";
+        $spec = self::CHANNEL.'/typing';
+
+        $this->chat('PUT', $url, $spec, 422, ['is_typing' => 'true'])->assertJsonValidationErrors(['is_typing']);
+        $this->chat('PUT', $url, $spec, 204, ['is_typing' => true, 'user_id' => 'forged']);
+        Event::assertDispatched(ChatTypingChanged::class, fn (ChatTypingChanged $event) => $event->broadcastWith() === [
+            'channel_id' => $channel->id, 'user_id' => $actor->id, 'is_typing' => true,
+        ]);
+        $this->role($actor, 'viewer');
+        $this->chat('PUT', $url, $spec, 403, ['is_typing' => true]);
+        Event::assertDispatchedTimes(ChatTypingChanged::class, 1);
+    }
+
     public function test_direct_message_open_is_idempotent_and_private_to_the_pair(): void
     {
         $one = User::factory()->create();
         $two = User::factory()->create();
         $admin = User::factory()->create();
+        $this->role($two, 'member');
         $this->role($admin, 'admin');
         $this->actingAs($one);
         $spec = '/direct-messages/{participant}';
@@ -201,7 +226,8 @@ class ChatContractTest extends TestCase
             ->assertDownload('notes.txt')
             ->assertStreamedContent('Planning notes');
         $signed = $this->chat('POST', $parent.'/attachments/'.$id.'/download-url', $spec.'/{attachment}/download-url', 200)->json('url');
-        auth()->logout();
+        Auth::guard('web')->logout();
+        Auth::forgetGuards();
         $this->get($download)->assertUnauthorized();
         $this->get($signed)->assertDownload('notes.txt');
         $this->get($signed.'&extra=1')->assertForbidden();

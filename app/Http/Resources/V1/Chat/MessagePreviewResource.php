@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Sidebar preview without attachment or approval payloads. */
 class MessagePreviewResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Message $messagePreview */

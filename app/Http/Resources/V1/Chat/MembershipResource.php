@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** The public membership data created by a join or invitation. */
 class MembershipResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ChannelMember $membership */

@@ -7,8 +7,10 @@ use App\Models\ChannelMember;
 use App\Models\DirectMessage;
 use App\Models\Message;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -44,20 +46,26 @@ class DirectMessageResolver
         $this->assertWorkspaceParticipant($userAId);
         $this->assertWorkspaceParticipant($userBId);
 
-        $existing = $this->findForParticipants($userAId, $userBId);
+        return DB::transaction(function () use ($userAId, $userBId): DirectMessage {
+            // Lock before finding or allocating a conversation. A uniqueness
+            // check on direct_messages alone leaves the losing request's
+            // channel and membership rows behind.
+            Workspace::query()->lockForUpdate()->findOrFail(workspace()->id);
 
-        if ($existing !== null) {
-            if ($existing->channel) {
-                $this->ensureMembers($existing->channel, [$userAId, $userBId]);
+            $existing = $this->findForParticipants($userAId, $userBId);
+            if ($existing !== null) {
+                if ($existing->channel) {
+                    $this->ensureMembers($existing->channel, [$userAId, $userBId]);
+                }
+
+                return $existing;
             }
 
-            return $existing;
-        }
+            $channel = $this->findRepairableChannel($userAId, $userBId) ?? $this->createChannel([$userAId, $userBId]);
+            $this->ensureMembers($channel, [$userAId, $userBId]);
 
-        $channel = $this->findRepairableChannel($userAId, $userBId) ?? $this->createChannel([$userAId, $userBId]);
-        $this->ensureMembers($channel, [$userAId, $userBId]);
-
-        return $this->createMetadata($channel, $userAId, $userBId);
+            return $this->createMetadata($channel, $userAId, $userBId);
+        });
     }
 
     /**
@@ -182,7 +190,9 @@ class DirectMessageResolver
         $this->assertWorkspaceParticipant($userBId);
 
         try {
-            return DirectMessage::query()->create([
+            // A savepoint lets PostgreSQL continue the outer DM-opening
+            // transaction if another producer already inserted this pair.
+            return DB::transaction(fn () => DirectMessage::query()->create([
                 'id' => Str::uuid()->toString(),
                 'workspace_id' => $channel->workspace_id,
                 'participant_key' => $this->participantKey($userAId, $userBId),
@@ -190,7 +200,7 @@ class DirectMessageResolver
                 'user2_id' => $userBId,
                 'channel_id' => $channel->id,
                 'last_message_at' => $channel->last_message_at ?? now(),
-            ]);
+            ]));
         } catch (UniqueConstraintViolationException $e) {
             $existing = $this->findForParticipants($userAId, $userBId);
 
@@ -224,7 +234,6 @@ class DirectMessageResolver
      * Canonical ordering makes the workspace pair unique even when concurrent
      * callers supply the participants in opposite orders.
      *
-     * @return array{string, string}
      */
     private function participantKey(string $userAId, string $userBId): string
     {

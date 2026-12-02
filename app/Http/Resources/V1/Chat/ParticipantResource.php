@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Public chat identity, shared by conversation members and authors. */
 class ParticipantResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var User $participant */

@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\Chat;
 
 use App\Http\Requests\V1\V1Request;
 
+/** Content, same-channel reply and owned staged attachment IDs. */
 class CreateMessageRequest extends V1Request
 {
     public function rules(): array

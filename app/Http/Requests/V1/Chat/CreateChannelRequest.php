@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\Chat;
 
 use App\Http\Requests\V1\V1Request;
 
+/** Public and private channel inputs. DM creation is a separate operation. */
 class CreateChannelRequest extends V1Request
 {
     public function rules(): array
