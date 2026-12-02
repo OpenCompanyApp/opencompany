@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { collectPages } from './pagination'
+import { collectPages, nextPageCursor } from './pagination'
 
 it('passes opaque cursors unchanged, including across empty pages', async () => {
   const load = vi.fn()
@@ -41,4 +41,10 @@ it('cancels traversal even if the in-flight loader still resolves', async () => 
   expect(load).toHaveBeenCalledOnce()
   await expect(collectPages(request.signal, load)).rejects.toBe(request.signal.reason)
   expect(load).toHaveBeenCalledOnce()
+})
+
+it('stops infinite reads before fetching a cursor already present in the cache', () => {
+  const page = { meta: { next_cursor: 'first+/=' } }
+  expect(nextPageCursor(page, [page], undefined, [undefined])).toBe('first+/=')
+  expect(nextPageCursor(page, [page], 'second', [undefined, 'first+/=', 'second'])).toBeUndefined()
 })

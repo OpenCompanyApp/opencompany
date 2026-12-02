@@ -120,7 +120,7 @@ export function intentHeaders(): { 'Idempotency-Key': string } {
     return { 'Idempotency-Key': crypto.randomUUID() }
 }
 
-/** Unwrap a typed successful response that the spec guarantees has a JSON body. */
+/** Unwrap a typed successful response that the spec guarantees has a body. */
 export function requireData<T>(result: { data?: T }): T {
     if (result.data === undefined) throw new ApiError('The server returned no data.', 'missing_response', 0)
     return result.data

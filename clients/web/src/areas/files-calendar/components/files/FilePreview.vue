@@ -158,16 +158,13 @@ watch([() => props.workspaceId, () => props.file], async ([workspace, file], _, 
     const signal = request.signal
     // Resolve bytes against the configured API origin with the current
     // credentials. The resource URL is reserved for browser navigation.
-    if (mime.startsWith('text/')) {
-      const content = requireData(await api.GET('/workspaces/{workspace}/files/{file}/download', {
-        params, signal, parseAs: 'text',
-      }))
-      if (!request.signal.aborted) textContent.value = content
+    const content = requireData(await api.GET('/workspaces/{workspace}/files/{file}/download', {
+      params, signal, parseAs: mime.startsWith('text/') ? 'text' : 'blob',
+    }))
+    if (signal.aborted) return
+    if (typeof content === 'string') {
+      textContent.value = content
     } else {
-      const content = requireData(await api.GET('/workspaces/{workspace}/files/{file}/download', {
-        params, signal, parseAs: 'blob',
-      }))
-      if (request.signal.aborted) return
       // Only trusted preview types reach DOM sinks, even if a storage adapter
       // omits the Content-Type when returning the attachment.
       objectUrl = URL.createObjectURL(new Blob([content], { type: mime }))

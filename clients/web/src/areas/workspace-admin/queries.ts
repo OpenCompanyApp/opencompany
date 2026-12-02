@@ -1,3 +1,4 @@
+import { nextPageCursor } from '@/api/pagination'
 import { computed, type Ref } from 'vue'
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
@@ -55,7 +56,7 @@ export function useStorageDisks() {
       '/workspaces/{workspace}/storage-disks',
       { params: { path: { workspace }, query: { cursor, limit: 50 } }, signal },
     )),
-    getNextPageParam: page => page.meta.next_cursor ?? undefined,
+    getNextPageParam: nextPageCursor,
   })
 }
 

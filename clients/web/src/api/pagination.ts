@@ -1,4 +1,5 @@
-type CursorPage<T> = { data: T[]; meta: { next_cursor: string | null } }
+type CursorMeta = { meta: { next_cursor: string | null } }
+type CursorPage<T> = CursorMeta & { data: T[] }
 
 /**
  * Collect a complete snapshot for consumers such as trees and pickers.
@@ -24,4 +25,15 @@ export async function collectPages<T>(
     }
   } while (cursor !== undefined)
   return items
+}
+
+/** Stop infinite queries before requesting a page already cached for this traversal. */
+export function nextPageCursor(
+  page: CursorMeta,
+  _pages: readonly unknown[],
+  _cursor: string | undefined,
+  loadedCursors: readonly (string | undefined)[],
+): string | undefined {
+  const next = page.meta.next_cursor
+  return next === null || loadedCursors.includes(next) ? undefined : next
 }

@@ -1,8 +1,7 @@
-import { collectPages } from '@/api/pagination'
+import { collectPages, nextPageCursor } from '@/api/pagination'
 import { workKeys } from '@/areas/work/queries'
 import { computed, type Ref } from 'vue'
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
-import type { components } from '@/api/schema'
 import { requireData, type createApiClient } from '@/api/client'
 import { workspaceKey } from '@/session/queries'
 import { useRuntime } from '@/session/runtime'
@@ -53,11 +52,11 @@ export function useChatHistory(workspace: Ref<string | undefined>, channel: Ref<
       queryKey: chatKeys.messages(path.workspace, path.channel),
       enabled: !!path.workspace && !!path.channel,
       initialPageParam: undefined as string | undefined,
-      getNextPageParam: (page: components['schemas']['ChatMessagePage']) => page.meta.next_cursor ?? undefined,
       queryFn: async ({ pageParam, signal }) => requireData(await api.GET(
         '/workspaces/{workspace}/channels/{channel}/messages',
         { params: { path, query: { cursor: pageParam, limit: 50 } }, signal },
       )),
+      getNextPageParam: nextPageCursor,
     })
   }))
 }
