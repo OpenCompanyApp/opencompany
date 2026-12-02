@@ -63,6 +63,7 @@
               v-for="agent in agents"
               :key="agent.id"
               :to="agentUrl(agent.id)"
+              active-class="bg-neutral-200 dark:bg-neutral-800 text-neutral-900 dark:text-white"
               :aria-label="`${agent.name}, ${agent.status ?? 'unknown'}`"
               :class="[
                 'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors duration-150 text-left outline-none',

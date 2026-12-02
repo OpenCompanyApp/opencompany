@@ -11,7 +11,6 @@ export type Person = components['schemas']['Person']
 export type AgentOverview = components['schemas']['AgentOverview']
 export type IdentityFile = components['schemas']['AgentIdentityFile']
 export type AgentModel = components['schemas']['AgentModelOption']
-export type AgentTask = components['schemas']['AgentTaskPreview']
 
 export const agentKey = (workspace: string) => [...workspaceKey(workspace), 'agents'] as const
 export const personKey = (workspace: string) => [...workspaceKey(workspace), 'people'] as const

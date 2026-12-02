@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/vue-query'
 import type { components, paths } from '@/api/schema'
 import { requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
-import { agentKey } from './queries'
+import { agentDetailKey, agentKey } from './queries'
 
 type Target = { workspace: string; agent: string }
 type Schema = components['schemas']
@@ -17,7 +17,12 @@ export function useAgentMutations() {
   const create = useMutation({
     mutationFn: async ({ workspace, body }: { workspace: string; body: Schema['AgentCreate'] }) =>
       requireData(await api.POST('/workspaces/{workspace}/agents', { params: { path: { workspace } }, body })),
-    onSuccess: refresh,
+    onSuccess: (agent, { workspace }) => {
+      // The newly provisioned detail is already authoritative. Navigation
+      // need not wait for the previous page's active snapshots to refetch.
+      queries.setQueryData(agentDetailKey(workspace, agent.id), agent)
+      void queries.invalidateQueries({ queryKey: [...agentKey(workspace), 'rail'], exact: true })
+    },
   })
   const update = useMutation({
     mutationFn: async ({ body, ...path }: Target & { body: Schema['AgentUpdate'] }) =>
