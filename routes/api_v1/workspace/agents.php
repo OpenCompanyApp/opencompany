@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Agents\AgentController;
 use App\Http\Controllers\Api\V1\Agents\AgentGrantController;
 use App\Http\Controllers\Api\V1\Agents\AgentIdentityController;
 use App\Http\Controllers\Api\V1\People\PersonController;
+use App\Http\Middleware\EnsureWorkspaceWriteAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/agent-models', [AgentController::class, 'models']);
@@ -21,5 +22,7 @@ Route::put('/agents/{agent}/grants/{scope}', [AgentGrantController::class, 'acce
     ->whereIn('scope', ['channels', 'document-folders', 'file-folders', 'integrations']);
 
 Route::get('/people', [PersonController::class, 'index']);
-Route::put('/people/me/presence', [PersonController::class, 'presence']);
+Route::group([EnsureWorkspaceWriteAccess::VIEWER_ALLOWED => true], function (): void {
+    Route::put('/people/me/presence', [PersonController::class, 'presence']);
+});
 Route::get('/people/{person}', [PersonController::class, 'show']);

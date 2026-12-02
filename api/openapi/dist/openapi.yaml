@@ -326,6 +326,7 @@ paths:
           $ref: '#/components/schemas/Id'
     patch:
       operationId: updateInboxNotification
+      x-viewer-allowed: true
       tags:
         - Account
       summary: Set the read state of the caller's notification
@@ -334,7 +335,6 @@ paths:
       x-error-codes:
         - unauthenticated
         - not_found
-        - role_read_only
         - validation_failed
         - csrf_mismatch
         - rate_limited
@@ -376,6 +376,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: markInboxRead
+      x-viewer-allowed: true
       tags:
         - Account
       summary: Mark all the caller's workspace notifications as read
@@ -384,7 +385,6 @@ paths:
       x-error-codes:
         - unauthenticated
         - not_found
-        - role_read_only
         - csrf_mismatch
         - rate_limited
       responses:
@@ -1569,7 +1569,9 @@ paths:
           $ref: '#/components/schemas/Id'
     put:
       operationId: markChatRead
+      x-viewer-allowed: true
       summary: Mark the current channel as read
+      description: Updates the caller's existing channel membership read marker. Requires channel.read. The same operation applies to direct-message channels.
       tags:
         - Chat
       responses:
@@ -1599,7 +1601,9 @@ paths:
           $ref: '#/components/schemas/Id'
     put:
       operationId: setChatTyping
+      x-viewer-allowed: true
       summary: Send transient typing state
+      description: Publishes transient typing state for the authenticated caller. Requires channel.read.
       tags:
         - Chat
       responses:
@@ -6918,7 +6922,9 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     put:
       operationId: updateMyPresence
+      x-viewer-allowed: true
       summary: Record presence and refresh the member heartbeat
+      description: Updates presence and last-seen time for the authenticated workspace member.
       tags:
         - People
       parameters:

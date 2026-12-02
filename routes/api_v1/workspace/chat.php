@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Chat\AttachmentController;
 use App\Http\Controllers\Api\V1\Chat\ChannelController;
 use App\Http\Controllers\Api\V1\Chat\MessageController;
 use App\Http\Controllers\Api\V1\Chat\RuntimeController;
+use App\Http\Middleware\EnsureWorkspaceWriteAccess;
 use Illuminate\Support\Facades\Route;
 
 Route::get('chat-status', [RuntimeController::class, 'status']);
@@ -15,8 +16,10 @@ Route::prefix('channels/{channel}')->group(function (): void {
     Route::get('/', [ChannelController::class, 'show']);
     Route::put('members/{participant}', [ChannelController::class, 'addMember']);
     Route::delete('members/{participant}', [ChannelController::class, 'removeMember']);
-    Route::put('read', [ChannelController::class, 'markRead']);
-    Route::put('typing', [ChannelController::class, 'typing']);
+    Route::group([EnsureWorkspaceWriteAccess::VIEWER_ALLOWED => true], function (): void {
+        Route::put('read', [ChannelController::class, 'markRead']);
+        Route::put('typing', [ChannelController::class, 'typing']);
+    });
     Route::post('compact', [MessageController::class, 'compact']);
 
     Route::get('approval-cards', [RuntimeController::class, 'approvals']);

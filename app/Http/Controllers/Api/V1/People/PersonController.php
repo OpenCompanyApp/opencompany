@@ -45,7 +45,7 @@ class PersonController
         return new PersonResource($this->people->query($tenant)->findOrFail($person));
     }
 
-    /** Only the caller can report their activity. The workspace writer guard runs first. */
+    /** Only the caller can report their activity. The route resolves workspace membership first. */
     public function presence(UpdatePresenceRequest $request, UpdatePresence $presence): Response
     {
         $presence->handle($request->actor(), $request->validated('presence'));

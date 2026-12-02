@@ -150,20 +150,22 @@ class AgentsPeopleContractTest extends TestCase
         self::assertTrue(AuthorizationLedgerEntry::where('action', 'agent.update_grants')->where('effect', 'deny')->exists());
     }
 
-    public function test_people_use_cursor_pagination_and_personal_presence(): void
+    public function test_people_use_cursor_pagination_and_viewers_update_only_their_own_presence(): void
     {
         Event::fake([PersonPresenceUpdated::class]);
-        $this->actingAs($this->member);
+        $this->actingAs($this->viewer);
         $page = $this->expectApi('GET', '/people', '/people?limit=1', 200)->assertJsonPath('data.0.id', $this->admin->id);
         $this->expectApi('GET', '/people', '/people?limit=1&cursor='.$page->json('meta.next_cursor'), 200)
             ->assertJsonPath('data.0.id', $this->member->id);
         $this->expectApi('GET', '/people', '/people?cursor=junk', 422)->assertJsonValidationErrors(['cursor']);
-        $this->expectApi('GET', '/people/{person}', '/people/'.$this->member->id, 200)->assertJsonPath('presence', 'offline');
+        $this->expectApi('GET', '/people/{person}', '/people/'.$this->viewer->id, 200)->assertJsonPath('presence', 'offline');
         $this->expectApi('PUT', '/people/me/presence', '/people/me/presence', 422, ['presence' => 'unsupported']);
+        $this->expectApi('PUT', '/people/me/presence', '/people/me/presence', 204, ['presence' => 'away', 'user_id' => $this->member->id]);
         $this->expectApi('PUT', '/people/me/presence', '/people/me/presence', 204, ['presence' => 'away']);
-        $this->expectApi('PUT', '/people/me/presence', '/people/me/presence', 204, ['presence' => 'away']);
-        $this->expectApi('GET', '/people/{person}', '/people/'.$this->member->id, 200)->assertJsonPath('presence', 'away');
-        self::assertNotNull($this->member->fresh()->last_seen_at);
+        $this->expectApi('GET', '/people/{person}', '/people/'.$this->viewer->id, 200)->assertJsonPath('presence', 'away');
+        self::assertNotNull($this->viewer->fresh()->last_seen_at);
+        self::assertNull($this->member->fresh()->last_seen_at);
+        self::assertSame('offline', $this->member->fresh()->presence);
         Event::assertDispatchedTimes(PersonPresenceUpdated::class, 1);
     }
 
@@ -198,8 +200,10 @@ class AgentsPeopleContractTest extends TestCase
             [$method, $template, $path] = $operation;
             $body = $operation[3] ?? [];
             $this->expectApi($method, $template, $path, 404, $body, $foreign);
-            if ($method !== 'GET') {
-                $this->expectApi($method, $template, $path, 403, $body);
+            if ($template === '/people/me/presence') {
+                $this->expectApi($method, $template, $path, 204, $body);
+            } elseif ($method !== 'GET') {
+                $this->expectApi($method, $template, $path, 403, $body)->assertJsonPath('code', 'role_read_only');
             }
         }
 

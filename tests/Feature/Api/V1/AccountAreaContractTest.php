@@ -32,14 +32,14 @@ class AccountAreaContractTest extends TestCase
 
     private const TELEGRAM = '/telegram/mini-app/workspaces';
 
-    public function test_inbox_is_paginated_and_only_changes_the_callers_workspace_rows(): void
+    public function test_viewer_inbox_is_paginated_and_only_changes_the_callers_workspace_rows(): void
     {
         $path = self::WORKSPACE.'/notifications';
         $url = '/api/v1/workspaces/'.$this->workspace->id.'/notifications';
         $user = User::factory()->create();
         $other = User::factory()->create();
         $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'foreign']);
-        $this->workspace->members()->syncWithoutDetaching([$user->id => ['id' => (string) Str::uuid(), 'role' => 'member']]);
+        $this->workspace->members()->syncWithoutDetaching([$user->id => ['id' => (string) Str::uuid(), 'role' => 'viewer']]);
         $own = Notification::factory()->mention()->create(['user_id' => $user->id, 'actor_id' => $other->id]);
         $second = Notification::factory()->mention()->create(['user_id' => $user->id, 'actor_id' => null]);
         $notOwn = Notification::factory()->mention()->create(['user_id' => $other->id]);
@@ -68,15 +68,15 @@ class AccountAreaContractTest extends TestCase
         $this->assertOpenApi($this->patchJson($url.'/'.$own->id, ['is_read' => true]), 'PATCH', $path.'/{notification}', 200)
             ->assertJsonPath('is_read', true)
             ->assertJsonPath('actor', null);
+        $this->assertTrue($own->fresh()->is_read);
+        $this->assertFalse($second->fresh()->is_read);
+        $this->assertOpenApi($this->patchJson($url.'/'.$own->id, ['is_read' => false]), 'PATCH', $path.'/{notification}', 200)
+            ->assertJsonPath('is_read', false);
         $this->assertOpenApi($this->postJson($url.'/mark-all-read'), 'POST', $path.'/mark-all-read', 204);
         $this->assertOpenApi($this->getJson($url.'?unread_only=true'), 'GET', $path, 200)->assertJsonCount(0, 'data');
         $this->assertFalse($notOwn->fresh()->is_read);
         $this->assertFalse($notHere->fresh()->is_read);
 
-        $this->workspace->members()->updateExistingPivot($user->id, ['role' => 'viewer']);
-        $this->assertOpenApi($this->postJson($url.'/mark-all-read'), 'POST', $path.'/mark-all-read', 403)
-            ->assertJsonPath('code', 'role_read_only');
-        $this->assertOpenApi($this->patchJson($url.'/'.$own->id, ['is_read' => false]), 'PATCH', $path.'/{notification}', 403);
         $this->assertOpenApi($this->getJson('/api/v1/workspaces/'.$foreign->id.'/notifications'), 'GET', $path, 404);
 
         $event = new NotificationCreated($own->fresh());
