@@ -37,7 +37,7 @@ class WorkspaceSearch
         if ($type !== 'documents') {
             return $this->matches($actor, $workspace, $term, $type)
                 ->when($type === 'users' && $userType !== null, fn (Builder $query) => $query->where('type', $userType))
-                ->orderBy('id')->cursorPaginate($limit, cursor: $cursor);
+                ->orderBy('id')->cursorPaginate($limit, cursor: $cursor ?? '');
         }
 
         $query = $this->matches($actor, $workspace, $term, $type);

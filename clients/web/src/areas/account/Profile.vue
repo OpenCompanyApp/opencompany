@@ -73,7 +73,7 @@
             <!-- Profile Information -->
             <template v-else-if="activeSection === 'profile'">
               <SettingsSection title="Profile Information" icon="ph:user" description="Update your account's profile information and email address.">
-                <form @submit.prevent="submitProfile" class="space-y-4">
+                <form id="account-profile-form" @submit.prevent="submitProfile" class="space-y-4">
                   <p v-if="profileForm.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ profileForm.message.value }}</p>
                   <SettingsField label="Name" for="profile-name" :error="profileForm.errors.name">
                     <input id="profile-name"
@@ -118,7 +118,7 @@
                 </form>
 
                 <template #actions>
-                  <SaveButton :saving="profileForm.processing.value" :saved="profileSaved" @click="submitProfile" />
+                  <SaveButton :saving="profileForm.processing.value" :saved="profileSaved" form="account-profile-form" />
                 </template>
               </SettingsSection>
             </template>
@@ -126,7 +126,7 @@
             <!-- Password -->
             <template v-if="activeSection === 'password'">
               <SettingsSection title="Update Password" icon="ph:lock" description="Ensure your account is using a long, random password to stay secure.">
-                <form @submit.prevent="submitPassword" class="space-y-4">
+                <form id="account-password-form" @submit.prevent="submitPassword" class="space-y-4">
                   <p v-if="passwordForm.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ passwordForm.message.value }}</p>
                   <SettingsField label="Current Password" for="current-password" :error="passwordForm.errors.current_password">
                     <input id="current-password"
@@ -162,7 +162,7 @@
                 </form>
 
                 <template #actions>
-                  <SaveButton :saving="passwordForm.processing.value" :saved="passwordSaved" @click="submitPassword" />
+                  <SaveButton :saving="passwordForm.processing.value" :saved="passwordSaved" form="account-password-form" />
                 </template>
               </SettingsSection>
             </template>

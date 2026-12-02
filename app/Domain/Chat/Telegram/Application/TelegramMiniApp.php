@@ -75,7 +75,7 @@ class TelegramMiniApp
     {
         [, $memberships, $settings] = $this->launchMemberships($initData, defaultOnly: true);
 
-        return Workspace::whereIn('id', $memberships->keys())->orderBy('id')->cursorPaginate($limit, cursor: $cursor)
+        return Workspace::whereIn('id', $memberships->keys())->orderBy('id')->cursorPaginate($limit, cursor: $cursor ?? '')
             ->through(fn (Workspace $workspace) => $this->workspaceSummary($workspace, $memberships, $settings));
     }
 

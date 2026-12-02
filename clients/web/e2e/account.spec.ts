@@ -34,6 +34,12 @@ test('edits a profile, finds a channel, changes password and deletes the account
   await page.keyboard.press('Escape')
 
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Appearance', exact: true }).click()
+  const otherMode = mode === 'dark' ? 'Light' : 'Dark'
+  await page.getByRole('button', { name: otherMode, exact: true }).click()
+  await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${otherMode.toLowerCase()}\\b`))
+  await page.getByRole('button', { name: 'System', exact: true }).click()
+
   await page.getByRole('button', { name: 'Password', exact: true }).click()
   await page.getByLabel('Current Password', { exact: true }).fill(oldPassword)
   await page.getByLabel('New Password', { exact: true }).fill(newPassword)

@@ -59,7 +59,8 @@ class AccountAreaContractTest extends TestCase
             $this->assertOpenApi($this->patchJson($url.'/'.$concealed, ['is_read' => true]), 'PATCH', $path.'/{notification}', 404);
         }
         $this->assertOpenApi($this->patchJson($url.'/'.$own->id, ['is_read' => true]), 'PATCH', $path.'/{notification}', 200)
-            ->assertJsonPath('is_read', true);
+            ->assertJsonPath('is_read', true)
+            ->assertJsonPath('actor', null);
         $this->assertOpenApi($this->postJson($url.'/mark-all-read'), 'POST', $path.'/mark-all-read', 204);
         $this->assertOpenApi($this->getJson($url.'?unread_only=true'), 'GET', $path, 200)->assertJsonCount(0, 'data');
         $this->assertFalse($notOwn->fresh()->is_read);
@@ -75,6 +76,7 @@ class AccountAreaContractTest extends TestCase
         $this->assertSame('notification.created', $event->broadcastAs());
         $this->assertSame('private-notifications.'.$user->id, $event->broadcastOn()[0]->name);
         $this->assertSame($own->id, $event->broadcastWith()['notification']['id']);
+        $this->assertNull($event->broadcastWith()['notification']['actor']);
     }
 
     public function test_search_paginates_only_visible_matches_and_treats_wildcards_as_literals(): void
@@ -135,6 +137,7 @@ class AccountAreaContractTest extends TestCase
         $this->assertOpenApi($this->postJson($url, $body), 'POST', $base, 403)->assertJsonPath('code', 'telegram_user_not_linked');
         UserExternalIdentity::create(['id' => Str::uuid()->toString(), 'provider' => 'telegram', 'external_id' => '1234', 'user_id' => $user->id]);
 
+        $this->assertOpenApi($this->postJson($url.'?cursor=ignored', $body), 'POST', $base, 200)->assertJsonCount(2, 'data');
         $page = $this->assertOpenApi($this->postJson($url, $body + ['limit' => 1]), 'POST', $base, 200)->assertJsonPath('meta.has_more', true);
         $last = $this->assertOpenApi($this->postJson($url, $body + ['limit' => 1, 'cursor' => $page->json('meta.next_cursor')]), 'POST', $base, 200)
             ->assertJsonPath('meta.has_more', false);

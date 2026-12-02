@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Domain\Accounts\Application\WorkspaceNotifications;
 use App\Http\Resources\V1\Account\NotificationResource;
 use App\Models\Notification;
 use Illuminate\Broadcasting\InteractsWithSockets;
@@ -35,8 +36,8 @@ class NotificationCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
     /** @return array<string, mixed> */
     public function broadcastWith(): array
     {
-        return [
-            'notification' => (new NotificationResource($this->notification->load('actor')))->resolve(),
-        ];
+        $notification = $this->notification->load(['actor' => WorkspaceNotifications::actorScope($this->notification->workspace_id)]);
+
+        return ['notification' => (new NotificationResource($notification))->resolve()];
     }
 }
