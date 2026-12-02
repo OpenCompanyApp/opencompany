@@ -1,0 +1,74 @@
+{
+  "format": "opencompany.render.xlsx/v1",
+  "description": "Workbooks that must be refused, each with the error the render child reports. A cell problem names the sheet, the row (counting the header row, from 1) and the column; a problem with a column itself has row 0.",
+  "cases": [
+    {
+      "name": "no-sheets",
+      "workbook": { "sheets": [] },
+      "refused": { "sheet": { "problem": "no_sheets" } }
+    },
+    {
+      "name": "integer-beyond-exact",
+      "description": "A spreadsheet keeps 15 to 17 significant digits; beyond 2^53 the cell would show a different number.",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Id", "kind": "integer" }], "rows": [[9007199254740993]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Id", "problem": { "reason": "imprecise", "value": "9007199254740993" } } }
+    },
+    {
+      "name": "fraction-in-an-integer-column",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Qty", "kind": "integer" }], "rows": [[1.5]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Qty", "problem": { "reason": "wrong_value", "expected": "a whole number", "found": "the number 1.5" } } }
+    },
+    {
+      "name": "number-in-a-text-column",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Account", "kind": "text" }], "rows": [[7]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Account", "problem": { "reason": "wrong_value", "expected": "text", "found": "the number 7" } } }
+    },
+    {
+      "name": "text-in-a-boolean-column",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Paid", "kind": "bool" }], "rows": [["yes"]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Paid", "problem": { "reason": "wrong_value", "expected": "a boolean", "found": "the text \"yes\"" } } }
+    },
+    {
+      "name": "impossible-date",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Day", "kind": "date" }], "rows": [["2026-02-30"]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Day", "problem": { "reason": "invalid_date", "error": "\"2026-02-30\" is not a valid date (YYYY-MM-DD)" } } }
+    },
+    {
+      "name": "date-before-spreadsheets",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Day" }], "rows": [[{ "date": "1800-01-01" }]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Day", "problem": { "reason": "out_of_range", "value": "1800-01-01" } } }
+    },
+    {
+      "name": "blank-formula",
+      "workbook": { "sheets": [{ "name": "Ledger", "columns": [{ "name": "Sum" }], "rows": [[{ "formula": "  " }]] }] },
+      "refused": { "cell": { "sheet": "Ledger", "row": 2, "column": "Sum", "problem": { "reason": "blank_formula" } } }
+    },
+    {
+      "name": "row-wider-than-the-table",
+      "workbook": { "sheets": [{ "name": "Wide", "columns": [{ "name": "A" }, { "name": "B" }], "rows": [["x"], ["x", "y", "z"]] }] },
+      "refused": { "cell": { "sheet": "Wide", "row": 3, "column": "C", "problem": { "reason": "row_too_wide", "expected": 2, "found": 3 } } }
+    },
+    {
+      "name": "too-many-decimals",
+      "workbook": { "sheets": [{ "name": "S", "columns": [{ "name": "X", "format": { "decimal": 10 } }] }] },
+      "refused": { "cell": { "sheet": "S", "row": 0, "column": "X", "problem": { "reason": "too_many_decimals", "decimals": 10 } } }
+    },
+    {
+      "name": "more-rows-than-the-limit",
+      "limits": { "max_rows": 3 },
+      "workbook": { "sheets": [{ "name": "S", "columns": [{ "name": "A" }, { "name": "B" }], "rows": [["x", "y"], ["x", "y"], ["x", "y"]] }] },
+      "refused": { "limit": { "exceeded": "rows", "limit": 3, "actual": 4 } }
+    },
+    {
+      "name": "more-columns-than-the-limit",
+      "limits": { "max_columns": 1 },
+      "workbook": { "sheets": [{ "name": "S", "columns": [{ "name": "A" }, { "name": "B" }] }] },
+      "refused": { "limit": { "exceeded": "columns", "limit": 1, "actual": 2 } }
+    },
+    {
+      "name": "workbook-that-is-not-read",
+      "workbook": { "sheets": [{ "name": "S", "colour": "#fff" }] },
+      "refused": "workbook"
+    }
+  ]
+}

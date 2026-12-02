@@ -1,0 +1,45 @@
+{
+  "format": "opencompany.render.pdf/v1",
+  "description": "Typed failures for invalid Typst and exceeded page limits.",
+  "cases": [
+    {
+      "name": "unknown-variable",
+      "input": {
+        "source": "First line\n#unknown_function()"
+      },
+      "refused": {
+        "compile": {
+          "count": 1,
+          "diagnostics": [
+            {
+              "severity": "error",
+              "message": "unknown variable: unknown_function",
+              "location": {
+                "file": "/main.typ",
+                "line": 2,
+                "column": 2
+              },
+              "hints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "page-limit",
+      "input": {
+        "source": "First page.\n#pagebreak()\nSecond page."
+      },
+      "limits": {
+        "max_pages": 1
+      },
+      "refused": {
+        "limit": {
+          "exceeded": "pages",
+          "limit": 1,
+          "actual": 2
+        }
+      }
+    }
+  ]
+}
