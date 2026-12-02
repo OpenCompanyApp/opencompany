@@ -562,7 +562,7 @@ components:
           required: [summary_count, latest_at, avg_compression_pct]
           properties:
             summary_count: {type: integer, minimum: 0}
-            latest_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+            latest_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
             avg_compression_pct: {type: [number, "null"]}
         embedding:
           type: object
@@ -581,7 +581,7 @@ components:
             pending_jobs: {type: integer, minimum: 0}
             failed_jobs: {type: integer, minimum: 0}
             running_jobs: {type: integer, minimum: 0}
-            oldest_open_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+            oldest_open_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
             worker_heartbeat:
               anyOf:
                 - type: object
@@ -604,7 +604,7 @@ components:
                   job: {type: string}
                   queue: {type: string}
                   exception: {type: string}
-                  failed_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+                  failed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
                   task_id: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
                   attempts: {type: integer}
         routines:
@@ -624,8 +624,8 @@ components:
                 properties:
                   name: {type: string}
                   is_active: {type: boolean}
-                  last_run_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
-                  next_run_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+                  last_run_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+                  next_run_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
                   run_count: {type: integer, minimum: 0}
                   consecutive_failures: {type: integer, minimum: 0}
                   last_error: {type: [string, "null"]}
@@ -647,7 +647,7 @@ components:
                   name: {type: string}
                   enabled: {type: boolean}
                   tool_count: {type: integer}
-                  tools_discovered_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+                  tools_discovered_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
                   is_stale: {type: boolean}
         agents:
           type: object
@@ -664,7 +664,7 @@ components:
                 properties:
                   name: {type: string}
                   status: {type: [string, "null"]}
-                  last_active: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+                  last_active: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         logs:
           type: array
           items:
@@ -791,9 +791,9 @@ components:
         scope: {type: string, enum: [once, run, task, until, always]}
         run_id: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
         task_id: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
-        expires_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
-        consumed_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
-        revoked_at: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        consumed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        revoked_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         granted_by_id: {anyOf: [{$ref: "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
         reason: {type: [string, "null"]}
         created_at: {$ref: "../shared.yaml#/components/schemas/Timestamp"}

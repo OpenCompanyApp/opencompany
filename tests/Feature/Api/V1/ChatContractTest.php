@@ -162,6 +162,8 @@ class ChatContractTest extends TestCase
         $this->travelTo(now()->startOfSecond());
         $original = $this->chat('POST', $url, $spec, 201, ['content' => 'Original.'])->json('id');
         $reply = $this->chat('POST', $url, $spec, 201, ['content' => 'Reply.', 'reply_to_id' => $original])->json('id');
+        // Older messages use the non-null stored timestamp for both display and ordering.
+        \App\Models\Message::query()->whereKey($original)->update(['created_at' => null]);
         $items = [$original, $reply];
         rsort($items, SORT_STRING);
 
@@ -397,6 +399,7 @@ class ChatContractTest extends TestCase
         $staged = $this->assertOpenApi($this->post($url, [
             'file' => UploadedFile::fake()->createWithContent('notes.txt', 'Planning notes'),
         ], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::WORKSPACE.$spec, 201);
+        $staged->assertJsonPath('size_bytes', strlen('Planning notes'));
         $id = $staged->json('id');
         $download = $staged->json('download_url');
         $key = MessageAttachment::findOrFail($id)->url;
@@ -408,16 +411,19 @@ class ChatContractTest extends TestCase
         $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id]]);
         $this->actingAs($uploader);
         $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id, 'missing']]);
-        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 201, ['content' => '', 'attachment_ids' => [$id]])
+        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 201, ['content' => null, 'attachment_ids' => [$id]])
             ->assertJsonPath('attachments.0.id', $id);
         $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id]]);
         $this->assertDatabaseCount('messages', 1);
 
         $this->actingAs($reader);
+        $this->role($reader, 'viewer');
         $this->assertOpenApi($this->get($download), 'GET', self::WORKSPACE.$spec.'/{attachment}', 200)
             ->assertDownload('notes.txt')
             ->assertStreamedContent('Planning notes');
-        $signed = $this->chat('POST', $parent.'/attachments/'.$id.'/download-url', $spec.'/{attachment}/download-url', 200)->json('url');
+        $signed = $this->chat('POST', $parent.'/attachments/'.$id.'/download-url', $spec.'/{attachment}/download-url', 200)
+            ->assertHeader('Cache-Control', 'no-store, private')->json('url');
+        $this->assertNotNull(parse_url($signed, PHP_URL_HOST));
         Auth::guard('web')->logout();
         Auth::forgetGuards();
         $this->get($download)->assertUnauthorized();
@@ -425,6 +431,9 @@ class ChatContractTest extends TestCase
         $this->get($signed.'&extra=1')->assertForbidden();
         $this->travel(6)->minutes();
         $this->get($signed)->assertForbidden();
+        $this->travelBack();
+        $this->workspace->members()->detach($reader->id);
+        $this->get($signed)->assertNotFound();
     }
 
     public function test_legacy_upload_and_signed_redemption_follow_current_channel_permissions(): void

@@ -6,7 +6,6 @@ use laravel::{
     Result,
     http::{Request, Response, StatusCode, UploadedFile},
     str::Uuid,
-    time::{Timestamp, ToSpan},
 };
 use laravel_core::context::Context;
 use serde_json::{Value, json};
@@ -26,7 +25,7 @@ use crate::{
         },
     },
     http::{
-        api_v1::{ErrorCode, problem},
+        api_v1::{ErrorCode, download_grant, download_grant_actor, problem},
         auth::{AuthorizedWorkspace, Principal},
         handlers::api_v1::client_config::MAX_FILE_SIZE_BYTES,
     },
@@ -117,32 +116,22 @@ pub(crate) async fn issue_url(
             .unwrap_or_default(),
     )?;
     repository::live_table(workspace.scope(), table).await?;
-    let expires = Timestamp::now().checked_add(5.minutes())?;
-    let url = laravel::url::temporary_signed_route(
+    download_grant(
         redeem,
-        expires,
         [
             ("workspace", workspace_id.to_string()),
             ("table", table.to_string()),
             ("format", format.extension().to_owned()),
             ("actor", principal.id().to_owned()),
         ],
-    )?;
-    Ok(Response::new(laravel::http::Json(
-        json!({"url": url, "expires_at": expires.to_string()}),
-    ))
-    .with_header("cache-control", "private, no-store"))
+    )
 }
 
 /// Verify the original signed query before looking up current issuer access.
 pub(crate) async fn redeem(path: Path, request: Request) -> Result<Response> {
-    if !request.has_valid_signature() {
-        return Err(laravel::abort(403));
-    }
-    let query = query_fields(&request);
-    let actor = query.get("actor").ok_or_else(|| laravel::abort(404))?;
+    let actor = download_grant_actor(&request)?;
     let format = query_format(&request)?;
-    let workspace = AuthorizedWorkspace::read_for_human(actor, uuid(&path, "workspace")?).await?;
+    let workspace = AuthorizedWorkspace::read_for_human(&actor, uuid(&path, "workspace")?).await?;
     attachment(*workspace.scope(), uuid(&path, "table")?, format).await
 }
 

@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
+import { ApiError } from '@/api/errors'
 import { useRuntime } from '@/session/runtime'
 import { docsKeys } from './queries'
 import type { DocumentAttachment, DocumentInput, DocumentPatch, DocumentRecord, DocumentSummary } from './types'
@@ -38,6 +39,14 @@ export function useDocumentMutations() {
     void invalidateLists(workspace)
   }
 
+  const refreshAfterConflict = (error: unknown, { workspace, document }: DocumentTarget) => {
+    if (error instanceof ApiError && [412, 428].includes(error.status)) {
+      // A stale write returns only the current ETag. Read through the normal
+      // authorized detail query and leave the draft on its original version.
+      void queries.invalidateQueries({ queryKey: docsKeys.detail(workspace, document), exact: true })
+    }
+  }
+
   return {
     create: useMutation({
       mutationFn: async ({ workspace, body }: { workspace: string; body: DocumentInput }) => requireData(await api.POST(
@@ -53,6 +62,7 @@ export function useDocumentMutations() {
         },
       )),
       onMutate: ({ workspace, document }) => queries.cancelQueries({ queryKey: docsKeys.detail(workspace, document), exact: true }),
+      onError: refreshAfterConflict,
       onSuccess: (record, { workspace, document, body }) => {
         cacheDocument(record, workspace)
         if (body.save_version) void queries.invalidateQueries({ queryKey: docsKeys.versions(workspace, document) })
@@ -78,6 +88,7 @@ export function useDocumentMutations() {
         },
       )),
       onMutate: ({ workspace, document }) => queries.cancelQueries({ queryKey: docsKeys.detail(workspace, document), exact: true }),
+      onError: refreshAfterConflict,
       onSuccess: (record, { workspace, document }) => {
         cacheDocument(record, workspace)
         void queries.invalidateQueries({ queryKey: docsKeys.versions(workspace, document) })

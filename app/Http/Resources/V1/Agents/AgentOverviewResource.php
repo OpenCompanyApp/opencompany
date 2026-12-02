@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Agents;
 
+use App\Http\Resources\V1\ActorResource;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\Task;
 use App\Models\User;
@@ -94,7 +95,7 @@ class AgentOverviewResource extends V1Resource
             'id' => (string) $person['id'],
             'name' => $person['name'],
             'type' => $person['type'],
-            'agent_type' => isset($person['agentType']) ? str_replace('-', '_', $person['agentType']) : null,
+            'agent_type' => ActorResource::agentType($person['agentType'] ?? null),
             'avatar_url' => $person['avatar'],
             'status' => $person['status'] ?? null,
         ];

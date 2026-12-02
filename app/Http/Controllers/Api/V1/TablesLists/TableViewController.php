@@ -12,6 +12,7 @@ use App\Http\Resources\V1\TablesLists\ViewResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
+/** Transports saved views scoped to an authorized workspace table. */
 final class TableViewController extends AreaController
 {
     public function index(CursorRequest $request, string $workspace, string $table): CursorResourceCollection
@@ -39,16 +40,12 @@ final class TableViewController extends AreaController
 
     public function update(ViewRequest $request, string $workspace, string $table, string $view, ManageTables $tables): ViewResource
     {
-        $parent = TableController::find($table);
-        $record = $parent->views()->findOrFail($view);
-        $record->update($tables->viewFields($parent, $request->validated()));
-
-        return new ViewResource($record);
+        return new ViewResource($tables->updateView(TableController::find($table), $view, $request->validated()));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $table, string $view): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $table, string $view, ManageTables $tables): Response
     {
-        TableController::find($table)->views()->findOrFail($view)->delete();
+        $tables->deleteView(TableController::find($table), $view);
 
         return response()->noContent();
     }

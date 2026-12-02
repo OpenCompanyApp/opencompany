@@ -5,6 +5,12 @@ namespace App\Http\Requests\V1\Chat;
 /** Keyset and optional message anchors for one readable channel. */
 class MessageListRequest extends ChatCursorRequest
 {
+    /** Message history orders legacy and current rows by their effective timestamp. */
+    public function byCreatedAt(): ?string
+    {
+        return $this->cursor(['id' => self::validId(...), 'message_at' => self::validTimestamp(...)]);
+    }
+
     public function rules(): array
     {
         return parent::rules() + [

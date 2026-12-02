@@ -3,7 +3,6 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
-use App\Events\ApprovalCreated;
 use App\Events\TaskUpdated;
 use App\Events\WorkApprovalChanged;
 use App\Models\DirectMessage;
@@ -41,7 +40,7 @@ class WorkContractTest extends TestCase
             ...$parameters,
         ]);
 
-        if ($method === 'POST' && in_array($path, ['/agent-runs/{run}/revert', '/tasks/{task}/transitions'], true)) {
+        if ($method === 'POST' && in_array($path, ['/agent-runs/{run}/revert', '/tasks/{task}/transition'], true)) {
             $headers += ['Idempotency-Key' => (string) Str::uuid()];
         }
 
@@ -58,9 +57,9 @@ class WorkContractTest extends TestCase
             'GET' => ['/tasks', '/tasks/counts', '/tasks/{task}', '/tasks/{task}/subtasks',
                 '/tasks/{task}/steps', '/tasks/{task}/steps/{step}', '/agent-runs', '/agent-runs/{run}',
                 '/approvals', '/approvals/counts', '/approvals/{approval}', '/activity', '/work-participants', '/work-status', '/token-usage'],
-            'POST' => ['/tasks', '/tasks/{task}/transitions', '/tasks/{task}/steps',
+            'POST' => ['/tasks', '/tasks/{task}/transition', '/tasks/{task}/steps',
                 '/tasks/{task}/steps/{step}/complete', '/agent-runs/{run}/revert',
-                '/approvals', '/approvals/{approval}/decision'],
+                '/approvals', '/approvals/{approval}/decide'],
             'PATCH' => ['/tasks/{task}', '/tasks/{task}/steps/{step}'],
             'DELETE' => ['/tasks/{task}'],
         ] as $method => $paths) {
@@ -151,11 +150,11 @@ class WorkContractTest extends TestCase
         $this->callWork('POST', '/tasks/{task}/steps/{step}/complete', 200, parameters: $stepPath)
             ->assertJsonPath('status', 'completed');
 
-        $this->callWork('POST', '/tasks/{task}/transitions', 422, ['action' => 'unknown'], $path)->assertJsonValidationErrors(['action']);
+        $this->callWork('POST', '/tasks/{task}/transition', 422, ['action' => 'unknown'], $path)->assertJsonValidationErrors(['action']);
         foreach (['start' => 'active', 'pause' => 'paused', 'resume' => 'active', 'complete' => 'completed'] as $action => $state) {
-            $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => $action], $path)->assertJsonPath('status', $state);
+            $this->callWork('POST', '/tasks/{task}/transition', 200, ['action' => $action], $path)->assertJsonPath('status', $state);
         }
-        $this->callWork('POST', '/tasks/{task}/transitions', 409, ['action' => 'start'], $path);
+        $this->callWork('POST', '/tasks/{task}/transition', 409, ['action' => 'start'], $path);
 
         $this->callWork('GET', '/tasks/{task}', 200, parameters: $path)
             ->assertJsonPath('status', 'completed')->assertJsonPath('steps.0.id', $step)->assertJsonCount(1, 'subtasks');
@@ -202,10 +201,10 @@ class WorkContractTest extends TestCase
         $this->actingAs($human);
         $self = ApprovalRequest::factory()->access()->create(['workspace_id' => $this->workspace->id, 'requester_id' => $human->id]);
         $selfPath = ['{approval}' => $self->id];
-        $this->callWork('POST', '/approvals/{approval}/decision', 403, ['decision' => 'approved'], $selfPath)
+        $this->callWork('POST', '/approvals/{approval}/decide', 403, ['decision' => 'approved'], $selfPath)
             ->assertJsonPath('code', 'approval_self_resolution_forbidden');
 
-        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id, 'agent_type' => 'workspace-manager']);
         $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id]);
         $body = ['type' => 'access', 'title' => 'Read file', 'requester_id' => $agent->id, 'channel_id' => $channel->id];
         $this->callWork('POST', '/approvals', 422, $body + ['tool_execution_context' => ['op' => 'example']])
@@ -219,19 +218,20 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/approvals?status=pending&type=access', 200)->assertJsonCount(2, 'data');
         $this->callWork('GET', '/approvals/counts', 200)->assertJsonPath('pending', 2);
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: $path)
-            ->assertJsonPath('scope', 'read')->assertJsonMissingPath('tool_execution_context');
-        $this->callWork('POST', '/approvals/{approval}/decision', 422, ['decision' => 'rejected', 'scope' => 'broader'], $path)
+            ->assertJsonPath('scope', 'read')->assertJsonMissingPath('tool_execution_context')
+            ->assertJsonPath('requester.agent_type', 'workspace_manager')->assertJsonMissingPath('requester.email');
+        $this->callWork('POST', '/approvals/{approval}/decide', 422, ['decision' => 'rejected', 'scope' => 'broader'], $path)
             ->assertJsonValidationErrors(['scope']);
 
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $human->id)->update(['role' => 'member']);
-        $this->callWork('POST', '/approvals/{approval}/decision', 403, ['decision' => 'rejected'], $path)
+        $this->callWork('POST', '/approvals/{approval}/decide', 403, ['decision' => 'rejected'], $path)
             ->assertJsonPath('code', 'approval_role_required');
         $this->assertDatabaseHas('approval_requests', ['id' => $approval, 'status' => 'pending']);
 
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $human->id)->update(['role' => 'approver']);
-        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'rejected'], $path)
+        $this->callWork('POST', '/approvals/{approval}/decide', 200, ['decision' => 'rejected'], $path)
             ->assertJsonPath('responder_id', $human->id)->assertJsonPath('can_resolve', false);
-        $this->callWork('POST', '/approvals/{approval}/decision', 409, ['decision' => 'approved'], $path);
+        $this->callWork('POST', '/approvals/{approval}/decide', 409, ['decision' => 'approved'], $path);
     }
 
     public function test_activity_omits_unreadable_channel_events_and_reports_work_totals(): void
@@ -278,8 +278,8 @@ class WorkContractTest extends TestCase
         $task = $this->task($human, $this->workspace);
         $path = ['{task}' => $task->id];
         $headers = ['Idempotency-Key' => 'start-task'];
-        $first = $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers);
-        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $headers)
+        $first = $this->callWork('POST', '/tasks/{task}/transition', 200, ['action' => 'start'], $path, $headers);
+        $this->callWork('POST', '/tasks/{task}/transition', 200, ['action' => 'start'], $path, $headers)
             ->assertExactJson($first->json());
         Event::assertDispatchedTimes(WorkTaskChanged::class, 1);
 
@@ -293,7 +293,7 @@ class WorkContractTest extends TestCase
         $approval = ApprovalRequest::factory()->create([
             'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id,
         ]);
-        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'approved'], [
+        $this->callWork('POST', '/approvals/{approval}/decide', 200, ['decision' => 'approved'], [
             '{approval}' => $approval->id,
         ]);
 
@@ -364,7 +364,7 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/tasks/{task}/steps/{step}', 404, parameters: $taskPath);
         $this->callWork('PATCH', '/tasks/{task}', 404, ['title' => 'Changed'], $taskPath);
         $this->callWork('DELETE', '/tasks/{task}', 404, parameters: $taskPath);
-        $this->callWork('POST', '/tasks/{task}/transitions', 404, ['action' => 'start'], $taskPath);
+        $this->callWork('POST', '/tasks/{task}/transition', 404, ['action' => 'start'], $taskPath);
         $this->callWork('POST', '/tasks/{task}/steps/{step}/complete', 404, parameters: $taskPath);
         $this->callWork('POST', '/tasks', 404, ['title' => 'New child', 'parent_task_id' => $hidden->id],
             headers: ['Idempotency-Key' => 'hidden-parent']);
@@ -372,11 +372,11 @@ class WorkContractTest extends TestCase
             headers: ['Idempotency-Key' => 'hidden-channel-task']);
         $approvalPath = ['{approval}' => $approval->id];
         $this->callWork('GET', '/approvals/{approval}', 404, parameters: $approvalPath);
-        $this->callWork('POST', '/approvals/{approval}/decision', 404, ['decision' => 'rejected'], $approvalPath);
+        $this->callWork('POST', '/approvals/{approval}/decide', 404, ['decision' => 'rejected'], $approvalPath);
         $this->callWork('POST', '/approvals', 404, [
             'type' => 'action', 'title' => 'New approval', 'requester_id' => $agent->id, 'channel_id' => $channel->id,
         ], headers: ['Idempotency-Key' => 'hidden-channel-approval']);
-        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'cancel'], ['{task}' => $root->id]);
+        $this->callWork('POST', '/tasks/{task}/transition', 200, ['action' => 'cancel'], ['{task}' => $root->id]);
         $this->assertSame('pending', $hiddenChild->fresh()->status);
         $this->assertSame('pending', $approval->fresh()->status);
         $this->assertSame(ApprovalResolutionPolicy::DENY_CHANNEL, app(ApprovalResolutionPolicy::class)->decide($approval, $viewer)['code']);
@@ -390,7 +390,7 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/search?q=Visibility%20example&type=tasks&limit=1', 200)
             ->assertJsonPath('meta.has_more', true);
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: $approvalPath)->assertJsonPath('id', $approval->id);
-        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'rejected'], $approvalPath);
+        $this->callWork('POST', '/approvals/{approval}/decide', 200, ['decision' => 'rejected'], $approvalPath);
     }
 
     public function test_dm_participants_can_read_work_and_broadcasts_contain_only_a_refresh_signal(): void
@@ -416,7 +416,7 @@ class WorkContractTest extends TestCase
         $this->actingAs($participant);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id]);
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: ['{approval}' => $approval->id]);
-        foreach ([new TaskUpdated($task), new WorkTaskChanged($task), new ApprovalCreated($approval), new WorkApprovalChanged($approval)] as $event) {
+        foreach ([new TaskUpdated($task), new WorkTaskChanged($task), new WorkApprovalChanged($approval)] as $event) {
             $this->assertSame(['refresh' => true], $event->broadcastWith());
         }
     }
@@ -436,11 +436,11 @@ class WorkContractTest extends TestCase
             'type' => 'action', 'title' => 'Private request', 'requester_id' => $agent->id, 'channel_id' => $channel->id,
         ];
 
-        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $transitionKey);
+        $this->callWork('POST', '/tasks/{task}/transition', 200, ['action' => 'start'], $path, $transitionKey);
         $this->callWork('POST', '/approvals', 201, $approval, headers: $approvalKey);
 
         $channel->members()->where('user_id', $reader->id)->delete();
-        $this->callWork('POST', '/tasks/{task}/transitions', 404, ['action' => 'start'], $path, $transitionKey);
+        $this->callWork('POST', '/tasks/{task}/transition', 404, ['action' => 'start'], $path, $transitionKey);
         $this->callWork('POST', '/approvals', 404, $approval, headers: $approvalKey);
     }
 

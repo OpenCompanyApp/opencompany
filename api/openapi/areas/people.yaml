@@ -89,7 +89,7 @@ components:
         email: {type: [string, 'null']}
         avatar_url: {type: [string, 'null']}
         presence: {type: [string, 'null']}
-        last_seen_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        last_seen_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
     PresenceUpdate:
       type: object

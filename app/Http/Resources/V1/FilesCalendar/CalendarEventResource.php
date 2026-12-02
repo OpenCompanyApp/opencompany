@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\FilesCalendar;
 
+use App\Http\Resources\V1\ActorResource;
 use App\Http\Resources\V1\V1Resource;
 use Illuminate\Http\Request;
 
@@ -26,7 +27,7 @@ class CalendarEventResource extends V1Resource
             'recurrence_end' => self::timestamp($event->recurrence_end),
             'is_occurrence' => (bool) $event->getAttribute('is_recurrence_instance'),
             'creator_id' => $event->created_by,
-            'creator' => $event->creator ? new FileCalendarPersonResource($event->creator) : null,
+            'creator' => $event->creator ? new ActorResource($event->creator) : null,
             'attendees' => CalendarAttendeeResource::collection($event->attendees),
             'created_at' => self::timestamp($event->created_at),
             'updated_at' => self::timestamp($event->updated_at),

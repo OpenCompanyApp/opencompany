@@ -4,7 +4,10 @@ use std::{collections::BTreeMap, fmt};
 
 use laravel::{
     errors::Errors,
-    http::{IntoResponse, Json, StatusCode},
+    http::{IntoResponse, Json, Request, Response, StatusCode, header},
+    routing::RouteHandler,
+    time::{Timestamp, ToSpan},
+    url::RouteParams,
     validation::InvalidInput,
 };
 use serde::{Deserialize, Serialize};
@@ -64,6 +67,43 @@ pub struct CursorMeta {
     pub next_cursor: Option<String>,
     pub prev_cursor: Option<String>,
     pub has_more: bool,
+}
+
+/// Issue a five-minute, private credential after the area checks read access.
+/// Parameters include the issuer as `actor` and the authorized resource selectors.
+pub(crate) fn download_grant<H, T>(
+    handler: H,
+    params: impl RouteParams,
+) -> laravel::Result<Response>
+where
+    H: RouteHandler<T>,
+{
+    let expires = Timestamp::now().checked_add(5.minutes())?;
+    let url = laravel::url::temporary_signed_route(handler, expires, params)?;
+    Ok((
+        [(header::CACHE_CONTROL, "private, no-store")],
+        Json(serde_json::json!({"url": url, "expires_at": expires.to_string()})),
+    )
+        .into_response())
+}
+
+/// Authenticate the complete temporary URL before exposing its issuer ID.
+/// The area must still authorize current access to the named resource.
+pub(crate) fn download_grant_actor(request: &Request) -> laravel::Result<String> {
+    let query = url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .collect::<BTreeMap<_, _>>();
+    if !query
+        .get("expires")
+        .is_some_and(|value| value.parse::<u64>().is_ok())
+        || !request.has_valid_signature()
+    {
+        return Err(laravel::abort(403));
+    }
+    query
+        .get("actor")
+        .filter(|actor| !actor.is_empty())
+        .map(ToString::to_string)
+        .ok_or_else(|| laravel::abort(403))
 }
 
 /// Stable machine-readable codes for framework and application errors.

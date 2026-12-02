@@ -18,7 +18,7 @@ Route::prefix('tasks/{task}')->where(['task' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[
     Route::patch('/', [TaskController::class, 'update']);
     Route::delete('/', [TaskController::class, 'destroy']);
     Route::get('subtasks', [TaskController::class, 'subtasks']);
-    Route::post('transitions', [TaskController::class, 'transition']);
+    Route::post('transition', [TaskController::class, 'transition']);
     Route::get('steps', [TaskStepController::class, 'index']);
     Route::post('steps', [TaskStepController::class, 'store']);
 
@@ -33,7 +33,7 @@ Route::get('approvals', [ApprovalController::class, 'index']);
 Route::post('approvals', [ApprovalController::class, 'store']);
 Route::get('approvals/counts', [ApprovalController::class, 'counts']);
 Route::get('approvals/{approval}', [ApprovalController::class, 'show']);
-Route::post('approvals/{approval}/decision', [ApprovalController::class, 'decide']);
+Route::post('approvals/{approval}/decide', [ApprovalController::class, 'decide']);
 
 Route::get('agent-runs', [AgentRunController::class, 'index']);
 Route::get('agent-runs/{run}', [AgentRunController::class, 'show'])->whereUuid('run');

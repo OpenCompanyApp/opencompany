@@ -2,12 +2,12 @@
 
 namespace App\Http\Resources\V1\Chat;
 
-use App\Http\Resources\V1\V1Resource;
+use App\Http\Resources\V1\ActorResource;
 use App\Models\User;
 use Illuminate\Http\Request;
 
 /** Public chat identity, shared by conversation members and authors. */
-class ParticipantResource extends V1Resource
+class ParticipantResource extends ActorResource
 {
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
@@ -16,11 +16,8 @@ class ParticipantResource extends V1Resource
         $participant = $this->resource;
 
         return [
-            'id' => (string) $participant->id,
-            'name' => $participant->name,
-            'type' => $participant->type,
-            'avatar' => $participant->avatar,
-            'agent_type' => $participant->agent_type,
+            ...parent::toArray($request),
+            'agent_type' => self::agentType($participant->agent_type),
             'status' => $participant->status,
             'presence' => $participant->presence,
         ];

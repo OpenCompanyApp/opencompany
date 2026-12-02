@@ -501,10 +501,7 @@ paths:
       operationId: downloadChatAttachment
       description: Uploaded bytes are private. Send a session cookie or use the complete signed URL. Signed redemption rechecks the issuer's current channel access and staged-file ownership.
       parameters:
-        - name: actor
-          in: query
-          schema: {$ref: "../shared.yaml#/components/schemas/Id"}
-          description: Issuer ID included in a signed URL.
+        - {$ref: '../shared.yaml#/components/parameters/OptionalDownloadGrantActor'}
         - name: expires
           in: query
           schema: {type: integer}
@@ -559,9 +556,13 @@ paths:
       responses:
         "200":
           description: "Issue a short-lived URL for an attachment."
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^(private, no-store|no-store, private)$'}
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/ChatDownloadLink"}
+              schema: {$ref: '../shared.yaml#/components/schemas/DownloadGrant'}
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
@@ -690,17 +691,15 @@ paths:
 components:
   schemas:
     ChatParticipant:
-      type: object
-      additionalProperties: false
-      required: [id, name, type, avatar, agent_type, status, presence]
-      properties:
-        id: {$ref: "../shared.yaml#/components/schemas/Id"}
-        name: {type: string}
-        type: {type: string, enum: [human, agent]}
-        avatar: {type: [string, "null"]}
-        agent_type: {type: [string, "null"]}
-        status: {type: [string, "null"]}
-        presence: {type: [string, "null"]}
+      allOf:
+        - $ref: '../shared.yaml#/components/schemas/ActorFields'
+        - type: object
+          required: [agent_type, status, presence]
+          properties:
+            agent_type: {type: [string, 'null']}
+            status: {type: [string, 'null']}
+            presence: {type: [string, 'null']}
+      unevaluatedProperties: false
     ChatMessagePreview:
       type: object
       additionalProperties: false
@@ -712,7 +711,7 @@ components:
           anyOf:
             - {$ref: "#/components/schemas/ChatParticipant"}
             - {type: "null"}
-        created_at: {type: string, format: "date-time"}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
     ChatChannel:
       type: object
       additionalProperties: false
@@ -747,20 +746,13 @@ components:
     ChatAttachment:
       type: object
       additionalProperties: false
-      required: [id, name, mime_type, size, download_url]
+      required: [id, name, mime_type, size_bytes, download_url]
       properties:
         id: {$ref: "../shared.yaml#/components/schemas/Id"}
         name: {type: string}
         mime_type: {type: string}
-        size: {type: integer, minimum: 0}
+        size_bytes: {type: integer, minimum: 0}
         download_url: {type: string}
-    ChatDownloadLink:
-      type: object
-      additionalProperties: false
-      required: [url, expires_at]
-      properties:
-        url: {type: string}
-        expires_at: {type: string, format: "date-time"}
     ChatReaction:
       type: object
       additionalProperties: false
@@ -781,9 +773,9 @@ components:
             - {$ref: "#/components/schemas/ChatParticipant"}
             - {type: "null"}
         content: {type: string}
-        created_at: {type: string, format: "date-time"}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
         reply_to_id: {type: [string, "null"]}
-        pinned_at: {type: [string, "null"], format: "date-time"}
+        pinned_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         approval_id: {type: [string, "null"]}
         run_id: {type: [string, "null"]}
         attachments: {type: array, items: {$ref: "#/components/schemas/ChatAttachment"}}
@@ -793,9 +785,19 @@ components:
       additionalProperties: false
       required: [content]
       properties:
-        content: {type: string, maxLength: 100000}
-        reply_to_id: {type: [string, "null"]}
-        attachment_ids: {type: array, items: {$ref: "../shared.yaml#/components/schemas/Id"}, uniqueItems: true, maxItems: 10}
+        content: {type: [string, "null"], maxLength: 100000}
+        reply_to_id: {type: [string, "null"], maxLength: 255}
+        attachment_ids:
+          type: array
+          items: {$ref: '../shared.yaml#/components/schemas/Id', maxLength: 255}
+          uniqueItems: true
+          maxItems: 10
+      anyOf:
+        - properties:
+            content: {type: string, pattern: '\S'}
+        - required: [attachment_ids]
+          properties:
+            attachment_ids: {minItems: 1}
     ChatReactionInput:
       type: object
       additionalProperties: false
@@ -875,8 +877,8 @@ components:
         trigger_message_id: {type: [string, 'null']}
         created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
         updated_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
-        started_at: {type: [string, 'null'], format: date-time}
-        completed_at: {type: [string, 'null'], format: date-time}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         steps: {type: array, items: {$ref: '#/components/schemas/ChatResponseStep'}}
         result:
           type: object
@@ -970,8 +972,8 @@ components:
             tokens_after: {type: [integer, 'null']}
             messages_summarized: {type: [integer, 'null']}
             compaction_count: {type: integer}
-            last_compacted_at: {type: [string, 'null'], format: date-time}
-            circuit_open_until: {type: [string, 'null'], format: date-time}
+            last_compacted_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+            circuit_open_until: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
             last_error: {type: [string, 'null']}
         last_run:
           type: [object, 'null']
@@ -981,9 +983,9 @@ components:
             id: {$ref: '../shared.yaml#/components/schemas/Id'}
             title: {type: string}
             status: {type: string}
-            started_at: {type: [string, 'null'], format: date-time}
-            completed_at: {type: [string, 'null'], format: date-time}
-            updated_at: {type: [string, 'null'], format: date-time}
+            started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+            completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+            updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
             token_breakdown:
               type: [object, 'null']
               description: Input token budget diagnostics, when recorded by this run.

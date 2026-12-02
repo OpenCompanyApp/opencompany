@@ -51,8 +51,9 @@ class FilesCalendarContractTest extends TestCase
 
         if ($method !== 'GET') {
             WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $user->id, 'role' => 'viewer']);
-            $this->assertOpenApi($this->json($method, $this->url($url)), $method, self::PREFIX.$path, 403)
-                ->assertJsonPath('code', 'role_read_only');
+            $grant = str_ends_with($path, '/download-url');
+            $this->assertOpenApi($this->json($method, $this->url($url)), $method, self::PREFIX.$path, $grant ? 404 : 403)
+                ->assertJsonPath('code', $grant ? 'not_found' : 'role_read_only');
         }
     }
 
@@ -86,6 +87,18 @@ class FilesCalendarContractTest extends TestCase
                 yield "$method $path" => [$method, $path];
             }
         }
+    }
+
+    public function test_folder_ensure_returns_current_status_and_preserves_original_replay(): void
+    {
+        $this->actAsOwner();
+        $body = ['name' => 'Root'];
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $created = $this->assertOpenApi($this->postJson($this->url('/folders'), $body, $key), 'POST', self::PREFIX.'/folders', 201);
+        $this->contract('POST', '/folders', 200, $body)->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($this->url('/folders'), $body, $key), 'POST', self::PREFIX.'/folders', 201)
+            ->assertExactJson($created->json());
+        $this->assertDatabaseCount('workspace_files', 1);
     }
 
     public function test_file_lifecycle_and_download_capability(): void
@@ -245,6 +258,17 @@ class FilesCalendarContractTest extends TestCase
         $this->actingAs($member);
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $member->id)->update(['role' => 'member']);
         $this->contract('POST', $spec, 403, actual: $path);
+    }
+
+    public function test_occurrence_cursors_reject_impossible_dates_and_missing_keys(): void
+    {
+        $this->actAsOwner();
+        $path = '/calendar/events?starts_at=2026-02-01T00:00:00Z&ends_at=2026-03-01T00:00:00Z';
+        foreach (['2026-02-30 10:00:00', '0000-02-10 10:00:00', null] as $start) {
+            $cursor = new \Illuminate\Pagination\Cursor(['id' => (string) Str::uuid(), 'start_at' => $start]);
+            $this->contract('GET', '/calendar/events', 422, actual: $path.'&cursor='.$cursor->encode())
+                ->assertJsonPath('code', 'validation_failed')->assertJsonValidationErrors(['cursor']);
+        }
     }
 
     public function test_calendar_windows_rsvps_and_feed_revocation(): void

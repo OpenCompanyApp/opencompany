@@ -66,7 +66,7 @@ test('opens archived source, then creates, runs, edits, pauses and deletes a scr
 /** Wait for the backend response before asserting asynchronous output. */
 async function consoleCommand(page: Page, action: () => Promise<void>) {
     const [response] = await Promise.all([
-        page.waitForResponse(response => response.url().endsWith('/developer/code-executions')
+        page.waitForResponse(response => response.url().endsWith('/developer/execute-code')
             && response.request().method() === 'POST'),
         action(),
     ])

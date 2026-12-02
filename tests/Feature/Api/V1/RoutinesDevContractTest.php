@@ -45,14 +45,14 @@ class RoutinesDevContractTest extends TestCase
         yield 'restore' => ['POST', '/routines/{routine}/restore', '/routines/example/restore'];
         yield 'purge' => ['DELETE', '/routines/{routine}/purge', '/routines/example/purge'];
         yield 'history' => ['GET', '/routines/{routine}/runs', '/routines/example/runs'];
-        yield 'dispatch' => ['POST', '/routines/{routine}/runs', '/routines/example/runs'];
+        yield 'dispatch' => ['POST', '/routines/{routine}/run', '/routines/example/run'];
         yield 'revisions' => ['GET', '/routines/{routine}/script-revisions', '/routines/example/script-revisions'];
         yield 'source' => ['GET', '/routines/{routine}/script-revisions/{revision}', '/routines/example/script-revisions/10000000-0000-4000-8000-000000000001'];
-        yield 'bulk delete' => ['POST', '/routine-deletions', '/routine-deletions'];
-        yield 'bulk dispatch' => ['POST', '/routine-runs', '/routine-runs'];
+        yield 'bulk delete' => ['POST', '/routines/bulk-trash', '/routines/bulk-trash'];
+        yield 'bulk dispatch' => ['POST', '/routines/bulk-run', '/routines/bulk-run'];
         yield 'forecast' => ['GET', '/routine-schedule-preview', '/routine-schedule-preview'];
         yield 'catalog' => ['GET', '/developer/tool-catalog', '/developer/tool-catalog'];
-        yield 'console' => ['POST', '/developer/code-executions', '/developer/code-executions'];
+        yield 'console' => ['POST', '/developer/execute-code', '/developer/execute-code'];
     }
 
     #[DataProvider('operations')]
@@ -153,13 +153,13 @@ class RoutinesDevContractTest extends TestCase
         $id = $foreignRoutine->id;
         foreach ([
             ['GET', '', ''], ['PATCH', '', ''], ['DELETE', '', ''],
-            ['POST', '/runs', '/runs'], ['GET', '/runs', '/runs'],
+            ['POST', '/run', '/run'], ['GET', '/runs', '/runs'],
             ['GET', '/script-revisions', '/script-revisions'],
             ['GET', '/script-revisions/{revision}', '/script-revisions/'.Str::uuid()],
         ] as [$method, $template, $suffix]) {
             $this->contract($method, '/routines/{routine}'.$template, '/routines/'.$id.$suffix, 404);
         }
-        foreach (['/routine-deletions', '/routine-runs'] as $path) {
+        foreach (['/routines/bulk-trash', '/routines/bulk-run'] as $path) {
             $this->contract('POST', $path, $path, 404, ['routine_ids' => [$own->id, $id]]);
             $this->contract('POST', $path, $path, 422, ['routine_ids' => [$own->id, $own->id]])
                 ->assertJsonPath('code', 'validation_failed');
@@ -187,8 +187,11 @@ class RoutinesDevContractTest extends TestCase
         $this->actingAs($human);
         $path = '/routines/'.$active->id.'/runs';
         $template = '/routines/{routine}/runs';
-        $this->contract('POST', $template, $path, 202);
-        $this->contract('POST', '/routine-runs', '/routine-runs', 202, [
+        $malformed = new \Illuminate\Pagination\Cursor(['created_at' => '0000-01-01 00:00:00', 'id' => (string) Str::uuid()]);
+        $this->contract('GET', $template, $path.'?cursor='.$malformed->encode(), 422)->assertJsonValidationErrors(['cursor']);
+        $this->contract('POST', '/routines/{routine}/run', '/routines/'.$active->id.'/run', 202)
+            ->assertExactJson(['triggered' => 1, 'skipped' => 0]);
+        $this->contract('POST', '/routines/bulk-run', '/routines/bulk-run', 202, [
             'routine_ids' => [$batch->id, $paused->id],
         ])->assertExactJson(['triggered' => 1, 'skipped' => 1]);
         Bus::assertDispatchedTimes(RunRoutineJob::class, 2);
@@ -213,14 +216,14 @@ class RoutinesDevContractTest extends TestCase
             ->assertJsonPath('data.0.result.duration_ms', 12.5);
         $this->contract('DELETE', '/routines/{routine}', '/routines/'.$builtin->id, 422)
             ->assertJsonValidationErrors('routine');
-        $this->contract('POST', '/routine-deletions', '/routine-deletions', 200, [
+        $this->contract('POST', '/routines/bulk-trash', '/routines/bulk-trash', 200, [
             'routine_ids' => [$active->id, $paused->id, $builtin->id],
         ])->assertExactJson(['deleted' => 2]);
         $this->assertModelExists($builtin);
         $this->assertSoftDeleted($active);
         $this->assertSoftDeleted($paused);
         $this->contract('GET', '/routines/trash', '/routines/trash', 200)->assertJsonCount(2, 'data');
-        $this->contract('POST', $template, $path, 404);
+        $this->contract('POST', '/routines/{routine}/run', '/routines/'.$active->id.'/run', 404);
         Bus::assertDispatchedTimes(RunRoutineJob::class, 2);
 
         // A restore retains Work history and resumes from a future schedule slot.
@@ -290,7 +293,7 @@ class RoutinesDevContractTest extends TestCase
         $this->contract('GET', $catalog, $catalog, 200)
             ->assertJsonStructure(['groups' => [['tools', 'code_namespace']], 'static_docs']);
 
-        $path = '/developer/code-executions';
+        $path = '/developer/execute-code';
         $this->contract('POST', $path, $path, 422, ['mode' => 'unrecognized'])->assertJsonValidationErrors(['code', 'mode']);
         $this->contract('POST', $path, $path, 200, ['code' => 'puts "hello"; 6 * 7', 'mode' => 'validate'])
             ->assertJsonPath('validated_only', true)->assertJsonPath('output', '')->assertJsonPath('error', null);
@@ -332,7 +335,7 @@ class RoutinesDevContractTest extends TestCase
     private function contract(string $method, string $template, string $path, int $status, array $body = [], ?string $workspace = null): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body, str_ends_with($template, '/purge') || $method === 'POST' && in_array($template, ['/routine-runs', '/routines/{routine}/runs', '/routines'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
+            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body, str_ends_with($template, '/purge') || $method === 'POST' && in_array($template, ['/routines/bulk-run', '/routines/{routine}/run', '/routines'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
             $method,
             self::PREFIX.$template,
             $status,

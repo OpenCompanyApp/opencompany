@@ -33,6 +33,6 @@ Route::prefix('documents')->group(function (): void {
         Route::delete('/attachments/{attachment}', [DocumentAttachmentController::class, 'destroy']);
         Route::get('/attachments/{attachment}/download', [DocumentAttachmentController::class, 'download'])
             ->name('api.v1.docs.attachments.download');
-        Route::post('/attachments/{attachment}/download-url', [DocumentAttachmentController::class, 'grant']);
+        Route::post('/attachments/{attachment}/download-url', [DocumentAttachmentController::class, 'grant'])->withoutMiddleware('workspace.writer');
     });
 });

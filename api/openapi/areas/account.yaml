@@ -922,11 +922,12 @@ components:
     TelegramApprovalListPanel:
       type: object
       additionalProperties: false
-      required: [type, pending_count, items]
+      required: [type, pending_count, items, web_url]
       properties:
         type: {type: string, const: approval_list}
         pending_count: {type: integer, minimum: 0}
-        items: {type: array, items: {$ref: '#/components/schemas/TelegramApprovalItem'}}
+        items: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/TelegramApprovalItem'}}
+        web_url: {type: string, format: uri-reference, description: First-party path to the authenticated approval queue.}
     TelegramApprovalDetailPanel:
       type: object
       additionalProperties: false
@@ -939,7 +940,7 @@ components:
         status: {type: string}
         requester: {type: [string, 'null']}
         responded_by: {type: [string, 'null']}
-        responded_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        responded_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         amount: {type: [string, 'null']}
         tool: {type: string}
         arguments: {type: object, additionalProperties: {type: string}}
@@ -957,7 +958,7 @@ components:
         priority: {type: string}
         agent: {type: [string, 'null']}
         source: {type: [string, 'null']}
-        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramTaskListPanel:
       type: object
       additionalProperties: false
@@ -987,8 +988,8 @@ components:
         description: {type: string}
         status: {type: string}
         type: {type: string}
-        started_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
-        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramTaskDetailPanel:
       type: object
       additionalProperties: false
@@ -1004,9 +1005,9 @@ components:
         requester: {type: [string, 'null']}
         channel: {type: [string, 'null']}
         source: {type: [string, 'null']}
-        created_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
-        started_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
-        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         elapsed_seconds: {type: [number, 'null'], minimum: 0}
         web_url: {type: string}
         step_counts: {$ref: '#/components/schemas/TelegramStepCounts'}
@@ -1058,7 +1059,7 @@ components:
         is_system: {type: boolean}
         parent: {type: [string, 'null']}
         author: {type: [string, 'null']}
-        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         type: {type: string}
     TelegramDocumentListPanel:
       type: object
@@ -1081,7 +1082,7 @@ components:
         is_system: {type: boolean}
         parent: {type: [string, 'null']}
         author: {type: [string, 'null']}
-        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         content_format: {type: string}
         content_excerpt: {type: [string, 'null']}
         children_count: {type: integer, minimum: 0}
@@ -1098,7 +1099,7 @@ components:
         name: {type: string}
         agent: {type: [string, 'null']}
         is_active: {type: boolean}
-        next_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        next_run_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         consecutive_failures: {type: integer, minimum: 0}
     TelegramRoutineListPanel:
       type: object
@@ -1118,8 +1119,8 @@ components:
         title: {type: [string, 'null']}
         status: {type: string}
         agent: {type: [string, 'null']}
-        created_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
-        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     TelegramRoutineDetailPanel:
       type: object
       additionalProperties: false
@@ -1130,7 +1131,7 @@ components:
         name: {type: string}
         agent: {type: [string, 'null']}
         is_active: {type: boolean}
-        next_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        next_run_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         consecutive_failures: {type: integer, minimum: 0}
         description: {type: [string, 'null']}
         kind: {type: string}
@@ -1138,7 +1139,7 @@ components:
         notify: {type: [string, 'null']}
         cron_expression: {type: [string, 'null']}
         timezone: {type: [string, 'null']}
-        last_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        last_run_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         run_count: {type: integer, minimum: 0}
         last_error: {type: [string, 'null']}
         web_url: {type: string}

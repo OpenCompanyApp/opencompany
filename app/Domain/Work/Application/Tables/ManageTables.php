@@ -252,6 +252,25 @@ final class ManageTables
     }
 
     /**
+     * Update a view belonging to the caller's already scoped table.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function updateView(DataTable $table, string $id, array $input): DataTableView
+    {
+        $view = $table->views()->findOrFail($id);
+        $view->update($this->viewFields($table, $input));
+
+        return $view;
+    }
+
+    /** Delete only from the supplied scoped table. */
+    public function deleteView(DataTable $table, string $id): void
+    {
+        $table->views()->findOrFail($id)->delete();
+    }
+
+    /**
      * Remap column references stored in the view's configuration and rules.
      *
      * @param  array<string, string>  $columnIds

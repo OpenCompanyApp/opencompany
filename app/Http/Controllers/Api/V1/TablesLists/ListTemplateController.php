@@ -50,17 +50,12 @@ final class ListTemplateController extends AreaController
 
     public function update(TemplateRequest $request, string $workspace, string $template, ManageLists $lists): TemplateResource
     {
-        $record = ListTemplate::forWorkspace()->findOrFail($template);
-        $fields = $request->validated();
-        $lists->checkReferences(workspace(), $fields, $request->actor());
-        $record->update($fields);
-
-        return new TemplateResource($record);
+        return new TemplateResource($lists->updateTemplate(workspace(), $template, $request->validated(), $request->actor()));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $template): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $template, ManageLists $lists): Response
     {
-        ListTemplate::forWorkspace()->findOrFail($template)->delete();
+        $lists->deleteTemplate(workspace(), $template);
 
         return response()->noContent();
     }

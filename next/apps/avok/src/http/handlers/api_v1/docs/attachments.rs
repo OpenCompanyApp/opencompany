@@ -1,11 +1,10 @@
 //! Multipart attachments, authorized downloads and short-lived signed grants.
 
 use laravel::{
-    http::{HeaderMap, HeaderValue, Json, Request, StatusCode, UploadedFile, header},
+    http::{HeaderMap, HeaderValue, Json, Request, Response, StatusCode, UploadedFile, header},
     routing::Params,
     storage::{self, FileResponse},
     str::Uuid,
-    time::{Span, Timestamp},
     validation::Valid,
 };
 use serde::Deserialize;
@@ -14,7 +13,7 @@ use serde_json::{Value, json};
 use crate::{
     domains::docs::{DocumentAttachment, Documents},
     http::{
-        api_v1::CursorPage,
+        api_v1::{CursorPage, download_grant, download_grant_actor},
         auth::{AuthorizedWorkspace, Principal},
     },
     models::{docs::Attachment, workspace_scope::WorkspaceScope},
@@ -125,25 +124,22 @@ pub(crate) async fn download(
 
 /// Bind a five-minute signed grant to the authorized subject and exact placement.
 pub(crate) async fn grant(
-    workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Target>,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Response> {
+    let workspace = AuthorizedWorkspace::read(&principal, path.workspace).await?;
     Documents::for_http(&workspace, &principal)
         .attachment(&path.document, &path.attachment)
         .await?;
-    let expires = Timestamp::now() + Span::new().minutes(5);
-    let url = laravel::url::temporary_signed_route(
+    download_grant(
         redeem,
-        expires,
         [
             ("workspace", path.workspace.to_string()),
             ("document", path.document),
             ("attachment", path.attachment),
             ("actor", principal.id().to_owned()),
         ],
-    )?;
-    Ok(Json(json!({"url": url, "expires_at": expires.to_string()})))
+    )
 }
 
 /// Validate the complete URL before using its subject to recheck workspace and document access.
@@ -151,14 +147,9 @@ pub(crate) async fn redeem(
     Params(path): Params<Target>,
     request: Request,
 ) -> laravel::Result<(HeaderMap, FileResponse)> {
-    let query = url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-        .collect::<std::collections::BTreeMap<_, _>>();
-    if !query.contains_key("expires") || !request.has_valid_signature() {
-        return Err(laravel::abort(403));
-    }
-    let actor = query.get("actor").ok_or_else(|| laravel::abort(403))?;
-    let workspace = AuthorizedWorkspace::read_for_human(actor, path.workspace).await?;
-    let file = Documents::for_human(&workspace, actor)
+    let actor = download_grant_actor(&request)?;
+    let workspace = AuthorizedWorkspace::read_for_human(&actor, path.workspace).await?;
+    let file = Documents::for_human(&workspace, &actor)
         .attachment(&path.document, &path.attachment)
         .await?;
     stream(file)

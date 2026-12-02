@@ -49,7 +49,7 @@
             </div>
             <div class="min-w-0">
               <p class="truncate text-sm font-medium text-neutral-900 dark:text-white">{{ attachment.name }}</p>
-              <p class="text-xs text-neutral-500 dark:text-neutral-400">{{ formatFileSize(attachment.size) }}</p>
+              <p class="text-xs text-neutral-500 dark:text-neutral-400">{{ formatFileSize(attachment.size_bytes) }}</p>
             </div>
           </a>
         </div>

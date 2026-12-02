@@ -42,7 +42,7 @@ async fn pending_response(access: &WorkAccess<'_>, row: RuntimeApproval) -> Resu
         json!({
             "approval": approvals::resource(access, row).await?,
             "approval_url": url,
-            "decision_url": format!("{url}/decision"),
+            "decision_url": format!("{url}/decide"),
             "approver_roles": ["owner", "admin", "approver"],
             "watch_channel": format!("workspace.{workspace}.approvals"),
         }),

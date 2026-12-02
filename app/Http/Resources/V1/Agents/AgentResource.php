@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Agents;
 
+use App\Http\Resources\V1\ActorResource;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class AgentResource extends V1Resource
             'workspace_id' => (string) $agent->workspace_id,
             'name' => $agent->name,
             'avatar_url' => $agent->avatar,
-            'agent_type' => $agent->agent_type === null ? null : str_replace('-', '_', $agent->agent_type),
+            'agent_type' => ActorResource::agentType($agent->agent_type),
             'brain' => $agent->brain,
             'status' => $agent->status,
             'presence' => $agent->presence,

@@ -477,7 +477,6 @@ paths:
       - {$ref: '#/components/parameters/AttachmentId'}
     post:
       operationId: createDocumentAttachmentDownloadUrl
-      x-error-codes: [role_read_only]
       summary: Issue a download URL that expires in five minutes
       tags: [Documents]
       parameters:
@@ -485,9 +484,13 @@ paths:
       responses:
         '200':
           description: A short-lived download URL for this attachment.
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^(private, no-store|no-store, private)$'}
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/AttachmentDownloadGrant'}
+              schema: {$ref: '../shared.yaml#/components/schemas/DownloadGrant'}
         '401': {$ref: '../shared.yaml#/components/responses/Error'}
         '403': {$ref: '../shared.yaml#/components/responses/Error'}
         '404': {$ref: '../shared.yaml#/components/responses/Error'}
@@ -506,7 +509,7 @@ paths:
       security: []
       description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl. Redemption rechecks the issuer's current read access to the document.
       parameters:
-        - {$ref: '#/components/parameters/AttachmentGrantActor'}
+        - {$ref: '../shared.yaml#/components/parameters/DownloadGrantActor'}
         - {$ref: '#/components/parameters/AttachmentGrantExpires'}
         - {$ref: '#/components/parameters/AttachmentGrantSignature'}
       responses:
@@ -562,11 +565,6 @@ components:
       in: query
       required: true
       schema: {type: string, minLength: 2, maxLength: 255}
-    AttachmentGrantActor:
-      name: actor
-      in: query
-      required: true
-      schema: {$ref: '../shared.yaml#/components/schemas/Id'}
     AttachmentGrantExpires:
       name: expires
       in: query
@@ -584,19 +582,19 @@ components:
       schema: {$ref: '#/components/schemas/DocumentEntityTag'}
   responses:
     DocumentPreconditionFailed:
-      description: The supplied version is stale. No changes were saved.
+      description: The supplied version is stale. Refetch the document to read the current authorized content.
       headers:
         ETag: {$ref: '#/components/headers/DocumentETag'}
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/DocumentPreconditionProblem'}
+          schema: {$ref: '../shared.yaml#/components/schemas/Error'}
     DocumentPreconditionRequired:
       description: An If-Match header is required for this content write.
       headers:
         ETag: {$ref: '#/components/headers/DocumentETag'}
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/DocumentPreconditionProblem'}
+          schema: {$ref: '../shared.yaml#/components/schemas/Error'}
     AttachmentBytes:
       description: Attachment bytes served with the stored MIME type.
       headers:
@@ -629,22 +627,9 @@ components:
     DocumentEntityTag:
       type: string
       pattern: '^"[a-f0-9]{64}"$'
-    DocumentAuthor:
-      type: object
-      additionalProperties: false
-      required: [id, type, name, avatar_url]
-      properties:
-        id: {$ref: '../shared.yaml#/components/schemas/Id'}
-        type: {type: string, enum: [human, agent]}
-        name: {type: string}
-        avatar_url: {type: [string, 'null']}
     NullableDocumentAuthor:
       anyOf:
-        - {$ref: '#/components/schemas/DocumentAuthor'}
-        - {type: 'null'}
-    NullableDocumentTimestamp:
-      anyOf:
-        - {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        - {$ref: '../shared.yaml#/components/schemas/PublicActor'}
         - {type: 'null'}
     DocumentSummary:
       type: object
@@ -659,9 +644,9 @@ components:
         color: {type: [string, 'null']}
         icon: {type: [string, 'null']}
         author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
-        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        deleted_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        deleted_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     Document:
       type: object
       additionalProperties: false
@@ -675,20 +660,12 @@ components:
         color: {type: [string, 'null']}
         icon: {type: [string, 'null']}
         author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
-        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        deleted_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        deleted_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         content: {type: string}
         content_format: {$ref: '#/components/schemas/DocumentContentFormat'}
         version: {$ref: '#/components/schemas/DocumentVersionToken'}
-    DocumentPreconditionProblem:
-      type: object
-      additionalProperties: false
-      required: [message, code, document]
-      properties:
-        message: {type: string}
-        code: {type: string, enum: [precondition_failed, precondition_required]}
-        document: {$ref: '#/components/schemas/Document'}
     DocumentComment:
       type: object
       additionalProperties: false
@@ -701,9 +678,9 @@ components:
         author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
         resolved: {type: boolean}
         resolved_by: {$ref: '#/components/schemas/NullableDocumentAuthor'}
-        resolved_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-        updated_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        resolved_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     DocumentVersion:
       type: object
       additionalProperties: false
@@ -717,7 +694,7 @@ components:
         version_number: {type: integer, minimum: 1}
         change_description: {type: [string, 'null']}
         author: {$ref: '#/components/schemas/NullableDocumentAuthor'}
-        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     DocumentAttachment:
       type: object
       additionalProperties: false
@@ -730,14 +707,7 @@ components:
         size_bytes: {type: integer, minimum: 0}
         download_url: {type: string, format: uri-reference}
         uploaded_by: {$ref: '#/components/schemas/NullableDocumentAuthor'}
-        created_at: {$ref: '#/components/schemas/NullableDocumentTimestamp'}
-    AttachmentDownloadGrant:
-      type: object
-      additionalProperties: false
-      required: [url, expires_at]
-      properties:
-        url: {type: string, format: uri}
-        expires_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     DocumentPage:
       type: object
       additionalProperties: false

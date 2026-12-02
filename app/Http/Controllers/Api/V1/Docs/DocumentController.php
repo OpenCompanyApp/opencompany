@@ -13,11 +13,11 @@ use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Docs\DocumentResource;
 use App\Http\Resources\V1\Docs\DocumentSummaryResource;
-use App\Http\Resources\V1\Docs\DocumentVersionProblemResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** V1 HTTP operations for the document tree; sharing and writes are owned by the domain. */
 class DocumentController
@@ -85,7 +85,12 @@ class DocumentController
             try {
                 $updated = $this->documents->update($actor, $document, $data, $baseVersion);
             } catch (DocumentVersionMismatch $failure) {
-                return (new DocumentVersionProblemResource($failure))->response();
+                throw new HttpException(
+                    $failure->missing ? 428 : 412,
+                    $failure->getMessage(),
+                    $failure,
+                    ['ETag' => '"'.$failure->document->contentVersion().'"'],
+                );
             }
 
             return (new DocumentResource($updated->load('author')))->response();

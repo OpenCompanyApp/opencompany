@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\RoutinesDev;
 
+use App\Http\Resources\V1\CodeDiagnosticResource;
 use App\Http\Resources\V1\V1Resource;
 use App\Services\CodeExecutionResult;
 use Illuminate\Http\Request;
@@ -25,15 +26,7 @@ final class CodeExecutionResource extends V1Resource
             'execution_time_ms' => $result->executionTime,
             'cpu_time_ms' => $result->cpuTime,
             'peak_memory_bytes' => $result->peakMemoryUsage,
-            'error' => $error === null ? null : [
-                'type' => $error['type'],
-                'message' => $error['message'],
-                'line' => $error['line'] ?? null,
-                'column' => $error['column'] ?? null,
-                'suggestion' => $error['suggestion'] ?? null,
-                'retryable' => (bool) ($error['retryable'] ?? false),
-                'effect_status' => $error['effectStatus'] ?? 'none',
-            ],
+            'error' => $error === null ? null : new CodeDiagnosticResource($error),
         ];
     }
 }

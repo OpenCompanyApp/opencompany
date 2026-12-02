@@ -53,7 +53,8 @@ async fn format_only_write_invalidates_base_and_restores_snapshot(app: Applicati
         .header("x-xsrf-token", &xsrf)
         .json(json!({"content_format": "markdown"}))
         .await;
-    conforms(&missing, "patch", DOCUMENT, 428);
+    conforms(&missing, "patch", DOCUMENT, 428).assert_json_path("code", "precondition_required");
+    assert_eq!(missing.header("ETag"), Some(initial));
     let saved = app
         .patch(&url)
         .with_cookies_from(&cookies)
@@ -69,8 +70,11 @@ async fn format_only_write_invalidates_base_and_restores_snapshot(app: Applicati
         .header("if-match", initial)
         .json(json!({"content": "stale"}))
         .await;
-    conforms(&stale, "patch", DOCUMENT, 412)
-        .assert_json_path("document.content_format", "markdown");
+    conforms(&stale, "patch", DOCUMENT, 412).assert_json_path("code", "precondition_failed");
+    assert_eq!(stale.header("ETag"), saved.header("ETag"));
+    let current = app.get(&url).with_cookies_from(&cookies).await;
+    conforms(&current, "get", DOCUMENT, 200).assert_json_path("content_format", "markdown");
+    assert_eq!(current.header("ETag"), stale.header("ETag"));
     let history = app
         .get(format!("{url}/versions"))
         .with_cookies_from(&cookies)
@@ -310,6 +314,7 @@ async fn attachment_download_rechecks_the_document_and_file_placement(app: Appli
         .header("x-xsrf-token", &xsrf)
         .await;
     conforms(&grant, "post", GRANT, 200);
+    assert_eq!(grant.header("cache-control"), Some("private, no-store"));
     let granted = grant.json();
     let signed = url::Url::parse(granted["url"].as_str().unwrap()).unwrap();
     let request = format!("{}?{}", signed.path(), signed.query().unwrap());

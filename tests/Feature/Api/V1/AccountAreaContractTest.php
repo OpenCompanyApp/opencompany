@@ -169,6 +169,14 @@ class AccountAreaContractTest extends TestCase
             'channel_id' => Channel::factory()->create()->id, 'requester_id' => User::factory()->agent()->create()->id,
             'type' => 'action', 'title' => 'Approve fixture', 'description' => 'Approval fixture for this workspace.', 'status' => 'pending',
         ]);
+        for ($i = 0; $i < 11; $i++) {
+            $approval->replicate()->forceFill(['id' => (string) Str::uuid()])->save();
+        }
+        $this->assertOpenApi($this->postJson($here.'/panels/approvals', $body), 'POST', $panel, 200)
+            ->assertJsonPath('pending_count', 12)
+            ->assertJsonCount(10, 'items')
+            ->assertJsonPath('web_url', '/next/w/'.$this->workspace->slug.'/approvals');
+
         $request = $body + ['command' => 'approve_approval', 'target_id' => $approval->id];
         $command = $base.'/{workspace}/commands';
         $this->assertOpenApi($this->postJson($here.'/panels/approvals', $body + ['target_id' => $approval->id]), 'POST', $panel, 200);

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::{
     domains::docs::version_token,
+    http::api_v1::{ErrorCode, ErrorEnvelope},
     models::{
         docs::{Comment, Document, DocumentHeader, Version},
         workspace_scope::WorkspaceScope,
@@ -63,24 +64,28 @@ pub(super) async fn document(
     doc: Document,
     status: StatusCode,
 ) -> laravel::Result<Response> {
-    let authors = Authors::assemble(scope, vec![doc.author_id.clone()]).await?;
     let token = version_token(&doc);
+    let etag = [("etag", format!("\"{token}\""))];
+    let error = match status {
+        StatusCode::PRECONDITION_REQUIRED => Some(ErrorEnvelope::new(
+            ErrorCode::PreconditionRequired,
+            "Content updates must include the document version they are based on.",
+        )),
+        StatusCode::PRECONDITION_FAILED => Some(ErrorEnvelope::new(
+            ErrorCode::PreconditionFailed,
+            "This document changed since you opened it. Reload to see the latest version before saving.",
+        )),
+        _ => None,
+    };
+    if let Some(error) = error {
+        return Ok((status, etag, Json(error)).into_response());
+    }
+    let authors = Authors::assemble(scope, vec![doc.author_id.clone()]).await?;
     let mut body = summary!(doc, authors);
     body["content"] = json!(doc.content);
     body["content_format"] = json!(doc.content_format);
     body["version"] = json!(token);
-    let body = match status {
-        StatusCode::PRECONDITION_REQUIRED => json!({
-            "message": "Content updates must include the document version they are based on.",
-            "code": "precondition_required", "document": body
-        }),
-        StatusCode::PRECONDITION_FAILED => json!({
-            "message": "This document changed since you opened it. Reload to see the latest version before saving.",
-            "code": "precondition_failed", "document": body
-        }),
-        _ => body,
-    };
-    Ok((status, [("etag", format!("\"{token}\""))], Json(body)).into_response())
+    Ok((status, etag, Json(body)).into_response())
 }
 
 pub(super) fn comment(comment: Comment, authors: &Authors) -> Value {
