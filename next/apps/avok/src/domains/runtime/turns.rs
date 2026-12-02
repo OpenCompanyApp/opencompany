@@ -8,7 +8,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use futures_util::StreamExt;
+use futures_util::{StreamExt, future::BoxFuture};
 use laravel::{crypt::Encrypter, str::Uuid};
 use opencompany_ai::{
     AiError, AssistantPart, ChatOptions, ChatRequest, ChatResponse, ChatStream, Event, Message,
@@ -159,7 +159,18 @@ struct PendingTurn {
 impl TurnLoop<'_> {
     /// Start with the prompt frame supplied by the app or recover the exact
     /// previous assistant blocks from the encrypted journal.
-    pub async fn execute(
+    pub fn execute<'a>(
+        &'a self,
+        scope: &'a WorkspaceScope,
+        lease: Lease,
+        frame: ChatRequest,
+    ) -> BoxFuture<'a, Result<TurnOutcome, TurnFailure>> {
+        // Queue jobs and tests must not inline all state machines for model
+        // turns, approval waits and scoped writes into one stack frame.
+        Box::pin(self.execute_inner(scope, lease, frame))
+    }
+
+    async fn execute_inner(
         &self,
         scope: &WorkspaceScope,
         lease: Lease,
@@ -225,7 +236,9 @@ impl TurnLoop<'_> {
                 return Ok(TurnOutcome::Ready(text));
             }
             if journal.pending.is_some() {
-                if let Some(outcome) = self.run_tools(scope, lease, &guard, &mut journal).await? {
+                if let Some(outcome) =
+                    Box::pin(self.run_tools(scope, lease, &guard, &mut journal)).await?
+                {
                     return Ok(outcome);
                 }
                 continue;
@@ -348,7 +361,7 @@ impl TurnLoop<'_> {
                 surface: Surface::Provider,
                 sequence,
             };
-            match self.tools.invoke(guard, slot, call).await? {
+            match Box::pin(self.tools.invoke(guard, slot, call)).await? {
                 Invocation::Result(result) => {
                     if let Some(pending) = &mut journal.pending {
                         pending.results[index] = Some(result);
@@ -454,7 +467,7 @@ impl TurnLoop<'_> {
             .encrypter
             .encrypt_string(&plain)
             .map_err(|_| laravel::Error::msg("Run replay state could not be encrypted."))?;
-        runtime::save_journal(scope, lease, ciphertext, usage).await
+        Box::pin(runtime::save_journal(scope, lease, ciphertext, usage)).await
     }
 }
 

@@ -341,7 +341,7 @@ impl ToolRegistry {
                 }
             }
         }
-        match runtime::claim_tool(
+        match Box::pin(runtime::claim_tool(
             context.scope,
             guard.lease,
             ToolPosition {
@@ -351,7 +351,7 @@ impl ToolRegistry {
                 signature: &signature,
                 invocation: &call.id,
             },
-        )
+        ))
         .await?
         {
             Claim::Inactive => Ok(Invocation::Inactive),
@@ -373,7 +373,7 @@ impl ToolRegistry {
                     .execute(context, call.arguments.clone())
                     .await
                 else {
-                    runtime::finish_tool(context.scope, guard.lease, id, None).await?;
+                    Box::pin(runtime::finish_tool(context.scope, guard.lease, id, None)).await?;
                     return Err(laravel::Error::msg(
                         "Tool outcome is ambiguous; automatic replay stopped.",
                     ));
@@ -384,7 +384,14 @@ impl ToolRegistry {
                     .encrypter
                     .encrypt_string(&plain)
                     .map_err(|_| laravel::Error::msg("Tool output could not be encrypted."))?;
-                if !runtime::finish_tool(context.scope, guard.lease, id, Some(ciphertext)).await? {
+                if !Box::pin(runtime::finish_tool(
+                    context.scope,
+                    guard.lease,
+                    id,
+                    Some(ciphertext),
+                ))
+                .await?
+                {
                     return Ok(Invocation::Inactive);
                 }
                 Ok(success(call, output, slot.surface))
