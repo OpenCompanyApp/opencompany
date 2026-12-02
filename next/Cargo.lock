@@ -249,6 +249,7 @@ dependencies = [
  "tower-http 0.6.11",
  "url",
  "uuid",
+ "vfs-shell",
 ]
 
 [[package]]

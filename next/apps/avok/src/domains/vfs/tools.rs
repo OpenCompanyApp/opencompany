@@ -1,0 +1,394 @@
+//! Model-facing shell tool. Descriptors come from the recorded PHP reference,
+//! and invocation shares runtime tool validation, policy and claim handling.
+
+use std::{sync::Arc, time::Instant};
+
+use async_trait::async_trait;
+use laravel::crypt::Encrypter;
+use opencompany_ai::ToolDefinition;
+use opencompany_authz::policy::ActionClass;
+use serde_json::{Value, json};
+use vfs_shell::{Execution, ExecutionMode, Limits, Session, ShellError};
+
+use crate::{
+    domains::{
+        events::EventLog,
+        runtime::tools::{
+            ComposedPolicy, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec,
+        },
+    },
+    models::vfs as store,
+};
+
+use super::{Binding, audit::Audit, docs::DocsMount, host, mounts::MountRegistry};
+
+/// Register the workspace VFS through the same gate as other runtime tools.
+pub fn register_tools(
+    registry: &mut ToolRegistry,
+    events: EventLog,
+    encryption: Encrypter,
+) -> laravel::Result<()> {
+    let descriptor = &vfs_shell::reference()
+        .map_err(|error| laravel::Error::msg(error.message))?
+        .tools["vfs_exec"];
+    let mut schema = descriptor["schema"].clone();
+    schema["properties"]["dry_run"] =
+        json!({"type": "boolean", "description": "Preview changes without committing them."});
+    let description = descriptor["description"]
+        .as_str()
+        .ok_or_else(|| laravel::Error::msg("Missing shell description."))?;
+    let mut mounts = MountRegistry::default();
+    mounts
+        .register("/docs", DocsMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/channels", super::channels::ChannelsMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    for (prefix, home) in [("/agents", false), ("/me", true)] {
+        mounts
+            .register(prefix, super::agents::AgentsMount { home })
+            .map_err(|error| laravel::Error::msg(error.message))?;
+    }
+    mounts
+        .register("/workspace", super::workspace::WorkspaceMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/tables", super::tables::TablesMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/lists", super::lists::ListsMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    registry.register(Arc::new(ShellTool {
+        events,
+        encryption,
+        mounts,
+        definition: ToolDefinition {
+            name: "vfs_exec".into(),
+            description: description.into(),
+            parameters: schema,
+        },
+    }))
+}
+
+struct ShellTool {
+    events: EventLog,
+    encryption: Encrypter,
+    mounts: MountRegistry,
+    definition: ToolDefinition,
+}
+
+#[async_trait]
+impl Tool for ShellTool {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            definition: self.definition.clone(),
+            action_class: ActionClass::Read,
+            source: ToolSource::BuiltIn,
+            model_visible: true,
+            definition_revision: None,
+        }
+    }
+
+    fn composed_policy(&self, arguments: &Value) -> Option<ComposedPolicy> {
+        let class = match vfs_shell::write_action(arguments["command"].as_str()?)? {
+            "delete" => ActionClass::Delete,
+            "structural" => ActionClass::Structural,
+            "governance" => ActionClass::Governance,
+            _ => ActionClass::ReversibleEdit,
+        };
+        Some(ComposedPolicy {
+            name: "vfs_write",
+            class,
+            preview: arguments["dry_run"].as_bool() == Some(true),
+        })
+    }
+
+    async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+        Err(laravel::Error::msg(
+            "VFS must execute inside the tool registry.",
+        ))
+    }
+
+    async fn execute_registered(
+        &self,
+        context: &ToolContext<'_>,
+        args: Value,
+        call: RegistryCall<'_>,
+    ) -> laravel::Result<Value> {
+        let start = Instant::now();
+        let actor = Binding::new(context).map_err(|error| laravel::Error::msg(error.message))?;
+        let command = args["command"].as_str().unwrap_or_default().trim();
+        if command.is_empty() {
+            return Ok(failure(ShellError::invalid(
+                "command is required, e.g. \"ls /\".",
+            )));
+        }
+        let definitions = call.discover().await?;
+        let executable: Vec<_> = definitions
+            .iter()
+            .filter(|definition| {
+                !definition.name.starts_with("vfs_")
+                    && vfs_shell::reference()
+                        .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
+            })
+            .cloned()
+            .collect();
+        let mut mounts = self.mounts.clone();
+        mounts
+            .register(
+                "/tools",
+                super::catalog::CatalogMount::tools(&definitions)
+                    .map_err(|error| laravel::Error::msg(error.message))?,
+            )
+            .map_err(|error| laravel::Error::msg(error.message))?;
+        mounts
+            .register(
+                "/bin",
+                super::catalog::CatalogMount::bin(&executable)
+                    .map_err(|error| laravel::Error::msg(error.message))?,
+            )
+            .map_err(|error| laravel::Error::msg(error.message))?;
+        let stored = store::session(actor.scope(), context.run.id, actor.agent).await?;
+        let first = stored.is_none();
+        let mut session = match stored {
+            Some(ciphertext) => {
+                let data = self.encryption.decrypt_string(&ciphertext)?;
+                serde_json::from_str(&data)?
+            }
+            None => Session::default(),
+        };
+        if let Some(cwd) = args["cwd"].as_str().filter(|cwd| !cwd.is_empty()) {
+            session.cwd = vfs_shell::normalize_path(cwd, &session.cwd);
+        }
+        let mode = if args["dry_run"].as_bool().unwrap_or(false) {
+            ExecutionMode::DryRun
+        } else {
+            ExecutionMode::Apply
+        };
+        let mut audit = Audit::default();
+        let mut budget = limits(context, &args);
+        if mode == ExecutionMode::DryRun {
+            // A preview can hold the workspace's document lock until rollback.
+            // Keep it shorter than the runtime heartbeat's refresh period.
+            budget.wall_time = std::time::Duration::from_secs(3);
+        }
+        let input = host::Invocation {
+            command: command.to_owned(),
+            session,
+            limits: budget,
+            cursor: args["cursor"].as_str().map(str::to_owned),
+            mode,
+            commands: executable,
+        };
+        let (session, result) = if mode == ExecutionMode::DryRun {
+            preview(
+                &actor,
+                &mounts,
+                self.encryption.clone(),
+                input,
+                &mut audit,
+                self.events,
+                &call,
+            )
+            .await?
+        } else {
+            host::execute(
+                &actor,
+                &mounts,
+                self.encryption.clone(),
+                input,
+                &mut audit,
+                self.events,
+                &call,
+            )
+            .await?
+        };
+        audit.record(
+            &actor,
+            "vfs_exec",
+            &session.cwd,
+            start,
+            result.as_ref().map(|_| None),
+        )?;
+        audit.flush(actor.scope(), self.events).await?;
+        if mode == ExecutionMode::Apply && context.checkpoint().await? {
+            let ciphertext = self
+                .encryption
+                .encrypt_string(&serde_json::to_string(&session)?)?;
+            store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await?;
+        }
+        let primary = command
+            .split(|c: char| c.is_whitespace() || "|;&".contains(c))
+            .next()
+            .unwrap_or_default();
+        let reference =
+            vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
+        let name = reference.resolve(primary).map(|(name, _)| name);
+        let mut output = match result {
+            Ok(execution) => success(
+                execution,
+                args["responseFormat"].as_str() == Some("structured"),
+                name,
+            ),
+            Err(error) => failure(error),
+        };
+        if let Some(name) = name.filter(|_| args["includeCommandSpec"].as_bool() == Some(true)) {
+            output["diagnostics"] = json!({"command_spec": reference.command_entry(name)});
+        }
+        if first {
+            output["orientation"] = json!(
+                "Run `ls /` to see workspace mounts and `help` for commands. Your working directory persists for this run."
+            );
+        }
+        Ok(output)
+    }
+}
+
+/// Dry-run uses the database transaction as a disposable read-your-writes
+/// view. Mounts are transactional and skip realtime publication in previews.
+async fn preview(
+    actor: &Binding<'_>,
+    mounts: &MountRegistry,
+    encryption: Encrypter,
+    input: host::Invocation,
+    audit: &mut Audit,
+    events: EventLog,
+    call: &RegistryCall<'_>,
+) -> laravel::Result<(Session, Result<Execution, ShellError>)> {
+    #[derive(Debug)]
+    struct RollbackPreview;
+    impl std::fmt::Display for RollbackPreview {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("Discard VFS preview")
+        }
+    }
+    impl std::error::Error for RollbackPreview {}
+    let mut preview = None;
+    let result = crate::models::workspace_scope::WorkspaceScope::transaction(|| {
+        Box::pin(async {
+            preview =
+                Some(host::execute(actor, mounts, encryption, input, audit, events, call).await?);
+            Err::<(), _>(laravel::Error::new(422, RollbackPreview))
+        })
+    })
+    .await;
+    match result {
+        Err(error) if error.downcast_ref::<RollbackPreview>().is_some() => {
+            preview.ok_or_else(|| laravel::Error::msg("Missing VFS preview result."))
+        }
+        Err(error) => Err(error),
+        Ok(()) => Err(laravel::Error::msg("VFS preview unexpectedly committed.")),
+    }
+}
+
+fn limits(context: &ToolContext<'_>, args: &Value) -> Limits {
+    let read = |key: &str, default, cap| {
+        args[key]
+            .as_i64()
+            .map(|value| value.clamp(1, cap) as usize)
+            .unwrap_or(default)
+    };
+    let defaults = Limits::default();
+    Limits {
+        max_steps: defaults
+            .max_steps
+            .min(context.budgets.max_steps as usize * 100),
+        max_entries: read("maxEntries", defaults.max_entries, 1000),
+        max_depth: read("maxDepth", defaults.max_depth, 16),
+        max_files: read("maxFiles", defaults.max_files, 2000),
+        max_matches: read("maxMatches", defaults.max_matches, 2000),
+        read_bytes: read("maxBytes", defaults.read_bytes, 2_000_000),
+        output_bytes: Some(i64::from(context.budgets.max_output_tokens).saturating_mul(4)),
+        ..defaults
+    }
+}
+
+fn success(execution: Execution, structured: bool, command: Option<&str>) -> Value {
+    let mut output = json!({
+        "ok": execution.ok, "stdout": execution.stdout, "cwd": execution.cwd, "exit_code": execution.exit_code,
+    });
+    if !execution.stderr.is_empty() {
+        output["stderr"] = json!(execution.stderr);
+    }
+    if let Some(cursor) = execution.next_cursor {
+        output["next_cursor"] = json!(cursor);
+    }
+    if execution.truncated {
+        output["truncated"] = json!(true);
+    }
+    if execution.output_truncated {
+        output["output_truncated"] = json!(true);
+    }
+    if execution.truncated || execution.output_truncated {
+        output["hint"] = json!(if output.get("next_cursor").is_some() {
+            "More output exists: repeat the same command with cursor=next_cursor, or narrow the path."
+        } else {
+            "Output was cut by a budget (maxEntries, maxBytes, maxMatches, maxFiles); raise it or narrow the path. A cut listing is not a complete count."
+        });
+    }
+    if structured {
+        let mut data = execution.result.as_object().cloned().unwrap_or_default();
+        for field in ["stdout", "stderr", "error"] {
+            data.remove(field);
+        }
+        if let Some(command) = command {
+            data.insert("command".into(), json!(command));
+            let lines = execution
+                .stdout
+                .lines()
+                .filter(|line| !line.is_empty())
+                .collect::<Vec<_>>();
+            match command {
+                "ls" | "find" => {
+                    data.insert("paths".into(), json!(lines));
+                }
+                "grep" | "rg" | "zgrep" => {
+                    data.insert("matches_text".into(), json!(lines));
+                }
+                "stat" => {
+                    if let Ok(stat) = serde_json::from_str(&execution.stdout) {
+                        data.insert("stat".into(), stat);
+                    }
+                }
+                _ => {}
+            }
+        }
+        output["data"] = if data.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(data)
+        };
+    }
+    if let Some(changes) = execution.intended_changes {
+        output["intended_changes"] = json!(changes);
+    }
+    if !execution.receipts.is_empty() {
+        output["receipts"] = json!(execution.receipts);
+    }
+    output
+}
+
+fn failure(mut error: ShellError) -> Value {
+    let mut details = error.context.as_object_mut();
+    let mut take = |field: &str| {
+        details
+            .as_deref_mut()
+            .and_then(|object| object.remove(field))
+    };
+    let exit_code = take("exit_code").unwrap_or_else(|| {
+        json!(if matches!(error.code, "invalid_request" | "unsupported") {
+            2
+        } else {
+            1
+        })
+    });
+    let stdout = take("stdout").unwrap_or_else(|| json!(""));
+    let stderr = take("stderr");
+    let mut output = json!({"ok": false, "exit_code": exit_code, "stdout": stdout, "error": error});
+    if let Some(stderr) =
+        stderr.filter(|stderr| stderr.as_str().is_some_and(|text| !text.is_empty()))
+    {
+        output["stderr"] = stderr;
+    }
+    output
+}

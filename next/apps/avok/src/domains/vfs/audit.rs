@@ -1,0 +1,214 @@
+//! Translate VFS operation evidence to the workspace event log. File contents,
+//! command text, and raw arguments are never copied into audit data.
+
+use std::{collections::BTreeSet, time::Instant};
+
+use serde_json::json;
+use sha2::{Digest, Sha256};
+use vfs_shell::{Entry, ShellError};
+
+use crate::{
+    domains::events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog},
+    models::workspace_scope::WorkspaceScope,
+};
+
+use super::Binding;
+
+/// One trusted call's operation records. Successful reads are coalesced by
+/// operation and path within the call, while failures are recorded separately.
+#[derive(Default)]
+pub(super) struct Audit {
+    seen: BTreeSet<(&'static str, String)>,
+    events: Vec<EventEnvelope>,
+}
+
+impl Audit {
+    pub(super) fn record(
+        &mut self,
+        actor: &Binding<'_>,
+        operation: &'static str,
+        path: &str,
+        elapsed_from: Instant,
+        details: Result<Option<&Entry>, &ShellError>,
+    ) -> laravel::Result<()> {
+        if details.is_ok() && !self.seen.insert((operation, path.to_owned())) {
+            return Ok(());
+        }
+        let entry = details.as_ref().ok().copied().flatten();
+        let error = details.err();
+        let denied = error.is_some_and(|e| e.code == "permission_denied");
+        let (kind, effect) = if operation == "vfs_exec" {
+            ("vfs.tool_call", None)
+        } else if denied {
+            ("vfs.denied", Some("read"))
+        } else {
+            ("vfs.read", Some("read"))
+        };
+        let mut event = EventEnvelope::new(
+            kind.parse()?,
+            "vfs".parse()?,
+            Actor {
+                kind: ActorType::Agent,
+                id: Some(actor.agent.parse()?),
+            },
+            EventAudience::Internal,
+        );
+        let run = actor.context.run;
+        event.run_id = Some(run.id);
+        if effect == Some("read") && error.is_none() {
+            let input = json!([actor.scope().id(), actor.agent, run.id, operation, path]);
+            event.idempotency_key = Some(format!(
+                "vfs:read:{}",
+                hex::encode(Sha256::digest(input.to_string()))
+            ));
+        }
+
+        event.causality = Causality::from_event(
+            run.causality_id.unwrap_or(run.id),
+            u32::try_from(run.causality_depth).unwrap_or_default(),
+            None,
+        );
+        let canonical = entry.and_then(|entry| entry.canonical_path.as_deref());
+        event.subject = Some(canonical.unwrap_or(path).chars().take(500).collect());
+        event.payload = Some(json!({
+            "subject": {
+                "path": canonical.unwrap_or(path),
+                "backend_type": entry.and_then(|entry| entry.metadata.get("backend_type")),
+                "backend_id": entry.and_then(|entry| entry.metadata.get("backend_id")),
+            },
+            "surface": "tool",
+            "run_id": run.id,
+            "on_behalf_of": actor.represented(),
+            "operation": operation,
+            "effect": effect,
+            "decision": if denied { "denied" } else { "allowed" },
+            "approval_id": null,
+            "action_class": effect.map(|_| "read"),
+            "before_version": null,
+            "after_version": null,
+            "error_code": error.map(|e| e.code),
+            "duration_ms": elapsed_from.elapsed().as_millis().min(u128::from(u32::MAX)) as u32,
+        }));
+        self.events.push(event);
+        Ok(())
+    }
+
+    /// Append the bounded call's audit in a single transaction using the
+    /// configured event log. The caller must propagate an append failure.
+    pub(super) async fn flush(self, scope: &WorkspaceScope, log: EventLog) -> laravel::Result<()> {
+        WorkspaceScope::transaction(|| {
+            Box::pin(async move {
+                for event in self.events {
+                    log.append_current(scope, event).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+}
+
+impl Audit {
+    /// Record denied or failed writes after the mutation savepoint is rolled back.
+    pub(super) fn failure(
+        &mut self,
+        actor: &Binding<'_>,
+        operation: &'static str,
+        path: &str,
+        start: Instant,
+        class: Option<&str>,
+        error: &ShellError,
+    ) -> laravel::Result<()> {
+        let denied = error.code == "permission_denied";
+        let kind = if denied {
+            "vfs.denied"
+        } else {
+            "vfs.operation.failed"
+        };
+        let mut event = write_event(actor, kind, path)?;
+        event.payload = Some(json!({
+            "subject": {"path": path, "backend_type": null, "backend_id": null},
+            "surface": "tool", "run_id": actor.context.run.id,
+            "on_behalf_of": actor.represented(), "operation": operation,
+            "effect": if operation == "remove" {"destructive"} else {"write"},
+            "decision": if denied {"denied"} else {"allowed"},
+            "approval_id": null, "action_class": class,
+            "before_version": null, "after_version": null,
+            "error_code": error.code, "duration_ms": start.elapsed().as_millis() as u64,
+        }));
+        self.events.push(event);
+        Ok(())
+    }
+}
+
+/// Committed document mutations use the stream gateway's object-change lane.
+/// The public payload contains canonical IDs only, as an invalidation signal.
+pub(super) fn mutation(
+    actor: &Binding<'_>,
+    operation: &str,
+    path: &str,
+    class: &str,
+    start: Instant,
+    before: Option<&Entry>,
+    changed: &super::mounts::Changed,
+) -> laravel::Result<EventEnvelope> {
+    let entry = &changed.entry;
+    let noun = if entry.kind == vfs_shell::FileKind::Directory {
+        "directory"
+    } else {
+        "file"
+    };
+    let verb = match changed.status {
+        "trashed" => "deleted",
+        "updated" if noun == "file" => "written",
+        "unchanged" if noun == "directory" => "created",
+        "unchanged" => "written",
+        other => other,
+    };
+    let kind = format!("vfs.{noun}.{verb}");
+    let canonical = entry.canonical_path.as_deref();
+    let mut event = write_event(actor, &kind, canonical.unwrap_or(path))?;
+    let backend_type = entry.metadata.get("backend_type");
+    let backend_id = entry.metadata.get("backend_id");
+    event.payload = Some(json!({
+        "subject": {"path": canonical.unwrap_or(path), "backend_type": backend_type, "backend_id": backend_id},
+        "surface": "tool", "run_id": actor.context.run.id,
+        "on_behalf_of": actor.represented(), "operation": operation,
+        "effect": if operation == "remove" {"destructive"} else {"write"},
+        "decision": "allowed", "approval_id": null, "action_class": class,
+        "before_version": before.and_then(|entry| entry.version.as_deref()),
+        "after_version": entry.version, "duration_ms": start.elapsed().as_millis() as u64,
+    }));
+    if changed.status != "unchanged" {
+        event.audience = EventAudience::Workspace;
+        event.route = Some(crate::domains::events::EventRoute::Object);
+        event.public_payload = Some(json!({
+            "type": kind, "operation": operation,
+            "canonicalPath": canonical.filter(|path| path.contains("/by-id/")),
+            "backendType": backend_type, "backendId": backend_id, "version": entry.version,
+            "actorId": actor.agent, "occurredAt": laravel::time::Timestamp::now(),
+        }));
+    }
+    Ok(event)
+}
+
+fn write_event(actor: &Binding<'_>, kind: &str, subject: &str) -> laravel::Result<EventEnvelope> {
+    let run = actor.context.run;
+    let mut event = EventEnvelope::new(
+        kind.parse()?,
+        "vfs".parse()?,
+        Actor {
+            kind: ActorType::Agent,
+            id: Some(actor.agent.parse()?),
+        },
+        EventAudience::Internal,
+    );
+    event.subject = Some(subject.chars().take(500).collect());
+    event.run_id = Some(run.id);
+    event.causality = Causality::from_event(
+        run.causality_id.unwrap_or(run.id),
+        u32::try_from(run.causality_depth).unwrap_or_default(),
+        None,
+    );
+    Ok(event)
+}

@@ -499,3 +499,46 @@ pub async fn claim_attachment(
     .await?
         == 1)
 }
+
+/// Find the newest live transcript message before an exclusive day boundary.
+pub(crate) async fn latest_transcript_timestamp(
+    scope: &WorkspaceScope,
+    channel: &str,
+    before: Option<Timestamp>,
+) -> laravel::Result<Option<Timestamp>> {
+    let mut query = live_messages(scope).filter(Message::channel_id.eq(channel));
+    if let Some(before) = before {
+        query = query.filter(Message::timestamp.lt(before));
+    }
+    Ok(query
+        .order_by(Message::timestamp.desc())
+        .first()
+        .await?
+        .map(|row| row.timestamp))
+}
+
+/// Load one day in chronological keyset order, excluding deleted messages.
+pub(crate) async fn transcript_messages(
+    scope: &WorkspaceScope,
+    channel: &str,
+    start: Timestamp,
+    end: Timestamp,
+    after: Option<(Timestamp, &str)>,
+    limit: usize,
+) -> laravel::Result<Vec<Message>> {
+    let mut query = live_messages(scope).filter(
+        Message::channel_id.eq(channel) & Message::timestamp.ge(start) & Message::timestamp.lt(end),
+    );
+    if let Some((timestamp, id)) = after {
+        query = query.filter(
+            Message::timestamp.gt(timestamp)
+                | (Message::timestamp.eq(timestamp) & Message::id.gt(id)),
+        );
+    }
+    query
+        .order_by(Message::timestamp.asc())
+        .order_by(Message::id.asc())
+        .limit(limit as u64)
+        .get()
+        .await
+}

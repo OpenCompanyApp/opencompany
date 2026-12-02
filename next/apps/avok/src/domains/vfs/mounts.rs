@@ -1,0 +1,313 @@
+//! Route normalized virtual paths to workspace-domain adapters. A mount never
+//! infers the workspace or effective principal from a path.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use async_trait::async_trait;
+use serde_json::{Value, json};
+use vfs_shell::{Content, Entry, FileKind, PageLimits, ShellError};
+
+use super::Binding;
+
+/// One VFS subtree. Implementations resolve a fresh visibility decision for
+/// each request, including requests using canonical IDs.
+#[async_trait]
+pub(super) trait Mount: Send + Sync {
+    fn description(&self) -> &'static str;
+
+    async fn stat(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+    ) -> Result<Entry, ShellError>;
+
+    async fn list(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        limit: usize,
+    ) -> Result<Vec<Entry>, ShellError>;
+
+    async fn read(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        ceiling: usize,
+    ) -> Result<Content, ShellError>;
+    /// Return adapter-owned record boundaries and keyset state for virtual collections.
+    async fn page(
+        &self,
+        _: &Binding<'_>,
+        _: &str,
+        _: &str,
+        _: PageLimits,
+        _: Option<Value>,
+    ) -> Result<Option<ReadChunk>, ShellError> {
+        Ok(None)
+    }
+    /// Apply a transactional database mutation. A preview calls this inside an
+    /// outer rollback-only transaction. Mounts with external effects must keep
+    /// those operations out of this interface.
+    async fn write(
+        &self,
+        _: &Binding<'_>,
+        path: &str,
+        _: &str,
+        _: &Write,
+    ) -> Result<Changed, ShellError> {
+        Err(not_writable(path))
+    }
+}
+
+/// Effect passed from the shell to a mount. No adapter can fall back to an
+/// operating-system write or reinterpret the target as another workspace.
+pub(super) enum Write {
+    Overwrite {
+        bytes: Vec<u8>,
+        version: Option<String>,
+    },
+    Patch {
+        source: String,
+        version: Option<String>,
+    },
+    Directory,
+    Create,
+    Touch,
+    Remove {
+        recursive: bool,
+    },
+    Truncate,
+    Copy {
+        source: String,
+    },
+    Move {
+        destination: String,
+        replace: bool,
+    },
+}
+
+impl Write {
+    pub(super) fn operation(&self) -> &'static str {
+        match self {
+            Self::Overwrite { .. } => "write",
+            Self::Patch { .. } => "patch",
+            Self::Directory => "mkdir",
+            Self::Create | Self::Touch => "touch",
+            Self::Remove { .. } => "remove",
+            Self::Truncate => "truncate",
+            Self::Copy { .. } => "copy",
+            Self::Move { .. } => "move",
+        }
+    }
+}
+
+/// A mount supplies object identity from its authorized domain result.
+pub(super) struct Changed {
+    pub entry: Entry,
+    pub status: &'static str,
+}
+
+/// A virtual collection page before the facade seals its cursor.
+pub(super) struct ReadChunk {
+    pub bytes: Vec<u8>,
+    pub returned: usize,
+    pub next: Option<Value>,
+}
+
+/// Per-run routing table. Prefixes end on a component boundary and duplicates
+/// are refused so a new area cannot silently replace an existing policy.
+#[derive(Clone, Default)]
+pub(super) struct MountRegistry(BTreeMap<&'static str, Arc<dyn Mount>>);
+
+impl MountRegistry {
+    pub(super) fn register(
+        &mut self,
+        prefix: &'static str,
+        mount: impl Mount + 'static,
+    ) -> Result<(), ShellError> {
+        if prefix == "/" || !valid_path(prefix) || self.0.contains_key(prefix) {
+            return Err(ShellError::invalid(
+                "Invalid or duplicate VFS mount prefix.",
+            ));
+        }
+        self.0.insert(prefix, Arc::new(mount));
+        Ok(())
+    }
+
+    /// Pick the most specific registered subtree. The mount root has an empty
+    /// relative path. Similar-looking siblings such as /docs-old do not match.
+    pub(super) fn resolve<'a>(&self, path: &'a str) -> Result<(&dyn Mount, &'a str), ShellError> {
+        if !valid_path(path) {
+            return Err(ShellError::invalid("Expected a normalized VFS path."));
+        }
+        self.0
+            .iter()
+            .filter_map(|(prefix, mount)| {
+                let remainder = path.strip_prefix(prefix)?;
+                let relative = if remainder.is_empty() {
+                    remainder
+                } else {
+                    remainder.strip_prefix('/')?
+                };
+                Some((prefix.len(), mount.as_ref(), relative))
+            })
+            .max_by_key(|(length, _, _)| *length)
+            .map(|(_, mount, rest)| (mount, rest))
+            .ok_or_else(|| not_found(path))
+    }
+
+    pub(super) fn roots(&self) -> impl Iterator<Item = Entry> + '_ {
+        self.0.iter().filter_map(|(path, mount)| {
+            if path[1..].contains('/') {
+                return None;
+            }
+            let mut entry = entry(path, FileKind::Directory);
+            entry
+                .metadata
+                .insert("description".into(), json!(mount.description()));
+            Some(entry)
+        })
+    }
+}
+
+/// All dispatch paths are normalized virtual paths. OS paths are never used.
+pub(super) fn valid_path(path: &str) -> bool {
+    path.starts_with('/')
+        && !path.contains('\0')
+        && path.len() <= 4096
+        && vfs_shell::normalize_path(path, "/") == path
+}
+
+pub(super) fn entry(path: &str, kind: FileKind) -> Entry {
+    Entry {
+        path: path.into(),
+        name: path.rsplit('/').next().unwrap_or_default().into(),
+        kind,
+        size: None,
+        version: None,
+        canonical_path: Some(path.into()),
+        capabilities: match kind {
+            FileKind::Directory => vec!["browse".into(), "read".into(), "search".into()],
+            FileKind::File => vec!["read".into(), "search".into()],
+        },
+        metadata: Default::default(),
+        alias: false,
+    }
+}
+
+pub(super) fn not_found(path: &str) -> ShellError {
+    ShellError::new(
+        "not_found",
+        format!("Path not found: {path}"),
+        json!({"path": path}),
+    )
+}
+
+pub(super) fn not_readable(path: &str) -> ShellError {
+    ShellError::new(
+        "not_readable",
+        format!("Path is not a readable file: {path}"),
+        json!({"path": path}),
+    )
+}
+
+pub(super) fn not_writable(path: &str) -> ShellError {
+    ShellError::new(
+        "not_writable",
+        format!("Path is not writable through VFS: {path}"),
+        json!({"path": path}),
+    )
+}
+
+/// Do not relay storage errors or authorize existence tests through a denial.
+pub(super) fn domain_error(path: &str, error: laravel::Error) -> ShellError {
+    match error.status().as_u16() {
+        403 => ShellError::new(
+            "permission_denied",
+            "VFS access denied.",
+            json!({"path": path}),
+        ),
+        404 => not_found(path),
+        409 | 412 | 428 => ShellError::new(
+            "conflict",
+            "The object changed. Read it again before writing.",
+            json!({"path": path}),
+        ),
+        400 | 422 => ShellError::invalid("The operation was rejected by the mount."),
+        _ => ShellError::new("internal_error", "The VFS operation failed.", json!([])),
+    }
+}
+
+pub(super) fn content(
+    path: &str,
+    bytes: Vec<u8>,
+    version: Option<String>,
+    ceiling: usize,
+) -> Result<Content, ShellError> {
+    if bytes.len() > ceiling {
+        return Err(ShellError::new(
+            "file_too_large",
+            "File exceeds the VFS content limit.",
+            json!({"path": path}),
+        ));
+    }
+    Ok(Content { bytes, version })
+}
+
+/// PHP's friendly label collapses whitespace to dashes and strips punctuation.
+pub(super) fn slug(label: &str) -> String {
+    let ascii = deunicode::deunicode(label);
+    let mut name = String::new();
+    let mut separator = false;
+    for character in ascii.chars() {
+        if character.is_ascii_alphanumeric() || character == '_' {
+            if separator && !name.is_empty() {
+                name.push('-');
+            }
+            name.push(character.to_ascii_lowercase());
+            separator = false;
+        } else if character.is_ascii_whitespace() || character == '-' {
+            separator = true;
+        }
+    }
+    if name.is_empty() {
+        "untitled".into()
+    } else {
+        name
+    }
+}
+
+/// Stable disambiguation for names that have the same slug in a visible set.
+pub(super) fn suffix(slug: &str, id: &str) -> String {
+    let id8: String = id.chars().take(8).collect();
+    format!("{slug}--{id8}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::MountRegistry;
+    use crate::domains::vfs::docs::DocsMount;
+
+    #[test]
+    fn most_specific_component_prefix_wins() {
+        let mut registry = MountRegistry::default();
+        assert!(registry.register("/docs", DocsMount).is_ok());
+        assert!(registry.register("/docs/by-remote", DocsMount).is_ok());
+        assert!(registry.register("/docs", DocsMount).is_err());
+        assert!(
+            registry
+                .resolve("/docs/by-remote/item")
+                .is_ok_and(|(_, rest)| rest == "item")
+        );
+        assert!(
+            registry
+                .resolve("/docs/by-remote-old")
+                .is_ok_and(|(_, rest)| rest == "by-remote-old")
+        );
+        assert!(registry.resolve("/docs-old").is_err());
+        assert!(registry.resolve("/docs/../secret").is_err());
+    }
+}

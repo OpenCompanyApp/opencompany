@@ -499,6 +499,215 @@ mod loop_tests {
         }
     }
 
+    /// Fake streaming provider that sends the real VFS tool and checks its
+    /// output after each turn. No provider network or credentials are used.
+    struct ShellProvider {
+        calls: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl TurnProvider for ShellProvider {
+        fn identity(&self) -> TurnIdentity<'_> {
+            TurnIdentity {
+                requested_provider: "fake",
+                requested_model: "fake-model",
+                resolved_provider: "fake",
+                resolved_model: "fake-model",
+            }
+        }
+
+        fn output_limit(&self) -> u32 {
+            500
+        }
+
+        fn supports_tools(&self) -> bool {
+            true
+        }
+
+        fn estimate(&self, _: Usage) -> Option<f64> {
+            None
+        }
+
+        async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+            let call = self.calls.fetch_add(1, Ordering::SeqCst);
+            let answers = request.messages.last().and_then(|message| match message {
+                Message::Tool { results } => results.first().map(|result| &result.output["data"]),
+                _ => None,
+            });
+            let arguments = match call {
+                0 => {
+                    assert!(request.tools.iter().any(|tool| tool.name == "vfs_exec"));
+                    json!({"command": "cd /docs && cat guide"})
+                }
+                1 => {
+                    let result = answers.expect("first shell result");
+                    assert_eq!(result["cwd"], "/docs");
+                    assert_eq!(result["stdout"], "Workspace guide");
+                    assert!(result["orientation"].is_string());
+                    json!({"command": "pwd"})
+                }
+                2 => {
+                    let result = answers.expect("persistent shell result");
+                    assert_eq!(result["stdout"], "/docs\n");
+                    assert!(result.get("orientation").is_none());
+                    json!({"command": "ls /channels"})
+                }
+                3 => {
+                    let result = answers.expect("channel listing");
+                    assert!(
+                        result["stdout"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .contains("Shared room")
+                    );
+                    assert!(
+                        !result["stdout"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .contains("Agent only")
+                    );
+                    json!({"command": "cat /channels/by-id/agent-only/messages/2026-01-03.md"})
+                }
+                4 => {
+                    assert_eq!(
+                        answers.expect("concealed direct lookup")["error"]["code"],
+                        "not_found"
+                    );
+                    json!({"command": "cat /docs/by-id/foreign-vfs-doc"})
+                }
+                5 => {
+                    assert_eq!(
+                        answers.expect("foreign document lookup")["error"]["code"],
+                        "not_found"
+                    );
+                    json!({"command": "cat /channels/by-id/shared-room/messages/2026-01-03.md"})
+                }
+                6 => {
+                    assert_eq!(
+                        answers.expect("transcript")["stdout"],
+                        "[03:04:05] Runtime Human: Team message"
+                    );
+                    return Ok(ProviderTurn::Streaming(Box::pin(
+                        futures_util::stream::iter([
+                            Ok(Event::TextDelta {
+                                index: 0,
+                                delta: "Done.".into(),
+                            }),
+                            Ok(Event::Stop {
+                                reason: StopReason::Stop,
+                            }),
+                        ]),
+                    )));
+                }
+                _ => panic!("unexpected provider turn"),
+            };
+            Ok(ProviderTurn::Streaming(Box::pin(
+                futures_util::stream::iter([
+                    Ok(Event::ToolCallEnd {
+                        index: 0,
+                        call: ToolCall {
+                            id: format!("shell_{call}"),
+                            name: "vfs_exec".into(),
+                            arguments,
+                            signature: None,
+                        },
+                    }),
+                    Ok(Event::Stop {
+                        reason: StopReason::ToolCalls,
+                    }),
+                ]),
+            )))
+        }
+    }
+
+    #[laravel::test]
+    async fn model_can_use_a_scoped_vfs_shell_across_turns(
+        _app: Application,
+    ) -> laravel::Result<()> {
+        use app::domains::{events::EventLog, vfs::register_tools};
+
+        let (scope, foreign, task, _) = fixtures().await?;
+        let workspace = scope.id();
+        let other = foreign.id();
+        laravel::db::query!(
+            "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
+             VALUES ('vfs-guide', {workspace}, 'Guide', 'Workspace guide', 'runtime-human'),
+                    ('foreign-vfs-doc', {other}, 'Foreign', 'Private text', 'runtime-human')"
+        )
+        .statement()
+        .await?;
+        // A private room where the agent alone is a member must not be visible
+        // through a friendly route, the by-id bypass attempt, or search.
+        laravel::db::query!(
+            "INSERT INTO public.channels (id, name, type, workspace_id)
+             VALUES ('shared-room', 'Shared room', 'private', {workspace}),
+                    ('agent-only', 'Agent only', 'private', {workspace})"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO public.channel_members (id, channel_id, user_id, role)
+             VALUES (gen_random_uuid(), 'shared-room', 'runtime-agent', 'member'),
+                    (gen_random_uuid(), 'shared-room', 'runtime-human', 'member'),
+                    (gen_random_uuid(), 'agent-only', 'runtime-agent', 'member')"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO public.messages (id, workspace_id, channel_id, author_id, content, timestamp, created_at)
+             VALUES ('vfs-message', {workspace}, 'shared-room', 'runtime-human', 'Team message',
+                     '2026-01-03 03:04:05', '2026-01-03 03:04:05')"
+        ).statement().await?;
+        let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        laravel::db::query!(
+            "UPDATE public.agent_runs SET on_behalf_of_user_id = 'runtime-human'
+             WHERE workspace_id = {workspace} AND id = {run}"
+        )
+        .statement()
+        .await?;
+        let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+            panic!("run admission");
+        };
+        let key = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let mut registry = ToolRegistry::new(scope);
+        register_tools(&mut registry, EventLog::default(), key.clone())?;
+        let provider = ShellProvider {
+            calls: AtomicUsize::new(0),
+        };
+        let runner = TurnLoop {
+            provider: &provider,
+            tools: &registry,
+            policy: &FakeGovernance,
+            approvals: &WorkApprovalHook,
+            deltas: &CaptureDeltas::default(),
+            encrypter: &key,
+            budgets: RunBudgets {
+                max_steps: 8,
+                max_output_tokens: 500,
+                max_delegation_depth: 2,
+            },
+        };
+        assert!(matches!(
+            runner.execute(&scope, lease, ChatRequest::new("fake-model", vec![Message::user("Browse the workspace.")]))
+                .await.map_err(failure)?,
+            TurnOutcome::Ready(text) if text == "Done."
+        ));
+
+        let audit = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.workspace_events
+             WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.tool_call'"
+        )
+        .select_one()
+        .await?
+        .expect("audit count")
+        .try_get::<i64>("total")?;
+        assert_eq!(audit, 6);
+        Ok(())
+    }
+
     #[laravel::test]
     async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(
         _app: Application,

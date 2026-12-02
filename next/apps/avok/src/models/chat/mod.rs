@@ -4,6 +4,7 @@
 mod channels;
 pub(crate) use channels::remove_direct_pairs;
 mod messages;
+pub(crate) use messages::{latest_transcript_timestamp, transcript_messages};
 mod status;
 
 pub use channels::{

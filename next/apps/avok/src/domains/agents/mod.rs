@@ -6,6 +6,7 @@ pub(crate) mod avatar;
 pub(crate) mod catalog;
 mod overview;
 pub(crate) mod resources;
+pub(crate) mod virtual_files;
 
 pub(crate) use access::AgentAccess;
 pub(crate) use overview::overview;
