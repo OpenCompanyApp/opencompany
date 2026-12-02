@@ -3,6 +3,7 @@
 
 use async_trait::async_trait;
 use laravel::str::Uuid;
+use opencompany_authz::policy::ActionClass;
 use serde_json::{Value, json};
 use vfs_shell::{Content, Entry, FileKind, PageLimits, ShellError};
 
@@ -11,7 +12,7 @@ use crate::{
         tables_lists::{rows, views},
         workspace_view::WorkspaceView,
     },
-    models::tables::{DataTable, DataTableColumn},
+    models::tables::{DataTable, DataTableColumn, DataTableRow},
 };
 
 use super::{
@@ -20,6 +21,7 @@ use super::{
         Changed, Mount, ReadChunk, Write, WriteMode, content, domain_error, entry, not_found,
         not_readable, not_writable, slug, suffix,
     },
+    records::{draft_row_version, staged_read_limit},
 };
 
 /// Read projections of active tables and their explicitly addressed trash.
@@ -107,13 +109,25 @@ impl Mount for TablesMount {
                 FileKind::Directory,
             )]),
             "rows/by-id" | "rows/.trash" => {
-                let rows =
-                    views::row_page(&view, &table, rest == "rows/.trash", count(limit), None)
-                        .await
-                        .map_err(|error| domain_error(path, error))?;
+                let trashed = rest == "rows/.trash";
+                let rows = match staged_rows(actor, &view, &table, path, trashed, None).await? {
+                    Some(rows) => rows,
+                    None => {
+                        views::row_page(&view, &table, trashed, count(limit), None)
+                            .await
+                            .map_err(|error| domain_error(path, error))?
+                            .data
+                    }
+                };
+                if let Some(journal) = &actor.record_drafts {
+                    let mut journal = journal.lock().await;
+                    for row in rows.iter().take(limit) {
+                        journal.observe_row(row)?;
+                    }
+                }
                 Ok(rows
-                    .data
                     .iter()
+                    .take(limit)
                     .map(|row| {
                         table_entry(
                             &format!("{path}/{}.json", row.id),
@@ -157,6 +171,7 @@ impl Mount for TablesMount {
         let (table, rest) = resolve(&view, path, relative).await?;
         if matches!(rest, "rows.ndjson" | "rows.csv") {
             let chunk = export(
+                actor,
                 &view,
                 &table,
                 path,
@@ -196,15 +211,11 @@ impl Mount for TablesMount {
             }
             _ => {
                 let (id, trashed) = row_id(rest).ok_or_else(|| not_found(path))?;
-                let row = views::row(&view, &table, id, trashed)
-                    .await
-                    .map_err(|error| domain_error(path, error))?;
+                let row = read_row(actor, &view, &table, id, trashed, path).await?;
                 let columns = views::columns(&view, &table)
                     .await
                     .map_err(|error| domain_error(path, error))?;
-                views::row_payload(&view, &table, &row, &columns)
-                    .await
-                    .map_err(|error| domain_error(path, error))?
+                payload(actor, &view, &table, &row, &columns, path).await?
             }
         };
         let version = value["version"].as_str().map(str::to_owned);
@@ -232,7 +243,7 @@ impl Mount for TablesMount {
         if !matches!(rest, "rows.ndjson" | "rows.csv") {
             return Ok(None);
         }
-        export(&view, &table, path, rest, limits, state)
+        export(actor, &view, &table, path, rest, limits, state)
             .await
             .map(Some)
     }
@@ -269,6 +280,16 @@ impl Mount for TablesMount {
                 return Err(invalid_row());
             }
             let cells = resolve_cells(&columns, payload.data)?;
+            if let Some(journal) = &actor.record_drafts {
+                editor
+                    .authorize(table.id.to_string(), ActionClass::ReversibleEdit)
+                    .map_err(|error| domain_error(path, error))?;
+                let row = journal
+                    .lock()
+                    .await
+                    .create_row(table.id, cells, actor.agent)?;
+                return Ok(drafted_row(&table, &row, path, "created"));
+            }
             let row = rows::create_row(&editor, table.id, cells)
                 .await
                 .map_err(|error| domain_error(path, error))?;
@@ -276,21 +297,32 @@ impl Mount for TablesMount {
         }
         let (id, trashed) = row_id(rest).ok_or_else(|| not_writable(path))?;
         match (write, trashed) {
-            (Write::Patch { source, version }, false) => {
+            (write @ (Write::Patch { .. } | Write::Overwrite { .. }), false) => {
+                let (patch, version): (RowPatch, Option<&str>) = match write {
+                    Write::Patch { source, version } => (
+                        serde_json::from_str(source).map_err(|_| invalid_row())?,
+                        version.as_deref(),
+                    ),
+                    Write::Overwrite { bytes, version } if actor.record_drafts.is_some() => (
+                        serde_json::from_slice(bytes).map_err(|_| invalid_row())?,
+                        version.as_deref(),
+                    ),
+                    _ => return Err(not_writable(path)),
+                };
                 actor.require_domain_tool("update_table_row", path).await?;
-                let patch: RowPatch = serde_json::from_str(source).map_err(|_| invalid_row())?;
                 if patch.data.is_empty() {
                     return Err(invalid_row());
                 }
                 let base = resolve_cells(&columns, patch.base)?;
                 let changes = resolve_cells(&columns, patch.data)?;
-                // Check reads against the same table lock as ordinary row writes.
-                views::lock_table(&view, table.id)
-                    .await
-                    .map_err(|error| domain_error(path, error))?;
-                let row = views::row(&view, &table, id, false)
-                    .await
-                    .map_err(|error| domain_error(path, error))?;
+                // Direct tools already own a transaction. Shell drafts use
+                // the observed version and acquire table locks only at publish.
+                if actor.record_drafts.is_none() {
+                    views::lock_table(&view, table.id)
+                        .await
+                        .map_err(|error| domain_error(path, error))?;
+                }
+                let row = read_row(actor, &view, &table, id, false, path).await?;
                 if base
                     .iter()
                     .any(|(key, value)| row.data.get(key).unwrap_or(&Value::Null) != value)
@@ -301,13 +333,38 @@ impl Mount for TablesMount {
                         json!({"path": path}),
                     ));
                 }
+                if let Some(journal) = &actor.record_drafts {
+                    editor
+                        .authorize(id.to_string(), ActionClass::ReversibleEdit)
+                        .map_err(|error| domain_error(path, error))?;
+                    if let Some(expected) = version {
+                        let current = payload(actor, &view, &table, &row, &columns, path).await?;
+                        if current["version"].as_str() != Some(expected) {
+                            return Err(ShellError::new(
+                                "conflict",
+                                "The row has changed.",
+                                json!({
+                                    "path": path, "diff": {"version": {"base": expected, "current": current["version"]}}
+                                }),
+                            ));
+                        }
+                    }
+                    if changes
+                        .iter()
+                        .all(|(key, value)| row.data.get(key) == Some(value))
+                    {
+                        return Ok(drafted_row(&table, &row, path, "unchanged"));
+                    }
+                    let row = journal.lock().await.edit_row(row, changes)?;
+                    return Ok(drafted_row(&table, &row, path, "updated"));
+                }
                 rows::update_row(
                     &editor,
                     table.id,
                     id,
                     changes,
                     rows::CellEdit::Merge,
-                    version.as_deref(),
+                    version,
                 )
                 .await
                 .map_err(|error| domain_error(path, error))?;
@@ -315,6 +372,14 @@ impl Mount for TablesMount {
             }
             (Write::Remove { .. }, false) => {
                 actor.require_domain_tool("delete_table_row", path).await?;
+                if let Some(journal) = &actor.record_drafts {
+                    editor
+                        .authorize(id.to_string(), ActionClass::Delete)
+                        .map_err(|error| domain_error(path, error))?;
+                    let row = read_row(actor, &view, &table, id, false, path).await?;
+                    let row = journal.lock().await.trash_row(row, true, actor.agent)?;
+                    return Ok(drafted_row(&table, &row, path, "trashed"));
+                }
                 rows::trash_row(&editor, table.id, id, None)
                     .await
                     .map_err(|error| domain_error(path, error))?;
@@ -331,6 +396,14 @@ impl Mount for TablesMount {
                 {
                     return Err(not_writable(destination));
                 }
+                if let Some(journal) = &actor.record_drafts {
+                    editor
+                        .authorize(id.to_string(), ActionClass::ReversibleEdit)
+                        .map_err(|error| domain_error(path, error))?;
+                    let row = read_row(actor, &view, &table, id, true, path).await?;
+                    let row = journal.lock().await.trash_row(row, false, actor.agent)?;
+                    return Ok(drafted_row(&table, &row, destination, "restored"));
+                }
                 rows::restore_row(&editor, table.id, id, None)
                     .await
                     .map_err(|error| domain_error(path, error))?;
@@ -341,9 +414,101 @@ impl Mount for TablesMount {
     }
 }
 
+/// Point reads remain exact across friendly names and canonical IDs.
+async fn read_row(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    table: &DataTable,
+    id: Uuid,
+    trashed: bool,
+    path: &str,
+) -> Result<DataTableRow, ShellError> {
+    if let Some(journal) = &actor.record_drafts
+        && let Some(row) = journal.lock().await.row((table.id, id), trashed, path)
+    {
+        return row;
+    }
+    let row = views::row(view, table, id, trashed)
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    if let Some(journal) = &actor.record_drafts {
+        journal.lock().await.observe_row(&row)?;
+    }
+    Ok(row)
+}
+
+async fn payload(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    table: &DataTable,
+    row: &DataTableRow,
+    columns: &[DataTableColumn],
+    path: &str,
+) -> Result<Value, ShellError> {
+    if let Some(journal) = &actor.record_drafts
+        && journal.lock().await.row_is_staged((table.id, row.id))
+    {
+        return Ok(views::render_row(
+            table,
+            row,
+            columns,
+            Some(draft_row_version(row)),
+        ));
+    }
+    views::row_payload(view, table, row, columns)
+        .await
+        .map_err(|error| domain_error(path, error))
+}
+
+/// Merge a bounded complete collection. Reusing the persisted keyset or
+/// issuing a token for invocation-local drafts could skip or duplicate rows.
+async fn staged_rows(
+    actor: &Binding<'_>,
+    view: &WorkspaceView,
+    table: &DataTable,
+    path: &str,
+    trashed: bool,
+    state: Option<&Value>,
+) -> Result<Option<Vec<DataTableRow>>, ShellError> {
+    let Some(journal) = &actor.record_drafts else {
+        return Ok(None);
+    };
+    let drafts = journal.lock().await.table_drafts(table.id);
+    if drafts.is_empty() {
+        return Ok(None);
+    }
+    if state.is_some() {
+        return Err(staged_read_limit(path));
+    }
+    let page = views::row_page(view, table, trashed, 2000, None)
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    if page.next.is_some() {
+        return Err(staged_read_limit(path));
+    }
+    let mut merged = page
+        .data
+        .into_iter()
+        .map(|row| (row.id, row))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for row in drafts {
+        if row.deleted_at.is_some() == trashed {
+            merged.insert(row.id, row);
+        } else {
+            merged.remove(&row.id);
+        }
+    }
+    let mut rows = merged.into_values().collect::<Vec<_>>();
+    rows.sort_unstable_by_key(|row| {
+        std::cmp::Reverse((row.created_on.is_none(), row.created_on, row.id))
+    });
+    Ok(Some(rows))
+}
+
 /// Keep each record complete. A continuation starts after the last admitted
 /// row using the exact same typed keyset as the domain's row listing.
 async fn export(
+    actor: &Binding<'_>,
     view: &WorkspaceView,
     table: &DataTable,
     path: &str,
@@ -364,6 +529,29 @@ async fn export(
     } else {
         Vec::new()
     };
+    if let Some(rows) = staged_rows(actor, view, table, path, false, state.as_ref()).await? {
+        if rows.len() > limits.entries.min(limits.scanned) {
+            return Err(staged_read_limit(path));
+        }
+        let returned = rows.len();
+        for row in rows {
+            let data = payload(actor, view, table, &row, &columns, path).await?;
+            let record = row_record(csv, &row, &columns, data)?;
+            if bytes.len().saturating_add(record.len()) > limits.bytes {
+                return Err(staged_read_limit(path));
+            }
+            if let Some(journal) = &actor.record_drafts {
+                journal.lock().await.observe_row(&row)?;
+            }
+            bytes.extend(record);
+        }
+        return Ok(ReadChunk {
+            poll: None,
+            bytes,
+            returned,
+            next: None,
+        });
+    }
     let mut returned = 0;
     for _ in 0..limits.entries.min(limits.scanned) {
         let page = views::row_page(view, table, false, 1, cursor.as_deref())
@@ -373,32 +561,8 @@ async fn export(
             cursor = None;
             break;
         };
-        let data = views::row_payload(view, table, row, &columns)
-            .await
-            .map_err(|error| domain_error(path, error))?;
-        let record = if csv {
-            let cells: Vec<_> = columns
-                .iter()
-                .map(|column| {
-                    let cell = row.data.get(column.id.to_string()).unwrap_or(&Value::Null);
-                    match cell {
-                        Value::Null => String::new(),
-                        Value::String(value) => value.clone(),
-                        other => other.to_string(),
-                    }
-                })
-                .collect();
-            csv_record(cells.iter().map(String::as_str))?
-        } else {
-            format!(
-                "{}\n",
-                json!({
-                    "id": data["id"], "path": data["path"], "version": data["version"],
-                    "data": data["data"], "data_by_column_id": data["data_by_column_id"],
-                })
-            )
-            .into_bytes()
-        };
+        let data = payload(actor, view, table, row, &columns, path).await?;
+        let record = row_record(csv, row, &columns, data)?;
         if bytes.len().saturating_add(record.len()) > limits.bytes {
             if returned == 0 {
                 return Err(ShellError::invalid(
@@ -406,6 +570,9 @@ async fn export(
                 ));
             }
             break;
+        }
+        if let Some(journal) = &actor.record_drafts {
+            journal.lock().await.observe_row(row)?;
         }
         bytes.extend(record);
         returned += 1;
@@ -419,6 +586,37 @@ async fn export(
         bytes,
         returned,
         next: cursor.map(|cursor| json!({"cursor": cursor})),
+    })
+}
+
+fn row_record(
+    csv: bool,
+    row: &DataTableRow,
+    columns: &[DataTableColumn],
+    data: Value,
+) -> Result<Vec<u8>, ShellError> {
+    Ok(if csv {
+        let cells: Vec<_> = columns
+            .iter()
+            .map(|column| {
+                let cell = row.data.get(column.id.to_string()).unwrap_or(&Value::Null);
+                match cell {
+                    Value::Null => String::new(),
+                    Value::String(value) => value.clone(),
+                    other => other.to_string(),
+                }
+            })
+            .collect();
+        csv_record(cells.iter().map(String::as_str))?
+    } else {
+        format!(
+            "{}\n",
+            json!({
+                "id": data["id"], "path": data["path"], "version": data["version"],
+                "data": data["data"], "data_by_column_id": data["data_by_column_id"],
+            })
+        )
+        .into_bytes()
     })
 }
 
@@ -568,6 +766,10 @@ fn resolve_cells(columns: &[DataTableColumn], raw: rows::Cells) -> Result<rows::
     Ok(resolved)
 }
 
+fn drafted_row(table: &DataTable, row: &DataTableRow, path: &str, status: &'static str) -> Changed {
+    row_change(table, row.id, path, status, Some(draft_row_version(row)))
+}
+
 async fn changed_row(
     view: &WorkspaceView,
     table: &DataTable,
@@ -575,6 +777,19 @@ async fn changed_row(
     path: &str,
     status: &'static str,
 ) -> Result<Changed, ShellError> {
+    let version = rows::version_token(view.scope(), table.id, id, status == "trashed")
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    Ok(row_change(table, id, path, status, version))
+}
+
+fn row_change(
+    table: &DataTable,
+    id: Uuid,
+    path: &str,
+    status: &'static str,
+    version: Option<String>,
+) -> Changed {
     let rest = if status == "trashed" {
         format!("rows/.trash/{id}.json")
     } else {
@@ -585,12 +800,10 @@ async fn changed_row(
         .metadata
         .insert("backend_type".into(), json!("data_table_row"));
     entry.metadata.insert("backend_id".into(), json!(id));
-    entry.version = rows::version_token(view.scope(), table.id, id, status == "trashed")
-        .await
-        .map_err(|error| domain_error(path, error))?;
-    Ok(Changed {
+    entry.version = version;
+    Changed {
         entry,
         status,
         detail: json!({"id": id}),
-    })
+    }
 }

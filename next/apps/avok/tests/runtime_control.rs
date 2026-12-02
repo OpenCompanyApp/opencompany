@@ -1,5 +1,7 @@
 //! Exercise durable run admission and control through the scoped repository.
 
+mod support;
+
 use app::models::{
     runtime::{self, Admission, RunKind, RunState},
     workspace_scope::WorkspaceScope,
@@ -782,28 +784,38 @@ mod loop_tests {
                     assert_eq!(result["ok"], true, "{result}");
                     let text = result["stdout"].as_str().expect("shell stdout");
                     assert!(text.contains("Team message") && text.contains("staged"));
-                    // A mixed write fails even when the script handles the
-                    // unsupported mount operation and exits successfully.
                     json!({"command": concat!(
-                        "echo tentative > /docs/knowledge/unstaged-table; ",
-                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json || true"
+                        "printf '%s' '{\"data\":{\"Label\":\"staged row\"}}' > /tables/inventory/rows/new.json; ",
+                        "ls /tables/inventory/rows/by-id; cat /tables/inventory/rows.csv; ",
+                        "cat /tables/inventory/rows.ndjson; ",
+                        "printf '%s\n' '---' 'title: Overlay note' '---' 'staged item' > /lists/projects/launch/new.md; ",
+                        "ls /lists/projects/launch; cat /lists/projects/launch/overlay-note.md"
                     )})
                 }
                 27 => {
-                    let result = answers.expect("unstaged table write");
-                    assert_eq!(result["error"]["code"], "not_staged", "{result}");
+                    let result = answers.expect("record read-your-writes");
+                    assert_eq!(result["ok"], true, "{result}");
+                    let text = result["stdout"].as_str().expect("shell stdout");
                     assert!(
-                        result["error"]["message"]
-                            .as_str()
-                            .expect("message")
-                            .contains("table tools")
+                        text.contains("staged row")
+                            && text.contains("\"id\"")
+                            && text.contains("Overlay note")
+                            && text.contains("staged item"),
+                        "{result}"
                     );
-                    json!({"command": "echo preview > /lists/projects/launch/new.md", "dry_run": true})
+                    json!({"command": concat!(
+                        "printf '%s' '{\"data\":{\"Label\":\"preview row\"}}' > /tables/inventory/rows/new.json; ",
+                        "cat /tables/inventory/rows.ndjson"
+                    ), "dry_run": true, "maxEntries": 1})
                 }
                 28 => {
-                    let result = answers.expect("unstaged list preview");
-                    assert_eq!(result["error"]["code"], "not_staged", "{result}");
-                    json!({"command": "printf '/docs/knowledge/rollback\n/docs/denied\n' | xargs -I {} touch {}"})
+                    let result = answers.expect("staged collection exceeds one page");
+                    assert_eq!(result["error"]["code"], "staged_read_limit", "{result}");
+                    json!({"command": concat!(
+                        "printf '%s' '{\"data\":{\"Label\":\"rollback row\"}}' > /tables/inventory/rows/new.json; ",
+                        "printf '%s\n' '---' 'title: Rollback note' '---' 'tentative' > /lists/projects/launch/new.md; ",
+                        "printf '/docs/knowledge/rollback\n/docs/denied\n' | xargs -I {} touch {}"
+                    )})
                 }
                 29 => {
                     let result = answers.expect("partway denial");
@@ -935,6 +947,13 @@ mod loop_tests {
         laravel::db::query!(
             "INSERT INTO public.data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Inventory')"
         ).statement().await?;
+        let label_column = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO public.data_table_columns (id, table_id, name, type)
+             VALUES ({label_column}, {table}, 'Label', 'text')"
+        )
+        .statement()
+        .await?;
         laravel::db::query!(
             "INSERT INTO public.list_items (id, workspace_id, title, description, creator_id, is_folder, parent_id)
              VALUES ('vfs-project', {workspace}, 'Launch', '', 'runtime-human', true, NULL),
@@ -1028,11 +1047,20 @@ mod loop_tests {
         .try_get::<i64>("total")?;
         assert_eq!(row_count, 0, "an unstaged table write leaves no row");
 
+        let list_count = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.list_items WHERE workspace_id = {workspace}
+             AND parent_id = 'vfs-project' AND title IN ('Overlay note', 'Rollback note')"
+        )
+        .select_one()
+        .await?
+        .expect("list count")
+        .try_get::<i64>("total")?;
+        assert_eq!(list_count, 1, "the denied script leaves no list item");
         let bundles = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.change_set.applied'"
         ).select_one().await?.expect("bundle count").try_get::<i64>("total")?;
-        assert_eq!(bundles, 2, "one receipt for each successful writing script");
+        assert_eq!(bundles, 3, "one receipt for each successful writing script");
         let version = laravel::db::query!(
             "SELECT version.content AS previous, note.content AS current
                FROM public.document_versions version
@@ -1046,6 +1074,191 @@ mod loop_tests {
         assert_eq!(version.try_get::<String>("previous")?, "My working note");
         assert_eq!(version.try_get::<String>("current")?, "Edited working note");
         Ok(())
+    }
+
+    #[tokio::test]
+    async fn staged_table_write_allows_an_unrelated_workspace_write_before_commit() {
+        use crate::support::ScratchDatabase;
+        use app::domains::{events::EventLog, vfs::register_tools};
+        use laravel::db::sqlx;
+
+        ScratchDatabase::run(|scratch| async move {
+            let migration = scratch.migrate();
+            assert!(migration.status.success(), "scratch migration failed");
+            let mut env = app::testing::environment();
+            env.set(vec![
+                ("APP_ENV".into(), "testing".into()),
+                ("DATABASE_URL".into(), scratch.url().into()),
+                ("DB_WRITE_URL".into(), String::new()),
+                ("DB_READ_HOSTS".into(), String::new()),
+            ]);
+            let app = app::app::configure(env).expect("scratch configuration").create();
+            app.scope(async || -> laravel::Result<()> {
+                let (scope, _, task, _) = fixtures().await?;
+                let workspace = scope.id();
+                let table = Uuid::new_v4();
+                let column = Uuid::new_v4();
+                let row = Uuid::new_v4();
+                let original = json!({column.to_string(): "original"});
+                sqlx::query("INSERT INTO data_tables (id, workspace_id, name) VALUES ($1, $2, 'Inventory')")
+                    .bind(table).bind(workspace).execute(&scratch.pool).await?;
+                sqlx::query("INSERT INTO data_table_columns (id, table_id, name, type) VALUES ($1, $2, 'Label', 'text')")
+                    .bind(column).bind(table).execute(&scratch.pool).await?;
+                sqlx::query("INSERT INTO data_table_rows (id, table_id, data) VALUES ($1, $2, $3::json)")
+                    .bind(row).bind(table).bind(original.to_string()).execute(&scratch.pool).await?;
+
+                let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+                sqlx::query("UPDATE agent_runs SET on_behalf_of_user_id = 'runtime-human' WHERE id = $1 AND workspace_id = $2")
+                    .bind(run).bind(workspace).execute(&scratch.pool).await?;
+                let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+                    panic!("run admission");
+                };
+                let key = Encrypter::from_config(&App {
+                    key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+                    ..App::default()
+                })?;
+                let mut registry = ToolRegistry::new(scope);
+                register_tools(&mut registry, EventLog::default(), key.clone())?;
+                registry.register(Arc::new(ConcurrentWriter { pool: scratch.pool.clone(), row, column }))?;
+                let provider = ConflictProvider { row };
+                let runner = TurnLoop {
+                    provider: &provider, tools: &registry, policy: &FakeGovernance,
+                    approvals: &WorkApprovalHook, deltas: &CaptureDeltas::default(), encrypter: &key,
+                    budgets: RunBudgets { max_steps: 4, max_output_tokens: 500, max_delegation_depth: 2 },
+                };
+                assert!(matches!(runner.execute(&scope, lease,
+                    ChatRequest::new("fake-model", vec![Message::user("Stage a row edit.")]))
+                    .await.map_err(failure)?, TurnOutcome::Ready(text) if text == "Done."));
+                let actual = sqlx::query_scalar::<_, String>("SELECT data::text FROM data_table_rows WHERE id = $1")
+                    .bind(row).fetch_one(&scratch.pool).await?;
+                assert_eq!(serde_json::from_str::<Value>(&actual)?, json!({column.to_string(): "human edit"}));
+                let writes = sqlx::query_scalar::<_, i64>("SELECT count(*) FROM change_records WHERE run_id = $1")
+                    .bind(run).fetch_one(&scratch.pool).await?;
+                assert_eq!(writes, 0);
+                Ok(())
+            }).await.expect("run in scratch workspace");
+        }).await;
+    }
+
+    /// The shell waits for the separate connection's commit while its row
+    /// already has a draft. A workspace lock across execution would time out.
+    struct ConcurrentWriter {
+        pool: laravel::db::sqlx::PgPool,
+        row: Uuid,
+        column: Uuid,
+    }
+
+    #[async_trait]
+    impl Tool for ConcurrentWriter {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                definition: ToolDefinition {
+                    name: "test_concurrent_writer".into(),
+                    description: "Test-only synchronization point".into(),
+                    parameters: json!({"type": "object"}),
+                },
+                action_class: ActionClass::Read,
+                source: ToolSource::BuiltIn,
+                model_visible: false,
+                definition_revision: None,
+            }
+        }
+
+        async fn execute(&self, context: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+            use laravel::db::sqlx;
+            let workspace = context.scope.id();
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                sqlx::query("UPDATE workspaces SET name = 'concurrent write' WHERE id = $1")
+                    .bind(workspace)
+                    .execute(&self.pool)
+                    .await?;
+                sqlx::query("UPDATE data_table_rows SET data = $1::json WHERE id = $2")
+                    .bind(json!({self.column.to_string(): "human edit"}).to_string())
+                    .bind(self.row)
+                    .execute(&self.pool)
+                    .await?;
+                Ok::<_, sqlx::Error>(())
+            })
+            .await
+            .expect("an unrelated workspace write must commit before the shell ends")?;
+            Ok(json!("unrelated write committed"))
+        }
+    }
+
+    struct ConflictProvider {
+        row: Uuid,
+    }
+
+    #[async_trait]
+    impl TurnProvider for ConflictProvider {
+        fn identity(&self) -> TurnIdentity<'_> {
+            TurnIdentity {
+                requested_provider: "fake",
+                requested_model: "fake-model",
+                resolved_provider: "fake",
+                resolved_model: "fake-model",
+            }
+        }
+
+        fn output_limit(&self) -> u32 {
+            500
+        }
+        fn supports_tools(&self) -> bool {
+            true
+        }
+        fn estimate(&self, _: Usage) -> Option<f64> {
+            None
+        }
+
+        async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+            let events = if let Some(Message::Tool { results }) = request.messages.last() {
+                let result = &results[0].output["data"];
+                assert_eq!(result["error"]["code"], "conflict", "{result}");
+                let stdout = result["stdout"].as_str().expect("shell stdout");
+                assert!(
+                    stdout.contains("unrelated write committed")
+                        && stdout.contains("agent overlay"),
+                    "{result}"
+                );
+                assert!(
+                    result["error"]["context"]["diff"]
+                        .to_string()
+                        .contains("human edit"),
+                    "{result}"
+                );
+                vec![
+                    Event::TextDelta {
+                        index: 0,
+                        delta: "Done.".into(),
+                    },
+                    Event::Stop {
+                        reason: StopReason::Stop,
+                    },
+                ]
+            } else {
+                let path = format!("/tables/inventory/rows/by-id/{}.json", self.row);
+                let patch = json!({"data": {"Label": "agent overlay"}});
+                let command =
+                    format!("printf '%s' '{patch}' > {path}; test_concurrent_writer; cat {path}");
+                vec![
+                    Event::ToolCallEnd {
+                        index: 0,
+                        call: ToolCall {
+                            id: "record-conflict".into(),
+                            name: "vfs_exec".into(),
+                            arguments: json!({"command": command}),
+                            signature: None,
+                        },
+                    },
+                    Event::Stop {
+                        reason: StopReason::ToolCalls,
+                    },
+                ]
+            };
+            Ok(ProviderTurn::Streaming(Box::pin(
+                futures_util::stream::iter(events.into_iter().map(Ok)),
+            )))
+        }
     }
 
     /// Test-only synchronization point for a human edit after the overlay

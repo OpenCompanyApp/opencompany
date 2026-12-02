@@ -88,6 +88,18 @@ pub(crate) async fn row_payload(
     row: &DataTableRow,
     columns: &[DataTableColumn],
 ) -> Result<Value> {
+    let version =
+        rows::version_token(view.scope(), table.id, row.id, row.deleted_at.is_some()).await?;
+    Ok(render_row(table, row, columns, version))
+}
+
+/// Render a persisted row or its staged counterpart from the same fields.
+pub(crate) fn render_row(
+    table: &DataTable,
+    row: &DataTableRow,
+    columns: &[DataTableColumn],
+    version: Option<String>,
+) -> Value {
     let mut duplicates = std::collections::BTreeSet::new();
     let mut data = serde_json::Map::new();
     for column in columns {
@@ -108,7 +120,6 @@ pub(crate) async fn row_payload(
         data.remove(name.as_str());
     }
     let trashed = row.deleted_at.is_some();
-    let version = rows::version_token(view.scope(), table.id, row.id, trashed).await?;
     let mut value = json!({
         "id": row.id, "table_id": table.id, "path": format!("/tables/by-id/{}/rows/by-id/{}.json", table.id, row.id),
         "data": data, "data_by_column_id": row.data, "version": version,
@@ -119,7 +130,7 @@ pub(crate) async fn row_payload(
         value["trashed"] = json!(true);
         value["deleted_at"] = json!(row.deleted_at);
     }
-    Ok(value)
+    value
 }
 
 fn column_wire(column: &DataTableColumn) -> Value {

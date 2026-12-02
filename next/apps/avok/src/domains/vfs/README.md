@@ -35,15 +35,19 @@ The runtime can then resume the original tool slot after approval.
 One shell invocation owns a private mutation view. Docs stage by canonical ID,
 including creates, moves and trash state. They record the first visible
 revision and verify it under the workspace write lock after the shell finishes.
-Tables and Lists serve shell reads. Their writes use the direct table and list
-tools until both mounts have in-memory staging adapters.
+Tables and Lists stage typed row and leaf-item operations with stable IDs.
+Point reads and bounded listings include staged records. A staged table
+export can be read in one page when it fits the read budget. A continuation
+or an oversized staged collection yields `staged_read_limit`. Publication
+compares first observations under the workspace lock and the affected
+table locks, then applies through the scoped domain APIs.
 
 A write failure invalidates the run's staged items even if the script handles
 the error in a conditional. Dry-run discards the view and reports its staged
 effects. Both paths use the same mount conversion logic. A registered
 mutation tool in a compound script needs a staging adapter.
 
-This slice uses the runtime's existing composed preflight. Tables and Lists
-journals, approval of a durable staged bundle, atomic revert coverage for document create/move/trash,
+This slice uses the runtime's existing composed preflight. Approval of a
+durable staged bundle, atomic revert coverage for document create/move/trash,
 and connecting Code Mode to the same staging API are follow-up work for
 GIN-2800.
