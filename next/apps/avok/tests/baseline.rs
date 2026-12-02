@@ -185,6 +185,21 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
         ).await, 0);
 
+        // Existing runtime writers can still insert a scoped message using
+        // the channel and legacy timestamp columns after the forward migration.
+        sqlx::raw_sql(
+            r#"INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
+                VALUES ('legacy-write', 'New note', 'old-human', 'old-chat', '2026-12-01 10:37:31')"#,
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        assert!(scalar::<bool>(
+            &db.pool,
+            r#"SELECT workspace_id = '12345678-0000-0000-0000-000000000001'
+                AND created_at = "timestamp" FROM public.messages WHERE id = 'legacy-write'"#,
+        ).await);
+
         assert_eq!(
             historical_count(&db.pool).await,
             PHP_HISTORY.lines().count() as i64

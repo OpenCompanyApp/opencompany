@@ -28,6 +28,24 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             ADD COLUMN deleted_at timestamp(6),
             ADD COLUMN deleted_by varchar(255) REFERENCES public.users (id) ON DELETE SET NULL;
 
+        -- Earlier runtime writers supply the channel and message timestamp.
+        -- Fill only omitted values. The composite FK still rejects a supplied
+        -- workspace that differs from the channel's owner.
+        CREATE FUNCTION public.chat_fill_message_scope() RETURNS trigger
+            LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+        BEGIN
+            IF NEW.workspace_id IS NULL THEN
+                SELECT c.workspace_id INTO NEW.workspace_id
+                    FROM public.channels c WHERE c.id = NEW.channel_id;
+            END IF;
+            NEW.created_at := coalesce(NEW.created_at, NEW."timestamp");
+            RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER chat_fill_message_scope BEFORE INSERT ON public.messages
+            FOR EACH ROW WHEN (NEW.workspace_id IS NULL OR NEW.created_at IS NULL)
+            EXECUTE FUNCTION public.chat_fill_message_scope();
+
         -- Invalid historical reply pointers must never expose another channel's IDs.
         UPDATE public.messages m SET reply_to_id = NULL FROM public.messages r
             WHERE m.reply_to_id = r.id AND m.channel_id <> r.channel_id;
