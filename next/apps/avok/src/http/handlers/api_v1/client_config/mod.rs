@@ -12,8 +12,8 @@ pub(crate) struct ClientSettings {
 }
 
 impl ClientSettings {
-    /// Capture the release identifier and realtime endpoint. The stream resolver
-    /// will own this endpoint when that area is implemented.
+    /// Capture the release identifier and realtime collection URL. The client
+    /// appends the workspace ID and stream suffix from the wire contract.
     pub(crate) fn from_env(env: &Env) -> Self {
         Self {
             version: env
@@ -21,7 +21,7 @@ impl ClientSettings {
                 .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into()),
             realtime_url: env
                 .get("REALTIME_STREAM_URL")
-                .unwrap_or_else(|| "/api/v1/realtime/stream".into()),
+                .unwrap_or_else(|| "/api/v1/workspaces/".into()),
         }
     }
 }

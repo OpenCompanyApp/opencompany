@@ -17,7 +17,7 @@ async fn health_and_api_misses_use_their_own_response_contracts(app: Application
         .assert_json(json!({
             "spa_base_path": "/",
             "auth": {"setup_required": true, "registration_open": true},
-            "realtime": {"driver": "stream", "url": "/api/v1/realtime/stream"},
+            "realtime": {"driver": "stream", "url": "/api/v1/workspaces/"},
             "uploads": {"max_file_size_bytes": 104857600}
         }));
     assert_eq!(app.config().queue.default, "sync");
