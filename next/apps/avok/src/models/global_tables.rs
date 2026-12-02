@@ -1022,6 +1022,41 @@ pub(crate) async fn table_retention_workspaces(
         .collect()
 }
 
+/// Route a callback to its tenant before a workspace is selected. All three
+/// selectors must match the browser that started the still-live attempt.
+pub(crate) async fn mcp_callback_target(
+    state: &str,
+    session: &str,
+    actor: &str,
+) -> laravel::Result<Option<(Uuid, String)>> {
+    let now = laravel::time::Timestamp::now();
+    db::query!(
+        "SELECT a.workspace_id, c.mcp_server_id FROM public.mcp_oauth_attempts a
+         JOIN public.connections c ON c.id = a.connection_id AND c.workspace_id = a.workspace_id
+         WHERE a.id = {state} AND a.session_digest = {session} AND a.actor_id = {actor}
+           AND a.expires_at > {now} AND c.mcp_server_id IS NOT NULL"
+    )
+    .select_one()
+    .await?
+    .map(|row| Ok((row.try_get("workspace_id")?, row.try_get("mcp_server_id")?)))
+    .transpose()
+}
+
+/// Scheduler worklist only. Refresh and expiry deletion use the scoped
+/// integration repositories after establishing each workspace capability.
+pub(crate) async fn mcp_maintenance_workspaces() -> laravel::Result<Vec<Uuid>> {
+    let now = laravel::time::Timestamp::now();
+    db::query!(
+        "SELECT workspace_id FROM public.mcp_servers WHERE enabled AND workspace_id IS NOT NULL
+         UNION SELECT workspace_id FROM public.mcp_oauth_attempts WHERE expires_at <= {now}"
+    )
+    .select()
+    .await?
+    .iter()
+    .map(|row| row.try_get("workspace_id"))
+    .collect()
+}
+
 /// Resolve global human profiles through a fixed workspace membership join.
 /// The directional keyset keeps both forward and reverse reads indexable and bounded.
 pub(super) async fn directory_people(

@@ -30,6 +30,9 @@ pub struct McpServer {
     pub discovered_tools: Option<Json<Value>>,
     pub server_info: Option<Json<Value>>,
     pub tools_discovered_at: Option<Timestamp>,
+    pub tool_pins: Json<Value>,
+    pub trust_revision: Uuid,
+    pub oauth_configured: bool,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
@@ -58,6 +61,15 @@ pub(crate) struct Definition {
 /// Read all visible definitions within the active workspace.
 pub(crate) async fn list(scope: &WorkspaceScope) -> laravel::Result<Vec<McpServer>> {
     scope.query::<McpServer>().get().await
+}
+
+/// Read enabled definitions only from the active workspace.
+pub(crate) async fn enabled_servers(scope: &WorkspaceScope) -> laravel::Result<Vec<McpServer>> {
+    scope
+        .query::<McpServer>()
+        .filter(McpServer::enabled.eq(true))
+        .get()
+        .await
 }
 
 /// Return only a server from this workspace, with the same error for unknown IDs.
@@ -142,6 +154,53 @@ pub(crate) async fn store_tools(
 /// Remove a local definition from the active workspace.
 pub(crate) async fn remove(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
     WorkspaceScope::delete::<McpServer>(scope, id.to_owned()).await?;
+    Ok(())
+}
+
+/// Save exact approved hashes under the authorized server.
+pub(crate) async fn save_pins(
+    scope: &WorkspaceScope,
+    id: &str,
+    pins: Value,
+) -> laravel::Result<McpServer> {
+    WorkspaceScope::update::<McpServer>(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default().set(McpServer::tool_pins, Json(pins))?,
+    )
+    .await?;
+    load_server(scope, id).await
+}
+
+/// Invalidate discovered tools and pins when the trust target changes.
+pub(crate) async fn reset_trust(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
+    WorkspaceScope::update::<McpServer>(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default()
+            .set(McpServer::tool_pins, Json(serde_json::json!({})))?
+            .set(McpServer::trust_revision, Uuid::new_v4())?
+            .set(McpServer::discovered_tools, None::<Json<Value>>)?
+            .set(McpServer::server_info, None::<Json<Value>>)?
+            .set(McpServer::tools_discovered_at, None::<Timestamp>)?
+            .set(McpServer::oauth_configured, false)?,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Record only whether the vault holds an authorized credential, never its value.
+pub(crate) async fn mark_oauth(
+    scope: &WorkspaceScope,
+    id: &str,
+    configured: bool,
+) -> laravel::Result<()> {
+    WorkspaceScope::update::<McpServer>(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default().set(McpServer::oauth_configured, configured)?,
+    )
+    .await?;
     Ok(())
 }
 

@@ -6,6 +6,7 @@ use crate::http::handlers::api_v1::integrations::{codex, gateway, mcp, memory, p
 
 /// Register integration routes beneath the authorized workspace prefix.
 pub(super) fn register(router: &mut Router) {
+    router.get("/mcp/oauth/callback", mcp::oauth_callback);
     router.prefix("/workspaces/{workspace}").group(|router| {
         router.get("/memory/settings", memory::show);
         router.patch("/memory/settings", memory::patch);
@@ -35,6 +36,8 @@ pub(super) fn register(router: &mut Router) {
             router.on(&[Method::DELETE], "/{server}", mcp::remove);
             router.post("/{server}/check-connection", mcp::check);
             router.post("/{server}/discover-tools", mcp::discover);
+            router.post("/{server}/oauth/authorizations", mcp::oauth_start);
+            router.on(&[Method::PUT], "/{server}/tool-approvals", mcp::approvals);
         });
     router
         .prefix("/workspaces/{workspace}/installation/codex")

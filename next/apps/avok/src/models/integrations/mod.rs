@@ -3,5 +3,6 @@
 pub mod codex;
 pub mod gateway;
 pub mod mcp;
+pub mod mcp_vault;
 pub mod memory;
 pub mod settings;

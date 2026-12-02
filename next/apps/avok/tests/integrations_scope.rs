@@ -3,7 +3,11 @@
 use app::models::{
     api_replays::RequestReceipt,
     integrations::{
-        codex::DeviceAttempt, gateway::GatewayKey, mcp::McpServer, settings::ProviderSettings,
+        codex::DeviceAttempt,
+        gateway::GatewayKey,
+        mcp::McpServer,
+        mcp_vault::{McpConnection, PendingGrant, VaultSecret},
+        settings::ProviderSettings,
     },
     workspace_admin::{
         operations::{Chunk, EmbeddingCache},
@@ -32,6 +36,9 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
 
     let setting = Uuid::new_v4().to_string();
     let server = Uuid::new_v4().to_string();
+    let mcp_connection = Uuid::new_v4();
+    let mcp_secret = Uuid::new_v4();
+    let mcp_attempt = "pending-mcp-attempt";
     let replay = "known-replay";
     let receipt_body = serde_json::json!("encrypted").to_string();
     let key = Uuid::new_v4();
@@ -55,6 +62,24 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     .insert()
     .await
     .unwrap();
+    laravel::db::query!(
+        "INSERT INTO connections (id, workspace_id, mcp_server_id, name, kind, ownership)
+         VALUES ({mcp_connection}, {foreign}, {server}, 'MCP OAuth', 'mcp', 'shared')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO vault_secrets (id, workspace_id, connection_id, name, ciphertext)
+         VALUES ({mcp_secret}, {foreign}, {mcp_connection}, 'mcp_oauth_token', 'encrypted')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO mcp_oauth_attempts (id, workspace_id, connection_id, actor_id, session_digest, ciphertext, expires_at)
+         VALUES ({mcp_attempt}, {foreign}, {mcp_connection}, {actor}, 'digest', 'encrypted', now())"
+    ).insert().await.unwrap();
     laravel::db::query!(
         "INSERT INTO api_request_replays (id, workspace_id, payload_hash, status, body, expires_at)
         VALUES ({replay}, {foreign}, 'hash', 201, {receipt_body}::json, now())"
@@ -123,6 +148,14 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     }
     deny!(ProviderSettings, setting, ProviderSettings::enabled, false);
     deny!(McpServer, server, McpServer::name, "forged");
+    deny!(McpConnection, mcp_connection, McpConnection::name, "forged");
+    deny!(VaultSecret, mcp_secret, VaultSecret::ciphertext, "forged");
+    deny!(
+        PendingGrant,
+        mcp_attempt.to_string(),
+        PendingGrant::ciphertext,
+        "forged"
+    );
     deny!(RequestReceipt, replay.to_string());
     deny!(GatewayKey, key, GatewayKey::name, "forged");
     deny!(DeviceAttempt, attempt, DeviceAttempt::challenge, "forged");

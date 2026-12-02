@@ -63,6 +63,7 @@ pub mod store;
 
 pub use error::OAuthError;
 pub use http::SafeOAuthHttpClient;
+pub use rmcp::transport::auth::CredentialRefreshGuard;
 pub use store::{
     AuthorizationStateStore, InMemoryAuthorizationStateStore, InMemoryTokenStore,
     PendingAuthorization, StoredToken, TokenStore,
