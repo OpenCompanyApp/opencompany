@@ -45,7 +45,11 @@ class ApprovalController
 
     public function store(ApprovalCreateRequest $request, IdempotentReplay $replay): JsonResponse
     {
-        return $replay->run($request, fn () => (new ApprovalResource($this->approvals->create($request->validated())))
+        $actor = $request->actor();
+        $data = $request->validated();
+        $this->approvals->resolveCreateReferences($actor, $data);
+
+        return $replay->run($request, fn () => (new ApprovalResource($this->approvals->create($actor, $data)))
             ->response()->setStatusCode(201));
     }
 

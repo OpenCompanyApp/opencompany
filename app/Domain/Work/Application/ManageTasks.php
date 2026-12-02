@@ -2,6 +2,8 @@
 
 namespace App\Domain\Work\Application;
 
+use App\Domain\Chat\Application\Channels;
+
 use App\Events\TaskUpdated;
 use App\Events\WorkTaskChanged;
 use App\Jobs\AgentRespondJob;
@@ -178,9 +180,9 @@ class ManageTasks
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(array $data): Task
+    public function create(array $data, ?User $actor = null): Task
     {
-        $this->assertWorkspaceReferences($data);
+        $this->assertWorkspaceReferences($data, actor: $actor);
 
         $task = Task::create([
             'id' => Str::uuid()->toString(),
@@ -402,7 +404,7 @@ class ManageTasks
      *
      * @param  array<string, mixed>  $data
      */
-    public function assertWorkspaceReferences(array $data, ?Task $task = null): void
+    public function assertWorkspaceReferences(array $data, ?Task $task = null, ?User $actor = null): void
     {
         $workspaceId = workspace()->id;
 
@@ -429,6 +431,10 @@ class ManageTasks
             ->where('workspace_id', $workspaceId)
             ->exists()) {
             throw new UnknownTaskReference('The channel does not belong to the active workspace.');
+        }
+
+        if ($actor !== null && $channelId !== null) {
+            app(Channels::class)->resolve($actor, $channelId);
         }
 
         if (($parentTaskId = $data['parentTaskId'] ?? null) !== null) {
