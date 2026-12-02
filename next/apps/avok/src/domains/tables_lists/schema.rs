@@ -88,7 +88,6 @@ pub(crate) async fn update_table(
 pub(crate) enum TrashOperation {
     Delete,
     Restore,
-    Purge,
 }
 
 pub(crate) async fn table_trash(
@@ -104,7 +103,6 @@ pub(crate) async fn table_trash(
             let (class, event) = match operation {
                 TrashOperation::Delete => (ActionClass::Delete, "table.delete"),
                 TrashOperation::Restore => (ActionClass::ReversibleEdit, "table.restore"),
-                TrashOperation::Purge => (ActionClass::Purge, "table.purge"),
             };
             editor.authorize_trash(id.to_string(), class)?;
             let at = now();
@@ -113,7 +111,6 @@ pub(crate) async fn table_trash(
                     repository::set_table_trash(scope, id, Some(at), at).await?
                 }
                 TrashOperation::Restore => repository::set_table_trash(scope, id, None, at).await?,
-                TrashOperation::Purge => repository::remove_table(scope, id).await?,
             }
             editor
                 .emit(event, format!("tables/{id}"), "workspace_trash")
@@ -398,13 +395,9 @@ pub(crate) async fn purge_expired() -> Result<()> {
     use laravel::time::ToSpan;
     use opencompany_authz::{Effect, policy::preset_gate};
 
-    use crate::{
-        domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute},
-        models::global_tables,
-    };
+    use crate::{domains::work::purge, models::global_tables};
 
     let cutoff = now().checked_sub(30.days())?;
-    let log = laravel::resolve::<EventLog>().await?;
     for workspace in global_tables::table_retention_workspaces(cutoff).await? {
         let scope = WorkspaceScope::new(workspace);
         let facts = global_tables::scoped_workspace_policy(&scope).await?;
@@ -415,8 +408,8 @@ pub(crate) async fn purge_expired() -> Result<()> {
         loop {
             let candidates = repository::expired_definitions(&scope, cutoff, after).await?;
             for candidate in &candidates {
-                WorkspaceScope::transaction(|| {
-                    Box::pin(async {
+                scope
+                    .serialize(async || {
                         let table =
                             match repository::lock_table_state(&scope, candidate.id, true).await {
                                 Ok(table) => table,
@@ -431,27 +424,11 @@ pub(crate) async fn purge_expired() -> Result<()> {
                         if table.deleted_at.is_some_and(|date| date <= cutoff)
                             && preset_gate(ActionClass::Purge, policy.preset) == Effect::Allow
                         {
-                            repository::remove_table(&scope, table.id).await?;
-                            let mut event = EventEnvelope::new(
-                                "table.purge".parse()?,
-                                "workspace_trash".parse()?,
-                                Actor {
-                                    kind: ActorType::System,
-                                    id: None,
-                                },
-                                EventAudience::Workspace,
-                            );
-                            event.route = Some(EventRoute::Object);
-                            event.subject = Some(format!(
-                                "/api/v1/workspaces/{workspace}/tables/{}",
-                                table.id
-                            ));
-                            log.append_current(&scope, event).await?;
+                            purge::finish_table(&scope, table.id, None, None, None).await?;
                         }
                         Ok(())
                     })
-                })
-                .await?;
+                    .await?;
             }
             if candidates.len() < 100 {
                 break;

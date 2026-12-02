@@ -1,0 +1,67 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_CREATE",
+    "data": {
+        "id": "1300000000000000002",
+        "channel_id": "3100000000000000002",
+        "guild_id": "2900000000000000001",
+        "author": {
+            "id": "3750000000000000001",
+            "username": "iris",
+            "global_name": "Iris & Forge",
+            "avatar": null,
+            "discriminator": "0",
+            "public_flags": 0,
+            "member": {
+                "user": {
+                    "id": "3750000000000000001",
+                    "username": "iris",
+                    "global_name": "Iris & Forge",
+                    "avatar": null,
+                    "discriminator": "0",
+                    "public_flags": 0
+                },
+                "roles": [],
+                "premium_since": null,
+                "pending": false,
+                "nick": null,
+                "mute": false,
+                "deaf": false,
+                "joined_at": "2026-11-02T15:00:00.000000+00:00",
+                "flags": 0
+            }
+        },
+        "content": "Logs attached",
+        "timestamp": "2026-12-02T15:05:00.000000+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "components": [],
+        "embeds": [],
+        "pinned": false,
+        "type": 0,
+        "flags": 0,
+        "attachments": [
+            {
+                "id": "1400000000000000001",
+                "filename": "deploy.png",
+                "size": 5421,
+                "url": "https://cdn.discordapp.com/attachments/3100000000000000002/1400000000000000001/deploy.png?ex=682c0f3d&is=682abebd&hm=2481f30dd67f503f54d020ae3b5533b9987fae4e55f2b4e3926e08a3fae4e55f2&",
+                "proxy_url": "https://media.discordapp.net/attachments/3100000000000000002/1400000000000000001/deploy.png?ex=682c0f3d&is=682abebd&hm=2481f30dd67f503f54d020ae3b5533b9987fae4e55f2b4e3926e08a3fae4e55f2&",
+                "content_type": "image/png",
+                "width": 640,
+                "height": 480
+            },
+            {
+                "id": "1400000000000000002",
+                "filename": "build.log",
+                "size": 90368,
+                "url": "https://cdn.discordapp.com/attachments/3100000000000000002/1400000000000000002/build.log",
+                "proxy_url": "https://media.discordapp.net/attachments/3100000000000000002/1400000000000000002/build.log",
+                "content_type": "text/plain"
+            }
+        ]
+    }
+}

@@ -305,23 +305,15 @@ async fn detach_independent(
     Ok(())
 }
 
-/// Commit a purge claim, then delete bytes idempotently and remove the batch.
-/// The claim remains visible and blocks restore if any storage operation fails.
-pub(crate) async fn purge(
+/// Number of entries in exactly this independent deletion batch.
+pub(crate) async fn count_purge_items(
     scope: &WorkspaceScope,
-    log: &EventLog,
-    settings: &FileSettings,
-    actor: &str,
-    id: &str,
-) -> laravel::Result<()> {
-    mutate(scope, || async {
-        claim(scope, root(scope, id).await?).await
-    })
-    .await?;
-    finish_purge(scope, log, settings, Some(actor), id).await
+    root: WorkspaceFile,
+) -> laravel::Result<u32> {
+    Ok(u32::try_from(batch(scope, root, false).await?.len())?)
 }
 
-async fn claim(scope: &WorkspaceScope, first: WorkspaceFile) -> laravel::Result<()> {
+pub(crate) async fn claim(scope: &WorkspaceScope, first: WorkspaceFile) -> laravel::Result<()> {
     if first.purge_started_at.is_none() {
         let id = first.id.clone();
         let batch = batch(scope, first, false).await?;
@@ -331,7 +323,7 @@ async fn claim(scope: &WorkspaceScope, first: WorkspaceFile) -> laravel::Result<
     Ok(())
 }
 
-async fn finish_purge(
+pub(crate) async fn finish_purge(
     scope: &WorkspaceScope,
     log: &EventLog,
     settings: &FileSettings,
@@ -370,6 +362,9 @@ async fn finish_purge(
             }
         }
         rows::delete_item(scope, id).await?;
+        if actor.is_none() {
+            crate::domains::work::purge::record_purge(scope, "file", id, None, None, None).await?;
+        }
         event(log, scope, actor, "purge", id).await
     })
     .await
@@ -429,6 +424,11 @@ async fn purge_expired(
                 if preset_gate(ActionClass::Purge, rows::preset(scope).await?) != Effect::Allow {
                     return Ok(false);
                 }
+                // A Work-owned claim can resume only through its approved decision.
+                if first.purge_started_at.is_some() && first.purge_approval_id.is_some() {
+                    return Ok(false);
+                }
+                rows::set_purge_approval(scope, id, None).await?;
                 claim(scope, first).await?;
                 Ok(true)
             })

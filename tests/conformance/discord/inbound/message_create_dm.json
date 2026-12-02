@@ -1,0 +1,48 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_CREATE",
+    "data": {
+        "id": "1300000000000000003",
+        "channel_id": "3400000000000000001",
+        "author": {
+            "id": "3750000000000000001",
+            "username": "iris",
+            "global_name": "Iris & Forge",
+            "avatar": null,
+            "discriminator": "0",
+            "public_flags": 0,
+            "member": {
+                "user": {
+                    "id": "3750000000000000001",
+                    "username": "iris",
+                    "global_name": "Iris & Forge",
+                    "avatar": null,
+                    "discriminator": "0",
+                    "public_flags": 0
+                },
+                "roles": [],
+                "premium_since": null,
+                "pending": false,
+                "nick": null,
+                "mute": false,
+                "deaf": false,
+                "joined_at": "2026-11-02T15:00:00.000000+00:00",
+                "flags": 0
+            }
+        },
+        "content": "What is the status of GIN-2835?",
+        "timestamp": "2026-12-02T15:10:00.000000+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "components": [],
+        "embeds": [],
+        "nonce": "1300000000000000000",
+        "pinned": false,
+        "type": 0,
+        "flags": 0
+    }
+}
