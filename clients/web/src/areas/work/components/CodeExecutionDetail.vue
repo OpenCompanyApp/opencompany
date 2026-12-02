@@ -25,7 +25,7 @@
         class="rounded-md overflow-hidden border border-neutral-200 dark:border-neutral-700"
         :style="{ height: editorHeight + 'px' }"
       >
-        <pre class="h-full overflow-auto p-3 text-xs bg-white dark:bg-neutral-950"><code class="hljs oc-syntax" v-html="highlight(code, 'ruby')" /></pre>
+        <MonacoEditor :model-value="code" language="ruby" aria-label="Ruby source" readonly />
       </div>
     </div>
 
@@ -88,7 +88,7 @@
       <div class="flex flex-col h-full gap-3">
         <!-- Fullscreen read-only source -->
         <div class="flex-1 min-h-0 rounded-md overflow-hidden border border-neutral-200 dark:border-neutral-700">
-          <pre class="h-full overflow-auto p-3 text-xs bg-white dark:bg-neutral-950"><code class="hljs oc-syntax" v-html="highlight(code, 'ruby')" /></pre>
+          <MonacoEditor :model-value="code" language="ruby" aria-label="Ruby source" readonly />
         </div>
 
         <!-- Output (collapsible) -->
@@ -152,18 +152,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, defineAsyncComponent, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'
 import Modal from '@/components/shared/Modal.vue'
-import { legacyHref } from '@/shell/nav'
-import { useSafeHighlight } from '../useSafeHighlight'
 import type { BridgeCall, CodeTrace } from '../types'
 
-const route = useRoute()
-// Until routines-dev publishes the shared Monaco wrapper, the trace uses
-// the same highlighting helper for the inline and fullscreen viewers.
-const { highlight } = useSafeHighlight()
+const router = useRouter()
+// Tasks without a visible code trace do not need to load the editor.
+const MonacoEditor = defineAsyncComponent(() => import('@/components/monaco/MonacoEditor.vue'))
 
 const GROUP_ICONS: Record<string, string> = {
   docs: 'ph:file-text', tables: 'ph:table', chat: 'ph:chat-circle',
@@ -200,7 +197,7 @@ const editorHeight = computed(() => {
 
 function openInConsole() {
   sessionStorage.setItem('code-console-code', props.code)
-  window.location.assign(legacyHref(String(route.params.ws), 'developer/code-console'))
+  void router.push({ name: 'developer-code-console' })
 }
 
 function formatBytes(bytes: number): string {

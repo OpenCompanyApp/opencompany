@@ -7,13 +7,19 @@
       </div>
     </template>
 
+    <div v-else-if="loadError || !routineData || routineData.kind === 'builtin'" class="p-6 text-sm">
+      <p role="alert">{{ loadError?.message ?? 'This routine cannot be edited.' }}</p>
+      <Button size="sm" variant="ghost" @click="goBack">Back to routines</Button>
+    </div>
+
     <template v-else>
       <!-- Toolbar -->
-      <div class="flex items-center justify-between h-10 px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
+      <div class="flex flex-wrap items-center justify-between gap-y-1 py-1 md:flex-nowrap md:py-0 min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
+        <div class="flex basis-full md:basis-auto items-center gap-1.5 md:gap-3 min-w-0 flex-1">
           <button
             type="button"
             class="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
+            aria-label="Back to routines"
             @click="goBack"
           >
             <Icon name="ph:arrow-left" class="w-4 h-4" />
@@ -22,7 +28,8 @@
           <input
             v-model="form.name"
             type="text"
-            class="text-sm font-semibold text-neutral-900 dark:text-white bg-transparent border-none outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0 w-48 focus:ring-0"
+            class="text-sm font-semibold text-neutral-900 dark:text-white bg-transparent border-none outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0 w-full md:w-48 focus:ring-0"
+            aria-label="Routine name"
             placeholder="Untitled routine"
           />
 
@@ -62,8 +69,8 @@
             </span>
             <span class="w-px h-4 bg-neutral-200 dark:bg-neutral-700 shrink-0" />
             <a
-              :href="developerToolsRoute(workspaceRouteParams()).url"
-              target="_blank"
+              :href="developerToolsHref"
+              target="_blank" rel="noopener"
               class="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
             >
               <Icon name="ph:book-open" class="w-3.5 h-3.5" />
@@ -72,7 +79,7 @@
           </template>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="ml-auto flex items-center gap-1.5 shrink-0">
           <Button size="sm" variant="ghost" icon-left="ph:play-fill" :loading="running" :disabled="running || legacyScript" @click="handleRun">
             Run
           </Button>
@@ -86,13 +93,16 @@
         v-if="legacyScript"
         class="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
       >
-        This legacy script is disabled. Rewrite it as synchronous Ruby and save it to pin the routine to opencompany-code-v1 before running.
+        This legacy script is disabled. Rewrite it as synchronous Ruby and save it before running it.
       </div>
 
+      <p v-if="saveError || agentsError" role="alert" class="px-3 py-2 text-xs text-red-600 dark:text-red-400">
+        {{ saveError || agentsError?.message }}
+      </p>
       <!-- Main area: Editor + Sidebar -->
-      <div class="flex-1 min-h-0 flex">
+      <div class="flex-1 min-h-0 flex flex-col overflow-y-auto md:flex-row md:overflow-hidden">
         <!-- Editor panel -->
-        <div class="flex-1 min-w-0">
+        <div class="min-h-60 flex-1 min-w-0 md:min-h-0">
           <MonacoEditor
             v-model="content"
             :language="form.kind === 'script' ? 'ruby' : 'markdown'"
@@ -101,17 +111,18 @@
         </div>
 
         <!-- Right sidebar -->
-        <div class="w-72 shrink-0 border-l border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] overflow-y-auto">
+        <div class="w-full md:w-72 shrink-0 border-t md:border-t-0 md:border-l border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] overflow-y-auto">
           <div class="p-4 space-y-5">
             <!-- Agent -->
             <div class="space-y-1.5">
-              <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Agent</label>
+              <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider" for="routine-agent">Agent</label>
               <select
+                id="routine-agent"
                 v-model="form.agentId"
                 class="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
               >
-                <option value="" disabled>Select agent...</option>
-                <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+                <option value="" disabled>{{ agentsLoading ? 'Loading agents…' : 'Select agent…' }}</option>
+                <option v-for="agent in agents ?? []" :key="agent.id" :value="agent.id">
                   {{ agent.name }}
                 </option>
               </select>
@@ -175,6 +186,7 @@
             <ScriptRevisionHistory v-if="form.kind === 'script'" :routine-id="routineId" @select="form.script = $event" />
 
             <!-- Run History -->
+            <p v-if="runsError" role="alert" class="text-xs text-red-600 dark:text-red-400">{{ runsError.message }}</p>
             <template v-if="runs.length">
               <div class="border-t border-neutral-200 dark:border-neutral-700/60 -mx-4 px-4 pt-4">
                 <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-2">Recent Runs</label>
@@ -184,7 +196,7 @@
                     :key="run.id"
                     type="button"
                     class="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors group"
-                    @click="selectedRun = run"
+                    @click="selectedRunId = run.id"
                   >
                     <span
                       :class="[
@@ -198,7 +210,7 @@
                       {{ run.status }}
                     </span>
                     <span class="text-[10px] text-neutral-400 dark:text-neutral-500 shrink-0">
-                      {{ formatRelativeTime(run.createdAt) }}
+                      {{ formatRelativeTime(run.created_at) }}
                     </span>
                     <Icon name="ph:caret-right" class="w-3 h-3 text-neutral-300 dark:text-neutral-600 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </button>
@@ -241,8 +253,8 @@
               />
               {{ selectedRun.status }}
             </span>
-            <span v-if="selectedRun.runNumber" class="text-xs text-neutral-400 font-mono">
-              Run #{{ selectedRun.runNumber }}
+            <span v-if="selectedRun.run_number" class="text-xs text-neutral-400 font-mono">
+              Run #{{ selectedRun.run_number }}
             </span>
           </div>
 
@@ -250,15 +262,15 @@
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Created</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDateTime(selectedRun.createdAt) }}</p>
+              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDateTime(selectedRun.created_at) }}</p>
             </div>
             <div>
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Duration</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDuration(selectedRun.startedAt, selectedRun.completedAt) }}</p>
+              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDuration(selectedRun.started_at, selectedRun.completed_at) }}</p>
             </div>
-            <div v-if="selectedRun.agentName">
+            <div v-if="selectedRun.agent_name">
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Agent</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ selectedRun.agentName }}</p>
+              <p class="text-neutral-700 dark:text-neutral-200">{{ selectedRun.agent_name }}</p>
             </div>
           </div>
 
@@ -272,15 +284,12 @@
               <template v-else-if="selectedRun.result.output">
                 <p class="text-neutral-700 dark:text-neutral-200 whitespace-pre-wrap">{{ selectedRun.result.output }}</p>
               </template>
-              <template v-else-if="selectedRun.result.response">
-                <p class="text-neutral-700 dark:text-neutral-200 whitespace-pre-wrap">{{ selectedRun.result.response }}</p>
-              </template>
               <template v-else>
                 <p class="text-neutral-400 italic">No output</p>
               </template>
             </div>
-            <div v-if="selectedRun.result.execution_time_ms || selectedRun.result.generation_time_ms" class="mt-1.5 text-[11px] text-neutral-400">
-              {{ selectedRun.result.execution_time_ms ?? selectedRun.result.generation_time_ms }}ms
+            <div v-if="selectedRun.result.duration_ms != null" class="mt-1.5 text-[11px] text-neutral-400">
+              {{ selectedRun.result.duration_ms }}ms
             </div>
           </div>
         </div>
@@ -292,7 +301,7 @@
             v-if="selectedRun"
             size="sm"
             variant="ghost"
-            @click="router.visit(showTaskRoute(workspaceRouteParams({ id: selectedRun.id })))"
+            @click="openTask(selectedRun.id)"
           >
             View task
             <Icon name="ph:arrow-right" class="w-3.5 h-3.5 ml-1" />
@@ -304,175 +313,125 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { router } from '@inertiajs/vue3'
-import type { RoutineNotify, User } from '@/types'
-import Icon from '@/Components/shared/Icon.vue'
-import Button from '@/Components/shared/Button.vue'
-import Modal from '@/Components/shared/Modal.vue'
-import CronBuilder from '@/Components/routines/CronBuilder.vue'
-import ScriptRevisionHistory from '@/Components/routines/ScriptRevisionHistory.vue'
-import MonacoEditor from '@/Components/developer/MonacoEditor.vue'
-import { useApi } from '@/composables/useApi'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { routines } from '@/routes'
-import { tools as developerToolsRoute } from '@/routes/developer'
-import { show as showTaskRoute } from '@/routes/tasks'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import Icon from '@/components/shared/Icon.vue'
+import Button from '@/components/shared/Button.vue'
+import Modal from '@/components/shared/Modal.vue'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { legacyHref } from '@/shell/nav'
+import CronBuilder from '../components/CronBuilder.vue'
+import ScriptRevisionHistory from '../components/ScriptRevisionHistory.vue'
+import { useRoutine, useRoutineAgents, useRoutineRuns, type RoutineRun } from '../queries'
+import { useRoutineMutations } from '../mutations'
+import { canSaveRoutine, editorForm, routineInput, standardTimezones } from '../editorForm'
 
-const props = defineProps<{
-  routineId: string
-}>()
-
-const { workspaceRouteParams } = useWorkspace()
-const { fetchRoutine, updateRoutine, triggerRoutine, fetchAgents, fetchRoutineRuns } = useApi()
-
-const { data: routineData, loading } = fetchRoutine(props.routineId)
-const { data: agentsData } = fetchAgents()
-const { data: runsData } = fetchRoutineRuns(props.routineId)
-
-const agents = computed<User[]>(() => agentsData.value ?? [])
-const runs = computed(() => runsData.value ?? [])
-
-const saving = ref(false)
-const running = ref(false)
+const MonacoEditor = defineAsyncComponent(() => import('@/components/monaco/MonacoEditor.vue'))
+const router = useRouter()
+const route = useRoute()
+const routineId = computed(() => String(route.params.routineId))
+const { id, workspace } = useCurrentWorkspace()
+const { data: routineData, isPending: loading, error: loadError } = useRoutine(id, routineId)
+const { data: agents, isPending: agentsLoading, error: agentsError } = useRoutineAgents(id)
+const { data: runsData, error: runsError } = useRoutineRuns(id, routineId)
+const { update, run } = useRoutineMutations()
+const saving = update.isPending
+const running = run.isPending
+const runs = computed(() => runsData.value?.data ?? [])
+const saveError = ref('')
 const cursorLine = ref(1)
 const cursorColumn = ref(1)
-const selectedRun = ref<Record<string, any> | null>(null)
+const selectedRunId = ref<string>()
+const selectedRun = computed<RoutineRun | undefined>(() => runs.value.find(item => item.id === selectedRunId.value))
 const runModalOpen = computed({
-  get: () => selectedRun.value !== null,
-  set: (val: boolean) => { if (!val) selectedRun.value = null },
+  get: () => !!selectedRun.value,
+  set: (value: boolean) => { if (!value) selectedRunId.value = undefined },
 })
 
-const form = ref({
-  name: '',
-  kind: 'agent' as 'agent' | 'script',
-  agentId: '',
-  instructions: '',
-  script: '',
-  cronExpression: '0 9 * * 1-5',
-  timezone: 'UTC',
-  keepHistory: true,
-  notify: 'always' as RoutineNotify,
-})
-
-const legacyScript = computed(() => routineData.value?.kind === 'script'
-  && routineData.value?.scriptRuntime !== 'opencompany-code-v1')
-
+const form = ref(editorForm())
+const legacyScript = computed(() => routineData.value?.script_requires_validation === true)
+const timezones = computed(() => [...new Set([form.value.timezone, ...standardTimezones])])
+const isValid = computed(() => canSaveRoutine(form.value))
+const developerToolsHref = computed(() => router.resolve({
+  name: 'developer-tools', params: { ws: workspace.value?.slug },
+}).href)
 const content = computed({
   get: () => form.value.kind === 'script' ? form.value.script : form.value.instructions,
-  set: (val: string) => {
-    if (form.value.kind === 'script') {
-      form.value.script = val
-    } else {
-      form.value.instructions = val
-    }
+  set: (value: string) => {
+    if (form.value.kind === 'script') form.value.script = value
+    else form.value.instructions = value
   },
 })
 
-const timezones = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Sao_Paulo',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Europe/Amsterdam',
-  'Europe/Moscow',
-  'Asia/Dubai',
-  'Asia/Kolkata',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'Asia/Shanghai',
-  'Australia/Sydney',
-  'Pacific/Auckland',
-]
-
-// Populate form when routine data loads
-watch(routineData, (routine) => {
-  if (routine) {
-    form.value = {
-      name: routine.name,
-      kind: routine.kind === 'script' ? 'script' : 'agent',
-      agentId: routine.agentId ?? '',
-      instructions: routine.instructions || '',
-      script: routine.script || '',
-      cronExpression: routine.cronExpression,
-      timezone: routine.timezone,
-      keepHistory: routine.keepHistory ?? true,
-      notify: routine.notify ?? 'always',
-    }
-  }
+// Mount one draft per routine. Refetches may update run status, but never
+// replace unsaved editor text for the same workspace and routine.
+let loadedScope: string | undefined
+const activeScope = computed(() => `${id.value ?? ''}/${routineId.value}`)
+watch([activeScope, routineData], ([scope, routine]) => {
+  if (loadedScope === scope || !routine || routine.id !== routineId.value) return
+  loadedScope = scope
+  form.value = editorForm(routine)
+  selectedRunId.value = undefined
+  saveError.value = ''
 }, { immediate: true })
 
-const isValid = computed(() => {
-  if (!form.value.name.trim() || !form.value.agentId || !form.value.cronExpression) return false
-  if (form.value.kind === 'script') return !!form.value.script.trim()
-  return !!form.value.instructions.trim()
-})
-
 function goBack() {
-  router.visit(routines(workspaceRouteParams()))
+  void router.push({ name: 'routines' })
 }
 
-function formatDateTime(dateStr: string): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr)
-  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+function openTask(task: string) {
+  const slug = workspace.value?.slug
+  if (!slug) return
+  const path = `/w/${encodeURIComponent(slug)}/tasks/${encodeURIComponent(task)}`
+  const resolved = router.resolve(path)
+  if (resolved.name !== 'not-found') void router.push(path)
+  else window.location.assign(legacyHref(slug, `tasks/${encodeURIComponent(task)}`))
 }
 
-function formatDuration(startStr: string | null, endStr: string | null): string {
-  if (!startStr || !endStr) return '—'
-  const ms = new Date(endStr).getTime() - new Date(startStr).getTime()
+function formatDateTime(date: string): string {
+  return new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+function formatDuration(start: string | null, end: string | null): string {
+  if (!start || !end) return '—'
+  const ms = new Date(end).getTime() - new Date(start).getTime()
   if (ms < 1000) return `${ms}ms`
   if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
   return `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`
 }
 
-function formatRelativeTime(dateStr: string): string {
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now.getTime() - date.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return 'just now'
-  if (diffMins < 60) return `${diffMins}m ago`
-  const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return `${diffHours}h ago`
-  const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 7) return `${diffDays}d ago`
+function formatRelativeTime(value: string): string {
+  const date = new Date(value)
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`
+  if (minutes < 10080) return `${Math.floor(minutes / 1440)}d ago`
   return date.toLocaleDateString()
 }
 
 async function handleRun() {
-  if (running.value) return
-  running.value = true
+  const workspace = id.value
+  const scope = activeScope.value
+  if (!workspace || running.value) return
+  saveError.value = ''
   try {
-    await triggerRoutine(props.routineId)
-  } finally {
-    running.value = false
+    await run.mutateAsync({ workspace, routine: routineId.value })
+  } catch (error) {
+    if (scope === activeScope.value) saveError.value = error instanceof Error ? error.message : 'Could not queue routine.'
   }
 }
 
 async function handleSave() {
-  if (!isValid.value || saving.value) return
-  saving.value = true
+  const workspace = id.value
+  const scope = activeScope.value
+  if (!workspace || !isValid.value || saving.value) return
+  saveError.value = ''
   try {
-    await updateRoutine(props.routineId, {
-      name: form.value.name.trim(),
-      kind: form.value.kind,
-      agentId: form.value.agentId,
-      instructions: form.value.kind === 'agent' ? form.value.instructions.trim() : undefined,
-      script: form.value.kind === 'script' ? form.value.script : undefined,
-      cronExpression: form.value.cronExpression,
-      timezone: form.value.timezone,
-      keepHistory: form.value.keepHistory,
-      notify: form.value.notify,
-    })
-    router.visit(routines(workspaceRouteParams()))
-  } finally {
-    saving.value = false
+    await update.mutateAsync({ workspace, routine: routineId.value, body: routineInput(form.value) })
+    if (scope === activeScope.value) goBack()
+  } catch (error) {
+    if (scope === activeScope.value) saveError.value = error instanceof Error ? error.message : 'Could not save routine.'
   }
 }
 </script>

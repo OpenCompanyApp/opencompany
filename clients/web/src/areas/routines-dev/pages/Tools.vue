@@ -6,12 +6,12 @@
         <div class="flex items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-3">
-              <Link
-                :href="integrationsUrl()"
+              <a
+                :href="integrationsHref" aria-label="Back to integrations"
                 class="text-sm text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
               >
                 <Icon name="ph:arrow-left" class="w-4 h-4" />
-              </Link>
+              </a>
               <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Tool Catalog</h1>
             </div>
             <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1 ml-7">
@@ -64,8 +64,14 @@
         <span class="ml-2 text-sm text-neutral-500">Loading tool catalog...</span>
       </div>
 
+      <p v-if="loadError" role="alert" class="py-4 text-sm text-red-600 dark:text-red-400">
+        {{ loadError.message }}
+        <button type="button" class="ml-2 underline" @click="refetch()">Retry</button>
+      </p>
+      <p v-else-if="!loading && !sidebarItems.length" class="py-4 text-sm text-neutral-500">No tools available.</p>
+
       <!-- Mobile Nav (horizontal pills) -->
-      <div v-if="!loading" class="flex gap-1.5 overflow-x-auto pb-3 -mx-4 px-4 md:hidden shrink-0" style="-ms-overflow-style: none; scrollbar-width: none;">
+      <div v-if="!loading && !loadError" class="flex gap-1.5 overflow-x-auto pb-3 -mx-4 px-4 md:hidden shrink-0" style="-ms-overflow-style: none; scrollbar-width: none;">
         <button
           v-for="item in visibleSidebarItems"
           :key="'mobile-' + item.id"
@@ -86,7 +92,7 @@
       </div>
 
       <!-- Sidebar + Content -->
-      <div v-if="!loading" class="flex flex-col md:flex-row gap-4 md:gap-6 flex-1 min-h-0">
+      <div v-if="!loading && !loadError" class="flex flex-col md:flex-row gap-4 md:gap-6 flex-1 min-h-0">
         <!-- Desktop Sidebar -->
         <nav class="hidden md:flex w-48 shrink-0 flex-col gap-0.5 overflow-y-auto pb-6">
           <!-- Guides section -->
@@ -200,10 +206,10 @@
                 </div>
               </div>
               <div class="flex items-center gap-3 mt-2 ml-11 text-xs text-neutral-400 dark:text-neutral-500">
-                <span v-if="activeGroup.codeNamespace" class="font-mono">{{ activeGroup.codeNamespace }}.*</span>
+                <span v-if="activeGroup.code_namespace" class="font-mono">{{ activeGroup.code_namespace }}.*</span>
                 <span>{{ filteredTools.length }} {{ filteredTools.length === 1 ? 'tool' : 'tools' }}</span>
                 <span
-                  v-if="activeGroup.isIntegration && activeGroup.enabled === false"
+                  v-if="activeGroup.is_integration && activeGroup.enabled === false"
                   class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-400 dark:text-neutral-500"
                 >
                   not enabled
@@ -246,9 +252,9 @@
                   <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{{ tool.description }}</p>
 
                   <!-- Ruby function signature -->
-                  <div v-if="tool.codeFunction && activeGroup.codeNamespace" class="mt-2">
+                  <div v-if="tool.code_function && activeGroup.code_namespace" class="mt-2">
                     <code
-                      v-html="highlightSignature(buildCodeSignature(tool, activeGroup.codeNamespace))"
+                      v-html="highlightSignature(buildCodeSignature(tool, activeGroup.code_namespace))"
                       class="text-xs font-mono bg-neutral-50 dark:bg-neutral-900/50 border border-neutral-200 dark:border-neutral-700/50 px-2 py-1 rounded inline-block code-sig"
                     />
                   </div>
@@ -262,7 +268,7 @@
                   <!-- Full description (when different from short) -->
                   <div
                     v-if="hasFullDescription(tool)"
-                    v-html="renderMarkdown(tool.fullDescription!)"
+                    v-html="renderMarkdown(tool.full_description!)"
                     class="tool-description mt-2 text-xs text-neutral-600 dark:text-neutral-300"
                   />
 
@@ -297,7 +303,7 @@
                           <span class="text-[10px] text-neutral-400 dark:text-neutral-500 mr-1">values:</span>
                           <code
                             v-for="val in param.enum"
-                            :key="val"
+                            :key="String(val)"
                             class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400"
                           >
                             {{ val }}
@@ -326,10 +332,10 @@
             </div>
 
             <!-- Supplementary package-owned script docs -->
-            <div v-if="activeGroup.scriptDocs" class="mt-8 pt-6 border-t border-neutral-200 dark:border-neutral-700">
+            <div v-if="activeGroup.script_docs" class="mt-8 pt-6 border-t border-neutral-200 dark:border-neutral-700">
               <h3 class="text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-3">Supplementary Documentation</h3>
               <div
-                v-html="renderMarkdown(activeGroup.scriptDocs)"
+                v-html="renderMarkdown(activeGroup.script_docs)"
                 class="prose-doc"
               />
             </div>
@@ -341,75 +347,41 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import { index as toolCatalogIndex } from '@/actions/App/Http/Controllers/Api/ToolCatalogController'
-import Icon from '@/Components/shared/Icon.vue'
-import { useWorkspace } from '@/composables/useWorkspace'
+import { ref, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import type { components } from '@/api/schema'
+import Icon from '@/components/shared/Icon.vue'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useMarkdown } from '@/composables/useMarkdown'
-import { wayfinderRequest } from '@/utils/wayfinder'
+import { legacyHref, nav } from '@/shell/nav'
+import { useToolCatalog } from '../queries'
 
-const { integrationsUrl } = useWorkspace()
+type ToolEntry = components['schemas']['DeveloperTool']
+const { id, workspace } = useCurrentWorkspace()
+const router = useRouter()
 const { renderMarkdown } = useMarkdown()
-
-interface ToolParameter {
-  name: string
-  type: string | string[]
-  required: boolean
-  description?: string
-  enum?: string[]
-  items?: { type: string }
-  properties?: Record<string, { type: string; description?: string }>
-}
-
-interface ToolEntry {
-  slug: string
-  name: string
-  description: string
-  fullDescription?: string
-  type: 'read' | 'write'
-  icon: string
-  parameters: ToolParameter[]
-  codeFunction?: string
-  returns?: Record<string, unknown>
-}
-
-interface AppGroup {
-  name: string
-  description: string
-  icon: string
-  logo?: string
-  isIntegration: boolean
-  enabled?: boolean
-  tools: ToolEntry[]
-  codeNamespace?: string
-  scriptDocs?: string
-}
-
-interface StaticDoc {
-  slug: string
-  title: string
-  content: string
-}
-
-type ToolCatalogResponse = AppGroup[] | {
-  groups?: AppGroup[]
-  staticDocs?: StaticDoc[]
-}
+const integrationsHref = computed(() => {
+  const slug = workspace.value?.slug
+  if (!slug) return undefined
+  const destination = nav.find(item => item.id === 'integrations')
+  return destination?.route
+    ? router.resolve({ name: destination.route, params: { ws: slug } }).href
+    : legacyHref(slug, destination?.legacy_href ?? 'integrations')
+})
 
 interface SidebarItem {
   id: string
   label: string
   icon: string
-  logo?: string
+  logo?: string | null
   toolCount?: number
-  enabled?: boolean
+  enabled?: boolean | null
   section: 'guide' | 'builtin' | 'integration' | 'mcp'
 }
 
-const loading = ref(true)
-const groups = ref<AppGroup[]>([])
-const staticDocs = ref<StaticDoc[]>([])
+const { data: catalog, isPending: loading, error: loadError, refetch } = useToolCatalog(id)
+const groups = computed(() => catalog.value?.groups ?? [])
+const staticDocs = computed(() => catalog.value?.static_docs ?? [])
 const searchQuery = ref('')
 const activeItem = ref<string | null>(null)
 const showAllIntegrations = ref(false)
@@ -430,8 +402,8 @@ const sidebarItems = computed<SidebarItem[]>(() => {
 
   // App groups
   for (const group of groups.value) {
-    const isMcp = group.name.startsWith('mcp_') || group.codeNamespace?.startsWith('app.mcp.')
-    const section = isMcp ? 'mcp' : group.isIntegration ? 'integration' : 'builtin'
+    const isMcp = group.name.startsWith('mcp_') || group.code_namespace?.startsWith('app.mcp.')
+    const section = isMcp ? 'mcp' : group.is_integration ? 'integration' : 'builtin'
 
     items.push({
       id: `group:${group.name}`,
@@ -488,8 +460,8 @@ const filteredTools = computed(() => {
     t => t.slug.includes(q)
       || t.name.toLowerCase().includes(q)
       || t.description.toLowerCase().includes(q)
-      || (t.fullDescription && t.fullDescription.toLowerCase().includes(q))
-      || (t.codeFunction && t.codeFunction.toLowerCase().includes(q))
+      || (t.full_description && t.full_description.toLowerCase().includes(q))
+      || (t.code_function && t.code_function.toLowerCase().includes(q))
   )
 })
 
@@ -505,7 +477,7 @@ watch(searchQuery, (q) => {
       t => t.slug.includes(qLower)
         || t.name.toLowerCase().includes(qLower)
         || t.description.toLowerCase().includes(qLower)
-        || (t.fullDescription && t.fullDescription.toLowerCase().includes(qLower))
+        || (t.full_description && t.full_description.toLowerCase().includes(qLower))
     )
     if (hasMatches) return
   }
@@ -516,7 +488,7 @@ watch(searchQuery, (q) => {
       t => t.slug.includes(qLower)
         || t.name.toLowerCase().includes(qLower)
         || t.description.toLowerCase().includes(qLower)
-        || (t.fullDescription && t.fullDescription.toLowerCase().includes(qLower))
+        || (t.full_description && t.full_description.toLowerCase().includes(qLower))
     )
     if (hasMatches) {
       activeItem.value = `group:${group.name}`
@@ -526,7 +498,7 @@ watch(searchQuery, (q) => {
 })
 
 const hasFullDescription = (tool: ToolEntry) => {
-  return tool.fullDescription && tool.fullDescription !== tool.description
+  return tool.full_description && tool.full_description !== tool.description
 }
 
 const hasReturnContract = (tool: ToolEntry) => {
@@ -543,9 +515,9 @@ const formatType = (type: string | string[]) => {
 }
 
 const buildCodeSignature = (tool: ToolEntry, namespace: string) => {
-  if (!tool.codeFunction) return ''
+  if (!tool.code_function) return ''
   const params = (tool.parameters || []).map(p => p.required ? p.name + ':' : p.name + ': optional')
-  return `${namespace}.${tool.codeFunction}(${params.join(', ')})`
+  return `${namespace}.${tool.code_function}(${params.join(', ')})`
 }
 
 const highlightSignature = (sig: string): string => {
@@ -581,31 +553,14 @@ const sidebarButtonClass = (id: string, dimmed = false) => [
       : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
 ]
 
-onMounted(async () => {
-  try {
-    const { data } = await wayfinderRequest<ToolCatalogResponse>(toolCatalogIndex())
-
-    // Handle both old (array) and new (object) response shapes
-    if (Array.isArray(data)) {
-      groups.value = data
-      staticDocs.value = []
-    } else {
-      groups.value = data.groups || []
-      staticDocs.value = data.staticDocs || []
-    }
-
-    // Auto-select first guide or first group
-    if (staticDocs.value.length > 0) {
-      activeItem.value = `doc:${staticDocs.value[0].slug}`
-    } else if (groups.value.length > 0) {
-      activeItem.value = `group:${groups.value[0].name}`
-    }
-  } catch (err) {
-    console.error('Failed to load tool catalog:', err)
-  } finally {
-    loading.value = false
-  }
+watch(id, () => {
+  activeItem.value = null
+  searchQuery.value = ''
+  showAllIntegrations.value = false
 })
+watch(sidebarItems, items => {
+  if (!items.some(item => item.id === activeItem.value)) activeItem.value = items[0]?.id ?? null
+}, { immediate: true })
 </script>
 
 <style scoped>

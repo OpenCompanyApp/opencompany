@@ -111,6 +111,11 @@ jobs:
       - run: npm ci --workspace @opencompany/web --ignore-scripts
       - run: npm run build --workspace @opencompany/web
       - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
+      - name: Install the pinned mruby engine for the developer console
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/install-ruby-engine.sh | sed -n '/^RUBY_ENGINE_\(BINARY\|SHA256\)=/p' >> "$GITHUB_ENV"
       - name: Run smoke tests against Laravel and Reverb
         run: |
           php artisan reverb:start --host=127.0.0.1 --port=8080 > reverb.log 2>&1 &

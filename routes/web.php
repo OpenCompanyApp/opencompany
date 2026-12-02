@@ -156,20 +156,12 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         Route::get('/approvals', WorkSpaRedirectController::class)->name('approvals');
         Route::get('/approvals/{id}', WorkSpaRedirectController::class)->whereUuid('id')->name('approvals.show');
 
-        // Routines (Inertia is frozen: renamed from Automation, no new pages)
-        Route::get('/routines/create', function () {
-            return Inertia::render('Routines/Create');
-        })->name('routines.create');
-
-        Route::get('/routines/{id}/edit', function () {
-            return Inertia::render('Routines/Edit', [
-                'routineId' => request()->route('id'),
-            ]);
-        })->name('routines.edit');
-
-        Route::get('/routines', function () {
-            return Inertia::render('Routines');
-        })->name('routines');
+        // Bookmarks receive a 302. Inertia links need a full navigation to leave
+        // their client shell. Both paths preserve the original query bytes.
+        $redirectRoutinesDev = static fn () => Inertia::location(SpaLinks::path(request()->getRequestUri()));
+        Route::get('/routines/create', $redirectRoutinesDev)->name('routines.create');
+        Route::get('/routines/{id}/edit', $redirectRoutinesDev)->name('routines.edit');
+        Route::get('/routines', $redirectRoutinesDev)->name('routines');
 
         // Organization
         Route::get('/org', fn () => $redirectToSpa('org'))->name('org');
@@ -184,15 +176,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             return Inertia::render('Integrations');
         })->name('integrations');
 
-        // Developer tools catalog
-        Route::get('/developer/tools', function () {
-            return Inertia::render('Developer/Tools');
-        })->name('developer.tools');
-
-        // Capability-empty mruby console
-        Route::get('/developer/code-console', function () {
-            return Inertia::render('Developer/CodeConsole');
-        })->name('developer.code-console');
+        Route::get('/developer/tools', $redirectRoutinesDev)->name('developer.tools');
+        Route::get('/developer/code-console', $redirectRoutinesDev)->name('developer.code-console');
 
         // Calendar
         Route::get('/calendar', function () {

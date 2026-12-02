@@ -31,6 +31,10 @@ tags:
     description: Workspace conversations, messages and attachments.
   - name: People
     description: Human workspace members and self-reported presence.
+  - name: Routines
+    description: Workspace routine definitions, schedules and run history.
+  - name: Developer tools
+    description: Tool reference and isolated mruby execution.
   - name: Tables
     description: Workspace tables, schemas, saved views and row data.
   - name: Lists
@@ -1889,6 +1893,563 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RealtimeAuthorization'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRoutines
+      summary: List workspace routines
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - validation_failed
+        - rate_limited
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List workspace routines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutinePage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createRoutine
+      summary: Create a routine
+      tags:
+        - Routines
+      description: Creates an active routine. Script source must compile with the installed runtime before it is saved.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoutineInput'
+      responses:
+        '201':
+          description: Create a routine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getRoutine
+      summary: Read a routine
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - rate_limited
+      responses:
+        '200':
+          description: Read a routine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateRoutine
+      summary: Update a routine
+      tags:
+        - Routines
+      description: Omitted fields are preserved. Set is_active to pause or enable. Built-in routines cannot be changed.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoutineInput'
+      responses:
+        '200':
+          description: Update a routine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteRoutine
+      summary: Delete a routine
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Routine removed. Built-in routines return validation_failed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: listRoutineRuns
+      summary: List routine run history
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - validation_failed
+        - rate_limited
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List routine run history.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRunPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: startRoutineRun
+      summary: Queue a manual routine run
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '202':
+          description: Accepted for background dispatch. Run history is available once the runtime records the run.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/script-revisions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: listRoutineScriptRevisions
+      summary: List routine script revision metadata
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - validation_failed
+        - rate_limited
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List routine script revision metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineScriptRevisionPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/script-revisions/{revision}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: revision
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getRoutineScriptRevision
+      summary: Read an immutable script revision
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - rate_limited
+      responses:
+        '200':
+          description: Read an immutable script revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineScriptRevisionDetail'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routine-deletions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: deleteRoutines
+      summary: Delete selected routines
+      tags:
+        - Routines
+      description: All IDs must resolve inside the workspace. Built-in routines are skipped.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineSelection'
+      responses:
+        '200':
+          description: Delete selected routines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineDeletionCounts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routine-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: startRoutineRuns
+      summary: Queue manual runs for selected routines
+      tags:
+        - Routines
+      description: All IDs must resolve inside the workspace. Paused routines are skipped.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineSelection'
+      responses:
+        '202':
+          description: Queue manual runs for selected routines.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineDispatchCounts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routine-schedule-preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewRoutineSchedule
+      summary: Preview the next five occurrences of a cron schedule
+      tags:
+        - Routines
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - validation_failed
+        - rate_limited
+      parameters:
+        - name: cron_expression
+          in: query
+          required: true
+          description: Cron expression evaluated from the server clock.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: timezone
+          in: query
+          description: IANA timezone for the schedule.
+          schema:
+            type: string
+            default: UTC
+      responses:
+        '200':
+          description: Preview the next five occurrences of a cron schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineSchedulePreview'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/developer/tool-catalog:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getToolCatalog
+      summary: Read the workspace developer tool catalog
+      tags:
+        - Developer tools
+      description: Reference documentation for tool signatures. Catalog entries do not grant execution capabilities.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - rate_limited
+      responses:
+        '200':
+          description: Read the workspace developer tool catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeveloperToolCatalog'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/developer/code-executions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: executeConsoleCode
+      summary: Validate or execute source in the isolated developer console
+      tags:
+        - Developer tools
+      description: The console has no app capabilities. Syntax and runtime diagnostics are reported in the execution result.
+      x-error-codes:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - csrf_mismatch
+        - validation_failed
+        - rate_limited
+        - role_read_only
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConsoleExecutionInput'
+      responses:
+        '200':
+          description: Validate or execute source in the isolated developer console.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsoleExecution'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -6923,6 +7484,755 @@ components:
         channel_data:
           type: string
           description: JSON-encoded presence member data.
+    RoutineAgent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    Routine:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - kind
+        - built_in_key
+        - agent
+        - instructions
+        - script
+        - script_runtime
+        - script_requires_validation
+        - script_digest
+        - script_engine_digest
+        - script_validated_at
+        - version
+        - mode
+        - notify
+        - cron_expression
+        - timezone
+        - is_active
+        - last_run_at
+        - next_run_at
+        - run_count
+        - consecutive_failures
+        - keep_history
+        - last_error
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        kind:
+          type: string
+          enum:
+            - agent
+            - script
+            - builtin
+        built_in_key:
+          type:
+            - string
+            - 'null'
+        agent:
+          oneOf:
+            - $ref: '#/components/schemas/RoutineAgent'
+            - type: 'null'
+        instructions:
+          type:
+            - string
+            - 'null'
+        script:
+          type:
+            - string
+            - 'null'
+        script_runtime:
+          type:
+            - string
+            - 'null'
+        script_requires_validation:
+          type: boolean
+        script_digest:
+          type:
+            - string
+            - 'null'
+        script_engine_digest:
+          type:
+            - string
+            - 'null'
+        script_validated_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+        mode:
+          type: string
+          enum:
+            - act
+            - read_only
+        notify:
+          type: string
+          enum:
+            - always
+            - if_new
+            - on_failure
+        cron_expression:
+          type: string
+        timezone:
+          type: string
+        is_active:
+          type: boolean
+        last_run_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        next_run_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        run_count:
+          type: integer
+          minimum: 0
+        consecutive_failures:
+          type: integer
+          minimum: 0
+        keep_history:
+          type: boolean
+        last_error:
+          type:
+            - string
+            - 'null'
+    RoutinePage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Routine'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    CreateRoutineInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - agent_id
+        - cron_expression
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+        kind:
+          type: string
+          enum:
+            - agent
+            - script
+        agent_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        script:
+          type: string
+          minLength: 1
+          maxLength: 524288
+        mode:
+          type: string
+          enum:
+            - act
+            - read_only
+        notify:
+          type: string
+          enum:
+            - always
+            - if_new
+            - on_failure
+        cron_expression:
+          type: string
+          minLength: 1
+          maxLength: 255
+        timezone:
+          type: string
+          minLength: 1
+          description: IANA timezone for the schedule.
+        keep_history:
+          type: boolean
+      if:
+        properties:
+          kind:
+            const: script
+        required:
+          - kind
+      then:
+        properties:
+          script: {}
+        required:
+          - script
+      else:
+        properties:
+          instructions: {}
+        required:
+          - instructions
+    UpdateRoutineInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 10000
+        kind:
+          type: string
+          enum:
+            - agent
+            - script
+        agent_id:
+          type: string
+          minLength: 1
+          maxLength: 255
+        instructions:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        script:
+          type: string
+          minLength: 1
+          maxLength: 524288
+        mode:
+          type: string
+          enum:
+            - act
+            - read_only
+        notify:
+          type: string
+          enum:
+            - always
+            - if_new
+            - on_failure
+        cron_expression:
+          type: string
+          minLength: 1
+          maxLength: 255
+        timezone:
+          type: string
+          minLength: 1
+          description: IANA timezone for the schedule.
+        keep_history:
+          type: boolean
+        is_active:
+          type: boolean
+      allOf:
+        - if:
+            properties:
+              kind:
+                const: script
+            required:
+              - kind
+          then:
+            properties:
+              script: {}
+            required:
+              - script
+        - if:
+            properties:
+              kind:
+                const: agent
+            required:
+              - kind
+          then:
+            properties:
+              instructions: {}
+            required:
+              - instructions
+    RoutineRunResult:
+      type: object
+      additionalProperties: false
+      required:
+        - error
+        - output
+        - duration_ms
+      properties:
+        error:
+          type:
+            - string
+            - 'null'
+        output:
+          type:
+            - string
+            - 'null'
+        duration_ms:
+          type:
+            - number
+            - 'null'
+    RoutineRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - status
+        - run_number
+        - routine_version
+        - agent_name
+        - started_at
+        - completed_at
+        - created_at
+        - result
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - active
+            - paused
+            - completed
+            - failed
+            - cancelled
+        run_number:
+          type:
+            - integer
+            - 'null'
+        routine_version:
+          type:
+            - integer
+            - 'null'
+        agent_name:
+          type:
+            - string
+            - 'null'
+        started_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/RoutineRunResult'
+            - type: 'null'
+    RoutineRunPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineRun'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    RoutineScriptRevision:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - runtime
+        - source_digest
+        - engine_digest
+        - status
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        runtime:
+          type:
+            - string
+            - 'null'
+        source_digest:
+          type: string
+        engine_digest:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+          enum:
+            - validated
+            - unadmitted
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    RoutineScriptRevisionPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineScriptRevision'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    RoutineScriptRevisionDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - runtime
+        - source_digest
+        - engine_digest
+        - status
+        - created_at
+        - source
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        runtime:
+          type:
+            - string
+            - 'null'
+        source_digest:
+          type: string
+        engine_digest:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+          enum:
+            - validated
+            - unadmitted
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        source:
+          type: string
+    RoutineSelection:
+      type: object
+      additionalProperties: false
+      required:
+        - routine_ids
+      properties:
+        routine_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 255
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+    RoutineDeletionCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted
+      properties:
+        deleted:
+          type: integer
+          minimum: 0
+    RoutineDispatchCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - triggered
+        - skipped
+      properties:
+        triggered:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+    RoutineSchedulePreview:
+      type: object
+      additionalProperties: false
+      required:
+        - next_runs
+      properties:
+        next_runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Timestamp'
+          minItems: 5
+          maxItems: 5
+    DeveloperToolParameter:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - type
+        - required
+        - description
+        - enum
+        - items
+        - properties
+      properties:
+        name:
+          type: string
+        type:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        required:
+          type: boolean
+        description:
+          type:
+            - string
+            - 'null'
+        enum:
+          type:
+            - array
+            - 'null'
+          items: {}
+        items:
+          type:
+            - object
+            - 'null'
+          additionalProperties: true
+        properties:
+          type:
+            - object
+            - 'null'
+          additionalProperties:
+            type: object
+            additionalProperties: true
+    DeveloperTool:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - name
+        - description
+        - full_description
+        - type
+        - icon
+        - code_function
+        - returns
+        - parameters
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        full_description:
+          type:
+            - string
+            - 'null'
+        type:
+          type: string
+          enum:
+            - read
+            - write
+        icon:
+          type: string
+        code_function:
+          type:
+            - string
+            - 'null'
+        returns:
+          type: object
+          additionalProperties: true
+        parameters:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeveloperToolParameter'
+    DeveloperToolGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+        - icon
+        - logo
+        - is_integration
+        - enabled
+        - code_namespace
+        - script_docs
+        - tools
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        logo:
+          type:
+            - string
+            - 'null'
+        is_integration:
+          type: boolean
+        enabled:
+          type:
+            - boolean
+            - 'null'
+        code_namespace:
+          type:
+            - string
+            - 'null'
+        script_docs:
+          type:
+            - string
+            - 'null'
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeveloperTool'
+    DeveloperStaticDoc:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title
+        - content
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+    DeveloperToolCatalog:
+      type: object
+      additionalProperties: false
+      required:
+        - groups
+        - static_docs
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeveloperToolGroup'
+        static_docs:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeveloperStaticDoc'
+    ConsoleExecutionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 524288
+        mode:
+          type: string
+          enum:
+            - validate
+            - execute
+          default: execute
+    ConsoleDiagnostic:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - message
+        - line
+        - column
+        - suggestion
+        - retryable
+        - effect_status
+      properties:
+        type:
+          type: string
+        message:
+          type: string
+        line:
+          type:
+            - integer
+            - 'null'
+        column:
+          type:
+            - integer
+            - 'null'
+        suggestion:
+          type:
+            - string
+            - 'null'
+        retryable:
+          type: boolean
+        effect_status:
+          type: string
+          enum:
+            - none
+            - pending
+            - denied
+            - unknown
+            - succeeded
+    ConsoleExecution:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - validated_only
+        - output
+        - output_truncated
+        - return_value
+        - execution_time_ms
+        - cpu_time_ms
+        - peak_memory_bytes
+        - error
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        validated_only:
+          type: boolean
+        output:
+          type: string
+        output_truncated:
+          type: boolean
+        return_value:
+          description: JSON-compatible return value, or null when no value was returned.
+        execution_time_ms:
+          type: number
+        cpu_time_ms:
+          type:
+            - number
+            - 'null'
+        peak_memory_bytes:
+          type:
+            - integer
+            - 'null'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/ConsoleDiagnostic'
+            - type: 'null'
     SetupStatus:
       type: object
       additionalProperties: false

@@ -14,7 +14,7 @@ const monacoWorkerUrl = () => {
   return editorWorkerBlobUrl
 }
 
-// Must be set BEFORE monaco-editor is imported — it checks this on load
+// Monaco requests this worker when the editor creates its first model.
 self.MonacoEnvironment = {
   getWorker() {
     // Production assets are served from the same origin, so the emitted
@@ -33,6 +33,7 @@ self.MonacoEnvironment = {
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import 'monaco-editor/esm/vs/basic-languages/ruby/ruby.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js'
 
 let initialized = false
 
@@ -117,11 +118,6 @@ export function setupMonaco() {
       'scrollbarSlider.activeBackground': '#5a5a5a',
     },
   })
-}
-
-// Expose for debugging/testing
-if (import.meta.env.DEV) {
-  ;(window as any).__monaco = monaco
 }
 
 export { monaco }

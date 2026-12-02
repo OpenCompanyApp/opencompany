@@ -7,10 +7,16 @@ use App\Jobs\RunBuiltinRoutineJob;
 use App\Jobs\RunRoutineJob;
 use App\Models\Routine;
 use App\Models\Task;
+use App\Models\User;
 use App\Services\ScriptAdmission;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Workspace routine management use cases (API and UI).
@@ -36,10 +42,7 @@ class ManageRoutines
     /** @return Collection<int, Routine> */
     public function list(): Collection
     {
-        return Routine::forWorkspace()
-            ->with(['agent', 'channel', 'createdBy'])
-            ->orderBy('name')
-            ->get();
+        return $this->routineQuery()->orderBy('name')->get();
     }
 
     /**
@@ -77,9 +80,7 @@ class ManageRoutines
 
     public function show(string $id): Routine
     {
-        return Routine::forWorkspace()
-            ->with(['agent', 'channel', 'createdBy'])
-            ->findOrFail($id);
+        return $this->routineQuery()->findOrFail($id);
     }
 
     /**
@@ -191,11 +192,7 @@ class ManageRoutines
      */
     public function runs(string $id): array
     {
-        return Task::forWorkspace()
-            ->with(['agent'])
-            ->where('source', Task::SOURCE_ROUTINE)
-            ->whereJsonContains('context->routine_id', $id)
-            ->orderByDesc('created_at')
+        return $this->runQuery($id)->orderByDesc('created_at')
             ->limit(20)
             ->get()
             ->map(fn (Task $task) => [
@@ -230,6 +227,75 @@ class ManageRoutines
             fn ($run) => $run->toIso8601String(),
             (new RoutineSchedule($cronExpression, $timezone))->nextRuns(5),
         );
+    }
+
+    /** @return Builder<Routine> Workspace routine inventory for either HTTP contract. */
+    public function routineQuery(): Builder
+    {
+        return Routine::forWorkspace()->with(['agent', 'channel', 'createdBy']);
+    }
+
+    /** @return Builder<Task> Queued task history for a caller-scoped routine ID. */
+    public function runQuery(string $routineId): Builder
+    {
+        return Task::forWorkspace()
+            ->with(['agent'])
+            ->where('source', Task::SOURCE_ROUTINE)
+            ->whereJsonContains('context->routine_id', $routineId);
+    }
+
+    /**
+     * Return revision metadata for an already scoped parent. Source is omitted
+     * from list queries and explicitly selected only for an individual revision.
+     */
+    public function revisionQuery(Routine $routine): QueryBuilder
+    {
+        return DB::table('routine_script_revisions')
+            ->where('workspace_id', workspace()->id)
+            ->where('routine_id', $routine->id)
+            ->select(['id', 'runtime', 'source_digest', 'engine_digest', 'status', 'created_at']);
+    }
+
+    /** Read one immutable source without admitting or executing it. */
+    public function revision(Routine $routine, string $revision): object
+    {
+        $row = $this->revisionQuery($routine)->addSelect('source')->where('id', $revision)->first();
+        abort_if($row === null, 404);
+
+        return $row;
+    }
+
+    /** Resolve an assigned agent inside this workspace, concealing foreign IDs. */
+    public function assignedAgent(string $id): User
+    {
+        return User::query()->where('workspace_id', workspace()->id)
+            ->where('type', 'agent')->findOrFail($id);
+    }
+
+    /**
+     * Resolve the complete selection before any queued or destructive action.
+     * Legacy bulk operations keep their historical best-effort behavior.
+     *
+     * @param  list<string>  $ids
+     */
+    public function assertSelectionExists(array $ids): void
+    {
+        abort_unless(Routine::forWorkspace()->whereIn('id', $ids)->count() === count($ids), 404);
+    }
+
+    /**
+     * Resolve the next five instants for the public contract. A syntactically
+     * valid schedule can still be impossible, such as February 31.
+     *
+     * @return array<int, Carbon>
+     */
+    public function scheduledTimes(string $expression, string $timezone): array
+    {
+        try {
+            return (new RoutineSchedule($expression, $timezone))->nextRuns();
+        } catch (RuntimeException) {
+            throw ValidationException::withMessages(['cron_expression' => 'The cron expression has no upcoming occurrence.']);
+        }
     }
 
     /** Manual dispatch; no trigger event, so the run starts a root chain. */

@@ -1,8 +1,8 @@
 <template>
   <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
     <!-- Header -->
-    <header class="h-14 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-4 bg-white dark:bg-neutral-900 shrink-0">
-      <span class="text-lg font-semibold text-neutral-900 dark:text-white">Routines</span>
+    <header class="min-h-14 py-2 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center gap-2 md:gap-4 bg-white dark:bg-neutral-900 shrink-0">
+      <h1 class="text-lg font-semibold text-neutral-900 dark:text-white">Routines</h1>
 
       <!-- Bulk actions toolbar -->
       <div v-if="selectedIds.size > 0" class="flex items-center gap-3">
@@ -21,7 +21,7 @@
       </div>
 
       <!-- Status tabs -->
-      <div v-else-if="!loading" class="hidden md:flex items-center gap-0.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg p-0.5">
+      <div v-else-if="!loading && !loadError" class="hidden md:flex items-center gap-0.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg p-0.5">
         <button
           v-for="s in statusTabs"
           :key="s.value"
@@ -39,17 +39,18 @@
         </button>
       </div>
 
-      <div class="ml-auto flex items-center gap-2">
-        <SearchInput
-          v-model="searchQuery"
-          placeholder="Search..."
-          variant="ghost"
-          size="sm"
-          :clearable="true"
-          :debounce="300"
-          class="w-36 lg:w-48 shrink-0"
-        />
-        <Button variant="primary" size="sm" icon-left="ph:plus" @click="router.visit(createRoutineRoute(workspaceRouteParams()))">
+      <div class="ml-auto flex min-w-0 items-center gap-2">
+        <div class="w-32 md:w-36 lg:w-48 min-w-0">
+          <SearchInput
+            v-model="searchQuery"
+            placeholder="Search..."
+            variant="ghost"
+            size="sm"
+            :clearable="true"
+            :debounce="300"
+          />
+        </div>
+        <Button variant="primary" size="sm" icon-left="ph:plus" class="shrink-0" @click="router.push({ name: 'routine-create' })">
           New
         </Button>
       </div>
@@ -63,6 +64,11 @@
           <div v-for="i in 4" :key="i" class="h-20 rounded-lg bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
         </div>
 
+        <p v-else-if="loadError" role="alert" class="py-16 text-center text-sm text-red-600 dark:text-red-400">
+          {{ loadError.message }}
+          <Button size="sm" variant="ghost" @click="refetch()">Retry</Button>
+        </p>
+
         <!-- Empty -->
         <div v-else-if="routines.length === 0" class="py-16 text-center">
           <div class="w-16 h-16 rounded-2xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mx-auto mb-5">
@@ -73,7 +79,7 @@
             Schedule agents to run automatically — daily standups, weekly reports,
             hourly monitoring, or anything you can imagine.
           </p>
-          <Button variant="primary" icon-left="ph:plus" @click="router.visit(createRoutineRoute(workspaceRouteParams()))">
+          <Button variant="primary" icon-left="ph:plus" @click="router.push({ name: 'routine-create' })">
             Create your first routine
           </Button>
         </div>
@@ -89,7 +95,8 @@
         <div v-else class="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 bg-white dark:bg-neutral-900">
           <!-- Select all row -->
           <div class="px-4 py-2 flex items-center gap-3">
-            <Checkbox :checked="allSelected" @update:checked="toggleSelectAll()" />
+            <label for="select-all-routines" class="sr-only">Select all routines</label>
+            <Checkbox id="select-all-routines" :checked="allSelected" @update:checked="toggleSelectAll()" />
             <span class="text-xs text-neutral-400 dark:text-neutral-500">
               {{ filteredRoutines.length }} routine{{ filteredRoutines.length !== 1 ? 's' : '' }}
             </span>
@@ -99,8 +106,9 @@
             v-for="routine in filteredRoutines"
             :key="routine.id"
             :class="[
-              'px-4 py-3.5 transition-colors',
-              routine.isActive
+              'relative px-4 py-3.5 transition-colors',
+              openMenuId === routine.id && 'z-20',
+              routine.is_active
                 ? 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
                 : 'opacity-60 hover:opacity-80',
               selectedIds.has(routine.id) && 'bg-neutral-50 dark:bg-neutral-800/50',
@@ -109,7 +117,8 @@
             <div class="flex items-start gap-3">
               <!-- Selection checkbox -->
               <div class="shrink-0 mt-1.5">
-                <Checkbox :checked="selectedIds.has(routine.id)" @update:checked="toggleSelection(routine.id)" />
+                <label :for="`select-routine-${routine.id}`" class="sr-only">Select {{ routine.name }}</label>
+                <Checkbox :id="`select-routine-${routine.id}`" :checked="selectedIds.has(routine.id)" @update:checked="toggleSelection(routine.id)" />
               </div>
 
               <!-- Status icon badge -->
@@ -120,8 +129,8 @@
               <!-- Content -->
               <div class="flex-1 min-w-0">
                 <!-- Title + schedule -->
-                <div class="flex items-center gap-2">
-                  <p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{{ routine.name }}</p>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
+                  <p class="text-sm font-medium text-neutral-900 dark:text-white truncate max-w-full basis-full md:basis-auto">{{ routine.name }}</p>
                   <span
                     :class="[
                       'px-1.5 py-0.5 text-[10px] font-medium rounded shrink-0',
@@ -143,7 +152,7 @@
                 <div class="flex items-center gap-2 mt-1 text-xs">
                   <span
                     v-if="routine.agent"
-                    class="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300"
+                    class="inline-flex shrink-0 items-center gap-1 text-neutral-600 dark:text-neutral-300"
                   >
                     <Icon name="ph:robot" class="w-3 h-3" />
                     {{ routine.agent.name }}
@@ -155,28 +164,28 @@
 
                 <!-- Stats row -->
                 <div class="flex items-center gap-3 mt-1.5 text-[11px] text-neutral-400 dark:text-neutral-500">
-                  <span v-if="routine.nextRunAt" class="flex items-center gap-1">
+                  <span v-if="routine.next_run_at" class="flex items-center gap-1">
                     <Icon name="ph:clock" class="w-3 h-3" />
-                    {{ formatRelativeDate(routine.nextRunAt) }}
+                    {{ formatRelativeDate(routine.next_run_at) }}
                   </span>
                   <span class="flex items-center gap-1">
                     <Icon name="ph:arrow-clockwise" class="w-3 h-3" />
-                    {{ routine.runCount }} runs
+                    {{ routine.run_count }} runs
                   </span>
-                  <span v-if="routine.lastRunAt" class="flex items-center gap-1">
+                  <span v-if="routine.last_run_at" class="flex items-center gap-1">
                     <Icon name="ph:check-circle" class="w-3 h-3" />
-                    {{ formatRelativeDate(routine.lastRunAt) }}
+                    {{ formatRelativeDate(routine.last_run_at) }}
                   </span>
                 </div>
 
                 <!-- Error state -->
                 <div
-                  v-if="routine.consecutiveFailures > 0 && routine.lastResult?.error"
+                  v-if="routine.consecutive_failures > 0 && routine.last_error"
                   class="flex items-center gap-1.5 mt-2 text-[11px] text-red-500 dark:text-red-400"
                 >
                   <Icon name="ph:warning" class="w-3 h-3 shrink-0" />
-                  <span class="font-medium">{{ routine.consecutiveFailures }} failure{{ routine.consecutiveFailures > 1 ? 's' : '' }}</span>
-                  <span class="text-red-400/70 dark:text-red-400/50 truncate">{{ routine.lastResult.error }}</span>
+                  <span class="font-medium">{{ routine.consecutive_failures }} failure{{ routine.consecutive_failures > 1 ? 's' : '' }}</span>
+                  <span class="text-red-400/70 dark:text-red-400/50 truncate">{{ routine.last_error }}</span>
                 </div>
               </div>
 
@@ -188,15 +197,16 @@
                   type="button"
                   :class="[
                     'relative w-9 h-5 rounded-full transition-colors',
-                    routine.isActive ? 'bg-green-500' : 'bg-neutral-200 dark:bg-neutral-600',
+                    routine.is_active ? 'bg-green-500' : 'bg-neutral-200 dark:bg-neutral-600',
                   ]"
-                  :title="routine.isActive ? 'Disable' : 'Enable'"
+                  :aria-label="`${routine.is_active ? 'Pause' : 'Enable'} ${routine.name}`"
+                  :title="routine.is_active ? 'Disable' : 'Enable'"
                   @click="handleToggle(routine)"
                 >
                   <span
                     :class="[
                       'absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform shadow-sm',
-                      routine.isActive && 'translate-x-4',
+                      routine.is_active && 'translate-x-4',
                     ]"
                   />
                 </button>
@@ -206,6 +216,7 @@
                   <button
                     type="button"
                     class="p-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+                    :aria-label="`Actions for ${routine.name}`"
                     @click="toggleActions(routine.id)"
                   >
                     <Icon name="ph:dots-three-vertical" class="w-4 h-4" />
@@ -275,32 +286,23 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { router } from '@inertiajs/vue3'
-import type { Routine } from '@/types'
-import Icon from '@/Components/shared/Icon.vue'
-import Button from '@/Components/shared/Button.vue'
-import SearchInput from '@/Components/shared/SearchInput.vue'
-import Checkbox from '@/Components/shared/Checkbox.vue'
-import ConfirmDialog from '@/Components/shared/ConfirmDialog.vue'
-import { useApi } from '@/composables/useApi'
-import { useWorkspace } from '@/composables/useWorkspace'
+import { useRouter } from 'vue-router'
+import Icon from '@/components/shared/Icon.vue'
+import Button from '@/components/shared/Button.vue'
+import SearchInput from '@/components/shared/SearchInput.vue'
+import Checkbox from '@/components/shared/Checkbox.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useToast } from '@/composables/useToast'
-import { create as createRoutineRoute, edit as editRoutineRoute } from '@/routes/routines'
+import { useRoutines, type Routine } from '../queries'
+import { useRoutineMutations } from '../mutations'
 
-const { workspaceRouteParams } = useWorkspace()
+const router = useRouter()
+const { id } = useCurrentWorkspace()
 const { success, error: showError } = useToast()
-const {
-  fetchRoutines,
-  updateRoutine,
-  deleteRoutine,
-  triggerRoutine,
-  bulkDeleteRoutines,
-  bulkTriggerRoutines,
-} = useApi()
-
-// Data
-const { data: routinesData, loading, refresh: refreshRoutines } = fetchRoutines()
-const routines = computed<Routine[]>(() => routinesData.value ?? [])
+const { update, remove, run, bulkDelete, bulkRun } = useRoutineMutations()
+const { data, isPending: loading, error: loadError, refetch } = useRoutines(id)
+const routines = computed(() => data.value ?? [])
 
 // Filters
 const statusFilter = ref<'all' | 'active' | 'inactive' | 'failed'>('all')
@@ -321,18 +323,18 @@ const statusTabs = computed(() => {
   const all = routines.value
   return [
     { label: 'All', value: 'all' as const, count: all.length, dot: undefined },
-    { label: 'Active', value: 'active' as const, dot: 'bg-green-500', count: all.filter(a => a.isActive && a.consecutiveFailures === 0).length },
-    { label: 'Inactive', value: 'inactive' as const, dot: 'bg-neutral-400', count: all.filter(a => !a.isActive).length },
-    { label: 'Failing', value: 'failed' as const, dot: 'bg-red-500', count: all.filter(a => a.consecutiveFailures > 0).length },
+    { label: 'Active', value: 'active' as const, dot: 'bg-green-500', count: all.filter(a => a.is_active && a.consecutive_failures === 0).length },
+    { label: 'Inactive', value: 'inactive' as const, dot: 'bg-neutral-400', count: all.filter(a => !a.is_active).length },
+    { label: 'Failing', value: 'failed' as const, dot: 'bg-red-500', count: all.filter(a => a.consecutive_failures > 0).length },
   ]
 })
 
 // Filtered routines
 const filteredRoutines = computed(() => {
   let result = routines.value
-  if (statusFilter.value === 'active') result = result.filter(a => a.isActive && a.consecutiveFailures === 0)
-  if (statusFilter.value === 'inactive') result = result.filter(a => !a.isActive)
-  if (statusFilter.value === 'failed') result = result.filter(a => a.consecutiveFailures > 0)
+  if (statusFilter.value === 'active') result = result.filter(a => a.is_active && a.consecutive_failures === 0)
+  if (statusFilter.value === 'inactive') result = result.filter(a => !a.is_active)
+  if (statusFilter.value === 'failed') result = result.filter(a => a.consecutive_failures > 0)
   if (searchQuery.value.trim()) {
     const q = searchQuery.value.toLowerCase()
     result = result.filter(a =>
@@ -347,6 +349,12 @@ const filteredRoutines = computed(() => {
 
 // Clear selection when filters change
 watch([statusFilter, searchQuery], () => selectedIds.value.clear())
+watch(id, () => {
+  selectedIds.value.clear()
+  openMenuId.value = null
+  showBulkDeleteConfirm.value = false
+  showBulkRunConfirm.value = false
+})
 
 function toggleSelection(id: string) {
   if (selectedIds.value.has(id)) {
@@ -366,20 +374,20 @@ function toggleSelectAll() {
 
 // Status helpers
 const statusBg = (a: Routine): string => {
-  if (a.consecutiveFailures > 0) return 'bg-red-100 dark:bg-red-900/30'
-  if (!a.isActive) return 'bg-neutral-100 dark:bg-neutral-700'
+  if (a.consecutive_failures > 0) return 'bg-red-100 dark:bg-red-900/30'
+  if (!a.is_active) return 'bg-neutral-100 dark:bg-neutral-700'
   return 'bg-emerald-100 dark:bg-emerald-900/30'
 }
 
 const statusIconColor = (a: Routine): string => {
-  if (a.consecutiveFailures > 0) return 'text-red-600 dark:text-red-400'
-  if (!a.isActive) return 'text-neutral-400 dark:text-neutral-500'
+  if (a.consecutive_failures > 0) return 'text-red-600 dark:text-red-400'
+  if (!a.is_active) return 'text-neutral-400 dark:text-neutral-500'
   return 'text-emerald-600 dark:text-emerald-400'
 }
 
 // Schedule helpers
 function humanSchedule(routine: Routine): string {
-  const expr = routine.cronExpression
+  const expr = routine.cron_expression
   if (!expr) return ''
   const [m, h, dom, , dow] = expr.split(' ')
 
@@ -455,61 +463,70 @@ function toggleActions(id: string) {
 }
 
 function handleEdit(routine: Routine) {
-  router.visit(editRoutineRoute(workspaceRouteParams({ id: routine.id })))
+  void router.push({ name: 'routine-edit', params: { routineId: routine.id } })
 }
 
 async function handleToggle(routine: Routine) {
+  const workspace = id.value
+  if (!workspace || update.isPending.value) return
   try {
-    await updateRoutine(routine.id, { isActive: !routine.isActive })
-    success(routine.isActive ? 'Routine paused' : 'Routine enabled')
-    await refreshRoutines()
-  } catch {
-    showError('Failed to update routine')
+    await update.mutateAsync({ workspace, routine: routine.id, body: { is_active: !routine.is_active } })
+    success(routine.is_active ? 'Routine paused' : 'Routine enabled')
+  } catch (error) {
+    showError('Failed to update routine', error instanceof Error ? error.message : undefined)
   }
 }
 
 async function handleTrigger(routine: Routine) {
+  const workspace = id.value
+  if (!workspace || run.isPending.value) return
   try {
-    await triggerRoutine(routine.id)
-    success('Routine triggered', `"${routine.name}" is running.`)
-    await refreshRoutines()
-  } catch {
-    showError('Failed to trigger routine')
+    await run.mutateAsync({ workspace, routine: routine.id })
+    success('Routine triggered', `"${routine.name}" was queued.`)
+  } catch (error) {
+    showError('Failed to trigger routine', error instanceof Error ? error.message : undefined)
   }
 }
 
 async function handleDelete(routine: Routine) {
-  if (!confirm(`Delete "${routine.name}"? This cannot be undone.`)) return
+  const workspace = id.value
+  if (!workspace || remove.isPending.value || !confirm(`Delete "${routine.name}"? This cannot be undone.`)) return
   try {
-    await deleteRoutine(routine.id)
+    await remove.mutateAsync({ workspace, routine: routine.id })
+    if (workspace === id.value) selectedIds.value.delete(routine.id)
     success('Routine deleted')
-    await refreshRoutines()
-  } catch {
-    showError('Failed to delete routine')
+  } catch (error) {
+    showError('Failed to delete routine', error instanceof Error ? error.message : undefined)
   }
 }
 
 async function handleBulkDelete() {
+  const workspace = id.value
+  if (!workspace || bulkDelete.isPending.value) return
   try {
-    await bulkDeleteRoutines(Array.from(selectedIds.value))
-    success(`${selectedIds.value.size} routine(s) deleted`)
-    selectedIds.value.clear()
-    showBulkDeleteConfirm.value = false
-    await refreshRoutines()
-  } catch {
-    showError('Failed to delete routines')
+    const { deleted } = await bulkDelete.mutateAsync({ workspace, ids: [...selectedIds.value] })
+    success(`${deleted} routine(s) deleted`)
+    if (workspace === id.value) {
+      selectedIds.value.clear()
+      showBulkDeleteConfirm.value = false
+    }
+  } catch (error) {
+    showError('Failed to delete routines', error instanceof Error ? error.message : undefined)
   }
 }
 
 async function handleBulkRun() {
+  const workspace = id.value
+  if (!workspace || bulkRun.isPending.value) return
   try {
-    await bulkTriggerRoutines(Array.from(selectedIds.value))
-    success(`${selectedIds.value.size} routine(s) triggered`)
-    selectedIds.value.clear()
-    showBulkRunConfirm.value = false
-    await refreshRoutines()
-  } catch {
-    showError('Failed to trigger routines')
+    const { triggered, skipped } = await bulkRun.mutateAsync({ workspace, ids: [...selectedIds.value] })
+    success(`${triggered} routine(s) triggered`, skipped ? `${skipped} paused routine(s) skipped.` : undefined)
+    if (workspace === id.value) {
+      selectedIds.value.clear()
+      showBulkRunConfirm.value = false
+    }
+  } catch (error) {
+    showError('Failed to trigger routines', error instanceof Error ? error.message : undefined)
   }
 }
 </script>

@@ -1,39 +1,13 @@
-import { onBeforeUnmount, watch } from 'vue'
-import { usePage } from '@inertiajs/vue3'
-import { index as toolCatalogIndex } from '@/actions/App/Http/Controllers/Api/ToolCatalogController'
-import { monaco } from '@/composables/useMonaco'
-import { wayfinderRequest } from '@/utils/wayfinder'
+import { watch } from 'vue'
+import type { components } from '@/api/schema'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { monaco } from '@/components/monaco/useMonaco'
+import { useToolCatalog } from './queries'
 
-interface CatalogParam {
-  name: string
-  type: string | string[]
-  required: boolean
-  description?: string
-  enum?: Array<string | number | boolean>
-}
-
-interface CatalogTool {
-  slug: string
-  name: string
-  description: string
-  type: 'read' | 'write'
-  codeFunction?: string
-  parameters: CatalogParam[]
-  returns?: Record<string, unknown>
-}
-
-interface CatalogGroup {
-  name: string
-  codeNamespace: string
-  description?: string
-  tools: CatalogTool[]
-  isIntegration: boolean
-  enabled?: boolean
-}
-
-interface CatalogResponse {
-  groups: CatalogGroup[]
-}
+type CatalogParam = components['schemas']['DeveloperToolParameter']
+type CatalogTool = components['schemas']['DeveloperTool']
+type CatalogGroup = components['schemas']['DeveloperToolGroup']
+type CatalogResponse = components['schemas']['DeveloperToolCatalog']
 
 interface NamespaceNode {
   children: Map<string, NamespaceNode>
@@ -45,8 +19,9 @@ function buildTree(groups: CatalogGroup[]): NamespaceNode {
   const root: NamespaceNode = { children: new Map(), tools: [] }
 
   for (const group of groups) {
-    // codeNamespace is like "app.chat" or "app.integrations.google_calendar"
-    const parts = group.codeNamespace.split('.')
+    // code_namespace is like "app.chat" or "app.integrations.google_calendar"
+    if (!group.code_namespace) continue
+    const parts = group.code_namespace.split('.')
     // Skip the "app" prefix — it's implicit in the root
     let node = root
     for (let i = 1; i < parts.length; i++) {
@@ -55,7 +30,7 @@ function buildTree(groups: CatalogGroup[]): NamespaceNode {
       }
       node = node.children.get(parts[i])!
     }
-    node.tools = group.tools.filter(t => t.codeFunction)
+    node.tools = group.tools.filter(t => t.code_function)
     node.description = group.description
   }
 
@@ -141,9 +116,9 @@ function buildParamDocs(params: CatalogParam[]): string {
 
 function registerProvider(catalog: CatalogResponse): monaco.IDisposable {
   const tree = buildTree(catalog.groups)
-  const functions = new Map<string, CatalogTool>(catalog.groups.flatMap(group => group.tools
-    .filter(tool => tool.codeFunction)
-    .map(tool => [`${group.codeNamespace}.${tool.codeFunction}`, tool] as const)))
+  const functions = new Map<string, CatalogTool>(catalog.groups.filter(group => group.code_namespace).flatMap(group => group.tools
+    .filter(tool => tool.code_function)
+    .map(tool => [`${group.code_namespace}.${tool.code_function}`, tool] as const)))
 
   const completion = monaco.languages.registerCompletionItemProvider('ruby', {
     triggerCharacters: ['.'],
@@ -216,8 +191,8 @@ function registerProvider(catalog: CatalogResponse): monaco.IDisposable {
 
       // Suggest functions at this level
       for (const tool of node.tools) {
-        if (!tool.codeFunction) continue
-        if (partial && !tool.codeFunction.startsWith(partial)) continue
+        if (!tool.code_function) continue
+        if (partial && !tool.code_function.startsWith(partial)) continue
 
         const required = tool.parameters.filter(param => param.required)
         const optionalCount = tool.parameters.length - required.length
@@ -227,7 +202,7 @@ function registerProvider(catalog: CatalogResponse): monaco.IDisposable {
         const detail = optionalCount > 0 ? `${sig} · ${optionalCount} optional` : sig
 
         suggestions.push({
-          label: { label: tool.codeFunction, detail: ' ' + detail },
+          label: { label: tool.code_function, detail: ' ' + detail },
           kind: monaco.languages.CompletionItemKind.Function,
           detail,
           documentation: {
@@ -235,10 +210,10 @@ function registerProvider(catalog: CatalogResponse): monaco.IDisposable {
             isTrusted: false,
             supportHtml: false,
           },
-          insertText: tool.codeFunction + buildParamSnippet(tool.parameters),
+          insertText: tool.code_function + buildParamSnippet(tool.parameters),
           insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
           range,
-          sortText: '1_' + tool.codeFunction,
+          sortText: '1_' + tool.code_function,
         })
       }
 
@@ -268,32 +243,16 @@ function registerProvider(catalog: CatalogResponse): monaco.IDisposable {
 }
 
 /**
- * Register Ruby autocomplete for the permission-scoped `app.*` API.
- * Fetches the tool catalog once and provides dot-triggered completions.
- * Call in CodeConsole setup — auto-disposes on unmount.
+ * Register reference signatures for the current workspace catalog.
+ * Query keys isolate late responses and watcher cleanup releases Monaco's
+ * process-wide language providers before changing workspace or view.
  */
 export function useCodeCompletions() {
-  const page = usePage()
-  let disposable: monaco.IDisposable | null = null
-  let generation = 0
-  // Inertia can switch workspaces without a page reload. Never reuse another
-  // workspace's capability metadata or accept a late response from that scope.
-  watch(() => (page.props.workspace as { id?: string } | undefined)?.id, async () => {
-    const requestGeneration = ++generation
-    disposable?.dispose()
-    disposable = null
-    try {
-      const { data } = await wayfinderRequest<CatalogResponse>(toolCatalogIndex())
-      if (requestGeneration === generation && data.groups.length > 0) {
-        disposable = registerProvider(data)
-      }
-    } catch {
-      // Discovery failures leave completions empty; execution still authorizes
-      // every call independently in the PHP host.
-    }
+  const { id } = useCurrentWorkspace()
+  const catalog = useToolCatalog(id)
+  watch([id, catalog.data], ([workspace, document], _, cleanup) => {
+    if (!workspace || !document?.groups.length) return
+    const provider = registerProvider(document)
+    cleanup(() => provider.dispose())
   }, { immediate: true })
-  onBeforeUnmount(() => {
-    generation++
-    disposable?.dispose()
-  })
 }

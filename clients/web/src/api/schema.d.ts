@@ -931,6 +931,233 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace routines */
+        get: operations["listRoutines"];
+        put?: never;
+        /**
+         * Create a routine
+         * @description Creates an active routine. Script source must compile with the installed runtime before it is saved.
+         */
+        post: operations["createRoutine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a routine */
+        get: operations["getRoutine"];
+        put?: never;
+        post?: never;
+        /** Delete a routine */
+        delete: operations["deleteRoutine"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a routine
+         * @description Omitted fields are preserved. Set is_active to pause or enable. Built-in routines cannot be changed.
+         */
+        patch: operations["updateRoutine"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List routine run history */
+        get: operations["listRoutineRuns"];
+        put?: never;
+        /** Queue a manual routine run */
+        post: operations["startRoutineRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/script-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List routine script revision metadata */
+        get: operations["listRoutineScriptRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routines/{routine}/script-revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+                revision: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read an immutable script revision */
+        get: operations["getRoutineScriptRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routine-deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete selected routines
+         * @description All IDs must resolve inside the workspace. Built-in routines are skipped.
+         */
+        post: operations["deleteRoutines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routine-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue manual runs for selected routines
+         * @description All IDs must resolve inside the workspace. Paused routines are skipped.
+         */
+        post: operations["startRoutineRuns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/routine-schedule-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Preview the next five occurrences of a cron schedule */
+        get: operations["previewRoutineSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/developer/tool-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the workspace developer tool catalog
+         * @description Reference documentation for tool signatures. Catalog entries do not grant execution capabilities.
+         */
+        get: operations["getToolCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/developer/code-executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate or execute source in the isolated developer console
+         * @description The console has no app capabilities. Syntax and runtime diagnostics are reported in the execution result.
+         */
+        post: operations["executeConsoleCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -2748,6 +2975,216 @@ export interface components {
             auth: string;
             /** @description JSON-encoded presence member data. */
             channel_data?: string;
+        };
+        RoutineAgent: {
+            id: components["schemas"]["Id"];
+            name: string;
+        };
+        Routine: {
+            id: components["schemas"]["Id"];
+            name: string;
+            description: string | null;
+            /** @enum {string} */
+            kind: "agent" | "script" | "builtin";
+            built_in_key: string | null;
+            agent: components["schemas"]["RoutineAgent"] | null;
+            instructions: string | null;
+            script: string | null;
+            script_runtime: string | null;
+            script_requires_validation: boolean;
+            script_digest: string | null;
+            script_engine_digest: string | null;
+            script_validated_at: components["schemas"]["Timestamp"] | null;
+            version: number;
+            /** @enum {string} */
+            mode: "act" | "read_only";
+            /** @enum {string} */
+            notify: "always" | "if_new" | "on_failure";
+            cron_expression: string;
+            timezone: string;
+            is_active: boolean;
+            last_run_at: components["schemas"]["Timestamp"] | null;
+            next_run_at: components["schemas"]["Timestamp"] | null;
+            run_count: number;
+            consecutive_failures: number;
+            keep_history: boolean;
+            last_error: string | null;
+        };
+        RoutinePage: {
+            data: components["schemas"]["Routine"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        CreateRoutineInput: {
+            name: string;
+            description?: string | null;
+            /** @enum {string} */
+            kind?: "agent" | "script";
+            agent_id: string;
+            instructions?: string;
+            script?: string;
+            /** @enum {string} */
+            mode?: "act" | "read_only";
+            /** @enum {string} */
+            notify?: "always" | "if_new" | "on_failure";
+            cron_expression: string;
+            /** @description IANA timezone for the schedule. */
+            timezone?: string;
+            keep_history?: boolean;
+        };
+        UpdateRoutineInput: {
+            name?: string;
+            description?: string | null;
+            /** @enum {string} */
+            kind?: "agent" | "script";
+            agent_id?: string;
+            instructions?: string;
+            script?: string;
+            /** @enum {string} */
+            mode?: "act" | "read_only";
+            /** @enum {string} */
+            notify?: "always" | "if_new" | "on_failure";
+            cron_expression?: string;
+            /** @description IANA timezone for the schedule. */
+            timezone?: string;
+            keep_history?: boolean;
+            is_active?: boolean;
+        } & (unknown & unknown);
+        RoutineRunResult: {
+            error: string | null;
+            output: string | null;
+            duration_ms: number | null;
+        };
+        RoutineRun: {
+            id: components["schemas"]["Id"];
+            title: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "paused" | "completed" | "failed" | "cancelled";
+            run_number: number | null;
+            routine_version: number | null;
+            agent_name: string | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            created_at: components["schemas"]["Timestamp"];
+            result: components["schemas"]["RoutineRunResult"] | null;
+        };
+        RoutineRunPage: {
+            data: components["schemas"]["RoutineRun"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        RoutineScriptRevision: {
+            id: components["schemas"]["Id"];
+            runtime: string | null;
+            source_digest: string;
+            engine_digest: string | null;
+            /** @enum {string} */
+            status: "validated" | "unadmitted";
+            created_at: components["schemas"]["Timestamp"];
+        };
+        RoutineScriptRevisionPage: {
+            data: components["schemas"]["RoutineScriptRevision"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        RoutineScriptRevisionDetail: {
+            id: components["schemas"]["Id"];
+            runtime: string | null;
+            source_digest: string;
+            engine_digest: string | null;
+            /** @enum {string} */
+            status: "validated" | "unadmitted";
+            created_at: components["schemas"]["Timestamp"];
+            source: string;
+        };
+        RoutineSelection: {
+            routine_ids: string[];
+        };
+        RoutineDeletionCounts: {
+            deleted: number;
+        };
+        RoutineDispatchCounts: {
+            triggered: number;
+            skipped: number;
+        };
+        RoutineSchedulePreview: {
+            next_runs: components["schemas"]["Timestamp"][];
+        };
+        DeveloperToolParameter: {
+            name: string;
+            type: string | string[];
+            required: boolean;
+            description: string | null;
+            enum: unknown[] | null;
+            items: {
+                [key: string]: unknown;
+            } | null;
+            properties: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            } | null;
+        };
+        DeveloperTool: {
+            slug: string;
+            name: string;
+            description: string;
+            full_description: string | null;
+            /** @enum {string} */
+            type: "read" | "write";
+            icon: string;
+            code_function: string | null;
+            returns: {
+                [key: string]: unknown;
+            };
+            parameters: components["schemas"]["DeveloperToolParameter"][];
+        };
+        DeveloperToolGroup: {
+            name: string;
+            description: string;
+            icon: string;
+            logo: string | null;
+            is_integration: boolean;
+            enabled: boolean | null;
+            code_namespace: string | null;
+            script_docs: string | null;
+            tools: components["schemas"]["DeveloperTool"][];
+        };
+        DeveloperStaticDoc: {
+            slug: string;
+            title: string;
+            content: string;
+        };
+        DeveloperToolCatalog: {
+            groups: components["schemas"]["DeveloperToolGroup"][];
+            static_docs: components["schemas"]["DeveloperStaticDoc"][];
+        };
+        ConsoleExecutionInput: {
+            code: string;
+            /**
+             * @default execute
+             * @enum {string}
+             */
+            mode: "validate" | "execute";
+        };
+        ConsoleDiagnostic: {
+            type: string;
+            message: string;
+            line: number | null;
+            column: number | null;
+            suggestion: string | null;
+            retryable: boolean;
+            /** @enum {string} */
+            effect_status: "none" | "pending" | "denied" | "unknown" | "succeeded";
+        };
+        ConsoleExecution: {
+            id: components["schemas"]["Id"];
+            validated_only: boolean;
+            output: string;
+            output_truncated: boolean;
+            /** @description JSON-compatible return value, or null when no value was returned. */
+            return_value: unknown;
+            execution_time_ms: number;
+            cpu_time_ms: number | null;
+            peak_memory_bytes: number | null;
+            error: components["schemas"]["ConsoleDiagnostic"] | null;
         };
         SetupStatus: {
             required: boolean;
@@ -5406,6 +5843,477 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealtimeAuthorization"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoutines: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List workspace routines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutinePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createRoutine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Create a routine. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routine"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoutine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a routine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routine"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRoutine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Routine removed. Built-in routines return validation_failed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateRoutine: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRoutineInput"];
+            };
+        };
+        responses: {
+            /** @description Update a routine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routine"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoutineRuns: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List routine run history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineRunPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startRoutineRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted for background dispatch. Run history is available once the runtime records the run. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoutineScriptRevisions: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List routine script revision metadata. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineScriptRevisionPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoutineScriptRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                routine: components["schemas"]["Id"];
+                revision: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an immutable script revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineScriptRevisionDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRoutines: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineSelection"];
+            };
+        };
+        responses: {
+            /** @description Delete selected routines. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineDeletionCounts"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startRoutineRuns: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoutineSelection"];
+            };
+        };
+        responses: {
+            /** @description Queue manual runs for selected routines. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineDispatchCounts"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    previewRoutineSchedule: {
+        parameters: {
+            query: {
+                /** @description Cron expression evaluated from the server clock. */
+                cron_expression: string;
+                /** @description IANA timezone for the schedule. */
+                timezone?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview the next five occurrences of a cron schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineSchedulePreview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getToolCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the workspace developer tool catalog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeveloperToolCatalog"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    executeConsoleCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsoleExecutionInput"];
+            };
+        };
+        responses: {
+            /** @description Validate or execute source in the isolated developer console. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleExecution"];
                 };
             };
             401: components["responses"]["Error"];

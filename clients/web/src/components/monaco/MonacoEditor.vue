@@ -4,17 +4,19 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch, shallowRef } from 'vue'
-import { setupMonaco, monaco } from '@/composables/useMonaco'
+import { setupMonaco, monaco } from './useMonaco'
 import { useColorMode } from '@/composables/useColorMode'
 
 const props = withDefaults(defineProps<{
   modelValue?: string
   language?: string
   readonly?: boolean
+  ariaLabel?: string
 }>(), {
   modelValue: '',
   language: 'ruby',
   readonly: false,
+  ariaLabel: 'Code editor',
 })
 
 const emit = defineEmits<{
@@ -46,6 +48,7 @@ onMounted(() => {
     // mature textarea input path preserves IME, accessibility, and testability
     // consistently across every browser OpenCompany supports.
     editContext: false,
+    ariaLabel: props.ariaLabel,
     minimap: { enabled: false },
     fontSize: 13,
     lineHeight: 20,
@@ -102,6 +105,12 @@ watch(() => props.modelValue, (val) => {
 })
 
 // Toggle theme with dark mode
+watch(() => props.language, language => {
+  const model = editor.value?.getModel()
+  if (model) monaco.editor.setModelLanguage(model, language)
+})
+watch(() => props.readonly, readOnly => editor.value?.updateOptions({ readOnly }))
+
 watch(isDark, () => {
   monaco.editor.setTheme(getTheme())
 })

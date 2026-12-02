@@ -1,11 +1,12 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-neutral-50 dark:bg-[#181818]">
     <!-- Toolbar -->
-    <div class="flex items-center justify-between h-10 px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
-      <div class="flex items-center gap-3 min-w-0 flex-1">
+    <div class="flex flex-wrap items-center justify-between gap-y-1 py-1 md:flex-nowrap md:py-0 min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
+      <div class="flex basis-full md:basis-auto items-center gap-1.5 md:gap-3 min-w-0 flex-1">
         <button
           type="button"
           class="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
+          aria-label="Back to routines"
           @click="goBack"
         >
           <Icon name="ph:arrow-left" class="w-4 h-4" />
@@ -14,7 +15,8 @@
         <input
           v-model="form.name"
           type="text"
-          class="text-sm font-semibold text-neutral-900 dark:text-white bg-transparent border-none outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0 w-48 focus:ring-0"
+          class="text-sm font-semibold text-neutral-900 dark:text-white bg-transparent border-none outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0 w-full md:w-48 focus:ring-0"
+          aria-label="Routine name"
           placeholder="Untitled routine"
         />
 
@@ -54,8 +56,8 @@
           </span>
           <span class="w-px h-4 bg-neutral-200 dark:bg-neutral-700 shrink-0" />
           <a
-            :href="developerToolsRoute(workspaceRouteParams()).url"
-            target="_blank"
+            :href="developerToolsHref"
+            target="_blank" rel="noopener"
             class="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
           >
             <Icon name="ph:book-open" class="w-3.5 h-3.5" />
@@ -64,17 +66,20 @@
         </template>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="ml-auto flex items-center gap-2 shrink-0">
         <Button size="sm" variant="primary" :loading="saving" :disabled="!isValid" @click="handleSave">
           Create
         </Button>
       </div>
     </div>
 
-    <!-- Main area: Editor + Sidebar -->
-    <div class="flex-1 min-h-0 flex">
+    <p v-if="saveError || agentsError" role="alert" class="px-3 py-2 text-xs text-red-600 dark:text-red-400">
+        {{ saveError || agentsError?.message }}
+      </p>
+      <!-- Main area: Editor + Sidebar -->
+    <div class="flex-1 min-h-0 flex flex-col overflow-y-auto md:flex-row md:overflow-hidden">
       <!-- Editor panel -->
-      <div class="flex-1 min-w-0">
+      <div class="min-h-60 flex-1 min-w-0 md:min-h-0">
         <MonacoEditor
           v-model="content"
           :language="form.kind === 'script' ? 'ruby' : 'markdown'"
@@ -83,17 +88,18 @@
       </div>
 
       <!-- Right sidebar -->
-      <div class="w-72 shrink-0 border-l border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] overflow-y-auto">
+      <div class="w-full md:w-72 shrink-0 border-t md:border-t-0 md:border-l border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] overflow-y-auto">
         <div class="p-4 space-y-5">
           <!-- Agent -->
           <div class="space-y-1.5">
-            <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">Agent</label>
+            <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider" for="routine-agent">Agent</label>
             <select
+              id="routine-agent"
               v-model="form.agentId"
               class="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
             >
-              <option value="" disabled>Select agent...</option>
-              <option v-for="agent in agents" :key="agent.id" :value="agent.id">
+              <option value="" disabled>{{ agentsLoading ? 'Loading agents…' : 'Select agent…' }}</option>
+              <option v-for="agent in agents ?? []" :key="agent.id" :value="agent.id">
                 {{ agent.name }}
               </option>
             </select>
@@ -167,99 +173,58 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { router } from '@inertiajs/vue3'
-import type { RoutineNotify, User } from '@/types'
-import Icon from '@/Components/shared/Icon.vue'
-import Button from '@/Components/shared/Button.vue'
-import CronBuilder from '@/Components/routines/CronBuilder.vue'
-import MonacoEditor from '@/Components/developer/MonacoEditor.vue'
-import { useApi } from '@/composables/useApi'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { routines } from '@/routes'
-import { tools as developerToolsRoute } from '@/routes/developer'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import Icon from '@/components/shared/Icon.vue'
+import Button from '@/components/shared/Button.vue'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import CronBuilder from '../components/CronBuilder.vue'
+import { useRoutineAgents } from '../queries'
+import { useRoutineMutations } from '../mutations'
+import { canSaveRoutine, editorForm, routineInput, standardTimezones } from '../editorForm'
 
-const { workspaceRouteParams } = useWorkspace()
-const { createRoutine, fetchAgents } = useApi()
-const { data: agentsData } = fetchAgents()
-const agents = computed<User[]>(() => agentsData.value ?? [])
-
-const saving = ref(false)
+const MonacoEditor = defineAsyncComponent(() => import('@/components/monaco/MonacoEditor.vue'))
+const router = useRouter()
+const { id, workspace } = useCurrentWorkspace()
+const { data: agents, isPending: agentsLoading, error: agentsError } = useRoutineAgents(id)
+const { create } = useRoutineMutations()
+const saving = create.isPending
+const saveError = ref('')
 const cursorLine = ref(1)
 const cursorColumn = ref(1)
-
-const form = ref({
-  name: '',
-  kind: 'agent' as 'agent' | 'script',
-  agentId: '',
-  instructions: '',
-  script: '',
-  cronExpression: '0 9 * * 1-5',
-  timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  keepHistory: true,
-  notify: 'always' as RoutineNotify,
-})
+const form = ref(editorForm())
+const timezones = computed(() => [...new Set([form.value.timezone, ...standardTimezones])])
+const isValid = computed(() => canSaveRoutine(form.value))
+const developerToolsHref = computed(() => router.resolve({
+  name: 'developer-tools', params: { ws: workspace.value?.slug },
+}).href)
 
 const content = computed({
   get: () => form.value.kind === 'script' ? form.value.script : form.value.instructions,
-  set: (val: string) => {
-    if (form.value.kind === 'script') {
-      form.value.script = val
-    } else {
-      form.value.instructions = val
-    }
+  set: (value: string) => {
+    if (form.value.kind === 'script') form.value.script = value
+    else form.value.instructions = value
   },
 })
 
-const timezones = [
-  'UTC',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Sao_Paulo',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Europe/Amsterdam',
-  'Europe/Moscow',
-  'Asia/Dubai',
-  'Asia/Kolkata',
-  'Asia/Singapore',
-  'Asia/Tokyo',
-  'Asia/Shanghai',
-  'Australia/Sydney',
-  'Pacific/Auckland',
-]
-
-const isValid = computed(() => {
-  if (!form.value.name.trim() || !form.value.agentId || !form.value.cronExpression) return false
-  if (form.value.kind === 'script') return !!form.value.script.trim()
-  return !!form.value.instructions.trim()
+watch(id, () => {
+  form.value = editorForm()
+  saveError.value = ''
 })
 
 function goBack() {
-  router.visit(routines(workspaceRouteParams()))
+  void router.push({ name: 'routines' })
 }
 
 async function handleSave() {
-  if (!isValid.value || saving.value) return
-  saving.value = true
+  const workspace = id.value
+  if (!workspace || !isValid.value || saving.value) return
+  saveError.value = ''
   try {
-    await createRoutine({
-      name: form.value.name.trim(),
-      kind: form.value.kind,
-      agentId: form.value.agentId,
-      instructions: form.value.kind === 'agent' ? form.value.instructions.trim() : undefined,
-      script: form.value.kind === 'script' ? form.value.script.trim() : undefined,
-      cronExpression: form.value.cronExpression,
-      timezone: form.value.timezone,
-      keepHistory: form.value.keepHistory,
-      notify: form.value.notify,
-    })
-    router.visit(routines(workspaceRouteParams()))
-  } finally {
-    saving.value = false
+    await create.mutateAsync({ workspace, body: routineInput(form.value) })
+    if (workspace === id.value) goBack()
+  } catch (error) {
+    if (workspace === id.value) saveError.value = error instanceof Error ? error.message : 'Could not create routine.'
   }
 }
 </script>

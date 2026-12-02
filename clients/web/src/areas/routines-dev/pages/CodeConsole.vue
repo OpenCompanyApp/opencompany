@@ -1,27 +1,28 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-neutral-50 dark:bg-[#181818]">
     <!-- Toolbar -->
-    <div class="flex items-center justify-between h-10 px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
+    <div class="flex flex-wrap items-center justify-between min-h-10 py-1 px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
       <div class="flex items-center gap-3">
-        <Link
-          :href="developerToolsUrl()"
+        <RouterLink
+          aria-label="Back to developer tools"
+          :to="{ name: 'developer-tools' }"
           class="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
         >
           <Icon name="ph:arrow-left" class="w-4 h-4" />
-        </Link>
+        </RouterLink>
         <h1 class="text-sm font-semibold text-neutral-900 dark:text-white">Code Console</h1>
         <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-400 leading-none">
           mruby
         </span>
         <span class="w-px h-4 bg-neutral-200 dark:bg-neutral-700" />
-        <Link
-          :href="developerToolsUrl()"
+        <RouterLink
+          :to="{ name: 'developer-tools' }"
           class="flex items-center gap-1.5 text-xs text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
           title="API Reference"
         >
           <Icon name="ph:book-open" class="w-3.5 h-3.5" />
           <span class="hidden sm:inline">API Reference</span>
-        </Link>
+        </RouterLink>
       </div>
 
       <div class="flex items-center gap-2">
@@ -66,12 +67,12 @@
 
       <!-- Output panel -->
       <SplitterPanel :default-size="30" :min-size="10">
-        <ConsoleOutput :result="lastResult" @clear="lastResult = null" />
+        <ConsoleOutput :result="lastResult" :request-error="requestError" @clear="clearOutput" />
       </SplitterPanel>
     </SplitterGroup>
 
     <!-- Status bar -->
-    <div class="flex items-center h-6 px-3 shrink-0 border-t border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] text-[11px] text-neutral-400 dark:text-neutral-500 gap-3 select-none">
+    <div class="flex flex-wrap items-center min-h-6 gap-x-3 gap-y-1 px-3 py-0.5 shrink-0 border-t border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] text-[11px] text-neutral-400 dark:text-neutral-500 whitespace-nowrap select-none">
       <span class="font-medium">Ruby / mruby</span>
       <span>No app capabilities</span>
       <span class="w-px h-3 bg-neutral-200 dark:bg-neutral-700" />
@@ -79,62 +80,44 @@
       <span class="w-px h-3 bg-neutral-200 dark:bg-neutral-700" />
       <span>Spaces: 2</span>
       <div class="flex-1" />
-      <template v-if="lastResult?.executionTime != null">
-        <span>{{ lastResult.executionTime }}ms</span>
+      <template v-if="lastResult?.execution_time_ms != null">
+        <span>{{ lastResult.execution_time_ms }}ms</span>
         <span class="w-px h-3 bg-neutral-200 dark:bg-neutral-700" />
       </template>
-      <span :class="running ? 'text-amber-500' : lastResult?.error ? 'text-red-400' : 'text-emerald-500'">
-        {{ running ? 'Running...' : lastResult?.error ? 'Error' : 'Ready' }}
+      <span :class="running ? 'text-amber-500' : (lastResult?.error || requestError) ? 'text-red-400' : 'text-emerald-500'">
+        {{ running ? 'Running...' : (lastResult?.error || requestError) ? 'Error' : 'Ready' }}
       </span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from 'reka-ui'
-import { execute as executeCode } from '@/actions/App/Http/Controllers/Api/CodeConsoleController'
-import Icon from '@/Components/shared/Icon.vue'
-import Button from '@/Components/shared/Button.vue'
-import MonacoEditor from '@/Components/developer/MonacoEditor.vue'
-import ConsoleOutput from '@/Components/developer/ConsoleOutput.vue'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { useCodeCompletions } from '@/composables/useCodeCompletions'
-import { monaco } from '@/composables/useMonaco'
-import { wayfinderRequest } from '@/utils/wayfinder'
-import type { editor as MonacoEditorType } from 'monaco-editor'
+import type { components } from '@/api/schema'
+import Icon from '@/components/shared/Icon.vue'
+import Button from '@/components/shared/Button.vue'
+import MonacoEditor from '@/components/monaco/MonacoEditor.vue'
+import { monaco } from '@/components/monaco/useMonaco'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import ConsoleOutput from '../components/ConsoleOutput.vue'
+import { useCodeCompletions } from '../useCodeCompletions'
+import { useCodeExecution } from '../mutations'
 
-const { developerToolsUrl } = useWorkspace()
+const { id } = useCurrentWorkspace()
 useCodeCompletions()
-
+const execution = useCodeExecution()
+const running = execution.isPending
 const code = ref('')
-const running = ref(false)
 const cursorLine = ref(1)
 const cursorColumn = ref(1)
-const lastResult = ref<{
-  executionId?: string
-  validatedOnly?: boolean
-  output?: string
-  error?: {
-    type: string
-    message: string
-    line?: number | null
-    column?: number | null
-    suggestion?: string
-    retryable?: boolean
-    effectStatus?: string
-  } | string | null
-  result?: any
-  executionTime?: number
-  cpuTime?: number | null
-  memoryUsage?: number | null
-  peakMemoryUsage?: number | null
-} | null>(null)
-
-const metaKey = navigator.platform.includes('Mac') ? '\u2318' : 'Ctrl'
+const lastResult = ref<components['schemas']['ConsoleExecution'] | null>(null)
+const requestError = ref('')
+const metaKey = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'
 
 onMounted(() => {
+  // Existing documentation links can hand a snippet to the console in this tab.
   const initialCode = sessionStorage.getItem('code-console-code')
   if (initialCode) {
     code.value = initialCode
@@ -142,27 +125,30 @@ onMounted(() => {
   }
 })
 
-let editorInstance: MonacoEditorType.IStandaloneCodeEditor | null = null
-let submittedSource = ''
+let editorInstance: monaco.editor.IStandaloneCodeEditor | undefined
 
-// A diagnostic belongs to the submitted source, never to an edited successor.
+function clearOutput() {
+  lastResult.value = null
+  requestError.value = ''
+}
+
+// Diagnostics belong to an exact submitted source and workspace.
 watch(code, () => {
   const model = editorInstance?.getModel()
   if (model) monaco.editor.setModelMarkers(model, 'mruby', [])
 })
+watch(id, () => {
+  code.value = ''
+  clearOutput()
+})
 
-function onEditorReady(editor: MonacoEditorType.IStandaloneCodeEditor) {
+function onEditorReady(editor: monaco.editor.IStandaloneCodeEditor) {
   editorInstance = editor
-
-  // Register Cmd/Ctrl+Enter to run
   editor.addAction({
     id: 'code-execute',
     label: 'Run Ruby',
-    keybindings: [
-      // Monaco KeyMod.CtrlCmd | Monaco KeyCode.Enter
-      2048 | 3,
-    ],
-    run: () => execute('execute'),
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+    run: () => execute(),
   })
 }
 
@@ -172,33 +158,34 @@ function onCursorChange(line: number, column: number) {
 }
 
 async function execute(mode: 'validate' | 'execute' = 'execute') {
-  if (running.value || !code.value.trim()) return
+  const workspace = id.value
+  const submittedSource = code.value
+  if (!workspace || running.value || !submittedSource.trim()) return
 
-  running.value = true
-  submittedSource = code.value
+  requestError.value = ''
   try {
-    const { data } = await wayfinderRequest(executeCode(), { data: { code: submittedSource, mode } })
-    lastResult.value = data
+    const result = await execution.mutateAsync({ workspace, body: { code: submittedSource, mode } })
+    if (workspace !== id.value) return
+    lastResult.value = result
     const model = editorInstance?.getModel()
-    const error = lastResult.value?.error
-    if (model && code.value === submittedSource) {
-      // Successful executions explicitly return error: null. JavaScript calls
-      // null an object, so test presence before reading diagnostic locations.
-      const located = error !== null && typeof error === 'object' && error.line && error.line <= model.getLineCount()
-      monaco.editor.setModelMarkers(model, 'mruby', located ? [{
-        severity: monaco.MarkerSeverity.Error, message: `[${error.type}] ${error.message}`,
-        startLineNumber: error.line!, endLineNumber: error.line!,
-        startColumn: Math.max(1, (error.column ?? 0) + 1),
-        endColumn: model.getLineMaxColumn(error.line!),
-      }] : [])
-    }
-  } catch (err: any) {
-    lastResult.value = {
-      error: err.response?.data?.message || err.message || 'Request failed',
+    const { error } = result
+    if (!model || submittedSource !== code.value) return
+    const line = error?.line
+    monaco.editor.setModelMarkers(model, 'mruby', error && line && line <= model.getLineCount() ? [{
+      severity: monaco.MarkerSeverity.Error,
+      message: `[${error.type}] ${error.message}`,
+      startLineNumber: line,
+      endLineNumber: line,
+      startColumn: Math.max(1, (error.column ?? 0) + 1),
+      endColumn: model.getLineMaxColumn(line),
+    }] : [])
+  } catch (error) {
+    if (workspace === id.value) {
+      lastResult.value = null
+      requestError.value = error instanceof Error ? error.message : 'Request failed'
     }
   } finally {
-    running.value = false
-    editorInstance?.focus()
+    if (workspace === id.value) editorInstance?.focus()
   }
 }
 </script>

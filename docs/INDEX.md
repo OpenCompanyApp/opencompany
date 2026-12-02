@@ -191,7 +191,7 @@ behavior.
 | [mruby-ax-corpus.md](testing/mruby-ax-corpus.md) | Active | Deterministic mruby agent-experience regression corpus |
 | [mruby-docker.md](testing/mruby-docker.md) | Active | Docker qualification and engine artifact verification |
 | [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Mocked-API browser checks of the source-history UI |
-| [mruby-console-browser.md](testing/mruby-console-browser.md) | Active | Mocked-API console rendering regression |
+| [mruby-console-browser.md](testing/mruby-console-browser.md) | Active | SPA console execution and diagnostics regression |
 | [mruby-local-site.md](testing/mruby-local-site.md) | Active | Isolated PHP-FPM/browser and worker qualification |
 | [mruby-dependency-audit.md](testing/mruby-dependency-audit.md) | Active | Dated dependency advisories for the engine |
 | [mruby-glm-evals-2026-11-02.md](testing/mruby-glm-evals-2026-11-02.md) | Historical (dated evidence) | mruby Code Mode model evaluation run, 2026-11-02 |

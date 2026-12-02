@@ -139,22 +139,13 @@
     </div>
 
     <!-- Next runs preview -->
-    <NextRunsPreview
-      :frequency="selectedFrequency"
-      :hour="hour"
-      :minute="minute"
-      :interval-value="intervalValue"
-      :interval-unit="intervalUnit"
-      :selected-days="selectedDays"
-      :selected-dates="selectedDates"
-      :timezone="timezone"
-    />
+    <NextRunsPreview :expression="cronExpression" :timezone="timezone" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import Icon from '@/Components/shared/Icon.vue'
+import Icon from '@/components/shared/Icon.vue'
 import TimeSelector from './TimeSelector.vue'
 import DayOfWeekPicker from './DayOfWeekPicker.vue'
 import DayOfMonthPicker from './DayOfMonthPicker.vue'
