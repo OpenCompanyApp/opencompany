@@ -134,11 +134,13 @@ pub async fn revert_run(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResul
         envelope.causality =
             Causality::from_event(chain, u32::try_from(run.causality_depth)?, None);
     }
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             editor.log.append_current(scope, envelope).await?;
             Ok(())
-        }))
-        .await?;
+        })
+    })
+    .await?;
     Ok(result)
 }
 
@@ -238,7 +240,7 @@ async fn revert_item(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool>
                         "list.item.restored"
                     },
                     format!("list-items/{id}"),
-                    None,
+                    "internal",
                 )
                 .await?;
         }
@@ -316,7 +318,7 @@ async fn revert_item(editor: &Editor<'_>, record: &ChangeRecord) -> Result<bool>
                 lists::replace_collaborators(scope, id, &collaborators).await?;
             }
             editor
-                .emit("list.item.updated", format!("list-items/{id}"), None)
+                .emit("list.item.updated", format!("list-items/{id}"), "internal")
                 .await?;
         }
         _ => return Ok(false),

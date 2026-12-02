@@ -202,10 +202,13 @@ pub(crate) async fn item_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let row = items::create_item(&editor, item).await?;
-            Ok(created(item_resource(workspace.scope(), row).await?))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let row = items::create_item(&editor, item).await?;
+                Ok(created(item_resource(workspace.scope(), row).await?))
+            })
+        },
     )
     .await
 }
@@ -333,16 +336,19 @@ pub(crate) async fn comment_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let row = list_settings::add_comment(
-                &Editor::human(&workspace, principal.id(), &log),
-                item,
-                content,
-                reply,
-            )
-            .await?;
-            Ok(created(comment_resource(row)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let row = list_settings::add_comment(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    item,
+                    content,
+                    reply,
+                )
+                .await?;
+                Ok(created(comment_resource(row)))
+            })
+        },
     )
     .await
 }
@@ -397,14 +403,17 @@ pub(crate) async fn status_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let status = list_settings::create_status(
-                &Editor::human(&workspace, principal.id(), &log),
-                fields,
-            )
-            .await?;
-            Ok(created(status_resource(status)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let status = list_settings::create_status(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    fields,
+                )
+                .await?;
+                Ok(created(status_resource(status)))
+            })
+        },
     )
     .await
 }
@@ -597,10 +606,13 @@ pub(crate) async fn template_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let row = list_settings::save_template(&editor, None, |_| fields).await?;
-            Ok(created(template_resource(row)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let row = list_settings::save_template(&editor, None, |_| fields).await?;
+                Ok(created(template_resource(row)))
+            })
+        },
     )
     .await
 }
@@ -654,13 +666,16 @@ pub(crate) async fn template_item(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let row = list_settings::instantiate(&editor, id, |template| {
-                new_item(edit, false, Some(template))
+        input.payload(),
+        || {
+            Box::pin(async {
+                let row = list_settings::instantiate(&editor, id, |template| {
+                    new_item(edit, false, Some(template))
+                })
+                .await?;
+                Ok(created(item_resource(workspace.scope(), row).await?))
             })
-            .await?;
-            Ok(created(item_resource(workspace.scope(), row).await?))
-        }),
+        },
     )
     .await
 }
@@ -686,25 +701,19 @@ pub(crate) async fn channels(
     request: Request,
 ) -> Result<Json<CursorPage<Value>>> {
     let page = parse_page(&query(&request))?;
-    let mut visible = Vec::new();
-    for row in repository::channels(workspace.scope()).await? {
-        if items::readable_channel(
-            workspace.scope(),
-            workspace.facts(),
-            principal.id(),
-            None,
-            &row.id,
-        )
+    let access = crate::domains::chat::ChatAccess::human(&workspace, principal.id());
+    let routine_channels = repository::routine_channels(workspace.scope()).await?;
+    let visible = access
+        .readable_channels(None, None)
         .await?
-        {
-            visible.push(row);
-        }
-    }
+        .into_iter()
+        .filter(|channel| !routine_channels.contains(&channel.id))
+        .collect();
     let page = page_directory(visible, page, |channel| {
         (channel.id.clone(), channel.id.clone())
     })?;
     Ok(json_page(
         page,
-        |channel| json!({"id": channel.id, "name": channel.name, "type": channel.kind}),
+        |channel| json!({"id": channel.id, "name": channel.name, "type": channel.r#type}),
     ))
 }

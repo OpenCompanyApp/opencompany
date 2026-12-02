@@ -3,17 +3,12 @@
 use std::collections::BTreeSet;
 
 use laravel::{Result, numeric::Decimal, str::Uuid, time::civil::Date};
-use opencompany_authz::{
-    Effect, Request,
-    facts::{Resource, ResourceKind},
-    policy::ActionClass,
-};
-use serde::{Deserialize, Serialize};
+use opencompany_authz::policy::ActionClass;
 use serde_json::{Value, json};
 
 use super::{Editor, invalid, now};
+use crate::domains::chat::ChatAccess;
 use crate::models::{
-    events as channel_facts,
     lists::{
         ListItem, ListStatus,
         repository::{self, ItemFields, SaveItem},
@@ -43,7 +38,7 @@ pub struct NewItem {
 
 /// Changes to an existing project or item. Nested options distinguish a
 /// missing field from a nullable field explicitly cleared by the caller.
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default)]
 pub struct ItemEdit {
     pub title: Option<String>,
     pub description: Option<Option<String>>,
@@ -390,7 +385,7 @@ async fn record_and_emit(
         _ => "list.item.restored",
     };
     editor
-        .emit(event, format!("list-items/{}", item.id), None)
+        .emit(event, format!("list-items/{}", item.id), "internal")
         .await
 }
 
@@ -459,54 +454,16 @@ pub(crate) async fn check_references(
     {
         return Err(laravel::abort(404));
     }
-    if let Some(channel) = channel
-        && !readable_channel(
+    if let Some(channel) = channel {
+        let access = ChatAccess::from_facts(
             scope,
-            editor.facts,
             editor.actor,
             editor.run.as_ref().and_then(|run| run.principal),
-            channel,
-        )
-        .await?
-    {
-        return Err(laravel::abort(404));
+            editor.facts,
+        );
+        access.readable_channel(channel).await?;
     }
     Ok(())
-}
-
-/// List assignments can reference only channels visible to the acting principal.
-pub(crate) async fn readable_channel(
-    scope: &WorkspaceScope,
-    facts: &opencompany_authz::Facts,
-    actor: &str,
-    behalf: Option<&str>,
-    id: &str,
-) -> Result<bool> {
-    let Some(mut channel) = channel_facts::channel(scope, id, actor).await? else {
-        return Ok(false);
-    };
-    if let Some(behalf) = behalf {
-        let Some(principal) = channel_facts::channel(scope, id, behalf).await? else {
-            return Ok(false);
-        };
-        channel.members.extend(principal.members);
-    }
-    let mut facts = facts.clone();
-    facts.resource = Some(Resource {
-        id: id.into(),
-        workspace_id: Some(scope.id().to_string()),
-        kind: ResourceKind::Channel(channel),
-    });
-    let decision = opencompany_authz::decide(
-        &Request {
-            workspace: Some(scope.id().to_string()),
-            actor: Some(actor.into()),
-            on_behalf_of: behalf.map(str::to_owned),
-            action: "channel.read".into(),
-        },
-        &facts,
-    );
-    Ok(decision.effect == Effect::Allow)
 }
 
 fn validate_text(field: &str, value: &str, max: usize) -> Result<()> {

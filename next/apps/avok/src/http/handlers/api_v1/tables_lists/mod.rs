@@ -40,12 +40,16 @@ fn key<'a>(path: &'a Path, name: &str) -> Result<&'a str> {
     path.0
         .get(name)
         .map(String::as_str)
-        .filter(|value| !value.is_empty() && value.len() <= 255)
+        .filter(|value| !value.is_empty() && value.len() <= 255 && !value.contains('\0'))
         .ok_or_else(|| laravel::abort(404))
 }
 
 fn uuid(path: &Path, name: &str) -> Result<Uuid> {
-    Uuid::parse_str(key(path, name)?).map_err(|_| laravel::abort(404))
+    let id = key(path, name)?;
+    if id.len() != 36 {
+        return Err(laravel::abort(404));
+    }
+    Uuid::parse_str(id).map_err(|_| laravel::abort(404))
 }
 
 fn query(request: &Request) -> BTreeMap<String, String> {

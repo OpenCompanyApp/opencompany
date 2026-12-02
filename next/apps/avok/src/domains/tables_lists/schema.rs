@@ -7,11 +7,11 @@ use opencompany_authz::policy::ActionClass;
 use serde_json::Value;
 
 use super::{Editor, now, rows};
-use crate::models::workspace_scope::WorkspaceScope;
 use crate::models::tables::{
     DataTable, DataTableColumn, DataTableView,
     repository::{self, ColumnFields, TableFields, ViewFields},
 };
+use crate::models::workspace_scope::WorkspaceScope;
 
 pub(crate) async fn create_table(
     editor: &Editor<'_>,
@@ -22,7 +22,8 @@ pub(crate) async fn create_table(
 ) -> Result<DataTable> {
     let scope = editor.scope();
     editor.authorize(scope.id().to_string(), ActionClass::Structural)?;
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             let table = repository::save_table(
                 scope,
                 Uuid::new_v4(),
@@ -40,11 +41,12 @@ pub(crate) async fn create_table(
                 repository::save_column(scope, table.id, None, fields, now()).await?;
             }
             editor
-                .emit("table.created", format!("tables/{}", table.id), None)
+                .emit("table.created", format!("tables/{}", table.id), "internal")
                 .await?;
             Ok(table)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Update nullable metadata while holding the same lock used by deletion.
@@ -56,7 +58,8 @@ pub(crate) async fn update_table(
     icon: Option<Option<String>>,
 ) -> Result<DataTable> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             let table = repository::lock_table(scope, id).await?;
             editor.authorize(id.to_string(), ActionClass::Structural)?;
             let result = repository::save_table(
@@ -73,11 +76,12 @@ pub(crate) async fn update_table(
             )
             .await?;
             editor
-                .emit("table.updated", format!("tables/{id}"), None)
+                .emit("table.updated", format!("tables/{id}"), "internal")
                 .await?;
             Ok(result)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Table definition lifecycle; rows retain their independent trash state.
@@ -93,7 +97,8 @@ pub(crate) async fn table_trash(
     operation: TrashOperation,
 ) -> Result<()> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table_state(scope, id, !matches!(operation, TrashOperation::Delete))
                 .await?;
             let (class, event) = match operation {
@@ -110,9 +115,12 @@ pub(crate) async fn table_trash(
                 TrashOperation::Restore => repository::set_table_trash(scope, id, None, at).await?,
                 TrashOperation::Purge => repository::remove_table(scope, id).await?,
             }
-            editor.emit(event, format!("tables/{id}"), None).await
-        }))
-        .await
+            editor
+                .emit(event, format!("tables/{id}"), "workspace_trash")
+                .await
+        })
+    })
+    .await
 }
 
 /// Apply a validated column create or patch to the latest locked schema.
@@ -123,7 +131,8 @@ pub(crate) async fn save_column(
     edit: impl FnOnce(ColumnFields) -> Result<ColumnFields> + Send,
 ) -> Result<DataTableColumn> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             let defaults = if let Some(id) = id {
                 column_fields(repository::column(scope, table, id).await?)
@@ -153,17 +162,19 @@ pub(crate) async fn save_column(
                         "table.column.created"
                     },
                     format!("tables/{table}/columns/{}", column.id),
-                    None,
+                    "internal",
                 )
                 .await?;
             Ok(column)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 pub(crate) async fn delete_column(editor: &Editor<'_>, table: Uuid, id: Uuid) -> Result<()> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(id.to_string(), ActionClass::Structural)?;
             repository::remove_column(scope, table, id).await?;
@@ -171,11 +182,12 @@ pub(crate) async fn delete_column(editor: &Editor<'_>, table: Uuid, id: Uuid) ->
                 .emit(
                     "table.column.deleted",
                     format!("tables/{table}/columns/{id}"),
-                    None,
+                    "internal",
                 )
                 .await
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Reorder a complete command atomically so a missing column cannot yield
@@ -186,7 +198,8 @@ pub(crate) async fn reorder_columns(
     positions: Vec<(Uuid, i32)>,
 ) -> Result<()> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(table.to_string(), ActionClass::Structural)?;
             for (id, position) in positions {
@@ -196,11 +209,12 @@ pub(crate) async fn reorder_columns(
                 .emit(
                     "table.columns.reordered",
                     format!("tables/{table}/columns"),
-                    None,
+                    "internal",
                 )
                 .await
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Resolve every column reference before storing a new or patched saved view.
@@ -211,7 +225,8 @@ pub(crate) async fn save_view(
     edit: impl FnOnce(ViewFields) -> (ViewFields, Vec<Uuid>) + Send,
 ) -> Result<DataTableView> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             let defaults = if let Some(id) = id {
                 view_fields(repository::view(scope, table, id).await?)
@@ -239,17 +254,19 @@ pub(crate) async fn save_view(
                         "table.view.created"
                     },
                     format!("tables/{table}/views/{}", view.id),
-                    None,
+                    "internal",
                 )
                 .await?;
             Ok(view)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 pub(crate) async fn delete_view(editor: &Editor<'_>, table: Uuid, id: Uuid) -> Result<()> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(id.to_string(), ActionClass::Purge)?;
             repository::remove_view(scope, table, id).await?;
@@ -257,18 +274,20 @@ pub(crate) async fn delete_view(editor: &Editor<'_>, table: Uuid, id: Uuid) -> R
                 .emit(
                     "table.view.deleted",
                     format!("tables/{table}/views/{id}"),
-                    None,
+                    "internal",
                 )
                 .await
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Clone the source schema, views and live cells in one transaction. Each
 /// copied column gets an independent ID and every reference is remapped.
 pub(crate) async fn duplicate(editor: &Editor<'_>, source: Uuid) -> Result<DataTable> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             let table = repository::lock_table(scope, source).await?;
             editor.authorize(source.to_string(), ActionClass::Structural)?;
             let name = format!("{} Copy", table.name.chars().take(250).collect::<String>());
@@ -331,11 +350,12 @@ pub(crate) async fn duplicate(editor: &Editor<'_>, source: Uuid) -> Result<DataT
                 after = page.last().map(|row| row.id);
             }
             editor
-                .emit("table.created", format!("tables/{}", copy.id), None)
+                .emit("table.created", format!("tables/{}", copy.id), "internal")
                 .await?;
             Ok(copy)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 fn column_fields(column: DataTableColumn) -> ColumnFields {
@@ -380,7 +400,7 @@ pub(crate) async fn purge_expired() -> Result<()> {
 
     use crate::{
         domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute},
-        models::{global_tables},
+        models::global_tables,
     };
 
     let cutoff = now().checked_sub(30.days())?;
@@ -395,7 +415,8 @@ pub(crate) async fn purge_expired() -> Result<()> {
         loop {
             let candidates = repository::expired_definitions(&scope, cutoff, after).await?;
             for candidate in &candidates {
-                WorkspaceScope::transaction(|| Box::pin(async {
+                WorkspaceScope::transaction(|| {
+                    Box::pin(async {
                         let table =
                             match repository::lock_table_state(&scope, candidate.id, true).await {
                                 Ok(table) => table,
@@ -428,8 +449,9 @@ pub(crate) async fn purge_expired() -> Result<()> {
                             log.append_current(&scope, event).await?;
                         }
                         Ok(())
-                    }))
-                    .await?;
+                    })
+                })
+                .await?;
             }
             if candidates.len() < 100 {
                 break;

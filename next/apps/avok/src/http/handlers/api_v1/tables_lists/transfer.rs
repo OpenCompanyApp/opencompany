@@ -76,16 +76,18 @@ pub(crate) async fn import(
         },
     });
     let log = laravel::resolve::<EventLog>().await?;
-    replay::command(scope, principal.id(), &request, &payload, || Box::pin(async {
-        let count = rows::import_rows(
-            &Editor::human(&workspace, principal.id(), &log),
-            table,
-            format,
-            &bytes,
-        )
-        .await?;
-        Ok(response(json!({"imported_count": count})))
-    }))
+    replay::command(scope, principal.id(), &request, &payload, || {
+        Box::pin(async {
+            let count = rows::import_rows(
+                &Editor::human(&workspace, principal.id(), &log),
+                table,
+                format,
+                &bytes,
+            )
+            .await?;
+            Ok(response(json!({"imported_count": count})))
+        })
+    })
     .await
 }
 

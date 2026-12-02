@@ -1,7 +1,10 @@
 //! Workspace tables and lists routes from the v1 contract.
 
-use laravel::routing::Router;
-use crate::http::handlers::api_v1::tables_lists::{lists, tables, transfer};
+use laravel::{http::middleware::LimitUploads, routing::Router};
+use crate::http::handlers::api_v1::{
+    client_config::MAX_UPLOAD_SIZE,
+    tables_lists::{lists, tables, transfer},
+};
 
 /// Register the area under the workspace authorization boundary.
 pub(super) fn register(router: &mut Router) {
@@ -18,7 +21,8 @@ pub(super) fn register(router: &mut Router) {
                 router.post("/restore", tables::restore);
                 router.delete("/purge", tables::purge);
                 router.post("/duplicate", tables::duplicate);
-                router.post("/import", transfer::import);
+                router.post("/import", transfer::import)
+                    .middleware(LimitUploads::bytes(MAX_UPLOAD_SIZE as usize + 64 * 1024));
                 router.get("/export", transfer::download);
                 router.post("/export/download-url", transfer::issue_url);
                 router.get("/export/signed", transfer::redeem);

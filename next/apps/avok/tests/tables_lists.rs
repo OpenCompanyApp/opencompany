@@ -699,12 +699,69 @@ async fn import_export_and_retry(app: Application) {
     api.app.get(&url).await.assert_status(404);
 }
 
+fn area_paths() -> Vec<(&'static str, String)> {
+    let parameters = [
+        "table", "column", "row", "view", "item", "comment", "status", "template",
+    ];
+    let placeholders: BTreeMap<_, _> = parameters
+        .into_iter()
+        .map(|name| (format!("{{{name}}}"), Uuid::new_v4()))
+        .collect();
+    openapi::operations(&["Tables", "Lists"])
+        .into_iter()
+        .filter_map(|(method, path)| {
+            if path.ends_with("/export/signed") {
+                return None;
+            }
+            let mut path = path
+                .strip_prefix("/workspaces/{workspace}")
+                .unwrap()
+                .to_owned();
+            for (placeholder, key) in &placeholders {
+                path = path.replace(placeholder, &key.to_string());
+            }
+            Some((method, path))
+        })
+        .collect()
+}
+
 #[laravel::test]
-async fn all_routes_guard_workspace_before_looking_up_children(app: Application) {
-    // Enumerate the bundled spec so a new or missed route cannot silently
-    // evade the same workspace and read-only checks used by other endpoints.
+async fn all_routes_guard_workspace_before_child_resolution(app: Application) {
+    // Invalid child IDs or bodies never bypass the path workspace boundary.
     let api = Browser::owner(app).await;
     let outsider = Uuid::new_v4();
+    let anonymous = api.app.get("/api/v1/auth/csrf").await;
+    let paths = area_paths();
+    assert_eq!(paths.len(), 57);
+    for (method, path) in paths {
+        let joined = format!("/api/v1/workspaces/{outsider}{path}");
+        let method = method.to_uppercase().parse::<Method>().unwrap();
+        api.app
+            .request(method.clone(), &joined)
+            .with_ip([192, 0, 2, 2])
+            .with_cookies_from(&anonymous)
+            .header("x-xsrf-token", anonymous.cookie("XSRF-TOKEN").unwrap())
+            .await
+            .assert_status(401)
+            .assert_json_path("code", "unauthenticated");
+        api.app
+            .request(method, &joined)
+            .with_cookies_from(&api.session)
+            .header("x-xsrf-token", api.session.cookie("XSRF-TOKEN").unwrap())
+            .await
+            .assert_status(404)
+            .assert_json_path("code", "not_found");
+    }
+}
+
+#[laravel::test]
+async fn viewer_cannot_mutate_area_resources_but_can_issue_export_urls(app: Application) {
+    let api = Browser::owner(app).await;
+    let table = text(
+        &api.simple("post", "/tables", 201, json!({"name":"Inventory"}))
+            .await,
+        "id",
+    );
     let tenant = Uuid::parse_str(&api.tenant).unwrap();
     let owner = &api.actor;
     laravel::db::query!("UPDATE workspaces SET owner_id = NULL WHERE id = {tenant}")
@@ -714,42 +771,7 @@ async fn all_routes_guard_workspace_before_looking_up_children(app: Application)
     laravel::db::query!(
         "UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {tenant} AND user_id = {owner}"
     ).statement().await.unwrap();
-    let parameters = [
-        "table", "column", "row", "view", "item", "comment", "status", "template",
-    ];
-    let placeholders: BTreeMap<_, _> = parameters
-        .into_iter()
-        .map(|name| (format!("{{{name}}}"), Uuid::new_v4()))
-        .collect();
-    let anonymous = api.app.get("/api/v1/auth/csrf").await;
-    for (method, path) in openapi::operations(&["Tables", "Lists"]) {
-        if path.ends_with("/export/signed") {
-            continue;
-        }
-        let mut path = path
-            .strip_prefix("/workspaces/{workspace}")
-            .unwrap()
-            .to_owned();
-        for (placeholder, key) in &placeholders {
-            path = path.replace(placeholder, &key.to_string());
-        }
-        let joined = format!("/api/v1/workspaces/{outsider}{path}");
-        api.app
-            .request(method.to_uppercase().parse().unwrap(), &joined)
-            .with_ip([192, 0, 2, 2])
-            .with_cookies_from(&anonymous)
-            .header("x-xsrf-token", anonymous.cookie("XSRF-TOKEN").unwrap())
-            .await
-            .assert_status(401)
-            .assert_json_path("code", "unauthenticated");
-        api.app
-            .request(method.to_uppercase().parse().unwrap(), &joined)
-            .with_ip([192, 0, 2, 1])
-            .with_cookies_from(&api.session)
-            .header("x-xsrf-token", api.session.cookie("XSRF-TOKEN").unwrap())
-            .await
-            .assert_status(404)
-            .assert_json_path("code", "not_found");
+    for (method, path) in area_paths() {
         if method != "get" && !path.ends_with("/export/download-url") {
             api.request(method, &path)
                 .await
@@ -757,6 +779,14 @@ async fn all_routes_guard_workspace_before_looking_up_children(app: Application)
                 .assert_json_path("code", "role_read_only");
         }
     }
+    api.call(
+        "post",
+        &format!("/tables/{table}/export/download-url"),
+        "/tables/{table}/export/download-url",
+        200,
+        json!({"format":"json"}),
+    )
+    .await;
 }
 
 #[laravel::test]
@@ -1023,4 +1053,55 @@ async fn validation_precedes_parent_resolution(app: Application) {
             .await;
         assert!(result["errors"]["limit"].is_array());
     }
+}
+
+#[laravel::test]
+async fn retention_honors_the_preset_and_cutoff(app: Application) {
+    let api = Browser::owner(app).await;
+    let workspace = Uuid::parse_str(&api.tenant).unwrap();
+    let old = Uuid::new_v4();
+    let recent = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO data_tables (id,workspace_id,name,deleted_at)
+         VALUES ({old},{workspace},'Expired',CURRENT_TIMESTAMP - INTERVAL '31 days'),
+                ({recent},{workspace},'Recent',CURRENT_TIMESTAMP - INTERVAL '29 days')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!("UPDATE workspaces SET governance_preset='team' WHERE id={workspace}")
+        .statement()
+        .await
+        .unwrap();
+    api.call(
+        "delete",
+        &format!("/tables/{old}/purge"),
+        "/tables/{table}/purge",
+        403,
+        Value::Null,
+    )
+    .await;
+    api.app
+        .command("tables:purge-expired")
+        .await
+        .assert_successful();
+    assert_eq!(
+        api.simple("get", "/tables/trash", 200, Value::Null).await["data"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    laravel::db::query!("UPDATE workspaces SET governance_preset='personal' WHERE id={workspace}")
+        .statement()
+        .await
+        .unwrap();
+    api.app
+        .command("tables:purge-expired")
+        .await
+        .assert_successful();
+    let response = api.simple("get", "/tables/trash", 200, Value::Null).await;
+    assert_eq!(response["data"].as_array().unwrap().len(), 1);
+    assert_eq!(response["data"][0]["id"], recent.to_string());
 }

@@ -166,17 +166,20 @@ pub(crate) async fn store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let result = schema::create_table(
-                &Editor::human(&workspace, principal.id(), &log),
-                name,
-                description,
-                icon,
-                columns,
-            )
-            .await?;
-            Ok(created(table_resource(result)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let result = schema::create_table(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    name,
+                    description,
+                    icon,
+                    columns,
+                )
+                .await?;
+                Ok(created(table_resource(result)))
+            })
+        },
     )
     .await
 }
@@ -272,11 +275,15 @@ pub(crate) async fn duplicate(
         workspace.scope(),
         principal.id(),
         &request,
-        &json!({}), || Box::pin(async {
-            let copy =
-                schema::duplicate(&Editor::human(&workspace, principal.id(), &log), table).await?;
-            Ok(created(table_resource(copy)))
-        }),
+        &json!({}),
+        || {
+            Box::pin(async {
+                let copy =
+                    schema::duplicate(&Editor::human(&workspace, principal.id(), &log), table)
+                        .await?;
+                Ok(created(table_resource(copy)))
+            })
+        },
     )
     .await
 }
@@ -369,16 +376,19 @@ pub(crate) async fn column_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let result = schema::save_column(
-                &Editor::human(&workspace, principal.id(), &log),
-                table,
-                None,
-                |old| Ok(change.apply(old)),
-            )
-            .await?;
-            Ok(created(column_resource(result)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let result = schema::save_column(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    table,
+                    None,
+                    |old| Ok(change.apply(old)),
+                )
+                .await?;
+                Ok(created(column_resource(result)))
+            })
+        },
     )
     .await
 }
@@ -505,15 +515,18 @@ pub(crate) async fn row_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let result = rows::create_row(
-                &Editor::human(&workspace, principal.id(), &log),
-                table,
-                cells,
-            )
-            .await?;
-            Ok(created(row_resource(result)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let result = rows::create_row(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    table,
+                    cells,
+                )
+                .await?;
+                Ok(created(row_resource(result)))
+            })
+        },
     )
     .await
 }
@@ -599,17 +612,20 @@ pub(crate) async fn bulk_create(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let result = rows::create_rows(
-                &Editor::human(&workspace, principal.id(), &log),
-                table,
-                batch,
-            )
-            .await?;
-            Ok(created(
-                json!({"rows": result.into_iter().map(row_resource).collect::<Vec<_>>()}),
-            ))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let result = rows::create_rows(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    table,
+                    batch,
+                )
+                .await?;
+                Ok(created(
+                    json!({"rows": result.into_iter().map(row_resource).collect::<Vec<_>>()}),
+                ))
+            })
+        },
     )
     .await
 }
@@ -806,16 +822,19 @@ pub(crate) async fn view_store(
         workspace.scope(),
         principal.id(),
         &request,
-        input.payload(), || Box::pin(async {
-            let result = schema::save_view(
-                &Editor::human(&workspace, principal.id(), &log),
-                table,
-                None,
-                |old| edit.apply(old),
-            )
-            .await?;
-            Ok(created(view_resource(result)))
-        }),
+        input.payload(),
+        || {
+            Box::pin(async {
+                let result = schema::save_view(
+                    &Editor::human(&workspace, principal.id(), &log),
+                    table,
+                    None,
+                    |old| edit.apply(old),
+                )
+                .await?;
+                Ok(created(view_resource(result)))
+            })
+        },
     )
     .await
 }

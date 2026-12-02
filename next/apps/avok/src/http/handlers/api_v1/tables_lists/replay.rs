@@ -1,6 +1,7 @@
 //! Commit a retryable command and its response together. Reference checks
 //! execute before replay so a retained receipt cannot bypass current access.
 
+use futures_util::future::BoxFuture;
 use laravel::{
     Result,
     http::{Json, Request, StatusCode},
@@ -21,7 +22,7 @@ pub(super) async fn command<'a>(
     actor: &str,
     request: &Request,
     payload: &Value,
-    operation: impl FnOnce() -> std::pin::Pin<Box<dyn Future<Output = Result<Body>> + Send + 'a>> + Send + 'a,
+    operation: impl FnOnce() -> BoxFuture<'a, Result<Body>> + Send + 'a,
 ) -> Result<Body> {
     let key = request
         .header("idempotency-key")
@@ -46,7 +47,8 @@ pub(super) async fn command<'a>(
     ))?);
     let payload_hash = hash(&serde_json::to_vec(payload)?);
     let conflict = |message| problem(StatusCode::CONFLICT, ErrorCode::Conflict, message);
-    WorkspaceScope::transaction(|| Box::pin(async move {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async move {
             if !scope.claim_replay(&key).await? {
                 return Err(conflict(
                     "A request with this idempotency key is in progress.",
@@ -77,8 +79,9 @@ pub(super) async fn command<'a>(
             )
             .await?;
             Ok((status, Json(body)))
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 fn hash(bytes: &[u8]) -> String {

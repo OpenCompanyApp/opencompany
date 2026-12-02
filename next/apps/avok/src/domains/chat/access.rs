@@ -58,6 +58,22 @@ impl<'a> ChatAccess<'a> {
         })
     }
 
+    /// Reuse an actor and principal snapshot resolved by another trusted
+    /// workspace domain before checking a channel reference.
+    pub(crate) fn from_facts(
+        scope: &'a WorkspaceScope,
+        actor_id: &'a str,
+        on_behalf_of: Option<&'a str>,
+        facts: &Facts,
+    ) -> Self {
+        Self {
+            scope,
+            actor_id,
+            on_behalf_of,
+            facts: facts.clone(),
+        }
+    }
+
     /// The authorized repository scope. Callers must also check channel policy.
     pub fn scope(&self) -> &WorkspaceScope {
         self.scope

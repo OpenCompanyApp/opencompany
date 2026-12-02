@@ -9,8 +9,7 @@ use laravel::{
 use serde_json::Value;
 
 use super::{
-    ListChannel, ListItem, ListItemCollaborator, ListItemComment, ListStatus, ListTemplate,
-    RoutineChannel,
+    ListItem, ListItemCollaborator, ListItemComment, ListStatus, ListTemplate, RoutineChannel,
 };
 use crate::models::{
     tables::repository::found,
@@ -560,20 +559,16 @@ pub(crate) async fn count_template_use(
     Ok(())
 }
 
-/// Channel directory candidates. The domain filters these through channel.read.
-pub(crate) async fn channels(scope: &WorkspaceScope) -> Result<Vec<ListChannel>> {
-    let routines = scope.query::<RoutineChannel>().get().await?;
-    let hidden: std::collections::BTreeSet<_> = routines
-        .into_iter()
-        .filter_map(|row| row.channel_id)
-        .collect();
+/// Routine channel IDs excluded from the list assignment directory.
+pub(crate) async fn routine_channels(
+    scope: &WorkspaceScope,
+) -> Result<std::collections::BTreeSet<String>> {
     Ok(scope
-        .query::<ListChannel>()
-        .order_by(ListChannel::id.asc())
+        .query::<RoutineChannel>()
         .get()
         .await?
         .into_iter()
-        .filter(|row| !hidden.contains(&row.id))
+        .filter_map(|row| row.channel_id)
         .collect())
 }
 

@@ -141,24 +141,6 @@ impl WorkspaceOwned for ListTemplate {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
-/// Channel display fields. Membership facts use the shared channel loader.
-#[model(table = "channels")]
-pub(crate) struct ListChannel {
-    pub id: String,
-    pub workspace_id: Uuid,
-    pub name: String,
-    #[column("type")]
-    pub kind: String,
-}
-
-impl ScopedModel for ListChannel {
-    type Owner = Direct;
-}
-
-impl WorkspaceOwned for ListChannel {
-    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
-}
-
 /// Routine channels stay out of the assignment directory.
 #[model(table = "routines")]
 struct RoutineChannel {

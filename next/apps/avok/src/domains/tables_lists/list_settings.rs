@@ -46,7 +46,7 @@ pub(crate) async fn create_status(editor: &Editor<'_>, fields: StatusFields) -> 
                 .emit(
                     "list.status.created",
                     format!("list-statuses/{}", status.id),
-                    None,
+                    "internal",
                 )
                 .await?;
             Ok(status)
@@ -91,7 +91,11 @@ pub(crate) async fn update_status(
             }
             let status = repository::update_status(scope, id, fields, at).await?;
             editor
-                .emit("list.status.updated", format!("list-statuses/{id}"), None)
+                .emit(
+                    "list.status.updated",
+                    format!("list-statuses/{id}"),
+                    "internal",
+                )
                 .await?;
             Ok(status)
         })
@@ -110,7 +114,11 @@ pub(crate) async fn order_statuses(
                 repository::set_status_position(scope, &id, position, now()).await?;
             }
             editor
-                .emit("list.statuses.reordered", "list-statuses".into(), None)
+                .emit(
+                    "list.statuses.reordered",
+                    "list-statuses".into(),
+                    "internal",
+                )
                 .await
         })
         .await
@@ -143,7 +151,11 @@ pub(crate) async fn delete_status(
                 .await?;
             repository::remove_status(scope, id).await?;
             editor
-                .emit("list.status.deleted", format!("list-statuses/{id}"), None)
+                .emit(
+                    "list.status.deleted",
+                    format!("list-statuses/{id}"),
+                    "internal",
+                )
                 .await
         })
         .await
@@ -176,7 +188,7 @@ pub(crate) async fn add_comment(
                 .emit(
                     "list.comment.created",
                     format!("list-items/{item}/comments/{}", comment.id),
-                    None,
+                    "internal",
                 )
                 .await?;
             Ok(comment)
@@ -195,7 +207,7 @@ pub(crate) async fn delete_comment(editor: &Editor<'_>, item: &str, comment: &st
                 .emit(
                     "list.comment.deleted",
                     format!("list-items/{item}/comments/{comment}"),
-                    None,
+                    "internal",
                 )
                 .await
         })
@@ -233,7 +245,7 @@ pub(crate) async fn save_template(
                         "list.template.created"
                     },
                     format!("list-templates/{}", template.id),
-                    None,
+                    "internal",
                 )
                 .await?;
             Ok(template)
@@ -251,7 +263,7 @@ pub(crate) async fn delete_template(editor: &Editor<'_>, id: &str) -> Result<()>
                 .emit(
                     "list.template.deleted",
                     format!("list-templates/{id}"),
-                    None,
+                    "internal",
                 )
                 .await
         })

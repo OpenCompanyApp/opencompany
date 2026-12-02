@@ -54,12 +54,14 @@ pub(crate) async fn validate_cells(
 /// Create a row with an attributed initial version and a transactional event.
 pub async fn create_row(editor: &Editor<'_>, table: Uuid, data: Cells) -> Result<DataTableRow> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
             insert_locked(editor, table, data).await
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Atomically create rows for HTTP bulk create or an already decoded import.
@@ -69,7 +71,8 @@ pub async fn create_rows(
     rows: Vec<Cells>,
 ) -> Result<Vec<DataTableRow>> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
             let mut inserted = Vec::new();
@@ -77,8 +80,9 @@ pub async fn create_rows(
                 inserted.push(insert_locked(editor, table, data).await?);
             }
             Ok(inserted)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 pub(super) async fn insert_locked(
@@ -110,7 +114,8 @@ pub async fn update_row(
     expected_version: Option<&str>,
 ) -> Result<DataTableRow> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             let row = repository::row(scope, table, id, false).await?;
             editor.authorize(id.to_string(), ActionClass::ReversibleEdit)?;
@@ -127,8 +132,9 @@ pub async fn update_row(
             let result = repository::replace_cells(scope, &row, Value::Object(next), now()).await?;
             version_and_event(editor, Some(&row), &result, "updated").await?;
             Ok(result)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Soft-delete one row while retaining the before version and actor.
@@ -155,14 +161,16 @@ pub async fn restore_row(
 /// Atomically trash a batch of live rows from one table.
 pub async fn trash_rows(editor: &Editor<'_>, table: Uuid, ids: &[Uuid]) -> Result<()> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             for &id in ids {
                 change_trash_locked(editor, table, id, true, None).await?;
             }
             Ok(())
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 async fn change_trash(
@@ -172,11 +180,13 @@ async fn change_trash(
     trashed: bool,
     expected: Option<&str>,
 ) -> Result<DataTableRow> {
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(editor.scope(), table).await?;
             change_trash_locked(editor, table, id, trashed, expected).await
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 async fn change_trash_locked(
@@ -264,7 +274,7 @@ pub(super) async fn version_and_event(
         .emit(
             event,
             format!("tables/{}/rows/{}", row.table_id, row.id),
-            None,
+            "internal",
         )
         .await
 }
@@ -278,7 +288,8 @@ pub(crate) async fn import_rows(
     bytes: &[u8],
 ) -> Result<u64> {
     let scope = editor.scope();
-    WorkspaceScope::transaction(|| Box::pin(async {
+    WorkspaceScope::transaction(|| {
+        Box::pin(async {
             repository::lock_table(scope, table).await?;
             editor.authorize(table.to_string(), ActionClass::ReversibleEdit)?;
             let columns = repository::columns(scope, table).await?;
@@ -303,8 +314,9 @@ pub(crate) async fn import_rows(
                 count += 1;
             }
             Ok(count)
-        }))
-        .await
+        })
+    })
+    .await
 }
 
 /// Resolve a row's current opaque history token for mount preconditions.

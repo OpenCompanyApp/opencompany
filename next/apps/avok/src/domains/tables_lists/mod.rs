@@ -182,7 +182,7 @@ impl<'a> Editor<'a> {
     }
 
     /// Publish only resource references and leave change data in private history.
-    async fn emit(&self, event: &'static str, path: String, details: Option<Value>) -> Result<()> {
+    async fn emit(&self, event: &'static str, path: String, source: &str) -> Result<()> {
         let actor = Actor {
             kind: if self.run.is_some() {
                 ActorType::Agent
@@ -193,13 +193,12 @@ impl<'a> Editor<'a> {
         };
         let mut envelope = EventEnvelope::new(
             event.parse()?,
-            "internal".parse()?,
+            source.parse()?,
             actor,
             EventAudience::Workspace,
         );
         envelope.subject = Some(format!("/api/v1/workspaces/{}/{path}", self.scope.id()));
         envelope.route = Some(EventRoute::Object);
-        envelope.payload = details;
         if let Some(run) = &self.run {
             envelope.causality = run.causality;
             envelope.run_id = Some(run.run_id);
