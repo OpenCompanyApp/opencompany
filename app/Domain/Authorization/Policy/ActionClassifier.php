@@ -73,21 +73,19 @@ final class ActionClassifier
         'delete_document' => self::DELETE,
         'delete_table_row' => self::DELETE, 'bulk_delete_table_rows' => self::DELETE,
         'delete_list_item' => self::DELETE,
+        'delete_file' => self::DELETE, 'delete_table' => self::DELETE, 'delete_routine' => self::DELETE,
         // VFS rm moves documents, files, rows and list items to their trash
         // (restorable; purge is never a VFS operation), so it is a delete.
         'vfs_rm' => self::DELETE,
 
         // Hard deletes of records that have no trash yet are purges. Move a
         // tool to DELETE only once its model soft-deletes.
-        // The delete_file domain tool still hard-deletes workspace files
-        // (FileSystemService::deleteFile); VFS rm trashes them instead.
-        'delete_file' => self::PURGE,
         'delete_document_comment' => self::PURGE, 'delete_table_view' => self::PURGE,
         'delete_calendar_event' => self::PURGE, 'delete_list_item_comment' => self::PURGE,
-        'delete_message' => self::PURGE, 'forget_memory' => self::PURGE, 'delete_routine' => self::PURGE,
+        'delete_message' => self::PURGE, 'forget_memory' => self::PURGE,
 
         // Structural: schema and container changes are proposals.
-        'create_table' => self::STRUCTURAL, 'update_table' => self::STRUCTURAL, 'delete_table' => self::STRUCTURAL,
+        'create_table' => self::STRUCTURAL, 'update_table' => self::STRUCTURAL,
         'add_table_column' => self::STRUCTURAL, 'update_table_column' => self::STRUCTURAL,
         'delete_table_column' => self::STRUCTURAL, 'reorder_table_columns' => self::STRUCTURAL,
         'create_list_status' => self::STRUCTURAL, 'update_list_status' => self::STRUCTURAL,

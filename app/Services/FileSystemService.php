@@ -391,29 +391,6 @@ class FileSystemService
     }
 
     /**
-     * Delete a file or folder (and all descendants for folders).
-     */
-    public function deleteFile(WorkspaceFile $file): bool
-    {
-        if ($file->is_folder) {
-            // Delete metadata and storage recursively so folders cannot leave
-            // unreachable physical files behind.
-            foreach ($file->children()->withTrashed()->get() as $child) {
-                $this->deleteFile($child);
-            }
-        } else {
-            if ($file->storage_path) {
-                $this->getDiskForFile($file)->delete($file->storage_path);
-            }
-        }
-
-        // The bytes are gone, so this is a purge, not a trash move: a soft
-        // deleted row without bytes could never be restored. Trash (soft
-        // delete, bytes kept) is the VFS `rm` path.
-        return (bool) $file->forceDelete();
-    }
-
-    /**
      * Move a file or folder to a new parent (and optionally rename).
      */
     public function moveFile(WorkspaceFile $file, ?string $newParentId, ?string $newName = null): WorkspaceFile

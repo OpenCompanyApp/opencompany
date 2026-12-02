@@ -6,6 +6,7 @@ use App\Domain\Work\Application\Tables\ManageTables;
 use App\Domain\Work\Application\Tables\TransferTableRows;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
+use App\Domain\Trash\Application\DefinitionTrash;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,9 +61,9 @@ class DataTableController extends Controller
         return $table->load(['creator', 'columns']);
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id, DefinitionTrash $trash): JsonResponse
     {
-        DataTable::forWorkspace()->findOrFail($id)->delete();
+        $trash->mutate($request->user(), workspace(), DataTable::class, $id, 'delete');
 
         return response()->json(['success' => true]);
     }

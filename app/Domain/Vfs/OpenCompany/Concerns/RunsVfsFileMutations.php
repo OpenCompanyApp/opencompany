@@ -2,12 +2,13 @@
 
 namespace App\Domain\Vfs\OpenCompany\Concerns;
 
+use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\OpenCompany\Policy\VfsActionClass;
 use App\Models\User;
 use App\Models\WorkspaceFile;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Public structural VFS operations: mkdir, touch, rm, cp, mv, truncate.
@@ -166,36 +167,13 @@ trait RunsVfsFileMutations
             actionClass: VfsActionClass::DELETE,
         );
 
-        $count = DB::transaction(function () use ($agent, $file, $path): int {
-            $locked = WorkspaceFile::forWorkspace()->whereKey($file->id)->lockForUpdate()->first() ?? throw VfsError::notFound($path);
-            $ids = [$locked->id];
-            $frontier = [$locked->id];
-            for ($depth = 0; $frontier !== [] && $depth < 50; $depth++) {
-                $children = WorkspaceFile::forWorkspace()->whereIn('parent_id', $frontier)->pluck('id')->map(fn ($id): string => (string) $id)->all();
-                array_push($ids, ...$children);
-                $frontier = $children;
-            }
-
-            // Free the (workspace, parent, name) slot for new files while
-            // keeping the original name and place for restore. Children keep
-            // their names: their parent row is what moved out of the way.
-            $metadata = is_array($locked->metadata) ? $locked->metadata : [];
-            $metadata['trash'] = ['original_name' => $locked->name, 'original_parent_id' => $locked->parent_id];
-            WorkspaceFile::withTrashed()->whereKey($locked->id)->toBase()->update([
-                'name' => $locked->name.'.trashed-'.$this->idSuffix($locked->id),
-                'metadata' => json_encode($metadata, JSON_UNESCAPED_SLASHES),
-            ]);
-            // One fresh batch id for the whole subtree: restore selects by
-            // it, never by deleted_at (second precision would sweep in a
-            // child trashed on its own a moment earlier).
-            WorkspaceFile::withTrashed()->whereKey($ids)->toBase()->update([
-                'deleted_at' => now(),
-                'deleted_by' => $agent->id,
-                'trash_batch_id' => (string) Str::uuid(),
-            ]);
-
-            return count($ids);
-        });
+        try {
+            $count = app(WorkspaceFileTrash::class)->delete($agent, workspace(), $file->id);
+        } catch (ModelNotFoundException) {
+            throw VfsError::notFound($path);
+        } catch (HttpExceptionInterface $error) {
+            throw VfsError::permissionDenied($path, $error->getMessage() ?: 'file folder scope');
+        }
 
         return [
             'status' => 'trashed',
@@ -339,29 +317,13 @@ trait RunsVfsFileMutations
             actionClass: VfsActionClass::REVERSIBLE_EDIT,
         );
 
-        $restored = DB::transaction(function () use ($file, $parentId, $name, $source): WorkspaceFile {
-            $locked = WorkspaceFile::onlyTrashed()->where('workspace_id', $file->workspace_id)->whereKey($file->id)->lockForUpdate()->first()
-                ?? throw VfsError::notFound($source);
-            // Exactly the batch this root was trashed in. A descendant
-            // trashed on its own earlier has another batch id (and its own
-            // `.trashed-` name) and stays in the trash.
-            $batchId = $locked->getAttribute('trash_batch_id');
-            $ids = [$locked->id];
-            $frontier = $batchId === null ? [] : [$locked->id];
-            for ($depth = 0; $frontier !== [] && $depth < 50; $depth++) {
-                $children = WorkspaceFile::onlyTrashed()->whereIn('parent_id', $frontier)->where('trash_batch_id', $batchId)->pluck('id')->map(fn ($id): string => (string) $id)->all();
-                array_push($ids, ...$children);
-                $frontier = $children;
-            }
-
-            $metadata = is_array($locked->metadata) ? $locked->metadata : [];
-            unset($metadata['trash']);
-            WorkspaceFile::withTrashed()->whereKey($ids)->toBase()->update(['deleted_at' => null, 'deleted_by' => null, 'trash_batch_id' => null]);
-            $fresh = WorkspaceFile::forWorkspace()->findOrFail($locked->id);
-            $fresh->forceFill(['parent_id' => $parentId, 'name' => $name, 'metadata' => $metadata === [] ? null : $metadata])->save();
-
-            return $fresh->fresh() ?? $fresh;
-        });
+        try {
+            $restored = app(WorkspaceFileTrash::class)->restore($agent, workspace(), $file->id, ['parent_id' => $parentId, 'name' => $name]);
+        } catch (ModelNotFoundException) {
+            throw VfsError::notFound($source);
+        } catch (HttpExceptionInterface $error) {
+            throw VfsError::invalid($error->getMessage(), ['path' => $destination]);
+        }
 
         return [
             'status' => 'restored',
@@ -378,7 +340,7 @@ trait RunsVfsFileMutations
             throw VfsError::unsupported('Restore the trashed folder itself; its contents come back with it.', ['path' => $path]);
         }
 
-        $query = WorkspaceFile::onlyTrashed()->where('workspace_id', $agent->workspace_id);
+        $query = app(WorkspaceFileTrash::class)->query(workspace())->whereNull('purge_started_at');
         $file = preg_match(self::ID_SUFFIX_PATTERN, $token, $m) === 1
             ? $this->whereIdLike($query, 'id', '%'.$m[2])->first()
             : $query->whereKey($token)->first();

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\RoutinesDev;
 
+use App\Domain\Trash\Application\DefinitionTrash;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Routines\Application\ManageRoutines;
 use App\Http\Requests\V1\CursorRequest;
@@ -16,6 +18,7 @@ use App\Http\Resources\V1\RoutinesDev\RoutineResource;
 use App\Http\Resources\V1\RoutinesDev\RoutineRunResource;
 use App\Http\Resources\V1\RoutinesDev\SchedulePreviewResource;
 use App\Http\Resources\V1\RoutinesDev\ScriptRevisionResource;
+use App\Models\Routine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Str;
@@ -77,9 +80,33 @@ final class RoutineController
         return new RoutineResource($this->routines->update($routine, $input));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $routine): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $routine, DefinitionTrash $trash): Response
     {
-        $this->routines->delete($routine);
+        $trash->mutate($request->actor(), workspace(), Routine::class, $routine, 'delete');
+
+        return response()->noContent();
+    }
+
+    public function trash(CursorRequest $request, DefinitionTrash $trash): CursorResourceCollection
+    {
+        $this->authorizeRead($request);
+        $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && Str::isUuid($id)]);
+        $page = $trash->query(workspace(), Routine::class)->orderBy('id')
+            ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
+
+        return new CursorResourceCollection($page, TrashEntryResource::class);
+    }
+
+    public function restore(EmptyRequest $request, string $workspace, string $routine, DefinitionTrash $trash): Response
+    {
+        $trash->mutate($request->actor(), workspace(), Routine::class, $routine, 'restore');
+
+        return response()->noContent();
+    }
+
+    public function purge(EmptyRequest $request, string $workspace, string $routine, DefinitionTrash $trash): Response
+    {
+        $trash->mutate($request->actor(), workspace(), Routine::class, $routine, 'purge');
 
         return response()->noContent();
     }
@@ -87,9 +114,8 @@ final class RoutineController
     public function bulkDelete(BulkRoutineInput $request): RoutineBatchResource
     {
         $ids = $request->validated('routine_ids');
-        $this->routines->assertSelectionExists($ids);
 
-        return new RoutineBatchResource($this->routines->bulkDelete($ids));
+        return new RoutineBatchResource($this->routines->bulkDelete($request->actor(), $ids, strict: true));
     }
 
     public function bulkRun(BulkRoutineInput $request): JsonResponse

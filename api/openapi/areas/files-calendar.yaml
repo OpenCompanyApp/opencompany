@@ -216,11 +216,12 @@ paths:
         default:
           $ref: ../shared.yaml#/components/responses/Error
     delete:
-      operationId: purgeWorkspaceFile
-      summary: Permanently remove a file or folder
+      operationId: trashWorkspaceFile
+      summary: Move a file or folder to trash
       tags:
         - Files
-      description: Purges bytes and metadata, including descendants of a folder.
+      x-error-codes: [approval_required, role_read_only]
+      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
       parameters:
         - $ref: ../shared.yaml#/components/parameters/Csrf
       responses:
@@ -238,6 +239,69 @@ paths:
           $ref: ../shared.yaml#/components/responses/RateLimited
         default:
           $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/files/trash:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listWorkspaceFilesTrash
+      summary: List file trash
+      tags: [Files]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema: {"$ref": "../shared.yaml#/components/schemas/TrashPage"}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/files/{file}/restore:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: file, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: restoreWorkspaceFile
+      summary: Restore a trashed file
+      description: Restores the file or folder to its original location, or the workspace root if its original folder was purged. Only descendants in the same trash batch are restored. An unavailable destination or duplicate name returns conflict.
+      tags: [Files]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Trash entry restored.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "409": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/files/{file}/purge:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: file, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: purgeWorkspaceFile
+      summary: Purge a trashed file
+      description: Removes file bytes and metadata for this trash batch. Independently trashed descendants remain in trash. A storage failure can be retried. The Team and Company presets return approval_required for direct requests.
+      tags: [Files]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      x-error-codes: [approval_required, role_read_only]
+      responses:
+        "204": {description: Trash entry permanently removed.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "409": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/files/{file}/copy:
     parameters:
       - $ref: ../shared.yaml#/components/parameters/WorkspaceId

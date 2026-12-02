@@ -2,18 +2,14 @@
 
 namespace App\Agents\Tools\Tables;
 
+use App\Domain\Trash\Application\DefinitionTrash;
 use App\Models\DataTable;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Tools\Request;
 
-/**
- * Deletes a workspace-owned table.
- *
- * The database relationships/cascades own the cleanup of columns, rows, and
- * saved views; this tool only decides whether the table itself is in scope.
- */
+/** Moves a workspace table and its data to trash through the gated tool pipeline. */
 class DeleteTable implements Tool
 {
     public function __construct(
@@ -22,7 +18,7 @@ class DeleteTable implements Tool
 
     public function description(): string
     {
-        return 'Delete a data table and all its columns and rows from the workspace.';
+        return 'Move a data table to trash, preserving its columns, rows, and views for restore.';
     }
 
     public function schema(JsonSchema $schema): array
@@ -40,11 +36,9 @@ class DeleteTable implements Tool
         try {
             $table = DataTable::forWorkspace()->findOrFail($request['tableId']);
             $name = $table->name;
-            // Deleting a table is intentionally destructive and irreversible at
-            // the tool layer. Approval policy should wrap this when required.
-            $table->delete();
+            app(DefinitionTrash::class)->mutate($this->agent, workspace(), DataTable::class, $table->id, 'delete');
 
-            return "Table {$name} deleted.";
+            return "Table {$name} moved to trash.";
         } catch (\Throwable $e) {
             return "Error managing table: {$e->getMessage()}";
         }

@@ -20,6 +20,8 @@ Schedule::command('routines:tick')->everyMinute()->withoutOverlapping();
 
 Schedule::job(new RefreshMcpToolsJob)->hourly();
 
+Schedule::command('trash:purge-expired')->daily()->withoutOverlapping();
+
 Schedule::command('telescope:prune --hours=24')->daily();
 
 Schedule::call(function () {

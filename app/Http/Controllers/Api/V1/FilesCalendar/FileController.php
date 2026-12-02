@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
+use App\Domain\Files\Application\WorkspaceFileTrash;
+use App\Http\Resources\V1\Trash\TrashEntryResource;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Http\Requests\V1\EmptyRequest;
+use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\FilesCalendar\CopyFileRequest;
 use App\Http\Requests\V1\FilesCalendar\CreateFolderRequest;
 use App\Http\Requests\V1\FilesCalendar\ListFilesRequest;
@@ -82,9 +85,33 @@ class FileController
     }
 
     /** Deletes bytes as well as metadata, retaining the existing file manager purge semantics. */
-    public function destroy(EmptyRequest $request, string $workspace, string $file): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
     {
-        $this->storage->deleteFile($this->files->find(workspace(), $file));
+        $trash->delete($request->actor(), workspace(), $file);
+
+        return response()->noContent();
+    }
+
+    public function trash(CursorRequest $request, WorkspaceFileTrash $trash): CursorResourceCollection
+    {
+        $this->authorization->authorize($request->actor(), 'workspace.read', workspace());
+        $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255]);
+        $page = $trash->query(workspace())->orderBy('id')
+            ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
+
+        return new CursorResourceCollection($page, TrashEntryResource::class);
+    }
+
+    public function restore(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
+    {
+        $trash->restore($request->actor(), workspace(), $file);
+
+        return response()->noContent();
+    }
+
+    public function purge(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
+    {
+        $trash->purge($request->actor(), workspace(), $file);
 
         return response()->noContent();
     }

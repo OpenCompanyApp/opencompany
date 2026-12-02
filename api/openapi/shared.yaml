@@ -144,6 +144,26 @@ components:
         next_cursor: {type: [string, 'null']}
         prev_cursor: {type: [string, 'null']}
         has_more: {type: boolean}
+    TrashEntry:
+      type: object
+      additionalProperties: false
+      required: [id, name, deleted_at, purge_in_progress]
+      properties:
+        id: {$ref: '#/components/schemas/Id'}
+        name: {type: string}
+        deleted_at: {$ref: '#/components/schemas/Timestamp'}
+        purge_in_progress:
+          type: boolean
+          description: A file purge started and must complete before the entry can leave trash.
+    TrashPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/TrashEntry'}
+        meta: {$ref: '#/components/schemas/CursorMeta'}
     User:
       type: object
       additionalProperties: false

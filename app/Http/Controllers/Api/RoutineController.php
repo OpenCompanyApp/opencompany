@@ -101,9 +101,9 @@ class RoutineController extends Controller
         ]));
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
-        $this->routines->delete($id);
+        $this->routines->delete($request->user(), $id);
 
         return response()->json(['success' => true]);
     }
@@ -117,7 +117,7 @@ class RoutineController extends Controller
 
         return response()->json(array_merge(
             ['success' => true],
-            $this->routines->bulkDelete($request->input('ids')),
+            $this->routines->bulkDelete($request->user(), $request->input('ids')),
         ));
     }
 

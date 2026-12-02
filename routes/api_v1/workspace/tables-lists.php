@@ -15,12 +15,15 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('tables')->group(function (): void {
     Route::get('/', [TableController::class, 'index']);
     Route::post('/', [TableController::class, 'store']);
+    Route::get('trash', [TableController::class, 'trash']);
     Route::get('stats', [TableController::class, 'stats']);
 
     Route::prefix('{table}')->where(['table' => '[0-9a-fA-F-]{36}'])->group(function (): void {
         Route::get('/', [TableController::class, 'show']);
         Route::patch('/', [TableController::class, 'update']);
         Route::delete('/', [TableController::class, 'destroy']);
+        Route::post('restore', [TableController::class, 'restore']);
+        Route::delete('purge', [TableController::class, 'purge']);
         Route::post('duplicate', [TableController::class, 'duplicate']);
         Route::get('export', [TableTransferController::class, 'download']);
         Route::post('export/download-url', [TableTransferController::class, 'downloadUrl'])->withoutMiddleware('workspace.writer');

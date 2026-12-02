@@ -9,11 +9,14 @@ use App\Http\Controllers\Api\V1\FilesCalendar\StorageDiskController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('files', [FileController::class, 'index']);
+Route::get('files/trash', [FileController::class, 'trash']);
 Route::post('files', [FileController::class, 'store']);
 Route::post('folders', [FileController::class, 'createFolder']);
 Route::get('files/{file}', [FileController::class, 'show']);
 Route::patch('files/{file}', [FileController::class, 'update']);
 Route::delete('files/{file}', [FileController::class, 'destroy']);
+Route::post('files/{file}/restore', [FileController::class, 'restore']);
+Route::delete('files/{file}/purge', [FileController::class, 'purge']);
 Route::post('files/{file}/copy', [FileController::class, 'copy']);
 Route::get('files/{file}/download', [FileController::class, 'download'])->name('api.v1.files.download');
 Route::post('files/{file}/download-url', [FileController::class, 'downloadUrl']);

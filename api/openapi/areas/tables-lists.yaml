@@ -77,18 +77,80 @@ paths:
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
     delete:
       operationId: deleteTable
-      summary: Delete a table
+      x-error-codes: [approval_required, role_read_only]
+      summary: Move a table to trash
       tags: [Tables]
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
       responses:
-        "204": {description: Delete a table.}
+        "204": {description: Table moved to trash with its rows, views and columns.}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}
         "419": {"$ref": "../shared.yaml#/components/responses/Error"}
         "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
         default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/trash:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listTablesTrash
+      summary: List table trash
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema: {"$ref": "../shared.yaml#/components/schemas/TrashPage"}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/restore:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: restoreTable
+      summary: Restore a trashed table
+      description: Restores the table with the same rows, columns and views. Previously trashed rows stay in row trash.
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Trash entry restored.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/purge:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    delete:
+      operationId: purgeTable
+      summary: Purge a trashed table
+      description: Removes the table and its rows, columns and views. The Team and Company presets return approval_required for direct requests.
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      x-error-codes: [approval_required, role_read_only]
+      responses:
+        "204": {description: Trash entry permanently removed.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        "default": {"$ref": "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/tables/stats:
     parameters:
       - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}

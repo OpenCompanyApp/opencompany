@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Http\Controllers\Controller;
 use App\Models\WorkspaceFile;
+use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Services\FileSystemService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -200,11 +201,9 @@ class FileController extends Controller
     /**
      * Delete a file or folder.
      */
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id, WorkspaceFileTrash $trash): JsonResponse
     {
-        $file = WorkspaceFile::forWorkspace()->findOrFail($id);
-
-        $this->fileSystemService->deleteFile($file);
+        $trash->delete($request->user(), workspace(), $id);
 
         return response()->json(['success' => true]);
     }

@@ -88,7 +88,7 @@ class RunRoutineJob implements ShouldBeUnique, ShouldQueue
     public function handle(?ExecuteAgentRoutine $executeAgentRoutine = null): void
     {
         // Built-in routines have no agent and never reach the LLM runtime.
-        if ($this->routine->isBuiltin()) {
+        if ($this->routine->isBuiltin() || ! Routine::query()->where('workspace_id', $this->routine->workspace_id)->whereKey($this->routine->id)->exists()) {
             return;
         }
 
