@@ -97,7 +97,7 @@ export interface paths {
         };
         /**
          * Search one type of workspace resource
-         * @description Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see.
+         * @description Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see. Channel-bound tasks require channel.read and are filtered before pagination.
          */
         get: operations["searchWorkspace"];
         put?: never;
@@ -4141,12 +4141,15 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List root tasks */
+        /**
+         * List root tasks
+         * @description Root tasks are filtered by workspace and channel.read before pagination. A channel filter must name a readable channel.
+         */
         get: operations["listWorkTasks"];
         put?: never;
         /**
          * Create a manual task
-         * @description The authenticated human is the requester. Runtime source and execution context are server-owned.
+         * @description The authenticated human is the requester. Runtime source and execution context are server-owned. A supplied channel or parent task must be visible to the caller, including on retries.
          */
         post: operations["createWorkTask"];
         delete?: never;
@@ -4165,7 +4168,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get root task counts */
+        /**
+         * Get root task counts
+         * @description Counts include only visible root tasks.
+         */
         get: operations["getWorkTaskCounts"];
         put?: never;
         post?: never;
@@ -4326,12 +4332,15 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List approval requests */
+        /**
+         * List approval requests
+         * @description Channel-bound requests require channel.read. Standalone requests are visible to workspace members.
+         */
         get: operations["listWorkApprovals"];
         put?: never;
         /**
          * Create a descriptive approval request
-         * @description Executable context can only be produced by the trusted runtime.
+         * @description Executable context can only be produced by the trusted runtime. The destination channel must be readable by the caller, including on retries.
          */
         post: operations["createWorkApproval"];
         delete?: never;
@@ -7685,6 +7694,7 @@ export interface components {
             requester_id: components["schemas"]["Id"] | null;
             channel_id: components["schemas"]["Id"] | null;
             list_item_id: components["schemas"]["Id"] | null;
+            /** @description Null when there is no parent task or the caller cannot see the parent. */
             parent_task_id: components["schemas"]["Id"] | null;
             created_at: components["schemas"]["Timestamp"] | null;
             updated_at: components["schemas"]["Timestamp"] | null;
@@ -7819,6 +7829,7 @@ export interface components {
             requester_id: components["schemas"]["Id"] | null;
             channel_id: components["schemas"]["Id"] | null;
             list_item_id: components["schemas"]["Id"] | null;
+            /** @description Null when there is no parent task or the caller cannot see the parent. */
             parent_task_id: components["schemas"]["Id"] | null;
             created_at: components["schemas"]["Timestamp"] | null;
             updated_at: components["schemas"]["Timestamp"] | null;
