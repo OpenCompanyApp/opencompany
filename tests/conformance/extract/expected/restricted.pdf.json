@@ -1,0 +1,13 @@
+{
+  "kind": "pdf",
+  "content_hash": "79f7e1137acfbc8a6a78517b368b3d0a3e94d44fb781652fb45200e13f4fdb1c",
+  "extractor_version": 1,
+  "cache_key": "03a2eb7fb803ca391c54b727da6888d4b57b9f1eb56e47a6c84ac36830a8c291",
+  "output": {
+    "type": "text",
+    "text": "Restricted, but readable.\n",
+    "needs_ocr": false,
+    "pages": 1
+  },
+  "warnings": []
+}

@@ -1,0 +1,18 @@
+{
+  "kind": "csv",
+  "content_hash": "677375af46d1feec7bf4ea20ee45586823725465c6551708106c89b212e65b5d",
+  "extractor_version": 1,
+  "cache_key": "6b8c25ba3cef8d3715e98595ca9523ad63f4f5c8e99ff90342c4ccf98047b1ec",
+  "output": {
+    "type": "text",
+    "text": "Name,Q1\nNorth,10\n",
+    "needs_ocr": false,
+    "pages": null
+  },
+  "warnings": [
+    {
+      "code": "transcoded",
+      "encoding": "utf-16le"
+    }
+  ]
+}

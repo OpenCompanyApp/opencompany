@@ -1,0 +1,24 @@
+{
+  "kind": "xls",
+  "content_hash": "a10763fc8817649e45d8854166d863eba14ecd91501483502946ed297cbf9f94",
+  "extractor_version": 1,
+  "cache_key": "cd050ef4f402af3144123d4ee15bcc333451746686a4905c40da905b70d3f3ec",
+  "output": {
+    "type": "sheets",
+    "sheets": [
+      {
+        "name": "Ledger",
+        "rows": 8,
+        "columns": 2,
+        "csv": "Item,Amount\nRent,1250.5\nDeposit,700\nPaid,TRUE\n,#DIV/0!\n,2026-01-07\n\"Note, \"\"quoted\"\"\",\nCafé,\n"
+      },
+      {
+        "name": "Summary",
+        "rows": 1,
+        "columns": 1,
+        "csv": "Only\n"
+      }
+    ]
+  },
+  "warnings": []
+}

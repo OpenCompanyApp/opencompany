@@ -1,0 +1,14 @@
+{
+  "kind": "image",
+  "content_hash": "e4849b8054322dc7148c0c6ed8e8bf8b51e9a60c5669535d31b4e093952bf8e7",
+  "extractor_version": 1,
+  "cache_key": "d654c92dba8b214735386fdc6ebc2ac4cb7df7dd56ea85310e36393e46eb3094",
+  "output": {
+    "type": "image",
+    "format": "png",
+    "width": 3,
+    "height": 2,
+    "color": "l8"
+  },
+  "warnings": []
+}

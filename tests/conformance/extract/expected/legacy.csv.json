@@ -1,0 +1,18 @@
+{
+  "kind": "csv",
+  "content_hash": "568628b36f0ccb67551401f64227888b5edf2ea3bbe6e1d211b3962407f84360",
+  "extractor_version": 1,
+  "cache_key": "32dd621f7392ef912fcc3921a7ebe6185555c14be34646ee7aff5c72b95e576d",
+  "output": {
+    "type": "text",
+    "text": "Name,City\r\nJosé,Lisbon\r\nZoë,Brussels\r\n",
+    "needs_ocr": false,
+    "pages": null
+  },
+  "warnings": [
+    {
+      "code": "transcoded",
+      "encoding": "windows-1252"
+    }
+  ]
+}
