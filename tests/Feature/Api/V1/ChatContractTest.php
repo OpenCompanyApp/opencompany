@@ -222,6 +222,7 @@ class ChatContractTest extends TestCase
             'requester_id' => $agent->id,
             'type' => 'action',
             'title' => 'Review the next step',
+            'description' => 'An agent is waiting for a decision.',
             'status' => 'pending',
         ]);
 

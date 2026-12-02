@@ -147,9 +147,10 @@ const messages = computed(() => {
   return Array.from(available.values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 })
 
+let draftSequence = 0
 function localMessage(channel: string, content: string, author: User | null): Message {
   return {
-    id: crypto.randomUUID(), channel_id: channel, author, content, created_at: new Date().toISOString(),
+    id: `local-${++draftSequence}`, channel_id: channel, author, content, created_at: new Date().toISOString(),
     reply_to_id: null, pinned_at: null, approval_id: null, run_id: null, attachments: [], reactions: [],
   }
 }

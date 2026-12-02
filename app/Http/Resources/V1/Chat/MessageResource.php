@@ -15,6 +15,8 @@ class MessageResource extends V1Resource
         /** @var Message $message */
         $message = $this->resource;
 
+        /** @var \DateTimeInterface|null $pinnedAt */
+        $pinnedAt = $message->getAttribute('pinned_at');
         $message->attachments->each(fn ($attachment) => $attachment->setRelation('message', $message));
 
         return [
@@ -24,7 +26,7 @@ class MessageResource extends V1Resource
             'content' => $message->content ?? '',
             'created_at' => self::timestamp($message->created_at),
             'reply_to_id' => $message->reply_to_id,
-            'pinned_at' => self::timestamp($message->pinned_at),
+            'pinned_at' => self::timestamp($pinnedAt),
             'run_id' => $message->agent_run_id,
             'approval_id' => $message->approval_request_id,
             'attachments' => AttachmentResource::collection($message->attachments),

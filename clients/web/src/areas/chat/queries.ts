@@ -1,6 +1,6 @@
 import { workKeys } from '@/areas/work/queries'
 import { computed, type Ref } from 'vue'
-import { queryOptions, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import type { components } from '@/api/schema'
 import { requireData, type createApiClient } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
@@ -61,7 +61,7 @@ export function useChatHistory(workspace: Ref<string | undefined>, channel: Ref<
   const { api } = useRuntime()
   return useInfiniteQuery(computed(() => {
     const path = { workspace: workspace.value!, channel: channel.value! }
-    return {
+    return infiniteQueryOptions({
       queryKey: chatKeys.messages(path.workspace, path.channel),
       enabled: !!path.workspace && !!path.channel,
       initialPageParam: undefined as string | undefined,
@@ -70,7 +70,7 @@ export function useChatHistory(workspace: Ref<string | undefined>, channel: Ref<
         '/workspaces/{workspace}/channels/{channel}/messages',
         { params: { path, query: { cursor: pageParam, limit: 50 } }, signal },
       )),
-    }
+    })
   }))
 }
 
@@ -78,7 +78,7 @@ export function useChatResponseTasks(workspace: Ref<string | undefined>, channel
   const { api } = useRuntime()
   return useQuery(computed(() => {
     const path = { workspace: workspace.value!, channel: channel.value! }
-    return {
+    return queryOptions({
       queryKey: chatKeys.tasks(path.workspace, path.channel),
       enabled: !!path.workspace && !!path.channel,
       refetchInterval: 3000,
@@ -86,7 +86,7 @@ export function useChatResponseTasks(workspace: Ref<string | undefined>, channel
         '/workspaces/{workspace}/channels/{channel}/response-tasks',
         { params: { path, query: { limit: 8 } }, signal },
       )),
-    }
+    })
   }))
 }
 
@@ -95,13 +95,13 @@ export function useChatStatus(workspace: Ref<string | undefined>, channel: Ref<s
   return useQuery(computed(() => {
     const id = workspace.value!
     const channelId = channel.value
-    return {
+    return queryOptions({
       queryKey: chatKeys.status(id, channelId),
       enabled: !!id && open.value,
       queryFn: async ({ signal }) => requireData(await api.GET('/workspaces/{workspace}/chat-status', {
         params: { path: { workspace: id }, query: { channel_id: channelId } }, signal,
       })),
-    }
+    })
   }))
 }
 
@@ -109,7 +109,7 @@ export function useChatApprovalCards(workspace: Ref<string | undefined>, channel
   const { api } = useRuntime()
   return useQuery(computed(() => {
     const path = { workspace: workspace.value!, channel: channel.value! }
-    return {
+    return queryOptions({
       queryKey: chatKeys.approvals(path.workspace, path.channel),
       enabled: !!path.workspace && !!path.channel,
       refetchInterval: 3000,
@@ -117,6 +117,6 @@ export function useChatApprovalCards(workspace: Ref<string | undefined>, channel
         '/workspaces/{workspace}/channels/{channel}/approval-cards',
         { params: { path, query: { cursor, limit: 50 } }, signal },
       ))),
-    }
+    })
   }))
 }

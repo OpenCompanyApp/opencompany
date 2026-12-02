@@ -39,7 +39,8 @@ class ResponseTaskResource extends V1Resource
     /** @return array<string, mixed> */
     private function step(TaskStep $step): array
     {
-        $metadata = $step->metadata ?? [];
+        $stored = $step->getAttribute('metadata');
+        $metadata = is_array($stored) ? $stored : [];
         if (array_key_exists('durationMs', $metadata) && ! array_key_exists('duration_ms', $metadata)) {
             $metadata['duration_ms'] = $metadata['durationMs'];
         }

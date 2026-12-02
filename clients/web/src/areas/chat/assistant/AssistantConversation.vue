@@ -118,7 +118,7 @@
 
     <AssistantStatusPanel
       v-if="statusPanelOpen"
-      :status="workspaceStatus"
+      :status="workspaceStatus ?? null"
       :loading="workspaceStatusLoading"
       :error="workspaceStatusError"
       :last-refreshed-at="workspaceStatusLastRefreshedAt"
