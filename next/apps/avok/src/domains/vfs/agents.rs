@@ -227,30 +227,22 @@ impl Mount for AgentsMount {
 
         area(actor, path, &id).await?;
         match tail {
-            "" => {
-                let has_todo = if let Ok(area) = area(actor, path, &id).await {
-                    area.entry(&["todo.md"]).await.ok().flatten().is_some()
-                } else {
-                    false
-                };
-                Ok(["identity", "memory", "notes"]
-                    .into_iter()
-                    .chain(has_todo.then_some("todo.md"))
-                    .take(limit)
-                    .map(|name| {
-                        agent_entry(
-                            &format!("{path}/{name}"),
-                            &id,
-                            name,
-                            if name == "todo.md" {
-                                FileKind::File
-                            } else {
-                                FileKind::Directory
-                            },
-                        )
-                    })
-                    .collect())
-            }
+            "" => Ok(["identity", "memory", "notes", "todo.md"]
+                .into_iter()
+                .take(limit)
+                .map(|name| {
+                    agent_entry(
+                        &format!("{path}/{name}"),
+                        &id,
+                        name,
+                        if name == "todo.md" {
+                            FileKind::File
+                        } else {
+                            FileKind::Directory
+                        },
+                    )
+                })
+                .collect()),
             _ => Err(not_found(path)),
         }
     }
@@ -356,15 +348,18 @@ impl Mount for AgentsMount {
                 _ => return Err(not_writable(destination)),
             };
             let (target, restored_path) = alias.target(actor, destination, relative).await?;
-            if target != id || !note_path(restored_path) {
+            if target != id || (restored_path != "notes" && !note_path(restored_path)) {
                 return Err(not_writable(destination));
             }
-            let note = area
-                .restore_note(key, &parts(restored_path))
+            let (note, restored) = area
+                .restore_note(key, &parts(restored_path), actor.context.run.id)
                 .await
                 .map_err(|error| agent_error(path, error))?;
+            let prefix = destination
+                .strip_suffix(restored_path)
+                .unwrap_or(destination);
             return Ok(Changed {
-                entry: note_entry(destination, &id, restored_path, &note),
+                entry: note_entry(&format!("{prefix}{restored}"), &id, &restored, &note),
                 status: "restored",
                 detail: serde_json::json!({}),
             });
@@ -377,10 +372,13 @@ impl Mount for AgentsMount {
                 .trash_note(&parts(tail))
                 .await
                 .map_err(|error| agent_error(path, error))?;
+            let trash = format!(".trash/{}", doc.id);
             return Ok(Changed {
-                entry: note_entry(path, &id, &format!(".trash/{}", doc.id), &doc),
+                entry: note_entry(path, &id, &trash, &doc),
                 status: "trashed",
-                detail: serde_json::json!({}),
+                detail: serde_json::json!({
+                    "restore_hint": format!("Use mv from /me/{trash} to a path in /me/notes or /me/todo.md."),
+                }),
             });
         }
         let segments = parts(tail);
@@ -499,6 +497,14 @@ fn note_entry(path: &str, id: &str, tail: &str, doc: &Document) -> Entry {
         .insert("backend_type".into(), serde_json::json!("agent_document"));
     item.metadata
         .insert("backend_id".into(), serde_json::json!(doc.id));
+    if let Some(deleted) = doc.deleted_at {
+        item.metadata
+            .insert("trashed".into(), serde_json::json!(true));
+        item.metadata
+            .insert("deleted_at".into(), serde_json::json!(deleted));
+        item.metadata
+            .insert("deleted_by".into(), serde_json::json!(doc.deleted_by));
+    }
     item
 }
 
@@ -509,9 +515,12 @@ fn note_text(
     write: &Write,
 ) -> Result<(String, serde_json::Value), ShellError> {
     let require = |version: Option<&str>, required| {
-        if (required && version.is_none())
-            || version.is_some_and(|version| old.is_none_or(|doc| version_token(doc) != version))
-        {
+        if required && version.is_none() {
+            return Err(ShellError::invalid(
+                "Read the current note and pass its version.",
+            ));
+        }
+        if version.is_some_and(|version| old.is_none_or(|doc| version_token(doc) != version)) {
             return Err(ShellError::new(
                 "conflict",
                 "Read the current note and pass its version.",
@@ -600,11 +609,7 @@ async fn patch_profile(
     {
         return Err(not_writable(path));
     }
-    // Identity uses its own approval gate and also preserves any stored VFS
-    // write deny. Other mounts cannot confer this governance authorization.
-    if tail.starts_with("identity/") {
-        actor.require_domain_tool("vfs_write", path).await?;
-    }
+    // The registry has evaluated the backing identity or memory tool.
     let segments = parts(tail);
     if let Write::Edits {
         version,

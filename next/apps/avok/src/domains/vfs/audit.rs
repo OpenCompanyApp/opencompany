@@ -201,7 +201,7 @@ pub(super) fn mutation(
         event.route = Some(crate::domains::events::EventRoute::Object);
         event.public_payload = Some(json!({
             "type": kind, "operation": operation,
-            "canonicalPath": canonical.filter(|path| path.contains("/by-id/")),
+            "canonicalPath": canonical.filter(|path| path.contains("/by-id/") || path.starts_with("/lists/.trash/")),
             "backendType": backend_type, "backendId": backend_id, "version": entry.version,
             "actorId": actor.agent, "occurredAt": laravel::time::Timestamp::now(),
         }));

@@ -51,13 +51,16 @@ pub fn register_tools(
             .map_err(|error| laravel::Error::msg(error.message))?;
     }
     mounts
-        .register("/workspace", super::workspace::WorkspaceMount)
-        .map_err(|error| laravel::Error::msg(error.message))?;
-    mounts
         .register("/tables", super::tables::TablesMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
     mounts
         .register("/lists", super::lists::ListsMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    // The change feed can stat every data mount. Register it last to keep
+    // the registry it captures free of references back to the feed itself.
+    let workspace = super::workspace::WorkspaceMount(mounts.clone());
+    mounts
+        .register("/workspace", workspace)
         .map_err(|error| laravel::Error::msg(error.message))?;
     super::direct::register(registry, &mounts, events, &encryption)?;
     registry.register(Arc::new(ShellTool {

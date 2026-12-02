@@ -9,11 +9,13 @@ use crate::domains::workspace_view::WorkspaceView;
 
 use super::{
     Binding,
-    mounts::{Mount, ReadChunk, content, domain_error, entry, not_found, not_readable},
+    mounts::{
+        Mount, MountRegistry, ReadChunk, content, domain_error, entry, not_found, not_readable,
+    },
 };
 
 /// Read-only workspace-scoped settings and directory snapshot.
-pub(super) struct WorkspaceMount;
+pub(super) struct WorkspaceMount(pub MountRegistry);
 
 const FILES: &[&str] = &["members.json", "changes.ndjson", "settings.json"];
 
@@ -76,6 +78,7 @@ impl Mount for WorkspaceMount {
             "changes.ndjson" => {
                 let page = super::changes::page(
                     actor,
+                    &self.0,
                     path,
                     PageLimits {
                         entries: 2000,
@@ -119,7 +122,7 @@ impl Mount for WorkspaceMount {
         state: Option<Value>,
     ) -> Result<Option<ReadChunk>, ShellError> {
         if relative == "changes.ndjson" {
-            return super::changes::page(actor, path, limits, state)
+            return super::changes::page(actor, &self.0, path, limits, state)
                 .await
                 .map(Some);
         }

@@ -734,6 +734,37 @@ mod loop_tests {
                 21 => {
                     let result = answers.expect("working note edit");
                     assert_eq!(result["status"], "updated", "{result}");
+                    json!({"command": "cat /workspace/changes.ndjson"})
+                }
+                22 => {
+                    let result = answers.expect("polling through the shell");
+                    assert!(result["next_cursor"].is_string(), "{result}");
+                    assert_eq!(result["truncated"], false, "{result}");
+                    json!({"command": "/bin/vfs_rm --path /me/notes/private-plan.md"})
+                }
+                23 => {
+                    let result = answers.expect("working note trash");
+                    let output: Value =
+                        serde_json::from_str(result["stdout"].as_str().expect("trash output"))
+                            .expect("trash receipt");
+                    assert_eq!(output["status"], "trashed", "{output}");
+                    let source = output["canonical_path"].as_str().expect("trash path");
+                    assert!(source.starts_with("/agents/by-id/runtime-agent/.trash/"));
+                    json!({"command": format!("/bin/vfs_mv --source {source} --destination /me/notes/restored-plan.md")})
+                }
+                24 => {
+                    let result = answers.expect("working note restore");
+                    let output: Value =
+                        serde_json::from_str(result["stdout"].as_str().expect("restore output"))
+                            .expect("restore receipt");
+                    assert_eq!(output["status"], "restored", "{output}");
+                    json!({"command": "cat /me/notes/restored-plan.md"})
+                }
+                25 => {
+                    assert_eq!(
+                        answers.expect("restored note")["stdout"],
+                        "Edited working note"
+                    );
                     return Ok(ProviderTurn::Streaming(Box::pin(
                         futures_util::stream::iter([
                             Ok(Event::TextDelta {
@@ -886,7 +917,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 24,
+                max_steps: 27,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -905,7 +936,7 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 23);
+        assert_eq!(audit, 29);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
@@ -921,7 +952,8 @@ mod loop_tests {
             "SELECT version.content AS previous, note.content AS current
                FROM public.document_versions version
                JOIN public.documents note ON note.id = version.document_id
-              WHERE note.workspace_id = {workspace} AND note.title = 'private-plan.md'"
+              WHERE note.workspace_id = {workspace} AND note.title = 'restored-plan.md'
+                AND version.change_description = 'VFS agent-area edit'"
         )
         .select_one()
         .await?

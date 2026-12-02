@@ -43,6 +43,8 @@ pub struct ReadPage {
     pub bytes: Vec<u8>,
     /// Opaque continuation token, if there is another page.
     pub next_cursor: Option<String>,
+    /// Opaque cursor for polling a feed after this page drained it.
+    pub poll_cursor: Option<String>,
     /// Records served before this page.
     pub seen_before: usize,
     /// Records returned by this page.
@@ -273,6 +275,7 @@ pub trait Filesystem {
         Ok(ReadPage {
             bytes,
             next_cursor: None,
+            poll_cursor: None,
             seen_before: 0,
             returned: 1,
             total_bytes: Some(length),

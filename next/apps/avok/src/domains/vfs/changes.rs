@@ -14,18 +14,15 @@ use crate::{
 };
 
 use super::{
-    Binding,
-    agents::AgentsMount,
-    docs::DocsMount,
-    lists::ListsMount,
-    mounts::{Mount, ReadChunk, domain_error},
-    tables::TablesMount,
+    Binding, host,
+    mounts::{MountRegistry, ReadChunk, domain_error},
 };
 
 /// Use the committed event-log fence as the page high water mark. A drained
 /// page still supplies a polling cursor for future commits.
 pub(super) async fn page(
     actor: &Binding<'_>,
+    objects: &MountRegistry,
     path: &str,
     limits: PageLimits,
     state: Option<Value>,
@@ -73,7 +70,7 @@ pub(super) async fn page(
             }
             scanned += 1;
             if let Some(record) = row.event
-                && let Some(line) = visible_line(actor, record).await
+                && let Some(line) = visible_line(actor, objects, record).await
             {
                 let size = line.len().saturating_add(1);
                 if size > limits.bytes.saturating_sub(bytes.len()) {
@@ -100,7 +97,11 @@ pub(super) async fn page(
     })
 }
 
-async fn visible_line(actor: &Binding<'_>, record: StoredEvent) -> Option<Vec<u8>> {
+async fn visible_line(
+    actor: &Binding<'_>,
+    objects: &MountRegistry,
+    record: StoredEvent,
+) -> Option<Vec<u8>> {
     let event = record.event;
     let audience = match &record.audience {
         EventAudience::Workspace => true,
@@ -119,7 +120,7 @@ async fn visible_line(actor: &Binding<'_>, record: StoredEvent) -> Option<Vec<u8
             .id
             .as_ref()
             .is_some_and(|id| id.as_str() == actor.agent);
-    if !own_delete && !visible(actor, path, deleted).await {
+    if !own_delete && !visible(actor, objects, path, deleted).await {
         return None;
     }
     // The current run is already disclosed to the caller. Other run IDs
@@ -137,38 +138,17 @@ async fn visible_line(actor: &Binding<'_>, record: StoredEvent) -> Option<Vec<u8
     .ok()
 }
 
-async fn visible(actor: &Binding<'_>, path: &str, deleted: bool) -> bool {
-    if !super::mounts::valid_path(path) {
-        return false;
+async fn visible(actor: &Binding<'_>, objects: &MountRegistry, path: &str, deleted: bool) -> bool {
+    if host::stat(actor, objects, path).await.is_ok() {
+        return true;
     }
-    if let Some(relative) = path
-        .strip_prefix("/docs/by-id/")
-        .filter(|id| !id.contains('/'))
+    // Docs use their live canonical ID even in a deletion event.
+    if deleted
+        && let Some(id) = path
+            .strip_prefix("/docs/by-id/")
+            .filter(|id| !id.contains('/'))
     {
-        if DocsMount
-            .stat(actor, path, &format!("by-id/{relative}"))
-            .await
-            .is_ok()
-        {
-            return true;
-        }
-        if deleted {
-            let trash = format!(".trash/{relative}");
-            return DocsMount
-                .stat(actor, &format!("/docs/{trash}"), &trash)
-                .await
-                .is_ok();
-        }
-    }
-    if let Some(relative) = path.strip_prefix("/tables/") {
-        return TablesMount.stat(actor, path, relative).await.is_ok();
-    }
-    if let Some(relative) = path.strip_prefix("/lists/") {
-        return ListsMount.stat(actor, path, relative).await.is_ok();
-    }
-    if let Some(relative) = path.strip_prefix("/agents/") {
-        return AgentsMount { home: false }
-            .stat(actor, path, relative)
+        return host::stat(actor, objects, &format!("/docs/.trash/{id}"))
             .await
             .is_ok();
     }

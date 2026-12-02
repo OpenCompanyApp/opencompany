@@ -340,6 +340,33 @@ pub(crate) async fn update_area_content(
         .ok_or_else(|| laravel::abort(404))
 }
 
+/// Clear the note's trash state and move it under its approved live parent.
+pub(crate) async fn restore_area_child(
+    scope: &WorkspaceScope,
+    id: &str,
+    parent: &str,
+    title: &str,
+    token: &str,
+) -> laravel::Result<IdentityDoc> {
+    WorkspaceScope::update(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default()
+            .set(IdentityDoc::deleted_at, None::<Timestamp>)?
+            .set(IdentityDoc::deleted_by, None::<String>)?
+            .set(IdentityDoc::trash_batch_id, None::<String>)?
+            .set(IdentityDoc::parent_id, parent)?
+            .set(IdentityDoc::title, title)?
+            .set(IdentityDoc::content_token, token)?
+            .set(IdentityDoc::updated_at, Timestamp::now())?,
+    )
+    .await?;
+    scope
+        .find::<IdentityDoc>(id.to_owned())
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
 /// Resolve a node for ancestry checks. The domain still proves it descends
 /// from the authorized agent root and matches the requested area.
 pub(crate) async fn area_node(

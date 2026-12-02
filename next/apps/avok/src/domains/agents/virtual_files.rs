@@ -106,26 +106,7 @@ impl AgentArea {
                 if let Some(old) = existing {
                     return self.update_existing(old, run, &text).await;
                 }
-                let mut parent = self.root().await?;
-                for component in parents {
-                    parent = match agents::identity::area_child(&self.scope, &parent.id, component)
-                        .await?
-                    {
-                        Some(child) if child.is_folder => child,
-                        Some(_) => return Err(laravel::abort(409)),
-                        None => {
-                            agents::identity::create_area_child(
-                                &self.scope,
-                                &self.agent,
-                                &parent.id,
-                                component,
-                                true,
-                                "",
-                            )
-                            .await?
-                        }
-                    };
-                }
+                let parent = self.ensure_note_parent(parents).await?;
                 let row = agents::identity::create_area_child(
                     &self.scope,
                     &self.agent,
@@ -139,6 +120,30 @@ impl AgentArea {
             })
             .await
     }
+
+    /// Create missing ancestors only from inside a locked note write or restore.
+    async fn ensure_note_parent(&self, parents: &[&str]) -> laravel::Result<Document> {
+        let mut parent = self.root().await?;
+        for component in parents {
+            parent = match agents::identity::area_child(&self.scope, &parent.id, component).await? {
+                Some(child) if child.is_folder => child,
+                Some(_) => return Err(laravel::abort(409)),
+                None => {
+                    agents::identity::create_area_child(
+                        &self.scope,
+                        &self.agent,
+                        &parent.id,
+                        component,
+                        true,
+                        "",
+                    )
+                    .await?
+                }
+            };
+        }
+        Ok(parent)
+    }
+
     /// Resolve a live protected file by an exact path beneath the checked
     /// root. Older core memory files can still live in the identity folder.
     pub(crate) async fn profile_entry(
@@ -316,13 +321,14 @@ impl AgentArea {
         Ok(rows)
     }
 
-    /// Restore the original note path only when its live parent still exists
-    /// and no newer note occupies the destination.
+    /// Restore within the writer's own notes tree. Like a new note, a
+    /// restore can name a new file and create missing intermediate folders.
     pub(crate) async fn restore_note(
         &self,
         id: &str,
         destination: &[&str],
-    ) -> laravel::Result<Document> {
+        run: laravel::str::Uuid,
+    ) -> laravel::Result<(Document, String)> {
         if self.actor != self.agent.id {
             return Err(laravel::abort(403));
         }
@@ -330,18 +336,45 @@ impl AgentArea {
         self.scope
             .serialize(async || {
                 let doc = self.trashed_note(id).await?;
-                let original = self.original_path(&doc).await?;
-                if !original
-                    .iter()
-                    .map(String::as_str)
-                    .eq(destination.iter().copied())
+                let mut path = destination.to_vec();
+                if path == ["notes"] || self.entry(&path).await?.is_some_and(|node| node.is_folder)
                 {
+                    path.push(&doc.title);
+                }
+                validate_area(&path)?;
+                if path == ["todo.md"] && doc.is_folder {
                     return Err(laravel::abort(422));
                 }
-                if self.entry(destination).await?.is_some() {
+                let (title, parents) = path.split_last().ok_or_else(|| laravel::abort(422))?;
+                let parent = self.ensure_note_parent(parents).await?;
+                if agents::identity::area_child(&self.scope, &parent.id, title)
+                    .await?
+                    .is_some()
+                {
                     return Err(laravel::abort(409));
                 }
-                self.set_trash(&doc, None).await
+                let token = laravel::str::Uuid::new_v4().simple().to_string();
+                crate::models::docs::snapshot(
+                    &self.scope,
+                    &doc,
+                    &self.actor,
+                    Some("VFS agent-area restore"),
+                    Some(crate::models::docs::SnapshotRun {
+                        id: run,
+                        before: crate::domains::docs::version_token(&doc),
+                        after: &token,
+                    }),
+                )
+                .await?;
+                let fresh = agents::identity::restore_area_child(
+                    &self.scope,
+                    &doc.id,
+                    &parent.id,
+                    title,
+                    &token,
+                )
+                .await?;
+                Ok((fresh, path.join("/")))
             })
             .await
     }

@@ -180,8 +180,10 @@ impl Filesystem for Bridge {
         if let Some(page) =
             self.call(|reply| Request::Page(path.to_owned(), limits, state, reply))?
         {
-            let next_cursor = page
+            let has_more = page.next.is_some();
+            let cursor = page
                 .next
+                .or(page.poll)
                 .map(|next| {
                     let payload = CursorPayload::new(
                         &binding,
@@ -193,7 +195,8 @@ impl Filesystem for Bridge {
                 .transpose()?;
             return Ok(ReadPage {
                 bytes: page.bytes,
-                next_cursor,
+                next_cursor: if has_more { cursor.clone() } else { None },
+                poll_cursor: if has_more { None } else { cursor },
                 seen_before,
                 returned: page.returned,
                 total_bytes: None,
@@ -209,6 +212,7 @@ impl Filesystem for Bridge {
         Ok(ReadPage {
             bytes,
             next_cursor: None,
+            poll_cursor: None,
             seen_before: 0,
             returned: 1,
             total_bytes: Some(length),

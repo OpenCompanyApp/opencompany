@@ -102,10 +102,11 @@ impl Tool for DirectTool {
                 name: if area == "identity" {
                     "update_agent_identity_file"
                 } else {
-                    "vfs_write"
+                    "vfs_patch"
                 },
                 class: ActionClass::Governance,
-                preview: false,
+                preview: self.definition.name == "vfs_edit"
+                    && arguments["dry_run"].as_bool() == Some(true),
             });
         }
         let class = self.spec().action_class;
