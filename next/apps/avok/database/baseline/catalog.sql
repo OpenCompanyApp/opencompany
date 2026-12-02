@@ -42,7 +42,18 @@ objects(category, namespace, relation, definition) AS (
     WHERE c.relkind NOT IN ('i', 'I', 'S') AND a.attnum > 0 AND NOT a.attisdropped
     UNION ALL
     SELECT 'constraint', c.namespace, c.relname,
-        jsonb_build_array(k.conname, pg_get_constraintdef(k.oid), k.convalidated)
+        jsonb_build_array(k.conname,
+            -- A dump/load moves the array cast into each element for this one
+            -- historical check. Compare the two exact equivalent definitions.
+            CASE WHEN c.relname = 'channel_members' AND k.conname = 'channel_members_v2_role_check'
+                THEN replace(
+                    pg_get_constraintdef(k.oid),
+                    $$((ARRAY['admin'::character varying, 'member'::character varying])::text[])$$,
+                    $$(ARRAY[('admin'::character varying)::text, ('member'::character varying)::text])$$
+                )
+                ELSE pg_get_constraintdef(k.oid)
+            END,
+            k.convalidated)
     FROM relations c JOIN pg_constraint k ON c.oid = k.conrelid
     WHERE k.contype <> 'n'
     UNION ALL

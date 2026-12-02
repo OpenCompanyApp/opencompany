@@ -57,13 +57,19 @@ impl Ingress {
                     .ok_or("CORS_ALLOWED_ORIGINS must contain exact HTTP(S) origins.")
             })
             .collect::<Result<_, _>>()?;
-        Ok(Self { hosts, proxies, cors_origins })
+        Ok(Self {
+            hosts,
+            proxies,
+            cors_origins,
+        })
     }
 }
 
 /// Read the exact hostname without creating a wildcard trust pattern.
 fn origin_host(value: &str, exact_origin: bool) -> Option<String> {
-    parse_origin(value, exact_origin)?.host_str().map(str::to_ascii_lowercase)
+    parse_origin(value, exact_origin)?
+        .host_str()
+        .map(str::to_ascii_lowercase)
 }
 
 fn parse_origin(value: &str, exact_origin: bool) -> Option<Url> {

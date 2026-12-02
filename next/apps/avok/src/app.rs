@@ -2,7 +2,10 @@
 
 use std::error::Error;
 
-use laravel::config::{Env, cors::{Allowed, Cors}};
+use laravel::config::{
+    Env,
+    cors::{Allowed, Cors},
+};
 use laravel::foundation::{Application, ApplicationBuilder};
 
 use crate::{config, http, routes};

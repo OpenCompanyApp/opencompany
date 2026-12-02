@@ -103,3 +103,82 @@ async fn a_disk_in_one_workspace_is_invisible_to_another(_app: Application) -> l
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
+    use std::path::Path;
+
+    // Exercise the configured prefix on a disposable directory with only built
+    // asset fixtures. Nothing should serve the SPA shell for missing API or asset paths.
+    let mut env = app::testing::environment();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
+    env.set(vec![
+        ("APP_ENV".into(), "testing".into()),
+        ("APP_URL".into(), "http://localhost".into()),
+        ("SPA_BASE_PATH".into(), "/next".into()),
+        (
+            "SPA_DIST_DIR".into(),
+            fixture.to_string_lossy().into_owned(),
+        ),
+        (
+            "ARTIFACT_ORIGIN".into(),
+            "https://artifacts.example.test".into(),
+        ),
+        ("FORM_ORIGIN".into(), "https://forms.example.test".into()),
+    ]);
+    let app = app::app::configure(env)
+        .unwrap()
+        .with_routing(|routing, _| {
+            routing.api(|router| {
+                router.get("/v1/invalid", invalid_input);
+            });
+        })
+        .try_create()
+        .unwrap();
+
+    app.get("/next/settings/account")
+        .await
+        .assert_ok()
+        .assert_see("Avok fixture");
+    app.get("/next/assets/app.js")
+        .await
+        .assert_ok()
+        .assert_see("avokFixture");
+    app.get("/next/assets/missing.js").await.assert_status(404);
+    app.get("/next/assets/missing").await.assert_status(404);
+    app.get("/outside-next").await.assert_status(404);
+    app.get("/up")
+        .await
+        .assert_ok()
+        .assert_dont_see("Avok fixture");
+    app.get("/api/v1/missing")
+        .await
+        .assert_status(404)
+        .assert_dont_see("Avok fixture");
+    app.get("/api/v1/invalid")
+        .await
+        .assert_status(422)
+        .assert_json(json!({
+            "message": "The name field is required.",
+            "code": "validation_failed",
+            "errors": {"name": ["The name field is required."]}
+        }));
+    app.post("/api/v1/invalid")
+        .await
+        .assert_status(405)
+        .assert_header_contains("allow", "GET");
+
+    for host in ["artifacts.example.test", "forms.example.test"] {
+        app.get("/next").header("host", host).await.assert_ok();
+    }
+    app.get("/next")
+        .header("host", "foreign.example.test")
+        .await
+        .assert_status(400);
+}
+
+async fn invalid_input() -> laravel::Result<()> {
+    Err(InvalidInput::new()
+        .with("name", "The name field is required.")
+        .into())
+}

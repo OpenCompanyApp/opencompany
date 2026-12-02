@@ -1025,7 +1025,7 @@ constraint	public	channel_members	["channel_members_channel_id_foreign", "FOREIG
 constraint	public	channel_members	["channel_members_channel_id_user_id_unique", "UNIQUE (channel_id, user_id)", true]
 constraint	public	channel_members	["channel_members_user_id_foreign", "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE", true]
 constraint	public	channel_members	["channel_members_v2_pkey", "PRIMARY KEY (id)", true]
-constraint	public	channel_members	["channel_members_v2_role_check", "CHECK (((role)::text = ANY ((ARRAY['admin'::character varying, 'member'::character varying])::text[])))", true]
+constraint	public	channel_members	["channel_members_v2_role_check", "CHECK (((role)::text = ANY (ARRAY[('admin'::character varying)::text, ('member'::character varying)::text])))", true]
 constraint	public	channels	["channels_creator_id_foreign", "FOREIGN KEY (creator_id) REFERENCES users(id) ON DELETE SET NULL", true]
 constraint	public	channels	["channels_pkey", "PRIMARY KEY (id)", true]
 constraint	public	channels	["channels_type_check", "CHECK (((type)::text = ANY (ARRAY[('public'::character varying)::text, ('private'::character varying)::text, ('dm'::character varying)::text, ('external'::character varying)::text])))", true]

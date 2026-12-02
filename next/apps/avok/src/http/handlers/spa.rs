@@ -70,7 +70,7 @@ impl Spa {
 }
 
 /// Serve files from the build directory, falling back only for frontend navigation.
-pub(crate) async fn serve(request: &Request, spa: Inject<Spa>) -> laravel::Result<Response> {
+pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result<Response> {
     let path = request.uri().path();
     if path == "/api" || path.starts_with("/api/") || path == "/up" || path.starts_with("/up/") {
         return Err(laravel::abort(404));

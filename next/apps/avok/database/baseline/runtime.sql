@@ -1,8 +1,9 @@
 -- Match Laravel for Rust 0.1.4's session, cache and queue migration macros.
 -- These stores use different payloads from PHP even where the column names agree.
+-- OpenCompany account IDs are strings, including the user_id the session store binds.
 CREATE TABLE public.web_sessions (
     id varchar(255) PRIMARY KEY,
-    user_id bigint,
+    user_id varchar(255),
     ip_address varchar(45),
     user_agent text,
     payload text NOT NULL,
