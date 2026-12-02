@@ -1,0 +1,428 @@
+{
+    "format": "opencompany.mcp-result/v1",
+    "cases": [
+        {
+            "name": "single text block",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Here are the search results..."
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "Here are the search results...",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Here are the search results..."
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "multiple text blocks are joined with newlines",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Line 1"
+                    },
+                    {
+                        "type": "text",
+                        "text": "Line 2"
+                    },
+                    {
+                        "type": "text",
+                        "text": "Line 3"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "Line 1\nLine 2\nLine 3",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Line 1"
+                        },
+                        {
+                            "type": "text",
+                            "text": "Line 2"
+                        },
+                        {
+                            "type": "text",
+                            "text": "Line 3"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "isError is a failure",
+            "result": {
+                "isError": true,
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Rate limit exceeded"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": false,
+                "text": "Rate limit exceeded",
+                "raw": {
+                    "isError": true,
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Rate limit exceeded"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "isError false is a success",
+            "result": {
+                "isError": false,
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "ok"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "ok",
+                "raw": {
+                    "isError": false,
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "ok"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "no content",
+            "result": {
+                "isError": false,
+                "content": []
+            },
+            "normalized": {
+                "success": true,
+                "text": "No response content",
+                "raw": {
+                    "isError": false,
+                    "content": []
+                }
+            }
+        },
+        {
+            "name": "missing content key",
+            "result": {
+                "isError": true
+            },
+            "normalized": {
+                "success": false,
+                "text": "No response content",
+                "raw": {
+                    "isError": true
+                }
+            }
+        },
+        {
+            "name": "non-text blocks are skipped",
+            "result": {
+                "content": [
+                    {
+                        "type": "image",
+                        "data": "aGVsbG8=",
+                        "mimeType": "image/png"
+                    },
+                    {
+                        "type": "resource_link",
+                        "uri": "file:///x",
+                        "name": "x"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "No response content",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "image",
+                            "data": "aGVsbG8=",
+                            "mimeType": "image/png"
+                        },
+                        {
+                            "type": "resource_link",
+                            "uri": "file:///x",
+                            "name": "x"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "text is extracted in order around other blocks",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "before"
+                    },
+                    {
+                        "type": "image",
+                        "data": "aGVsbG8=",
+                        "mimeType": "image/jpeg"
+                    },
+                    {
+                        "type": "text",
+                        "text": "after"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "before\nafter",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "before"
+                        },
+                        {
+                            "type": "image",
+                            "data": "aGVsbG8=",
+                            "mimeType": "image/jpeg"
+                        },
+                        {
+                            "type": "text",
+                            "text": "after"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "embedded resource is not text",
+            "result": {
+                "content": [
+                    {
+                        "type": "resource",
+                        "resource": {
+                            "uri": "file:///notes",
+                            "text": "not a text block"
+                        }
+                    },
+                    {
+                        "type": "text",
+                        "text": "summary"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "summary",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "resource",
+                            "resource": {
+                                "uri": "file:///notes",
+                                "text": "not a text block"
+                            }
+                        },
+                        {
+                            "type": "text",
+                            "text": "summary"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "structured content is kept in raw and not joined into text",
+            "result": {
+                "content": [],
+                "structuredContent": {
+                    "rows": [
+                        {
+                            "n": 1
+                        },
+                        {
+                            "n": 2
+                        }
+                    ],
+                    "total": 2
+                }
+            },
+            "normalized": {
+                "success": true,
+                "text": "No response content",
+                "raw": {
+                    "content": [],
+                    "structuredContent": {
+                        "rows": [
+                            {
+                                "n": 1
+                            },
+                            {
+                                "n": 2
+                            }
+                        ],
+                        "total": 2
+                    }
+                }
+            }
+        },
+        {
+            "name": "whitespace and newlines inside text are preserved",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "  leading\nand trailing  \n"
+                    },
+                    {
+                        "type": "text",
+                        "text": "\n"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "  leading\nand trailing  \n\n\n",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "  leading\nand trailing  \n"
+                        },
+                        {
+                            "type": "text",
+                            "text": "\n"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "empty text blocks join into newlines",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": ""
+                    },
+                    {
+                        "type": "text",
+                        "text": ""
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "\n",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": ""
+                        },
+                        {
+                            "type": "text",
+                            "text": ""
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "unicode text",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "café — naïve ✓ 日本語\n{\"k\":\"v\"}\n\ttab"
+                    }
+                ]
+            },
+            "normalized": {
+                "success": true,
+                "text": "café — naïve ✓ 日本語\n{\"k\":\"v\"}\n\ttab",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "café — naïve ✓ 日本語\n{\"k\":\"v\"}\n\ttab"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "name": "meta is passed through",
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "done",
+                        "_meta": {
+                            "progress": {
+                                "progress": 1,
+                                "total": 1
+                            }
+                        }
+                    }
+                ],
+                "_meta": {
+                    "requestId": "req-1"
+                }
+            },
+            "normalized": {
+                "success": true,
+                "text": "done",
+                "raw": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "done",
+                            "_meta": {
+                                "progress": {
+                                    "progress": 1,
+                                    "total": 1
+                                }
+                            }
+                        }
+                    ],
+                    "_meta": {
+                        "requestId": "req-1"
+                    }
+                }
+            }
+        },
+        {
+            "name": "empty result",
+            "result": [],
+            "normalized": {
+                "success": true,
+                "text": "No response content",
+                "raw": []
+            }
+        }
+    ]
+}

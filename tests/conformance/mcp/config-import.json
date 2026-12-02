@@ -1,0 +1,252 @@
+{
+    "format": "opencompany.mcp-config/v1",
+    "cases": [
+        {
+            "name": "mcpServers with remote and stdio servers",
+            "config": {
+                "mcpServers": {
+                    "linear": {
+                        "type": "http",
+                        "url": "https://mcp.linear.app/mcp",
+                        "headers": {
+                            "Authorization": "Bearer REDACTED"
+                        }
+                    },
+                    "filesystem": {
+                        "command": "npx",
+                        "args": [
+                            "-y",
+                            "@modelcontextprotocol/server-filesystem",
+                            "/tmp"
+                        ],
+                        "env": {
+                            "ROOT": "/tmp"
+                        }
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "linear",
+                    "type": "http",
+                    "url": "https://mcp.linear.app/mcp",
+                    "headers": {
+                        "Authorization": "Bearer REDACTED"
+                    }
+                },
+                {
+                    "name": "filesystem",
+                    "command": "npx",
+                    "args": [
+                        "-y",
+                        "@modelcontextprotocol/server-filesystem",
+                        "/tmp"
+                    ],
+                    "env": {
+                        "ROOT": "/tmp"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "servers key is used when mcpServers is absent",
+            "config": {
+                "servers": {
+                    "notion": {
+                        "url": "https://mcp.notion.com/mcp",
+                        "type": "http"
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "notion",
+                    "url": "https://mcp.notion.com/mcp",
+                    "type": "http"
+                }
+            ]
+        },
+        {
+            "name": "mcpServers wins over servers",
+            "config": {
+                "mcpServers": {
+                    "a": {
+                        "url": "https://a.example/mcp"
+                    }
+                },
+                "servers": {
+                    "b": {
+                        "url": "https://b.example/mcp"
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "a",
+                    "url": "https://a.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "null mcpServers falls through to servers",
+            "config": {
+                "mcpServers": null,
+                "servers": {
+                    "b": {
+                        "url": "https://b.example/mcp"
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "b",
+                    "url": "https://b.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "empty mcpServers does not fall through",
+            "config": {
+                "mcpServers": [],
+                "servers": {
+                    "b": {
+                        "url": "https://b.example/mcp"
+                    }
+                }
+            },
+            "servers": []
+        },
+        {
+            "name": "no known key",
+            "config": {
+                "tools": []
+            },
+            "servers": []
+        },
+        {
+            "name": "empty document",
+            "config": [],
+            "servers": []
+        },
+        {
+            "name": "numeric names",
+            "config": {
+                "mcpServers": [
+                    {
+                        "url": "https://zero.example/mcp"
+                    },
+                    {
+                        "url": "https://one.example/mcp"
+                    }
+                ]
+            },
+            "servers": [
+                {
+                    "name": "0",
+                    "url": "https://zero.example/mcp"
+                },
+                {
+                    "name": "1",
+                    "url": "https://one.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "empty name",
+            "config": {
+                "mcpServers": {
+                    "": {
+                        "url": "https://empty.example/mcp"
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "",
+                    "url": "https://empty.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "server name field wins over the key",
+            "config": {
+                "mcpServers": {
+                    "key-name": {
+                        "name": "field-name",
+                        "url": "https://x.example/mcp"
+                    }
+                }
+            },
+            "servers": [
+                {
+                    "name": "field-name",
+                    "url": "https://x.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "unrelated top-level members are ignored",
+            "config": {
+                "mcpServers": {
+                    "a": {
+                        "url": "https://a.example/mcp"
+                    }
+                },
+                "skills": [
+                    "x"
+                ],
+                "version": 1
+            },
+            "servers": [
+                {
+                    "name": "a",
+                    "url": "https://a.example/mcp"
+                }
+            ]
+        },
+        {
+            "name": "entry with a non-object value",
+            "config": {
+                "mcpServers": {
+                    "x": "https://x.example/mcp"
+                }
+            },
+            "error": true,
+            "errorClass": "TypeError"
+        },
+        {
+            "name": "entry with a null value",
+            "config": {
+                "mcpServers": {
+                    "x": null
+                }
+            },
+            "error": true,
+            "errorClass": "TypeError"
+        },
+        {
+            "name": "mcpServers is a string",
+            "config": {
+                "mcpServers": "https://x.example/mcp"
+            },
+            "error": true,
+            "errorClass": "TypeError"
+        },
+        {
+            "name": "mcpServers is a list",
+            "config": {
+                "mcpServers": [
+                    {
+                        "url": "https://x.example/mcp"
+                    }
+                ]
+            },
+            "servers": [
+                {
+                    "name": "0",
+                    "url": "https://x.example/mcp"
+                }
+            ]
+        }
+    ]
+}
