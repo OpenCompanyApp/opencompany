@@ -126,4 +126,8 @@ test('approves inline and shows the decision in Work', async ({ page }, testInfo
     await page.goto(detail!)
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
     await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await page.goto(spa('/w/test-workspace/approvals/93e8d303-a1e8-415b-89b8-3d66fbbd73b6'))
+    await expect(page.getByText('Approval not found or failed to load.')).toBeVisible()
 })
