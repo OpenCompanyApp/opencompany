@@ -1,0 +1,3958 @@
+{
+    "format": "opencompany.web/v1",
+    "context": {
+        "workspace_id": "00000000-0000-0000-0000-000000000001",
+        "agent_id": "agent-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "guard_default_ip": "93.184.216.34"
+    },
+    "assets": {
+        "guide_page": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <meta charset=\"utf-8\">\n    <title>Guide</title>\n    <meta name=\"description\" content=\"A short guide.\">\n    <link rel=\"canonical\" href=\"https://example.com/guide\">\n</head>\n<body>\n    <nav><a href=\"/\">Home</a> | <a href=\"/docs\">Docs</a></nav>\n    <main>\n        <h1>Intro</h1>\n        <p>First section.</p>\n        <h2>Deep Dive</h2>\n        <p>Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. </p>\n        <h2>Summary</h2>\n        <p>Wrapping up.</p>\n    </main>\n    <footer>© Example</footer>\n</body>\n</html>"
+    },
+    "cases": [
+        {
+            "name": "search default provider succeeds",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.search.default_provider": "tavily"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "fallback search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:c0d0fe2893dc4d9a5d0fad4cd3189a456edf51dc517eb03fa69a3d11ea9e70c0",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:c0d0fe2893dc4d9a5d0fad4cd3189a456edf51dc517eb03fa69a3d11ea9e70c0",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "fallback search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search fallback after http 500",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.search.default_provider": "tavily",
+                "web.search.fallback_providers": [
+                    "exa"
+                ]
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "fallback search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"detail\":{\"error\":\"down\"}}"
+                },
+                {
+                    "url": "https://api.exa.ai/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"requestId\":\"r1\",\"results\":[{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"text\":\"Fallback result.\",\"score\":0.8}],\"costDollars\":{\"total\":0.005}}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                },
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"numResults\":8,\"type\":\"auto\",\"contents\":{\"text\":{\"maxCharacters\":1000}}}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:c0d0fe2893dc4d9a5d0fad4cd3189a456edf51dc517eb03fa69a3d11ea9e70c0",
+                    "hit": false
+                },
+                {
+                    "op": "get",
+                    "key": "web:32a06e9121d2693b793ab8b86bfde6890c0c32197150a2d40c69fd31fc592e7b",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:32a06e9121d2693b793ab8b86bfde6890c0c32197150a2d40c69fd31fc592e7b",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Tavily request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "exa",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 1,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "requestId": "r1"
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "exa",
+                    "query": "fallback search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": []
+                        }
+                    ],
+                    "metadata": {
+                        "requestId": "r1"
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search fallback after an unconfigured provider",
+            "action": "search",
+            "config": {
+                "web.search.default_provider": "brave",
+                "web.search.fallback_providers": [
+                    "tavily"
+                ],
+                "web.providers.tavily.api_key": "tavily-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "fallback search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:c0d0fe2893dc4d9a5d0fad4cd3189a456edf51dc517eb03fa69a3d11ea9e70c0",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:c0d0fe2893dc4d9a5d0fad4cd3189a456edf51dc517eb03fa69a3d11ea9e70c0",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "brave",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Brave Search is not configured.",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "fallback search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search every provider fails",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.search.fallback_providers": [
+                    "exa",
+                    "brave"
+                ]
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "everything down",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"detail\":{\"error\":\"down\"}}"
+                },
+                {
+                    "url": "https://api.exa.ai/search",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"detail\":{\"error\":\"down\"}}"
+                },
+                {
+                    "url": "https://api.search.brave.com/res/v1/web/search*",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"detail\":{\"error\":\"down\"}}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"everything down\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                },
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"query\":\"everything down\",\"numResults\":8,\"type\":\"auto\",\"contents\":{\"text\":{\"maxCharacters\":1000}}}"
+                },
+                {
+                    "method": "GET",
+                    "url": "https://api.search.brave.com/res/v1/web/search?q=everything+down&count=8",
+                    "headers": {
+                        "accept": "application/json",
+                        "x-subscription-token": "brave-key"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:328715e9edefafaa991fa6813172ee22e1b974f7ffb40e36e0864cd8e3f004e4",
+                    "hit": false
+                },
+                {
+                    "op": "get",
+                    "key": "web:492ff2b472a1a2104e30b6f8c9f282f46cd64b525fc80467ef6c273ad825794c",
+                    "hit": false
+                },
+                {
+                    "op": "get",
+                    "key": "web:67400ffbb3724d86c4ebfe9a514407ecbe212fd8465253c68e211bcdc19aa2a0",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "89845d038c932510a7debca1f6a1429bbc6a0c93077438272929e41c6eb930a8",
+                    "query": "everything down",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Tavily request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "exa",
+                    "request_hash": "89845d038c932510a7debca1f6a1429bbc6a0c93077438272929e41c6eb930a8",
+                    "query": "everything down",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Exa request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "brave",
+                    "request_hash": "89845d038c932510a7debca1f6a1429bbc6a0c93077438272929e41c6eb930a8",
+                    "query": "everything down",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Brave Search request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web search providers failed: tavily: Tavily request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}; exa: Exa request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}; brave: Brave Search request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}"
+            }
+        },
+        {
+            "name": "search cache hit on repeat",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "cached search",
+                "noCache": false,
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 2,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"cached search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:dd9aa2315e667b02315723174cb430ae2e48ba132b13c1ba1012f310fe8ed77e",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:dd9aa2315e667b02315723174cb430ae2e48ba132b13c1ba1012f310fe8ed77e",
+                    "ttl": 900
+                },
+                {
+                    "op": "get",
+                    "key": "web:dd9aa2315e667b02315723174cb430ae2e48ba132b13c1ba1012f310fe8ed77e",
+                    "hit": true
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "9c90d24287233d923749177220ffbc54ec972a2147a336e7ab66d5a78c93cf1e",
+                    "query": "cached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "9c90d24287233d923749177220ffbc54ec972a2147a336e7ab66d5a78c93cf1e",
+                    "query": "cached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": true,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "cached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                },
+                {
+                    "provider": "tavily",
+                    "query": "cached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": true
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search no cache bypasses the cache",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "uncached search",
+                "noCache": true,
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 2,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                },
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"uncached search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                },
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"uncached search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "eafaac29c9bab434bad3b254ff404ec774138bd33c0c9ad7e8f94bc48e09ade2",
+                    "query": "uncached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "eafaac29c9bab434bad3b254ff404ec774138bd33c0c9ad7e8f94bc48e09ade2",
+                    "query": "uncached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "uncached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                },
+                {
+                    "provider": "tavily",
+                    "query": "uncached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search cache disabled",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.cache.enabled": false
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "uncached search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 2,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                },
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"uncached search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                },
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"uncached search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "eafaac29c9bab434bad3b254ff404ec774138bd33c0c9ad7e8f94bc48e09ade2",
+                    "query": "uncached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "eafaac29c9bab434bad3b254ff404ec774138bd33c0c9ad7e8f94bc48e09ade2",
+                    "query": "uncached search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "uncached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                },
+                {
+                    "provider": "tavily",
+                    "query": "uncached search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search cache ttl from the workspace",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.cache.ttl_seconds": 300
+            },
+            "workspace_settings": {
+                "web_cache_ttl_seconds": "120"
+            },
+            "request": {
+                "query": "ttl search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"ttl search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:6971bba4ac854fd535e7e4ba1a8d0389202bd9fe7e23d3e0c68147ab2e75ced5",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:6971bba4ac854fd535e7e4ba1a8d0389202bd9fe7e23d3e0c68147ab2e75ced5",
+                    "ttl": 120
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "a5bd60126abc9ca4aeb7fd4a554178a4f869d4cf5ce9cee4e4c6181a4be08b38",
+                    "query": "ttl search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 3,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "ttl search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search workspace blocklist filters results",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {
+                "web_blocked_domains": [
+                    "Tracker.Example.com"
+                ]
+            },
+            "request": {
+                "query": "filtered search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"filtered search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:be077af0dfc9308e92f32165e8ab6c3c0b5f3a044dc7300ba9244327921466f6",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:be077af0dfc9308e92f32165e8ab6c3c0b5f3a044dc7300ba9244327921466f6",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "bac6a1822d75d744894a18d9397b370b691b21c03cd25231a6c54efdf1573f1f",
+                    "query": "filtered search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 2,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "filtered search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Third",
+                            "url": "https://example.org/third",
+                            "snippet": "Third snippet.",
+                            "score": null,
+                            "published_at": null,
+                            "source": "example.org",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search request allowlist filters results",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "filtered search",
+                "allowedDomains": [
+                    "example.com"
+                ],
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"filtered search\",\"max_results\":8,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"include_domains\":[\"example.com\"],\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:8e78cfe6f683698eda135865006d371d3836ca8993f53efd0708e64d334266be",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:8e78cfe6f683698eda135865006d371d3836ca8993f53efd0708e64d334266be",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "edf5aec39d3d272f5806ad3f709dd703f48c1bdb8c264b65f96ee71fa7c53648",
+                    "query": "filtered search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 2,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "filtered search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Tracker Result",
+                            "url": "https://tracker.example.com/a",
+                            "snippet": "Tracked.",
+                            "score": 0.9,
+                            "published_at": null,
+                            "source": "tracker.example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        },
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search max results caps after filtering",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {
+                "web_blocked_domains": [
+                    "tracker.example.com"
+                ]
+            },
+            "request": {
+                "query": "capped search",
+                "maxResults": 1,
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"results\":[{\"title\":\"Tracker Result\",\"url\":\"https://tracker.example.com/a\",\"content\":\"Tracked.\",\"score\":0.9},{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"content\":\"Fallback result.\",\"score\":0.8},{\"title\":\"Third\",\"url\":\"https://example.org/third\",\"content\":\"Third snippet.\"}],\"response_time\":1.0}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"query\":\"capped search\",\"max_results\":1,\"search_depth\":\"basic\",\"include_answer\":false,\"include_raw_content\":false,\"topic\":\"general\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:ffbeaf0b6b8630c3d1187dae0e6012394675e7540db81941c891cc150d94c58d",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:ffbeaf0b6b8630c3d1187dae0e6012394675e7540db81941c891cc150d94c58d",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "tavily",
+                    "request_hash": "0a9a290e356add86ef9a821dc29bd52ccf0f7fd806a6aa8fda39806c6d1b15bf",
+                    "query": "capped search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 1,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "query": "capped search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": {
+                                "raw_content_available": false
+                            }
+                        }
+                    ],
+                    "metadata": {
+                        "raw": {
+                            "query": "fallback search",
+                            "results": [
+                                {
+                                    "title": "Tracker Result",
+                                    "url": "https://tracker.example.com/a",
+                                    "content": "Tracked.",
+                                    "score": 0.9
+                                },
+                                {
+                                    "title": "Exa Result",
+                                    "url": "https://example.com/result",
+                                    "content": "Fallback result.",
+                                    "score": 0.8
+                                },
+                                {
+                                    "title": "Third",
+                                    "url": "https://example.org/third",
+                                    "content": "Third snippet."
+                                }
+                            ],
+                            "response_time": 1
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search explicit provider only",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "fallback search",
+                "provider": "Exa",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.exa.ai/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"requestId\":\"r1\",\"results\":[{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"text\":\"Fallback result.\",\"score\":0.8}],\"costDollars\":{\"total\":0.005}}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"numResults\":8,\"type\":\"auto\",\"contents\":{\"text\":{\"maxCharacters\":1000}}}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:cdb79ae0b20f87f2b1f626f10261a7e6232a19828eaeb68ac17af46d1932b0fa",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:cdb79ae0b20f87f2b1f626f10261a7e6232a19828eaeb68ac17af46d1932b0fa",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "exa",
+                    "request_hash": "3c4933228f9e10c8abed498d001f0075a4997f3ddf179dd9e7818dc28bd68004",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 1,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "requestId": "r1"
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "exa",
+                    "query": "fallback search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": []
+                        }
+                    ],
+                    "metadata": {
+                        "requestId": "r1"
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search explicit provider fails without fallback",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.search.fallback_providers": [
+                    "tavily"
+                ]
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "x",
+                "provider": "exa",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.exa.ai/search",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"detail\":{\"error\":\"down\"}}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"query\":\"x\",\"numResults\":8,\"type\":\"auto\",\"contents\":{\"text\":{\"maxCharacters\":1000}}}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:6bfc8ca8cf5d13b60c1f4eccb97a4ccc75f87f95186dbf12eaf82d7cac1eebdf",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "exa",
+                    "request_hash": "9e86e05467471c3f5acdc4522c6b0a5feb49d434b2a00cf75a51d80a463b249e",
+                    "query": "x",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Exa request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web search providers failed: exa: Exa request failed with HTTP 500: {\"detail\":{\"error\":\"down\"}}"
+            }
+        },
+        {
+            "name": "search unknown provider",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "x",
+                "provider": "nope",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "nope",
+                    "request_hash": "a21d4f2d69dcb98b500bc31eb21c8893b024d088fe4756925fdfb2ebe7b69dc8",
+                    "query": "x",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Unknown web provider [nope].",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web search providers failed: nope: Unknown web provider [nope]."
+            }
+        },
+        {
+            "name": "search default provider from workspace settings",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {
+                "web_search_default_provider": "exa"
+            },
+            "request": {
+                "query": "fallback search",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.exa.ai/search",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"requestId\":\"r1\",\"results\":[{\"title\":\"Exa Result\",\"url\":\"https://example.com/result\",\"text\":\"Fallback result.\",\"score\":0.8}],\"costDollars\":{\"total\":0.005}}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/search",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"query\":\"fallback search\",\"numResults\":8,\"type\":\"auto\",\"contents\":{\"text\":{\"maxCharacters\":1000}}}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:32a06e9121d2693b793ab8b86bfde6890c0c32197150a2d40c69fd31fc592e7b",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:32a06e9121d2693b793ab8b86bfde6890c0c32197150a2d40c69fd31fc592e7b",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "search",
+                    "provider": "exa",
+                    "request_hash": "41a082ca4bda1e1d773cb77d46967aee47134fb5839da80196e114b34cf1368e",
+                    "query": "fallback search",
+                    "url": null,
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": 1,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "requestId": "r1"
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "exa",
+                    "query": "fallback search",
+                    "answer": null,
+                    "results": [
+                        {
+                            "title": "Exa Result",
+                            "url": "https://example.com/result",
+                            "snippet": "Fallback result.",
+                            "score": 0.8,
+                            "published_at": null,
+                            "source": "example.com",
+                            "content": null,
+                            "metadata": []
+                        }
+                    ],
+                    "metadata": {
+                        "requestId": "r1"
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "search empty query",
+            "action": "search",
+            "config": {
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "query": "   ",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "Search query is required."
+            }
+        },
+        {
+            "name": "fetch direct by default",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/html"
+                    },
+                    "asset": "guide_page"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "result_count": null,
+                    "bytes": 2024,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "bytes": 2024
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "direct",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "format": "markdown",
+                    "title": "Guide",
+                    "metadata": {
+                        "canonical_url": "https://example.com/guide",
+                        "title": "Guide",
+                        "description": "A short guide."
+                    },
+                    "outline": [
+                        {
+                            "id": "intro",
+                            "title": "Intro",
+                            "level": 1
+                        },
+                        {
+                            "id": "deep-dive",
+                            "title": "Deep Dive",
+                            "level": 2
+                        },
+                        {
+                            "id": "summary",
+                            "title": "Summary",
+                            "level": 2
+                        }
+                    ],
+                    "sections": {
+                        "intro": "# Intro\n\nFirst section.",
+                        "deep-dive": "## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.",
+                        "summary": "## Summary\n\nWrapping up."
+                    },
+                    "content": "# Intro\n\nFirst section.\n\n## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.\n\n## Summary\n\nWrapping up.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "html_dom",
+                    "meta": {
+                        "bytes": 2024,
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+                            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                            "Accept-Language": "en-US,en;q=0.9",
+                            "Accept-Encoding": "gzip, deflate",
+                            "Cache-Control": "no-cache",
+                            "Pragma": "no-cache",
+                            "Upgrade-Insecure-Requests": "1"
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch fallback to jina after a transient direct failure",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true,
+                "web.providers.jina.api_key": "jina-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "text/plain"
+                    },
+                    "body": "oops"
+                },
+                {
+                    "url": "https://r.jina.ai/*",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/plain"
+                    },
+                    "body": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content."
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                },
+                {
+                    "method": "GET",
+                    "url": "https://r.jina.ai/http://example.com/guide",
+                    "headers": {
+                        "authorization": "Bearer jina-key"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                },
+                {
+                    "op": "get",
+                    "key": "web:c479bf9c53b255c1ae2227d547522cf109878313024d11b03e3684d34fcb065e",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:c479bf9c53b255c1ae2227d547522cf109878313024d11b03e3684d34fcb065e",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Direct fetch failed (500) for https://example.com/guide.",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "jina",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/markdown",
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": []
+                }
+            ],
+            "results": [
+                {
+                    "provider": "jina",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/markdown",
+                    "format": "markdown",
+                    "title": null,
+                    "metadata": [],
+                    "outline": [],
+                    "sections": {
+                        "full": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content."
+                    },
+                    "content": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "jina_reader",
+                    "meta": [],
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch permanent direct failure does not fall back",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 404,
+                    "headers": {
+                        "Content-Type": "text/html"
+                    },
+                    "body": "Not Found"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Direct fetch failed (404) for https://example.com/guide.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "permanent",
+                "message": "Direct fetch failed (404) for https://example.com/guide."
+            }
+        },
+        {
+            "name": "fetch external providers are disabled",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "provider": "jina",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "jina",
+                    "request_hash": "32d705ddb9200ac7751b16a485416ec2a9fb44ef662c15de17b78a96f8dc449c",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "External web fetch providers are disabled for this workspace.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web fetch providers failed: jina: External web fetch providers are disabled for this workspace."
+            }
+        },
+        {
+            "name": "fetch policy blocks the url before any provider",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {
+                "web_allowed_domains": [
+                    "allowed.example"
+                ]
+            },
+            "request": {
+                "url": "https://blocked.example/page",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "policy",
+                    "request_hash": "0096ce2b32d701d33c942f9940f71f76fda0dc775de73aa7f153c1ead52248e7",
+                    "query": null,
+                    "url": "https://blocked.example/page",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "URL host [blocked.example] is blocked by workspace web access policy.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "permanent",
+                "message": "URL host [blocked.example] is blocked by workspace web access policy."
+            }
+        },
+        {
+            "name": "fetch final url outside the workspace allowlist",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true,
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key",
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/page",
+                "provider": "tavily",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/extract",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"results\":[{\"url\":\"https://elsewhere.example/page\",\"raw_content\":\"Content.\"}]}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/extract",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"urls\":[\"https:\\/\\/example.com\\/page\"],\"extract_depth\":\"basic\",\"format\":\"markdown\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:0ed2be8a94601086e9a61714e6415ce14f2e3eeb401fceb5dbb0b9759f8303e9",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "tavily",
+                    "request_hash": "e6bdd7309818fc1075b4c176862e724a0183e51a1c7df6dfd1d7bd210ba8edc9",
+                    "query": null,
+                    "url": "https://example.com/page",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "URL host [elsewhere.example] is blocked by workspace web access policy.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "permanent",
+                "message": "URL host [elsewhere.example] is blocked by workspace web access policy."
+            }
+        },
+        {
+            "name": "fetch provider only strategy",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true,
+                "web.providers.jina.api_key": "jina-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "strategy": "provider_only",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://r.jina.ai/*",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/plain"
+                    },
+                    "body": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content."
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://r.jina.ai/http://example.com/guide",
+                    "headers": {
+                        "authorization": "Bearer jina-key"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b5a9ea4e0513ddef18143f1c36a6fff74ddb6ecd58379abfbf77d4884a2786cd",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:b5a9ea4e0513ddef18143f1c36a6fff74ddb6ecd58379abfbf77d4884a2786cd",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "jina",
+                    "request_hash": "e2568838226b4aa9ed4c7e2073c43dc826d6db14c66f35dac440ac22a18e5a6f",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/markdown",
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": []
+                }
+            ],
+            "results": [
+                {
+                    "provider": "jina",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/markdown",
+                    "format": "markdown",
+                    "title": null,
+                    "metadata": [],
+                    "outline": [],
+                    "sections": {
+                        "full": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content."
+                    },
+                    "content": "Title: Guide\nURL Source: https://example.com/guide\nMarkdown Content:\n\nGuide\n=====\n\nJina reader content.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "jina_reader",
+                    "meta": [],
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch direct only strategy",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "strategy": "direct_only",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/html"
+                    },
+                    "asset": "guide_page"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:c47d04857f1c87d91eee2dd8d823d32fef5bb69067f520342f552cc46887f9d6",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:c47d04857f1c87d91eee2dd8d823d32fef5bb69067f520342f552cc46887f9d6",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "c8803420bedc102bd6fe11492d8901ea93c5aa1c00961449f105072ec5ac2fad",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "result_count": null,
+                    "bytes": 2024,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "bytes": 2024
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "direct",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "format": "markdown",
+                    "title": "Guide",
+                    "metadata": {
+                        "canonical_url": "https://example.com/guide",
+                        "title": "Guide",
+                        "description": "A short guide."
+                    },
+                    "outline": [
+                        {
+                            "id": "intro",
+                            "title": "Intro",
+                            "level": 1
+                        },
+                        {
+                            "id": "deep-dive",
+                            "title": "Deep Dive",
+                            "level": 2
+                        },
+                        {
+                            "id": "summary",
+                            "title": "Summary",
+                            "level": 2
+                        }
+                    ],
+                    "sections": {
+                        "intro": "# Intro\n\nFirst section.",
+                        "deep-dive": "## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.",
+                        "summary": "## Summary\n\nWrapping up."
+                    },
+                    "content": "# Intro\n\nFirst section.\n\n## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.\n\n## Summary\n\nWrapping up.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "html_dom",
+                    "meta": {
+                        "bytes": 2024,
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+                            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                            "Accept-Language": "en-US,en;q=0.9",
+                            "Accept-Encoding": "gzip, deflate",
+                            "Cache-Control": "no-cache",
+                            "Pragma": "no-cache",
+                            "Upgrade-Insecure-Requests": "1"
+                        }
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch cache hit on repeat",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 2,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/html"
+                    },
+                    "asset": "guide_page"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "ttl": 900
+                },
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": true
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "result_count": null,
+                    "bytes": 2024,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "bytes": 2024
+                    }
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "result_count": null,
+                    "bytes": 2024,
+                    "cache_hit": true,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "bytes": 2024
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "direct",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "format": "markdown",
+                    "title": "Guide",
+                    "metadata": {
+                        "canonical_url": "https://example.com/guide",
+                        "title": "Guide",
+                        "description": "A short guide."
+                    },
+                    "outline": [
+                        {
+                            "id": "intro",
+                            "title": "Intro",
+                            "level": 1
+                        },
+                        {
+                            "id": "deep-dive",
+                            "title": "Deep Dive",
+                            "level": 2
+                        },
+                        {
+                            "id": "summary",
+                            "title": "Summary",
+                            "level": 2
+                        }
+                    ],
+                    "sections": {
+                        "intro": "# Intro\n\nFirst section.",
+                        "deep-dive": "## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.",
+                        "summary": "## Summary\n\nWrapping up."
+                    },
+                    "content": "# Intro\n\nFirst section.\n\n## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.\n\n## Summary\n\nWrapping up.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "html_dom",
+                    "meta": {
+                        "bytes": 2024,
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+                            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                            "Accept-Language": "en-US,en;q=0.9",
+                            "Accept-Encoding": "gzip, deflate",
+                            "Cache-Control": "no-cache",
+                            "Pragma": "no-cache",
+                            "Upgrade-Insecure-Requests": "1"
+                        }
+                    },
+                    "cache_hit": false
+                },
+                {
+                    "provider": "direct",
+                    "url": "https://example.com/guide",
+                    "final_url": "https://example.com/guide",
+                    "status_code": 200,
+                    "content_type": "text/html",
+                    "format": "markdown",
+                    "title": "Guide",
+                    "metadata": {
+                        "canonical_url": "https://example.com/guide",
+                        "title": "Guide",
+                        "description": "A short guide."
+                    },
+                    "outline": [
+                        {
+                            "id": "intro",
+                            "title": "Intro",
+                            "level": 1
+                        },
+                        {
+                            "id": "deep-dive",
+                            "title": "Deep Dive",
+                            "level": 2
+                        },
+                        {
+                            "id": "summary",
+                            "title": "Summary",
+                            "level": 2
+                        }
+                    ],
+                    "sections": {
+                        "intro": "# Intro\n\nFirst section.",
+                        "deep-dive": "## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.",
+                        "summary": "## Summary\n\nWrapping up."
+                    },
+                    "content": "# Intro\n\nFirst section.\n\n## Deep Dive\n\nImportant details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details. Important details.\n\n## Summary\n\nWrapping up.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "html_dom",
+                    "meta": {
+                        "bytes": 2024,
+                        "headers": {
+                            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+                            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                            "Accept-Language": "en-US,en;q=0.9",
+                            "Accept-Encoding": "gzip, deflate",
+                            "Cache-Control": "no-cache",
+                            "Pragma": "no-cache",
+                            "Upgrade-Insecure-Requests": "1"
+                        }
+                    },
+                    "cache_hit": true
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch default provider from workspace settings",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true,
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {
+                "web_fetch_default_provider": "exa"
+            },
+            "request": {
+                "url": "https://example.com/article",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.exa.ai/contents",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"results\":[{\"title\":\"Exa Page\",\"url\":\"https://example.com/article\",\"text\":\"Exa content.\"}]}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.exa.ai/contents",
+                    "headers": {
+                        "accept": "application/json",
+                        "content-type": "application/json",
+                        "x-api-key": "exa-key"
+                    },
+                    "body": "{\"urls\":[\"https:\\/\\/example.com\\/article\"],\"text\":{\"maxCharacters\":100000},\"livecrawl\":\"fallback\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:13a995f925dea2fffa3a64732a880fe273c843b03f6edfbb1881fe1a92ce2508",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:13a995f925dea2fffa3a64732a880fe273c843b03f6edfbb1881fe1a92ce2508",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "exa",
+                    "request_hash": "4dafb3735b1a02b2bf90cb53cd501f720e56caa590bf3fe50e1382288cceb550",
+                    "query": null,
+                    "url": "https://example.com/article",
+                    "final_url": "https://example.com/article",
+                    "status_code": 200,
+                    "content_type": "text/plain",
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": []
+                }
+            ],
+            "results": [
+                {
+                    "provider": "exa",
+                    "url": "https://example.com/article",
+                    "final_url": "https://example.com/article",
+                    "status_code": 200,
+                    "content_type": "text/plain",
+                    "format": "text",
+                    "title": "Exa Page",
+                    "metadata": [],
+                    "outline": [],
+                    "sections": {
+                        "full": "Exa content."
+                    },
+                    "content": "Exa content.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": "exa_contents",
+                    "meta": [],
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch fallback providers setting that is not a list is ignored",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true
+            },
+            "workspace_settings": {
+                "web_fetch_fallback_providers": "jina"
+            },
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 500,
+                    "headers": {
+                        "Content-Type": "text/plain"
+                    },
+                    "body": "oops"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Direct fetch failed (500) for https://example.com/guide.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web fetch providers failed: direct: Direct fetch failed (500) for https://example.com/guide."
+            }
+        },
+        {
+            "name": "fetch provider markdown is normalized into sections",
+            "action": "fetch",
+            "config": {
+                "web.fetch.allow_external": true,
+                "web.providers.tavily.api_key": "tavily-key",
+                "web.providers.brave.api_key": "brave-key",
+                "web.providers.exa.api_key": "exa-key",
+                "web.providers.firecrawl.api_key": "firecrawl-key",
+                "web.providers.parallel.api_key": "parallel-key",
+                "web.providers.perplexity.api_key": "perplexity-key",
+                "web.providers.openai_native.api_key": "openai-key",
+                "web.providers.anthropic_native.api_key": "anthropic-key",
+                "web.providers.zai.api_key": "zai-key"
+            },
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/page",
+                "provider": "tavily",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://api.tavily.com/extract",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "application/json"
+                    },
+                    "body": "{\"results\":[{\"url\":\"https://example.com/page\",\"title\":\"Remote Page\",\"raw_content\":\"# Remote Page\\n\\nIntro.\\n\\n## Remote Section\\n\\nProvider content.\\n\"}],\"failed_results\":[]}"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "POST",
+                    "url": "https://api.tavily.com/extract",
+                    "headers": {
+                        "accept": "application/json",
+                        "authorization": "Bearer tavily-key",
+                        "content-type": "application/json"
+                    },
+                    "body": "{\"urls\":[\"https:\\/\\/example.com\\/page\"],\"extract_depth\":\"basic\",\"format\":\"markdown\"}"
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:0ed2be8a94601086e9a61714e6415ce14f2e3eeb401fceb5dbb0b9759f8303e9",
+                    "hit": false
+                },
+                {
+                    "op": "put",
+                    "key": "web:0ed2be8a94601086e9a61714e6415ce14f2e3eeb401fceb5dbb0b9759f8303e9",
+                    "ttl": 900
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "tavily",
+                    "request_hash": "e6bdd7309818fc1075b4c176862e724a0183e51a1c7df6dfd1d7bd210ba8edc9",
+                    "query": null,
+                    "url": "https://example.com/page",
+                    "final_url": "https://example.com/page",
+                    "status_code": 200,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": true,
+                    "error": null,
+                    "metadata": {
+                        "failed_results": []
+                    }
+                }
+            ],
+            "results": [
+                {
+                    "provider": "tavily",
+                    "url": "https://example.com/page",
+                    "final_url": "https://example.com/page",
+                    "status_code": 200,
+                    "content_type": null,
+                    "format": "markdown",
+                    "title": "Remote Page",
+                    "metadata": [],
+                    "outline": [
+                        {
+                            "id": "remote-page",
+                            "title": "Remote Page",
+                            "level": 1
+                        },
+                        {
+                            "id": "remote-section",
+                            "title": "Remote Section",
+                            "level": 2
+                        }
+                    ],
+                    "sections": {
+                        "remote-page": "# Remote Page\n\nIntro.",
+                        "remote-section": "## Remote Section\n\nProvider content."
+                    },
+                    "content": "# Remote Page\n\nIntro.\n\n## Remote Section\n\nProvider content.",
+                    "truncated": false,
+                    "next_chunk_token": null,
+                    "extraction_method": null,
+                    "meta": {
+                        "failed_results": []
+                    },
+                    "cache_hit": false
+                }
+            ],
+            "error": null
+        },
+        {
+            "name": "fetch unknown provider",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {},
+            "request": {
+                "url": "https://example.com/page",
+                "provider": "nope",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "nope",
+                    "request_hash": "bf2afb4a521a424684a0f0a7b67dc8c2e0be4e38b60565de0583d95920e3d533",
+                    "query": null,
+                    "url": "https://example.com/page",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Unknown web provider [nope].",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web fetch providers failed: nope: Unknown web provider [nope]."
+            }
+        },
+        {
+            "name": "fetch empty url",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {},
+            "request": {
+                "url": "  ",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [],
+            "requests": [],
+            "cache_ops": [],
+            "usage_events": [],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "URL is required."
+            }
+        },
+        {
+            "name": "fetch direct byte limit from the workspace",
+            "action": "fetch",
+            "config": {},
+            "workspace_settings": {
+                "web_fetch_max_bytes": 10
+            },
+            "request": {
+                "url": "https://example.com/guide",
+                "workspaceId": "00000000-0000-0000-0000-000000000001"
+            },
+            "repeat": 1,
+            "responses": [
+                {
+                    "url": "https://example.com/guide",
+                    "status": 200,
+                    "headers": {
+                        "Content-Type": "text/html"
+                    },
+                    "asset": "guide_page"
+                }
+            ],
+            "requests": [
+                {
+                    "method": "GET",
+                    "url": "https://example.com/guide",
+                    "headers": {
+                        "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,*/*;q=0.7",
+                        "accept-encoding": "gzip, deflate",
+                        "accept-language": "en-US,en;q=0.9",
+                        "cache-control": "no-cache",
+                        "pragma": "no-cache",
+                        "upgrade-insecure-requests": "1",
+                        "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+                    },
+                    "body": ""
+                }
+            ],
+            "cache_ops": [
+                {
+                    "op": "get",
+                    "key": "web:b0d5f2d6baba0929f45bde1648684b6b9cecad43034b8b4f4ce7859323562bce",
+                    "hit": false
+                }
+            ],
+            "usage_events": [
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "direct",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "Fetched page exceeds the maximum allowed size.",
+                    "metadata": null
+                },
+                {
+                    "workspace_id": "00000000-0000-0000-0000-000000000001",
+                    "agent_id": null,
+                    "user_id": null,
+                    "capability": "fetch",
+                    "provider": "jina",
+                    "request_hash": "70f8f40710090ab4d18529b142e7aa00a920c20a2b3a9134225600cc5cf23fc8",
+                    "query": null,
+                    "url": "https://example.com/guide",
+                    "final_url": null,
+                    "status_code": null,
+                    "content_type": null,
+                    "result_count": null,
+                    "bytes": null,
+                    "cache_hit": false,
+                    "success": false,
+                    "error": "External web fetch providers are disabled for this workspace.",
+                    "metadata": null
+                }
+            ],
+            "results": [],
+            "error": {
+                "kind": "provider",
+                "message": "All web fetch providers failed: direct: Fetched page exceeds the maximum allowed size.; jina: External web fetch providers are disabled for this workspace."
+            }
+        }
+    ]
+}

@@ -1,0 +1,667 @@
+{
+    "format": "opencompany.web/v1",
+    "host_cases": [
+        {
+            "name": "no lists allows any host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "host": "www.example.com",
+            "allows_host": true
+        },
+        {
+            "name": "workspace allowlist admits the domain and subdomains",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com",
+                    "Docs.GitHub.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "docs.github.com",
+            "allows_host": true
+        },
+        {
+            "name": "workspace allowlist rejects other domains",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "notexample.com",
+            "allows_host": false
+        },
+        {
+            "name": "request allowlist narrows",
+            "config": {},
+            "allowed": [
+                "allowed.example"
+            ],
+            "blocked": [],
+            "host": "other.example",
+            "allows_host": false
+        },
+        {
+            "name": "request allowlist admits subdomains",
+            "config": {},
+            "allowed": [
+                "allowed.example"
+            ],
+            "blocked": [],
+            "host": "sub.allowed.example",
+            "allows_host": true
+        },
+        {
+            "name": "workspace blocklist rejects the domain and subdomains",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "Tracker.Example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "deep.tracker.example.com",
+            "allows_host": false
+        },
+        {
+            "name": "workspace blocklist rejects the exact domain",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "Tracker.Example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "tracker.example.com",
+            "allows_host": false
+        },
+        {
+            "name": "workspace blocklist admits other domains",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "Tracker.Example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "nottracker.example.com",
+            "allows_host": true
+        },
+        {
+            "name": "request blocklist cannot be widened by the request",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [
+                "example.com"
+            ],
+            "host": "example.com",
+            "allows_host": false
+        },
+        {
+            "name": "request allowlist cannot widen the workspace allowlist",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [
+                "other.example"
+            ],
+            "blocked": [],
+            "host": "other.example",
+            "allows_host": false
+        },
+        {
+            "name": "request blocklist blocks",
+            "config": {},
+            "allowed": [],
+            "blocked": [
+                "ads.example.com"
+            ],
+            "host": "ads.example.com",
+            "allows_host": false
+        },
+        {
+            "name": "combined lists intersect",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ],
+                "web.policy.blocked_domains": [
+                    "bad.example.com"
+                ]
+            },
+            "allowed": [
+                "example.com",
+                "good.example.com"
+            ],
+            "blocked": [
+                "worse.example.com"
+            ],
+            "host": "worse.example.com",
+            "allows_host": false
+        },
+        {
+            "name": "combined lists admit",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ],
+                "web.policy.blocked_domains": [
+                    "bad.example.com"
+                ]
+            },
+            "allowed": [
+                "example.com",
+                "good.example.com"
+            ],
+            "blocked": [
+                "worse.example.com"
+            ],
+            "host": "good.example.com",
+            "allows_host": true
+        },
+        {
+            "name": "combined lists respect the workspace blocklist",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ],
+                "web.policy.blocked_domains": [
+                    "bad.example.com"
+                ]
+            },
+            "allowed": [
+                "example.com"
+            ],
+            "blocked": [],
+            "host": "bad.example.com",
+            "allows_host": false
+        },
+        {
+            "name": "host is lowercased and trimmed",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "  ExAmPlE.CoM ",
+            "allows_host": true
+        },
+        {
+            "name": "host with a trailing dot does not match",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "example.com.",
+            "allows_host": false
+        },
+        {
+            "name": "host with a scheme does not match",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "https://example.com/path",
+            "allows_host": false
+        },
+        {
+            "name": "domain entries are normalized",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "https://Docs.Example.com/path",
+                    "  ",
+                    42,
+                    null,
+                    "OTHER.example.org"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "docs.example.com",
+            "allows_host": true
+        },
+        {
+            "name": "blank domain entries are dropped",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "",
+                    "  ",
+                    "x"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "example.com",
+            "allows_host": true
+        },
+        {
+            "name": "address hosts match exactly",
+            "config": {},
+            "allowed": [
+                "93.184.216.34"
+            ],
+            "blocked": [],
+            "host": "93.184.216.34",
+            "allows_host": true
+        },
+        {
+            "name": "suffix rule is not a prefix rule",
+            "config": {},
+            "allowed": [],
+            "blocked": [
+                "ample.com"
+            ],
+            "host": "example.com",
+            "allows_host": true
+        },
+        {
+            "name": "empty host with no lists",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "host": "",
+            "allows_host": true
+        },
+        {
+            "name": "empty host with a workspace allowlist",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "host": "",
+            "allows_host": false
+        },
+        {
+            "name": "request lists are normalized",
+            "config": {},
+            "allowed": [
+                "HTTPS://Docs.Example.com/"
+            ],
+            "blocked": [
+                "docs.example.com"
+            ],
+            "host": "docs.example.com",
+            "allows_host": false
+        }
+    ],
+    "url_cases": [
+        {
+            "name": "https url",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://www.example.com/page",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "url with port query and fragment",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://sub.example.com:8440/a?b=c&d=e#frag",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "http address",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "http://93.184.216.34/x",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "default port",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com:80/path",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "uppercase host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "HTTPS://EXAMPLE.COM/",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "mailto url has no host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "mailto:someone@example.com",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "relative path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "/relative/path",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "schemeless is a path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "example.com/no-scheme",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "protocol relative",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "//example.com/protocol-relative",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "ipv6 literal",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://[2001:db8::1]:8080/",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "bare ipv6 literal",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://[::1]/",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "credentials",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://user:pass@blocked.example/x",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "non http scheme",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "ftp://files.example.com/f",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "empty authority",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "space in host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://exa mple.com/",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "javascript url",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "javascript:alert('x')",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "spaces in path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com/pa th with spaces",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "query without path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com?q=1",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "fragment without path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com#frag",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "empty port",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com:/x",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "invalid port",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com:abc/x",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "punycode host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://xn--bcher-kva.example/w",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "unicode host",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://bücher.example/w",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "user only",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://user@example.com/",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "colon in path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com/a:b",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "double slash path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com//double",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "backslash",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com\\path",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "tab and newline inside",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://exa\tmple.com/\n",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "very long path",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "empty",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "spaces only",
+            "config": {},
+            "allowed": [],
+            "blocked": [],
+            "url": "   ",
+            "allows_url": false,
+            "error": "URL host is required."
+        },
+        {
+            "name": "blocked by workspace blocklist",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "blocked.example"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "url": "https://user:pass@blocked.example/x",
+            "allows_url": false,
+            "error": "URL host [blocked.example] is blocked by workspace web access policy."
+        },
+        {
+            "name": "outside the workspace allowlist",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "url": "https://other.org/page",
+            "allows_url": false,
+            "error": "URL host [other.org] is blocked by workspace web access policy."
+        },
+        {
+            "name": "blocked by the request blocklist",
+            "config": {},
+            "allowed": [],
+            "blocked": [
+                "ads.example.com"
+            ],
+            "url": "https://ads.example.com/x",
+            "allows_url": false,
+            "error": "URL host [ads.example.com] is blocked by workspace web access policy."
+        },
+        {
+            "name": "outside the request allowlist",
+            "config": {},
+            "allowed": [
+                "allowed.org"
+            ],
+            "blocked": [],
+            "url": "https://other.org/page",
+            "allows_url": false,
+            "error": "URL host [other.org] is blocked by workspace web access policy."
+        },
+        {
+            "name": "inside both allowlists",
+            "config": {
+                "web.policy.allowed_domains": [
+                    "example.com",
+                    "allowed.org"
+                ]
+            },
+            "allowed": [
+                "allowed.org"
+            ],
+            "blocked": [
+                "example.com"
+            ],
+            "url": "https://sub.allowed.org/page",
+            "allows_url": true,
+            "error": null
+        },
+        {
+            "name": "blocked host uppercase in list",
+            "config": {
+                "web.policy.blocked_domains": [
+                    "BLOCKED.example"
+                ]
+            },
+            "allowed": [],
+            "blocked": [],
+            "url": "https://Blocked.Example/page",
+            "allows_url": false,
+            "error": "URL host [blocked.example] is blocked by workspace web access policy."
+        }
+    ]
+}

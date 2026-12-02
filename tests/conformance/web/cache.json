@@ -1,0 +1,193 @@
+{
+    "format": "opencompany.web/v1",
+    "keys": [
+        {
+            "name": "search defaults",
+            "capability": "search",
+            "provider": "tavily",
+            "payload": {
+                "query": "laravel queues",
+                "provider": null,
+                "maxResults": 8,
+                "allowedDomains": [],
+                "blockedDomains": [],
+                "searchDepth": "basic",
+                "includeSnippets": true,
+                "includeAnswer": false,
+                "mode": null,
+                "country": null,
+                "language": null,
+                "recency": null,
+                "timeoutSeconds": null,
+                "outputLimitChars": 60000
+            },
+            "workspace_id": "00000000-0000-0000-0000-000000000001",
+            "key": "web:99a04478b54c3347c903531d92566ded6d99bd1c2aa8164c69ca1b360aa783aa"
+        },
+        {
+            "name": "fetch defaults",
+            "capability": "fetch",
+            "provider": "direct",
+            "payload": {
+                "url": "https://example.com/page",
+                "provider": null,
+                "format": "markdown",
+                "timeoutSeconds": null,
+                "strategy": "auto",
+                "outputLimitChars": 100000
+            },
+            "workspace_id": "00000000-0000-0000-0000-000000000001",
+            "key": "web:9a33848ff7eed1a8e54771253b5bf60d574035b2434b3db93c4e710922726db4"
+        },
+        {
+            "name": "global workspace",
+            "capability": "search",
+            "provider": "exa",
+            "payload": {
+                "query": "same query"
+            },
+            "workspace_id": null,
+            "key": "web:3649e6e76aad9f55a0738875ab57c6d0acbb0bff7795d72a4ca59f87e377acc3"
+        },
+        {
+            "name": "other workspace",
+            "capability": "search",
+            "provider": "exa",
+            "payload": {
+                "query": "same query"
+            },
+            "workspace_id": "00000000-0000-0000-0000-000000000002",
+            "key": "web:5494bb45ab00bb57f49b1f4a8e3023ba92c731dc443f47e9c6ca38cef5775c03"
+        },
+        {
+            "name": "unicode slashes and quotes",
+            "capability": "search",
+            "provider": "brave",
+            "payload": {
+                "query": "héllo/wörld \"q\" & <x> 😀 – nbsp"
+            },
+            "workspace_id": "ws",
+            "key": "web:e3e62ec12e322482b5db76361acebbab3e1bdb5acfc1a8bbc280131615b7463b"
+        },
+        {
+            "name": "control characters",
+            "capability": "search",
+            "provider": "brave",
+            "payload": {
+                "query": "line1\nline2\ttab\\back\"quote\u0000nul\u001bescdel nbsp"
+            },
+            "workspace_id": "ws",
+            "key": "web:1398bd1584bec9f9d37f92d9da4fc69b60e3ad575ee6e26f026feb399d2601bc"
+        },
+        {
+            "name": "lists and booleans",
+            "capability": "search",
+            "provider": "tavily",
+            "payload": {
+                "allowedDomains": [
+                    "a.example",
+                    "b.example"
+                ],
+                "blockedDomains": [],
+                "includeSnippets": false,
+                "includeAnswer": true,
+                "timeoutSeconds": 120
+            },
+            "workspace_id": "ws",
+            "key": "web:d2d9cab1f18a65f95ce1f5670f3e69e87eae6dc72fb855f9a6ae809eefa6ab66"
+        },
+        {
+            "name": "html entities in payload",
+            "capability": "fetch",
+            "provider": "jina",
+            "payload": {
+                "url": "https://example.com/?a=1&amp;b=2&lt;3"
+            },
+            "workspace_id": "ws",
+            "key": "web:c091418ccbc49318c07ee80eacf5d552b858378d9e073908714e16ff063e02db"
+        }
+    ],
+    "request_hashes": [
+        {
+            "name": "search defaults",
+            "payload": {
+                "query": "laravel queues",
+                "provider": null,
+                "maxResults": 8,
+                "allowedDomains": [],
+                "blockedDomains": [],
+                "searchDepth": "basic",
+                "includeSnippets": true,
+                "includeAnswer": false,
+                "mode": null,
+                "country": null,
+                "language": null,
+                "recency": null,
+                "timeoutSeconds": null,
+                "outputLimitChars": 60000
+            },
+            "hash": "9c3406f651516a9e5be19a912aeb95855b1dd8b647410ba7a58e6975bb2fe51e"
+        },
+        {
+            "name": "fetch defaults",
+            "payload": {
+                "url": "https://example.com/page",
+                "provider": null,
+                "format": "markdown",
+                "timeoutSeconds": null,
+                "strategy": "auto",
+                "outputLimitChars": 100000
+            },
+            "hash": "5f6b43159dc48989ea30cd35e0c0f8204f53120d1651f6dc98449095f5ecb153"
+        },
+        {
+            "name": "global workspace",
+            "payload": {
+                "query": "same query"
+            },
+            "hash": "6b93bd68798c225f03aa693f261ac9b5db83b28299a1e4d39383ff35a1a1dd93"
+        },
+        {
+            "name": "other workspace",
+            "payload": {
+                "query": "same query"
+            },
+            "hash": "6b93bd68798c225f03aa693f261ac9b5db83b28299a1e4d39383ff35a1a1dd93"
+        },
+        {
+            "name": "unicode slashes and quotes",
+            "payload": {
+                "query": "héllo/wörld \"q\" & <x> 😀 – nbsp"
+            },
+            "hash": "cc1c49dc5b7a55a5117feb983e25b868e09bfb0baee8c27421b07e39b4959df2"
+        },
+        {
+            "name": "control characters",
+            "payload": {
+                "query": "line1\nline2\ttab\\back\"quote\u0000nul\u001bescdel nbsp"
+            },
+            "hash": "8e03ac9025cb1f990507282937f1622768302d1041f7f34289f8a31f7833d0dd"
+        },
+        {
+            "name": "lists and booleans",
+            "payload": {
+                "allowedDomains": [
+                    "a.example",
+                    "b.example"
+                ],
+                "blockedDomains": [],
+                "includeSnippets": false,
+                "includeAnswer": true,
+                "timeoutSeconds": 120
+            },
+            "hash": "4e046869adf92fb1c9b6504848738e21e462fd1d45f14209d861ca420c00b002"
+        },
+        {
+            "name": "html entities in payload",
+            "payload": {
+                "url": "https://example.com/?a=1&amp;b=2&lt;3"
+            },
+            "hash": "0f4574ec5159fa709bdc4a4bc7b8e507e1bebda1bb50e9ba5ce27c78d4e9471c"
+        }
+    ]
+}
