@@ -41,7 +41,7 @@ pub(super) fn request(
     let mut stable_blocks = 0;
     let prefix = turn.options.cache.conversation_prefix;
     for message in &turn.messages {
-        let (role, mut blocks) = match message {
+        let (role, mut blocks): (&str, Vec<Value>) = match message {
             Message::System { .. } => continue,
             Message::User { content } => ("user", content.iter().map(input_part).collect()),
             Message::Assistant { content } => ("assistant", content.iter().filter_map(assistant_part).collect()),

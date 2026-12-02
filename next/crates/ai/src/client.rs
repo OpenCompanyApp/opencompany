@@ -37,17 +37,11 @@ impl Provider {
         base_url: Option<&str>,
     ) -> Result<Self, AiError> {
         match (&credentials, info.auth) {
-            (Credentials::None, AuthMode::None) => (),
+            (Credentials::None, AuthMode::None) => {}
             (Credentials::ApiKey(key), AuthMode::ApiKey | AuthMode::None)
-                if !key.trim().is_empty() =>
-            {
-                ()
-            }
+                if !key.trim().is_empty() => {}
             (Credentials::Codex { bearer, account_id }, AuthMode::Oauth)
-                if !bearer.trim().is_empty() && !account_id.trim().is_empty() =>
-            {
-                ()
-            }
+                if !bearer.trim().is_empty() && !account_id.trim().is_empty() => {}
             _ => return Err(AiError::Auth),
         }
 
