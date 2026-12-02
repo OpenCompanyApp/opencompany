@@ -1,18 +1,28 @@
 //! Compose the same migrations, ingress rules and routes for HTTP, CLI and tests.
 
-use std::error::Error;
+use std::{error::Error, sync::Arc};
 
 use laravel::config::{
     Env,
     cors::{Allowed, Cors},
 };
-use laravel::foundation::{Application, ApplicationBuilder};
+use laravel::{
+    crypt::Encrypter,
+    foundation::{Application, ApplicationBuilder},
+};
 
 use crate::{
     config,
-    domains::events::{
-        EventLog, Gateway,
-        peer::{PEER_PATH, Peer},
+    domains::{
+        events::{
+            EventLog, Gateway,
+            peer::{PEER_PATH, Peer},
+        },
+        runtime::{
+            app_host::{AppHost, DisconnectedCodex, RuntimeDefaults},
+            prompt::MemorySource,
+            providers::CodexCredentials,
+        },
     },
     http,
     models::accounts::Accounts,
@@ -28,6 +38,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
     let event_log = EventLog::from_env(&env);
+    let runtime_defaults = Arc::new(RuntimeDefaults::from_env(&env));
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
@@ -68,6 +79,23 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(event_log)
                 .instance(stream_gateway)
                 .instance(Accounts);
+            services.singleton(move |app| {
+                let defaults = Arc::clone(&runtime_defaults);
+                async move {
+                    let encrypter = Encrypter::from_config(&app.config().app)?;
+                    let events = app.resolve::<EventLog>().await?;
+                    let codex = app
+                        .resolve::<dyn CodexCredentials>()
+                        .await
+                        .unwrap_or_else(|_| Arc::new(DisconnectedCodex));
+                    let memory = app.resolve::<dyn MemorySource>().await.ok();
+                    defaults.host(encrypter, *events, codex, memory)
+                }
+            });
+            services.singleton(|app| async move {
+                let host = app.resolve::<AppHost>().await?;
+                Ok(host.worker())
+            });
             // Use one framework MemoryStore per test application so realtime
             // revalidation reads the same session store used by StartSession.
             services.singleton(|_| async { Ok(laravel::session::MemoryStore::default()) });

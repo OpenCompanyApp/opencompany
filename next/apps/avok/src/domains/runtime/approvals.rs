@@ -10,11 +10,14 @@ use opencompany_authz::{
 
 use crate::models::{
     global_tables,
-    runtime::{RuntimeApproval, ToolPosition, request_approval},
+    runtime::{RuntimeApproval, ToolPosition, find_approval, request_approval},
     workspace_scope::WorkspaceScope,
 };
 
-use super::tools::{Approval, ApprovalHook, CallSlot, ToolContext};
+use super::{
+    tools::{Approval, ApprovalHook, CallSlot, ToolContext},
+    worker::ProcessAgentRun,
+};
 
 /// Approval lookup and creation for runtime-owned steps. Human decisions
 /// still enter through the Work resolver and its decision ledger.
@@ -53,6 +56,31 @@ impl ApprovalHook for WorkApprovalHook {
             _ => Ok(Approval::Denied),
         }
     }
+}
+
+/// Notify the runtime after Work commits a human decision. Legacy approvals
+/// without an exact step binding stay in Work's own execution path.
+pub async fn resume_resolved_step(scope: &WorkspaceScope, approval: &str) -> laravel::Result<bool> {
+    let Some(row) = find_approval(scope, approval).await? else {
+        return Ok(false);
+    };
+    let Some(id) = row.run_id() else {
+        return Ok(false);
+    };
+    if !matches!(row.status.as_str(), "approved" | "rejected")
+        || !valid_human_decision(scope, &row).await?
+    {
+        return Ok(false);
+    }
+    let Some(run) = crate::models::runtime::find_run(scope, id).await? else {
+        return Ok(false);
+    };
+    if run.agent_id.as_deref() != Some(row.requester_id.as_str())
+        || run.channel_id != row.channel_id
+    {
+        return Ok(false);
+    }
+    ProcessAgentRun::queue_approval_resume(scope, id).await
 }
 
 /// Recheck that the recorded responder is an authorized human in this

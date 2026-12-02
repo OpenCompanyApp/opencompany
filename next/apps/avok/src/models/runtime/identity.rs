@@ -39,6 +39,17 @@ impl WorkspaceOwned for IdentityDoc {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
+/// Resolve the scoped agent configuration for a maintenance turn.
+pub(crate) async fn agent_brain(
+    scope: &WorkspaceScope,
+    agent: &str,
+) -> laravel::Result<Option<String>> {
+    let profile = active_agent(scope, agent)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Agent is unavailable."))?;
+    Ok(profile.brain)
+}
+
 /// Load the configured identity tree with each hop scoped to the run's
 /// workspace. Agent memory uses its own governed retrieval path.
 pub async fn agent_identity(

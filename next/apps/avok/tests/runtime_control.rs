@@ -7,6 +7,76 @@ use app::models::{
 use laravel::{str::Uuid, testing::prelude::Application, time::Timestamp};
 
 #[laravel::test]
+async fn production_host_delivers_to_the_original_thread_once(
+    app: Application,
+) -> laravel::Result<()> {
+    use app::{domains::runtime::worker::RuntimeWorker, models::chat::message_for_run};
+
+    let (scope, foreign, task, _) = fixtures().await?;
+    let workspace = scope.id();
+    laravel::db::query!(
+        "INSERT INTO channels (id, name, type, workspace_id)
+         VALUES ('runtime-chat', 'Runtime chat', 'dm', {workspace})"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO channel_members (id, channel_id, user_id, role)
+         VALUES (gen_random_uuid(), 'runtime-chat', 'runtime-agent', 'member'),
+                (gen_random_uuid(), 'runtime-chat', 'runtime-human', 'member')"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO messages
+            (id, workspace_id, channel_id, author_id, content, created_at, timestamp)
+         VALUES ('runtime-parent', {workspace}, 'runtime-chat', 'runtime-human', 'Original thread', now(), now())"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "INSERT INTO messages
+            (id, workspace_id, channel_id, author_id, content, reply_to_id, created_at, timestamp)
+         VALUES ('runtime-trigger', {workspace}, 'runtime-chat', 'runtime-human', 'Follow-up question', 'runtime-parent', now(), now())"
+    )
+    .statement()
+    .await?;
+    laravel::db::query!(
+        "UPDATE tasks SET channel_id = 'runtime-chat', trigger_message_id = 'runtime-trigger'
+         WHERE id = {task} AND workspace_id = {workspace}"
+    )
+    .statement()
+    .await?;
+    let id = runtime::ensure_run(&scope, task, RunKind::Chat, Uuid::new_v4()).await?;
+    let run = runtime::find_run(&scope, id).await?.expect("run exists");
+    // Framework wiring supplies the concrete messenger, with no fixture host.
+    let worker = app.resolve::<RuntimeWorker>().await;
+    assert!(worker.host.delivered(&scope, &run).await?.is_none());
+    assert!(
+        worker
+            .host
+            .deliver(&foreign, &run, "Foreign result")
+            .await
+            .is_err()
+    );
+    worker.host.deliver(&scope, &run, "Original result").await?;
+    worker
+        .host
+        .deliver(&scope, &run, "Duplicate result")
+        .await?;
+    let message = message_for_run(&scope, "runtime-chat", "runtime-agent", id)
+        .await?
+        .expect("delivered chat result");
+    assert_eq!(message.reply_to_id.as_deref(), Some("runtime-parent"));
+    assert_eq!(message.content, "Original result");
+    assert_eq!(
+        worker.host.delivered(&scope, &run).await?.as_deref(),
+        Some("Original result")
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn duplicates_and_overlap_do_not_consume_attempts(_app: Application) -> laravel::Result<()> {
     let (scope, foreign, task, next_task) = fixtures().await?;
     let dispatch = Uuid::new_v4();

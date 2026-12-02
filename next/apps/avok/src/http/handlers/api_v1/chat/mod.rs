@@ -35,6 +35,7 @@ use crate::{
     domains::{
         chat::{self, ChatAccess, MessageActor, MessageDraft, invalid, not_found},
         events::EventLog,
+        runtime as agent_runtime,
     },
     http::{
         api_v1::{CursorPage, CursorQuery},
@@ -369,17 +370,49 @@ pub(crate) async fn post_message(
         &input.attachment_ids,
     )
     .map_err(|error| invalid(error.field(), error.to_string()))?;
-    let row = chat::post_message(
-        &events,
-        MessageActor::Human {
-            workspace: &workspace,
-            principal: &principal,
-        },
+    let scope = workspace.scope();
+    // Take workspace before channel, matching cancellation and completion.
+    // A committed human post and its response tasks share one transaction.
+    let (body, runs) = scope
+        .serialize(async || {
+            let row = Box::pin(chat::post_message(
+                &events,
+                MessageActor::Human {
+                    workspace: &workspace,
+                    principal: &principal,
+                },
+                &path.channel,
+                draft,
+            ))
+            .await?;
+            let runs = Box::pin(agent_runtime::plan_message_replies(
+                &workspace, &principal, &row,
+            ))
+            .await?;
+            let body = Box::pin(resources::message(scope, &row)).await?;
+            Ok((body, runs))
+        })
+        .await?;
+    for run in runs {
+        // Reconciliation retries an unavailable queue from the committed run.
+        let _ = agent_runtime::worker::ProcessAgentRun::publish(scope, run).await;
+    }
+    Ok(Created(body))
+}
+
+/// Compact an authorized channel using the same persisted state as runtime prompts.
+pub(crate) async fn compact(
+    workspace: AuthorizedWorkspace,
+    principal: Principal,
+    Params(path): Params<ChannelPath>,
+) -> laravel::Result<Json<Value>> {
+    let results = Box::pin(agent_runtime::compact_channel(
+        &workspace,
+        &principal,
         &path.channel,
-        draft,
-    )
+    ))
     .await?;
-    Ok(Created(resources::message(workspace.scope(), &row).await?))
+    Ok(Json(json!({ "results": results })))
 }
 
 /// Move one authorized message into trash.

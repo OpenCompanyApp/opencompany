@@ -24,6 +24,7 @@ const DIRECT: &str = "/workspaces/{workspace}/direct-messages/{participant}";
 const MEMBERS: &str = "/workspaces/{workspace}/channels/{channel}/members/{participant}";
 const MESSAGES: &str = "/workspaces/{workspace}/channels/{channel}/messages";
 const MESSAGE: &str = "/workspaces/{workspace}/channels/{channel}/messages/{message}";
+const COMPACT: &str = "/workspaces/{workspace}/channels/{channel}/compact";
 
 fn acting(request: TestRequest, id: &str) -> TestRequest {
     request
@@ -158,6 +159,168 @@ async fn direct_open_is_canonical_and_conceals_foreign_targets(app: Application)
         .assert_status(404);
     let channel = format!("{base}/channels/{}", id(&first));
     acting(app.get(channel), "admin").await.assert_status(404);
+}
+
+#[laravel::test]
+async fn human_posts_queue_dm_replies_and_visible_mentions(app: Application) {
+    use app::domains::runtime::worker::ProcessAgentRun;
+
+    let workspace = Uuid::new_v4();
+    actor_in_workspace("ada", workspace, "member")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id)
+         VALUES ('runtime-chat-agent', 'Runtime Agent', 'agent', 'idle', {workspace})"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let queue = laravel::queue::fake().only::<ProcessAgentRun>();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let direct = acting(
+        app.put(format!("{base}/direct-messages/runtime-chat-agent")),
+        "ada",
+    )
+    .await;
+    assert_response(DIRECT, "put", 200, &direct);
+    let dm_path = format!("{base}/channels/{}", id(&direct));
+    let message = acting(app.post(format!("{dm_path}/messages")), "ada")
+        .json(json!({"content": "Please check this."}))
+        .await;
+    assert_response(MESSAGES, "post", 201, &message);
+    queue.assert_pushed_times::<ProcessAgentRun>(1);
+    let trigger = id(&message);
+    let runs = laravel::db::query!(
+        "SELECT count(*)::bigint FROM agent_runs
+         WHERE workspace_id = {workspace} AND trigger_message_id = {trigger}
+           AND agent_id = 'runtime-chat-agent' AND on_behalf_of_user_id = 'ada'"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
+    assert_eq!(runs, Some(1));
+
+    let named = acting(app.post(format!("{base}/channels")), "ada")
+        .json(
+            json!({"name": "Agent space", "type": "private", "member_ids": ["runtime-chat-agent"]}),
+        )
+        .await;
+    assert_response(CHANNELS, "post", 201, &named);
+    let named_path = format!("{base}/channels/{}/messages", id(&named));
+    acting(app.post(&named_path), "ada")
+        .json(json!({"content": "Conversation without a mention"}))
+        .await
+        .assert_status(201);
+    queue.assert_pushed_times::<ProcessAgentRun>(1);
+    let mentioned = acting(app.post(&named_path), "ada")
+        .json(json!({"content": "@Runtime Agent please check this."}))
+        .await;
+    assert_response(MESSAGES, "post", 201, &mentioned);
+    queue.assert_pushed_times::<ProcessAgentRun>(2);
+}
+
+fn app_with_summary_provider() -> Application {
+    use app::{domains::runtime::CompactionModel, models::workspace_scope::WorkspaceScope};
+    use async_trait::async_trait;
+    use std::sync::Arc;
+
+    struct SummaryProvider;
+
+    #[async_trait]
+    impl CompactionModel for SummaryProvider {
+        async fn summarize(
+            &self,
+            _: &WorkspaceScope,
+            agent: &str,
+            prompt: String,
+        ) -> laravel::Result<Option<String>> {
+            assert_eq!(agent, "runtime-compact-agent");
+            assert!(prompt.contains("Prior transcript"));
+            Ok(Some(
+                "The channel agreed to keep the runtime scoped.".into(),
+            ))
+        }
+    }
+
+    app::testing::configure()
+        .with_services(|services| {
+            services.instance_as::<dyn CompactionModel>(Arc::new(SummaryProvider));
+        })
+        .refresh_database()
+        .create()
+}
+
+#[laravel::test(app = app_with_summary_provider)]
+async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Application) {
+    let workspace = Uuid::new_v4();
+    actor_in_workspace("ada", workspace, "member")
+        .await
+        .unwrap();
+    actor_in_workspace("cora", workspace, "admin")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, status, workspace_id)
+         VALUES ('runtime-compact-agent', 'Runtime Agent', 'agent', 'idle', {workspace})"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let direct = acting(
+        app.put(format!("{base}/direct-messages/runtime-compact-agent")),
+        "ada",
+    )
+    .await;
+    assert_response(DIRECT, "put", 200, &direct);
+    let channel = id(&direct);
+    let path = format!("{base}/channels/{channel}/compact");
+    let compacted = acting(app.post(&path), "ada").await;
+    assert_response(COMPACT, "post", 200, &compacted);
+    assert_eq!(compacted.json(), json!({"results":[]}));
+    let hidden = acting(app.post(&path), "cora").await;
+    assert_response(COMPACT, "post", 404, &hidden);
+
+    // Cross the model budget threshold while retaining recent turns. The
+    // response and a second invocation must agree with the stored checkpoint.
+    laravel::db::query!(
+        "INSERT INTO messages
+            (id, workspace_id, channel_id, author_id, content, created_at, timestamp)
+         SELECT 'runtime-compact-' || idx, {workspace}, {channel}, 'ada',
+                repeat('Prior transcript. ', 3000),
+                now() + idx * interval '1 second', now() + idx * interval '1 second'
+         FROM generate_series(1, 6) AS idx"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let compacted = acting(app.post(&path), "ada").await;
+    assert_response(COMPACT, "post", 200, &compacted);
+    assert_eq!(compacted.json()["results"][0]["compaction_count"], 1);
+    let summaries = laravel::db::query!(
+        "SELECT count(*)::bigint FROM conversation_summaries
+         WHERE workspace_id = {workspace} AND channel_id = {channel}
+           AND agent_id = 'runtime-compact-agent' AND last_message_id IS NOT NULL"
+    )
+    .scalar::<i64>()
+    .await
+    .unwrap();
+    assert_eq!(summaries, Some(1));
+    let repeated = acting(app.post(&path), "ada").await;
+    assert_response(COMPACT, "post", 200, &repeated);
+    assert_eq!(repeated.json(), json!({"results":[]}));
+
+    let alone = acting(app.post(format!("{base}/channels")), "ada")
+        .json(json!({"name": "Humans only"}))
+        .await;
+    assert_response(CHANNELS, "post", 201, &alone);
+    let missing = acting(
+        app.post(format!("{base}/channels/{}/compact", id(&alone))),
+        "ada",
+    )
+    .await;
+    assert_response(COMPACT, "post", 422, &missing);
 }
 
 #[laravel::test]
