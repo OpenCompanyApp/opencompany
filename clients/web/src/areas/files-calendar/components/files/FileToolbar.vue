@@ -55,6 +55,8 @@
         />
       </div>
 
+      <slot name="actions" />
+
       <!-- Plus menu -->
       <DropdownMenu v-if="writable" :items="plusMenuItems" align="end">
         <button aria-label="File actions" class="p-1.5 rounded-md text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">

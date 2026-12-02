@@ -3,6 +3,7 @@ import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { trashKey } from '@/areas/trash/queries'
 import { workKeys } from './queries'
 
 export function useTaskTransition() {
@@ -38,6 +39,7 @@ export function useApprovalDecision() {
       queries.setQueryData([...workKeys.approvals(workspace), 'detail', approval.id], approval)
       return Promise.all([
         queries.invalidateQueries({ queryKey: workKeys.approvals(workspace) }),
+        approval.purge && queries.invalidateQueries({ queryKey: trashKey(workspace) }),
         queries.invalidateQueries({ queryKey: workKeys.activity(workspace) }),
       ])
     },

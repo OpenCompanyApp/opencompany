@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Trash\Application\DefinitionTrash;
+use App\Domain\Trash\Application\GovernedPurge;
 use App\Domain\Trash\Application\TrashPolicy;
 use App\Models\DataTable;
 use App\Models\Routine;
@@ -21,11 +22,14 @@ final class PurgeExpiredTrash extends Command
 
     protected $description = 'Purge workspace trash past its retention window where policy allows';
 
-    public function handle(TrashPolicy $policy, WorkspaceFileTrash $files, DefinitionTrash $definitions): int
+    public function handle(TrashPolicy $policy, WorkspaceFileTrash $files, DefinitionTrash $definitions, GovernedPurge $purges): int
     {
+        $purges->expireOverdueApprovals();
         $failed = false;
         $cutoff = now()->subDays(TrashPolicy::RETENTION_DAYS);
         foreach (Workspace::query()->lazyById() as $workspace) {
+            // Approval-gated trash stays visible as expired, awaiting purge
+            // approval. A human must select the exact batch to request.
             if (! $policy->allowsRetentionPurge($workspace)) {
                 continue;
             }

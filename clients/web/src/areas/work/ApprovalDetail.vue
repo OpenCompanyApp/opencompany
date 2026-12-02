@@ -128,6 +128,22 @@
           </ul>
         </div>
 
+        <section v-if="approval.purge" aria-label="Purge scope" class="rounded-lg border border-neutral-200 dark:border-neutral-700 p-4 space-y-2">
+          <h2 class="text-sm font-semibold">Permanent removal</h2>
+          <p class="text-sm"><strong>{{ approval.purge.item_name }}</strong></p>
+          <p class="text-sm text-neutral-500 dark:text-neutral-400">
+            {{ purgeAreas[approval.purge.area] }} trash · {{ approval.purge.item_count }} {{ approval.purge.item_count === 1 ? 'item' : 'items' }}
+          </p>
+          <p v-if="approval.status === 'pending' && approval.expires_at" class="text-sm text-neutral-500 dark:text-neutral-400">
+            Expires {{ new Date(approval.expires_at).toLocaleString() }}
+          </p>
+          <p v-if="approval.purge.completed_at" role="status" class="text-sm text-green-700 dark:text-green-400">Purge complete</p>
+          <p v-else-if="approval.status === 'approved'" class="text-sm text-amber-700 dark:text-amber-400">Permanent removal is unfinished.</p>
+          <Button v-if="approval.purge.can_retry" size="sm" variant="danger" :loading="processing !== null" @click="handleAction('approved')">
+            Retry purge
+          </Button>
+        </section>
+
         <!-- Action bar -->
         <!-- can_resolve is the server policy hint (admin/approver, not the requester). -->
         <div v-if="approval.status === 'pending' && approval.can_resolve" class="flex items-center gap-3 pt-2">
@@ -160,6 +176,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'
+import Button from '@/components/shared/Button.vue'
 import { useToast } from '@/composables/useToast'
 import { useApproval } from './queries'
 import { useApprovalDecision } from './mutations'
@@ -167,7 +184,8 @@ import { useApprovalDecision } from './mutations'
 const route = useRoute()
 const router = useRouter()
 const approvalId = computed(() => String(route.params.id))
-const { data: approval, isPending: loading, error } = useApproval(approvalId)
+const { data: approval, isPending: loading, error, refetch } = useApproval(approvalId)
+const purgeAreas = { files: 'Files', tables: 'Tables', routines: 'Routines' }
 const { mutateAsync } = useApprovalDecision()
 const toast = useToast()
 const processing = ref<string | null>(null)
@@ -196,6 +214,7 @@ const statusLabel = computed(() => {
     case 'pending': return 'Pending'
     case 'approved': return 'Approved'
     case 'rejected': return 'Rejected'
+    case 'expired': return 'Expired'
     default: return 'Unknown'
   }
 })
@@ -206,6 +225,7 @@ const typeIcon = (type: string): string => {
     case 'action': return 'ph:lightning'
     case 'spawn': return 'ph:robot'
     case 'access': return 'ph:lock-key'
+    case 'purge': return 'ph:trash'
     case 'budget': return 'ph:currency-circle-dollar'
     case 'cost': return 'ph:currency-circle-dollar'
     default: return 'ph:question'
@@ -238,6 +258,7 @@ async function handleAction(decision: 'approved' | 'rejected') {
     await mutateAsync({ approval: approvalId.value, decision })
   } catch (error) {
     toast.error('Could not update approval', error instanceof Error ? error.message : undefined)
+    await refetch()
   } finally {
     processing.value = null
   }

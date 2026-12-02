@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api\V1\FilesCalendar;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Domain\Files\Application\WorkspaceFileTrash;
+use App\Domain\Trash\Application\PurgeArea;
 use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Api\V1\PurgeResponse;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CopyFileRequest;
@@ -103,6 +105,7 @@ class FileController
         $this->authorization->authorize($request->actor(), 'workspace.read', workspace());
         $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255]);
         $page = $trash->query(workspace())->orderBy('id')
+            ->with(TrashEntryResource::approvalRelation(workspace()))
             ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
         return new CursorResourceCollection($page, TrashEntryResource::class);
@@ -115,11 +118,9 @@ class FileController
         return response()->noContent();
     }
 
-    public function purge(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
+    public function purge(EmptyRequest $request, string $workspace, string $file, PurgeResponse $purge): Response|JsonResponse
     {
-        $trash->purge($request->actor(), workspace(), $file);
-
-        return response()->noContent();
+        return $purge->run($request, PurgeArea::Files, $file);
     }
 
     public function copy(CopyFileRequest $request, string $workspace, string $file): JsonResponse

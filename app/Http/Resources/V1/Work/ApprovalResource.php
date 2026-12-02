@@ -17,11 +17,17 @@ class ApprovalResource extends V1Resource
         /** @var ApprovalRequest $approval */
         $approval = $this->resource;
         $presentation = $approval->toArray();
+        $status = $approval->effectiveStatus();
+        $context = $approval->tool_execution_context ?? [];
+        $purge = $approval->type === 'purge';
+        $retry = $purge && $status === 'approved' && $approval->purge_completed_at === null;
+        $canAnswer = ($status === 'pending' || $retry)
+            && app(ApprovalResolutionPolicy::class)->canResolve($approval, $request->user());
 
         return [
             'id' => $approval->id,
             'type' => $approval->type,
-            'status' => $approval->status,
+            'status' => $status,
             'title' => $presentation['title'],
             'description' => $presentation['description'],
             'amount' => $approval->amount !== null ? (float) $approval->amount : null,
@@ -32,12 +38,20 @@ class ApprovalResource extends V1Resource
             'channel_id' => $approval->channel_id,
             'created_at' => self::timestamp($approval->created_at),
             'responded_at' => self::timestamp($approval->responded_at),
-            'source' => isset($presentation['source']) ? strtolower($presentation['source']) : null,
+            'source' => $purge ? 'workspace_trash' : (isset($presentation['source']) ? strtolower($presentation['source']) : null),
             'subject' => VfsSecretRedactor::redact($presentation['resource'] ?? null),
             'scope' => VfsSecretRedactor::redact($presentation['scope'] ?? null),
             'details' => VfsSecretRedactor::redact($presentation['details'] ?? null),
-            'can_resolve' => $approval->status === 'pending'
-                && app(ApprovalResolutionPolicy::class)->canResolve($approval, $request->user()),
+            'expires_at' => self::timestamp($approval->expires_at),
+            'purge' => $purge ? [
+                'area' => $context['area'],
+                'item_id' => $context['item_id'],
+                'item_name' => VfsSecretRedactor::redact($context['item_name']),
+                'item_count' => $context['item_count'],
+                'completed_at' => self::timestamp($approval->purge_completed_at),
+                'can_retry' => $retry && $canAnswer,
+            ] : null,
+            'can_resolve' => $status === 'pending' && $canAnswer,
         ];
     }
 }

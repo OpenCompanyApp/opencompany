@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Concerns\BelongsToWorkspace;
+use App\Models\Concerns\HasPurgeApproval;
 
 /**
  * @property string $name
@@ -21,7 +22,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 class DataTable extends Model
 {
     /** @use HasFactory<\Illuminate\Database\Eloquent\Factories\Factory<self>> */
-    use HasFactory, HasUuids, BelongsToWorkspace, SoftDeletes;
+    use HasFactory, HasUuids, BelongsToWorkspace, HasPurgeApproval, SoftDeletes;
 
     protected $fillable = [
         'workspace_id',

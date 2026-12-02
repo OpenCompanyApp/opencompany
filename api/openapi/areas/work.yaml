@@ -484,10 +484,10 @@ paths:
       - $ref: ../shared.yaml#/components/parameters/Limit
       - name: status
         in: query
-        schema: {type: string, enum: [pending, approved, rejected]}
+        schema: {type: string, enum: [pending, approved, rejected, expired]}
       - name: type
         in: query
-        schema: {type: string, enum: [budget, action, spawn, access]}
+        schema: {type: string, enum: [budget, action, spawn, access, purge]}
       - name: search
         in: query
         schema: {type: string, minLength: 1, maxLength: 255}
@@ -611,7 +611,9 @@ paths:
       security:
       - sessionCookie: []
       description: Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden.
-        An ineligible member receives approval_role_required. A second decision returns conflict.
+        An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict.
+        After a file storage failure, an eligible human may repeat the approved decision to finish the same claim.
+        A decision after completion returns conflict.
       parameters:
       - $ref: ../shared.yaml#/components/parameters/Csrf
       requestBody:
@@ -641,6 +643,11 @@ paths:
           $ref: ../shared.yaml#/components/responses/Error
         '429':
           $ref: ../shared.yaml#/components/responses/RateLimited
+        '500':
+          description: An interrupted file purge can be retried on the same approval.
+          content:
+            application/json:
+              schema: {$ref: ../shared.yaml#/components/schemas/Error}
   /workspaces/{workspace}/activity:
     parameters:
     - $ref: ../shared.yaml#/components/parameters/WorkspaceId
@@ -1212,22 +1219,23 @@ components:
     WorkApprovalCounts:
       type: object
       additionalProperties: false
-      required: [total, pending, approved, rejected]
+      required: [total, pending, approved, rejected, expired]
       properties:
         total: {type: integer, minimum: 0}
         pending: {type: integer, minimum: 0}
         approved: {type: integer, minimum: 0}
         rejected: {type: integer, minimum: 0}
+        expired: {type: integer, minimum: 0}
     WorkApproval:
       type: object
       additionalProperties: false
       required: [id, type, status, title, description, amount, requester_id, requester, responder_id, responder, channel_id,
-        created_at, responded_at, source, subject, scope, details, can_resolve]
+        created_at, responded_at, source, subject, scope, details, can_resolve, expires_at, purge]
       properties:
         id:
           $ref: ../shared.yaml#/components/schemas/Id
-        type: {type: string, enum: [budget, action, spawn, access]}
-        status: {type: string, enum: [pending, approved, rejected]}
+        type: {type: string, enum: [budget, action, spawn, access, purge]}
+        status: {type: string, enum: [pending, approved, rejected, expired]}
         title: {type: string}
         description: {type: [string, 'null']}
         amount: {type: [number, 'null']}
@@ -1262,6 +1270,48 @@ components:
         scope: {type: [string, 'null']}
         details: {type: [string, 'null']}
         can_resolve: {type: boolean}
+        expires_at:
+          anyOf:
+          - $ref: ../shared.yaml#/components/schemas/Timestamp
+          - {type: 'null'}
+        purge:
+          anyOf:
+          - $ref: '#/components/schemas/WorkPurgeScope'
+          - {type: 'null'}
+    WorkPurgeScope:
+      type: object
+      additionalProperties: false
+      required: [area, item_id, item_name, item_count, completed_at, can_retry]
+      properties:
+        area: {type: string, enum: [files, tables, routines]}
+        item_id: {$ref: ../shared.yaml#/components/schemas/Id}
+        item_name: {type: string}
+        item_count:
+          type: integer
+          minimum: 1
+          description: Number of trash items covered, including the contents of a trashed folder batch.
+        completed_at:
+          anyOf:
+          - $ref: ../shared.yaml#/components/schemas/Timestamp
+          - {type: 'null'}
+        can_retry:
+          type: boolean
+          description: Whether this viewer can finish an already approved file purge through the decision endpoint.
+    WorkPendingPurge:
+      type: object
+      additionalProperties: false
+      required: [approval, approval_url, decision_url, approver_roles, watch_channel]
+      properties:
+        approval: {$ref: '#/components/schemas/WorkApproval'}
+        approval_url: {type: string, format: uri-reference}
+        decision_url: {type: string, format: uri-reference}
+        approver_roles:
+          type: array
+          items: {type: string, enum: [owner, admin, approver]}
+          description: Eligible human workspace roles, excluding the requester.
+        watch_channel:
+          type: string
+          description: Private approvals channel. On approval.updated for this approval ID, refresh approval_url.
     WorkActivity:
       type: object
       additionalProperties: false

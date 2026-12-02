@@ -230,8 +230,8 @@ class RoutinesDevContractTest extends TestCase
         $this->contract('GET', $template, $path, 200)->assertJsonCount(2, 'data');
 
         $this->workspace->update(['governance_preset' => 'company']);
-        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$paused->id.'/purge', 403)
-            ->assertJsonPath('code', 'approval_required');
+        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$paused->id.'/purge', 202)
+            ->assertJsonPath('approval.type', 'purge');
         $this->workspace->update(['governance_preset' => 'personal']);
         $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$paused->id.'/purge', 204);
         $this->assertModelMissing($paused);
@@ -332,7 +332,7 @@ class RoutinesDevContractTest extends TestCase
     private function contract(string $method, string $template, string $path, int $status, array $body = [], ?string $workspace = null): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body, $method === 'POST' && in_array($template, ['/routine-runs', '/routines/{routine}/runs', '/routines'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
+            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace->id).$path, $body, str_ends_with($template, '/purge') || $method === 'POST' && in_array($template, ['/routine-runs', '/routines/{routine}/runs', '/routines'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
             $method,
             self::PREFIX.$template,
             $status,

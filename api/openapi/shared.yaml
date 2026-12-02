@@ -149,7 +149,7 @@ components:
     TrashEntry:
       type: object
       additionalProperties: false
-      required: [id, name, deleted_at, purge_in_progress]
+      required: [id, name, deleted_at, purge_in_progress, expired_awaiting_purge_approval, purge_approval_id]
       properties:
         id: {$ref: '#/components/schemas/Id'}
         name: {type: string}
@@ -157,6 +157,14 @@ components:
         purge_in_progress:
           type: boolean
           description: A file purge started and must complete before the entry can leave trash.
+        expired_awaiting_purge_approval:
+          type: boolean
+          description: The retention window elapsed and the workspace preset requires a human to approve purge.
+        purge_approval_id:
+          description: The active approval for this trash entry, if one is pending or removal is underway.
+          anyOf:
+            - {$ref: '#/components/schemas/Id'}
+            - {type: 'null'}
     TrashPage:
       type: object
       additionalProperties: false

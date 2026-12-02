@@ -2,6 +2,7 @@
 
 namespace App\Http\Api\V1;
 
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Http\Requests\V1\V1Request;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +50,39 @@ class IdempotentReplay
      */
     public function runForActor(V1Request $request, string $actorId, string $workspaceId, array $payload, callable $operation, bool $sensitive = false, int $ttlMinutes = 1440): HttpResponse
     {
+        $response = $this->process($request, $actorId, $workspaceId, $payload, $operation, $sensitive, $ttlMinutes);
+        assert($response instanceof HttpResponse);
+
+        return $response;
+    }
+
+    /**
+     * A file purge must commit its non-restorable marker before touching
+     * storage. In that case the callback returns null, leaving the receipt
+     * for the finishing transaction. A denied preparation commits its audit
+     * entry without writing a success receipt.
+     *
+     * @param  callable(): (JsonResponse|Response|AuthorizationDenied|null)  $prepare
+     */
+    public function preparePurge(V1Request $request, callable $prepare): JsonResponse|Response|null
+    {
+        $result = $this->process($request, (string) $request->actor()->id, workspace()->id, $request->validated(), $prepare, false, 1440);
+        if ($result instanceof AuthorizationDenied) {
+            throw $result;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @template TResponse of JsonResponse|Response|AuthorizationDenied|null
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  callable(): TResponse  $operation
+     * @return TResponse
+     */
+    private function process(V1Request $request, string $actorId, string $workspaceId, array $payload, callable $operation, bool $sensitive, int $ttlMinutes): JsonResponse|Response|AuthorizationDenied|null
+    {
         $key = $request->header('Idempotency-Key');
         if (! is_string($key) || ! preg_match('/^[A-Za-z0-9._~-]{1,128}$/D', $key)) {
             throw ValidationException::withMessages(['idempotency_key' => 'A valid Idempotency-Key header is required.']);
@@ -58,7 +92,7 @@ class IdempotentReplay
         $scope = hash('sha256', json_encode([$actorId, $workspaceId, $request->method(), $request->path(), $key], JSON_THROW_ON_ERROR));
         $hash = hash('sha256', json_encode($this->canonicalize($payload), JSON_THROW_ON_ERROR));
 
-        return DB::transaction(function () use ($scope, $hash, $operation, $sensitive, $ttlMinutes): HttpResponse {
+        return DB::transaction(function () use ($scope, $hash, $operation, $sensitive, $ttlMinutes): JsonResponse|Response|AuthorizationDenied|null {
             if (DB::getDriverName() === 'pgsql'
                 && ! DB::selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$scope])->acquired) {
                 throw new ApiProblem(409, 'conflict', 'A request with this idempotency key is in progress.');
@@ -106,7 +140,7 @@ class IdempotentReplay
             }
 
             $response = $operation();
-            if ($response->isSuccessful()) {
+            if ($response instanceof HttpResponse && $response->isSuccessful()) {
                 $headers = [];
                 foreach (self::HEADERS as $name) {
                     if ($response->headers->has($name)) {

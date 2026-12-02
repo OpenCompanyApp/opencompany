@@ -6,6 +6,8 @@ use App\Domain\Trash\Application\DefinitionTrash;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
+use App\Http\Api\V1\PurgeResponse;
+use App\Domain\Trash\Application\PurgeArea;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\TableRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
@@ -73,6 +75,7 @@ final class TableController extends AreaController
         $this->authorizeRead($request);
         $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && Str::isUuid($id)]);
         $page = $trash->query(workspace(), DataTable::class)->orderBy('id')
+            ->with(TrashEntryResource::approvalRelation(workspace()))
             ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
         return new CursorResourceCollection($page, TrashEntryResource::class);
@@ -85,11 +88,9 @@ final class TableController extends AreaController
         return response()->noContent();
     }
 
-    public function purge(EmptyRequest $request, string $workspace, string $table, DefinitionTrash $trash): Response
+    public function purge(EmptyRequest $request, string $workspace, string $table, PurgeResponse $purge): Response|JsonResponse
     {
-        $trash->mutate($request->actor(), workspace(), DataTable::class, $table, 'purge');
-
-        return response()->noContent();
+        return $purge->run($request, PurgeArea::Tables, $table);
     }
 
     public function duplicate(EmptyRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse

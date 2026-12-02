@@ -101,7 +101,11 @@ For files, tables and routines, ordinary DELETE returns 204 after moving the liv
 
 Files restore to their original folder or to the workspace root if that folder was purged. An original folder still in trash, a name collision, or an unfinished permanent removal yields 409. A failed storage purge can be retried through the same endpoint. Trash lists never issue download capabilities.
 
-The workspace write permission and the preset both apply to direct mutations. Personal and Team allow trash. Company requires approval. Personal allows direct purge, while Team and Company return `403 approval_required` through the direct HTTP surface. Those responses do not create an approval request. The daily sweep applies the same purge gate after 30 days. Trash, restore and purge are recorded in the workspace event log.
+The workspace write permission and preset both apply. Personal and Team allow trash. Company requires approval to move an item to trash. Personal allows direct purge. Team and Company return `202` with `{approval, approval_url, decision_url, approver_roles, watch_channel}`. Send an `Idempotency-Key`. The committed response replays for 24 hours with the same key. Requests for the same trash entry coalesce on one active approval. A direct 204 completes synchronously. A new request for the removed entry receives 404.
+
+An eligible workspace owner, admin or approver other than the requester decides through the Work endpoint. Refresh the approval when its ID appears in `approval.updated` on the returned channel. The current policy engine models one approver for Company as well as Team. Company quorum requires a policy engine extension. A purge approval expires after 24 hours. An expired or stale approval returns 409. A restore invalidates that approval for any subsequent deletion of the item. Permanent removal rechecks the requester's and original principal's access. An interrupted approved file purge can resume on the same approval by repeating the approved decision. Once the purge completes, another decision returns 409.
+
+The daily sweep purges Personal trash after 30 days. Team and Company trash remains recoverable and is listed with `expired_awaiting_purge_approval`. Each item or folder batch is available for an explicit purge request. Trash, restore and purge are recorded in the workspace event log. Successful purge also records the original actor, principal and approval in the authorization ledger.
 
 ## Runtime traces
 

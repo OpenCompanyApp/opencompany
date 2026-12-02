@@ -3,6 +3,7 @@
 namespace App\Domain\Files\Application;
 
 use App\Domain\Trash\Application\TrashPolicy;
+use App\Models\ApprovalRequest;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceFile;
@@ -108,6 +109,7 @@ final class WorkspaceFileTrash
                     'deleted_at' => null,
                     'deleted_by' => null,
                     'trash_batch_id' => null,
+                    'purge_approval_id' => null,
                 ]);
                 unset($metadata['trash']);
                 $restored = WorkspaceFile::forWorkspace($workspace)->findOrFail($id);
@@ -121,73 +123,76 @@ final class WorkspaceFileTrash
         }
     }
 
-    /** Authorize even on retry. Only a trash root can start permanent removal. */
-    public function purge(User $actor, Workspace $workspace, string $id): void
-    {
-        $root = $this->query($workspace)->findOrFail($id);
-        $this->policy->authorize($actor, $workspace, 'purge', 'file', $root);
-        $this->purgeBatch($actor, $workspace, $id);
-    }
-
     /** Trusted retention path, with the same preset and a locked age check. */
     public function purgeExpired(Workspace $workspace, string $id): void
     {
-        $this->purgeBatch(null, $workspace, $id);
-    }
-
-    /**
-     * Commit a non-restorable marker before removing bytes. If a disk operation
-     * fails, the trash root still exists and purge can retry idempotently.
-     */
-    private function purgeBatch(?User $actor, Workspace $workspace, string $id): void
-    {
-        $claimed = DB::transaction(function () use ($actor, $workspace, $id): bool {
+        $claimed = DB::transaction(function () use ($workspace, $id): bool {
             $this->lockWorkspace($workspace);
             $root = $this->query($workspace)->lockForUpdate()->find($id);
-            if ($actor === null) {
-                if ($root === null
-                    || $root->deleted_at?->gt(now()->subDays(TrashPolicy::RETENTION_DAYS))
-                    || ! $this->policy->allowsRetentionPurge($workspace->refresh())) {
-                    return false;
-                }
+            if ($root === null
+                || $root->deleted_at?->gt(now()->subDays(TrashPolicy::RETENTION_DAYS))
+                || ! $this->policy->allowsRetentionPurge($workspace->refresh())
+                || ($root->purge_started_at !== null && $root->purge_approval_id !== null)) {
+                return false;
             }
-            abort_if($root === null, 404);
 
-            // Never cascade into an independently trashed item or a live item.
-            $tree = $this->tree($workspace, $root, live: false);
-            $this->detachIndependentEntries($workspace, $tree);
-            $root->forceFill(['purge_started_at' => $root->purge_started_at ?? now()])->save();
+            $this->claimPurge($workspace, $root, null);
 
             return true;
         });
 
-        if (! $claimed) {
-            return;
+        if ($claimed) {
+            DB::transaction(function () use ($workspace, $id): void {
+                $this->lockWorkspace($workspace);
+                $root = $this->query($workspace)->whereNull('purge_approval_id')->lockForUpdate()->find($id);
+                if ($root !== null) {
+                    $this->finishPurge($workspace, $root, null);
+                }
+            });
+        }
+    }
+
+    /** Count the exact batch that a reviewer will decide, under the hierarchy lock. */
+    public function purgeItemCount(Workspace $workspace, WorkspaceFile $root): int
+    {
+        return $this->tree($workspace, $root, live: false)->count();
+    }
+
+    /**
+     * Mark the locked batch non-restorable before removing bytes. The caller
+     * commits this transaction before finishPurge(), so even a partial disk
+     * failure cannot leave a batch restorable with missing bytes.
+     */
+    public function claimPurge(Workspace $workspace, WorkspaceFile $root, ?ApprovalRequest $approval): void
+    {
+        $this->detachIndependentEntries($workspace, $this->tree($workspace, $root, live: false));
+        $root->forceFill([
+            'purge_started_at' => $root->purge_started_at ?? now(),
+            'purge_approval_id' => $approval?->id,
+        ])->save();
+    }
+
+    /**
+     * Finish a committed claim with the workspace and root locked. Repeating an
+     * interrupted storage deletion is safe. The root and outcome commit together.
+     */
+    public function finishPurge(Workspace $workspace, WorkspaceFile $root, ?User $actor, ?ApprovalRequest $approval = null, ?User $principal = null): void
+    {
+        $tree = $this->tree($workspace, $root, live: false);
+        $this->detachIndependentEntries($workspace, $tree);
+        foreach ($tree as $file) {
+            if ($file->is_folder || ! $file->storage_path) {
+                continue;
+            }
+
+            $disk = $this->storage->getDiskForFile($file);
+            if (! $disk->delete($file->storage_path)) {
+                throw new RuntimeException('The storage disk could not purge a file.');
+            }
         }
 
-        DB::transaction(function () use ($actor, $workspace, $id): void {
-            $this->lockWorkspace($workspace);
-            $root = $this->query($workspace)->lockForUpdate()->find($id);
-            if ($root === null) {
-                return; // A concurrent retry completed the same purge.
-            }
-
-            $tree = $this->tree($workspace, $root, live: false);
-            $this->detachIndependentEntries($workspace, $tree);
-            foreach ($tree as $file) {
-                if ($file->is_folder || ! $file->storage_path) {
-                    continue;
-                }
-
-                $disk = $this->storage->getDiskForFile($file);
-                if (! $disk->delete($file->storage_path)) {
-                    throw new RuntimeException('The storage disk could not purge a file.');
-                }
-            }
-
-            $root->forceDelete();
-            $this->policy->record($actor, $workspace, 'purge', 'file', $root);
-        });
+        $root->forceDelete();
+        $this->policy->record($actor, $workspace, 'purge', 'file', $root, $approval, $principal);
     }
 
     /**

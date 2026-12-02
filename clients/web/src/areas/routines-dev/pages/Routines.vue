@@ -40,6 +40,7 @@
       </div>
 
       <div class="ml-auto flex min-w-0 items-center gap-2">
+        <WorkspaceTrash area="routines" @restored="refetch()" />
         <div class="w-32 md:w-36 lg:w-48 min-w-0">
           <SearchInput
             v-model="searchQuery"
@@ -292,6 +293,7 @@ import Button from '@/components/shared/Button.vue'
 import SearchInput from '@/components/shared/SearchInput.vue'
 import Checkbox from '@/components/shared/Checkbox.vue'
 import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
+import WorkspaceTrash from '@/areas/trash/WorkspaceTrash.vue'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useToast } from '@/composables/useToast'
 import { useRoutines, type Routine } from '../queries'

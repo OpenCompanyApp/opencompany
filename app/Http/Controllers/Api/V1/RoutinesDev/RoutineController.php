@@ -7,6 +7,8 @@ use App\Domain\Routines\Application\ManageRoutines;
 use App\Domain\Trash\Application\DefinitionTrash;
 use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
+use App\Http\Api\V1\PurgeResponse;
+use App\Domain\Trash\Application\PurgeArea;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\RoutinesDev\BulkRoutineInput;
 use App\Http\Requests\V1\RoutinesDev\RoutineInput;
@@ -96,6 +98,7 @@ final class RoutineController
         $this->authorizeRead($request);
         $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255]);
         $page = $trash->query(workspace(), Routine::class)->orderBy('id')
+            ->with(TrashEntryResource::approvalRelation(workspace()))
             ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
         return new CursorResourceCollection($page, TrashEntryResource::class);
@@ -108,11 +111,9 @@ final class RoutineController
         return response()->noContent();
     }
 
-    public function purge(EmptyRequest $request, string $workspace, string $routine, DefinitionTrash $trash): Response
+    public function purge(EmptyRequest $request, string $workspace, string $routine, PurgeResponse $purge): Response|JsonResponse
     {
-        $trash->mutate($request->actor(), workspace(), Routine::class, $routine, 'purge');
-
-        return response()->noContent();
+        return $purge->run($request, PurgeArea::Routines, $routine);
     }
 
     public function bulkDelete(BulkRoutineInput $request): RoutineBatchResource

@@ -156,7 +156,7 @@
                   ]"
                 >
                   <Icon :name="approval.status === 'approved' ? 'ph:check-circle' : 'ph:x-circle'" class="w-3.5 h-3.5" />
-                  {{ approval.status === 'approved' ? 'Approved' : 'Rejected' }}
+                  {{ approval.status === 'approved' ? 'Approved' : approval.status === 'expired' ? 'Expired' : 'Rejected' }}
                 </span>
               </div>
             </div>
@@ -200,6 +200,7 @@ const statusTabs = computed(() => [
   { label: 'Pending', value: 'pending' as const, dot: 'bg-amber-500', count: counts.value?.pending ?? 0 },
   { label: 'Approved', value: 'approved' as const, dot: 'bg-green-500', count: counts.value?.approved ?? 0 },
   { label: 'Rejected', value: 'rejected' as const, dot: 'bg-neutral-400', count: counts.value?.rejected ?? 0 },
+  { label: 'Expired', value: 'expired' as const, dot: 'bg-neutral-400', count: counts.value?.expired ?? 0 },
 ])
 
 // Type filter config
@@ -208,6 +209,7 @@ const typeFilters = [
   { value: 'action' as const, label: 'Actions', icon: 'ph:lightning' },
   { value: 'spawn' as const, label: 'Spawns', icon: 'ph:robot' },
   { value: 'access' as const, label: 'Access', icon: 'ph:lock-key' },
+  { value: 'purge' as const, label: 'Purges', icon: 'ph:trash' },
 ]
 
 const activeTypeLabel = computed(() =>
@@ -224,6 +226,7 @@ const typeIcon = (type: string): string => {
     case 'action': return 'ph:lightning'
     case 'spawn': return 'ph:robot'
     case 'access': return 'ph:lock-key'
+    case 'purge': return 'ph:trash'
     case 'budget': return 'ph:currency-circle-dollar'
     default: return 'ph:question'
   }

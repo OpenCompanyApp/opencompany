@@ -8,8 +8,8 @@ class ApprovalListRequest extends WorkCursorRequest
     public function rules(): array
     {
         return parent::rules() + [
-            'status' => ['sometimes', 'required', 'in:pending,approved,rejected'],
-            'type' => ['sometimes', 'required', 'in:action,budget,spawn,access'],
+            'status' => ['sometimes', 'required', 'in:pending,approved,rejected,expired'],
+            'type' => ['sometimes', 'required', 'in:action,budget,spawn,access,purge'],
             'search' => ['sometimes', 'required', 'string', 'max:255'],
         ];
     }

@@ -9,6 +9,7 @@ use App\Agents\Tools\ToolRegistry;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Domain\Authorization\Application\OnBehalfOf;
+use App\Domain\Trash\Application\GovernedPurge;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\Core\VfsTextPatch;
 use App\Domain\Vfs\Events\VfsOperationContext;
@@ -69,6 +70,10 @@ class ApprovalExecutionService
     {
         if (! in_array($status, ['approved', 'rejected'], true)) {
             throw new \InvalidArgumentException('Approval status must be approved or rejected.');
+        }
+
+        if ($approval->type === 'purge') {
+            return app(GovernedPurge::class)->resolve($approval, $status, $responder);
         }
 
         // Invariant: authorization is checked BEFORE the atomic pending->status
