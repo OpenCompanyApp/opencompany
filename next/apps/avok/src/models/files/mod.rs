@@ -1,10 +1,19 @@
 //! Workspace Files metadata shared by normal files, chat uploads and Docs.
 //! Each placement service checks its resource policy before returning bytes.
 
+mod store;
 use laravel::{
     model::{Column, model},
     str::Uuid,
     time::Timestamp,
+};
+pub use store::WorkspaceFileVersion;
+pub(crate) use store::{
+    DiskChanges, FileFields, Filters, NewStoredFile, any_trashed, batch_trash, change_disk,
+    child_count, children, clear_trash, delete_disk, delete_item, detach, disk, disk_count, disks,
+    expired, insert_disk, insert_folder, insert_stored, item, items, mark_purge, move_item,
+    page_disks, page_files, preset, record_version, rename_trash, replace_storage, restore_root,
+    set_content_hash, sibling, used_bytes, version, versions,
 };
 
 use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
@@ -16,6 +25,13 @@ pub struct WorkspaceFile {
     pub workspace_id: Uuid,
     pub name: String,
     pub parent_id: Option<String>,
+    pub description: Option<String>,
+    pub workspace_disk_id: Option<String>,
+    pub content_hash: Option<String>,
+    pub metadata: Option<serde_json::Value>,
+    pub trash_batch_id: Option<String>,
+    pub deleted_by: Option<String>,
+    pub purge_started_at: Option<Timestamp>,
     pub is_folder: bool,
     pub storage_disk: Option<String>,
     pub storage_path: Option<String>,
@@ -23,7 +39,6 @@ pub struct WorkspaceFile {
     pub size: Option<i64>,
     pub owner_id: String,
     pub deleted_at: Option<Timestamp>,
-    pub deleted_by: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
     /// Access to an attachment upload is mediated by its chat placement.

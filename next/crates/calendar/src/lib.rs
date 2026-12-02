@@ -28,9 +28,7 @@
 //!
 //! # Clocks
 //!
-//! Nothing in this crate reads a clock. The one place PHP does is the ICS export, which
-//! stamps occurrences of a series with the time of the export; the caller passes that time
-//! in [`ics::IcsOptions::now`], and the request time of a feed in [`feed::listing`].
+//! The caller supplies the request time when deriving a feed window in [`feed::listing`].
 //!
 //! # Conformance
 //!

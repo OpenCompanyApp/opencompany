@@ -45,6 +45,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     };
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
+    let file_settings = config::files::FileSettings::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
     let admin_settings =
@@ -80,6 +81,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .with_services(move |services| {
             services
                 .instance(vault)
+                .instance(file_settings)
                 .instance(spa)
                 .instance(client_settings)
                 .instance(admin_settings)
@@ -136,6 +138,11 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                         .group(|router| {
                             router.get("/{avatar}", http::handlers::api_v1::agents::avatar);
                         });
+                    router.get(
+                        "/cal/{token}",
+                        http::handlers::api_v1::files_calendar::calendar::public_feed,
+                    );
+                    router.get("/storage/{*path}", http::handlers::storage::avatar);
                     router.post(PEER_PATH, http::handlers::api_v1::realtime::peer);
                     router.fallback(http::handlers::spa::serve);
                 });
@@ -146,6 +153,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             let _ = middleware.try_trust_proxies(ingress.proxies);
         })
         .with_schedule(|schedule, _| {
+            schedule
+                .command("files:purge-expired")
+                .daily()
+                .without_overlapping();
             schedule
                 .command("agent-runs:reconcile")
                 .every_minute()

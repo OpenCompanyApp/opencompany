@@ -3,6 +3,7 @@
 mod account;
 mod agents_people;
 mod docs;
+mod files_calendar;
 mod tables_lists;
 mod work;
 mod workspace_admin;
@@ -57,6 +58,7 @@ pub(super) async fn run() -> laravel::Result<()> {
     account::seed(&authorized, &owner.id).await?;
     docs::seed(&authorized, &owner.id).await?;
     tables_lists::seed(authorized.scope(), &owner.id).await?;
+    files_calendar::seed(&authorized, &owner.id).await?;
     workspace_admin::seed(authorized.scope()).await?;
     work::seed(&authorized, &owner.id).await
 }

@@ -1212,3 +1212,77 @@ pub(crate) async fn seed_telegram_identity(user: &str) -> laravel::Result<()> {
     .await?;
     Ok(())
 }
+
+/// Resolve a public calendar capability without exposing any other subscriptions.
+pub(super) async fn calendar_feed_subject(token: &str) -> laravel::Result<Option<(Uuid, Uuid)>> {
+    let Some(row) =
+        db::query!("SELECT workspace_id, id FROM public.calendar_feeds WHERE token = {token}")
+            .select_one()
+            .await?
+    else {
+        return Ok(None);
+    };
+    Ok(Some((row.try_get("workspace_id")?, row.try_get("id")?)))
+}
+
+/// Read only participant data needed by the ICS writer after scoped event resolution.
+pub(super) async fn calendar_participant_email(
+    scope: &super::workspace_scope::WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<String>> {
+    let workspace = scope.id();
+    let Some(row) = db::query!(
+        "SELECT u.email FROM public.users u WHERE u.id = {id} AND (
+            (u.type = 'agent' AND u.workspace_id = {workspace}) OR
+            (u.type = 'human' AND EXISTS (SELECT 1 FROM public.workspace_members m
+                WHERE m.workspace_id = {workspace} AND m.user_id = u.id)))"
+    )
+    .select_one()
+    .await?
+    else {
+        return Ok(None);
+    };
+    row.try_get("email")
+}
+
+/// Sum only one workspace's object-backed bytes. A file's current object
+/// also has a version row, so count the row only once. Old inline versions
+/// may live in the database, but do not consume object storage quota.
+pub(super) async fn file_storage_bytes(scope: &WorkspaceScope) -> laravel::Result<i64> {
+    let workspace = scope.id();
+    let row = db::query!(
+        "SELECT LEAST(9223372036854775807::numeric,
+            COALESCE((SELECT sum(GREATEST(f.size, 0)) FROM public.workspace_files f
+                       WHERE f.workspace_id = {workspace}), 0)
+          + COALESCE((SELECT sum(GREATEST(v.size, 0)) FROM public.workspace_file_versions v
+                       JOIN public.workspace_files f ON f.id = v.workspace_file_id AND f.workspace_id = v.workspace_id
+                      WHERE v.workspace_id = {workspace} AND v.encoding = 'storage'
+                        AND v.content IS DISTINCT FROM f.storage_path), 0))::bigint AS used"
+    ).select_one().await?.ok_or_else(|| laravel::Error::msg("Missing file storage byte total."))?;
+    row.try_get("used")
+}
+
+/// Installation maintenance scans only expired trash IDs. The domain rechecks
+/// the age and preset under the workspace's mutation lock before claiming.
+pub(super) async fn expired_files(
+    cutoff: laravel::time::Timestamp,
+    after: &str,
+) -> laravel::Result<Vec<(Uuid, String)>> {
+    let rows = db::query!(
+        "SELECT workspace_id, id FROM public.workspace_files
+          WHERE deleted_at <= {cutoff} AND id > {after}
+            AND (trash_batch_id IS NULL OR metadata::jsonb -> 'trash' ->> 'original_name' IS NOT NULL)
+          ORDER BY id LIMIT 100"
+    ).select().await?;
+    rows.iter()
+        .map(|row| Ok((row.try_get("workspace_id")?, row.try_get("id")?)))
+        .collect()
+}
+
+/// Retire expired request receipts. The hash and encrypted payload never leave storage.
+pub(super) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> laravel::Result<()> {
+    db::query!("DELETE FROM public.api_request_replays WHERE expires_at <= {cutoff}")
+        .statement()
+        .await?;
+    Ok(())
+}

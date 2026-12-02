@@ -117,7 +117,10 @@ fn php_class(error: &calendar::RecurrenceError) -> &'static str {
 
 /// Reports the first line where two ICS files differ, so a drift is readable in the test log.
 fn assert_same_ics(case: &Value, actual: &str, context: &str) {
-    let expected = case["expected"].as_str().unwrap();
+    let expected = case["expected_fix"]
+        .as_str()
+        .or_else(|| case["expected"].as_str())
+        .unwrap();
     if actual == expected {
         return;
     }

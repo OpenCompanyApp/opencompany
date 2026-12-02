@@ -18,6 +18,7 @@ path = "src/main.rs"
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["ws"] }
 base64 = "0.22"
+calendar = { path = "../../crates/calendar" }
 csv = "1.4"
 deunicode = "1"
 email_address = { version = "0.2", default-features = false }
@@ -26,7 +27,7 @@ hex = "0.4"
 ipnet = "2"
 jsonschema = { version = "0.46", default-features = false }
 laravel-core.workspace = true
-laravel-rust = { workspace = true, features = ["database-postgres"] }
+laravel-rust = { workspace = true, features = ["database-postgres", "s3"] }
 memory-core = { path = "../../crates/memory-core" }
 net = { path = "../../crates/net" }
 opencompany-ai = { path = "../../crates/ai" }

@@ -147,7 +147,7 @@ pub struct Occurrence<'a> {
     pub is_recurrence_instance: bool,
     /// The row's creation time, written as ICS `CREATED`. `None` for an occurrence of a
     /// series listed by [`list`]: PHP builds those with `replicate()`, which drops the row's
-    /// timestamps, so the ICS export stamps them with the time of the export.
+    /// timestamps. The ICS codec uses the series row timestamps directly.
     pub created_at: Option<DateTime>,
     /// The row's update time, written as ICS `LAST-MODIFIED`; `None` like the creation time.
     pub updated_at: Option<DateTime>,

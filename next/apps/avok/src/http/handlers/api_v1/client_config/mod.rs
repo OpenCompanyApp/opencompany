@@ -27,7 +27,7 @@ impl ClientSettings {
 }
 
 /// Workspace API upload limit advertised to clients.
-pub(crate) const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_FILE_SIZE_BYTES: u64 = crate::config::files::MAX_UPLOAD_BYTES as u64;
 
 /// The ClientConfig resource in the client-config OpenAPI area.
 #[derive(Serialize)]
@@ -65,6 +65,7 @@ struct UploadConfig {
 pub(crate) async fn show(
     settings: Inject<ClientSettings>,
     spa: Inject<Spa>,
+    files: Inject<crate::config::files::FileSettings>,
 ) -> laravel::Result<Json<ClientConfig>> {
     let (setup_required, registration_open) = client_config::account_flags().await?;
     Ok(Json(ClientConfig {
@@ -81,7 +82,7 @@ pub(crate) async fn show(
             url: settings.realtime_url.clone(),
         },
         uploads: UploadConfig {
-            max_file_size_bytes: MAX_FILE_SIZE_BYTES,
+            max_file_size_bytes: files.max_upload_bytes as u64,
         },
     }))
 }

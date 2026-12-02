@@ -1,6 +1,11 @@
 //! Govern attachment placements over the shared workspace Files repository.
 
-use laravel::{http::UploadedFile, storage, validation::InvalidInput};
+use laravel::http::UploadedFile;
+
+use crate::{
+    config::files::FileSettings,
+    domains::files::attachments::{self, Placement},
+};
 
 use crate::models::{
     docs::{self, Attachment},
@@ -46,60 +51,35 @@ impl Documents {
         &self,
         id: &str,
         upload: &UploadedFile,
-        max_bytes: u64,
+        settings: &FileSettings,
     ) -> laravel::Result<Attachment> {
-        let size = i64::try_from(upload.size())
-            .ok()
-            .filter(|_| upload.size() <= max_bytes)
-            .ok_or_else(|| {
-                InvalidInput::new().with("file", "The file exceeds the upload limit.")
-            })?;
         self.attachment_write(id).await?;
-
-        let name: String = upload
-            .client_name()
-            .chars()
-            .filter(|c| !c.is_control())
-            .take(255)
-            .collect();
-        let name = if name.is_empty() || matches!(name.as_str(), "." | "..") {
-            "attachment"
-        } else {
-            &name
-        };
-        let mime = upload
-            .content_type()
-            .filter(|m| m.len() <= 255)
-            .unwrap_or("application/octet-stream");
-        let storage = storage::disk("local")?;
-        let path = upload
-            .store(format!("{}/files", self.scope.id()))
-            .disk("local")
-            .await?;
-
+        let mut staged = None;
         let result = docs::mutate(&self.scope, async || {
             self.attachment_write(id).await?;
-            let file = files::insert_document_file(
+            let file = attachments::stage(
                 &self.scope,
-                NewFile {
-                    owner_id: &self.actor,
-                    name,
-                    mime_type: mime,
-                    size,
-                    storage_disk: "local",
-                    storage_path: &path,
-                    chat_attachment_only: false,
-                },
+                settings,
+                &self.actor,
+                Placement::Document,
+                upload,
+                &mut staged,
             )
             .await?;
-            let placement = docs::attach_file(&self.scope, id, &file, &path).await?;
+            let path = file
+                .storage_path
+                .as_deref()
+                .ok_or_else(|| laravel::abort(404))?;
+            let placement = docs::attach_file(&self.scope, id, &file, path).await?;
             self.event("document.attachment_created", id, &placement.id)
                 .await?;
             Ok(placement)
         })
         .await;
-        if result.is_err() {
-            laravel::storage::Disk::delete(&storage, &path).await?;
+        if result.is_err()
+            && let Some(object) = staged
+        {
+            object.discard().await;
         }
         result
     }
@@ -136,6 +116,8 @@ impl Documents {
             id
         } else {
             let path = self.legacy_path(&row)?;
+            let disk =
+                attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
             files::insert_document_file(
                 &self.scope,
                 NewFile {
@@ -143,7 +125,7 @@ impl Documents {
                     name: &row.original_name,
                     mime_type: &row.mime_type,
                     size: row.size,
-                    storage_disk: "public",
+                    storage_disk: &disk,
                     storage_path: &path,
                     chat_attachment_only: false,
                 },
@@ -178,11 +160,9 @@ impl Documents {
             });
         }
         let path = self.legacy_path(&row)?;
-        Ok(DocumentAttachment {
-            row,
-            disk: "public".into(),
-            path,
-        })
+        let disk =
+            attachments::legacy_disk(&self.scope, Placement::Document, &path, "public").await?;
+        Ok(DocumentAttachment { row, disk, path })
     }
 
     /// Only authorize the known PHP workspace path. Never read an arbitrary
@@ -195,7 +175,7 @@ impl Documents {
             return Err(laravel::abort(404));
         }
         let path = format!("{}/document-attachments/{}", self.scope.id(), row.filename);
-        if row.url.strip_prefix("/storage/") != Some(path.as_str()) {
+        if row.url != path && row.url.strip_prefix("/storage/") != Some(path.as_str()) {
             return Err(laravel::abort(404));
         }
         Ok(path)
