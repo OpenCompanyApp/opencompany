@@ -6,7 +6,11 @@ use axum::{
     extract::FromRequestParts,
     http::{Method, request::Parts},
 };
-use laravel::{http::StatusCode, routing::Params, str::Uuid};
+use laravel::{
+    http::StatusCode,
+    routing::{CurrentRoute, Params},
+    str::Uuid,
+};
 use opencompany_authz::{
     Effect, Facts, Request,
     facts::{Actor, Human, Resource, ResourceKind},
@@ -17,6 +21,7 @@ use super::{AuthorizationLedger, Identity, Principal};
 use crate::{
     http::api_v1::{ApiError, ErrorCode, ErrorEnvelope},
     models::{global_tables, workspace_scope::WorkspaceScope},
+    routes::api_v1::viewer_allowed,
 };
 
 /// A workspace authorized for the current request method. Further resource
@@ -128,7 +133,11 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthorizedWorkspace {
             .ok_or_else(not_found)?;
 
         let authorized = Self::read(&principal, id).await?;
-        if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) {
+        // Check membership and the read scope before considering any
+        // route-level exemption from workspace.write.
+        if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS)
+            && !viewer_allowed(&parts.method, parts.extensions.get::<CurrentRoute>())
+        {
             principal.require_scope("workspace.write")?;
             let request = Request {
                 actor: Some(principal.id().into()),
