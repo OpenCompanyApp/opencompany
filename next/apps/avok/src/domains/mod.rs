@@ -1,5 +1,6 @@
 //! Application domain services.
 
+pub mod account;
 pub mod chat;
 pub mod docs;
 pub mod events;

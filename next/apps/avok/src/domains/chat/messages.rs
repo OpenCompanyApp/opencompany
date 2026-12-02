@@ -5,8 +5,9 @@ use opencompany_authz::facts::{Channel as ChannelFacts, Context, OwnedChannelIte
 use serde_json::json;
 
 use crate::{
-    domains::events::{
-        Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute,
+    domains::{
+        account::{Notice, NoticeKind, publish},
+        events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
     },
     http::{
         api_v1::{ApiError, ErrorCode, ErrorEnvelope},
@@ -16,7 +17,7 @@ use crate::{
         chat::{self, Message, MessagePage, NewMessage, Reaction},
         runtime,
         workspace_scope::WorkspaceScope,
-        workspaces::list_participants,
+        workspaces::{list_participants, participants},
     },
 };
 
@@ -486,9 +487,12 @@ async fn append_change(
     actor: ActorType,
     change: MessageChange<'_>,
 ) -> laravel::Result<()> {
-    let causality = match &change {
-        MessageChange::Posted { causality, .. } => *causality,
-        _ => None,
+    let (causality, recipients) = match &change {
+        MessageChange::Posted {
+            causality,
+            mentions,
+        } => (*causality, participants(access.scope(), mentions).await?),
+        _ => (None, Vec::new()),
     };
     let (event_type, mut payload) = match change {
         MessageChange::Posted { mentions, .. } => {
@@ -537,7 +541,33 @@ async fn append_change(
     if let Some(causality) = causality {
         event.causality = causality;
     }
+    let author = event.actor.clone();
     events.append_current(access.scope(), event).await?;
+    // The existing mention resolver has checked each recipient's channel access.
+    // Keep the durable inbox payload independent of private message content.
+    for recipient in recipients.iter().filter(|person| person.kind == "human") {
+        match publish(
+            access.scope(),
+            events,
+            Notice {
+                recipient: &recipient.id,
+                actor: author.clone(),
+                kind: NoticeKind::Mention,
+                title: "Conversation mention",
+                message: "You were mentioned in a conversation.",
+                action_url: None,
+            },
+        )
+        .await
+        {
+            Err(error) if error.status() == StatusCode::NOT_FOUND => {
+                // A recipient may have left after mention resolution.
+            }
+            result => {
+                result?;
+            }
+        }
+    }
     Ok(())
 }
 
