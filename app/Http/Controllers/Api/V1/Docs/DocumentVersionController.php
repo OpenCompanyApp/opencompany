@@ -10,9 +10,9 @@ use App\Http\Requests\V1\Docs\DocumentPreconditionRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Docs\DocumentResource;
-use App\Http\Resources\V1\Docs\DocumentVersionProblemResource;
 use App\Http\Resources\V1\Docs\DocumentVersionResource;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Reads immutable snapshots or restores their content under a document precondition. */
 class DocumentVersionController
@@ -48,7 +48,12 @@ class DocumentVersionController
             try {
                 $restored = $this->documents->restoreVersion($actor, $document, $version, $baseVersion, guardVersion: true);
             } catch (DocumentVersionMismatch $failure) {
-                return (new DocumentVersionProblemResource($failure))->response();
+                throw new HttpException(
+                    $failure->missing ? 428 : 412,
+                    $failure->getMessage(),
+                    $failure,
+                    ['ETag' => '"'.$failure->document->contentVersion().'"'],
+                );
             }
 
             return (new DocumentResource($restored->load('author')))->response();

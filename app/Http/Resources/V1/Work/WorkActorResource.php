@@ -2,12 +2,12 @@
 
 namespace App\Http\Resources\V1\Work;
 
-use App\Http\Resources\V1\V1Resource;
+use App\Http\Resources\V1\ActorResource;
 use App\Models\User;
 use Illuminate\Http\Request;
 
 /** Public identity fields used by work lists and detail pages. */
-class WorkActorResource extends V1Resource
+class WorkActorResource extends ActorResource
 {
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
@@ -16,12 +16,9 @@ class WorkActorResource extends V1Resource
         $row = $this->resource;
 
         return [
-            'id' => (string) $row->id,
-            'name' => $row->name,
-            'avatar' => $row->avatar,
-            'type' => $row->type,
+            ...parent::toArray($request),
+            'agent_type' => self::agentType($row->agent_type),
             'status' => $row->status,
-            'agent_type' => $row->agent_type,
         ];
     }
 }

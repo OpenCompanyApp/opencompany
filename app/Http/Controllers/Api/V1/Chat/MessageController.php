@@ -30,7 +30,11 @@ class MessageController
         $resolved = $this->channels->resolve($request->actor(), $channel);
         $cursor = $request->byCreatedAt();
 
-        $query = $resolved->messages()->with(Messages::RELATIONS);
+        // Historic imports can omit created_at. Use the same fallback in
+        // display, the anchor filter and both directions of keyset paging.
+        $messageTime = 'coalesce(created_at, "timestamp")';
+        $query = $resolved->messages()->with(Messages::RELATIONS)
+            ->select('messages.*')->selectRaw($messageTime.' as message_at');
         if ($reply = $request->validated('reply_to_id')) {
             $resolved->messages()->findOrFail($reply);
             $query->where('reply_to_id', $reply);
@@ -43,12 +47,13 @@ class MessageController
         if ($anchorId !== null) {
             $anchor = $resolved->messages()->findOrFail($anchorId);
             $operator = $before !== null ? '<' : '>';
+            $anchorTime = $anchor->created_at ?? $anchor->timestamp;
             $query->where(fn ($boundary) => $boundary
-                ->where('created_at', $operator, $anchor->created_at)
-                ->orWhere(fn ($tie) => $tie->where('created_at', $anchor->created_at)->where('id', $operator, $anchor->id)));
+                ->whereRaw($messageTime.' '.$operator.' ?', [$anchorTime])
+                ->orWhere(fn ($tie) => $tie->whereRaw($messageTime.' = ?', [$anchorTime])->where('id', $operator, $anchor->id)));
         }
 
-        $page = $query->orderByDesc('created_at')->orderByDesc('id')
+        $page = $query->orderByDesc('message_at')->orderByDesc('id')
             ->cursorPaginate($request->limit(), cursor: $cursor);
 
         return new CursorResourceCollection($page, MessageResource::class);

@@ -8,10 +8,9 @@ use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Chat\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\Chat\AttachmentResource;
-use App\Http\Resources\V1\Chat\DownloadLinkResource;
-use App\Models\User;
+use App\Domain\Files\Application\RedeemDownloadGrant;
+use App\Http\Resources\V1\DownloadGrantResource;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Attachment staging and scoped downloads, with a signed URL for native clients. */
@@ -31,31 +30,23 @@ class AttachmentController
         });
     }
 
-    public function link(EmptyRequest $request, string $workspace, string $channel, string $attachment, Channels $channels): DownloadLinkResource
+    public function link(EmptyRequest $request, string $workspace, string $channel, string $attachment, Channels $channels): JsonResponse
     {
         $actor = $request->actor();
         $this->attachments->resolve($channels->resolve($actor, $channel), $attachment, $actor);
-        $expires = now()->addMinutes(5);
-
-        return new DownloadLinkResource([
-            'url' => URL::temporarySignedRoute('api.v1.chat.attachments.download', $expires, [
-                'workspace' => $workspace,
-                'channel' => $channel,
-                'attachment' => $attachment,
-                'actor' => (string) $actor->id,
-            ], absolute: false),
-            'expires_at' => $expires,
+        return DownloadGrantResource::issue('api.v1.chat.attachments.download', $actor, [
+            'workspace' => $workspace,
+            'channel' => $channel,
+            'attachment' => $attachment,
         ]);
     }
 
     /** A signed URL delegates authentication to its issuer and rechecks access at redemption. */
-    public function download(EmptyRequest $request, string $workspace, string $channel, string $attachment): StreamedResponse
+    public function download(EmptyRequest $request, string $workspace, string $channel, string $attachment, RedeemDownloadGrant $grants): StreamedResponse
     {
         if ($request->query->has('signature')) {
-            abort_unless($request->hasValidSignature(absolute: false), 403);
-            $issuer = $request->query('actor');
-            abort_unless(is_string($issuer) && $issuer !== '', 404);
-            $actor = User::query()->findOrFail($issuer);
+            abort_unless($request->hasValidSignature(), 403);
+            [, $actor] = $grants->issuer($workspace, $request->string('actor')->toString());
         } else {
             $actor = $request->user('sanctum');
             abort_if($actor === null, 401);

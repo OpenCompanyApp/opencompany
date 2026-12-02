@@ -52,26 +52,26 @@ class IntegrationsContractTest extends TestCase
         $routes = [
             ['GET', '/ai-gateway/settings'], ['PUT', '/ai-gateway/settings'],
             ['GET', '/ai-gateway/keys'], ['POST', '/ai-gateway/keys'], ['DELETE', '/ai-gateway/keys/{key}'],
-            ['GET', '/mcp-servers'], ['POST', '/mcp-servers'], ['POST', '/mcp-servers/connection-check'],
+            ['GET', '/mcp-servers'], ['POST', '/mcp-servers'], ['POST', '/mcp-servers/check-connection'],
             ['GET', '/mcp-servers/{server}'], ['PATCH', '/mcp-servers/{server}'], ['DELETE', '/mcp-servers/{server}'],
-            ['POST', '/mcp-servers/{server}/connection-check'], ['POST', '/mcp-servers/{server}/tool-discovery'],
+            ['POST', '/mcp-servers/{server}/check-connection'], ['POST', '/mcp-servers/{server}/discover-tools'],
             ['GET', '/memory/settings'], ['PATCH', '/memory/settings'],
             ['GET', '/memory/summary-model-providers'],
             ['GET', '/embedding-models'], ['GET', '/reranking-models'],
-            ['GET', '/ollama/status'], ['POST', '/ollama/model-pulls'],
+            ['GET', '/ollama/status'], ['POST', '/ollama/pull-model'],
             ['GET', '/installation/codex/connection'], ['DELETE', '/installation/codex/connection'],
-            ['POST', '/installation/codex/connection-check'], ['POST', '/installation/codex/device-attempts'],
+            ['POST', '/installation/codex/check-connection'], ['POST', '/installation/codex/device-attempts'],
             ['POST', '/installation/codex/device-attempts/{attempt}/poll'],
-            ['GET', '/telegram/diagnostics'], ['POST', '/telegram/health-check'], ['POST', '/telegram/profile-sync'],
-            ['PUT', '/telegram/webhook'], ['POST', '/telegram/webhook/secret-rotation'], ['POST', '/telegram/test-deliveries'],
-            ['POST', '/telegram/repairs'], ['GET', '/telegram/receipts'], ['POST', '/telegram/receipts/{receipt}/replay'],
+            ['GET', '/telegram/diagnostics'], ['POST', '/telegram/check-health'], ['POST', '/telegram/sync-profile'],
+            ['PUT', '/telegram/webhook'], ['POST', '/telegram/webhook/rotate-secret'], ['POST', '/telegram/test-deliveries'],
+            ['POST', '/telegram/repair'], ['GET', '/telegram/receipts'], ['POST', '/telegram/receipts/{receipt}/replay'],
             ['GET', '/telegram/deliveries'], ['POST', '/telegram/deliveries/{delivery}/retry'],
-            ['POST', '/ai-providers/{provider}/model-discovery'],
+            ['POST', '/ai-providers/{provider}/refresh-models'],
         ];
         foreach (['ai-providers', 'web-providers', 'chat-providers'] as $name) {
             $routes = array_merge($routes, [
                 ['GET', "/{$name}"], ['GET', "/{$name}/{provider}"], ['PATCH', "/{$name}/{provider}"],
-                ['POST', "/{$name}/{provider}/connection-check"], ['GET', "/{$name}/{provider}/accounts"],
+                ['POST', "/{$name}/{provider}/check-connection"], ['GET', "/{$name}/{provider}/accounts"],
                 ['POST', "/{$name}/{provider}/accounts"], ['DELETE', "/{$name}/{provider}/accounts/{alias}"],
                 ['PUT', "/{$name}/{provider}/accounts/{alias}/default"],
             ]);
@@ -150,9 +150,9 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', $path, 200, template: '/mcp-servers/{server}');
         $this->requestContract('PATCH', $path, 200, ['name' => 'Renamed', 'description' => 'Updated'], '/mcp-servers/{server}')
             ->assertJsonPath('auth_last_four', '1234');
-        $this->requestContract('POST', $path.'/connection-check', 422, template: '/mcp-servers/{server}/connection-check')
+        $this->requestContract('POST', $path.'/check-connection', 422, template: '/mcp-servers/{server}/check-connection')
             ->assertDontSee('private-url-proof');
-        $this->requestContract('POST', $path.'/tool-discovery', 422, template: '/mcp-servers/{server}/tool-discovery');
+        $this->requestContract('POST', $path.'/discover-tools', 422, template: '/mcp-servers/{server}/discover-tools');
         $this->requestContract('GET', '/mcp-servers', 200)->assertJsonCount(1, 'data');
 
         $foreign = Workspace::create(['name' => 'Another workspace', 'slug' => 'another']);
@@ -179,7 +179,7 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('PATCH', "$provider?account=example", 200, ['enabled' => true, 'config' => ['api_key' => 'provider-test-secret']], $template)
             ->assertJsonPath('credentials.api_key', true)->assertJsonMissingPath('config.api_key');
         $this->requestContract('GET', "$provider?account=example", 200, template: $template)->assertDontSee('provider-test-secret');
-        $this->requestContract('POST', "$provider/connection-check?account=example", 204, template: "$template/connection-check");
+        $this->requestContract('POST', "$provider/check-connection?account=example", 204, template: "$template/check-connection");
         $this->requestContract('PATCH', $provider, 422, ['config' => ['unexpected_key' => 'bogus']], $template)
             ->assertJsonValidationErrors(['config']);
         $this->requestContract('PUT', "$provider/accounts/example/default", 204, template: "$template/accounts/{alias}/default");
@@ -200,7 +200,7 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', '/embedding-models', 200)->assertJsonStructure(['data', 'meta']);
         $this->requestContract('GET', '/reranking-models', 200)->assertJsonStructure(['data', 'meta']);
         $this->requestContract('GET', '/ollama/status', 200)->assertJsonPath('online', true);
-        $this->requestContract('POST', '/ollama/model-pulls', 422)->assertJsonValidationErrors(['model']);
+        $this->requestContract('POST', '/ollama/pull-model', 422)->assertJsonValidationErrors(['model']);
     }
 
     public function test_changing_the_default_embedding_model_resets_vectors_once(): void
@@ -226,7 +226,7 @@ class IntegrationsContractTest extends TestCase
                 ->push("{\"status\":\"pulling\",\"completed\":1,\"total\":2}\n{\"status\":\"success\"}")
                 ->push('{"error":"provider returned private details"}'),
         ]);
-        $path = '/ollama/model-pulls';
+        $path = '/ollama/pull-model';
 
         $success = $this->requestContract('POST', $path, 200, ['model' => 'fixture']);
         self::assertSame([
@@ -293,9 +293,12 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', '/telegram/diagnostics', 200)->assertJsonPath('failed_receipts_24h', 0);
         $this->requestContract('GET', '/telegram/receipts', 200)->assertJsonCount(0, 'data');
         $this->requestContract('GET', '/telegram/deliveries', 200)->assertJsonCount(0, 'data');
+        $invalid = new \Illuminate\Pagination\Cursor(['received_at' => '2026-02-30 00:00:00', 'id' => (string) Str::uuid()]);
+        $this->requestContract('GET', '/telegram/receipts?cursor='.$invalid->encode(), 422, template: '/telegram/receipts')
+            ->assertJsonValidationErrors(['cursor']);
         $this->withHeader('Idempotency-Key', 'expire-telegram-interactions');
-        $this->requestContract('POST', '/telegram/repairs', 200, ['actions' => ['expire_interactions']]);
-        $this->requestContract('POST', '/telegram/repairs', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
+        $this->requestContract('POST', '/telegram/repair', 200, ['actions' => ['expire_interactions']]);
+        $this->requestContract('POST', '/telegram/repair', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
         $this->withHeader('Idempotency-Key', 'telegram-test-send');
         $this->requestContract('POST', '/telegram/test-deliveries', 422)->assertJsonValidationErrors(['telegram']);
     }
@@ -323,13 +326,13 @@ class IntegrationsContractTest extends TestCase
         $this->withHeader('Idempotency-Key', 'telegram-setup');
         $this->requestContract('PUT', '/telegram/webhook', 200)
             ->assertJsonPath('bot_username', 'fixture_bot')->assertDontSee('telegram-fixture-token');
-        $this->requestContract('POST', '/telegram/health-check', 200)->assertJsonPath('pending_update_count', 0);
-        $this->requestContract('POST', '/telegram/profile-sync', 200)
+        $this->requestContract('POST', '/telegram/check-health', 200)->assertJsonPath('pending_update_count', 0);
+        $this->requestContract('POST', '/telegram/sync-profile', 200)
             ->assertJsonPath('command_sync_status', 'synced');
         $previousSecret = $setting->refresh()->getConfigValue('webhook_secret');
-        $rotated = $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertJsonMissingPath('webhook_secret');
+        $rotated = $this->requestContract('POST', '/telegram/webhook/rotate-secret', 200)->assertJsonMissingPath('webhook_secret');
         $rotatedSecret = $setting->refresh()->getConfigValue('webhook_secret');
-        $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertExactJson($rotated->json());
+        $this->requestContract('POST', '/telegram/webhook/rotate-secret', 200)->assertExactJson($rotated->json());
         self::assertSame($rotatedSecret, $setting->refresh()->getConfigValue('webhook_secret'));
         self::assertNotSame($previousSecret, $setting->refresh()->getConfigValue('webhook_secret'));
 

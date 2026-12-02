@@ -114,7 +114,7 @@ test('approves inline and shows the decision in Work', async ({ page }, testInfo
     await expect(page.getByRole('button', { name: 'Copy', exact: true }).first().locator('svg path')).toBeVisible()
     const detail = await card.getByRole('link', { name: 'Open approval' }).getAttribute('href')
     const decision = page.waitForResponse(response =>
-        response.request().method() === 'POST' && response.url().endsWith('/decision'),
+        response.request().method() === 'POST' && response.url().endsWith('/decide'),
     )
     await card.getByRole('button', { name: 'Approve', exact: true }).click()
     const response = await decision

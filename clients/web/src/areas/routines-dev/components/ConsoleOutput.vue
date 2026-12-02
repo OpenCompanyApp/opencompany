@@ -50,7 +50,7 @@ import Icon from '@/components/shared/Icon.vue'
 
 import type { components } from '@/api/schema'
 
-type ConsoleError = components['schemas']['ConsoleDiagnostic']
+type ConsoleError = components['schemas']['CodeDiagnostic']
 defineProps<{
   result: components['schemas']['ConsoleExecution'] | null
   requestError: string

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Integrations;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Integrations\Application\ManageAiGateway;
 use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Integrations\GatewayKeyListRequest;
 use App\Http\Requests\V1\Integrations\GatewaySettingsRequest;
@@ -44,8 +45,7 @@ class GatewayController
     {
         $this->authorize($request);
         $cursor = $request->cursor([
-            'created_at' => static fn (mixed $value): bool => is_string($value)
-                && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value) === 1,
+            'created_at' => CursorRequest::validTimestamp(...),
             'id' => static fn (mixed $value): bool => is_string($value) && Str::isUuid($value),
         ]);
 

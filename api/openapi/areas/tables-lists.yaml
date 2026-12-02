@@ -656,7 +656,11 @@ paths:
       responses:
         "200":
           description: Issue a signed table export URL.
-          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableExportDownloadUrl"}}}
+          headers:
+            Cache-Control:
+              required: true
+              schema: {type: string, pattern: '^(private, no-store|no-store, private)$'}
+          content: {"application/json": {schema: {$ref: '../shared.yaml#/components/schemas/DownloadGrant'}}}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}
@@ -675,7 +679,7 @@ paths:
       description: Consume the intact query string returned by issueTableExportDownloadUrl. A revoked workspace membership invalidates the URL.
       parameters:
         - {name: format, in: query, required: true, schema: {type: string, enum: [csv, json]}}
-        - {name: actor, in: query, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+        - {$ref: '../shared.yaml#/components/parameters/DownloadGrantActor'}
         - {name: expires, in: query, required: true, schema: {type: integer}}
         - {name: signature, in: query, required: true, schema: {type: string}}
       security: []
@@ -1437,11 +1441,6 @@ components:
         table: {"$ref": "#/components/schemas/Table"}
         columns: {type: array, items: {"$ref": "#/components/schemas/TableColumn"}}
         rows: {type: array, items: {"$ref": "#/components/schemas/TableRow"}}
-    TableExportDownloadUrl:
-      type: object
-      additionalProperties: false
-      required: [url, expires_at]
-      properties: {url: {type: string, format: uri}, expires_at: {"$ref": "../shared.yaml#/components/schemas/Timestamp"}}
     ListItem:
       type: object
       additionalProperties: false

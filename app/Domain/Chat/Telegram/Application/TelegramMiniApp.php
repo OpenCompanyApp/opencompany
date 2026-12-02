@@ -673,15 +673,17 @@ class TelegramMiniApp
             return $approval ? $this->approvalDetail($workspace, $approval) : null;
         }
 
-        $approvals = $query
-            ->where('status', 'pending')
+        $pending = $query->where('status', 'pending');
+        $approvals = (clone $pending)
             ->latest()
+            ->orderByDesc('id')
             ->limit(10)
             ->get();
 
         return [
             'type' => 'approval_list',
-            'pending_count' => $approvals->count(),
+            'pending_count' => $pending->count(),
+            'web_url' => SpaLinks::workspace($workspace->slug, ['approvals']),
             'items' => $approvals->map(fn (ApprovalRequest $approval) => [
                 'id' => $approval->id,
                 'title' => $approval->title,

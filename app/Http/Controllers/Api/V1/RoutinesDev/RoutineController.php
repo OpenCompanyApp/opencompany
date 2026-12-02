@@ -40,7 +40,7 @@ final class RoutineController
     public function index(CursorRequest $request): CursorResourceCollection
     {
         $this->authorizeRead($request);
-        $cursor = $request->cursor(['name' => is_string(...), 'id' => is_string(...)]);
+        $cursor = $request->cursor(['name' => CursorRequest::validId(...), 'id' => CursorRequest::validId(...)]);
         $page = $this->routines->routineQuery()->orderBy('name')->orderBy('id')
             ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
@@ -131,14 +131,14 @@ final class RoutineController
         return app(IdempotentReplay::class)->run($request, fn () => (new RoutineBatchResource($this->routines->bulkRun($ids)))->response()->setStatusCode(202));
     }
 
-    public function run(EmptyRequest $request, string $workspace, string $routine): Response
+    public function run(EmptyRequest $request, string $workspace, string $routine): JsonResponse
     {
         $this->routines->show($routine);
 
-        return app(IdempotentReplay::class)->run($request, function () use ($routine): Response {
+        return app(IdempotentReplay::class)->run($request, function () use ($routine): JsonResponse {
             $this->routines->run($routine);
 
-            return response()->noContent(202);
+            return (new RoutineBatchResource(['triggered' => 1, 'skipped' => 0]))->response()->setStatusCode(202);
         });
     }
 
@@ -193,15 +193,7 @@ final class RoutineController
     {
         return $request->cursor([
             'id' => fn ($id) => is_string($id) && Str::isUuid($id),
-            'created_at' => static function ($value): bool {
-                if (! is_string($value) || ! preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', $value)) {
-                    return false;
-                }
-
-                $date = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value);
-
-                return $date !== false && $date->format('Y-m-d H:i:s') === $value;
-            },
+            'created_at' => CursorRequest::validTimestamp(...),
         ]);
     }
 }

@@ -13,7 +13,7 @@ export function useTaskTransition() {
     mutationFn: ({ task, body }: { task: string; body: components['schemas']['WorkTaskTransition'] }) => {
       const workspace = id.value
       if (!workspace) throw new Error('No workspace selected.')
-      return api.POST('/workspaces/{workspace}/tasks/{task}/transitions', {
+      return api.POST('/workspaces/{workspace}/tasks/{task}/transition', {
         params: { path: { workspace, task }, header: intentHeaders() }, body,
       }).then(response => ({ workspace, task: requireData(response) }))
     },
@@ -31,7 +31,7 @@ export function useApprovalDecision() {
     mutationFn: ({ approval, decision }: { approval: string; decision: 'approved' | 'rejected' }) => {
       const workspace = id.value
       if (!workspace) throw new Error('No workspace selected.')
-      return api.POST('/workspaces/{workspace}/approvals/{approval}/decision', {
+      return api.POST('/workspaces/{workspace}/approvals/{approval}/decide', {
         params: { path: { workspace, approval } }, body: { decision },
       }).then(response => ({ workspace, approval: requireData(response) }))
     },

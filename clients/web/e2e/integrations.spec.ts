@@ -87,7 +87,7 @@ test('configures memory and selects an embedding model after Ollama finishes the
   await page.route(url => url.pathname.endsWith('/ollama/status'), route => route.fulfill({
     json: { online: true, models: downloaded ? [model] : [] },
   }))
-  await page.route(url => url.pathname.endsWith('/ollama/model-pulls'), async route => {
+  await page.route(url => url.pathname.endsWith('/ollama/pull-model'), async route => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().postDataJSON()).toEqual({ model })
     downloaded = true

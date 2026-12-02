@@ -213,7 +213,7 @@ paths:
           $ref: ../shared.yaml#/components/responses/Error
         '429':
           $ref: ../shared.yaml#/components/responses/RateLimited
-  /workspaces/{workspace}/tasks/{task}/transitions:
+  /workspaces/{workspace}/tasks/{task}/transition:
     parameters:
     - $ref: ../shared.yaml#/components/parameters/WorkspaceId
     - name: task
@@ -595,7 +595,7 @@ paths:
           $ref: ../shared.yaml#/components/responses/Error
         '429':
           $ref: ../shared.yaml#/components/responses/RateLimited
-  /workspaces/{workspace}/approvals/{approval}/decision:
+  /workspaces/{workspace}/approvals/{approval}/decide:
     parameters:
     - $ref: ../shared.yaml#/components/parameters/WorkspaceId
     - name: approval
@@ -870,17 +870,14 @@ paths:
 components:
   schemas:
     WorkActor:
-      type: object
-      additionalProperties: false
-      required: [id, name, avatar, type, status, agent_type]
-      properties:
-        id:
-          $ref: ../shared.yaml#/components/schemas/Id
-        name: {type: string}
-        avatar: {type: [string, 'null']}
-        type: {type: string, enum: [agent, human]}
-        status: {type: [string, 'null']}
-        agent_type: {type: [string, 'null']}
+      allOf:
+        - $ref: '../shared.yaml#/components/schemas/ActorFields'
+        - type: object
+          required: [agent_type, status]
+          properties:
+            agent_type: {type: [string, 'null']}
+            status: {type: [string, 'null']}
+      unevaluatedProperties: false
     WorkTask:
       type: object
       additionalProperties: false
@@ -917,26 +914,11 @@ components:
           anyOf:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
-        created_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        updated_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        started_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        completed_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        due_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        due_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         agent:
           anyOf:
           - $ref: '#/components/schemas/WorkActor'
@@ -984,26 +966,11 @@ components:
           anyOf:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
-        created_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        updated_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        started_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        completed_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        due_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        due_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         agent:
           anyOf:
           - $ref: '#/components/schemas/WorkActor'
@@ -1063,17 +1030,6 @@ components:
         effect: {type: [string, 'null']}
         effect_status: {type: [string, 'null']}
         retryable: {type: boolean}
-    WorkCodeError:
-      type: object
-      additionalProperties: true
-      properties:
-        type: {type: string}
-        message: {type: string}
-        line: {type: [integer, 'null'], minimum: 0}
-        column: {type: [integer, 'null'], minimum: 0}
-        suggestion: {type: [string, 'null']}
-        retryable: {type: boolean}
-        effect_status: {type: [string, 'null']}
     WorkCodeTrace:
       type: object
       additionalProperties: true
@@ -1083,7 +1039,7 @@ components:
         output: {type: string}
         error:
           anyOf:
-          - $ref: '#/components/schemas/WorkCodeError'
+          - $ref: '../shared.yaml#/components/schemas/CodeDiagnostic'
           - {type: 'null'}
         result: {}
         execution_time_ms: {type: [number, 'null']}
@@ -1128,22 +1084,10 @@ components:
           - type: array
             items: {}
           - {type: 'null'}
-        created_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        updated_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        started_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        completed_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     WorkTaskCounts:
       type: object
       additionalProperties: false
@@ -1175,30 +1119,12 @@ components:
         status: {type: string, enum: [queued, running, waiting, retrying, completed, failed, cancelled]}
         attempt_count: {type: integer, minimum: 0}
         max_attempts: {type: integer, minimum: 0}
-        created_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        updated_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        started_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        finished_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        cancel_requested_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        heartbeat_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        started_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        finished_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        cancel_requested_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        heartbeat_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     WorkRunReversion:
       type: object
       additionalProperties: false
@@ -1257,23 +1183,14 @@ components:
           anyOf:
           - $ref: ../shared.yaml#/components/schemas/Id
           - {type: 'null'}
-        created_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
-        responded_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        responded_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         source: {type: [string, 'null']}
         subject: {type: [string, 'null']}
         scope: {type: [string, 'null']}
         details: {type: [string, 'null']}
         can_resolve: {type: boolean}
-        expires_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        expires_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         purge:
           anyOf:
           - $ref: '#/components/schemas/WorkPurgeScope'
@@ -1290,10 +1207,7 @@ components:
           type: integer
           minimum: 1
           description: Number of trash items covered, including the contents of a trashed folder batch.
-        completed_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        completed_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         can_retry:
           type: boolean
           description: Whether this viewer can finish an already approved file purge through the decision endpoint.
@@ -1311,7 +1225,7 @@ components:
           description: Eligible human workspace roles, excluding the requester.
         watch_channel:
           type: string
-          description: Private approvals channel. On approval.updated for this approval ID, refresh approval_url.
+          description: Private approvals channel. On approval.updated, refresh approval_url.
     WorkActivity:
       type: object
       additionalProperties: false
@@ -1484,10 +1398,7 @@ components:
         priority: {type: string, enum: [low, normal, high, urgent]}
         agent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
         channel_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
-        due_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        due_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         parent_task_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
         list_item_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
     WorkTaskUpdate:
@@ -1500,10 +1411,7 @@ components:
         priority: {type: string, enum: [low, normal, high, urgent]}
         agent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
         channel_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
-        due_at:
-          anyOf:
-          - $ref: ../shared.yaml#/components/schemas/Timestamp
-          - {type: 'null'}
+        due_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
     WorkStepCreate:
       type: object
       additionalProperties: false

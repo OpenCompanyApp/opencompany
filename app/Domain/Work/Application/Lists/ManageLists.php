@@ -282,6 +282,26 @@ final class ManageLists
         $this->checkReferences($workspace, $fields, $actor);
     }
 
+    /**
+     * Update item defaults only after validating their workspace references.
+     *
+     * @param array<string, mixed> $fields
+     */
+    public function updateTemplate(Workspace $workspace, string $id, array $fields, User $actor): ListTemplate
+    {
+        $template = ListTemplate::forWorkspace($workspace)->findOrFail($id);
+        $this->checkReferences($workspace, $fields, $actor);
+        $template->update($fields);
+
+        return $template;
+    }
+
+    /** Remove the template without affecting items already instantiated from it. */
+    public function deleteTemplate(Workspace $workspace, string $id): void
+    {
+        ListTemplate::forWorkspace($workspace)->findOrFail($id)->delete();
+    }
+
     /** @param array<string, mixed> $fields Submitted item overrides. */
     public function assertTemplateItemReferences(Workspace $workspace, ListTemplate $template, array $fields, User $actor): void
     {

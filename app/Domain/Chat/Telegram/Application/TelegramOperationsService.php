@@ -14,6 +14,7 @@ use App\Models\TelegramUpdateReceipt;
 use App\Models\WorkspaceFile;
 use App\Services\TelegramService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -27,6 +28,32 @@ use Illuminate\Support\Str;
  */
 class TelegramOperationsService
 {
+    /** @return Builder<TelegramUpdateReceipt> Receipt visibility is scoped to the authorized bot and workspace. */
+    public function receiptQuery(IntegrationSetting $setting): Builder
+    {
+        return TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)->where('integration_setting_id', $setting->id);
+    }
+
+    /** @return Builder<TelegramDelivery> Delivery visibility is scoped to the authorized bot and workspace. */
+    public function deliveryQuery(IntegrationSetting $setting): Builder
+    {
+        return TelegramDelivery::where('workspace_id', $setting->workspace_id)->where('integration_setting_id', $setting->id);
+    }
+
+    /** @return CursorPaginator<int, TelegramUpdateReceipt> Chronological receipt history for a validated cursor. */
+    public function pageReceipts(IntegrationSetting $setting, int $limit, ?string $cursor): CursorPaginator
+    {
+        return $this->receiptQuery($setting)->whereNotNull('received_at')->orderByDesc('received_at')->orderByDesc('id')
+            ->cursorPaginate($limit, cursor: $cursor);
+    }
+
+    /** @return CursorPaginator<int, TelegramDelivery> Chronological delivery history for a validated cursor. */
+    public function pageDeliveries(IntegrationSetting $setting, int $limit, ?string $cursor): CursorPaginator
+    {
+        return $this->deliveryQuery($setting)->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
+            ->cursorPaginate($limit, cursor: $cursor);
+    }
+
     /**
      * Return compact health counters for the last day and current repair queue.
      *
@@ -36,10 +63,8 @@ class TelegramOperationsService
     {
         $since = now()->subDay();
 
-        $receiptQuery = TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)
-            ->where('integration_setting_id', $setting->id);
-        $deliveryQuery = TelegramDelivery::where('workspace_id', $setting->workspace_id)
-            ->where('integration_setting_id', $setting->id);
+        $receiptQuery = $this->receiptQuery($setting);
+        $deliveryQuery = $this->deliveryQuery($setting);
 
         $recentReceipts = (clone $receiptQuery)->where('received_at', '>=', $since);
         $recentDeliveries = (clone $deliveryQuery)->where('created_at', '>=', $since);
@@ -118,8 +143,7 @@ class TelegramOperationsService
     {
         $limit = max(1, min($limit, 100));
 
-        $receipts = TelegramUpdateReceipt::where('workspace_id', $setting->workspace_id)
-            ->where('integration_setting_id', $setting->id)
+        $receipts = $this->receiptQuery($setting)
             ->latest('received_at')
             ->limit($limit)
             ->get()
@@ -142,8 +166,7 @@ class TelegramOperationsService
             ->values()
             ->all();
 
-        $deliveries = TelegramDelivery::where('workspace_id', $setting->workspace_id)
-            ->where('integration_setting_id', $setting->id)
+        $deliveries = $this->deliveryQuery($setting)
             ->latest()
             ->limit($limit)
             ->get()

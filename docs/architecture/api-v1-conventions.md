@@ -87,7 +87,7 @@ Documents share an opaque token with the VFS. Each change to the stored document
 
 Upload binary data using `multipart/form-data`, with `file` for one file and repeated `files[]` parts for an array. Metadata fields use snake_case, such as `folder_id`. Let the client set the multipart boundary and document per-operation limits, capped by `client-config.uploads.max_file_size_bytes`. The workspace and file permissions are evaluated before any file is persisted.
 
-The download operation serves an authorized cookie URL and publishes the expected `Content-Type` and `Content-Disposition`. For future bearer clients, use an authenticated `POST …/{file}/download-url` to request a short-lived URL for that file version and return `{url, expires_at}`. The subsequent GET uses the signed URL; it does not require the browser to attach a bearer header. A signed URL mediates only the authorized file download and is a credential until it expires. Device-token issuance and area file routes land separately.
+The download operation serves authorized bytes and publishes the expected `Content-Type` and `Content-Disposition`. An authenticated `POST …/{id}/download-url` returns the shared `DownloadGrant` with an absolute URI and UTC expiration. Issue grants to viewers with the same read permission required for direct download. Serve the grant with `Cache-Control: private, no-store`. The client redeems the full URL as issued within five minutes. Redemption requires a valid signature and current read access for the original issuer, independent of the client's session or bearer credentials.
 
 Document and Chat uploads use private storage. The cookie download checks current access to the owning document or channel. A signed attachment download rechecks that same access for the grant issuer, including staged-file ownership in Chat. Attachment responses use `Cache-Control: private, no-store`. Historical attachment paths under `/storage/` no longer serve uploads.
 
@@ -126,3 +126,11 @@ Put one path group in `api/openapi/areas/<area>.yaml` and reuse shared schemas b
 Feature tests use `Tests\Support\AssertsOpenApi` with the path template, HTTP method and expected status. The route drift test checks paths and methods in both directions. The backend-neutral suite runs with `E2E_BASE_URL` set to a disposable server origin and `npm run api:conformance`. It can provision the first workspace through the API. For an existing installation supply fixture credentials in `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` and optionally run a backend-owned `E2E_SEED_CMD` before the requests.
 
 While beta, coordinate changes with SPA and Rust owners in the same PR and record the migration in the spec. For a stable operation, preserve existing consumers, mark it `deprecated: true`, document the replacement and announce the retirement date before removal. Include `Deprecation`, `Sunset` and a migration `Link` header when applicable. Put incompatible changes to a stable contract under a new major path version.
+
+## Shared projections
+
+Use `PublicActor` for resource authors and participants. It contains `id`, `type`, `name`, and `avatar_url`. Actor projections may add presence, status, or normalized `agent_type` when needed. Attachment sizes are `size_bytes`.
+
+Use `Timestamp` or `NullableTimestamp` for UTC response properties. Date-only properties keep the `date` format. Chronological cursors validate a real timestamp with a nonzero year and a valid tie-breaker before SQL comparisons or in-memory occurrence paging.
+
+Use an explicit verb for a command that returns an updated parent or an acknowledgement, such as `POST /tasks/{task}/transition` or `POST /routines/{routine}/run`. A history read remains a noun collection such as `GET /routines/{routine}/runs`. A manual routine dispatch acknowledges the count of accepted commands with 202. Runtime records appear in the history after dispatch.

@@ -3,7 +3,7 @@
 namespace Tests\Feature\Security;
 
 use App\Events\AgentStatusUpdated;
-use App\Events\ApprovalCreated;
+use App\Events\WorkApprovalChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Task;
@@ -47,7 +47,10 @@ class WorkspaceBroadcastChannelTest extends TestCase
         $approval = ApprovalRequest::create(['id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
             'type' => 'action', 'title' => 'Secret plan', 'description' => 'Wire funds', 'requester_id' => $agent->id, 'status' => 'pending']);
 
-        foreach ([new AgentStatusUpdated($agent), new ApprovalCreated($approval)] as $event) {
+        $changed = new WorkApprovalChanged($approval);
+        $this->assertSame(['refresh' => true], $changed->broadcastWith());
+
+        foreach ([new AgentStatusUpdated($agent), $changed] as $event) {
             foreach ($event->broadcastOn() as $channel) {
                 $this->assertInstanceOf(PrivateChannel::class, $channel, $event::class);
             }

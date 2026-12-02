@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
+use App\Domain\Files\Application\RedeemDownloadGrant;
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Trash\Application\PurgeArea;
 use App\Http\Api\V1\IdempotentReplay;
@@ -16,26 +17,19 @@ use App\Http\Requests\V1\FilesCalendar\ListFilesRequest;
 use App\Http\Requests\V1\FilesCalendar\UpdateFileRequest;
 use App\Http\Requests\V1\FilesCalendar\UploadFileRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
-use App\Http\Resources\V1\FilesCalendar\DownloadUrlResource;
+use App\Http\Resources\V1\DownloadGrantResource;
 use App\Http\Resources\V1\FilesCalendar\FileResource;
 use App\Http\Resources\V1\Trash\TrashEntryResource;
-use App\Models\Workspace;
 use App\Models\WorkspaceFile;
-use App\Services\FileSystemService;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /** Authenticated metadata and binary transport for files in the resolved workspace. */
 class FileController
 {
     public function __construct(
         private ManageWorkspaceFiles $files,
-        private FileSystemService $storage,
         private AuthorizationService $authorization,
     ) {}
 
@@ -52,14 +46,10 @@ class FileController
     {
         $folder = $request->validated('folder_id');
         $disk = $request->validated('disk_id');
-        $this->files->checkDestination(workspace(), $folder, $disk);
+        $this->files->authorizeDestination($request->actor(), workspace(), $folder, $disk);
 
         return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
-            try {
-                $file = $this->storage->uploadFile(workspace()->id, $folder, $request->validated('file'), $request->actor()->id, $disk);
-            } catch (UniqueConstraintViolationException $error) {
-                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-            }
+            $file = $this->files->upload($request->actor(), workspace(), $folder, $request->validated('file'), $disk);
 
             return (new FileResource($file))->response()->setStatusCode(201);
         });
@@ -69,16 +59,12 @@ class FileController
     {
         $folder = $request->validated('folder_id');
         $disk = $request->validated('disk_id');
-        $this->files->checkDestination(workspace(), $folder, $disk);
+        $this->files->authorizeDestination($request->actor(), workspace(), $folder, $disk);
 
         return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
-            try {
-                $file = $this->storage->createFolder(workspace()->id, $folder, $request->validated('name'), $request->actor()->id, $disk);
-            } catch (UniqueConstraintViolationException $error) {
-                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-            }
+            $file = $this->files->ensureFolder($request->actor(), workspace(), $folder, $request->validated('name'), $disk);
 
-            return (new FileResource($file))->response()->setStatusCode(201);
+            return (new FileResource($file))->response()->setStatusCode($file->wasRecentlyCreated ? 201 : 200);
         });
     }
 
@@ -89,10 +75,10 @@ class FileController
 
     public function update(UpdateFileRequest $request, string $workspace, string $file): FileResource
     {
-        return new FileResource($this->files->update($this->files->find(workspace(), $file), $request->validated()));
+        return new FileResource($this->files->updateAuthorized($request->actor(), workspace(), $file, $request->validated()));
     }
 
-    /** Deletes bytes as well as metadata, retaining the existing file manager purge semantics. */
+    /** Move the file and its retained bytes to governed trash. */
     public function destroy(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
     {
         $trash->delete($request->actor(), workspace(), $file);
@@ -127,14 +113,10 @@ class FileController
     {
         $source = $this->files->find(workspace(), $file, false);
         $folder = $request->validated('folder_id');
-        $this->files->checkDestination(workspace(), $folder, null);
+        $this->files->authorizeDestination($request->actor(), workspace(), $folder, null);
 
         return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $source): JsonResponse {
-            try {
-                $copy = $this->storage->copyFile($source, $folder, $request->validated('name'));
-            } catch (UniqueConstraintViolationException $error) {
-                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-            }
+            $copy = $this->files->copy($source, $folder, $request->validated('name'));
 
             return (new FileResource($copy))->response()->setStatusCode(201);
         });
@@ -153,22 +135,18 @@ class FileController
     {
         $model = $this->files->find(workspace(), $file, false);
         $this->authorization->authorize($request->actor(), 'workspace.read', workspace());
-        $expiry = now()->addMinutes(5);
-        $url = URL::temporarySignedRoute('api.v1.files.signed-download', $expiry, [
+        return DownloadGrantResource::issue('api.v1.files.signed-download', $request->actor(), [
             'tenant' => $workspace,
             'file' => $file,
             'version' => hash('sha256', $this->files->contents($model)),
         ]);
-
-        return (new DownloadUrlResource(['url' => $url, 'expires_at' => $expiry]))
-            ->response()->header('Cache-Control', 'no-store');
     }
 
     /** Signature middleware establishes access before any file lookup. */
-    public function signedDownload(EmptyRequest $request, string $tenant, string $file, string $version): StreamedResponse
+    public function signedDownload(EmptyRequest $request, string $tenant, string $file, string $version, RedeemDownloadGrant $grants): StreamedResponse
     {
-        abort_unless(Str::isUuid($tenant), 404);
-        $model = $this->files->find(Workspace::query()->findOrFail($tenant), $file, false);
+        [$workspace] = $grants->issuer($tenant, $request->string('actor')->toString());
+        $model = $this->files->find($workspace, $file, false);
         $bytes = $this->files->contents($model);
         abort_unless(hash_equals($version, hash('sha256', $bytes)), 404);
 

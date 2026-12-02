@@ -95,6 +95,8 @@ class AuthorizationFacts
         return match (true) {
             $resource === null => null,
             is_array($resource) => $resource,
+            $resource instanceof \App\Models\CalendarEvent => ['type' => 'calendar_event', 'id' => (string) $resource->id, 'workspace_id' => (string) $resource->workspace_id],
+            $resource instanceof \App\Models\WorkspaceFile => ['type' => 'workspace_file', 'id' => (string) $resource->id, 'workspace_id' => (string) $resource->workspace_id],
             $resource instanceof Workspace => ['type' => 'workspace', 'id' => (string) $resource->id, 'workspace_id' => (string) $resource->id],
             $resource instanceof Channel => $this->channel($resource),
             $resource instanceof Message => $this->message($resource),
