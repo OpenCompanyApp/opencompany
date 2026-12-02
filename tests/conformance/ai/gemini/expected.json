@@ -1,0 +1,114 @@
+{
+  "events": [
+    {
+      "type": "reasoning_delta",
+      "index": 0,
+      "delta": "Check."
+    },
+    {
+      "type": "reasoning_end",
+      "index": 0,
+      "block": {
+        "text": "Check.",
+        "replay": {
+          "type": "gemini_signature",
+          "data": "gem-thought"
+        }
+      }
+    },
+    {
+      "type": "text_delta",
+      "index": 1,
+      "delta": "Checking…"
+    },
+    {
+      "type": "text_signature",
+      "index": 1,
+      "signature": "gem-text"
+    },
+    {
+      "type": "tool_call_start",
+      "index": 2,
+      "id": "gem_fixture",
+      "name": "weather"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 2,
+      "delta": "{\"city\":\"Paris\"}"
+    },
+    {
+      "type": "tool_call_end",
+      "index": 2,
+      "call": {
+        "id": "gem_fixture",
+        "name": "weather",
+        "arguments": {
+          "city": "Paris"
+        },
+        "signature": "gem-call"
+      }
+    },
+    {
+      "type": "usage",
+      "usage": {
+        "input": 38,
+        "output": 12,
+        "reasoning": 5,
+        "cache_read": 9,
+        "cache_write": 0
+      }
+    },
+    {
+      "type": "metadata",
+      "metadata": {
+        "response_id": "gemini-fixture"
+      }
+    },
+    {
+      "type": "stop",
+      "reason": "tool_calls"
+    }
+  ],
+  "response": {
+    "content": [
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "Check.",
+          "replay": {
+            "type": "gemini_signature",
+            "data": "gem-thought"
+          }
+        }
+      },
+      {
+        "type": "text",
+        "text": "Checking…",
+        "signature": "gem-text"
+      },
+      {
+        "type": "tool_call",
+        "call": {
+          "id": "gem_fixture",
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          },
+          "signature": "gem-call"
+        }
+      }
+    ],
+    "usage": {
+      "input": 38,
+      "output": 12,
+      "reasoning": 5,
+      "cache_read": 9,
+      "cache_write": 0
+    },
+    "stop_reason": "tool_calls",
+    "metadata": {
+      "response_id": "gemini-fixture"
+    }
+  }
+}

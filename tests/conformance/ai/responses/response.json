@@ -1,0 +1,49 @@
+{
+  "id": "resp_fixture",
+  "status": "completed",
+  "output": [
+    {
+      "type": "reasoning",
+      "id": "rs_fixture",
+      "encrypted_content": "opaque-fixture",
+      "summary": [
+        {
+          "type": "summary_text",
+          "text": "Check weather."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_fixture",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Checking…"
+        },
+        {
+          "type": "output_text",
+          "text": " One moment."
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "item_fixture",
+      "call_id": "fc_fixture",
+      "name": "weather",
+      "arguments": "{\"city\":\"Paris\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 34,
+    "output_tokens": 11,
+    "output_tokens_details": {
+      "reasoning_tokens": 4
+    },
+    "input_tokens_details": {
+      "cached_tokens": 3
+    }
+  }
+}

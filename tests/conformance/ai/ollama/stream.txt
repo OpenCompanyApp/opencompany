@@ -1,0 +1,4 @@
+{"message":{"role":"assistant","thinking":"Check.","content":""},"done":false}
+{"message":{"role":"assistant","content":"Checking…"},"done":false}
+{"message":{"role":"assistant","tool_calls":[{"function":{"index":0,"name":"weather","arguments":{"city":"Paris"}}}]},"done":false}
+{"done":true,"done_reason":"stop","prompt_eval_count":32,"eval_count":7}

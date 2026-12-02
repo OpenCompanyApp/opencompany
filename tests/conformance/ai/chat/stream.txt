@@ -1,0 +1,14 @@
+data: {"id":"gen-fixture","choices":[{"index":0,"delta":{"reasoning_details":[{"type":"reasoning.text","text":"First.","index":0,"format":"example-v1"}]}}]}
+
+data: {"id":"gen-fixture","choices":[{"index":0,"delta":{"content":"Checking…"}}]}
+
+data: {"id":"gen-fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_fixture","type":"function","function":{"name":"weather","arguments":"{\"city\":"}}]}}]}
+
+data: {"id":"gen-fixture","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Paris\"}"}}]}}]}
+
+data: {"id":"gen-fixture","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-fixture","choices":[],"usage":{"prompt_tokens":21,"completion_tokens":8,"prompt_tokens_details":{"cached_tokens":3,"cache_write_tokens":5},"completion_tokens_details":{"reasoning_tokens":2},"cost":0.00017}}
+
+data: [DONE]
+

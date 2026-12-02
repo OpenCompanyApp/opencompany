@@ -1,0 +1,43 @@
+{
+  "id": "gen-fixture",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Checking…",
+        "reasoning_details": [
+          {
+            "type": "reasoning.text",
+            "text": "First.",
+            "index": 0,
+            "format": "example-v1"
+          }
+        ],
+        "tool_calls": [
+          {
+            "id": "call_fixture",
+            "type": "function",
+            "function": {
+              "name": "weather",
+              "arguments": "{\"city\":\"Paris\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 8,
+    "prompt_tokens_details": {
+      "cached_tokens": 3,
+      "cache_write_tokens": 5
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 2
+    },
+    "cost": 0.00017
+  }
+}

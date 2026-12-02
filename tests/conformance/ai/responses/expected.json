@@ -1,0 +1,140 @@
+{
+  "events": [
+    {
+      "type": "reasoning_delta",
+      "index": 0,
+      "delta": "Check weather."
+    },
+    {
+      "type": "reasoning_end",
+      "index": 0,
+      "block": {
+        "text": "Check weather.",
+        "replay": {
+          "type": "responses_item",
+          "data": {
+            "type": "reasoning",
+            "id": "rs_fixture",
+            "encrypted_content": "opaque-fixture",
+            "summary": [
+              {
+                "type": "summary_text",
+                "text": "Check weather."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "text_delta",
+      "index": 1,
+      "delta": "Checking…"
+    },
+    {
+      "type": "text_delta",
+      "index": 2,
+      "delta": " One moment."
+    },
+    {
+      "type": "tool_call_start",
+      "index": 3,
+      "id": "fc_fixture",
+      "name": "weather"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 3,
+      "delta": "{\"city\":"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 3,
+      "delta": "\"Paris\"}"
+    },
+    {
+      "type": "tool_call_end",
+      "index": 3,
+      "call": {
+        "id": "fc_fixture",
+        "name": "weather",
+        "arguments": {
+          "city": "Paris"
+        }
+      }
+    },
+    {
+      "type": "usage",
+      "usage": {
+        "input": 34,
+        "output": 11,
+        "reasoning": 4,
+        "cache_read": 3,
+        "cache_write": 0
+      }
+    },
+    {
+      "type": "metadata",
+      "metadata": {
+        "response_id": "resp_fixture"
+      }
+    },
+    {
+      "type": "stop",
+      "reason": "tool_calls"
+    }
+  ],
+  "response": {
+    "content": [
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "Check weather.",
+          "replay": {
+            "type": "responses_item",
+            "data": {
+              "type": "reasoning",
+              "id": "rs_fixture",
+              "encrypted_content": "opaque-fixture",
+              "summary": [
+                {
+                  "type": "summary_text",
+                  "text": "Check weather."
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "text",
+        "text": "Checking…"
+      },
+      {
+        "type": "text",
+        "text": " One moment."
+      },
+      {
+        "type": "tool_call",
+        "call": {
+          "id": "fc_fixture",
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input": 34,
+      "output": 11,
+      "reasoning": 4,
+      "cache_read": 3,
+      "cache_write": 0
+    },
+    "stop_reason": "tool_calls",
+    "metadata": {
+      "response_id": "resp_fixture"
+    }
+  }
+}

@@ -1,0 +1,239 @@
+//! OpenAI Responses on the ChatGPT backend. Requests are stateless and retain the
+//! completed reasoning item, with encrypted content, for subsequent tool turns.
+
+use super::*;
+
+pub(super) fn request(turn: &ChatRequest) -> Result<Value, AiError> {
+    let instructions = system_text(&turn.messages).collect::<Vec<_>>().join("\n\n");
+    let instructions = instructions.trim();
+    let mut input = Vec::new();
+    for message in &turn.messages {
+        match message {
+            Message::System { .. } => (),
+            Message::User { content } => input.push(json!({
+                "role":"user","content":content.iter().map(input_part).collect::<Result<Vec<_>, _>>()?,
+            })),
+            Message::Assistant { content } => {
+                let mut text = Vec::new();
+                for part in content {
+                    if let AssistantPart::Text { text: part, .. } = part {
+                        text.push(json!({"type":"output_text","text":part}));
+                        continue;
+                    }
+                    assistant_text(&mut input, &mut text);
+                    match part {
+                        AssistantPart::Reasoning { block } => {
+                            if let Some(ReasoningReplay::ResponsesItem(item)) = &block.replay {
+                                input.push(item.clone());
+                            }
+                        }
+                        AssistantPart::ToolCall { call } => input.push(json!({
+                            "type":"function_call","call_id":call.id,"name":call.name,"arguments":call.arguments.to_string(),
+                        })),
+                        AssistantPart::Text { .. } => (),
+                    }
+                }
+                assistant_text(&mut input, &mut text);
+            }
+            Message::Tool { results } => input.extend(results.iter().map(|result| json!({
+                "type":"function_call_output","call_id":result.call_id,"output":result.text(),
+            }))),
+        }
+    }
+
+    let mut body = json!({
+        "model":turn.model, "input":input,"stream":true,"store":false,
+        "instructions":if instructions.is_empty() {"You are a helpful assistant."} else {instructions},
+        "include":["reasoning.encrypted_content"],
+    });
+    if !turn.tools.is_empty() {
+        body["tools"] = json!(turn.tools.iter().map(|tool| json!({
+            "type":"function","name":tool.name,"description":tool.description,"parameters":tool.parameters,
+            "strict":false,
+        })).collect::<Vec<_>>());
+    }
+    // ChatGPT's backend rejects several otherwise valid /v1/responses controls,
+    // such as max_output_tokens and temperature. Match the subscription request.
+    Ok(body)
+}
+
+fn assistant_text(input: &mut Vec<Value>, text: &mut Vec<Value>) {
+    if !text.is_empty() {
+        input.push(json!({"role":"assistant","content":std::mem::take(text)}));
+    }
+}
+
+fn input_part(part: &InputPart) -> Result<Value, AiError> {
+    Ok(match part {
+        InputPart::Text { text } => json!({"type":"input_text","text":text}),
+        InputPart::Image { mime_type, source } => match source {
+            MediaSource::Base64(data) => {
+                json!({"type":"input_image","image_url":data_uri(mime_type,data),"detail":"auto"})
+            }
+            MediaSource::Url(url) => json!({"type":"input_image","image_url":url,"detail":"auto"}),
+            MediaSource::FileId(id) => json!({"type":"input_image","file_id":id,"detail":"auto"}),
+        },
+        InputPart::File {
+            mime_type,
+            name,
+            source,
+        } => match source {
+            MediaSource::Base64(data) => {
+                json!({"type":"input_file","filename":name,"file_data":data_uri(mime_type,data)})
+            }
+            MediaSource::Url(url) => json!({"type":"input_file","file_url":url}),
+            MediaSource::FileId(id) => json!({"type":"input_file","file_id":id}),
+        },
+    })
+}
+
+impl Decoder {
+    pub(super) fn responses(&mut self, value: &Value, streamed: bool) -> Result<(), AiError> {
+        if !streamed {
+            return self.response_complete(value);
+        }
+
+        match string(&value["type"]) {
+            "response.created" | "response.in_progress" => self.id(&value["response"]["id"]),
+            "response.output_text.delta" | "response.refusal.delta" => {
+                let item = block_index(&value["output_index"])?;
+                let part = block_index(&value["content_index"])?;
+                let index = self.response_part(item, part).0;
+                self.text(index, &value["delta"]);
+            }
+            "response.reasoning_summary_text.delta" | "response.reasoning_text.delta" => {
+                let item = block_index(&value["output_index"])?;
+                let index = self.response_part(item, 0).0;
+                self.reasoning(index, &value["delta"]);
+            }
+            "response.output_item.added" if value["item"]["type"] == "function_call" => {
+                let item = block_index(&value["output_index"])?;
+                let index = self.response_part(item, 0).0;
+                let call = &value["item"];
+                self.call_delta(
+                    index,
+                    string(&call["call_id"]),
+                    string(&call["name"]),
+                    string(&call["arguments"]),
+                );
+            }
+            "response.function_call_arguments.delta" => {
+                let item = block_index(&value["output_index"])?;
+                let index = self.response_part(item, 0).0;
+                self.call_delta(index, "", "", string(&value["delta"]));
+            }
+            "response.output_item.done" => {
+                let item = block_index(&value["output_index"])?;
+                self.response_item(item, &value["item"])?;
+            }
+            "response.completed" | "response.incomplete" => {
+                self.response_complete(&value["response"])?
+            }
+            "response.failed" => return Err(AiError::provider(None, None, &value["response"])),
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn response_complete(&mut self, response: &Value) -> Result<(), AiError> {
+        self.id(&response["id"]);
+        let usage = &response["usage"];
+        if usage.is_object() {
+            self.usage = Some(Usage {
+                input: tokens(&usage["input_tokens"]),
+                output: tokens(&usage["output_tokens"]),
+                reasoning: tokens(&usage["output_tokens_details"]["reasoning_tokens"]),
+                cache_read: tokens(&usage["input_tokens_details"]["cached_tokens"]),
+                cache_write: 0,
+            });
+        }
+        let status = string(&response["status"]);
+        self.stop = match status {
+            "completed" if self.stop == Some(StopReason::ContentFilter) => self.stop.take(),
+            "completed" => Some(StopReason::Stop),
+            "incomplete" => reason(&response["incomplete_details"]["reason"])
+                .or(Some(StopReason::Unknown(status.into()))),
+            "failed" => return Err(AiError::provider(None, None, response)),
+            _ => return Err(AiError::Protocol("missing terminal Responses status")),
+        };
+        // Full terminal items are also the fallback when the stream omitted earlier events.
+        for (index, item) in items(&response["output"]).iter().enumerate() {
+            self.response_item(index, item)?;
+        }
+        self.terminal = true;
+        Ok(())
+    }
+
+    fn response_item(&mut self, item_index: usize, item: &Value) -> Result<(), AiError> {
+        if !self.emitted_response_items.insert(item_index) {
+            return Ok(());
+        }
+
+        match string(&item["type"]) {
+            "message" => {
+                for (part, content) in items(&item["content"]).iter().enumerate() {
+                    let (index, already_streamed) = self.response_part(item_index, part);
+                    if !already_streamed {
+                        self.text(index, content.get("text").unwrap_or(&content["refusal"]));
+                    }
+                }
+                if items(&item["content"])
+                    .iter()
+                    .any(|part| part["type"] == "refusal")
+                {
+                    self.stop = Some(StopReason::ContentFilter);
+                }
+            }
+            "function_call" => {
+                let index = self.response_part(item_index, 0).0;
+                let full = string(&item["arguments"]);
+                let delta = if full.is_empty() {
+                    ""
+                } else if let Some(call) = self.calls.get(&index) {
+                    full.strip_prefix(&call.arguments).ok_or(AiError::Protocol(
+                        "function argument deltas did not match completed item",
+                    ))?
+                } else {
+                    full
+                }
+                .to_owned();
+                self.call_delta(
+                    index,
+                    string(&item["call_id"]),
+                    string(&item["name"]),
+                    &delta,
+                );
+            }
+            "reasoning" => {
+                let index = self.response_part(item_index, 0).0;
+                if !self.reasoning.contains_key(&index) {
+                    let content = if item["summary"]
+                        .as_array()
+                        .is_some_and(|values| !values.is_empty())
+                    {
+                        &item["summary"]
+                    } else {
+                        &item["content"]
+                    };
+                    for part in items(content) {
+                        self.reasoning(index, &part["text"]);
+                    }
+                }
+                self.reasoning.entry(index).or_default().replay =
+                    Some(ReasoningReplay::ResponsesItem(item.clone()));
+                self.end_reasoning(index);
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+
+    fn response_part(&mut self, item: usize, part: usize) -> (usize, bool) {
+        if let Some(index) = self.response_item_parts.get(&(item, part)) {
+            return (*index, true);
+        }
+        let index = self.next_part();
+        self.response_item_parts.insert((item, part), index);
+        (index, false)
+    }
+}

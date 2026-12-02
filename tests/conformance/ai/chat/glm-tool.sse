@@ -1,0 +1,8 @@
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":"","tool_calls":[{"id":"fixture-call-2","index":0,"type":"function","function":{"name":"lookup_temperature","arguments":"{\"city\": \"Paris\"}"}}]}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"finish_reason":"tool_calls","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":168,"completion_tokens":11,"total_tokens":179,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":0}},"id":"fixture-request-1"}
+
+data: [DONE]
+

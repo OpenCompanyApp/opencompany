@@ -1,0 +1,15 @@
+{
+  "content": [
+    {
+      "type": "tool_call",
+      "call": {
+        "id": "call_fixture",
+        "name": "weather",
+        "arguments": {"unit": "C", "city": "Paris"}
+      }
+    }
+  ],
+  "usage": {"input": 13, "output": 9, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+  "stop_reason": "tool_calls",
+  "metadata": {}
+}
