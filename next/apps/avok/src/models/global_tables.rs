@@ -1,4 +1,8 @@
-//! Installation-wide account facts exposed by the public client configuration.
+//! Reviewed installation-wide table access. Add an operation here only when its scope
+//! cannot be expressed as workspace ownership, and explain the predicate and projection.
+//!
+//! - `users`: the human subset represents installation accounts. Agent rows are workspace-owned.
+//! - `workspaces`: the roots of tenant ownership. This operation only tests whether any exist.
 
 /// Return two existence flags only. Humans are installation accounts, even
 /// though the shared users table also stores agents. Workspaces are tenants

@@ -1,170 +1,376 @@
-//! Protect the persistence boundary as new handlers, domains, and models land.
-//! Parse Rust syntax so aliases or multiline imports do not escape the check.
+//! CI guard for ORM execution. Models may declare columns and relationships,
+//! but the framework's generated unscoped methods are still public in 0.1.4.
 
-use std::{fs, path::Path};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use syn::{Ident, ItemUse, UseTree, visit::Visit};
+use syn::{ExprMethodCall, ItemUse, UseTree, visit::Visit};
 
-#[derive(Default)]
-struct DatabaseAccess {
-    identifiers: Vec<String>,
+/// Framework symbols that describe queries and models without executing them.
+const MODEL_DESCRIPTORS: &[&str] = &[
+    "model",
+    "Column",
+    "Model",
+    "BelongsTo",
+    "BelongsToMany",
+    "HasOne",
+    "HasMany",
+    "HasManyThrough",
+    "HasOneThrough",
+    "MorphOne",
+    "MorphMany",
+    "MorphTo",
+    "MorphToMany",
+    "Meta",
+    "ModelKey",
+    "JoinRow",
+    "join_row",
+];
+const QUERY_DESCRIPTORS: &[&str] = &[
+    "col",
+    "Condition",
+    "Direction",
+    "Expr",
+    "FromRow",
+    "Json",
+    "IntoColumn",
+    "IntoCondition",
+    "IntoExpr",
+    "Order",
+    "OrderColumn",
+    "Value",
+];
+
+const UNASSOCIATED: &[&str] = &[
+    "query",
+    "all",
+    "first_where",
+    "raw",
+    "find",
+    "find_or_fail",
+    "find_many",
+    "create",
+    "create_many",
+    "destroy",
+    "first_or_create",
+    "update_or_create",
+    "insert",
+    "upsert",
+    "on",
+    "on_write_connection",
+    "table",
+    "__query",
+];
+
+const INSTANCE_IO: &[&str] = &[
+    "update",
+    "update_values",
+    "increment",
+    "decrement",
+    "delete",
+    "delete_quietly",
+    "fresh",
+    "refresh",
+    "load",
+    "load_missing",
+    "load_count",
+    "load_exists",
+    "replicate",
+    "create",
+    "create_many",
+    "insert",
+    "insert_or_ignore",
+    "insert_using",
+    "insert_get_id",
+    "update_or_insert",
+    "upsert",
+    "attach",
+    "detach",
+    "sync",
+];
+
+struct Audit<'a> {
+    inside_models: bool,
+    bootstrap: bool,
+    relations: &'a BTreeSet<String>,
+    failures: Vec<String>,
 }
 
-impl DatabaseAccess {
-    fn check(&mut self, ident: &Ident) {
-        let name = ident.to_string();
-        if matches!(
-            name.trim_start_matches("r#"),
-            "db" | "sqlx" | "laravel_database" | "laravel_rust_database" | "Model" | "QueryBuilder"
-        ) {
-            self.identifiers.push(name);
+impl Audit<'_> {
+    fn check_path(&mut self, path: &[String]) {
+        let segments: Vec<_> = path
+            .iter()
+            .map(|name| name.trim_start_matches("r#"))
+            .collect();
+        let symbol = segments.last().copied().unwrap_or_default();
+        let namespace = segments
+            .iter()
+            .position(|name| matches!(*name, "db" | "model"));
+        let safe_descriptor = namespace.is_some_and(|index| {
+            let names = if segments[index] == "db" {
+                QUERY_DESCRIPTORS
+            } else {
+                MODEL_DESCRIPTORS
+            };
+            self.inside_models && segments.len() == index + 2 && names.contains(&symbol)
+        });
+        let db_path = namespace.is_some_and(|i| {
+            segments[i] == "db"
+                || i.checked_sub(1)
+                    .is_some_and(|prev| segments[prev] == "laravel")
+        });
+        let workspace_helper =
+            segments.contains(&"WorkspaceScope") || segments.contains(&"ScopedQuery");
+        let scoped_entry_point = workspace_helper && self.inside_models;
+        let associated_io =
+            segments.len() > 1 && (UNASSOCIATED.contains(&symbol) || INSTANCE_IO.contains(&symbol));
+        if (db_path && !safe_descriptor)
+            || segments
+                .iter()
+                .any(|name| matches!(*name, "sqlx" | "laravel_database" | "laravel_rust_database"))
+            || segments == ["laravel"]
+            || (!self.inside_models && matches!(symbol, "model" | "ScopedQuery" | "ScopedChanges"))
+            || (associated_io && !scoped_entry_point)
+            || (self.inside_models && symbol.starts_with("__") && segments.len() > 1)
+        {
+            self.failures.push(segments.join("::"));
         }
     }
 
-    fn import(&mut self, tree: &UseTree) {
+    fn import(&mut self, tree: &UseTree, path: &mut Vec<String>) {
         match tree {
-            UseTree::Path(path) => {
-                if path.ident == "model" {
-                    self.identifiers.push(path.ident.to_string());
-                }
-                self.import(&path.tree);
+            UseTree::Path(item) => {
+                path.push(item.ident.to_string());
+                self.import(&item.tree, path);
+                path.pop();
             }
-            UseTree::Group(group) => group.items.iter().for_each(|item| self.import(item)),
-            UseTree::Glob(_) => self.identifiers.push("glob import".into()),
-            UseTree::Name(name) if name.ident == "model" => self.identifiers.push("model".into()),
-            UseTree::Rename(name) if name.ident == "model" => self.identifiers.push("model".into()),
-            UseTree::Name(_) | UseTree::Rename(_) => (),
+            UseTree::Group(group) => group.items.iter().for_each(|item| self.import(item, path)),
+            UseTree::Glob(_) => self.failures.push("glob import".into()),
+            UseTree::Name(item) => self.import_name(&item.ident.to_string(), path),
+            UseTree::Rename(item) => self.import_name(&item.ident.to_string(), path),
+        }
+    }
+
+    fn import_name(&mut self, name: &str, path: &mut Vec<String>) {
+        if name == "self" {
+            self.check_path(path);
+        } else {
+            path.push(name.to_owned());
+            self.check_path(path);
+            path.pop();
         }
     }
 }
 
-impl<'ast> Visit<'ast> for DatabaseAccess {
-    fn visit_ident(&mut self, ident: &'ast Ident) {
-        self.check(ident);
-    }
-
+impl<'ast> Visit<'ast> for Audit<'_> {
     fn visit_item_use(&mut self, item: &'ast ItemUse) {
-        self.import(&item.tree);
-        syn::visit::visit_item_use(self, item);
+        self.import(&item.tree, &mut Vec::new());
     }
 
-    fn visit_macro(&mut self, invocation: &'ast syn::Macro) {
-        use syn::ext::IdentExt;
-
-        self.visit_path(&invocation.path);
-        for token in invocation.tokens.clone() {
-            if let Ok(ident) = syn::parse::Parser::parse2(Ident::parse_any, token.into()) {
-                self.check(&ident);
-            }
-        }
+    fn visit_item_extern_crate(&mut self, item: &'ast syn::ItemExternCrate) {
+        self.check_path(&[item.ident.to_string()]);
     }
 
     fn visit_path(&mut self, path: &'ast syn::Path) {
-        // Fully qualified calls into Laravel's model namespace bypass scope too.
-        if path
-            .segments
-            .iter()
-            .zip(path.segments.iter().skip(1))
-            .any(|(a, b)| a.ident == "laravel" && b.ident == "model")
-        {
-            self.identifiers.push("laravel::model".into());
-        }
+        self.check_path(
+            &path
+                .segments
+                .iter()
+                .map(|p| p.ident.to_string())
+                .collect::<Vec<_>>(),
+        );
         syn::visit::visit_path(self, path);
+    }
+
+    fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
+        let method = call.method.to_string();
+        let name = method.trim_start_matches("r#");
+        if self.relations.contains(name)
+            || INSTANCE_IO.contains(&name)
+            || (!self.inside_models
+                && call.turbofish.is_some()
+                && matches!(name, "query" | "find" | "create" | "update" | "delete"))
+        {
+            self.failures.push(format!(".{name}()"));
+        }
+        syn::visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_macro(&mut self, invocation: &'ast syn::Macro) {
+        if self.bootstrap
+            && invocation
+                .path
+                .segments
+                .iter()
+                .map(|p| p.ident.to_string())
+                .eq(["laravel", "db", "migrations"])
+        {
+            return;
+        }
+        self.visit_path(&invocation.path);
+        let tokens = invocation.tokens.to_string().replace("r#", "");
+        // Inspect nested macro code too. The path and call patterns are the
+        // spelling produced by proc_macro2, including its delimiter spacing.
+        if [
+            "db ::",
+            "sqlx ::",
+            "laravel_database ::",
+            "laravel_rust_database ::",
+        ]
+        .iter()
+        .any(|path| tokens.contains(path))
+            || UNASSOCIATED.iter().chain(INSTANCE_IO).any(|name| {
+                tokens.contains(&format!(":: {name}")) || tokens.contains(&format!(". {name} ("))
+            })
+            || self
+                .relations
+                .iter()
+                .any(|name| tokens.contains(&format!(". {name} (")))
+        {
+            self.failures.push("database access in macro input".into());
+        }
+        if invocation.path.is_ident("include") {
+            self.failures.push("unscanned source include".into());
+        }
     }
 }
 
-fn check_directory(root: &Path, dir: &Path, failures: &mut Vec<String>) {
+fn sources(dir: &Path) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         if path.is_dir() {
-            check_directory(root, &path, failures);
+            paths.extend(sources(&path));
         } else if path.extension().is_some_and(|ext| ext == "rs") {
-            let name = path.strip_prefix(root).unwrap().to_string_lossy();
-            let text = fs::read_to_string(&path).unwrap();
-            let ast = syn::parse_file(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
-
-            // Keep the exception to the one embedding macro at application bootstrap.
-            let mut visit = DatabaseAccess::default();
-            if name == "models/installation.rs" {
-                let mut functions = ast.items.iter().filter_map(|item| match item {
-                    syn::Item::Fn(function) => Some(&function.sig.ident),
-                    _ => None,
-                });
-                assert_eq!(
-                    functions.next().map(ToString::to_string).as_deref(),
-                    Some("account_flags")
-                );
-                assert!(functions.next().is_none());
-                continue;
-            }
-            if name == "models/workspace_scope/query.rs" {
-                assert_scoped_entry_points(&ast);
-                continue;
-            }
-            if name == "app.rs" {
-                let text = text.replace("laravel::db::migrations!", "embedded_migrations!");
-                visit.visit_file(&syn::parse_file(&text).unwrap());
-            } else {
-                visit.visit_file(&ast);
-            }
-            if !visit.identifiers.is_empty() {
-                failures.push(format!("{name}: {}", visit.identifiers.join(", ")));
-            }
+            paths.push(path);
         }
     }
+    paths
 }
 
-fn assert_scoped_entry_points(ast: &syn::File) {
-    for item in &ast.items {
-        let syn::Item::Fn(function) = item else {
-            continue;
-        };
-        if matches!(function.vis, syn::Visibility::Inherited) {
-            continue;
+fn relation_names(files: &[(String, syn::File)]) -> BTreeSet<String> {
+    #[derive(Default)]
+    struct Relations(BTreeSet<String>);
+
+    impl<'ast> Visit<'ast> for Relations {
+        fn visit_field(&mut self, field: &'ast syn::Field) {
+            if field.attrs.iter().any(|attr| {
+                attr.path().get_ident().is_some_and(|ident| {
+                    let name = ident.to_string();
+                    name.starts_with("belongs_to")
+                        || name.starts_with("has_")
+                        || name.starts_with("morph_")
+                })
+            }) && let Some(name) = &field.ident
+            {
+                self.0.insert(name.to_string());
+            }
         }
-        let Some(syn::FnArg::Typed(argument)) = function.sig.inputs.first() else {
-            panic!(
-                "{} requires a workspace scope as its first argument",
-                function.sig.ident
-            );
-        };
-        let syn::Type::Reference(reference) = argument.ty.as_ref() else {
-            panic!("{} must borrow its workspace scope", function.sig.ident);
-        };
-        assert!(
-            matches!(reference.elem.as_ref(), syn::Type::Path(path) if path.path.is_ident("WorkspaceScope")),
-            "{} requires a workspace scope as its first argument",
-            function.sig.ident
-        );
     }
+
+    let mut relations = Relations::default();
+    for (name, ast) in files {
+        if name.starts_with("models/") {
+            relations.visit_file(ast);
+        }
+    }
+    relations.0
+}
+
+fn audit(ast: &syn::File, name: &str, relations: &BTreeSet<String>) -> Vec<String> {
+    let mut audit = Audit {
+        inside_models: name.starts_with("models/"),
+        bootstrap: name == "app.rs",
+        relations,
+        failures: Vec::new(),
+    };
+    audit.visit_file(ast);
+    audit.failures
 }
 
 #[test]
 fn runtime_database_access_is_confined_to_scoped_repositories() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut failures = Vec::new();
-    check_directory(&src, &src, &mut failures);
+    let files: Vec<_> = sources(&src)
+        .into_iter()
+        .map(|path| {
+            let name = path
+                .strip_prefix(&src)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            let ast = syn::parse_file(&fs::read_to_string(path).unwrap())
+                .unwrap_or_else(|error| panic!("{name}: {error}"));
+            (name, ast)
+        })
+        .collect();
+    let relations = relation_names(&files);
+
+    // Amend only with review. The first file implements the workspace scope;
+    // the second holds the installation-wide allowlist and fixed operations.
+    let exceptions = ["models/workspace_scope/mod.rs", "models/global_tables.rs"];
+    let failures: Vec<_> = files
+        .iter()
+        .filter(|(name, _)| !exceptions.contains(&name.as_str()))
+        .flat_map(|(name, ast)| {
+            audit(ast, name, &relations)
+                .into_iter()
+                .map(move |failure| format!("{name}: {failure}"))
+        })
+        .collect();
     assert!(
         failures.is_empty(),
-        "Use a workspace repository for application data:\n{}",
+        "Use a scoped area repository for data access:\n{}",
         failures.join("\n")
     );
 }
 
 #[test]
-fn aliased_imports_and_qualified_calls_are_recognized() {
+fn area_models_can_declare_relationships_and_use_scoped_queries() {
     let ast = syn::parse_file(
         r#"
-        use laravel::{db as platform, model::{find as load}};
-        fn bypass() {
-            laravel :: db :: table("workspace_disks");
-            laravel :: model :: query::<Disk>();
+        use laravel::{db::Condition, model::{model, Column, BelongsTo}};
+        #[model]
+        struct View { #[belongs_to] table: BelongsTo<Table> }
+        async fn scoped(scope: &WorkspaceScope) {
+            scope.query::<View>().filter(View::name.eq("value")).first().await;
+            WorkspaceScope::delete::<View>(scope, id).await;
         }
     "#,
     )
     .unwrap();
-    let mut visit = DatabaseAccess::default();
-    visit.visit_file(&ast);
-    visit.identifiers.sort_unstable();
-    assert_eq!(visit.identifiers, ["db", "db", "laravel::model", "model"]);
+    assert!(audit(&ast, "models/tables/mod.rs", &BTreeSet::new()).is_empty());
+    assert!(!audit(&ast, "http/handlers/tables.rs", &BTreeSet::new()).is_empty());
+}
+
+#[test]
+fn rejects_aliases_native_queries_and_unscoped_model_writes_in_area_modules() {
+    let cases = [
+        "use laravel::{db as platform};",
+        "use laravel as framework;",
+        "use laravel::db::table as load;",
+        "use laravel::db::query;",
+        "fn bypass() { let load = Disk::query; }",
+        "fn bypass() { Disk::find(id); }",
+        "fn bypass() { Disk::all(); }",
+        "fn bypass() { wrap!({ let load = Disk::query; }); }",
+        "fn bypass() { Expr::raw(sql); }",
+        "fn bypass() { row.update(); }",
+        "fn bypass() { row.load(Relation); }",
+        "fn bypass() { row.delete(); }",
+        "fn bypass() { row.table(); }",
+        "fn bypass() { wrap!({ laravel::db::table(\"workspace_disks\") }); }",
+        "fn bypass() { laravel::model::create!(Disk { name }); }",
+    ];
+    let relations = BTreeSet::from(["table".into()]);
+    for case in cases {
+        let ast = syn::parse_file(case).unwrap();
+        assert!(
+            !audit(&ast, "models/workspaces/mod.rs", &relations).is_empty(),
+            "{case}"
+        );
+    }
 }

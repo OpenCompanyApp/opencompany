@@ -70,40 +70,6 @@ fn shared_wire_types_serialize_in_the_spa_contract_shape() {
     );
 }
 
-#[laravel::test]
-async fn a_disk_in_one_workspace_is_invisible_to_another(_app: Application) -> laravel::Result<()> {
-    use app::models::workspace_scope::WorkspaceScope;
-    use laravel::str::Uuid;
-
-    let first = Uuid::new_v4();
-    let second = Uuid::new_v4();
-    // Insert fixtures directly inside the test transaction. The shipped
-    // repository must handle the very same record ID differently per scope.
-    laravel::db::query!(
-        "INSERT INTO public.workspaces (id, name, slug)
-         VALUES ({first}, 'First', 'first'), ({second}, 'Second', 'second')"
-    )
-    .statement()
-    .await?;
-    laravel::db::query!(
-        "INSERT INTO public.workspace_disks (id, workspace_id, name, driver)
-         VALUES ('test-disk', {first}, 'Test disk', 'local')"
-    )
-    .statement()
-    .await?;
-    assert!(
-        WorkspaceScope::new(first)
-            .contains_disk("test-disk")
-            .await?
-    );
-    assert!(
-        !WorkspaceScope::new(second)
-            .contains_disk("test-disk")
-            .await?
-    );
-    Ok(())
-}
-
 #[tokio::test]
 async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
     use std::path::Path;

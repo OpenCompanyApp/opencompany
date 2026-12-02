@@ -1,4 +1,7 @@
-//! SQL-facing model and workspace-scope capabilities.
+//! Area-owned models and the database access boundary.
 
-pub(crate) mod installation;
+pub(crate) mod client_config;
+mod global_tables;
+pub mod tables;
 pub mod workspace_scope;
+pub mod workspaces;

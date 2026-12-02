@@ -19,15 +19,51 @@
   entry in the route registry. Use the shared error envelope, cursor metadata, string IDs and
   snake_case wire names. Use `/api/v1/workspaces/{workspace}/...` with the workspace ID from the
   path, authorized before the handler builds a scope.
-- Pass `&WorkspaceScope` into every workspace-owned data operation. Match direct ownership by
-  `workspace_id`, or scope through the owning relation for child tables. Keep database handles and
-  builders private to persistence. `WorkspaceScope` binds a resolved ID. The authorization layer
-  must check the caller's access before constructing it.
-- `scope_boundary.rs` parses the application source in CI and rejects raw driver and ORM entry
-  points outside the private scoped query module. Keep glob imports out of application code so
-  they cannot import unscoped helpers. Add new scoped operations inside the boundary and test
-  denials across two workspaces. Review any new global-table adapter explicitly in the boundary
-  test. Migrations and integration-test fixture setup may use raw SQL.
+- Put persistence for each area in `src/models/<area>/`. Area repositories accept an authorized
+  `&WorkspaceScope` and return rows or domain results. Handlers and domains call those repositories.
+  Keep query builders and persistence execution inside `models/`.
+- Declare ownership on the ORM model. Use `ScopedModel<Owner = Direct>` with `WorkspaceOwned` for a
+  direct workspace column. For a child, use `ScopedModel<Owner = Through<Parent>>` with
+  `OwnedThrough<Parent>` and the non-null foreign key to a directly owned parent's primary key.
+  The child predicate uses an owner-filtered parent subquery. The foreign key must exist in the schema.
+- `scope.query::<M>()` exposes scoped reads, filtering and pagination. Use scoped `find`, `create`,
+  `update` and `delete` for record operations. Scope inserts supply the owner and an explicit key.
+  Child inserts lock the matching parent in the insert transaction. Changes cannot assign the key
+  or owner. These repository writes skip ORM lifecycle hooks. Domain services own side effects,
+  write policy and trash behavior.
+- `tests/scope_boundary.rs` permits ORM declarations and typed query expressions in model modules.
+  It rejects native constructors, raw drivers, raw SQL and unscoped relation loads in area code.
+  Call `WorkspaceScope::create`, `WorkspaceScope::update` and `WorkspaceScope::delete` using
+  associated-function syntax in repositories so the audit can distinguish the scope helpers
+  from generated model methods. Keep global access in `models/global_tables.rs`,
+  with a reason and a fixed operation for each reviewed table. Migrations and test fixture setup
+  may use raw SQL. Copy the two-workspace test pattern in `tests/workspace_scope.rs` for new repositories.
+
+In `models/workspaces/`, a disk declares its owner through the generated typed column.
+
+```rust
+impl ScopedModel for WorkspaceDisk {
+    type Owner = Direct;
+}
+impl WorkspaceOwned for WorkspaceDisk {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+let disk = scope.find::<WorkspaceDisk>(disk_id).await?;
+```
+
+In `models/tables/`, a saved view declares ownership through its table.
+
+```rust
+impl ScopedModel for DataTableView {
+    type Owner = Through<DataTable>;
+}
+impl OwnedThrough<DataTable> for DataTableView {
+    const PARENT_KEY: Column<Self, Uuid> = Self::table_id;
+}
+let views = scope.query::<DataTableView>()
+    .filter(DataTableView::table_id.eq(table_id))
+    .get().await?;
+```
 
 ## Schema and tests
 

@@ -3,7 +3,7 @@
 use laravel::{config::Env, container::Inject, http::Json};
 use serde::Serialize;
 
-use crate::{http::handlers::spa::Spa, models::installation};
+use crate::{http::handlers::spa::Spa, models::client_config};
 
 /// Operator-controlled, non-secret settings advertised to the SPA.
 pub(crate) struct ClientSettings {
@@ -63,7 +63,7 @@ pub(crate) async fn show(
     settings: Inject<ClientSettings>,
     spa: Inject<Spa>,
 ) -> laravel::Result<Json<ClientConfig>> {
-    let (setup_required, registration_open) = installation::account_flags().await?;
+    let (setup_required, registration_open) = client_config::account_flags().await?;
     Ok(Json(ClientConfig {
         app_name: laravel::config().app.name.clone(),
         version: settings.version.clone(),
