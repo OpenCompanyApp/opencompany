@@ -1,7 +1,7 @@
 //! Preserve the PHP lexer's quote masks, source spans, and diagnosed failures.
 
 use serde_json::Value;
-use vfs_shell::parse;
+use vfs_shell::{classify_effect, parse};
 
 #[test]
 fn parses_php_shell_vectors() {
@@ -12,6 +12,11 @@ fn parses_php_shell_vectors() {
     for case in cases {
         let name = case["name"].as_str().expect("case name");
         let command = case["command"].as_str().expect("command line");
+        assert_eq!(
+            serde_json::to_value(classify_effect(command)).expect("effect JSON"),
+            case["effect"],
+            "{name}, effect"
+        );
         let (actual, expected) = match parse(command) {
             Ok(groups) => (serde_json::to_value(groups), &case["syntax"]),
             Err(error) => (serde_json::to_value(error), &case["syntax_error"]),

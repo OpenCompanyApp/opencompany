@@ -11,5 +11,6 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+pcre2 = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }

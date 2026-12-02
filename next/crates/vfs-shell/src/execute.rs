@@ -1,11 +1,15 @@
 //! Virtual command dispatch and per-line execution state. File access,
 //! permissions and approval requests always go through the app facade.
 
+mod discovery;
+mod glob;
+mod read;
+
 use crate::printf::escapes;
 use crate::redirect::Descriptors;
 use crate::{
-    Command, CommandSpec, Connector, DisplayBudget, Filesystem, RedirectAuthorization,
-    RedirectMode, Reference, STATUS_PLACEHOLDER, ShellError, Stream, normalize_path, parse,
+    Command, CommandSpec, Connector, DisplayBudget, Filesystem, RedirectMode, Reference,
+    STATUS_PLACEHOLDER, ShellError, Stream, WriteAuthorization, normalize_path, parse,
     parse_options, reference, shell_printf,
 };
 use serde::Serialize;
@@ -16,6 +20,10 @@ type Result<T> = std::result::Result<T, ShellError>;
 /// Byte limits used by the executor.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
+    /// Maximum depth for recursive glob expansion.
+    pub max_depth: usize,
+    /// Maximum files considered by each bounded recursive operation.
+    pub max_files: usize,
     /// Display cap on one file read.
     pub read_bytes: usize,
     /// Hard ceiling for a full read or intermediate pipe.
@@ -29,6 +37,8 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
+            max_depth: 3,
+            max_files: 100,
             read_bytes: 100_000,
             content_bytes: 20 * 1024 * 1024,
             configured_output_bytes: 100_000,
@@ -91,6 +101,7 @@ pub fn execute(
         status: 0,
         class: "browse",
         truncated: false,
+        glob_was_cut: false,
     };
     let mut pending: Option<ShellError> = None;
     let mut metadata = json!([]);
@@ -131,6 +142,9 @@ pub fn execute(
 
 fn preflight(command: &Command, registry: &Reference) -> Result<()> {
     let (name, spec) = resolve(registry, &command.words[0])?;
+    if discovery::wanted(&command.words[1..], &command.literal[1..]) {
+        return Ok(());
+    }
     if spec.status != "implemented" {
         return Err(ShellError::new(
             "unsupported",
@@ -151,22 +165,70 @@ fn preflight(command: &Command, registry: &Reference) -> Result<()> {
             json!({ "command": name, "suggestion": "cd to an explicit path." }),
         ));
     }
-    if !matches!(name, "echo" | "printf") {
+    if name == "sed" {
+        for (word, literal) in words.iter().zip(&command.literal[1..]) {
+            if !literal && let Some(suffix) = sed_backup_suffix(word) {
+                return Err(ShellError::new(
+                    "unsupported",
+                    format!("sed -i with a backup suffix ({suffix}) is not supported."),
+                    json!({
+                        "command": name,
+                        "suggestion": "Use plain -i; every governed write is versioned, or copy the file first with cp.",
+                    }),
+                ));
+            }
+        }
+    }
+    if name == "tail"
+        && words
+            .iter()
+            .zip(&command.literal[1..])
+            .take_while(|(word, _)| word.as_str() != "--")
+            .any(|(word, literal)| {
+                !literal
+                    && (word == "--follow"
+                        || word.strip_prefix('-').is_some_and(|flags| {
+                            flags.bytes().all(|byte| byte.is_ascii_alphabetic())
+                                && (flags.contains('f') || flags.contains('F'))
+                        }))
+            })
+    {
+        return Err(ShellError::new(
+            "unsupported",
+            "tail -f/--follow is not supported by bounded VFS exec.",
+            json!({ "command": "tail", "suggestion": "Re-run tail later to see new content." }),
+        ));
+    }
+    if !matches!(
+        name,
+        "echo" | "printf" | "command" | "true" | "false" | "cd"
+    ) {
         parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
     }
     if !matches!(
         name,
-        "pwd" | "cd" | "echo" | "printf" | "cat" | "wc" | "true" | "false"
+        "pwd"
+            | "cd"
+            | "echo"
+            | "printf"
+            | "cat"
+            | "wc"
+            | "sed"
+            | "diff"
+            | "head"
+            | "tail"
+            | "which"
+            | "type"
+            | "help"
+            | "man"
+            | "command"
+            | "true"
+            | "false"
     ) {
         return Err(ShellError::new(
             "unsupported",
             format!("The Rust VFS shell does not implement {name} yet."),
             json!({ "command": name, "status": "unported" }),
-        ));
-    }
-    if matches!(name, "cat" | "wc") && command.glob[1..].iter().any(|&active| active) {
-        return Err(ShellError::unsupported(
-            "Path globbing is not yet implemented in the Rust VFS shell.",
         ));
     }
     Ok(())
@@ -193,6 +255,7 @@ struct Run<'a, F> {
     status: u8,
     class: &'static str,
     truncated: bool,
+    glob_was_cut: bool,
 }
 
 struct Segment {
@@ -201,6 +264,7 @@ struct Segment {
     status: u8,
     truncated: bool,
     result: Value,
+    class: Option<&'static str>,
 }
 
 impl Default for Segment {
@@ -211,6 +275,7 @@ impl Default for Segment {
             status: 0,
             truncated: false,
             result: json!([]),
+            class: None,
         }
     }
 }
@@ -258,6 +323,7 @@ impl<F: Filesystem> Run<'_, F> {
                 )),
             };
             let (name, spec) = resolve(registry, &words[0])?;
+            self.glob_was_cut = false;
             let result = input.and_then(|stdin| {
                 self.dispatch(
                     name,
@@ -301,11 +367,11 @@ impl<F: Filesystem> Run<'_, F> {
             }
             self.truncated |= segment.truncated;
             if last {
-                self.class = match name {
-                    "cat" | "wc" => "read",
+                self.class = segment.class.unwrap_or(match name {
+                    "cat" | "wc" | "head" | "tail" => "read",
                     "cd" | "pwd" => "browse",
                     _ => "read-transform",
-                };
+                });
                 self.status = if command.negate {
                     u8::from(segment.status == 0)
                 } else {
@@ -328,8 +394,14 @@ impl<F: Filesystem> Run<'_, F> {
         stdin: &[u8],
         display: bool,
     ) -> Result<Segment> {
+        if discovery::wanted(words, &command.literal[1..]) {
+            return discovery::dispatch(name, words, true);
+        }
         let mut result = Segment::default();
         match name {
+            "which" | "type" | "help" | "man" | "command" => {
+                return discovery::dispatch(name, words, false);
+            }
             "pwd" => result.stdout = format!("{}\n", self.cwd).into_bytes(),
             "cd" => {
                 if words.len() > 1 {
@@ -358,6 +430,20 @@ impl<F: Filesystem> Run<'_, F> {
                     parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
                 return self.wc(&args, stdin);
             }
+            "head" | "tail" | "diff" => {
+                let args =
+                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
+                return if name == "diff" {
+                    self.diff(&args, stdin)
+                } else {
+                    self.head_tail(&args, stdin, name == "head")
+                };
+            }
+            "sed" => {
+                let args =
+                    parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
+                return self.sed(&args, stdin);
+            }
             "cat" => {
                 let args =
                     parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
@@ -374,17 +460,17 @@ impl<F: Filesystem> Run<'_, F> {
         let mut segment = Segment::default();
         let mut successes = 0;
         let mut errors = Vec::new();
-        if args.operands.is_empty() {
+        let paths = self.paths(args, 0)?;
+        if paths.is_empty() {
             segment.stdout.extend_from_slice(stdin);
         }
-        for &operand in &args.operands {
-            let mut chunk = if operand == "-" {
+        for path in &paths {
+            let mut chunk = if path == "-" {
                 stdin.to_vec()
             } else {
-                let path = normalize_path(operand, &self.cwd);
-                match self.read(&path) {
+                match self.read(path) {
                     Ok(file) => file.bytes,
-                    Err(error) if args.operands.len() == 1 || fatal(&error) => return Err(error),
+                    Err(error) if paths.len() == 1 || fatal(&error) => return Err(error),
                     Err(error) => {
                         errors.push(error);
                         continue;
@@ -392,7 +478,7 @@ impl<F: Filesystem> Run<'_, F> {
                 }
             };
             let limit = self.limits.read_bytes.clamp(1, 2_000_000);
-            if display && operand != "-" && chunk.len() > limit {
+            if display && path != "-" && chunk.len() > limit {
                 segment.truncated |= limit_display_read(&mut chunk, limit);
             }
             if !segment.stdout.is_empty() && !segment.stdout.ends_with(b"\n") {
@@ -430,17 +516,14 @@ impl<F: Filesystem> Run<'_, F> {
         } else {
             options
         };
-        let fallback = ["-"];
-        let operands = if args.operands.is_empty() {
-            &fallback[..]
-        } else {
-            &args.operands
-        };
+        let mut paths = self.paths(args, 0)?;
+        if paths.is_empty() {
+            paths.push("-".to_owned());
+        }
         let mut rows = Vec::new();
         let mut totals = vec![0usize; options.len()];
-        for &operand in operands {
-            let path = normalize_path(operand, &self.cwd);
-            let content = if operand == "-" {
+        for path in paths {
+            let content = if path == "-" {
                 stdin.to_vec()
             } else {
                 self.read(&path)?.bytes
@@ -455,7 +538,7 @@ impl<F: Filesystem> Run<'_, F> {
                 }
                 row.push(count);
             }
-            rows.push((row, (operand != "-").then_some(path)));
+            rows.push((row, (path != "-").then_some(path)));
         }
         if rows.len() > 1 {
             rows.push((totals, Some("total".into())));
@@ -480,6 +563,126 @@ impl<F: Filesystem> Run<'_, F> {
             result.stdout.push(b'\n');
         }
         Ok(result)
+    }
+
+    /// Run one sed program across the chosen input streams or through versioned
+    /// in-place edits. A change to a document is a governed text patch.
+    fn sed(&mut self, args: &crate::Options<'_>, stdin: &[u8]) -> Result<Segment> {
+        let (scripts, offset) = if let Some(scripts) = args.values.get("-e") {
+            (scripts.as_slice(), 0)
+        } else {
+            let script = args.operands.first().ok_or_else(|| {
+                ShellError::invalid("sed requires a script, e.g. sed 's/old/new/g' file.")
+            })?;
+            (std::slice::from_ref(script), 1)
+        };
+        let mut paths = self.paths(args, offset)?;
+        let program = crate::SedProgram::parse(scripts, args.has("-E") || args.has("-r"))?;
+        let quiet = args.has("-n");
+        let ceiling = self.limits.content_bytes.max(1);
+        if args.has("-i") {
+            if paths.is_empty() || paths.iter().any(|path| path == "-") {
+                return Err(ShellError::invalid(
+                    "sed -i requires file paths (it cannot edit stdin).",
+                ));
+            }
+            let mut edited = Vec::new();
+            for path in paths {
+                if self.sed_in_place(&program, &path, quiet, ceiling)? {
+                    edited.push(path);
+                }
+            }
+            return Ok(Segment {
+                class: Some("write"),
+                result: json!({ "edited": edited }),
+                ..Segment::default()
+            });
+        }
+        let mut output = Vec::new();
+        if paths.is_empty() {
+            paths.push("-".to_owned());
+        }
+        for path in paths {
+            let body = if path == "-" {
+                std::borrow::Cow::Borrowed(stdin)
+            } else {
+                std::borrow::Cow::Owned(self.read(&path)?.bytes)
+            };
+            if args.has("-s") {
+                output.extend(program.run(
+                    &body,
+                    quiet,
+                    ceiling.saturating_sub(output.len()).max(1),
+                )?);
+            } else {
+                if !output.is_empty() && !output.ends_with(b"\n") {
+                    output.push(b'\n');
+                }
+                self.check_pipe(output.len().saturating_add(body.len()))?;
+                output.extend(body.as_ref());
+            }
+        }
+        if !args.has("-s") {
+            output = program.run(&output, quiet, ceiling)?;
+        }
+        Ok(Segment {
+            stdout: output,
+            ..Segment::default()
+        })
+    }
+
+    fn sed_in_place(
+        &mut self,
+        program: &crate::SedProgram,
+        path: &str,
+        quiet: bool,
+        ceiling: usize,
+    ) -> Result<bool> {
+        let root = path.split('/').nth(1).unwrap_or_default();
+        match root {
+            "files" => self.authorize(path)?,
+            "docs" | "agents" => {}
+            _ => {
+                return Err(ShellError::new(
+                    "unsupported",
+                    format!(
+                        "sed -i cannot edit /{root} paths: they are structured records, not text files."
+                    ),
+                    json!({
+                        "path": path,
+                        "suggestion": "Use vfs_edit/vfs_patch with a structured patch for records (tasks, lists, table rows), or sed without -i to preview.",
+                    }),
+                ));
+            }
+        }
+        let old = self.read(path)?;
+        let new = program.run(&old.bytes, quiet, ceiling)?;
+        if new == old.bytes {
+            return Ok(false);
+        }
+        if root == "files" {
+            self.filesystem
+                .overwrite(path, &new, old.version.as_deref())?;
+        } else {
+            if old.bytes.is_empty() {
+                return Err(ShellError::new(
+                    "unsupported",
+                    format!("sed -i cannot edit the empty document {path}."),
+                    json!({ "path": path, "suggestion": "Write the first content with vfs_write or vfs_edit." }),
+                ));
+            }
+            let (search, replace) = text_patch(&old.bytes, &new)?;
+            #[derive(Serialize)]
+            struct Patch<'a> {
+                search: &'a str,
+                replace: &'a str,
+            }
+            let encoded = serde_json::to_string(&Patch { search, replace })
+                .map_err(|error| ShellError::invalid(error.to_string()))?;
+            self.filesystem
+                .patch_text(path, &encoded, old.version.as_deref())?;
+        }
+        Ok(true)
     }
 
     fn read(&mut self, path: &str) -> Result<crate::Content> {
@@ -519,14 +722,7 @@ impl<F: Filesystem> Run<'_, F> {
     /// Gate writes before the append read or any storage mutation. Appends
     /// pass back the version from the exact content read.
     fn write_redirect(&mut self, path: &str, mode: RedirectMode, bytes: &[u8]) -> Result<()> {
-        let subject = self
-            .source
-            .trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
-        self.filesystem.authorize_redirect(RedirectAuthorization {
-            command: self.source,
-            subject,
-            path,
-        })?;
+        self.authorize(path)?;
         if mode == RedirectMode::Append {
             match self.read(path) {
                 Ok(mut current) => {
@@ -545,6 +741,27 @@ impl<F: Filesystem> Run<'_, F> {
             }
         }
         self.filesystem.overwrite(path, bytes, None)
+    }
+
+    fn authorize(&mut self, path: &str) -> Result<()> {
+        if self.glob_was_cut {
+            return Err(ShellError::new(
+                "invalid_request",
+                "A glob in this command matched more paths than the VFS expands at once, so the write was refused instead of acting on a partial set.",
+                json!({
+                    "command": self.source,
+                    "hint": "Narrow the pattern, or list the matches (ls/find) and mutate them in batches with xargs.",
+                }),
+            ));
+        }
+        let subject = self
+            .source
+            .trim_matches([' ', '\t', '\n', '\r', '\0', '\x0b']);
+        self.filesystem.authorize_write(WriteAuthorization {
+            command: self.source,
+            subject,
+            path,
+        })
     }
 
     fn push_stderr(&mut self, text: &str) {
@@ -678,4 +895,77 @@ fn count_input(bytes: &[u8], option: &str) -> usize {
             .unwrap_or(0),
         _ => bytes.len(),
     }
+}
+
+fn sed_backup_suffix(word: &str) -> Option<&str> {
+    if let Some(suffix) = word.strip_prefix("--in-place=") {
+        return Some(suffix);
+    }
+    let word = word.strip_prefix('-')?;
+    let suffix = word
+        .trim_start_matches(['n', 'E', 'r', 's'])
+        .strip_prefix('i')?;
+    (!suffix.is_empty() && !suffix.bytes().all(|byte| b"nErs".contains(&byte))).then_some(suffix)
+}
+
+/// Choose the smallest line-aligned search anchor that occurs once.
+fn text_patch<'a>(old: &'a [u8], new: &'a [u8]) -> Result<(&'a str, &'a str)> {
+    let common = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let suffix = old[common..]
+        .iter()
+        .rev()
+        .zip(new[common..].iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut start = old[..common]
+        .iter()
+        .rposition(|&byte| byte == b'\n')
+        .map_or(0, |i| i + 1);
+    let mut end = line_end(old, old.len() - suffix);
+    loop {
+        let anchor = &old[start..end];
+        let tail = old.len() - end;
+        if !anchor.is_empty() && unique_bytes(old, anchor) {
+            return Ok((
+                patch_text(anchor)?,
+                patch_text(&new[start..new.len() - tail])?,
+            ));
+        }
+        if start == 0 && end == old.len() {
+            return Ok((patch_text(old)?, patch_text(new)?));
+        }
+        if start > 0 {
+            start = old[..start - 1]
+                .iter()
+                .rposition(|&byte| byte == b'\n')
+                .map_or(0, |i| i + 1);
+        }
+        if end < old.len() {
+            end = line_end(old, end);
+        }
+    }
+}
+
+fn line_end(bytes: &[u8], start: usize) -> usize {
+    bytes[start..]
+        .iter()
+        .position(|&byte| byte == b'\n')
+        .map_or(bytes.len(), |i| start + i + 1)
+}
+
+fn patch_text(bytes: &[u8]) -> Result<&str> {
+    std::str::from_utf8(bytes)
+        .map_err(|_| ShellError::invalid("sed -i patch must contain UTF-8 text."))
+}
+
+fn unique_bytes(haystack: &[u8], needle: &[u8]) -> bool {
+    let Some(first) = haystack
+        .windows(needle.len())
+        .position(|slice| slice == needle)
+    else {
+        return false;
+    };
+    !haystack[first + needle.len()..]
+        .windows(needle.len())
+        .any(|slice| slice == needle)
 }

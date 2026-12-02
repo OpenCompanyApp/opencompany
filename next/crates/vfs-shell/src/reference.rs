@@ -15,6 +15,8 @@ const SOURCE: &str = include_str!("../../../../tests/conformance/vfs-shell/refer
 /// The public VFS reference and the input to command discovery and option parsing.
 #[derive(Debug, Deserialize)]
 pub struct Reference {
+    #[serde(skip)]
+    catalog: serde_json::Map<String, Value>,
     /// Canonical command names and their accepted forms.
     pub commands: BTreeMap<String, CommandSpec>,
     /// Tool descriptions and JSON schemas indexed by tool slug.
@@ -34,6 +36,8 @@ pub struct CommandSpec {
     pub class: String,
     /// Declared action class passed to the app's policy.
     pub action_class: Option<String>,
+    /// A declared resource write even for an otherwise read-class command.
+    pub writes: Option<String>,
     /// Agent-facing command summary.
     pub description: String,
     /// Implementation status in the PHP reference.
@@ -65,6 +69,15 @@ pub struct CommandSpec {
 }
 
 impl Reference {
+    /// Serialize a single catalog entry with its canonical name.
+    pub fn command_entry(&self, canonical: &str) -> Value {
+        let mut entry = self.catalog.get(canonical).cloned().unwrap_or(Value::Null);
+        if let Some(entry) = entry.as_object_mut() {
+            entry.insert("name".to_owned(), Value::String(canonical.to_owned()));
+        }
+        entry
+    }
+
     /// Look up the reference spec for a canonical name or an alias.
     pub fn resolve(&self, name: &str) -> Option<(&str, &CommandSpec)> {
         self.commands
@@ -114,14 +127,20 @@ pub fn reference() -> Result<&'static Reference, ShellError> {
     static REFERENCE: OnceLock<Result<Reference, ShellError>> = OnceLock::new();
     REFERENCE
         .get_or_init(|| {
-            serde_json::from_str(SOURCE).map_err(|error| {
-                ShellError::new(
-                    "internal_error",
-                    format!("Invalid embedded VFS reference: {error}"),
-                    Value::Null,
-                )
-            })
+            let mut reference: Reference =
+                serde_json::from_str(SOURCE).map_err(invalid_reference)?;
+            let raw: Value = serde_json::from_str(SOURCE).map_err(invalid_reference)?;
+            reference.catalog = raw["commands"].as_object().cloned().unwrap_or_default();
+            Ok(reference)
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+fn invalid_reference(error: serde_json::Error) -> ShellError {
+    ShellError::new(
+        "internal_error",
+        format!("Invalid embedded VFS reference: {error}"),
+        Value::Null,
+    )
 }
