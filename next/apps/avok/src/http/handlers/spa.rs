@@ -98,6 +98,21 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
             spa.base_path()
         ))));
     }
+    if spa.base_path() == "/"
+        && matches!(*request.method(), Method::GET | Method::HEAD)
+        && (path == "/next" || path.starts_with("/next/"))
+    {
+        // Preserve the wire path and query. The absolute origin keeps a
+        // double slash after /next from being interpreted as another host.
+        let suffix = request
+            .uri()
+            .path_and_query()
+            .map_or("", |uri| &uri.as_str()["/next".len()..]);
+        let separator = if suffix.starts_with('/') { "" } else { "/" };
+        return Ok(Response::new(
+            Redirect::to(format!("{}{separator}{suffix}", request.origin())).permanent(),
+        ));
+    }
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
     // Telegram has its own Vite entry and establishes a signed launch before
     // opening workspace data. Do not serve the ordinary SPA shell here.
@@ -130,6 +145,8 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
 fn is_navigation(path: &str, accept: Option<&str>) -> bool {
     path != "/assets"
         && !path.starts_with("/assets/")
+        && path != "/app-assets"
+        && !path.starts_with("/app-assets/")
         && !path
             .trim_end_matches('/')
             .rsplit('/')
