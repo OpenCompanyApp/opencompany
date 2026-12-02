@@ -14,6 +14,20 @@ exercises database-backed mounts and real policy decisions.
 The PHP test owns the command inputs. Other implementations should run the
 committed JSON files and compare the results they produce.
 
+## Rust conformance ratchet
+
+From `next/`, run `cargo test --locked -p vfs-shell --test execution
+shell_conformance_ratchet -- --nocapture` to see the pass and pending counts
+for each command family. The runner executes every shell vector against a fresh
+in-memory filesystem and compares the recorded result, trace and effect, plus
+syntax where present. It validates continuation payloads by running `cursor_from`
+when specified.
+
+`pending.txt` lists known mismatches by `family: case name`. The test fails
+on a mismatch outside that list, an unknown entry or an entry that now
+passes. Remove a case's entry when implementing its behavior. Deliberate
+fixes recorded in `expected_fix` must pass.
+
 ## Shell files
 
 Each command-family file has format `opencompany.vfs-shell/v1`.
@@ -74,3 +88,14 @@ tokens before treating their payloads as input.
 `reference.json` has format `opencompany.vfs-reference/v1`. It records the
 shell command catalog, VFS operation descriptions and input schemas, guide
 text, Code Mode catalog and OpenAPI reference from their PHP generators.
+
+## Intentional fixes
+
+An optional `expected_fix` entry documents a deliberate divergence from
+the PHP baseline. Its `reason` is a short explanation and `expected` is an
+object replacing named result fields. It replaces whole values, so a change
+to `result` or `events` supplies the complete replacement. The PHP
+recorder preserves this annotation and verifies the original output. Rust
+compares against the annotated expectation when present and the PHP baseline
+otherwise. See the short display-read case for a truncated marker that PHP
+records without setting the truncation flag.
