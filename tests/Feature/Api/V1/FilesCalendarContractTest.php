@@ -108,6 +108,7 @@ class FilesCalendarContractTest extends TestCase
 
         $copy = $this->contract('POST', '/files/{file}/copy', 201, ['folder_id' => null], "/files/{$id}/copy");
         $this->assertNotSame($id, $copy->json('id'));
+        $this->assertCursor('/files', '/files');
         $this->assertOpenApi($this->get($file['download_url']), 'GET', self::PREFIX.'/files/{file}/download', 200)
             ->assertStreamedContent('Hello');
 
@@ -167,6 +168,10 @@ class FilesCalendarContractTest extends TestCase
             ->assertJsonPath('status', 'pending')->json('id');
         $this->contract('GET', '/calendar/events/{event}/attendees', 200, actual: $attendees)
             ->assertJsonPath('data.0.id', $attendee);
+        $other = User::factory()->create();
+        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $other->id, 'role' => 'member']);
+        $this->contract('POST', '/calendar/events/{event}/attendees', 201, ['user_id' => $other->id], $attendees);
+        $this->assertCursor('/calendar/events/{event}/attendees', $attendees);
         $attendeePath = '/calendar/events/{event}/attendees/{attendee}';
         $this->contract('PATCH', $attendeePath, 200, ['status' => 'accepted'], "{$attendees}/{$attendee}")
             ->assertJsonPath('status', 'accepted');
