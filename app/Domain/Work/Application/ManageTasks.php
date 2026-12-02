@@ -14,6 +14,7 @@ use App\Models\Routine;
 use App\Models\Task;
 use App\Models\TaskStep;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -288,11 +289,12 @@ class ManageTasks
         return $task->load(['agent', 'requester', 'channel', 'steps']);
     }
 
-    public function transition(string $id, string $action, mixed $payload = null): Task
+    /** The Mini App supplies its signed workspace explicitly because it has no browser session. */
+    public function transition(string $id, string $action, mixed $payload = null, ?Workspace $workspace = null): Task
     {
         $shouldDispatch = false;
-        $task = DB::transaction(function () use ($id, $action, $payload, &$shouldDispatch): Task {
-            $task = Task::forWorkspace()->lockForUpdate()->findOrFail($id);
+        $task = DB::transaction(function () use ($id, $action, $payload, $workspace, &$shouldDispatch): Task {
+            $task = Task::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
 
             match ($action) {
                 'pause' => $task->pause(),

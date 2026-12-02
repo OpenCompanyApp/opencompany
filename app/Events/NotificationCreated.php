@@ -2,16 +2,17 @@
 
 namespace App\Events;
 
+use App\Http\Resources\V1\Account\NotificationResource;
 use App\Models\Notification;
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class NotificationCreated implements ShouldBroadcast
+/** Publishes a committed inbox item only to its recipient on the private user topic. */
+class NotificationCreated implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -22,15 +23,20 @@ class NotificationCreated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('notifications.' . $this->notification->user_id),
+            new PrivateChannel('notifications.'. $this->notification->user_id),
         ];
+    }
+
+    public function broadcastAs(): string
+    {
+        return 'notification.created';
     }
 
     /** @return array<string, mixed> */
     public function broadcastWith(): array
     {
         return [
-            'notification' => $this->notification->load(['actor']),
+            'notification' => (new NotificationResource($this->notification->load('actor')))->resolve(),
         ];
     }
 }
