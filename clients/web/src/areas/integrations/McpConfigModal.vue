@@ -44,6 +44,7 @@
           <option value="none">None</option>
           <option value="bearer">Bearer Token</option>
           <option value="header">Custom Header</option>
+          <option v-if="form.auth_type === 'oauth'" value="oauth">OAuth</option>
         </select>
       </div>
 
@@ -315,7 +316,7 @@ const isEditing = computed(() => !!props.serverId)
 const form = reactive({
   name: '',
   url: '',
-  auth_type: 'none' as 'none' | 'bearer' | 'header',
+  auth_type: 'none' as components['schemas']['McpServer']['auth_type'],
   auth_token: '',
   header_name: '',
   header_value: '',

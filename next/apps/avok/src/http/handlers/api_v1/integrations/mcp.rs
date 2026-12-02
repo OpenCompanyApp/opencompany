@@ -2,7 +2,7 @@
 
 use laravel::{
     container::Inject,
-    http::{Json, Request, StatusCode},
+    http::{HeaderValue, Json, Request, Response, StatusCode},
     routing::Params,
     str::Uuid,
 };
@@ -10,15 +10,16 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
+    domains::events::EventLog,
     domains::integrations::{
         authorize,
-        mcp::{self, Input, Mcp, Operation},
+        mcp::{self, Input, Mcp, OAuthBrowser, Operation},
     },
     http::{
         api_v1::CursorPage,
-        auth::{AuthorizedWorkspace, Principal},
+        auth::{Authentication, AuthorizedWorkspace, Principal},
     },
-    models::integrations::mcp as rows,
+    models::{global_tables, integrations::mcp as rows},
 };
 
 use super::{input, page::page, parse};
@@ -124,7 +125,7 @@ pub(crate) async fn check_draft(
 ) -> laravel::Result<StatusCode> {
     authorize(&workspace, &principal, "settings.update")?;
     let fields = validated(input(&request, false)?, Operation::DraftCheck)?;
-    service.check(None, fields).await?;
+    service.check(workspace.scope(), None, fields).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -139,8 +140,100 @@ pub(crate) async fn check(
     authorize(&workspace, &principal, "settings.update")?;
     let row = rows::load_server(workspace.scope(), &target.server).await?;
     let fields = validated(input(&request, true)?, Operation::SavedCheck)?;
-    service.check(Some(&row), fields).await?;
+    service.check(workspace.scope(), Some(&row), fields).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Store exact reviewed hashes using a human's workspace settings authority.
+pub(crate) async fn approvals(
+    workspace: AuthorizedWorkspace,
+    principal: Principal,
+    events: Inject<EventLog>,
+    Params(target): Params<Target>,
+    request: Request,
+) -> laravel::Result<Json<Value>> {
+    authorize(&workspace, &principal, "settings.update")?;
+    let pins = parse(input(&request, false)?)?;
+    Ok(Json(
+        mcp::save_approvals(
+            workspace.scope(),
+            &target.server,
+            principal.id(),
+            &events,
+            pins,
+        )
+        .await?,
+    ))
+}
+
+/// Begin an OAuth exchange from an authorized browser session. Neither the
+/// response nor its URL is committed to an API replay receipt.
+pub(crate) async fn oauth_start(
+    workspace: AuthorizedWorkspace,
+    principal: Principal,
+    service: Inject<Mcp>,
+    Params(target): Params<Target>,
+    request: Request,
+) -> laravel::Result<Response> {
+    authorize(&workspace, &principal, "settings.update")?;
+    let browser = oauth_browser(&principal, &request)?;
+    let url = service
+        .oauth_start(workspace.scope(), &target.server, browser)
+        .await?;
+    Ok(super::created_secret(json!({"authorization_url":url})))
+}
+
+/// Restore the same actor, session, and workspace for an OAuth callback before
+/// passing its code to the credential broker.
+pub(crate) async fn oauth_callback(
+    principal: Principal,
+    service: Inject<Mcp>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let browser = oauth_browser(&principal, &request)?;
+    let not_found = || laravel::abort(404);
+    let query = request
+        .uri()
+        .query()
+        .filter(|query| query.len() <= 8192)
+        .ok_or_else(not_found)?;
+    let mut states =
+        url::form_urlencoded::parse(query.as_bytes()).filter(|(name, _)| name == "state");
+    let (_, state) = states
+        .next()
+        .filter(|(_, state)| !state.is_empty() && state.len() <= 256)
+        .ok_or_else(not_found)?;
+    if states.next().is_some() {
+        return Err(not_found());
+    }
+    let digest = mcp::oauth_digest(&state);
+    let (id, server) =
+        global_tables::mcp_callback_target(&digest, &browser.session, &browser.actor)
+            .await?
+            .ok_or_else(not_found)?;
+    let workspace = AuthorizedWorkspace::read(&principal, id).await?;
+    authorize(&workspace, &principal, "settings.update")?;
+    service
+        .oauth_complete(workspace.scope(), &server, browser, &state, query)
+        .await?;
+    let mut response = Response::new(StatusCode::NO_CONTENT);
+    response
+        .headers_mut()
+        .insert("cache-control", HeaderValue::from_static("no-store"));
+    response
+        .headers_mut()
+        .insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    Ok(response)
+}
+
+fn oauth_browser(principal: &Principal, request: &Request) -> laravel::Result<OAuthBrowser> {
+    if !matches!(principal.authentication(), Authentication::Session) {
+        return Err(laravel::abort(403));
+    }
+    Ok(OAuthBrowser {
+        actor: principal.id().into(),
+        session: mcp::oauth_digest(&request.session()?.id()),
+    })
 }
 
 /// Refresh the cache once for this intent after resolving the target workspace.

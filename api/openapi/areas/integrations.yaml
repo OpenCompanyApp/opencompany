@@ -299,6 +299,95 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/mcp-servers/{server}/tool-approvals:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    put:
+      operationId: replaceMcpToolApprovals
+      summary: "Approve exact definitions from the current MCP tool listing"
+      tags: [Integrations]
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tools]
+              additionalProperties: false
+              properties:
+                tools:
+                  type: object
+                  maxProperties: 1000
+                  description: "Complete replacement of approved hashes keyed by tool name."
+                  additionalProperties: {$ref: "#/components/schemas/McpDefinitionHash"}
+      responses:
+        "200":
+          description: "MCP server with its current approved definitions."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/McpServer"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/mcp-servers/{server}/oauth/authorizations:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: server, in: path, required: true, schema: {$ref: "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: beginMcpOAuthAuthorization
+      summary: "Start an MCP OAuth authorization in the current browser session"
+      tags: [Integrations]
+      security:
+        - sessionCookie: []
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "201":
+          description: "Authorization URL to open in the browser that started the exchange."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authorization_url]
+                additionalProperties: false
+                properties:
+                  authorization_url: {type: string, format: uri}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /mcp/oauth/callback:
+    get:
+      operationId: completeMcpOAuthAuthorization
+      summary: "Complete an MCP OAuth authorization in its original browser session"
+      tags: [Integrations]
+      security:
+        - sessionCookie: []
+      parameters:
+        - {name: state, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 256}}
+        - {name: code, in: query, schema: {type: string}}
+        - {name: iss, in: query, schema: {type: string, format: uri}}
+        - {name: error, in: query, schema: {type: string}}
+      responses:
+        "204":
+          description: "The authorized credential was stored."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/ai-providers:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -1476,6 +1565,11 @@ components:
         token: {type: string, minLength: 1, maxLength: 4096, writeOnly: true}
         header_name: {type: string, minLength: 1, maxLength: 128}
         header_value: {type: string, minLength: 1, maxLength: 4096, writeOnly: true}
+        client_id: {type: string, minLength: 1, maxLength: 4096, writeOnly: true}
+        client_secret: {type: string, minLength: 1, maxLength: 4096, writeOnly: true}
+    McpDefinitionHash:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
     McpToolSummary:
       type: object
       additionalProperties: false
@@ -1483,13 +1577,16 @@ components:
       properties:
         name: {type: string}
         description: {type: string}
+        definition_hash: {$ref: "#/components/schemas/McpDefinitionHash"}
+        approved: {type: boolean}
+        runtime_name: {type: string}
     McpDraftConnection:
       type: object
       additionalProperties: false
       required: [url]
       properties:
         url: {type: string, format: uri, maxLength: 2048}
-        auth_type: {type: string, enum: [none, bearer, header]}
+        auth_type: {type: string, enum: [none, bearer, header, oauth], description: "OAuth requires a saved and authorized server."}
         auth_config: {$ref: "#/components/schemas/McpAuthInput"}
         timeout: {type: integer, minimum: 5, maximum: 300}
     McpConnectionOverrides:
@@ -1497,7 +1594,7 @@ components:
       additionalProperties: false
       properties:
         url: {type: string, format: uri, maxLength: 2048}
-        auth_type: {type: string, enum: [none, bearer, header]}
+        auth_type: {type: string, enum: [none, bearer, header, oauth]}
         auth_config: {$ref: "#/components/schemas/McpAuthInput"}
         timeout: {type: integer, minimum: 5, maximum: 300}
     McpServerInput:
@@ -1507,7 +1604,7 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 255}
         url: {type: string, format: uri, maxLength: 2048}
-        auth_type: {type: string, enum: [none, bearer, header]}
+        auth_type: {type: string, enum: [none, bearer, header, oauth]}
         auth_config: {$ref: "#/components/schemas/McpAuthInput"}
         timeout: {type: integer, minimum: 5, maximum: 300}
         icon: {type: string, minLength: 1, maxLength: 100}
@@ -1518,7 +1615,7 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 255}
         url: {type: string, format: uri, maxLength: 2048}
-        auth_type: {type: string, enum: [none, bearer, header]}
+        auth_type: {type: string, enum: [none, bearer, header, oauth]}
         auth_config: {$ref: "#/components/schemas/McpAuthInput"}
         timeout: {type: integer, minimum: 5, maximum: 300}
         icon: {type: string, minLength: 1, maxLength: 100}
@@ -1534,7 +1631,7 @@ components:
         slug: {type: string}
         url: {type: [string, "null"], description: "Null when the stored URL contains private query, fragment, or user information."}
         enabled: {type: boolean}
-        auth_type: {type: string, enum: [none, bearer, header]}
+        auth_type: {type: string, enum: [none, bearer, header, oauth]}
         auth_configured: {type: boolean}
         auth_last_four: {type: [string, "null"]}
         header_name: {type: [string, "null"]}

@@ -3,6 +3,7 @@
 pub(crate) mod codex;
 pub(crate) mod gateway;
 pub(crate) mod mcp;
+mod mcp_oauth;
 pub(crate) mod memory;
 pub(crate) mod other_providers;
 pub(crate) mod providers;

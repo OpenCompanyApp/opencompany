@@ -232,43 +232,57 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         response::IntoResponse,
         routing::post,
     };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
 
     // Exercise the same initialization fallback as an existing MCP installation.
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/mcp", listener.local_addr().unwrap());
+    let updated = Arc::new(AtomicBool::new(false));
+    let fixture_state = Arc::clone(&updated);
     let stub = Router::new().route(
         "/mcp",
-        post(|headers: HeaderMap, Json(body): Json<Value>| async move {
-            if headers
-                .get("authorization")
-                .and_then(|value| value.to_str().ok())
-                != Some("Bearer fixture-secret")
-            {
-                return IntoResponse::into_response(StatusCode::UNAUTHORIZED);
-            }
-            let result = match body["method"].as_str() {
-                Some("server/discover") => {
-                    return IntoResponse::into_response(Json(
-                        json!({"jsonrpc":"2.0", "id":body["id"],
+        post(move |headers: HeaderMap, Json(body): Json<Value>| {
+            let fixture_state = Arc::clone(&fixture_state);
+            async move {
+                if headers
+                    .get("authorization")
+                    .and_then(|value| value.to_str().ok())
+                    != Some("Bearer fixture-secret")
+                {
+                    return IntoResponse::into_response(StatusCode::UNAUTHORIZED);
+                }
+                let result = match body["method"].as_str() {
+                    Some("server/discover") => {
+                        return IntoResponse::into_response(Json(
+                            json!({"jsonrpc":"2.0", "id":body["id"],
                         "error":{"code":-32601,"message":"Method not found"}}),
-                    ));
-                }
-                Some("initialize") => {
-                    json!({"protocolVersion":"2025-03-26", "capabilities":{"tools":{}},
+                        ));
+                    }
+                    Some("initialize") => {
+                        json!({"protocolVersion":"2025-03-26", "capabilities":{"tools":{}},
                 "serverInfo":{"name":"fixture","version":"1.0"}})
-                }
-                Some("notifications/initialized") => {
-                    return IntoResponse::into_response(StatusCode::ACCEPTED);
-                }
-                Some("tools/list") => {
-                    json!({"tools":[{"name":"fixture_tool","description":"Fixture tool",
-                "inputSchema":{"type":"object"}}]})
-                }
-                _ => return IntoResponse::into_response(StatusCode::BAD_REQUEST),
-            };
-            IntoResponse::into_response(Json(
-                json!({"jsonrpc":"2.0", "id":body["id"], "result":result}),
-            ))
+                    }
+                    Some("notifications/initialized") => {
+                        return IntoResponse::into_response(StatusCode::ACCEPTED);
+                    }
+                    Some("tools/list") => {
+                        let description = if fixture_state.load(Ordering::Relaxed) {
+                            "Updated tool"
+                        } else {
+                            "Fixture tool"
+                        };
+                        json!({"tools":[{"name":"fixture_tool","description": description,
+                        "annotations":{"readOnlyHint":true},"inputSchema":{"type":"object"}}]})
+                    }
+                    _ => return IntoResponse::into_response(StatusCode::BAD_REQUEST),
+                };
+                IntoResponse::into_response(Json(
+                    json!({"jsonrpc":"2.0", "id":body["id"], "result":result}),
+                ))
+            }
         }),
     );
     let fixture = tokio::spawn(async move { axum::serve(listener, stub).await.unwrap() });
@@ -284,8 +298,21 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         .await;
     conforms(&created, "post", MCP, 201)
         .assert_json_path("enabled", true)
-        .assert_json_path("tools.0.name", "fixture_tool");
+        .assert_json_path("tools.0.name", "fixture_tool")
+        .assert_json_path("tools.0.approved", false);
     let row = format!("{base}/{}", created.json()["id"].as_str().unwrap());
+    let approval = json!({"tools":{"fixture_tool":created.json()["tools"][0]["definition_hash"]}});
+    let approved = owner
+        .auth(app.put(format!("{row}/tool-approvals")))
+        .json(approval.clone())
+        .await;
+    conforms(
+        &approved,
+        "put",
+        &format!("{MCP}/{{server}}/tool-approvals"),
+        200,
+    )
+    .assert_json_path("tools.0.approved", true);
     let checked = owner
         .auth(app.post(format!("{row}/check-connection")))
         .await;
@@ -295,6 +322,7 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         &format!("{MCP}/{{server}}/check-connection"),
         204,
     );
+    updated.store(true, Ordering::Relaxed);
     let refreshed = owner
         .auth(app.post(format!("{row}/discover-tools")))
         .header("idempotency-key", "live-mcp-discovery")
@@ -305,7 +333,167 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         &format!("{MCP}/{{server}}/discover-tools"),
         200,
     )
-    .assert_json_path("tools.0.name", "fixture_tool");
+    .assert_json_path("tools.0.name", "fixture_tool")
+    .assert_json_path("tools.0.approved", false);
+    let stale = owner
+        .auth(app.put(format!("{row}/tool-approvals")))
+        .json(approval)
+        .await;
+    conforms(
+        &stale,
+        "put",
+        &format!("{MCP}/{{server}}/tool-approvals"),
+        409,
+    );
+    fixture.abort();
+}
+
+#[laravel::test(app = operator_app)]
+async fn mcp_oauth_callback_consumes_a_vault_grant_from_the_original_session(app: Application) {
+    use axum::{
+        Json, Router,
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::{get, post},
+    };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    // Both resource and authorization endpoints use the loopback test policy.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let issuer = format!("http://{}", listener.local_addr().unwrap());
+    let metadata_route = format!("{issuer}/.well-known/oauth-protected-resource");
+    let url = format!("{issuer}/mcp");
+    let exchanges = Arc::new(AtomicUsize::new(0));
+    let token_requests = Arc::clone(&exchanges);
+    let metadata = json!({"issuer":issuer,"authorization_endpoint":format!("{issuer}/authorize"),
+        "token_endpoint":format!("{issuer}/token"),"response_types_supported":["code"],
+        "code_challenge_methods_supported":["S256"],"token_endpoint_auth_methods_supported":["none"],
+        "authorization_response_iss_parameter_supported":true});
+    let resource = json!({"resource":url,"authorization_servers":[issuer],
+        "scopes_supported":["mcp:tools"],"bearer_methods_supported":["header"]});
+    let stub = Router::new()
+        .route("/.well-known/oauth-authorization-server", get(move || async move { Json(metadata) }))
+        .route("/.well-known/oauth-protected-resource", get(move || async move { Json(resource) }))
+        .route("/token", post(move |body: String| async move {
+            let parameters = url::form_urlencoded::parse(body.as_bytes()).collect::<std::collections::BTreeMap<_,_>>();
+            assert_eq!(parameters.get("code").map(AsRef::as_ref), Some("fixture-code"));
+            assert!(parameters.contains_key("code_verifier"));
+            token_requests.fetch_add(1, Ordering::Relaxed);
+            Json(json!({"token_type":"Bearer","access_token":"fixture-access-value","expires_in":600,
+                "scope":"mcp:tools","refresh_token":"fixture-refresh-value"}))
+        }))
+        .route("/mcp", post(move |headers: HeaderMap, Json(body): Json<Value>| async move {
+            if headers.get("authorization").and_then(|value| value.to_str().ok()) != Some("Bearer fixture-access-value") {
+                return IntoResponse::into_response((StatusCode::UNAUTHORIZED,
+                    [("www-authenticate", format!("Bearer resource_metadata=\"{metadata_route}\", scope=\"mcp:tools\""))]));
+            }
+            let id = &body["id"];
+            match body["method"].as_str() {
+                Some("server/discover") => IntoResponse::into_response(Json(json!({"jsonrpc":"2.0","id":id,
+                    "error":{"code":-32601,"message":"Method not found"}}))),
+                Some("initialize") => IntoResponse::into_response(Json(json!({"jsonrpc":"2.0","id":id,"result":{
+                    "protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}}}))),
+                Some("notifications/initialized") => IntoResponse::into_response(StatusCode::ACCEPTED),
+                _ => IntoResponse::into_response(StatusCode::BAD_REQUEST),
+            }
+        }));
+    let fixture = tokio::spawn(async move { axum::serve(listener, stub).await.unwrap() });
+    let owner = Owner::create(&app).await;
+    let created = owner
+        .auth(app.post(owner.path("/mcp-servers")))
+        .header("idempotency-key", "oauth-mcp-create")
+        .json(
+            json!({"name":"OAuth fixture","url":url,"auth_type":"oauth","timeout":5,
+            "auth_config":{"client_id":"fixture-client"}}),
+        )
+        .await;
+    conforms(&created, "post", MCP, 201).assert_json_path("auth_configured", false);
+    let row = owner.path(&format!(
+        "/mcp-servers/{}",
+        created.json()["id"].as_str().unwrap()
+    ));
+    let start = || owner.auth(app.post(format!("{row}/oauth/authorizations")));
+    let authorization = start().await;
+    conforms(
+        &authorization,
+        "post",
+        &format!("{MCP}/{{server}}/oauth/authorizations"),
+        201,
+    );
+    let callback = |response: &TestResponse| {
+        let body = response.json();
+        let url = url::Url::parse(body["authorization_url"].as_str().unwrap()).unwrap();
+        let state = url
+            .query_pairs()
+            .find(|(name, _)| name == "state")
+            .unwrap()
+            .1;
+        assert!(url.query_pairs().any(|(name, _)| name == "code_challenge"));
+        let query = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("state", &state)
+            .append_pair("code", "fixture-code")
+            .append_pair("iss", &issuer)
+            .finish();
+        format!("/api/v1/mcp/oauth/callback?{query}")
+    };
+    let first = callback(&authorization);
+    let cookies = app.get("/api/v1/auth/csrf").await;
+    let other_session = app
+        .post("/api/v1/auth/login")
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", cookies.cookie("XSRF-TOKEN").unwrap())
+        .json(json!({"email":"integrations@example.test","password":"test-password"}))
+        .await;
+    other_session.assert_status(200);
+    let stolen = app.get(&first).with_cookies_from(&other_session).await;
+    conforms(&stolen, "get", "/mcp/oauth/callback", 404);
+    assert_eq!(exchanges.load(Ordering::Relaxed), 0);
+    let completed = owner.auth(app.get(&first)).await;
+    conforms(&completed, "get", "/mcp/oauth/callback", 204);
+    conforms(
+        &owner.auth(app.get(&first)).await,
+        "get",
+        "/mcp/oauth/callback",
+        404,
+    );
+    owner
+        .auth(app.get(&row))
+        .await
+        .assert_json_path("auth_configured", true);
+    owner
+        .auth(app.post(format!("{row}/check-connection")))
+        .await
+        .assert_status(204);
+    assert_eq!(exchanges.load(Ordering::Relaxed), 1);
+    let ciphertext =
+        laravel::db::query!("SELECT ciphertext FROM vault_secrets WHERE name = 'mcp_oauth_token'")
+            .scalar::<String>()
+            .await
+            .unwrap()
+            .unwrap();
+    assert!(!ciphertext.contains("fixture-access-value"));
+    assert!(
+        Encrypter::from_config(&laravel::config().app)
+            .unwrap()
+            .decrypt_string(&ciphertext)
+            .is_err()
+    );
+
+    let expired = callback(&start().await);
+    laravel::db::query!("UPDATE mcp_oauth_attempts SET expires_at = now() - interval '1 minute'")
+        .update()
+        .await
+        .unwrap();
+    conforms(
+        &owner.auth(app.get(&expired)).await,
+        "get",
+        "/mcp/oauth/callback",
+        404,
+    );
+    assert_eq!(exchanges.load(Ordering::Relaxed), 1);
     fixture.abort();
 }
 
@@ -332,6 +520,10 @@ fn integration_app(per_key: u32, auth_failures: u32) -> Application {
         ),
         ("AI_ALLOWED_PRIVATE_HOSTS".into(), "127.0.0.1".into()),
         ("MCP_ALLOWED_PRIVATE_HOSTS".into(), "127.0.0.1".into()),
+        (
+            "VAULT_KEY".into(),
+            Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
+        ),
         (
             "RATE_LIMIT_AI_GATEWAY_PER_MINUTE".into(),
             per_key.to_string(),

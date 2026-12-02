@@ -14,6 +14,7 @@ use crate::{
     domains::{
         chat::{self, ChatAccess, MentionCandidate, MessageActor, MessageDraft},
         events::EventLog,
+        integrations::mcp::{Mcp, runtime as mcp_tools},
         memory,
     },
     http::auth::{AuthorizedWorkspace, Identity, Principal},
@@ -86,6 +87,7 @@ impl RuntimeDefaults {
             events,
             codex,
             memory,
+            mcp: None,
         })
     }
 }
@@ -110,6 +112,7 @@ pub(crate) struct AppHost {
     events: EventLog,
     codex: Arc<dyn CodexCredentials>,
     memory: Option<Arc<dyn MemorySource>>,
+    pub(crate) mcp: Option<Arc<Mcp>>,
 }
 
 impl AppHost {
@@ -208,6 +211,15 @@ impl RuntimeHost for AppHost {
         .await?
         {
             memory::tools::register(&mut registry)?;
+        }
+        if let Some(service) = &self.mcp {
+            Box::pin(mcp_tools::register(
+                service,
+                scope,
+                actor.agent,
+                &mut registry,
+            ))
+            .await?;
         }
         Ok(PreparedRun {
             provider: Box::new(provider),

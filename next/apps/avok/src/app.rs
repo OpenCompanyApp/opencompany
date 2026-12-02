@@ -53,11 +53,11 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     };
     let code = config::code::Code::from_env(&env);
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
-    let vault = config::vault::Vault::from_env(&env);
+    let vault = Arc::new(config::vault::Vault::from_env(&env));
     let file_settings = config::files::FileSettings::from_env(&env);
     let provider_network = crate::domains::integrations::providers::provider_policy(&env)?;
     let ai_settings = crate::domains::integrations::providers::AiSettings::from_env(&env)?;
-    let mcp = crate::domains::integrations::mcp::Mcp::from_env(&env)?;
+    let mcp = crate::domains::integrations::mcp::Mcp::from_env(&env, Arc::clone(&vault))?;
     let memory = crate::domains::integrations::memory::Memory::from_env(&env)?;
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let telegram = crate::domains::telegram::settings::TelegramSettings::from_env(&env)?;
@@ -96,7 +96,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .with_services(move |services| {
             services
                 .instance(memory_defaults)
-                .instance(vault)
+                .instance_as(vault)
                 .instance(file_settings)
                 .instance(telegram)
                 .instance(spa)
@@ -128,7 +128,12 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                         .await
                         .unwrap_or_else(|_| Arc::new(DisconnectedCodex));
                     let memory = app.resolve::<dyn MemorySource>().await.ok();
-                    defaults.host(encrypter, *events, network, codex, memory)
+                    let mut host = defaults.host(encrypter, *events, network, codex, memory)?;
+                    host.mcp = Some(
+                        app.resolve::<crate::domains::integrations::mcp::Mcp>()
+                            .await?,
+                    );
+                    Ok(host)
                 }
             });
             services.singleton(|app| async move {
@@ -217,6 +222,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
             schedule
                 .command("routines:purge-expired")
                 .daily()
+                .without_overlapping();
+            schedule
+                .command("mcp:refresh-tools")
+                .hourly()
                 .without_overlapping();
         })
         .with_errors(|errors, _| http::api_v1::register_errors(errors)))

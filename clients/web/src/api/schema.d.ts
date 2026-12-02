@@ -2087,6 +2087,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/mcp-servers/{server}/tool-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                server: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Approve exact definitions from the current MCP tool listing */
+        put: operations["replaceMcpToolApprovals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/mcp-servers/{server}/oauth/authorizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                server: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start an MCP OAuth authorization in the current browser session */
+        post: operations["beginMcpOAuthAuthorization"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complete an MCP OAuth authorization in its original browser session */
+        get: operations["completeMcpOAuthAuthorization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/ai-providers": {
         parameters: {
             query?: never;
@@ -6619,9 +6678,13 @@ export interface components {
             /** @description New bearer credential shown only at creation. */
             key: string;
         };
+        McpDefinitionHash: string;
         McpToolSummary: {
             name: string;
             description: string;
+            definition_hash?: components["schemas"]["McpDefinitionHash"];
+            approved?: boolean;
+            runtime_name?: string;
         };
         McpServer: {
             id: components["schemas"]["Id"];
@@ -6631,7 +6694,7 @@ export interface components {
             url: string | null;
             enabled: boolean;
             /** @enum {string} */
-            auth_type: "none" | "bearer" | "header";
+            auth_type: "none" | "bearer" | "header" | "oauth";
             auth_configured: boolean;
             auth_last_four: string | null;
             header_name: string | null;
@@ -6651,13 +6714,15 @@ export interface components {
             token?: string;
             header_name?: string;
             header_value?: string;
+            client_id?: string;
+            client_secret?: string;
         };
         McpServerInput: {
             name: string;
             /** Format: uri */
             url: string;
             /** @enum {string} */
-            auth_type?: "none" | "bearer" | "header";
+            auth_type?: "none" | "bearer" | "header" | "oauth";
             auth_config?: components["schemas"]["McpAuthInput"];
             timeout?: number;
             icon?: string;
@@ -6666,8 +6731,11 @@ export interface components {
         McpDraftConnection: {
             /** Format: uri */
             url: string;
-            /** @enum {string} */
-            auth_type?: "none" | "bearer" | "header";
+            /**
+             * @description OAuth requires a saved and authorized server.
+             * @enum {string}
+             */
+            auth_type?: "none" | "bearer" | "header" | "oauth";
             auth_config?: components["schemas"]["McpAuthInput"];
             timeout?: number;
         };
@@ -6676,7 +6744,7 @@ export interface components {
             /** Format: uri */
             url?: string;
             /** @enum {string} */
-            auth_type?: "none" | "bearer" | "header";
+            auth_type?: "none" | "bearer" | "header" | "oauth";
             auth_config?: components["schemas"]["McpAuthInput"];
             timeout?: number;
             icon?: string;
@@ -6687,7 +6755,7 @@ export interface components {
             /** Format: uri */
             url?: string;
             /** @enum {string} */
-            auth_type?: "none" | "bearer" | "header";
+            auth_type?: "none" | "bearer" | "header" | "oauth";
             auth_config?: components["schemas"]["McpAuthInput"];
             timeout?: number;
         };
@@ -13202,6 +13270,116 @@ export interface operations {
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceMcpToolApprovals: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                server: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Complete replacement of approved hashes keyed by tool name. */
+                    tools: {
+                        [key: string]: components["schemas"]["McpDefinitionHash"];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description MCP server with its current approved definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    beginMcpOAuthAuthorization: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                server: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorization URL to open in the browser that started the exchange. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        authorization_url: string;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    completeMcpOAuthAuthorization: {
+        parameters: {
+            query: {
+                state: string;
+                code?: string;
+                iss?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authorized credential was stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
