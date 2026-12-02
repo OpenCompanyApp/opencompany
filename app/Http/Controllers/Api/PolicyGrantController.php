@@ -45,14 +45,16 @@ class PolicyGrantController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $grant = $this->grants->issue($request->user(), workspace(), $agent, [
+        $grantData = [
             'tool_slug' => $data['toolSlug'],
             'scope' => $data['scope'],
             'run_id' => $data['runId'] ?? null,
             'task_id' => $data['taskId'] ?? null,
             'expires_at' => $data['expiresAt'] ?? null,
             'reason' => $data['reason'] ?? null,
-        ]);
+        ];
+        $this->grants->authorizeIssuance($request->user(), workspace(), $agent, $grantData);
+        $grant = $this->grants->issue($request->user(), workspace(), $agent, $grantData);
 
         return response()->json($grant, 201);
     }

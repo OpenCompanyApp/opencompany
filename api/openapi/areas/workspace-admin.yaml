@@ -217,9 +217,11 @@ paths:
       tags: [Workspace administration]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: "#/components/schemas/IssueWorkspaceInvitation"}}}
+      description: A committed request can be replayed for 24 hours.
       responses:
         "201":
           description: "A directed invitation with a seven-day acceptance link for the issuer to share."
@@ -331,9 +333,11 @@ paths:
       tags: [Workspace administration]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: "#/components/schemas/IssueAgentPolicyGrant"}}}
+      description: A committed request can be replayed for 24 hours.
       responses:
         "201":
           description: "The requested resource."
@@ -341,6 +345,7 @@ paths:
         "401": {$ref: "../shared.yaml#/components/responses/Error"}
         "403": {$ref: "../shared.yaml#/components/responses/Error"}
         "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "409": {$ref: "../shared.yaml#/components/responses/Error"}
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
@@ -403,6 +408,7 @@ paths:
       tags: [Workspace administration]
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: "../shared.yaml#/components/parameters/IdempotencyKey"}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: "#/components/schemas/CreateWorkspaceDisk"}}}
@@ -418,7 +424,7 @@ paths:
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-      description: "S3 requires key, secret, region and bucket. SFTP requires host and username. The first disk becomes the default."
+      description: "S3 requires key, secret, region and bucket. SFTP requires host and username. The first disk becomes the default. A committed request can be replayed for 24 hours."
   /workspaces/{workspace}/storage-disks/{disk}:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -521,9 +527,9 @@ components:
       additionalProperties: false
       required: [id, name, pattern, level, cost_threshold]
       properties:
-        id: {type: string, minLength: 1, maxLength: 128}
-        name: {type: string, minLength: 1, maxLength: 255}
-        pattern: {type: string, minLength: 1, maxLength: 255}
+        id: {type: string}
+        name: {type: string}
+        pattern: {type: string}
         level: {type: string, enum: [allow, require_approval, block]}
         cost_threshold: {anyOf: [{type: number, minimum: 0}, {type: "null"}]}
     WorkspaceActionPolicyInput:

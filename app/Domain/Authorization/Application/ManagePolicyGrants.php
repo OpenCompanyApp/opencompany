@@ -28,11 +28,11 @@ class ManagePolicyGrants
     }
 
     /**
-     * Issues a scoped exception and audits its target, without persisting unrelated scope inputs.
+     * Check the actor and scoped targets before creation or a receipt replay.
      *
      * @param  array<string, mixed>  $data  Validated grant scope and target fields.
      */
-    public function issue(User $actor, Workspace $workspace, User $agent, array $data): PolicyGrant
+    public function authorizeIssuance(User $actor, Workspace $workspace, User $agent, array $data): void
     {
         $this->authorization->authorize($actor, 'agent.update_grants', $agent, workspace: $workspace);
         $scope = $data['scope'];
@@ -42,6 +42,16 @@ class ManagePolicyGrants
         if ($scope === 'task') {
             Task::forWorkspace($workspace)->findOrFail($data['task_id']);
         }
+    }
+
+    /**
+     * Issues an authorized exception and audits its target.
+     *
+     * @param  array<string, mixed>  $data  Validated grant scope and target fields.
+     */
+    public function issue(User $actor, Workspace $workspace, User $agent, array $data): PolicyGrant
+    {
+        $scope = $data['scope'];
 
         return DB::transaction(function () use ($actor, $workspace, $agent, $data, $scope): PolicyGrant {
             $grant = PolicyGrant::create([

@@ -42,7 +42,7 @@ export function useSettingsCommand() {
 }
 
 type DiskChange =
-  | { kind: 'create'; body: CreateDisk }
+  | { kind: 'create'; key: string; body: CreateDisk }
   | { kind: 'edit'; disk: string; body: DiskPatch }
   | { kind: 'delete' | 'default' | 'test'; disk: string }
 
@@ -54,7 +54,10 @@ export function useDiskChange() {
       const workspace = id.value
       if (!workspace) throw new Error('No workspace selected.')
       if (change.kind === 'create') {
-        await api.POST('/workspaces/{workspace}/storage-disks', { params: { path: { workspace } }, body: change.body })
+        await api.POST('/workspaces/{workspace}/storage-disks', {
+          params: { path: { workspace }, header: { 'Idempotency-Key': change.key } },
+          body: change.body,
+        })
         return workspace
       }
 

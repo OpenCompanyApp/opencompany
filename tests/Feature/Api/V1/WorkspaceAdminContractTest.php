@@ -9,6 +9,7 @@ use App\Models\WorkspaceInvitation;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -149,13 +150,19 @@ class WorkspaceAdminContractTest extends TestCase
         $this->actingAsOwner();
         $this->callAdmin('POST', '/invitations', 422, ['email' => 'invalid', 'role' => 'owner'])
             ->assertJsonValidationErrors(['email', 'role']);
-        $invitation = $this->callAdmin('POST', '/invitations', 201, $input)->assertJsonPath('role', 'approver');
+        $this->callAdmin('POST', '/invitations', 422, $input, key: '')->assertJsonValidationErrors('idempotency_key');
+        $invitation = $this->callAdmin('POST', '/invitations', 201, $input, key: 'invite-replay')->assertJsonPath('role', 'approver');
+        $this->callAdmin('POST', '/invitations', 201, array_reverse($input, true), key: 'invite-replay')->assertExactJson($invitation->json());
+        $this->callAdmin('POST', '/invitations', 409, ['email' => 'different@example.test'], key: 'invite-replay');
         $this->callAdmin('POST', '/invitations', 409, ['email' => strtoupper($input['email'])]);
         $this->callAdmin('POST', '/invitations', 201, ['email' => 'second@example.test']);
         $this->assertPages('/invitations');
         $this->callAdmin('GET', '/invitations', 200)->assertJsonMissingPath('data.0.acceptance_url')->assertJsonMissingPath('data.0.token');
         $row = WorkspaceInvitation::query()->findOrFail($invitation->json('id'));
         $this->assertStringEndsWith('/invite/'.$row->token, $invitation->json('acceptance_url'));
+        foreach (DB::table('work_request_replays')->pluck('body') as $receipt) {
+            $this->assertStringNotContainsString($row->token, $receipt);
+        }
         $foreign = $row->replicate();
         $foreign->forceFill(['token' => Str::random(64), 'workspace_id' => $this->foreign->id])->save();
         $this->callAdmin('DELETE', '/invitations/{invitation}', 404, parameters: ['invitation' => $foreign->id]);
@@ -192,7 +199,8 @@ class WorkspaceAdminContractTest extends TestCase
         $this->callAdmin('POST', $collection, 422, ['scope' => 'run', 'tool_slug' => 'update_*'], $parameters)
             ->assertJsonValidationErrors(['run_id', 'tool_slug']);
         $this->callAdmin('POST', $collection, 404, ['scope' => 'task', 'tool_slug' => 'update_doc', 'task_id' => (string) Str::uuid()], $parameters);
-        $grant = $this->callAdmin('POST', $collection, 201, $input, $parameters);
+        $grant = $this->callAdmin('POST', $collection, 201, $input, $parameters, key: 'grant-replay');
+        $this->callAdmin('POST', $collection, 201, $input, $parameters, key: 'grant-replay')->assertExactJson($grant->json());
         $parameters['grant'] = $grant->json('id');
         $this->callAdmin('POST', $collection, 201, ['scope' => 'always', 'tool_slug' => 'read_doc'], $parameters);
         $this->assertPages($collection, $parameters);
@@ -213,8 +221,9 @@ class WorkspaceAdminContractTest extends TestCase
         $this->callAdmin('POST', '/storage-disks', 403, ['name' => 'Blocked', 'driver' => 'local']);
         $this->actingAsOwner();
         $this->callAdmin('POST', '/storage-disks', 422, ['name' => 'Bad', 'driver' => 's3']);
-        $local = $this->callAdmin('POST', '/storage-disks', 201, ['name' => 'Local', 'driver' => 'local'])
-            ->assertJsonPath('is_default', true);
+        $input = ['name' => 'Local', 'driver' => 'local'];
+        $local = $this->callAdmin('POST', '/storage-disks', 201, $input, key: 'disk-replay')->assertJsonPath('is_default', true);
+        $this->callAdmin('POST', '/storage-disks', 201, $input, key: 'disk-replay')->assertExactJson($local->json());
         $s3 = $this->callAdmin('POST', '/storage-disks', 201, [
             'name' => 'Remote', 'driver' => 's3',
             'config' => ['key' => 'fixture-access-key', 'secret' => 'fixture-secret-key', 'region' => 'eu-west-1', 'bucket' => 'fixture'],
@@ -265,11 +274,14 @@ class WorkspaceAdminContractTest extends TestCase
         return $user;
     }
 
-    private function callAdmin(string $method, string $path, int $status, array $body = [], array $parameters = [], string $query = ''): TestResponse
+    private function callAdmin(string $method, string $path, int $status, array $body = [], array $parameters = [], string $query = '', ?string $key = null): TestResponse
     {
         $parameters += ['workspace' => $this->workspace->id];
         $url = preg_replace_callback('/\{(\w+)\}/', fn ($match) => (string) $parameters[$match[1]], self::PREFIX.$path);
 
-        return $this->assertOpenApi($this->json($method, '/api/v1'.$url.$query, $body), $method, self::PREFIX.$path, $status);
+        $creation = $method === 'POST' && in_array($path, ['/invitations', '/agents/{agent}/policy-grants', '/storage-disks'], true);
+        $headers = $creation && $key !== '' ? ['Idempotency-Key' => $key ?? (string) Str::uuid()] : [];
+
+        return $this->assertOpenApi($this->json($method, '/api/v1'.$url.$query, $body, $headers), $method, self::PREFIX.$path, $status);
     }
 }

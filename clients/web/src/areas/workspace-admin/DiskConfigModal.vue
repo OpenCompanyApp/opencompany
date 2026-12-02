@@ -125,6 +125,8 @@ const testResult = ref('')
 let testTimer: ReturnType<typeof setTimeout> | undefined
 onScopeDispose(() => clearTimeout(testTimer))
 
+let createIntent: { payload: string; key: string } | undefined
+
 const form = reactive({
   name: '',
   driver: 'local' as WorkspaceDisk['driver'],
@@ -147,6 +149,7 @@ const canSave = computed(() => {
 watch(isOpen, (open) => {
   clearTimeout(testTimer)
   testResult.value = ''
+  createIntent = undefined
   if (!open) {
     // Drop newly typed credentials from the form as soon as the modal closes.
     form.config = {}
@@ -180,7 +183,11 @@ async function handleSave() {
       await mutateAsync({ kind: 'edit', disk: disk.id, body: { name, config } })
       toast.success('Disk updated.')
     } else if (form.driver !== 'public') {
-      await mutateAsync({ kind: 'create', body: { name, driver: form.driver, config } })
+      const body = { name, driver: form.driver, config }
+      const payload = JSON.stringify(body)
+      // A retry of the same draft reuses its key if the first response was lost.
+      if (createIntent?.payload !== payload) createIntent = { payload, key: crypto.randomUUID() }
+      await mutateAsync({ kind: 'create', key: createIntent.key, body })
       toast.success('Disk created.')
     }
     emit('saved')

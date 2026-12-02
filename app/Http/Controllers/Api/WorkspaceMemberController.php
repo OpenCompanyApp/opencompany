@@ -73,8 +73,10 @@ class WorkspaceMemberController extends Controller
             'role' => ['sometimes', Rule::in(WorkspaceMember::ROLES)],
         ]);
 
+        $role = $validated['role'] ?? 'member';
+        $this->invitations->authorizeIssuance($request->user(), workspace(), $role);
         try {
-            $invitation = $this->invitations->issue($request->user(), workspace(), $validated['email'], $validated['role'] ?? 'member');
+            $invitation = $this->invitations->issue($request->user(), workspace(), $validated['email'], $role);
         } catch (ConflictHttpException $failure) {
             return response()->json(['message' => $failure->getMessage()], 422);
         }

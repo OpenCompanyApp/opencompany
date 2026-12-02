@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\WorkspaceAdmin;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Collaboration\Application\ManageWorkspaceInvitations;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\IssueInvitationRequest;
@@ -12,6 +13,7 @@ use App\Http\Resources\V1\WorkspaceAdmin\InvitationResource;
 use App\Http\Resources\V1\WorkspaceAdmin\IssuedInvitationResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /** Admin-side invitation management. Public token lookup and acceptance live in M1's invitation API. */
@@ -31,17 +33,27 @@ class InvitationController
         return new CursorResourceCollection($page, InvitationResource::class);
     }
 
-    public function store(IssueInvitationRequest $request): JsonResponse
+    /** Replay an issuance without writing the bearer link into the receipt store in plaintext. */
+    public function store(IssueInvitationRequest $request, IdempotentReplay $replay): JsonResponse
     {
-        $invitation = $this->invitations->issue(
-            $request->actor(),
-            workspace(),
-            $request->validated('email'),
-            $request->validated('role', 'member'),
-        );
+        $actor = $request->actor();
+        $workspace = workspace();
+        $role = $request->validated('role', 'member');
+        $this->invitations->authorizeIssuance($actor, $workspace, $role);
 
-        return (new IssuedInvitationResource($invitation))->response()
-            ->setStatusCode(201)->header('Cache-Control', 'no-store');
+        $receipt = $replay->run($request, function () use ($request, $actor, $workspace, $role): JsonResponse {
+            $invitation = $this->invitations->issue($actor, $workspace, $request->validated('email'), $role);
+            $result = (new IssuedInvitationResource($invitation))->response();
+
+            return new JsonResponse(['encrypted_result' => Crypt::encryptString((string) $result->getContent())], 201);
+        });
+
+        return new JsonResponse(
+            Crypt::decryptString($receipt->getData(true)['encrypted_result']),
+            201,
+            ['Cache-Control' => 'no-store'],
+            json: true,
+        );
     }
 
     public function destroy(EmptyRequest $request, string $invitation): Response

@@ -22,10 +22,15 @@ class ManageWorkspaceInvitations
         return WorkspaceInvitation::query()->where('workspace_id', $workspace->id)->whereNull('accepted_at');
     }
 
-    /** Issues a shareable acceptance link. The token must never enter the audit ledger. */
-    public function issue(User $actor, Workspace $workspace, string $email, string $role): WorkspaceInvitation
+    /** Check every issuance attempt, including requests replayed by the HTTP layer. */
+    public function authorizeIssuance(User $actor, Workspace $workspace, string $role): void
     {
         $this->authorization->authorize($actor, 'member.invite', $workspace, ['role' => $role], workspace: $workspace);
+    }
+
+    /** Issues a shareable link after authorization. The token must never enter the audit ledger. */
+    public function issue(User $actor, Workspace $workspace, string $email, string $role): WorkspaceInvitation
+    {
         $email = strtolower($email);
 
         return DB::transaction(function () use ($actor, $workspace, $email, $role): WorkspaceInvitation {

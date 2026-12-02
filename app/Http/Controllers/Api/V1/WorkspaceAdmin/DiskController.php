@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\WorkspaceAdmin;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Settings\Application\ManageWorkspaceDisks;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\V1Request;
@@ -37,11 +38,12 @@ class DiskController
         return new DiskResource($this->authorizeDisk($request, $disk, 'settings.read'));
     }
 
-    public function store(WriteDiskRequest $request): JsonResponse
+    public function store(WriteDiskRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorization->authorize($request->actor(), 'settings.update', workspace());
 
-        return (new DiskResource($this->disks->create(workspace(), $request->validated())))->response()->setStatusCode(201);
+        return $replay->run($request, fn () => (new DiskResource($this->disks->create(workspace(), $request->validated())))
+            ->response()->setStatusCode(201));
     }
 
     public function update(WriteDiskRequest $request, string $disk): DiskResource

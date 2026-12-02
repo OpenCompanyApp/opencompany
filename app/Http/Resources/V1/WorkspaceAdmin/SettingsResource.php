@@ -33,17 +33,7 @@ class SettingsResource extends V1Resource
                 'daily_summary' => (bool) $notifications['daily_summary'],
             ],
             'policies' => [
-                'action_policies' => array_values(array_map(static function (array $policy): array {
-                    $threshold = $policy['costThreshold'] ?? null;
-
-                    return [
-                        'id' => (string) $policy['id'],
-                        'name' => (string) $policy['name'],
-                        'pattern' => (string) $policy['pattern'],
-                        'level' => $policy['level'],
-                        'cost_threshold' => $threshold === null ? null : (float) $threshold,
-                    ];
-                }, (array) $settings['policies']['action_policies'])),
+                'action_policies' => $this->actionPolicies($settings['policies']['action_policies']),
             ],
             'web' => [
                 'web_search_default_provider' => (string) $web['web_search_default_provider'],
@@ -62,5 +52,33 @@ class SettingsResource extends V1Resource
                 'web_recency' => $web['web_recency'],
             ],
         ];
+    }
+
+    /**
+     * Legacy writes did not validate nested policy records. Return typed
+     * drafts even if an old record used an empty name or lacked a threshold.
+     *
+     * @return list<array{id: string, name: string, pattern: string, level: string, cost_threshold: ?float}>
+     */
+    private function actionPolicies(mixed $policies): array
+    {
+        $result = [];
+        foreach ((array) $policies as $policy) {
+            if (! is_array($policy) || ! is_scalar($policy['id'] ?? null)) {
+                continue;
+            }
+
+            $threshold = $policy['costThreshold'] ?? null;
+            $level = $policy['level'] ?? null;
+            $result[] = [
+                'id' => (string) $policy['id'],
+                'name' => is_string($policy['name'] ?? null) ? $policy['name'] : '',
+                'pattern' => is_string($policy['pattern'] ?? null) ? $policy['pattern'] : '',
+                'level' => in_array($level, ['allow', 'require_approval', 'block'], true) ? $level : 'require_approval',
+                'cost_threshold' => is_numeric($threshold) ? max(0.0, (float) $threshold) : null,
+            ];
+        }
+
+        return $result;
     }
 }

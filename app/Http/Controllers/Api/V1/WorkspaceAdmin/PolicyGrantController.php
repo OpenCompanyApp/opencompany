@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\WorkspaceAdmin;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Authorization\Application\ManagePolicyGrants;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\WorkspaceAdmin\IssuePolicyGrantRequest;
@@ -40,12 +41,20 @@ class PolicyGrantController
         return new PolicyGrantResource($record);
     }
 
-    public function store(IssuePolicyGrantRequest $request, string $agent): JsonResponse
+    /** Authorize and scope the target on every attempt before consulting the replay receipt. */
+    public function store(IssuePolicyGrantRequest $request, IdempotentReplay $replay, string $agent): JsonResponse
     {
-        $target = $this->grants->agent(workspace(), $agent);
-        $grant = $this->grants->issue($request->actor(), workspace(), $target, $request->validated());
+        $actor = $request->actor();
+        $workspace = workspace();
+        $target = $this->grants->agent($workspace, $agent);
+        $data = $request->validated();
+        $this->grants->authorizeIssuance($actor, $workspace, $target, $data);
 
-        return (new PolicyGrantResource($grant))->response()->setStatusCode(201);
+        return $replay->run($request, function () use ($actor, $workspace, $target, $data): JsonResponse {
+            $grant = $this->grants->issue($actor, $workspace, $target, $data);
+
+            return (new PolicyGrantResource($grant))->response()->setStatusCode(201);
+        });
     }
 
     public function destroy(EmptyRequest $request, string $agent, string $grant): Response
