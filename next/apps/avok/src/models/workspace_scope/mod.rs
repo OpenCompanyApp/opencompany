@@ -6,6 +6,7 @@ use std::{future::Future, marker::PhantomData};
 use laravel::{
     db::{self, Builder, Condition, IntoExpr, Order, Values},
     model::{__query, Column, ComparableTo, Model},
+    pagination::{CursorPaginator, Paginate},
     str::Uuid,
 };
 
