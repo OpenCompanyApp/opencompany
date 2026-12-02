@@ -4,7 +4,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use laravel::{
     pagination::CursorPaginator,
     str::Uuid,
-    time::{Timestamp, civil::DateTime},
+    time::{Timestamp, civil::DateTime, tz::Offset},
 };
 use serde_json::{Value, json};
 
@@ -47,11 +47,13 @@ pub(crate) fn validate_time_key_cursor(
             && (time
                 .get("datetime")
                 .and_then(Value::as_str)
-                .is_some_and(|value| value.parse::<DateTime>().is_ok())
+                .and_then(|value| value.parse::<DateTime>().ok())
+                .is_some_and(|value| value.year() > 0)
                 || time
                     .get("timestamp")
                     .and_then(Value::as_str)
-                    .is_some_and(|value| value.parse::<Timestamp>().is_ok()))
+                    .and_then(|value| value.parse::<Timestamp>().ok())
+                    .is_some_and(|value| Offset::UTC.to_datetime(value).year() > 0))
     });
     let valid_key = if uuid_key {
         value

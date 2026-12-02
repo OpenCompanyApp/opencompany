@@ -34,10 +34,11 @@ pub(super) fn step(mut value: Option<Value>) -> Value {
     if let Some(code) = value.as_mut().and_then(|row| row.get_mut("code_meta")) {
         snake(code);
         if let Some(fields) = code.as_object_mut() {
-            for name in ["error", "effects"] {
-                if let Some(field) = fields.get_mut(name) {
-                    snake(field);
-                }
+            if let Some(error) = fields.get_mut("error") {
+                *error = diagnostic(error);
+            }
+            if let Some(effects) = fields.get_mut("effects") {
+                snake(effects);
             }
             bridge_calls(fields.entry("bridge_calls").or_insert_with(|| json!([])));
             for (legacy, wire) in [
@@ -55,6 +56,33 @@ pub(super) fn step(mut value: Option<Value>) -> Value {
         }
     }
     context(value)
+}
+
+/// Project the shared CodeDiagnostic shape from historical runtime metadata.
+fn diagnostic(error: &Value) -> Value {
+    if !error.is_object() && !error.is_array() {
+        return Value::Null;
+    }
+    let position = |name| error[name].as_u64();
+    let effect = error["effect_status"]
+        .as_str()
+        .or_else(|| error["effectStatus"].as_str())
+        .filter(|value| {
+            matches!(
+                *value,
+                "none" | "pending" | "denied" | "unknown" | "succeeded"
+            )
+        })
+        .unwrap_or("none");
+    json!({
+        "type": error["type"].as_str().unwrap_or("runtime_error"),
+        "message": error["message"].as_str().unwrap_or("Code execution failed."),
+        "line": position("line"),
+        "column": position("column"),
+        "suggestion": error["suggestion"].as_str(),
+        "retryable": error["retryable"].as_bool().unwrap_or(false),
+        "effect_status": effect,
+    })
 }
 
 fn snake(value: &mut Value) {
@@ -148,9 +176,20 @@ mod tests {
         let out = super::step(Some(json!({
             "toolName": "run",
             "arguments": {"userField": 1, "password": "unset"},
-            "code_meta": {"executionTime": 10, "bridgeCalls": [{"durationMs": 5}], "result":{"camelKey":true}},
+            "code_meta": {
+                "executionTime": 10, "bridgeCalls": [{"durationMs": 5}], "result":{"camelKey":true},
+                "error":{"message":"Execution failed", "line": -1, "column": 4,
+                         "effectStatus":"denied", "private_details":"omitted"},
+            },
         })));
         assert_eq!(out["code_meta"]["execution_time_ms"], 10);
+        assert_eq!(
+            out["code_meta"]["error"],
+            json!({
+                "type":"runtime_error", "message":"Execution failed", "line":null, "column":4,
+                "suggestion":null, "retryable":false, "effect_status":"denied",
+            })
+        );
         assert_eq!(out["code_meta"]["bridge_calls"][0]["duration_ms"], 5);
         assert_eq!(out["code_meta"]["result"]["camelKey"], true);
         assert_eq!(out["arguments"]["password"], "[redacted]");

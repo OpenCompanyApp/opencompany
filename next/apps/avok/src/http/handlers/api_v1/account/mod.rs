@@ -88,7 +88,7 @@ pub(crate) async fn inbox(
         }
     };
     let page = PageRequest::<DateTime, String>::parse(query.limit, query.cursor.as_deref())?
-        .validate_keys(|key, id| key.is_some() && valid_id(id))?;
+        .validate_keys(|key, id| key.is_some_and(|time| time.year() > 0) && valid_id(id))?;
     let scope = workspace.scope();
     let Page {
         data,
