@@ -48,7 +48,7 @@ test('opens a folder, uploads and previews a file, and edits and exports the cal
   await expect(main.getByText('This folder is empty', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Calendar', exact: true }).click()
-  await main.getByRole('button', { name: 'Schedule', exact: true }).click()
+  await main.getByRole('button', { name: /^schedule$/i }).click()
   await main.getByText(original, { exact: true }).click()
   const editor = page.getByRole('dialog')
   await editor.getByPlaceholder('Event title').fill(updated)
@@ -60,7 +60,7 @@ test('opens a folder, uploads and previews a file, and edits and exports the cal
   expect((await calendarDownload).suggestedFilename()).toBe('calendar.ics')
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(main.getByRole('button', { name: 'Schedule', exact: true })).toBeInViewport()
+  await expect(main.getByRole('button', { name: /^schedule$/i })).toBeInViewport()
   await main.getByRole('button', { name: 'Calendar filters' }).click()
   await expect(page.getByRole('dialog').getByText('Filters', { exact: true })).toBeVisible()
 })

@@ -51,7 +51,7 @@ class ManageWorkspaceFiles
                 ->where('name', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")))
             ->when($mime !== null, fn (Builder $q) => $q->where('mime_type', 'like', "{$mime}%"))
             ->with('owner')
-            ->withCount(['children' => fn (Builder $q) => $q->forWorkspace($workspace)]);
+            ->withCount(['children' => fn (Builder $q) => $q->where($q->qualifyColumn('workspace_id'), $workspace->id)]);
     }
 
     /** Verify both optional path selectors before allowing storage operations. */
