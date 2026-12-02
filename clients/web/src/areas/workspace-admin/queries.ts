@@ -22,6 +22,8 @@ export function useWorkspaceSettings() {
   return useQuery({
     queryKey: computed(() => adminKeys.settings(id.value ?? '')),
     enabled: computed(() => !!id.value && isAdmin.value),
+    // Surface authorization and transport failures immediately. The page has an explicit retry.
+    retry: false,
     queryFn: async ({ queryKey: [, workspace], signal }) => requireData(await api.GET(
       '/workspaces/{workspace}/settings', { params: { path: { workspace } }, signal },
     )),

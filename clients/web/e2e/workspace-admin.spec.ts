@@ -52,7 +52,7 @@ test('loads a retryable settings error and confirms a scoped operator command', 
   await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
   await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Organization', exact: true })).toBeVisible()
 
   const settings = '**/api/v1/workspaces/*/settings'
   await page.route(settings, route => route.fulfill({
