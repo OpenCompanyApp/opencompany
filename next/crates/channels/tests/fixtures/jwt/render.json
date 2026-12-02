@@ -1,0 +1,48 @@
+{
+  "teams": {
+    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+    "type": "AdaptiveCard",
+    "version": "1.4",
+    "fallbackText": "Approval needed\n\nShip release\nRegion: EU & UK\nFrom: Release room\nWhy: Review <prod>\nButton expiry: 5 min\n\nOne service",
+    "body": [
+      {"type": "TextBlock", "wrap": true, "text": "**Approval needed**"},
+      {"type": "TextBlock", "wrap": true, "text": "**Ship release**"},
+      {"type": "TextBlock", "wrap": true, "text": "Region: EU &amp; UK"},
+      {"type": "TextBlock", "wrap": true, "text": "From: Release room"},
+      {"type": "TextBlock", "wrap": true, "text": "Why: Review &lt;prod&gt;"},
+      {"type": "TextBlock", "wrap": true, "text": "Button expiry: 5 min"},
+      {"type": "TextBlock", "wrap": true, "text": "One service"}
+    ],
+    "actions": [
+      {
+        "type": "Action.Execute",
+        "title": "Approve",
+        "verb": "opencompany_action",
+        "data": {"actionId": "approve-123"},
+        "fallback": {"type": "Action.Submit", "title": "Approve", "data": {"actionId": "approve-123"}}
+      },
+      {"type": "Action.OpenUrl", "title": "Open", "url": "https://example.com/review"}
+    ]
+  },
+  "google_chat": {
+    "fallbackText": "Approval needed\n\nShip release\nRegion: EU & UK\nFrom: Release room\nWhy: Review <prod>\nButton expiry: 5 min\n\nOne service",
+    "cardsV2": [
+      {
+        "cardId": "opencompany",
+        "card": {
+          "sections": [
+            {
+              "widgets": [
+                {"textParagraph": {"text": "Approval needed<br><br>Ship release<br>Region: EU &amp; UK<br>From: Release room<br>Why: Review &lt;prod&gt;<br>Button expiry: 5 min<br><br>One service"}},
+                {"buttonList": {"buttons": [
+                  {"text": "Approve", "onClick": {"action": {"function": "opencompany_action", "parameters": [{"key": "actionId", "value": "approve-123"}]}}},
+                  {"text": "Open", "onClick": {"openLink": {"url": "https://example.com/review"}}}
+                ]}}
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

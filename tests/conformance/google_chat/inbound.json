@@ -1,0 +1,100 @@
+{
+    "events": {
+        "message": {
+            "eventTime": "2025-02-01T10:00:01.823Z",
+            "space": {
+                "name": "spaces/AAA",
+                "spaceType": "SPACE",
+                "type": "ROOM"
+            },
+            "user": {
+                "name": "users/123",
+                "displayName": "Sam",
+                "type": "HUMAN"
+            },
+            "type": "MESSAGE",
+            "message": {
+                "name": "spaces/AAA/messages/BBB.CCC",
+                "text": "Check this",
+                "createTime": "2025-02-01T10:00:01.823Z",
+                "thread": {
+                    "name": "spaces/AAA/threads/BBB"
+                },
+                "sender": {
+                    "name": "users/123",
+                    "displayName": "Sam",
+                    "type": "HUMAN"
+                }
+            }
+        },
+        "added": {
+            "eventTime": "2025-02-01T10:00:01.823Z",
+            "space": {
+                "name": "spaces/AAA",
+                "spaceType": "SPACE",
+                "type": "ROOM"
+            },
+            "user": {
+                "name": "users/123",
+                "displayName": "Sam",
+                "type": "HUMAN"
+            },
+            "type": "ADDED_TO_SPACE"
+        },
+        "removed": {
+            "eventTime": "2025-02-01T10:00:01.823Z",
+            "space": {
+                "name": "spaces/AAA",
+                "spaceType": "SPACE",
+                "type": "ROOM"
+            },
+            "user": {
+                "name": "users/123",
+                "displayName": "Sam",
+                "type": "HUMAN"
+            },
+            "type": "REMOVED_FROM_SPACE"
+        },
+        "click": {
+            "eventTime": "2025-02-01T10:00:01.823Z",
+            "space": {
+                "name": "spaces/AAA",
+                "spaceType": "SPACE",
+                "type": "ROOM"
+            },
+            "user": {
+                "name": "users/123",
+                "displayName": "Sam",
+                "type": "HUMAN"
+            },
+            "type": "CARD_CLICKED",
+            "message": {
+                "name": "spaces/AAA/messages/BBB.CCC",
+                "text": "Check this",
+                "createTime": "2025-02-01T10:00:01.823Z",
+                "thread": {
+                    "name": "spaces/AAA/threads/BBB"
+                },
+                "sender": {
+                    "name": "users/123",
+                    "displayName": "Sam",
+                    "type": "HUMAN"
+                }
+            },
+            "action": {
+                "actionMethodName": "opencompany_action",
+                "parameters": [
+                    {
+                        "key": "actionId",
+                        "value": "approve-123"
+                    }
+                ]
+            }
+        }
+    },
+    "php_message": {
+        "id": "spaces/AAA/messages/BBB.CCC",
+        "text": "Check this",
+        "actor": "users/123"
+    }
+}
