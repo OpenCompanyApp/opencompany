@@ -15,7 +15,7 @@ use super::{
     settings::Connection,
 };
 use crate::{
-    domains::work::approvals as work,
+    domains::work::approvals::{self as work, ExceptionScope, Responder},
     http::auth::AuthorizedWorkspace,
     models::{
         global_tables,
@@ -179,7 +179,14 @@ async fn resolve(
         return Ok(false);
     };
     let workspace = AuthorizedWorkspace::read_for_human(human, scope.id()).await?;
-    work::resolve_for_human(&workspace, human, &approval.id, decision).await?;
+    work::resolve(
+        &workspace,
+        Responder::TelegramHuman(human),
+        &approval.id,
+        decision,
+        ExceptionScope::Once,
+    )
+    .await?;
     telegram::close_approval(scope, row.id, human, decision).await?;
     Ok(true)
 }

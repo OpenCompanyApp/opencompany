@@ -220,7 +220,10 @@ pub(crate) async fn command(
     Params(path): Params<Path>,
     request: laravel::http::Request,
 ) -> laravel::Result<laravel::http::StatusCode> {
-    use crate::domains::telegram::operations;
+    use crate::domains::{
+        telegram::operations,
+        work::approvals::{self, ExceptionScope, Responder},
+    };
     use laravel::http::{Json as LaravelJson, StatusCode};
     let input: Recovery = serde_json::from_value(request.json()?)
         .map_err(|_| invalid("command", "Enter a valid Telegram command."))?;
@@ -231,11 +234,12 @@ pub(crate) async fn command(
         "reject_approval" => Some("rejected"),
         _ => None,
     } {
-        crate::domains::work::approvals::resolve_for_human(
+        approvals::resolve(
             &session.workspace,
-            &session.human,
+            Responder::TelegramHuman(&session.human),
             &input.target_id,
             decision,
+            ExceptionScope::Once,
         )
         .await?;
         return Ok(StatusCode::NO_CONTENT);
@@ -354,7 +358,10 @@ pub(crate) async fn legacy_action(
     settings: Inject<TelegramSettings>,
     body: Result<Json<LegacyRequest>, JsonRejection>,
 ) -> laravel::Result<laravel::http::Response> {
-    use crate::domains::{telegram::operations, work::approvals};
+    use crate::domains::{
+        telegram::operations,
+        work::approvals::{self, ExceptionScope, Responder},
+    };
     let Json(input) = body.map_err(|_| invalid("body", "Invalid Mini App request body."))?;
     let result = async {
         let workspace = input
@@ -374,15 +381,16 @@ pub(crate) async fn legacy_action(
                     .approval_id
                     .as_deref()
                     .ok_or_else(|| invalid("approval_id", "Supply the approval ID."))?;
-                let row = approvals::resolve_for_human(
+                let row = approvals::resolve(
                     &session.workspace,
-                    &session.human,
+                    Responder::TelegramHuman(&session.human),
                     id,
                     if action == "approve_approval" {
                         "approved"
                     } else {
                         "rejected"
                     },
+                    ExceptionScope::Once,
                 )
                 .await?;
                 json!({"approval":mini_app::approvals(&session, Some(&row.id)).await?})

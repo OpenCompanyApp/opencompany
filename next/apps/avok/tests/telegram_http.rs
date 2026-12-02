@@ -18,14 +18,18 @@ use app::{
         runtime::{
             approvals::WorkApprovalHook,
             tools::{
-                Approval, ApprovalHook, CallSlot, RunBudgets, Tool, ToolContext, ToolPolicy,
+                Approval, ApprovalHook, CallPin, RunBudgets, Tool, ToolContext, ToolPolicy,
                 ToolRegistry, ToolSource, ToolSpec,
             },
             turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
             worker::{PreparedRun, RuntimeHost, RuntimeWorker},
         },
     },
-    models::{chat as store, runtime::AgentRun, workspace_scope::WorkspaceScope},
+    models::{
+        chat as store,
+        runtime::{AgentRun, ToolPosition},
+        workspace_scope::WorkspaceScope,
+    },
 };
 use async_trait::async_trait;
 use laravel::{
@@ -70,13 +74,13 @@ impl ApprovalHook for EchoHost {
     async fn resolve(
         &self,
         context: &ToolContext<'_>,
-        slot: &CallSlot,
         call: &ToolCall,
-        signature: &str,
+        position: &ToolPosition<'_>,
+        pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval> {
         WorkApprovalHook
-            .resolve(context, slot, call, signature, decision)
+            .resolve(context, call, position, pin, decision)
             .await
     }
 }
@@ -297,11 +301,13 @@ async fn seed(
 ) {
     sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary','personal'),($2,'Other','other','personal')")
         .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
+    // The historical users table defaults to offline. This agent must be
+    // available so the worker can admit its queued Telegram run.
     sqlx::query(
-        "INSERT INTO users (id,name,type,workspace_id) VALUES
-        ('tg-human','Telegram Human','human',NULL),('tg-foreign','Other Human','human',NULL),
-        ('tg-member','Telegram Member','human',NULL),
-        ('tg-agent','Telegram Agent','agent',$1)",
+        "INSERT INTO users (id,name,type,status,workspace_id) VALUES
+        ('tg-human','Telegram Human','human','offline',NULL),('tg-foreign','Other Human','human','offline',NULL),
+        ('tg-member','Telegram Member','human','offline',NULL),
+        ('tg-agent','Telegram Agent','agent','idle',$1)",
     )
     .bind(workspace)
     .execute(&db.pool)
@@ -364,6 +370,37 @@ fn telegram_message(update_id: u64, message_id: u64, actor: u64, text: &str) -> 
         "chat":{"id":actor,"type":"private"}, "date":Timestamp::now().as_second(),"text":text}})
 }
 
+/// Wait for the expected jobs to be reservable and for any scheduled
+/// delivery to have passed its own (second-precision) retry deadline.
+async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let mut tick = tokio::time::interval(Duration::from_millis(50));
+        loop {
+            tick.tick().await;
+            let (queued, due, deferred): (i64, i64, bool) = sqlx::query_as(
+                "SELECT count(*), count(*) FILTER (
+                    WHERE reserved_at IS NULL AND available_at <= timezone('UTC', now())
+                 ), EXISTS (
+                    SELECT 1 FROM telegram_deliveries
+                    WHERE status = 'pending' AND available_at > timezone('UTC', now())
+                 ) FROM web_jobs",
+            )
+            .fetch_one(&db.pool)
+            .await
+            .unwrap();
+            assert_eq!(
+                queued, expected,
+                "Expected durable queue jobs before draining"
+            );
+            if due == expected && !deferred {
+                return;
+            }
+        }
+    })
+    .await
+    .expect("queued Telegram jobs must become due");
+}
+
 #[tokio::test]
 async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
     support::ScratchDatabase::run(|db| async move {
@@ -382,7 +419,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             ("APP_ENV","testing"), ("APP_URL","http://localhost"), ("APP_KEY",key.as_str()),
             ("CACHE_STORE","memory"), ("SESSION_DRIVER","memory"), ("DATABASE_URL",db.url()),
             ("QUEUE_CONNECTION","database"), ("TELEGRAM_BOT_API_BASE_URL",bot_api.as_str()),
-            ("TELEGRAM_TEXT_BATCH_WINDOW_SECONDS","1"),
+            ("TELEGRAM_TEXT_BATCH_WINDOW_SECONDS","3"),
         ]);
         let worker = RuntimeWorker { host: Arc::new(EchoHost), encrypter };
         let app = app::app::configure(env).unwrap().with_services(move |services| {
@@ -402,13 +439,24 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         let count: i64 = sqlx::query_scalar("SELECT count(*) FROM telegram_update_receipts")
             .fetch_one(&db.pool).await.unwrap();
         assert_eq!(count, 3);
-        tokio::time::sleep(Duration::from_secs(4)).await;
-        app.command("queue:work --stop-when-empty").await.assert_successful();
-        let (status, attempts, due): (String, i32, bool) = sqlx::query_as(
+        wait_for_queue(&db, 3).await;
+        // Three receipt jobs, one model run and one delivery attempt. Stop
+        // before consuming the retry, even if the CI runner stalls.
+        let worker = app.command("queue:work --stop-when-empty --max-jobs=5").await;
+        worker.assert_successful();
+        let runs: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT status,last_error FROM agent_runs ORDER BY created_at",
+        ).fetch_all(&db.pool).await.unwrap();
+        assert_eq!(
+            runs, [("completed".into(), None)],
+            "Telegram run did not complete. Worker stdout: {}. Worker stderr: {}",
+            worker.output(), worker.error_output(),
+        );
+        let delivery: Option<(String, i32, bool)> = sqlx::query_as(
             "SELECT status,attempts,available_at IS NOT NULL FROM telegram_deliveries",
-        ).fetch_one(&db.pool).await.unwrap();
-        assert_eq!((status.as_str(), attempts, due), ("pending", 1, true));
-        tokio::time::sleep(Duration::from_secs(3)).await;
+        ).fetch_optional(&db.pool).await.unwrap();
+        assert_eq!(delivery, Some(("pending".into(), 1, true)), "First Bot API send must persist a retry");
+        wait_for_queue(&db, 1).await;
         app.command("queue:work --stop-when-empty").await.assert_successful();
 
         let sent: (String, i32, Option<String>) = sqlx::query_as(
@@ -469,7 +517,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
                 .json(telegram_message(update, 5, actor, "ask approval")).await.assert_status(200);
         }
-        tokio::time::sleep(Duration::from_secs(4)).await;
+        wait_for_queue(&db, 2).await;
         app.command("queue:work --stop-when-empty").await.assert_successful();
         // #65 and this backend change merge independently. The same test
         // checks the new schema as soon as the bundle is available.
@@ -500,12 +548,14 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
                 }
             })).await.assert_status(200);
             app.command("queue:work --stop-when-empty").await.assert_successful();
-            let state: String = sqlx::query_scalar(
-                "SELECT a.status FROM approval_requests a JOIN agent_runs r
+            let (state, exception): (String, Option<String>) = sqlx::query_as(
+                "SELECT a.status, a.tool_execution_context->>'decision_scope'
+                 FROM approval_requests a JOIN agent_runs r
                  ON a.tool_execution_context->'runtime'->>'run_id' = r.id::text
                  WHERE r.on_behalf_of_user_id = 'tg-human'",
             ).fetch_one(&db.pool).await.unwrap();
             assert_eq!(state, expected);
+            assert_eq!(exception, None, "Telegram answers must not persist a reusable exception");
         }
         // A genuine link round-trips through the private Bot API outbox. A
         // foreign workspace member and a tampered query cannot claim it.

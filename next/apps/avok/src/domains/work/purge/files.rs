@@ -151,10 +151,11 @@ pub(super) async fn claim_approved_file(
 /// Continue an authorized claim after the decision commits. The completion
 /// marker and audit evidence commit together with deletion of the file rows.
 pub(crate) async fn finish_approved_file(
-    access: &WorkAccess<'_>,
+    workspace: &AuthorizedWorkspace,
+    responder: &str,
     id: &str,
 ) -> Result<RuntimeApproval> {
-    let scope = access.scope();
+    let scope = workspace.scope();
     scope
         .serialize(async || {
             let mut row = repository::lock_approval(scope, id)
@@ -186,7 +187,7 @@ pub(crate) async fn finish_approved_file(
             )
             .await?;
             repository::complete_purge(scope, &mut row).await?;
-            approvals::emit(access, &row, "completed").await?;
+            approvals::emit_for_human(workspace, responder, &row, "completed").await?;
             Ok(row)
         })
         .await
