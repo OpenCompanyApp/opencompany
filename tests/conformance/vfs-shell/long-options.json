@@ -1,0 +1,954 @@
+{
+    "format": "opencompany.vfs-shell/v1",
+    "context": {
+        "agent_id": "agent-1",
+        "workspace_id": "workspace-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "random_fill": "r"
+    },
+    "fixture_fs": {
+        "/files": null,
+        "/files/.hidden": "alpha\n",
+        "/files/-n": "literal option\n",
+        "/files/a.txt": "alpha\nbeta\nalpha\nGamma\n",
+        "/files/b.txt": "alpha\nbeta two\nGamma\n",
+        "/files/café.txt": "élan\nécho\n",
+        "/files/data.csv": "name,score,team\nAda,7,red\nBob,2,blue\nCy,7,red\n",
+        "/files/empty": "",
+        "/files/gaps.txt": "alpha\n\n  beta\n\tGamma\n",
+        "/files/left.txt": "a 1\nb 2\nc 3\n",
+        "/files/right.txt": "a red\na blue\nc green\n",
+        "/files/sorted-a": "a\nb\nc\n",
+        "/files/sorted-b": "b\nc\nd\n",
+        "/files/obj.json": "{\"name\":\"Ada\",\"ok\":true,\"rows\":[{\"n\":2,\"key\":\"b\"},{\"n\":1,\"key\":\"a\"},{\"n\":3,\"key\":\"a\"}],\"nil\":null}",
+        "/files/paged.ndjson": "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n",
+        "/files/space name.txt": "named\n",
+        "/files/sub": null,
+        "/files/sub/deep": null,
+        "/files/sub/deep/a.txt": "deep alpha\n",
+        "/files/sub/note.txt": "sub alpha\n",
+        "/files/tmp": null,
+        "/files/bytes.bin": {
+            "base64": "AN9BQkNERQoA"
+        },
+        "/docs": null,
+        "/docs/note": "alpha\nalpha\nend\n",
+        "/records": null,
+        "/records/row.json": "{\"name\":\"Ada\"}"
+    },
+    "cases": [
+        {
+            "name": "base64 wrap long",
+            "cwd": "/files",
+            "command": "base64 --wrap=8 a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "YWxwaGEK\nYmV0YQph\nbHBoYQpH\nYW1tYQo=\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "sort aliases",
+            "cwd": "/files",
+            "command": "sort --reverse --unique --ignore-case --numeric-sort --field-separator=, --key=2,2 data.csv",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "Ada,7,red\nBob,2,blue\nname,score,team\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xargs maximum and delimiter long",
+            "cwd": "/files",
+            "command": "printf 'one,two,three' | xargs --delimiter=, --max-args=2 echo",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "one two\nthree\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 3,
+                "limit": 100
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xargs null long",
+            "cwd": "/files",
+            "command": "printf 'one\\0two\\0' | xargs --null echo",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "one two\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 2,
+                "limit": 100
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xargs skip empty long",
+            "cwd": "/files",
+            "command": "printf '' | xargs --no-run-if-empty echo not-run",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "returned": 0
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --files-with-matches",
+            "cwd": "/files",
+            "command": "grep --files-with-matches alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/a.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --files-without-match",
+            "cwd": "/files",
+            "command": "grep --files-without-match alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 1,
+            "class": "read",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --count",
+            "cwd": "/files",
+            "command": "grep --count alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "2\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --ignore-case",
+            "cwd": "/files",
+            "command": "grep --ignore-case alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --line-number",
+            "cwd": "/files",
+            "command": "grep --line-number alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "1:alpha\n3:alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --invert-match",
+            "cwd": "/files",
+            "command": "grep --invert-match alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "beta\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --word-regexp",
+            "cwd": "/files",
+            "command": "grep --word-regexp alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --line-regexp",
+            "cwd": "/files",
+            "command": "grep --line-regexp alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --fixed-strings",
+            "cwd": "/files",
+            "command": "grep --fixed-strings alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --extended-regexp",
+            "cwd": "/files",
+            "command": "grep --extended-regexp alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --only-matching",
+            "cwd": "/files",
+            "command": "grep --only-matching alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --quiet",
+            "cwd": "/files",
+            "command": "grep --quiet alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --silent",
+            "cwd": "/files",
+            "command": "grep --silent alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --no-messages",
+            "cwd": "/files",
+            "command": "grep --no-messages alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --with-filename",
+            "cwd": "/files",
+            "command": "grep --with-filename alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/a.txt:alpha\n/files/a.txt:alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --no-filename",
+            "cwd": "/files",
+            "command": "grep --no-filename alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --recursive",
+            "cwd": "/files",
+            "command": "grep --recursive alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --max-count",
+            "cwd": "/files",
+            "command": "grep --max-count=1 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 1,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --after-context",
+            "cwd": "/files",
+            "command": "grep --after-context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 4,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --before-context",
+            "cwd": "/files",
+            "command": "grep --before-context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 3,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --context",
+            "cwd": "/files",
+            "command": "grep --context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 4,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "grep --regexp",
+            "cwd": "/files",
+            "command": "grep --regexp=alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --files-with-matches",
+            "cwd": "/files",
+            "command": "rg --files-with-matches alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/a.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --count",
+            "cwd": "/files",
+            "command": "rg --count alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "2\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --ignore-case",
+            "cwd": "/files",
+            "command": "rg --ignore-case alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --line-number",
+            "cwd": "/files",
+            "command": "rg --line-number alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "1:alpha\n3:alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --invert-match",
+            "cwd": "/files",
+            "command": "rg --invert-match alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "beta\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --word-regexp",
+            "cwd": "/files",
+            "command": "rg --word-regexp alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --line-regexp",
+            "cwd": "/files",
+            "command": "rg --line-regexp alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --fixed-strings",
+            "cwd": "/files",
+            "command": "rg --fixed-strings alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --only-matching",
+            "cwd": "/files",
+            "command": "rg --only-matching alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --quiet",
+            "cwd": "/files",
+            "command": "rg --quiet alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --silent",
+            "cwd": "/files",
+            "command": "rg --silent alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 0,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --no-messages",
+            "cwd": "/files",
+            "command": "rg --no-messages alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --with-filename",
+            "cwd": "/files",
+            "command": "rg --with-filename alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "/files/a.txt:alpha\n/files/a.txt:alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --no-filename",
+            "cwd": "/files",
+            "command": "rg --no-filename alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --max-count",
+            "cwd": "/files",
+            "command": "rg --max-count=1 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 1,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --after-context",
+            "cwd": "/files",
+            "command": "rg --after-context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 4,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --before-context",
+            "cwd": "/files",
+            "command": "rg --before-context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 3,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --context",
+            "cwd": "/files",
+            "command": "rg --context=2 alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 4,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "rg --regexp",
+            "cwd": "/files",
+            "command": "rg --regexp=alpha a.txt",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nalpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "count": 2,
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": []
+        }
+    ]
+}

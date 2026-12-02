@@ -1,0 +1,753 @@
+{
+    "format": "opencompany.vfs-shell/v1",
+    "context": {
+        "agent_id": "agent-1",
+        "workspace_id": "workspace-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "random_fill": "r"
+    },
+    "fixture_fs": {
+        "/files": null,
+        "/files/.hidden": "alpha\n",
+        "/files/-n": "literal option\n",
+        "/files/a.txt": "alpha\nbeta\nalpha\nGamma\n",
+        "/files/b.txt": "alpha\nbeta two\nGamma\n",
+        "/files/café.txt": "élan\nécho\n",
+        "/files/data.csv": "name,score,team\nAda,7,red\nBob,2,blue\nCy,7,red\n",
+        "/files/empty": "",
+        "/files/gaps.txt": "alpha\n\n  beta\n\tGamma\n",
+        "/files/left.txt": "a 1\nb 2\nc 3\n",
+        "/files/right.txt": "a red\na blue\nc green\n",
+        "/files/sorted-a": "a\nb\nc\n",
+        "/files/sorted-b": "b\nc\nd\n",
+        "/files/obj.json": "{\"name\":\"Ada\",\"ok\":true,\"rows\":[{\"n\":2,\"key\":\"b\"},{\"n\":1,\"key\":\"a\"},{\"n\":3,\"key\":\"a\"}],\"nil\":null}",
+        "/files/paged.ndjson": "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n",
+        "/files/space name.txt": "named\n",
+        "/files/sub": null,
+        "/files/sub/deep": null,
+        "/files/sub/deep/a.txt": "deep alpha\n",
+        "/files/sub/note.txt": "sub alpha\n",
+        "/files/tmp": null,
+        "/files/bytes.bin": {
+            "base64": "AN9BQkNERQoA"
+        },
+        "/docs": null,
+        "/docs/note": "alpha\nalpha\nend\n",
+        "/records": null,
+        "/records/row.json": "{\"name\":\"Ada\"}"
+    },
+    "cases": [
+        {
+            "name": "xxd hex view",
+            "cwd": "/files",
+            "command": "xxd -u -c8 -g2 -l7 bytes.bin",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "00000000: 00DF 4142 4344 45    ..ABCDE\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xxd plain and offset",
+            "cwd": "/files",
+            "command": "xxd -ps2 bytes.bin",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "41424344450a00\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xxd reverse plain",
+            "cwd": "/files",
+            "command": "xxd -rp <<< '6162630a'",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "abc\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "xxd reverse unsupported format",
+            "cwd": "/files",
+            "command": "xxd -r <<< '6162'",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "xxd reverse mode supports only plain hex: xxd -r -p.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "xxd reverse mode supports only plain hex: xxd -r -p.",
+                "context": []
+            },
+            "events": []
+        },
+        {
+            "name": "strings minimum bytes",
+            "cwd": "/files",
+            "command": "strings -n 3 bytes.bin",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "ABCDE\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "iconv UTF-8 output",
+            "cwd": "/files",
+            "command": "iconv -f ISO-8859-1 -t UTF-8 bytes.bin | xxd -p",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "00c39f41424344450a00\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "iconv discard invalid bytes",
+            "cwd": "/files",
+            "command": "iconv -c -f UTF-8 -t ASCII bytes.bin | xxd -p",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "0041424344450a00\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip binary output refused",
+            "cwd": "/files",
+            "command": "gzip a.txt",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Command output is binary or not valid UTF-8 text (39 bytes), so it cannot be shown.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "Command output is binary or not valid UTF-8 text (39 bytes), so it cannot be shown.",
+                "context": {
+                    "bytes": 39,
+                    "hint": "Redirect it to a /files path (> /files/out.bin), or view it with base64 or xxd (e.g. ... | base64, xxd -l 256 file)."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "gzip round trip",
+            "cwd": "/files",
+            "command": "gzip -c1 a.txt > tmp/a.gz; gzip -d tmp/a.gz",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "gzip -c1 a.txt > tmp/a.gz; gzip -d tmp/a.gz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.gz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "base64": "H4sIAAAAAAAEA0vMKchI5EpKLUnkSgQz3RNzcxO5APih390XAAAA"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "gzip gunzip flags",
+            "cwd": "/files",
+            "command": "gzip -9 a.txt > tmp/a.gz; gunzip -ct tmp/a.gz",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "gzip -9 a.txt > tmp/a.gz; gunzip -ct tmp/a.gz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.gz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "base64": "H4sIAAAAAAACA0vMKchI5EpKLUnkSgQz3RNzcxO5APih390XAAAA"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "zcat stdin",
+            "cwd": "/files",
+            "command": "gzip a.txt | zcat",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "zgrep modes",
+            "cwd": "/files",
+            "command": "gzip a.txt > tmp/a.gz; zgrep -niEHo -m2 -A1 -B1 -C1 -e 'alp.a' tmp/a.gz",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "/files/tmp/a.gz:1:alpha\n/files/tmp/a.gz:3:alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "gzip a.txt > tmp/a.gz; zgrep -niEHo -m2 -A1 -B1 -C1 -e 'alp.a' tmp/a.gz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.gz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "base64": "H4sIAAAAAAAAA0vMKchI5EpKLUnkSgQz3RNzcxO5APih390XAAAA"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "zgrep counts and invert",
+            "cwd": "/files",
+            "command": "gzip a.txt | zgrep -cvF alpha",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "2\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "zgrep file and line",
+            "cwd": "/files",
+            "command": "gzip a.txt > tmp/a.gz; zgrep -lx alpha tmp/a.gz",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "/files/tmp/a.gz\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "gzip a.txt > tmp/a.gz; zgrep -lx alpha tmp/a.gz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.gz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "base64": "H4sIAAAAAAAAA0vMKchI5EpKLUnkSgQz3RNzcxO5APih390XAAAA"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "zgrep quiet and without filename",
+            "cwd": "/files",
+            "command": "gzip a.txt | zgrep -qhw alpha",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "tar list and extraction",
+            "cwd": "/files",
+            "command": "tar -cvf fixture.tar -C /files --exclude '*.csv' sub; tar -tvf fixture.tar; tar -xf fixture.tar -C tmp --strip-components=1; cat tmp/note.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "sub/note.txt\nsub/deep/a.txt\n        10 sub/note.txt\n        11 sub/deep/a.txt\nsub alpha\n",
+            "stderr": "Path not found: /files/tmp/deep\n",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "tar -cvf fixture.tar -C /files --exclude '*.csv' sub; tar -tvf fixture.tar; tar -xf fixture.tar -C tmp --strip-components=1; cat tmp/note.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/fixture.tar",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "archive": "tar"
+                    }
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "tar -cvf fixture.tar -C /files --exclude '*.csv' sub; tar -tvf fixture.tar; tar -xf fixture.tar -C tmp --strip-components=1; cat tmp/note.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/note.txt",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "sub alpha\n"
+                }
+            ]
+        },
+        {
+            "name": "tar gzip archive",
+            "cwd": "/files",
+            "command": "tar -czf fixture.tgz a.txt; tar -tzf fixture.tgz",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "a.txt\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "tar -czf fixture.tgz a.txt; tar -tzf fixture.tgz",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/fixture.tgz",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "archive": "tgz"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "tar stdout and stderr",
+            "cwd": "/files",
+            "command": "tar -cvf - a.txt | tar -tf -",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "a.txt\n",
+            "stderr": "a.txt\n",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "tar invalid input",
+            "cwd": "/files",
+            "command": "tar -tf a.txt",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Input is not a tar archive (shorter than one 512-byte header).",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "Input is not a tar archive (shorter than one 512-byte header).",
+                "context": {
+                    "hint": "The archive is incomplete; fetch or create it again."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "zip round trip",
+            "cwd": "/files",
+            "command": "zip -rjq fixture.zip sub; unzip -l fixture.zip; unzip -t fixture.zip; unzip -p fixture.zip",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "       10  note.txt\n       11  a.txt\n    testing: note.txt   OK\n    testing: a.txt   OK\nsub alpha\ndeep alpha\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "zip -rjq fixture.zip sub; unzip -l fixture.zip; unzip -t fixture.zip; unzip -p fixture.zip",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/fixture.zip",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "archive": "zip"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "unzip extraction flags",
+            "cwd": "/files",
+            "command": "zip -q fixture.zip a.txt; unzip -oq -d tmp fixture.zip; cat tmp/a.txt",
+            "effect": "write",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": {
+                "truncated": false
+            },
+            "final_cwd": "/files",
+            "events": [
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "zip -q fixture.zip a.txt; unzip -oq -d tmp fixture.zip; cat tmp/a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/fixture.zip",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": {
+                        "archive": "zip"
+                    }
+                },
+                {
+                    "operation": "authorize",
+                    "tool": "vfs_exec",
+                    "action": "exec_write",
+                    "subject": "zip -q fixture.zip a.txt; unzip -oq -d tmp fixture.zip; cat tmp/a.txt",
+                    "required_tools": [
+                        "vfs_exec",
+                        "vfs_write"
+                    ],
+                    "action_class": "reversible_edit"
+                },
+                {
+                    "operation": "write",
+                    "path": "/files/tmp/a.txt",
+                    "mode": "overwrite",
+                    "version": null,
+                    "permission_already_checked": true,
+                    "content": "alpha\nbeta\nalpha\nGamma\n"
+                }
+            ]
+        },
+        {
+            "name": "unzip creation is required",
+            "cwd": "/files",
+            "command": "unzip -l a.txt",
+            "effect": "write",
+            "ok": false,
+            "stdout": "",
+            "stderr": "unzip input is not a valid zip archive.",
+            "exit_code": 2,
+            "error": {
+                "code": "invalid_request",
+                "message": "unzip input is not a valid zip archive.",
+                "context": []
+            },
+            "events": []
+        },
+        {
+            "name": "gzip level 2",
+            "cwd": "/files",
+            "command": "gzip -2 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 3",
+            "cwd": "/files",
+            "command": "gzip -3 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 4",
+            "cwd": "/files",
+            "command": "gzip -4 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 5",
+            "cwd": "/files",
+            "command": "gzip -5 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 6",
+            "cwd": "/files",
+            "command": "gzip -6 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 7",
+            "cwd": "/files",
+            "command": "gzip -7 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        },
+        {
+            "name": "gzip level 8",
+            "cwd": "/files",
+            "command": "gzip -8 a.txt | gunzip",
+            "effect": "read",
+            "ok": true,
+            "exit_code": 0,
+            "class": "read-transform",
+            "stdout": "alpha\nbeta\nalpha\nGamma\n",
+            "stderr": "",
+            "truncated": false,
+            "next_cursor": null,
+            "output_truncated": false,
+            "result": [],
+            "final_cwd": "/files",
+            "events": []
+        }
+    ]
+}

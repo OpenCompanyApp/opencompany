@@ -1,0 +1,221 @@
+{
+    "format": "opencompany.vfs-shell/v1",
+    "context": {
+        "agent_id": "agent-1",
+        "workspace_id": "workspace-1",
+        "now": "2026-01-03T03:04:05+00:00",
+        "random_fill": "r"
+    },
+    "fixture_fs": {
+        "/files": null,
+        "/files/.hidden": "alpha\n",
+        "/files/-n": "literal option\n",
+        "/files/a.txt": "alpha\nbeta\nalpha\nGamma\n",
+        "/files/b.txt": "alpha\nbeta two\nGamma\n",
+        "/files/café.txt": "élan\nécho\n",
+        "/files/data.csv": "name,score,team\nAda,7,red\nBob,2,blue\nCy,7,red\n",
+        "/files/empty": "",
+        "/files/gaps.txt": "alpha\n\n  beta\n\tGamma\n",
+        "/files/left.txt": "a 1\nb 2\nc 3\n",
+        "/files/right.txt": "a red\na blue\nc green\n",
+        "/files/sorted-a": "a\nb\nc\n",
+        "/files/sorted-b": "b\nc\nd\n",
+        "/files/obj.json": "{\"name\":\"Ada\",\"ok\":true,\"rows\":[{\"n\":2,\"key\":\"b\"},{\"n\":1,\"key\":\"a\"},{\"n\":3,\"key\":\"a\"}],\"nil\":null}",
+        "/files/paged.ndjson": "{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n",
+        "/files/space name.txt": "named\n",
+        "/files/sub": null,
+        "/files/sub/deep": null,
+        "/files/sub/deep/a.txt": "deep alpha\n",
+        "/files/sub/note.txt": "sub alpha\n",
+        "/files/tmp": null,
+        "/files/bytes.bin": {
+            "base64": "AN9BQkNERQoA"
+        },
+        "/docs": null,
+        "/docs/note": "alpha\nalpha\nend\n",
+        "/records": null,
+        "/records/row.json": "{\"name\":\"Ada\"}"
+    },
+    "cases": [
+        {
+            "name": "host bash refused",
+            "cwd": "/files",
+            "command": "bash",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Host shell execution is not supported by VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Host shell execution is not supported by VFS.",
+                "context": {
+                    "command": "bash",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use VFS commands, Code Mode (code_exec), or direct tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "host sh refused",
+            "cwd": "/files",
+            "command": "sh",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Host shell execution is not supported by VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Host shell execution is not supported by VFS.",
+                "context": {
+                    "command": "sh",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use VFS commands, Code Mode (code_exec), or direct tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "host Python refused",
+            "cwd": "/files",
+            "command": "python",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Host Python execution is not supported by VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Host Python execution is not supported by VFS.",
+                "context": {
+                    "command": "python",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use Code Mode (code_exec) or direct tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "host Python 3 refused",
+            "cwd": "/files",
+            "command": "python3",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Host Python execution is not supported by VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Host Python execution is not supported by VFS.",
+                "context": {
+                    "command": "python3",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use Code Mode (code_exec) or direct tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "curl refused",
+            "cwd": "/files",
+            "command": "curl example.invalid",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Network commands are outside VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Network commands are outside VFS.",
+                "context": {
+                    "command": "curl",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use web_fetch, browser tools, or connection tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "wget refused",
+            "cwd": "/files",
+            "command": "wget example.invalid",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Network commands are outside VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Network commands are outside VFS.",
+                "context": {
+                    "command": "wget",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use web_fetch, browser tools, or connection tools."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "sleep refused",
+            "cwd": "/files",
+            "command": "sleep 1",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Blocking sleeps are not supported by bounded VFS exec.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Blocking sleeps are not supported by bounded VFS exec.",
+                "context": {
+                    "command": "sleep",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use task scheduling or routines outside the VFS shell."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "patch command refused",
+            "cwd": "/files",
+            "command": "patch",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Patch is intentionally a direct permission-aware tool.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Patch is intentionally a direct permission-aware tool.",
+                "context": {
+                    "command": "patch",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use vfs_edit/vfs_patch for targeted docs, files, tasks, lists, table rows, and agent identity/memory edits, or sed -i for regex edits."
+                }
+            },
+            "events": []
+        },
+        {
+            "name": "shell history refused",
+            "cwd": "/files",
+            "command": "history",
+            "effect": "read",
+            "ok": false,
+            "stdout": "",
+            "stderr": "Interactive shell history is not exposed by VFS.",
+            "exit_code": 2,
+            "error": {
+                "code": "unsupported",
+                "message": "Interactive shell history is not exposed by VFS.",
+                "context": {
+                    "command": "history",
+                    "status": "recognized_unsupported",
+                    "suggestion": "Use explicit command transcripts or operation logs outside the VFS shell."
+                }
+            },
+            "events": []
+        }
+    ]
+}
