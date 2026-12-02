@@ -26,7 +26,8 @@ pub(crate) struct ModelOption {
     id: String,
     provider: String,
     provider_name: String,
-    model: String,
+    #[serde(rename = "model")]
+    model_id: String,
     name: String,
     icon: String,
 }
@@ -69,7 +70,7 @@ impl AgentCatalog {
                     id: format!("{}:{model}", provider.id),
                     provider: provider.id.clone(),
                     provider_name: provider.name.clone(),
-                    model,
+                    model_id: model,
                     name,
                     icon: provider
                         .icon

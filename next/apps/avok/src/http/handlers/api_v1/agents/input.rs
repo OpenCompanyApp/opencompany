@@ -98,7 +98,7 @@ impl Input {
     }
 
     /// Reject null for non-nullable patch fields and parse UTC sleep timestamps.
-    pub fn update(&self) -> laravel::Result<ProfileChanges> {
+    pub fn profile(&self) -> laravel::Result<ProfileChanges> {
         let status = self.text("status", false, Some(255))?.flatten();
         if status.as_deref().is_some_and(|value| {
             !matches!(value, "idle" | "working" | "offline" | "awaiting_approval")

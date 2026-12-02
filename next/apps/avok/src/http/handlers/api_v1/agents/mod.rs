@@ -143,7 +143,7 @@ pub(crate) async fn edit_profile(
     log: Inject<EventLog>,
     body: Body,
 ) -> laravel::Result<Json<Value>> {
-    let input = input::body(body)?.update()?;
+    let input = input::body(body)?.profile()?;
     let row = agents::edit_profile(
         &AgentAccess {
             workspace: &workspace,
