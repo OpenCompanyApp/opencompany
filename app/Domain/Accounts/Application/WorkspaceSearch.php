@@ -84,11 +84,18 @@ class WorkspaceSearch
                 continue;
             }
 
+            if ($kind === 'documents') {
+                $documents = $this->matches($actor, $workspace, $term, 'documents', legacy: true)
+                    ->with('author')->limit(50)->get();
+                $results[$kind] = $this->readableDocuments($actor, $workspace, $documents)->take(10)->values();
+
+                continue;
+            }
+
             $matches = $this->matches($actor, $workspace, $term, $kind, legacy: true);
             $results[$kind] = match ($kind) {
                 'messages' => $matches->with(['author', 'channel'])->latest()->limit(20)->get(),
                 'tasks' => $matches->with('agent')->limit(10)->get(),
-                'documents' => $this->readableDocuments($actor, $workspace, $matches->with('author')->limit(50)->get())->take(10)->values(),
                 default => $matches->limit(10)->get(),
             };
         }

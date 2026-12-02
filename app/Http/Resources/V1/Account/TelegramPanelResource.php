@@ -67,7 +67,7 @@ class TelegramPanelResource extends V1Resource
      * Settings requires status summaries and action targets, without raw provider payloads.
      *
      * @param  array<string, mixed>  $fields
-     * @param  array<string, mixed>  $panel
+     * @param  array{operations_logs: array<string, mixed>, operations: array<string, mixed>, repair_candidates: array<string, mixed>}  $panel
      * @return array<string, mixed>
      */
     private function settings(array $fields, array $panel): array
