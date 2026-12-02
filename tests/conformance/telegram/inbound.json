@@ -1,0 +1,555 @@
+[
+    {
+        "update": {
+            "update_id": 99000,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "text": "/topic@ExampleBot agent Iris",
+                "entities": [
+                    {
+                        "type": "bot_command",
+                        "offset": 0,
+                        "length": 17
+                    }
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "/topic@ExampleBot agent Iris",
+            "is_command": true,
+            "media": []
+        }
+    },
+    {
+        "update": {
+            "update_id": 99001,
+            "edited_message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "text": "  a corrected message  ",
+                "effect_id": "502"
+            }
+        },
+        "php": {
+            "update_kind": "edited_message",
+            "text": "a corrected message  \n\nTelegram effect: 502",
+            "is_command": false,
+            "media": []
+        }
+    },
+    {
+        "update": {
+            "update_id": 99002,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "media_group_id": "album-1",
+                "caption": "Attached & ready",
+                "photo": [
+                    {
+                        "file_id": "large",
+                        "file_unique_id": "unique-large",
+                        "file_size": 1200,
+                        "width": 500,
+                        "height": 500
+                    },
+                    {
+                        "file_id": "small",
+                        "file_unique_id": "unique-small",
+                        "file_size": 12,
+                        "width": 50,
+                        "height": 50
+                    }
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "Attached & ready",
+            "is_command": false,
+            "media": [
+                {
+                    "kind": "photo",
+                    "file_id": "large",
+                    "file_unique_id": "unique-large",
+                    "file_name": null,
+                    "mime_type": "image/jpeg"
+                }
+            ]
+        }
+    },
+    {
+        "update": {
+            "update_id": 99003,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "document": {
+                    "file_id": "doc",
+                    "file_unique_id": "unique-doc",
+                    "file_name": "Report <Q4>.pdf"
+                }
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "[Telegram document]",
+            "is_command": false,
+            "media": [
+                {
+                    "kind": "document",
+                    "file_id": "doc",
+                    "file_unique_id": "unique-doc",
+                    "file_name": "Report <Q4>.pdf",
+                    "mime_type": "application/octet-stream"
+                }
+            ]
+        }
+    },
+    {
+        "update": {
+            "update_id": 99004,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "paid_media": {
+                    "star_count": 5,
+                    "paid_media": [
+                        {
+                            "type": "preview",
+                            "width": 250
+                        },
+                        {
+                            "type": "video",
+                            "video": {
+                                "file_id": "paid-video",
+                                "file_unique_id": "unique-paid-video"
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "Telegram paid media\nStars: 5\nItems: 2 (preview, video)",
+            "is_command": false,
+            "media": [
+                {
+                    "kind": "paid_media_video",
+                    "file_id": "paid-video",
+                    "file_unique_id": "unique-paid-video",
+                    "file_name": "paid-media-1.mp4",
+                    "mime_type": "video/mp4"
+                }
+            ]
+        }
+    },
+    {
+        "update": {
+            "update_id": 99005,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "venue": {
+                    "title": "HQ",
+                    "location": {
+                        "latitude": 50.85,
+                        "longitude": 4.35
+                    }
+                }
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "Telegram venue\nTitle: HQ\n\nTelegram location\nLatitude: 50.85\nLongitude: 4.35\nMap: https://maps.google.com/?q=50.85,4.35",
+            "is_command": false,
+            "media": []
+        }
+    },
+    {
+        "update": {
+            "update_id": 99006,
+            "message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "forum_topic_created": {
+                    "name": "Planning",
+                    "icon_color": 7322096
+                }
+            }
+        },
+        "php": {
+            "update_kind": "message",
+            "text": "[Telegram message]",
+            "is_command": false,
+            "media": []
+        }
+    },
+    {
+        "update": {
+            "update_id": 99007,
+            "callback_query": {
+                "id": "callback-1",
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message": {
+                    "message_id": 31,
+                    "date": 1780000000,
+                    "chat": {
+                        "id": -1006123000042,
+                        "type": "supergroup",
+                        "title": "Fixture group"
+                    },
+                    "from": {
+                        "id": 3750000001,
+                        "is_bot": false,
+                        "first_name": "Fixture"
+                    },
+                    "message_thread_id": 4,
+                    "is_topic_message": true,
+                    "text": "Choose"
+                },
+                "data": "approve:fixture",
+                "chat_instance": "ci-1"
+            }
+        },
+        "php": {
+            "update_kind": "callback_query"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99008,
+            "callback_query": {
+                "id": "callback-2",
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "inline_message_id": "inline-1",
+                "data": "inspect:fixture",
+                "chat_instance": "ci-1"
+            }
+        },
+        "php": {
+            "update_kind": "callback_query"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99009,
+            "message_reaction": {
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "message_id": 31,
+                "user": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "date": 1780000000,
+                "old_reaction": [],
+                "new_reaction": [
+                    {
+                        "type": "emoji",
+                        "emoji": "👍"
+                    }
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "message_reaction"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99010,
+            "message_reaction_count": {
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "message_id": 31,
+                "date": 1780000000,
+                "reactions": [
+                    {
+                        "type": {
+                            "type": "emoji",
+                            "emoji": "👍"
+                        },
+                        "total_count": 4
+                    }
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "message_reaction_count"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99011,
+            "my_chat_member": {
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "date": 1780000000,
+                "old_chat_member": {
+                    "status": "left",
+                    "user": {
+                        "id": 3750000001,
+                        "is_bot": false,
+                        "first_name": "Fixture"
+                    }
+                },
+                "new_chat_member": {
+                    "status": "member",
+                    "user": {
+                        "id": 3750000001,
+                        "is_bot": false,
+                        "first_name": "Fixture"
+                    }
+                }
+            }
+        },
+        "php": {
+            "update_kind": "my_chat_member"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99012,
+            "chat_member": {
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "date": 1780000000,
+                "old_chat_member": {
+                    "status": "member",
+                    "user": {
+                        "id": 3750000001,
+                        "is_bot": false,
+                        "first_name": "Fixture"
+                    }
+                },
+                "new_chat_member": {
+                    "status": "left",
+                    "user": {
+                        "id": 3750000001,
+                        "is_bot": false,
+                        "first_name": "Fixture"
+                    }
+                }
+            }
+        },
+        "php": {
+            "update_kind": "chat_member"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99013,
+            "deleted_business_messages": {
+                "business_connection_id": "business-1",
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "message_ids": [
+                    31,
+                    32
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "deleted_business_messages"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99014,
+            "inline_query": {
+                "id": "query-1",
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "query": "launch",
+                "offset": ""
+            }
+        },
+        "php": {
+            "update_kind": "inline_query"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99015,
+            "guest_message": {
+                "message_id": 31,
+                "date": 1780000000,
+                "chat": {
+                    "id": -1006123000042,
+                    "type": "supergroup",
+                    "title": "Fixture group"
+                },
+                "from": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "message_thread_id": 4,
+                "is_topic_message": true,
+                "guest_query_id": "guest-1",
+                "text": "Hello"
+            }
+        },
+        "php": {
+            "update_kind": "guest_message",
+            "text": "Hello",
+            "is_command": false,
+            "media": []
+        }
+    },
+    {
+        "update": {
+            "update_id": 99016,
+            "poll_answer": {
+                "poll_id": "poll-1",
+                "user": {
+                    "id": 3750000001,
+                    "is_bot": false,
+                    "first_name": "Fixture"
+                },
+                "option_ids": [
+                    1
+                ]
+            }
+        },
+        "php": {
+            "update_kind": "poll_answer"
+        }
+    },
+    {
+        "update": {
+            "update_id": 99017,
+            "future_update": {
+                "x": 1
+            }
+        },
+        "php": {
+            "update_kind": "unknown"
+        }
+    }
+]
