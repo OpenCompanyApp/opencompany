@@ -267,12 +267,12 @@ const filters = ref({
 
 const filteredEvents = computed(() => {
   return (events.value ?? []).filter((event) => {
-    if (event.creator?.type === 'agent') return filters.agentEvents
+    if (event.creator?.type === 'agent') return filters.value.agentEvents
     const user = session.value?.user.id
     if (user && event.creator_id !== user && event.attendees.some(attendee => attendee.user_id === user)) {
-      return filters.attending
+      return filters.value.attending
     }
-    return filters.myEvents
+    return filters.value.myEvents
   })
 })
 

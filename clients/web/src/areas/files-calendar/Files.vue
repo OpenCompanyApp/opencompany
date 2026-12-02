@@ -101,8 +101,8 @@
                 @dblclick="openFile(file)"
               >
                 <!-- Thumbnail for images -->
-                <div v-if="file.mime_type?.startsWith('image/') && file.downloadUrl" class="w-12 h-12 rounded-md overflow-hidden bg-neutral-100 dark:bg-neutral-800">
-                  <img :src="file.downloadUrl" :alt="file.name" class="w-full h-full object-cover" loading="lazy" />
+                <div v-if="file.mime_type?.startsWith('image/') && file.download_url" class="w-12 h-12 rounded-md overflow-hidden bg-neutral-100 dark:bg-neutral-800">
+                  <img :src="file.download_url" :alt="file.name" class="w-full h-full object-cover" loading="lazy" />
                 </div>
                 <FileIcon
                   v-else

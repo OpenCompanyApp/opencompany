@@ -24,10 +24,10 @@ export const calendarColorClasses: Record<CalendarColor, string> = {
   indigo: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 dark:hover:bg-indigo-900/60',
 }
 
-export function getCalendarColorHex(color?: string): string {
+export function getCalendarColorHex(color?: string | null): string {
   return calendarColorHex[(color || 'blue') as CalendarColor] || calendarColorHex.blue
 }
 
-export function getCalendarColorClasses(color?: string): string {
+export function getCalendarColorClasses(color?: string | null): string {
   return calendarColorClasses[(color || 'blue') as CalendarColor] || calendarColorClasses.blue
 }

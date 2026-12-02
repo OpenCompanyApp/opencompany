@@ -576,7 +576,7 @@ const getEventStyleDay = (event: CalendarEvent): Record<string, string> => {
 }
 
 // Schedule view helpers
-const eventColorValue = (color?: string): string => getCalendarColorHex(color)
+const eventColorValue = (color?: string | null): string => getCalendarColorHex(color)
 
 const formatEventTime = (event: CalendarEvent): string => {
   const start = new Date(event.start_at)

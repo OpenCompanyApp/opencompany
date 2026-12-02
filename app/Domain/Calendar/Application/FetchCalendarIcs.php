@@ -31,6 +31,11 @@ class FetchCalendarIcs
                     break;
                 }
 
+                // Use the canonical authority checked by the guard. In
+                // particular, a trailing dot must not bypass the cURL pin.
+                $uri = new Uri($url);
+                $host = str_contains($target['host'], ':') ? '['.$target['host'].']' : $target['host'];
+                $url = (string) $uri->withHost($host);
                 $curl = [CURLOPT_PROXY => ''];
                 if (! filter_var($target['host'], FILTER_VALIDATE_IP)) {
                     $addresses = array_map(fn (string $ip) => str_contains($ip, ':') ? "[{$ip}]" : $ip, $target['ips']);
