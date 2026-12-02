@@ -64,8 +64,8 @@ Rutger answered the open questions (§5) on 2026-12-02:
 | Q3 | **As much cleanup as possible: "pristine quality".** `/api/v1` is a clean contract, not a version prefix on today's shapes (rules below). |
 | Q4 | Workspace in the path: `/api/v1/workspaces/{workspace}/…`. |
 | Q5 | Cookie session through `/api/v1/auth/*` now; device session tokens (cookie or bearer) with GIN-1754. |
-| Q6 | Start now; the contract comes first. |
-| Q7–Q9 | Accepted as recommended: TanStack Query without Pinia, openapi-typescript + openapi-fetch, `/next/` during migration. |
+| Q8 | Start now; the contract comes first. |
+| Q6, Q7, Q9 | Taken as recommended (Rutger asked for an autonomous implementation): TanStack Query without Pinia, openapi-typescript + openapi-fetch, `/next/` during migration. |
 
 What Q3 means for `/api/v1` (the full rules live in
 [API v1 conventions](../architecture/api-v1-conventions.md), written in M1):
