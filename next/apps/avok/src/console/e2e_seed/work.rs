@@ -3,7 +3,8 @@
 use crate::{
     http::auth::AuthorizedWorkspace,
     models::{
-        runtime::{RunTask, seed_fixture_agent},
+        agents,
+        runtime::RunTask,
         work::tasks::{self, TaskDraft},
         workspace_scope::WorkspaceScope,
     },
@@ -14,7 +15,11 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
     let scope = workspace.scope();
     scope
         .serialize(async || {
-            let agent = seed_fixture_agent(scope).await?;
+            let agent = agents::fixture_agent(scope, "Test Agent")
+                .await?
+                .ok_or_else(|| {
+                    laravel::Error::msg("The Work fixture requires the seeded Test Agent.")
+                })?;
             for mode in ["Light", "Dark"] {
                 let root = task_fixture(
                     scope,
@@ -41,7 +46,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
                 )
                 .await?;
                 let title = format!("Review access request ({mode})");
-                crate::models::work::approvals::seed_preview(scope, &agent, &title).await?;
+                crate::models::work::approvals::seed_preview(scope, &agent.id, &title).await?;
             }
             Ok(())
         })

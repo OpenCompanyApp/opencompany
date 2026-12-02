@@ -64,8 +64,6 @@ pub struct RunTask {
     pub workspace_id: Uuid,
     pub status: String,
     pub title: String,
-    #[column("type")]
-    pub kind: String,
     pub source: Option<String>,
     pub priority: String,
     pub created_at: Option<Timestamp>,

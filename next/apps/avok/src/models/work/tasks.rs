@@ -83,7 +83,7 @@ impl TaskDraft {
             changes = changes.set(RunTask::description, value)?;
         }
         if let Some(value) = self.kind.clone() {
-            changes = changes.set(RunTask::kind, value)?;
+            changes = changes.set(RunTask::r#type, value)?;
         }
         if let Some(value) = self.priority.clone() {
             changes = changes.set(RunTask::priority, value)?;
@@ -274,7 +274,7 @@ pub(crate) async fn root_page(
         filters
             .channel_id
             .map(|value| RunTask::channel_id.eq(value)),
-        filters.kind.map(|value| RunTask::kind.eq(value)),
+        filters.kind.map(|value| RunTask::r#type.eq(value)),
         filters.priority.map(|value| RunTask::priority.eq(value)),
         filters.source.map(|value| RunTask::source.eq(value)),
         filters.search.map(|value| {

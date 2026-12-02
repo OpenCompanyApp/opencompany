@@ -245,7 +245,7 @@ pub(crate) async fn summary(
     let scope = access.scope();
     let (subtasks, steps, completed_steps) = repository::progress(scope, readable, task.id).await?;
     Ok(json!({
-        "id": task.id, "title": task.title, "description": task.description, "type": task.kind,
+        "id": task.id, "title": task.title, "description": task.description, "type": task.r#type,
         "status": task.status, "priority": task.priority, "source": task.source,
         "agent_id": task.agent_id, "requester_id": task.requester_id, "channel_id": task.channel_id,
         "list_item_id": task.list_item_id, "parent_task_id": task.parent_task_id,
