@@ -48,6 +48,7 @@ pub struct Routine {
     pub created_by_id: Option<String>,
     pub last_result: Option<Value>,
     pub deleted_at: Option<Timestamp>,
+    pub purge_approval_id: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
@@ -150,6 +151,21 @@ pub(crate) struct RoutineWrite {
     pub deleted_at: Option<Option<Timestamp>>,
 }
 
+/// Attach one Work approval to the currently locked routine trash visit.
+pub(crate) async fn attach_purge(
+    scope: &WorkspaceScope,
+    id: &str,
+    approval: &str,
+) -> laravel::Result<()> {
+    WorkspaceScope::update::<Routine>(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default().set(Routine::purge_approval_id, Some(approval.to_owned()))?,
+    )
+    .await?;
+    Ok(())
+}
+
 /// Bind all writes through the tenant scope. Callers hold the workspace fence
 /// while constructing a patch from persisted state.
 pub(crate) async fn save(
@@ -160,6 +176,10 @@ pub(crate) async fn save(
 ) -> laravel::Result<Routine> {
     let now = Timestamp::now();
     let mut changes = ScopedChanges::default().set(Routine::updated_at, now)?;
+    if write.deleted_at.is_some() {
+        changes = changes.set(Routine::purge_approval_id, None::<String>)?;
+    }
+
     macro_rules! fields {
         ($($field:ident),+ $(,)?) => {
             $(if let Some(value) = write.$field {
