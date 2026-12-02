@@ -63,8 +63,14 @@ impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
 
     /// Check the ordering values against the collection's ID and key constraints.
     pub(crate) fn check_cursor(&self, valid: impl Fn(&Option<K>, &I) -> bool) -> Result<()> {
-        if self.cursor.as_ref().is_some_and(|cursor| !valid(&cursor.key, &cursor.id)) {
-            return Err(InvalidInput::new().with("cursor", "The cursor is invalid.").into());
+        if self
+            .cursor
+            .as_ref()
+            .is_some_and(|cursor| !valid(&cursor.key, &cursor.id))
+        {
+            return Err(InvalidInput::new()
+                .with("cursor", "The cursor is invalid.")
+                .into());
         }
         Ok(())
     }
