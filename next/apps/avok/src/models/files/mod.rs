@@ -15,6 +15,7 @@ pub struct WorkspaceFile {
     pub id: String,
     pub workspace_id: Uuid,
     pub name: String,
+    pub parent_id: Option<String>,
     pub is_folder: bool,
     pub storage_disk: Option<String>,
     pub storage_path: Option<String>,
@@ -133,4 +134,27 @@ pub(crate) async fn trash_document_file(
     )
     .await?;
     Ok(())
+}
+
+/// Check a live workspace folder grant target without loading file bytes.
+pub(crate) async fn folder_exists(scope: &WorkspaceScope, id: &str) -> laravel::Result<bool> {
+    scope
+        .query::<WorkspaceFile>()
+        .filter(WorkspaceFile::id.eq(id))
+        .filter(WorkspaceFile::is_folder.eq(true))
+        .filter(WorkspaceFile::deleted_at.is_null())
+        .exists()
+        .await
+}
+
+/// List live file folders in display order for the agent grant picker.
+pub(crate) async fn folders(scope: &WorkspaceScope) -> laravel::Result<Vec<WorkspaceFile>> {
+    scope
+        .query::<WorkspaceFile>()
+        .filter(WorkspaceFile::is_folder.eq(true))
+        .filter(WorkspaceFile::deleted_at.is_null())
+        .order_by(WorkspaceFile::name.asc())
+        .order_by(WorkspaceFile::id.asc())
+        .get()
+        .await
 }

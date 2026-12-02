@@ -1,0 +1,269 @@
+//! Shared system-document layout for agent settings and runtime prompts.
+
+use laravel::{str::Uuid, time::Timestamp};
+
+use super::{
+    super::{
+        docs::{DocumentHeader, purge},
+        workspace_scope::{ScopedChanges, WorkspaceScope},
+    },
+    Agent,
+};
+
+pub(crate) use super::super::docs::Document as IdentityDoc;
+
+/// Resolve the three fixed filenames. Prefer the current memory folder, with
+/// fallback for installations where MEMORY.md lived alongside identity.
+pub(crate) async fn files(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+) -> laravel::Result<Vec<IdentityDoc>> {
+    let Some(root) = root(scope, agent).await? else {
+        return Ok(Vec::new());
+    };
+    files_in_root(scope, &root.id).await
+}
+
+async fn files_in_root(scope: &WorkspaceScope, root: &str) -> laravel::Result<Vec<IdentityDoc>> {
+    let identity = find_item(scope, Some(root), "identity", true).await?;
+    let memory = find_item(scope, Some(root), "memory", true).await?;
+    let mut files = Vec::new();
+    if let Some(folder) = &identity {
+        for title in ["IDENTITY.md", "INSTRUCTIONS.md"] {
+            if let Some(doc) = find_item(scope, Some(&folder.id), title, false).await? {
+                files.push(doc);
+            }
+        }
+    }
+    let mut memory_doc = None;
+    if let Some(folder) = memory {
+        memory_doc = find_item(scope, Some(&folder.id), "MEMORY.md", false).await?;
+    }
+    if memory_doc.is_none()
+        && let Some(folder) = identity
+    {
+        memory_doc = find_item(scope, Some(&folder.id), "MEMORY.md", false).await?;
+    }
+    files.extend(memory_doc);
+    Ok(files)
+}
+
+/// Follow only a live system folder. When the legacy profile omitted the
+/// pointer, resolve by slug and the agent's original authorship.
+async fn root(scope: &WorkspaceScope, agent: &Agent) -> laravel::Result<Option<IdentityDoc>> {
+    if let Some(id) = &agent.docs_folder_id {
+        return scope
+            .query::<IdentityDoc>()
+            .filter(IdentityDoc::id.eq(id.as_str()))
+            .filter(IdentityDoc::is_folder.eq(true))
+            .filter(IdentityDoc::is_system.eq(true))
+            .filter(IdentityDoc::deleted_at.is_null())
+            .first()
+            .await;
+    }
+    let Some(parent) = find_item(scope, None, "agents", true).await? else {
+        return Ok(None);
+    };
+    scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::parent_id.eq(parent.id))
+        .filter(IdentityDoc::title.eq(folder_name(agent)))
+        .filter(IdentityDoc::author_id.eq(agent.id.as_str()))
+        .filter(IdentityDoc::is_folder.eq(true))
+        .filter(IdentityDoc::is_system.eq(true))
+        .filter(IdentityDoc::deleted_at.is_null())
+        .order_by(IdentityDoc::id.asc())
+        .first()
+        .await
+}
+
+async fn find_item(
+    scope: &WorkspaceScope,
+    parent: Option<&str>,
+    title: &str,
+    folder: bool,
+) -> laravel::Result<Option<IdentityDoc>> {
+    let parent = parent.map_or_else(
+        || IdentityDoc::parent_id.is_null(),
+        |id| IdentityDoc::parent_id.eq(id),
+    );
+    scope
+        .query::<IdentityDoc>()
+        .filter(parent)
+        .filter(IdentityDoc::title.eq(title))
+        .filter(IdentityDoc::is_folder.eq(folder))
+        .filter(IdentityDoc::is_system.eq(true))
+        .filter(IdentityDoc::deleted_at.is_null())
+        .order_by(IdentityDoc::id.asc())
+        .first()
+        .await
+}
+
+fn folder_name(agent: &Agent) -> String {
+    let ascii = deunicode::deunicode(&agent.name).to_ascii_lowercase();
+    let slug = ascii
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
+    if slug.is_empty() {
+        return agent.id.clone();
+    }
+    slug.chars().take(255).collect()
+}
+
+async fn insert_item(
+    scope: &WorkspaceScope,
+    author: &str,
+    parent: Option<&str>,
+    title: &str,
+    folder: bool,
+    content: &str,
+) -> laravel::Result<IdentityDoc> {
+    let now = Timestamp::now();
+    WorkspaceScope::create::<IdentityDoc>(
+        scope,
+        Uuid::new_v4().to_string(),
+        (),
+        ScopedChanges::default()
+            .set(IdentityDoc::title, title)?
+            .set(IdentityDoc::content, content)?
+            .set(IdentityDoc::content_token, Uuid::new_v4().to_string())?
+            .set(IdentityDoc::author_id, author)?
+            .set(IdentityDoc::parent_id, parent.map(str::to_owned))?
+            .set(IdentityDoc::is_folder, folder)?
+            .set(IdentityDoc::is_system, true)?
+            .set(IdentityDoc::created_at, now)?
+            .set(IdentityDoc::updated_at, now)?,
+    )
+    .await?
+    .ok_or_else(|| laravel::Error::msg("Agent document insert returned no row."))
+}
+
+async fn folder(
+    scope: &WorkspaceScope,
+    author: &str,
+    parent: Option<&str>,
+    title: &str,
+) -> laravel::Result<IdentityDoc> {
+    match find_item(scope, parent, title, true).await? {
+        Some(doc) => Ok(doc),
+        None => insert_item(scope, author, parent, title, true, "").await,
+    }
+}
+
+/// Provision the complete shared prompt and memory layout while the workspace
+/// provisioning lock is held. Duplicate display names get independent trees.
+pub(crate) async fn provision(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    owner: &str,
+    content: [&str; 3],
+) -> laravel::Result<String> {
+    let base = folder(scope, owner, None, "agents").await?;
+    let root = insert_item(
+        scope,
+        &agent.id,
+        Some(&base.id),
+        &folder_name(agent),
+        true,
+        "",
+    )
+    .await?;
+    let identity = folder(scope, &agent.id, Some(&root.id), "identity").await?;
+    let memory = folder(scope, &agent.id, Some(&root.id), "memory").await?;
+    for (title, parent, text) in [
+        ("IDENTITY.md", &identity.id, content[0]),
+        ("INSTRUCTIONS.md", &identity.id, content[1]),
+        ("MEMORY.md", &memory.id, content[2]),
+    ] {
+        insert_item(scope, &agent.id, Some(parent), title, false, text).await?;
+    }
+    for name in ["topics", "logs", "peers"] {
+        let sub = folder(scope, &agent.id, Some(&memory.id), name).await?;
+        if name == "peers" {
+            for kind in ["users", "agents"] {
+                folder(scope, &agent.id, Some(&sub.id), kind).await?;
+            }
+        }
+    }
+    Ok(root.id)
+}
+
+/// Replace a fixed file, lazily provisioning its slot in an existing legacy tree.
+pub(crate) async fn replace_file(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    title: &str,
+    content: &str,
+) -> laravel::Result<Option<IdentityDoc>> {
+    let Some(root) = root(scope, agent)
+        .await?
+        .filter(|root| root.author_id == agent.id)
+    else {
+        return Ok(None);
+    };
+    if let Some(doc) = files_in_root(scope, &root.id)
+        .await?
+        .into_iter()
+        .find(|doc| doc.title == title)
+    {
+        let id = doc.id;
+        WorkspaceScope::update(
+            scope,
+            id.clone(),
+            ScopedChanges::default()
+                .set(IdentityDoc::content, content)?
+                .set(IdentityDoc::content_token, Uuid::new_v4().to_string())?
+                .set(IdentityDoc::updated_at, Timestamp::now())?,
+        )
+        .await?;
+        return scope.find::<IdentityDoc>(id).await;
+    }
+    let slot = if title == "MEMORY.md" {
+        "memory"
+    } else {
+        "identity"
+    };
+    let parent = folder(scope, &agent.id, Some(&root.id), slot).await?;
+    insert_item(scope, &agent.id, Some(&parent.id), title, false, content)
+        .await
+        .map(Some)
+}
+
+/// Remove only the agent-owned root and preserve the shared folder, which
+/// older installations attributed to the first agent.
+pub(crate) async fn remove_tree(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    actor: &str,
+) -> laravel::Result<()> {
+    if let Some(root) = root(scope, agent).await?
+        && root.author_id == agent.id
+        && root.parent_id.is_some()
+    {
+        purge(scope, &root.id).await?;
+    }
+    if let Some(base) = find_item(scope, None, "agents", true).await?
+        && base.author_id == agent.id
+    {
+        WorkspaceScope::update(
+            scope,
+            base.id,
+            ScopedChanges::default().set(IdentityDoc::author_id, actor)?,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Resolve one document-folder grant target in the owning workspace.
+pub(crate) async fn folder_exists(scope: &WorkspaceScope, id: &str) -> laravel::Result<bool> {
+    scope
+        .query::<DocumentHeader>()
+        .filter(DocumentHeader::id.eq(id))
+        .filter(DocumentHeader::is_folder.eq(true))
+        .filter(DocumentHeader::deleted_at.is_null())
+        .exists()
+        .await
+}

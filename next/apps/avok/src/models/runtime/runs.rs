@@ -1,6 +1,8 @@
 //! Durable run lifecycle. Queue deliveries compete for the same fenced lease
 //! and only admitted semantic attempts consume the retry budget.
 
+use crate::models::agents::find_agent as active_agent;
+
 use laravel::{
     model::{Column, model},
     pagination::{CursorPaginator, Paginate},
@@ -57,6 +59,7 @@ impl WorkspaceOwned for AgentRun {
 /// The task projection needed to keep workspace-visible lifecycle in sync.
 #[model(table = "tasks")]
 pub struct RunTask {
+    pub r#type: String,
     pub id: Uuid,
     pub workspace_id: Uuid,
     pub status: String,
@@ -86,44 +89,9 @@ impl WorkspaceOwned for RunTask {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
-/// Projection of a workspace agent. Filtering by workspace excludes detached
-/// agents and installation-wide human rows before decoding workspace_id.
-#[model(table = "users")]
-pub(super) struct RuntimeAgent {
-    id: String,
-    pub name: String,
-    pub brain: Option<String>,
-    pub docs_folder_id: Option<String>,
-    workspace_id: Uuid,
-    #[column("type")]
-    kind: String,
-    status: String,
-    sleeping_until: Option<Timestamp>,
-}
-
-impl ScopedModel for RuntimeAgent {
-    type Owner = Direct;
-}
-
-impl WorkspaceOwned for RuntimeAgent {
-    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
-}
-
 /// Check agent identity under the same workspace predicate used by admission.
 pub(super) async fn agent_exists(scope: &WorkspaceScope, id: &str) -> laravel::Result<bool> {
     Ok(active_agent(scope, id).await?.is_some())
-}
-
-pub(super) async fn active_agent(
-    scope: &WorkspaceScope,
-    id: &str,
-) -> laravel::Result<Option<RuntimeAgent>> {
-    scope
-        .query::<RuntimeAgent>()
-        .filter(RuntimeAgent::id.eq(id))
-        .filter(RuntimeAgent::kind.eq("agent"))
-        .first()
-        .await
 }
 
 /// Cap the runnable sources separately from arbitrary queue input.
@@ -942,4 +910,31 @@ async fn finish(
     )
     .await?;
     Ok(())
+}
+
+/// Count an agent's visible tasks and fetch its ten most recent previews.
+/// Private channels must be filtered before querying or aggregating tasks.
+pub(crate) async fn overview_tasks(
+    scope: &WorkspaceScope,
+    agent_id: &str,
+    channel_ids: Vec<String>,
+) -> laravel::Result<(u64, u64, Vec<RunTask>)> {
+    let visible = || {
+        scope
+            .query::<RunTask>()
+            .filter(RunTask::agent_id.eq(agent_id))
+            .filter(RunTask::channel_id.is_null() | RunTask::channel_id.is_in(channel_ids.clone()))
+    };
+    let total = visible().count().await?;
+    let completed = visible()
+        .filter(RunTask::status.eq("completed"))
+        .count()
+        .await?;
+    let recent = visible()
+        .order_by(RunTask::created_at.desc())
+        .order_by(RunTask::id.desc())
+        .limit(10)
+        .get()
+        .await?;
+    Ok((total, completed, recent))
 }

@@ -5,3 +5,6 @@ pub mod docs;
 pub mod events;
 pub mod runtime;
 pub mod tables_lists;
+
+pub(crate) mod agents;
+pub(crate) mod people;

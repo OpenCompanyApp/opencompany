@@ -10,6 +10,8 @@ use laravel::{
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
 
+use crate::domains::agents::avatar;
+
 /// The SPA build root and the path prefix configured when building its assets.
 pub(crate) struct Spa {
     distribution: PathBuf,
@@ -74,6 +76,13 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
     let path = request.uri().path();
     if path == "/api" || path.starts_with("/api/") || path == "/up" || path.starts_with("/up/") {
         return Err(laravel::abort(404));
+    }
+    if path == avatar::PREFIX
+        || path
+            .strip_prefix(avatar::PREFIX)
+            .is_some_and(|tail| tail.starts_with('/'))
+    {
+        return Ok(Response::new(StatusCode::NOT_FOUND));
     }
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
     let html_navigation = is_navigation(path, request.header("accept"));

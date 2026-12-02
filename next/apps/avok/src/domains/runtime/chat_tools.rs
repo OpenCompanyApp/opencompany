@@ -39,17 +39,7 @@ struct ReadChannel(Arc<dyn ChatToolAccess>);
 #[async_trait]
 impl Tool for ReadChannel {
     fn spec(&self) -> ToolSpec {
-        ToolSpec {
-            definition: ToolDefinition {
-                name: "read_channel".into(),
-                description: "Read the recent messages in the current conversation.".into(),
-                parameters: json!({"type": "object", "additionalProperties": false}),
-            },
-            action_class: ActionClass::Read,
-            source: ToolSource::BuiltIn,
-            model_visible: true,
-            definition_revision: None,
-        }
+        read_channel_spec()
     }
 
     async fn execute(&self, context: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
@@ -62,22 +52,7 @@ struct SendMessage(Arc<dyn ChatToolAccess>);
 #[async_trait]
 impl Tool for SendMessage {
     fn spec(&self) -> ToolSpec {
-        ToolSpec {
-            definition: ToolDefinition {
-                name: "send_message".into(),
-                description: "Send a message to the current internal conversation.".into(),
-                parameters: json!({
-                    "type": "object",
-                    "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 12000}},
-                    "required": ["text"],
-                    "additionalProperties": false,
-                }),
-            },
-            action_class: ActionClass::ReversibleEdit,
-            source: ToolSource::BuiltIn,
-            model_visible: true,
-            definition_revision: None,
-        }
+        send_message_spec()
     }
 
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value> {
@@ -86,4 +61,43 @@ impl Tool for SendMessage {
             .ok_or_else(|| laravel::Error::msg("Message text is required."))?;
         self.0.send_current_channel(context, text).await
     }
+}
+
+fn read_channel_spec() -> ToolSpec {
+    ToolSpec {
+        definition: ToolDefinition {
+            name: "read_channel".into(),
+            description: "Read the recent messages in the current conversation.".into(),
+            parameters: json!({"type": "object", "additionalProperties": false}),
+        },
+        action_class: ActionClass::Read,
+        source: ToolSource::BuiltIn,
+        model_visible: true,
+        definition_revision: None,
+    }
+}
+
+fn send_message_spec() -> ToolSpec {
+    ToolSpec {
+        definition: ToolDefinition {
+            name: "send_message".into(),
+            description: "Send a message to the current internal conversation.".into(),
+            parameters: json!({
+                "type": "object",
+                "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 12000}},
+                "required": ["text"],
+                "additionalProperties": false,
+            }),
+        },
+        action_class: ActionClass::ReversibleEdit,
+        source: ToolSource::BuiltIn,
+        model_visible: true,
+        definition_revision: None,
+    }
+}
+
+/// Expose the built-in chat tool specifications without creating an executable
+/// registry or resolving host credentials for an agent settings read.
+pub(crate) fn chat_tool_specs() -> [ToolSpec; 2] {
+    [read_channel_spec(), send_message_spec()]
 }

@@ -693,7 +693,7 @@ pub(crate) async fn append_authorization_entry(
         ));
     }
     db::transaction(async move |_| {
-        db::query!("SELECT id FROM public.workspaces WHERE id = {workspace_id} FOR UPDATE")
+        db::query!("SELECT id FROM public.workspaces WHERE id = {workspace_id} FOR NO KEY UPDATE")
             .select_one().await?.ok_or_else(|| laravel::abort(404))?;
         let previous = db::query!("SELECT sequence, entry_hash FROM public.authorization_ledger_entries
                                   WHERE workspace_id = {workspace_id} ORDER BY sequence DESC LIMIT 1")
@@ -1020,4 +1020,93 @@ pub(crate) async fn table_retention_workspaces(
         .iter()
         .map(|row| row.try_get("workspace_id"))
         .collect()
+}
+
+/// Resolve global human profiles through a fixed workspace membership join.
+/// The directional keyset keeps both forward and reverse reads indexable and bounded.
+pub(super) async fn directory_people(
+    scope: &WorkspaceScope,
+    person: Option<&str>,
+    cursor: Option<&super::directory_page::DirectoryCursor>,
+    limit: u32,
+) -> laravel::Result<Vec<super::people::Person>> {
+    let workspace = scope.id();
+    let edge_name = cursor.map(|edge| edge.name.as_str());
+    let edge_id = cursor.map(|edge| edge.id.as_str());
+    let forward = cursor.is_none_or(|edge| edge.next);
+    let limit = i64::from(limit);
+    db::query!(
+        "SELECT u.id, u.name, u.email, u.avatar AS avatar_url, u.presence,
+                to_char(u.last_seen_at, 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS last_seen_at,
+                to_char(COALESCE(u.created_at, TIMESTAMP '1970-01-01'), 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') AS created_at
+         FROM public.workspace_members m JOIN public.users u ON u.id = m.user_id
+         WHERE m.workspace_id = {workspace} AND u.type = 'human'
+           AND ({person}::text IS NULL OR u.id = {person})
+           AND ({edge_id}::text IS NULL
+                OR ({forward} AND (u.name, u.id) > ({edge_name}, {edge_id}))
+                OR (NOT {forward} AND (u.name, u.id) < ({edge_name}, {edge_id})))
+         ORDER BY CASE WHEN {forward} THEN u.name END, CASE WHEN {forward} THEN u.id END,
+                  CASE WHEN NOT {forward} THEN u.name END DESC, CASE WHEN NOT {forward} THEN u.id END DESC
+         LIMIT {limit}"
+    ).select_as().await
+}
+
+/// Mutate only the caller's human account while their path membership exists.
+/// Row locking ensures parallel tabs compare against the latest status.
+pub(super) async fn record_heartbeat(
+    scope: &WorkspaceScope,
+    actor: &str,
+    presence: &str,
+) -> laravel::Result<Option<bool>> {
+    let workspace = scope.id();
+    db::query!(
+        "WITH prior AS (
+            SELECT u.id, u.presence FROM public.users u
+            WHERE u.id = {actor} AND u.type = 'human' AND EXISTS (
+                SELECT 1 FROM public.workspace_members m WHERE m.user_id = u.id AND m.workspace_id = {workspace}
+            ) FOR UPDATE OF u
+         )
+         UPDATE public.users u SET presence = {presence}, last_seen_at = timezone('UTC', now()),
+                                   updated_at = timezone('UTC', now())
+         FROM prior WHERE u.id = prior.id RETURNING u.presence IS DISTINCT FROM prior.presence AS changed"
+    ).select_one().await?.map(|row| row.try_get("changed")).transpose()
+}
+
+/// Other workspaces in which the already-authenticated human has a membership.
+/// The publisher refreshes read authority independently for each workspace.
+pub(super) async fn presence_workspaces(
+    scope: &WorkspaceScope,
+    actor: &str,
+) -> laravel::Result<Vec<Uuid>> {
+    let workspace = scope.id();
+    db::query!(
+        "SELECT workspace_id FROM public.workspace_members WHERE user_id = {actor} AND workspace_id <> {workspace}"
+    ).select().await?.into_iter().map(|row| row.try_get("workspace_id")).collect()
+}
+
+/// Convert retained history's foreign-key violation to the v1 conflict status.
+pub(super) fn agent_removal_error(error: laravel::Error) -> laravel::Error {
+    if db::is_foreign_key_violation(&error) {
+        return laravel::abort(409);
+    }
+    error
+}
+
+/// Attach the synthetic teammate to the authorized browser fixture workspace.
+pub(crate) async fn seed_directory_member(scope: &WorkspaceScope) -> laravel::Result<()> {
+    db::transaction(async move |_| {
+        lock_onboarding().await?;
+        let teammate = match account_by_email("teammate@example.test").await? {
+            Some(person) => person.id,
+            None => {
+                let teammate = laravel::str::uuid().to_string();
+                db::query!("INSERT INTO public.users (id, name, email, type, created_at, updated_at)
+                           VALUES ({teammate}, 'Test Teammate', 'teammate@example.test', 'human', timezone('UTC', now()), timezone('UTC', now()))")
+                    .insert().await?;
+                teammate
+            }
+        };
+        attach_member(scope.id(), &teammate, "member").await?;
+        Ok(())
+    }).await
 }

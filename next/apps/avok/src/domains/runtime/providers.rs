@@ -76,14 +76,60 @@ pub trait CodexCredentials: Send + Sync {
 }
 
 #[derive(Default, Deserialize)]
-struct WorkspaceSettings {
+pub(crate) struct WorkspaceSettings {
     api_key: Option<String>,
     url: Option<String>,
-    default_model: Option<String>,
+    pub(crate) default_model: Option<String>,
     #[serde(default)]
-    models: Value,
+    pub(crate) models: Value,
     #[serde(default)]
-    enabled_models: Vec<String>,
+    pub(crate) enabled_models: Vec<String>,
+}
+
+/// Load the runtime's default workspace configuration. An absent row means
+/// inherit installation defaults. A disabled row blocks that inheritance.
+pub(crate) async fn workspace_settings(
+    scope: &WorkspaceScope,
+    provider: &str,
+    encrypter: &Encrypter,
+) -> laravel::Result<Option<WorkspaceSettings>> {
+    match provider_settings(scope, provider).await? {
+        Some(row) if !row.enabled => Ok(None),
+        Some(row) => {
+            let plain = encrypter
+                .decrypt_string(&row.config)
+                .map_err(|_| laravel::Error::msg("Provider settings could not be decrypted."))?;
+            let config = serde_json::from_str(&plain)
+                .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?;
+            Ok(Some(config))
+        }
+        None => Ok(Some(WorkspaceSettings::default())),
+    }
+}
+
+/// Check supported configuration modes for the model picker without resolving
+/// remote endpoints, refreshing credentials or exposing their values.
+pub(crate) fn configured(
+    provider: &opencompany_ai::ProviderInfo,
+    defaults: &ProviderDefaults,
+    settings: &WorkspaceSettings,
+) -> bool {
+    let install = defaults.providers.get(&provider.id);
+    let inherited_url = install
+        .and_then(|config| nonempty(config.url.as_deref()))
+        .or(provider.default_url.as_deref());
+    let workspace_url = nonempty(settings.url.as_deref());
+    match provider.auth {
+        AuthMode::None => workspace_url.or(inherited_url).is_some(),
+        AuthMode::Oauth => false,
+        AuthMode::ApiKey => {
+            nonempty(settings.api_key.as_deref()).is_some()
+                || (workspace_url.is_none_or(|url| {
+                    Some(url.trim_end_matches('/'))
+                        == inherited_url.map(|url| url.trim_end_matches('/'))
+                }) && install.is_some_and(|config| nonempty(config.key.as_deref()).is_some()))
+        }
+    }
 }
 
 /// Resolved model and audit attribution. The transport owns its credentials.
@@ -126,19 +172,9 @@ impl ProviderResolver<'_> {
             .catalog
             .provider(provider_key)
             .ok_or_else(|| laravel::Error::msg("Agent provider is unknown."))?;
-        let settings = match provider_settings(scope, &provider.id).await? {
-            Some(row) if !row.enabled => {
-                return Err(laravel::Error::msg("Agent provider is disabled."));
-            }
-            Some(row) => {
-                let plain = self.encrypter.decrypt_string(&row.config).map_err(|_| {
-                    laravel::Error::msg("Provider settings could not be decrypted.")
-                })?;
-                serde_json::from_str::<WorkspaceSettings>(&plain)
-                    .map_err(|_| laravel::Error::msg("Provider settings are invalid."))?
-            }
-            None => WorkspaceSettings::default(),
-        };
+        let settings = workspace_settings(scope, &provider.id, self.encrypter)
+            .await?
+            .ok_or_else(|| laravel::Error::msg("Agent provider is disabled."))?;
         let requested_model = nonempty(Some(model_hint))
             .or_else(|| nonempty(settings.default_model.as_deref()))
             .or_else(|| settings.enabled_models.first().map(String::as_str))

@@ -35,6 +35,7 @@ pub enum AuthMode {
 /// Provider-level defaults and model overrides. This is metadata independent of workspace configuration.
 #[derive(Clone, Debug, Deserialize)]
 pub struct ProviderInfo {
+    pub icon: Option<String>,
     pub id: String,
     pub name: String,
     pub description: Option<String>,

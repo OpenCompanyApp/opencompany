@@ -1,5 +1,6 @@
 //! Additive fixture runner for the backend-neutral browser suite.
 
+mod agents_people;
 mod docs;
 mod tables_lists;
 
@@ -49,6 +50,7 @@ pub(super) async fn run() -> laravel::Result<()> {
     global_tables::verify_account(&owner.id, OWNER).await?;
     let authorized =
         AuthorizedWorkspace::read_for_human(&owner.id, Uuid::parse_str(&workspace.id)?).await?;
+    agents_people::seed(&authorized, &owner.id).await?;
     docs::seed(&authorized, &owner.id).await?;
     tables_lists::seed(authorized.scope(), &owner.id).await
 }

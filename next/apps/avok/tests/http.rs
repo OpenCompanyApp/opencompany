@@ -157,6 +157,54 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .assert_status(400);
 }
 
+#[tokio::test]
+async fn agent_avatar_assets_use_the_svg_handler_with_the_spa_installed() {
+    let mut env = app::testing::environment();
+    let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
+    env.set(vec![
+        ("APP_ENV".into(), "testing".into()),
+        (
+            "DATABASE_URL".into(),
+            "postgres://test@localhost/avok_test".into(),
+        ),
+        ("CACHE_STORE".into(), "memory".into()),
+        ("SESSION_DRIVER".into(), "memory".into()),
+        ("APP_URL".into(), "http://localhost".into()),
+        ("SPA_BASE_PATH".into(), "/".into()),
+        (
+            "SPA_DIST_DIR".into(),
+            fixture.to_string_lossy().into_owned(),
+        ),
+    ]);
+    let app = app::app::configure(env).unwrap().try_create().unwrap();
+
+    // Confirm the shell is available so a fallthrough would be observable.
+    app.get("/settings/account")
+        .await
+        .assert_ok()
+        .assert_see("Avok fixture");
+    let asset = format!(
+        "/agent-avatars/{}.svg",
+        hex::encode(<sha2::Sha256 as sha2::Digest>::digest("New Agent"))
+    );
+    let avatar = app.get(&asset).header("accept", "text/html").await;
+    avatar.assert_ok();
+    assert_eq!(avatar.header("content-type"), Some("image/svg+xml"));
+    assert!(avatar.text().starts_with("<svg "));
+    avatar.assert_dont_see("Avok fixture");
+
+    for path in [
+        "/agent-avatars",
+        "/agent-avatars/invalid.svg",
+        "/agent-avatars/invalid",
+    ] {
+        let missing = app.get(path).header("accept", "text/html").await;
+        missing.assert_status(404);
+        assert!(missing.text().is_empty());
+        assert_eq!(missing.header("content-type"), None);
+    }
+}
+
 async fn invalid_input() -> laravel::Result<()> {
     Err(InvalidInput::new()
         .with("name", "The name field is required.")

@@ -39,3 +39,43 @@ pub(crate) async fn provider_settings(
         .first()
         .await
 }
+
+/// Installation integration keys with enabled settings in the scoped workspace.
+/// The caller separates chat model providers from integration grants.
+pub(crate) async fn integration_keys(scope: &WorkspaceScope) -> laravel::Result<Vec<String>> {
+    Ok(scope
+        .query::<ProviderSettings>()
+        .filter(ProviderSettings::enabled.eq(true))
+        .get()
+        .await?
+        .into_iter()
+        .map(|row| row.integration_id)
+        .collect())
+}
+
+/// Upsert the browser fixture's default provider with an encrypted config.
+pub(crate) async fn seed_model_settings(
+    scope: &WorkspaceScope,
+    provider: &str,
+    encrypted: &str,
+) -> laravel::Result<()> {
+    use crate::models::workspace_scope::ScopedChanges;
+    let settings = ScopedChanges::default()
+        .set(ProviderSettings::config, encrypted)?
+        .set(ProviderSettings::enabled, true)?;
+    if let Some(row) = provider_settings(scope, provider).await? {
+        WorkspaceScope::update(scope, row.id, settings).await?;
+    } else {
+        WorkspaceScope::create(
+            scope,
+            Uuid::new_v4().to_string(),
+            (),
+            settings
+                .set(ProviderSettings::integration_id, provider)?
+                .set(ProviderSettings::is_default, true)?,
+        )
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Provider fixture configuration was not inserted."))?;
+    }
+    Ok(())
+}
