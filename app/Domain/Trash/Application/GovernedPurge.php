@@ -101,8 +101,8 @@ final class GovernedPurge
         ApprovalRequest $approval,
         string $status,
         ?User $responder,
-        string $scope,
-        ?Workspace $visibleIn,
+        string $scope = 'once',
+        ?Workspace $visibleIn = null,
     ): bool {
         $result = $this->decisions->underLock($approval, $responder, $visibleIn, function (Workspace $workspace, ApprovalRequest $locked, User $responder) use ($status, $scope): bool|string|AuthorizationDenied|ValidationException|ConflictHttpException {
             if ($locked->effectiveStatus() === 'expired') {

@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * An admin-granted, scoped exception to the default approval policy.
+ * A human-issued, scoped exception to the default approval policy.
  *
  * Owns: one exact tool slug for one agent, in one of five scopes —
  * `once` (consumed on first execution), `run`, `task`, `until` (expires_at)
- * and `always`. Matching is exact; there are no wildcards or patterns.
+ * and `always`. Approval-derived grants also bind the exact call digest.
+ * An explicit administrator grant applies to the whole tool slug.
  *
  * Does not own: denies (AgentPermission deny rows win over any grant), the
  * hard-deny floor (planned, never unlockable), or approval of an individual
