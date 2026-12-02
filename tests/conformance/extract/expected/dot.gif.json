@@ -1,0 +1,14 @@
+{
+  "kind": "image",
+  "content_hash": "cd251e1117213163d1cda55ad6f7ec3e6046042739c67efe0c939f6bded51efe",
+  "extractor_version": 1,
+  "cache_key": "507e30f3deb3989f845a311f04f87f2412b2c761abf9f5a43e5055c54f29327a",
+  "output": {
+    "type": "image",
+    "format": "gif",
+    "width": 1,
+    "height": 1,
+    "color": "rgba8"
+  },
+  "warnings": []
+}

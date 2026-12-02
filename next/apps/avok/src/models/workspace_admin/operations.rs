@@ -10,7 +10,6 @@ use serde_json::{Value, json};
 
 use crate::models::{
     agents::{Agent, resident_agents},
-    docs::Document,
     runtime::{self, AgentRun, RunKind, RunTask},
     workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope},
 };
@@ -408,17 +407,6 @@ pub(crate) async fn clear_cache(scope: &WorkspaceScope) -> Result<u64> {
 /// Clear only persisted summaries. Conversation history remains available.
 pub(crate) async fn clear_summaries(scope: &WorkspaceScope) -> Result<u64> {
     WorkspaceScope::delete_matching::<Summary>(scope, Summary::id.expr().is_not_null()).await
-}
-
-/// Count documents eligible for the indexing subsystem.
-pub(crate) async fn indexable_documents(scope: &WorkspaceScope) -> Result<u64> {
-    scope
-        .query::<Document>()
-        .filter(Document::is_folder.eq(false))
-        .filter(Document::deleted_at.is_null())
-        .filter(Document::content.ne(""))
-        .count()
-        .await
 }
 
 /// Check for configured MCP destinations before asking the registered discovery subsystem.

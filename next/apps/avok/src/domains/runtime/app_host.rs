@@ -14,6 +14,7 @@ use crate::{
     domains::{
         chat::{self, ChatAccess, MentionCandidate, MessageActor, MessageDraft},
         events::EventLog,
+        memory,
     },
     http::auth::{AuthorizedWorkspace, Identity, Principal},
     models::{
@@ -119,7 +120,7 @@ impl AppHost {
         }
     }
 
-    pub(super) fn provider_resolver(&self) -> ProviderResolver<'_> {
+    pub(crate) fn provider_resolver(&self) -> ProviderResolver<'_> {
         ProviderResolver {
             catalog: &self.catalog,
             defaults: &self.defaults.providers,
@@ -153,7 +154,15 @@ impl RuntimeHost for AppHost {
                     .retrieve(scope, run, &instruction, self.defaults.memory_bytes)
                     .await?
             }
-            None => Vec::new(),
+            None => {
+                Box::pin(memory::prompt_memory(
+                    scope,
+                    actor.agent,
+                    actor.represented,
+                    run.channel_id.as_deref(),
+                ))
+                .await?
+            }
         };
         if let Some(channel) = run.channel_id.as_deref()
             && let Some(summary) =
@@ -183,6 +192,16 @@ impl RuntimeHost for AppHost {
         crate::domains::vfs::register_tools(&mut registry, self.events, self.encrypter.clone())?;
         if run.channel_id.is_some() {
             register_chat_tools(&mut registry, Arc::new(Messenger(self.events)))?;
+        }
+        if Box::pin(memory::agent_memory_allowed(
+            scope,
+            actor.agent,
+            actor.represented,
+            run.channel_id.as_deref(),
+        ))
+        .await?
+        {
+            memory::tools::register(&mut registry)?;
         }
         Ok(PreparedRun {
             provider: Box::new(provider),

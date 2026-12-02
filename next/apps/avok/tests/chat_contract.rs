@@ -231,15 +231,42 @@ fn app_with_summary_provider() -> Application {
     impl CompactionModel for SummaryProvider {
         async fn summarize(
             &self,
-            _: &WorkspaceScope,
+            scope: &WorkspaceScope,
             agent: &str,
             prompt: String,
         ) -> laravel::Result<Option<String>> {
             assert_eq!(agent, "runtime-compact-agent");
             assert!(prompt.contains("Prior transcript"));
+            let workspace = scope.id();
+            let saved = laravel::db::query!(
+                "SELECT count(*) FROM documents WHERE workspace_id = {workspace}
+                   AND author_id = {agent} AND content LIKE '%Keep records scoped%'"
+            )
+            .scalar::<i64>()
+            .await?;
+            assert_eq!(
+                saved,
+                Some(1),
+                "flush commits before the summary is requested"
+            );
             Ok(Some(
                 "The channel agreed to keep the runtime scoped.".into(),
             ))
+        }
+
+        async fn flush_memory(
+            &self,
+            _: &WorkspaceScope,
+            _: &str,
+            transcript: String,
+        ) -> laravel::Result<Vec<opencompany_ai::ToolCall>> {
+            assert!(transcript.contains("Prior transcript"));
+            Ok(vec![opencompany_ai::ToolCall {
+                id: "fixture-call".into(),
+                name: "save_memory".into(),
+                arguments: json!({"target":"log", "content":"Keep records scoped"}),
+                signature: None,
+            }])
         }
     }
 
@@ -263,6 +290,23 @@ async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Applicatio
     laravel::db::query!(
         "INSERT INTO users (id, name, type, status, workspace_id)
          VALUES ('runtime-compact-agent', 'Runtime Agent', 'agent', 'idle', {workspace})"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO public.documents
+           (id, workspace_id, title, content, author_id, parent_id, is_folder, is_system)
+         VALUES ('fixture-agents', {workspace}, 'agents', '', 'ada', NULL, true, true),
+                ('fixture-agent-root', {workspace}, 'runtime-agent', '', 'runtime-compact-agent',
+                 'fixture-agents', true, true)"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "UPDATE public.users SET docs_folder_id = 'fixture-agent-root'
+         WHERE id = 'runtime-compact-agent' AND workspace_id = {workspace}"
     )
     .statement()
     .await
@@ -301,7 +345,7 @@ async fn manual_compaction_is_scoped_and_persists_its_checkpoint(app: Applicatio
     let summaries = laravel::db::query!(
         "SELECT count(*)::bigint FROM conversation_summaries
          WHERE workspace_id = {workspace} AND channel_id = {channel}
-           AND agent_id = 'runtime-compact-agent' AND last_message_id IS NOT NULL"
+           AND agent_id = 'runtime-compact-agent' AND last_message_id IS NOT NULL AND flush_count = 0"
     )
     .scalar::<i64>()
     .await

@@ -185,3 +185,17 @@ pub trait Adapter: Send + Sync {
         Err(Error::Unsupported("download"))
     }
 }
+
+#[cfg(feature = "google-chat")]
+pub mod google_chat;
+
+#[cfg(feature = "teams")]
+pub mod teams;
+
+#[cfg(any(feature = "teams", feature = "google-chat"))]
+#[path = "teams/http.rs"]
+mod connector_http;
+
+#[cfg(any(feature = "teams", feature = "google-chat"))]
+#[path = "teams/jwt.rs"]
+mod connector_jwt;

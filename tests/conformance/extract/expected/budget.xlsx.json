@@ -1,0 +1,24 @@
+{
+  "kind": "xlsx",
+  "content_hash": "eaf731dd21b9425a8ee0ec96ec4d71d45f045d39d3c0b213adb166df8d9aed9a",
+  "extractor_version": 1,
+  "cache_key": "b8d837764f739dcecfe79703bdff5652ebe46a622993735e96e11948e4988cf5",
+  "output": {
+    "type": "sheets",
+    "sheets": [
+      {
+        "name": "Revenue",
+        "rows": 7,
+        "columns": 3,
+        "csv": "Item,Amount,Note\nSubscriptions,1250.5,Plain\nConsulting,700,\n\"He said \"\"hi\"\", twice\",TRUE,\n,#DIV/0!,\n,2026-01-07,\n,,\"line one\nline two\"\n"
+      },
+      {
+        "name": "Empty",
+        "rows": 1,
+        "columns": 1,
+        "csv": "Only\n"
+      }
+    ]
+  },
+  "warnings": []
+}

@@ -50,7 +50,10 @@ async fn files_in_root(scope: &WorkspaceScope, root: &str) -> laravel::Result<Ve
 
 /// Follow only a live system folder. When the legacy profile omitted the
 /// pointer, resolve by slug and the agent's original authorship.
-async fn root(scope: &WorkspaceScope, agent: &Agent) -> laravel::Result<Option<IdentityDoc>> {
+pub(crate) async fn root(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+) -> laravel::Result<Option<IdentityDoc>> {
     if let Some(id) = &agent.docs_folder_id {
         return scope
             .query::<IdentityDoc>()
@@ -266,4 +269,57 @@ pub(crate) async fn folder_exists(scope: &WorkspaceScope, id: &str) -> laravel::
         .filter(DocumentHeader::deleted_at.is_null())
         .exists()
         .await
+}
+
+/// Resolve or provision one bounded, app-selected memory subfolder path, then
+/// write an agent-owned file in the caller's workspace transaction.
+pub(crate) async fn write_memory(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    folders: &[&str],
+    title: &str,
+    content: &str,
+    append: bool,
+) -> laravel::Result<IdentityDoc> {
+    let mut parent = root(scope, agent)
+        .await?
+        .filter(|root| root.author_id == agent.id)
+        .ok_or_else(|| laravel::Error::msg("Agent memory root is unavailable."))?;
+    for name in folders {
+        parent = folder(scope, &agent.id, Some(&parent.id), name).await?;
+        if parent.author_id != agent.id {
+            return Err(laravel::Error::msg("Agent memory folder is unavailable."));
+        }
+    }
+    let existing = scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::parent_id.eq(&parent.id))
+        .filter(IdentityDoc::title.eq(title))
+        .filter(IdentityDoc::deleted_at.is_null())
+        .filter(IdentityDoc::is_folder.eq(false))
+        .order_by(IdentityDoc::id.asc())
+        .first()
+        .await?;
+    let Some(existing) = existing else {
+        return insert_item(scope, &agent.id, Some(&parent.id), title, false, content).await;
+    };
+    if existing.author_id != agent.id {
+        return Err(laravel::Error::msg("Agent memory file is unavailable."));
+    }
+    let content = if append && !existing.content.is_empty() {
+        if existing
+            .content
+            .split("\n\n---\n\n")
+            .any(|entry| entry == content)
+        {
+            return Ok(existing);
+        }
+        format!("{}\n\n---\n\n{content}", existing.content)
+    } else {
+        content.to_owned()
+    };
+    super::super::memory::replace_content(scope, &existing.id, &content).await?;
+    super::super::memory::source(scope, &existing.id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Agent memory file is unavailable."))
 }

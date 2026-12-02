@@ -1,0 +1,18 @@
+{
+  "kind": "pptx",
+  "content_hash": "e9139cd2aab0061aa4d62a5f4111f2a503ae4cd97f9b0470bfe85b588ddd6e9e",
+  "extractor_version": 1,
+  "cache_key": "21b855e7e67857dd33f00ea2547674e89e44b8210cdb039c73126a26fa5b9085",
+  "output": {
+    "type": "text",
+    "text": "## Slide 1: Roadmap\n\n- Ship the extractor\n  - Sandboxed child\n- Search the text\n\n## Slide 2: Diagram\n\n1. First step\n2. Second step\nPlain closing line\n\n**Notes**\nMention the risk.\n\n## Slide 3: Numbers\n\n| Quarter | Revenue |\n| --- | --- |\n| Q1 | 1.2 |\n",
+    "needs_ocr": false,
+    "pages": 3
+  },
+  "warnings": [
+    {
+      "code": "skipped",
+      "what": "diagram"
+    }
+  ]
+}

@@ -22,5 +22,6 @@ pub mod workspace_admin;
 pub mod workspace_scope;
 pub mod workspaces;
 
+pub(crate) mod memory;
 pub mod runtime;
 pub(crate) mod work;

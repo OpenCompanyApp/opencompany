@@ -1,0 +1,24 @@
+{
+  "kind": "ods",
+  "content_hash": "d22c6c53d0cceb263ead2b7f9a6c619879039fb3c9afcc22c934e5411aa6a18f",
+  "extractor_version": 1,
+  "cache_key": "8b6c132d20548ff4146f35f2223c90f13c032bfaa3cee4ad7e5b6287b1a7ce98",
+  "output": {
+    "type": "sheets",
+    "sheets": [
+      {
+        "name": "Plan",
+        "rows": 6,
+        "columns": 2,
+        "csv": "Task,Days\nDesign,3.5\nDone,TRUE\nStart,2026-02-03\nTotal,7\n\"Note, with comma\",0.5\n"
+      },
+      {
+        "name": "Spare",
+        "rows": 1,
+        "columns": 1,
+        "csv": "Only\n"
+      }
+    ]
+  },
+  "warnings": []
+}
