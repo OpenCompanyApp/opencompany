@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-label="Price against rating">
+<title>Price against rating</title>
+<g font-family="Open Sans, sans-serif">
+<rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+<text x="16" y="28.96" font-size="18" font-weight="600" fill="#111827" text-anchor="start">Price against rating</text>
+<line x1="65.76" y1="429.04" x2="701.04" y2="429.04" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="433" font-size="11" font-weight="400" fill="#111827" text-anchor="end">3</text>
+<line x1="65.76" y1="381.47" x2="701.04" y2="381.47" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="385.43" font-size="11" font-weight="400" fill="#111827" text-anchor="end">3.25</text>
+<line x1="65.76" y1="333.9" x2="701.04" y2="333.9" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="337.86" font-size="11" font-weight="400" fill="#111827" text-anchor="end">3.5</text>
+<line x1="65.76" y1="286.33" x2="701.04" y2="286.33" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="290.29" font-size="11" font-weight="400" fill="#111827" text-anchor="end">3.75</text>
+<line x1="65.76" y1="238.76" x2="701.04" y2="238.76" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="242.72" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4</text>
+<line x1="65.76" y1="191.19" x2="701.04" y2="191.19" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="195.15" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4.25</text>
+<line x1="65.76" y1="143.62" x2="701.04" y2="143.62" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="147.58" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4.5</text>
+<line x1="65.76" y1="96.05" x2="701.04" y2="96.05" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="100.01" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4.75</text>
+<line x1="65.76" y1="48.48" x2="701.04" y2="48.48" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="57.76" y="52.44" font-size="11" font-weight="400" fill="#111827" text-anchor="end">5</text>
+<line x1="65.76" y1="48.48" x2="65.76" y2="429.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<line x1="65.76" y1="429.04" x2="701.04" y2="429.04" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="65.76" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">10</text>
+<text x="192.81" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">20</text>
+<text x="319.87" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">30</text>
+<text x="446.93" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">40</text>
+<text x="573.98" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">50</text>
+<text x="701.04" y="441.96" font-size="11" font-weight="400" fill="#111827" text-anchor="middle">60</text>
+<text x="383.4" y="452.64" font-size="12" font-weight="600" fill="#111827" text-anchor="middle">Price</text>
+<text x="24.64" y="238.76" font-size="12" font-weight="600" fill="#111827" text-anchor="middle" transform="rotate(-90 24.64 238.76)">Rating</text>
+<circle cx="65.76" cy="390.98" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="91.17" cy="219.73" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="129.29" cy="143.62" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="180.11" cy="200.7" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="218.23" cy="86.54" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="319.87" cy="124.59" r="3.5" fill="#0072b2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="192.81" cy="257.79" r="3.5" fill="#d55e00" stroke="#ffffff" stroke-width="1"/>
+<circle cx="256.34" cy="162.65" r="3.5" fill="#d55e00" stroke="#ffffff" stroke-width="1"/>
+<circle cx="383.4" cy="219.73" r="3.5" fill="#d55e00" stroke="#ffffff" stroke-width="1"/>
+<circle cx="510.46" cy="105.56" r="3.5" fill="#d55e00" stroke="#ffffff" stroke-width="1"/>
+<circle cx="701.04" cy="67.51" r="3.5" fill="#d55e00" stroke="#ffffff" stroke-width="1"/>
+<rect x="709.04" y="50.12" width="12" height="12" fill="#0072b2"  rx="2"/>
+<text x="729.04" y="61.12" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Books</text>
+<rect x="709.04" y="66.44" width="12" height="12" fill="#d55e00"  rx="2"/>
+<text x="729.04" y="77.44" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Games</text>
+</g>
+</svg>

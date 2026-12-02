@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="500" height="480" viewBox="0 0 500 480" role="img" aria-label="Twenty categories">
+<title>Twenty categories</title>
+<g font-family="Open Sans, sans-serif">
+<rect x="0" y="0" width="500" height="480" fill="#ffffff" />
+<text x="16" y="28.96" font-size="18" font-weight="600" fill="#111827" text-anchor="start">Twenty categories</text>
+<line x1="36.58" y1="371.2" x2="484" y2="371.2" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="375.16" font-size="11" font-weight="400" fill="#111827" text-anchor="end">0</text>
+<line x1="36.58" y1="306.66" x2="484" y2="306.66" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="310.62" font-size="11" font-weight="400" fill="#111827" text-anchor="end">2</text>
+<line x1="36.58" y1="242.11" x2="484" y2="242.11" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="246.07" font-size="11" font-weight="400" fill="#111827" text-anchor="end">4</text>
+<line x1="36.58" y1="177.57" x2="484" y2="177.57" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="181.53" font-size="11" font-weight="400" fill="#111827" text-anchor="end">6</text>
+<line x1="36.58" y1="113.02" x2="484" y2="113.02" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="116.98" font-size="11" font-weight="400" fill="#111827" text-anchor="end">8</text>
+<line x1="36.58" y1="48.48" x2="484" y2="48.48" stroke="#e5e7eb" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="28.58" y="52.44" font-size="11" font-weight="400" fill="#111827" text-anchor="end">10</text>
+<line x1="36.58" y1="48.48" x2="36.58" y2="371.2" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<line x1="36.58" y1="371.2" x2="484" y2="371.2" stroke="#9ca3af" stroke-width="1"  shape-rendering="crispEdges"/>
+<text x="52.76" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 52.76 380.2)">category number 0 w…</text>
+<text x="75.14" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 75.14 380.2)">category number 1 w…</text>
+<text x="97.51" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 97.51 380.2)">category number 2 w…</text>
+<text x="119.88" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 119.88 380.2)">category number 3 w…</text>
+<text x="142.25" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 142.25 380.2)">category number 4 w…</text>
+<text x="164.62" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 164.62 380.2)">category number 5 w…</text>
+<text x="186.99" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 186.99 380.2)">category number 6 w…</text>
+<text x="209.36" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 209.36 380.2)">category number 7 w…</text>
+<text x="231.73" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 231.73 380.2)">category number 8 w…</text>
+<text x="254.1" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 254.1 380.2)">category number 9 w…</text>
+<text x="276.48" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 276.48 380.2)">category number 10 …</text>
+<text x="298.85" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 298.85 380.2)">category number 11 …</text>
+<text x="321.22" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 321.22 380.2)">category number 12 …</text>
+<text x="343.59" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 343.59 380.2)">category number 13 …</text>
+<text x="365.96" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 365.96 380.2)">category number 14 …</text>
+<text x="388.33" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 388.33 380.2)">category number 15 …</text>
+<text x="410.7" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 410.7 380.2)">category number 16 …</text>
+<text x="433.07" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 433.07 380.2)">category number 17 …</text>
+<text x="455.44" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 455.44 380.2)">category number 18 …</text>
+<text x="477.81" y="380.2" font-size="11" font-weight="400" fill="#111827" text-anchor="end" transform="rotate(-45 477.81 380.2)">category number 19 …</text>
+<rect x="40.16" y="355.07" width="15.21" height="16.14" fill="#4e79a7" />
+<rect x="62.53" y="322.79" width="15.21" height="48.41" fill="#4e79a7" />
+<rect x="84.9" y="290.52" width="15.21" height="80.68" fill="#4e79a7" />
+<rect x="107.27" y="258.25" width="15.21" height="112.95" fill="#4e79a7" />
+<rect x="129.64" y="225.98" width="15.21" height="145.22" fill="#4e79a7" />
+<rect x="152.01" y="193.7" width="15.21" height="177.5" fill="#4e79a7" />
+<rect x="174.38" y="161.43" width="15.21" height="209.77" fill="#4e79a7" />
+<rect x="196.76" y="129.16" width="15.21" height="242.04" fill="#4e79a7" />
+<rect x="219.13" y="96.89" width="15.21" height="274.31" fill="#4e79a7" />
+<rect x="241.5" y="64.62" width="15.21" height="306.59" fill="#4e79a7" />
+<rect x="263.87" y="355.07" width="15.21" height="16.14" fill="#4e79a7" />
+<rect x="286.24" y="322.79" width="15.21" height="48.41" fill="#4e79a7" />
+<rect x="308.61" y="290.52" width="15.21" height="80.68" fill="#4e79a7" />
+<rect x="330.98" y="258.25" width="15.21" height="112.95" fill="#4e79a7" />
+<rect x="353.35" y="225.98" width="15.21" height="145.22" fill="#4e79a7" />
+<rect x="375.72" y="193.7" width="15.21" height="177.5" fill="#4e79a7" />
+<rect x="398.1" y="161.43" width="15.21" height="209.77" fill="#4e79a7" />
+<rect x="420.47" y="129.16" width="15.21" height="242.04" fill="#4e79a7" />
+<rect x="442.84" y="96.89" width="15.21" height="274.31" fill="#4e79a7" />
+<rect x="465.21" y="64.62" width="15.21" height="306.59" fill="#4e79a7" />
+</g>
+</svg>

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480" role="img" aria-label="Market share">
+<title>Market share</title>
+<g font-family="Open Sans, sans-serif">
+<rect x="0" y="0" width="800" height="480" fill="#ffffff" />
+<text x="16" y="28.96" font-size="18" font-weight="600" fill="#111827" text-anchor="start">Market share</text>
+<path d="M 335.3 256.24 L 335.3 52.48 A 203.76 203.76 0 0 1 524.75 331.25 Z" fill="#4e79a7" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="443.15" y="186.9" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">31%</text>
+<path d="M 335.3 256.24 L 524.75 331.25 A 203.76 203.76 0 0 1 272.33 450.03 Z" fill="#f28e2b" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="390.82" y="378.2" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">24%</text>
+<path d="M 335.3 256.24 L 272.33 450.03 A 203.76 203.76 0 0 1 135.15 294.42 Z" fill="#e15759" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="237.48" y="346.44" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">17%</text>
+<path d="M 335.3 256.24 L 135.15 294.42 A 203.76 203.76 0 0 1 163.26 147.06 Z" fill="#76b7b2" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="207.2" y="235.76" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">12%</text>
+<path d="M 335.3 256.24 L 163.26 147.06 A 203.76 203.76 0 0 1 248.54 71.87 Z" fill="#59a14f" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="249.06" y="162.38" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">9%</text>
+<path d="M 335.3 256.24 L 248.54 71.87 A 203.76 203.76 0 0 1 335.3 52.48 Z" fill="#edc948" stroke="#ffffff" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="306.85" y="132.93" font-size="11" font-weight="600" fill="#111827" text-anchor="middle">7%</text>
+<rect x="662.59" y="50.12" width="12" height="12" fill="#4e79a7"  rx="2"/>
+<text x="682.59" y="61.12" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Acme (31%)</text>
+<rect x="662.59" y="66.44" width="12" height="12" fill="#f28e2b"  rx="2"/>
+<text x="682.59" y="77.44" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Globex (24%)</text>
+<rect x="662.59" y="82.76" width="12" height="12" fill="#e15759"  rx="2"/>
+<text x="682.59" y="93.76" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Initech (17%)</text>
+<rect x="662.59" y="99.08" width="12" height="12" fill="#76b7b2"  rx="2"/>
+<text x="682.59" y="110.08" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Umbrella (12%)</text>
+<rect x="662.59" y="115.4" width="12" height="12" fill="#59a14f"  rx="2"/>
+<text x="682.59" y="126.4" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Stark (9%)</text>
+<rect x="662.59" y="131.72" width="12" height="12" fill="#edc948"  rx="2"/>
+<text x="682.59" y="142.72" font-size="12" font-weight="400" fill="#111827" text-anchor="start">Wayne (7%)</text>
+</g>
+</svg>
