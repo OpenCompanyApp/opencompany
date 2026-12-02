@@ -428,11 +428,10 @@ pub(super) async fn execute(
         action,
         tool_index: 0,
         change_set_id: laravel::str::Uuid::new_v4(),
-        mutation_count: 0,
         mutations: Vec::new(),
         write_failure: None,
     };
-    Box::pin(run.dispatch(&mut receiver, &mut shell, None, false)).await
+    Box::pin(run.dispatch(&mut receiver, &mut shell)).await
 }
 
 type ShellOutcome = (Session, Result<Execution, ShellError>);
@@ -449,32 +448,19 @@ struct Run<'a, 'binding> {
     action: Option<&'static str>,
     tool_index: i32,
     change_set_id: laravel::str::Uuid,
-    mutation_count: usize,
     mutations: Vec<crate::domains::events::EventEnvelope>,
     write_failure: Option<ShellError>,
 }
 
 impl Run<'_, '_> {
-    /// Keep a private SQL view for the legacy table/list mounts from their
-    /// first write through the final result. Docs use an in-memory sparse
-    /// journal, so Docs-only scripts keep no transaction open while running.
+    /// Drain requests without a workspace write lock. Only publication
+    /// after the shell has finished may take that lock.
     async fn dispatch(
         &mut self,
         receiver: &mut mpsc::Receiver<Request>,
         shell: &mut tokio::task::JoinHandle<ShellOutcome>,
-        first: Option<Request>,
-        transactional: bool,
     ) -> laravel::Result<ShellOutcome> {
-        let mut next = first;
-        while let Some(request) = match next.take() {
-            Some(request) => Some(request),
-            None => receiver.recv().await,
-        } {
-            if !transactional
-                && matches!(&request, Request::Write(path, ..) if !path.starts_with("/docs/"))
-            {
-                return Box::pin(self.transactional(receiver, shell, request)).await;
-            }
+        while let Some(request) = receiver.recv().await {
             Box::pin(self.request(request)).await?;
         }
         let (session, result) = shell
@@ -483,58 +469,20 @@ impl Run<'_, '_> {
         self.finish(session, result).await
     }
 
-    /// Keep a successful dry-run response or failed script response while
-    /// rolling back the SQL view, including events and domain change records.
-    async fn transactional(
-        &mut self,
-        receiver: &mut mpsc::Receiver<Request>,
-        shell: &mut tokio::task::JoinHandle<ShellOutcome>,
-        first: Request,
-    ) -> laravel::Result<ShellOutcome> {
-        #[derive(Debug)]
-        struct Discard;
-        impl std::fmt::Display for Discard {
-            fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                formatter.write_str("Discard VFS mutation transaction")
-            }
-        }
-        impl std::error::Error for Discard {}
-
-        let scope = self.actor.scope();
-        let mut discarded = None;
-        let result = scope
-            .serialize(async || {
-                let outcome = Box::pin(self.dispatch(receiver, shell, Some(first), true)).await?;
-                if self.mode == ExecutionMode::DryRun || outcome.1.is_err() {
-                    discarded = Some(outcome);
-                    return Err(laravel::Error::new(422, Discard));
-                }
-                Ok(outcome)
-            })
-            .await;
-        match result {
-            Err(error) if error.downcast_ref::<Discard>().is_some() => {
-                discarded.ok_or_else(|| laravel::Error::msg("Missing VFS staging result."))
-            }
-            result => result,
-        }
-    }
-
     async fn request(&mut self, request: Request) -> laravel::Result<()> {
         let Self {
             actor,
             registry,
             audit,
-            events,
             tools,
             deadline,
             mode,
             action,
             tool_index,
             change_set_id,
-            mutation_count,
             mutations,
             write_failure,
+            ..
         } = self;
         let (deadline, mode, action) = (*deadline, *mode, *action);
         let start = Instant::now();
@@ -608,16 +556,21 @@ impl Run<'_, '_> {
                                 audit_key: None,
                                 change_set_id: Some(*change_set_id),
                             };
-                            if path.starts_with("/docs/") {
-                                let (applied, event) = prepare_write(actor, registry, input)
-                                    .await
-                                    .map_err(|error| super::mounts::domain_error(&path, error))?;
-                                mutations.extend(event);
-                                Ok(applied)
-                            } else {
-                                apply_single(actor, registry, *events, input)
-                                    .await
-                                    .map_err(|error| super::mounts::domain_error(&path, error))
+                            match path.split('/').nth(1) {
+                                Some("docs") => {
+                                    let (applied, event) = prepare_write(actor, registry, input)
+                                        .await
+                                        .map_err(|error| super::mounts::domain_error(&path, error))?;
+                                    mutations.extend(event);
+                                    Ok(applied)
+                                }
+                                Some(mount @ ("tables" | "lists")) => Err(ShellError::new(
+                                    "not_staged",
+                                    format!("Shell writes to /{mount} are not yet staged. Use the {} tools directly.",
+                                        if mount == "tables" { "table" } else { "list" }),
+                                    json!({"path": path}),
+                                )),
+                                _ => Err(not_writable(&path)),
                             }
                         })
                         .await
@@ -626,12 +579,7 @@ impl Run<'_, '_> {
                     Err(not_writable(&path))
                 };
                 let result = match result {
-                    Ok(applied) => {
-                        if !matches!(applied.result.status.as_str(), "unchanged" | "dry_run") {
-                            *mutation_count += 1;
-                        }
-                        Ok(applied)
-                    }
+                    Ok(applied) => Ok(applied),
                     Err(error) => {
                         audit.failure(actor, op, &path, start, Some(operation_class), &error)?;
                         // A shell conditional may handle the error for control
@@ -689,8 +637,8 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    /// Compare document bases and append the buffered mutation audit under
-    /// one workspace lock, inside the SQL view if other mounts wrote.
+    /// Compare document bases, publish drafts and append the buffered audit
+    /// under one workspace write lock after shell execution.
     async fn finish(
         &mut self,
         mut session: Session,
@@ -701,14 +649,15 @@ impl Run<'_, '_> {
         let action = self.action;
         let events = self.events;
         if mode == ExecutionMode::Apply {
-            if result.is_ok() {
+            let shell_completed = result.is_ok();
+            if shell_completed {
                 if let Some(error) = self.write_failure.take() {
                     result = Err(aborted(result, error));
-                } else if self.mutation_count > 0 {
+                } else if !self.mutations.is_empty() {
                     let change_set_id = self.change_set_id;
-                    let count = self.mutation_count;
                     let drafts = std::mem::take(&mut *actor.drafts.lock().await);
                     let mutations = std::mem::take(&mut self.mutations);
+                    let count = mutations.len();
                     let publication = actor
                         .scope()
                         .serialize(async || {
@@ -754,7 +703,9 @@ impl Run<'_, '_> {
             // rolled-back tool must never return a receipt eligible for resumption.
             if let Err(error) = &mut result {
                 invalidate_receipts(error);
-                session.last_status = 1;
+                if shell_completed {
+                    session.last_status = 1;
+                }
             }
         }
         Ok((session, result))
@@ -892,8 +843,7 @@ struct WriteInput<'a> {
     change_set_id: Option<laravel::str::Uuid>,
 }
 
-/// Direct calls and legacy SQL mounts keep one operation in a savepoint,
-/// nested inside the run's transaction when invoked by the shell.
+/// A direct tool call commits its one operation and audit together.
 async fn apply_single(
     actor: &Binding<'_>,
     registry: &MountRegistry,
@@ -915,7 +865,7 @@ async fn apply_single(
         .await
 }
 
-/// Obtain the same preview and audit evidence for either staging backend.
+/// Obtain the same preview and audit evidence for a draft or direct write.
 async fn prepare_write(
     actor: &Binding<'_>,
     registry: &MountRegistry,
@@ -993,7 +943,10 @@ async fn prepare_write(
     } else {
         None
     };
-    let event = if mode == ExecutionMode::Apply && changed.status != "dry_run" {
+    let event = if mode == ExecutionMode::Apply
+        && changed.status != "dry_run"
+        && (change_set_id.is_none() || changed.status != "unchanged")
+    {
         let mut event = super::audit::mutation(
             actor,
             operation.operation(),

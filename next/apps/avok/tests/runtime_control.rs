@@ -659,8 +659,6 @@ mod loop_tests {
                     json!({"command": concat!(
                         "cat /channels/by-id/shared-room/messages/2026-01-03.md > /docs/knowledge/draft; ",
                         "echo staged >> /docs/knowledge/draft; ",
-                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json; ",
-                        "cat /tables/inventory/rows.ndjson; ",
                         "mv /docs/knowledge/draft /docs/knowledge/published; ",
                         "cat /docs/knowledge/published"
                     )})
@@ -670,13 +668,30 @@ mod loop_tests {
                     assert_eq!(result["ok"], true, "{result}");
                     let text = result["stdout"].as_str().expect("shell stdout");
                     assert!(text.contains("Team message") && text.contains("staged"));
-                    assert!(text.contains("\"id\""), "{text}");
+                    // A mixed write fails even when the script handles the
+                    // unsupported mount operation and exits successfully.
                     json!({"command": concat!(
-                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json; ",
-                        "printf '/docs/knowledge/rollback\n/docs/denied\n' | xargs -I {} touch {}"
+                        "echo tentative > /docs/knowledge/unstaged-table; ",
+                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json || true"
                     )})
                 }
                 16 => {
+                    let result = answers.expect("unstaged table write");
+                    assert_eq!(result["error"]["code"], "not_staged", "{result}");
+                    assert!(
+                        result["error"]["message"]
+                            .as_str()
+                            .expect("message")
+                            .contains("table tools")
+                    );
+                    json!({"command": "echo preview > /lists/projects/launch/new.md", "dry_run": true})
+                }
+                17 => {
+                    let result = answers.expect("unstaged list preview");
+                    assert_eq!(result["error"]["code"], "not_staged", "{result}");
+                    json!({"command": "printf '/docs/knowledge/rollback\n/docs/denied\n' | xargs -I {} touch {}"})
+                }
+                18 => {
                     let result = answers.expect("partway denial");
                     assert_eq!(result["error"]["code"], "permission_denied", "{result}");
                     let receipts = result["receipts"].as_array().expect("batch receipts");
@@ -684,7 +699,7 @@ mod loop_tests {
                     assert_eq!(receipts[1]["error_code"], "permission_denied");
                     json!({"command": "rm /docs/knowledge/published; ls /docs/knowledge"})
                 }
-                17 => {
+                19 => {
                     let result = answers.expect("same-script trash");
                     assert_eq!(result["ok"], true, "{result}");
                     assert!(
@@ -698,7 +713,7 @@ mod loop_tests {
                         "inject_human_edit; echo agent >> /docs/knowledge/conflict"
                     )})
                 }
-                18 => {
+                20 => {
                     let result = answers.expect("human wins");
                     assert_eq!(result["error"]["code"], "conflict", "{result}");
                     assert!(
@@ -837,7 +852,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 23,
+                max_steps: 25,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -856,7 +871,7 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 18);
+        assert_eq!(audit, 20);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
@@ -883,10 +898,7 @@ mod loop_tests {
         .await?
         .expect("row count")
         .try_get::<i64>("total")?;
-        assert_eq!(
-            row_count, 1,
-            "the table row from the denied script rolls back"
-        );
+        assert_eq!(row_count, 0, "an unstaged table write leaves no row");
 
         let bundles = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
