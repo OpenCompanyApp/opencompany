@@ -149,26 +149,36 @@ pub async fn directory(
     .await
 }
 
-/// Create one folder, returning an existing folder in the same slot on retry.
+/// Result of ensuring a folder in the workspace's serialized destination slot.
+pub struct EnsuredFolder {
+    pub row: WorkspaceFile,
+    pub created: bool,
+}
+
+/// Create one folder or return the existing folder and its creation outcome.
 pub async fn create_folder(
     scope: &WorkspaceScope,
     actor: &str,
     name: &str,
     folder: Option<&str>,
     disk: Option<&str>,
-) -> laravel::Result<WorkspaceFile> {
+) -> laravel::Result<EnsuredFolder> {
     validate_name(name)?;
     mutate(scope, || async {
         destination(scope, folder, disk).await?;
         if let Some(existing) = rows::sibling(scope, folder, name).await? {
             return if existing.is_folder {
-                Ok(existing)
+                Ok(EnsuredFolder {
+                    row: existing,
+                    created: false,
+                })
             } else {
                 Err(name_conflict())
             };
         }
         let disk = disks::choose(scope, disk).await?;
-        rows::insert_folder(scope, actor, name, folder, &disk.id).await
+        let row = rows::insert_folder(scope, actor, name, folder, &disk.id).await?;
+        Ok(EnsuredFolder { row, created: true })
     })
     .await
 }

@@ -8,8 +8,6 @@ mod typing;
 pub(crate) use runtime::{approval_cards, cancel_response_task, response_tasks, status};
 pub(crate) use typing::typing;
 
-use std::collections::BTreeMap;
-
 use axum::{
     Json as RawJson,
     extract::{
@@ -20,12 +18,12 @@ use axum::{
 use laravel::{
     container::Inject,
     http::{
-        Created, HeaderMap, HeaderValue, Json, NoContent, Request, StatusCode, UploadedFile, header,
+        Created, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode,
+        UploadedFile, header,
     },
     routing::Params,
     storage::{self, FileResponse},
     str::Uuid,
-    time::{Span, Timestamp},
     validation::Valid,
 };
 use serde::Deserialize;
@@ -38,7 +36,7 @@ use crate::{
         runtime as agent_runtime,
     },
     http::{
-        api_v1::{CursorPage, CursorQuery},
+        api_v1::{CursorPage, CursorQuery, download_grant, download_grant_actor},
         auth::{AuthorizedWorkspace, Principal},
     },
     models::{chat::ChannelKind, workspaces::list_participants},
@@ -138,7 +136,8 @@ pub(crate) struct ChannelInput {
 
 #[derive(Deserialize)]
 pub(crate) struct PostInput {
-    content: String,
+    #[serde(deserialize_with = "Option::deserialize")]
+    content: Option<String>,
     reply_to_id: Option<String>,
     #[serde(default)]
     attachment_ids: Vec<String>,
@@ -365,7 +364,7 @@ pub(crate) async fn post_message(
         }
     })?;
     let draft = MessageDraft::new(
-        &input.content,
+        input.content.as_deref().unwrap_or_default(),
         input.reply_to_id.as_deref(),
         &input.attachment_ids,
     )
@@ -499,24 +498,21 @@ pub(crate) async fn upload_attachment(
 
 /// Sign the precise download route and issuer after a current access check.
 pub(crate) async fn attachment_link(
-    workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<AttachmentPath>,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Response> {
+    let workspace = AuthorizedWorkspace::read(&principal, path.workspace).await?;
     let access = ChatAccess::human(&workspace, principal.id());
     chat::resolve_attachment(&access, &path.channel, &path.attachment).await?;
-    let expires = Timestamp::now() + Span::new().minutes(5);
-    let url = laravel::url::temporary_signed_route(
+    download_grant(
         download_attachment,
-        expires,
         [
             ("workspace", path.workspace.to_string()),
             ("channel", path.channel),
             ("attachment", path.attachment),
-            ("issued_to", principal.id().to_owned()),
+            ("actor", principal.id().to_owned()),
         ],
-    )?;
-    Ok(Json(json!({"url": url, "expires_at": expires.to_string()})))
+    )
 }
 
 /// Stream the attachment through a current channel check. A signed request
@@ -527,16 +523,10 @@ pub(crate) async fn download_attachment(
     principal: Result<Principal, laravel::Error>,
     request: Request,
 ) -> laravel::Result<(HeaderMap, FileResponse)> {
-    let query: BTreeMap<_, _> =
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes()).collect();
-    let (issuer, workspace) = if query.contains_key("signature") {
-        if !query.contains_key("expires") || !request.has_valid_signature() {
-            return Err(laravel::abort(403));
-        }
-        let issuer = query
-            .get("issued_to")
-            .ok_or_else(|| laravel::abort(403))?
-            .to_string();
+    let signed = url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
+        .any(|(key, _)| key == "signature");
+    let (issuer, workspace) = if signed {
+        let issuer = download_grant_actor(&request)?;
         let workspace = AuthorizedWorkspace::read_for_human(&issuer, path.workspace).await?;
         (issuer, workspace)
     } else {

@@ -19,8 +19,8 @@ pub(super) fn person(person: &Participant) -> Value {
         "id": person.id,
         "name": person.name,
         "type": person.kind,
-        "avatar": person.avatar,
-        "agent_type": person.agent_type,
+        "avatar_url": person.avatar,
+        "agent_type": person.agent_type.as_deref().map(|kind| kind.replace('-', "_")),
         "status": person.status,
         "presence": person.presence,
     })
@@ -96,7 +96,7 @@ pub(super) fn attachment(
         "id": row.id,
         "name": file.name,
         "mime_type": file.mime_type.as_deref().unwrap_or("application/octet-stream"),
-        "size": file.size.unwrap_or_default().max(0),
+        "size_bytes": file.size.unwrap_or_default().max(0),
         "download_url": laravel::url::route(super::download_attachment, [
             ("workspace", scope.id().to_string()),
             ("channel", row.channel_id.clone()),

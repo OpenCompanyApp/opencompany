@@ -107,8 +107,8 @@ pub(crate) fn conflict(message: &str) -> laravel::Error {
 /// Work uses a subset of the shared workspace roster projection.
 pub(crate) fn actor(person: &Participant) -> Value {
     json!({
-        "id": person.id, "name": person.name, "type": person.kind, "avatar": person.avatar,
-        "status": person.status, "agent_type": person.agent_type,
+        "id": person.id, "name": person.name, "type": person.kind, "avatar_url": person.avatar,
+        "status": person.status, "agent_type": person.agent_type.as_deref().map(|kind| kind.replace('-', "_")),
     })
 }
 

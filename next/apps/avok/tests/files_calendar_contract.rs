@@ -1,5 +1,6 @@
 //! Exercise the Avok calendar and Files endpoints against the SPA contract.
 
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use laravel::{
     foundation::Application,
     http::client::Attachment,
@@ -97,6 +98,12 @@ async fn calendar_window_replays_create_and_conceals_foreign_events(app: Applica
     let next = contract(&next, "get", &format!("{CALENDAR}/events"), 200);
     assert_eq!(next["data"].as_array().unwrap().len(), 1);
     assert_ne!(body["data"][0]["start_at"], next["data"][0]["start_at"]);
+    // A parseable civil date with year zero is not a valid occurrence cursor.
+    let year_zero = URL_SAFE_NO_PAD
+        .encode(json!({"key": ["0000-12-01T09:00:00", event_id], "backward": false}).to_string());
+    let invalid = acting(app.get(format!("{window}&cursor={year_zero}"))).await;
+    contract(&invalid, "get", &format!("{CALENDAR}/events"), 422);
+
     let shown = acting(app.get(&this_event)).await;
     assert_eq!(
         contract(&shown, "get", &event_path, 200)["is_occurrence"],
@@ -235,6 +242,21 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
         .await;
     let folder = contract(&folder, "post", &format!("{PREFIX}/folders"), 201);
     let parent = id(&folder);
+    // A fresh key sees the existing slot. Each key replays its own status.
+    for (key, status) in [
+        ("folder", 201),
+        ("ensure-folder", 200),
+        ("ensure-folder", 200),
+    ] {
+        let response = acting(app.post(format!("{base}/folders")))
+            .header("Idempotency-Key", key)
+            .json(json!({"name": "Project files"}))
+            .await;
+        assert_eq!(
+            contract(&response, "post", &format!("{PREFIX}/folders"), status),
+            folder
+        );
+    }
     let first = acting(app.post(&files))
         .header("Idempotency-Key", "first")
         .form([("folder_id", parent)])
@@ -271,7 +293,14 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     let download = acting(app.get(format!("{file}/download"))).await;
     contract(&download, "get", &format!("{FILE}/download"), 200);
     assert_eq!(download.text(), "Hello");
-    let signed = acting(app.post(format!("{file}/download-url"))).await;
+    // A viewer may issue a read grant. An owner's session cannot redeem it once
+    // the viewer's membership is revoked.
+    let viewer = "files-grant-viewer";
+    identity::actor_in_workspace(viewer, workspace, "viewer")
+        .await
+        .unwrap();
+    let signed = as_actor(app.post(format!("{file}/download-url")), viewer).await;
+    assert_eq!(signed.header("cache-control"), Some("private, no-store"));
     let signed = contract(&signed, "post", &format!("{FILE}/download-url"), 200);
     let link = href(signed["url"].as_str().unwrap());
     let redeemed = app.get(&link).await;
@@ -280,6 +309,14 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     assert_eq!(redeemed.text(), "Hello");
     let tampered = app.get(format!("{link}0")).await;
     contract(&tampered, "get", redeem_path, 403);
+    laravel::db::query!(
+        "DELETE FROM workspace_members WHERE workspace_id = {workspace} AND user_id = {viewer}"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let revoked = acting(app.get(&link)).await;
+    contract(&revoked, "get", redeem_path, 404);
 
     let foreign = acting(app.get(format!("/api/v1/workspaces/{foreign}/files/{file_id}"))).await;
     contract(&foreign, "get", FILE, 404);

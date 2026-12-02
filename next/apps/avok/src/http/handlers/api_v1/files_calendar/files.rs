@@ -4,11 +4,10 @@ use axum::extract::{OriginalUri, Query, rejection::QueryRejection};
 use laravel::{
     container::Inject,
     http::{
-        Download, HeaderMap, HeaderValue, Json, NoContent, Request, StatusCode, UploadedFile,
-        header,
+        Download, HeaderMap, HeaderValue, Json, NoContent, Request, Response, StatusCode,
+        UploadedFile, header,
     },
     routing::Params,
-    time::{SignedDuration, Span, Timestamp},
     validation::Valid,
 };
 use serde::Deserialize;
@@ -22,7 +21,10 @@ use crate::{
         files::{self as service, FilePatch, Upload, disks, trash},
     },
     http::{
-        api_v1::{CursorMeta, CursorPage, CursorQuery, ErrorCode, problem},
+        api_v1::{
+            CursorMeta, CursorPage, CursorQuery, ErrorCode, download_grant, download_grant_actor,
+            problem,
+        },
         auth::{AuthorizedWorkspace, Principal},
     },
     models::{
@@ -33,7 +35,7 @@ use crate::{
     },
 };
 
-use super::{digest, invalid, pagination, person, read_query, replay, uuid};
+use super::{digest, invalid, pagination, person, read_query, replay, replay_response, uuid};
 
 type Body = Json<Map<String, Value>>;
 type Created = (StatusCode, Json<Value>);
@@ -302,23 +304,17 @@ pub(crate) async fn create_folder(
     let disk = optional(&input, "disk_id", 255)?;
     service::validate_name(name)?;
     service::destination(scope, folder, disk).await?;
-    let response = replay(
-        &headers,
-        &path,
-        &workspace,
-        &actor,
-        StatusCode::CREATED,
-        &input,
-        async {
-            resource(
-                scope,
-                service::create_folder(scope, actor.id(), name, folder, disk).await?,
-            )
-            .await
-        },
-    )
+    let (status, response) = replay_response(&headers, &path, &workspace, &actor, &input, async {
+        let folder = service::create_folder(scope, actor.id(), name, folder, disk).await?;
+        let status = if folder.created {
+            StatusCode::CREATED
+        } else {
+            StatusCode::OK
+        };
+        Ok((status, resource(scope, folder.row).await?))
+    })
     .await?;
-    Ok((StatusCode::CREATED, Json(response)))
+    Ok((status, Json(response)))
 }
 
 /// Update a name, description or parent, without altering the object's bytes.
@@ -435,25 +431,20 @@ pub(crate) async fn download_url(
     actor: Principal,
     settings: Inject<FileSettings>,
     Params(path): Params<FilePath>,
-) -> laravel::Result<impl laravel::http::IntoResponse> {
+) -> laravel::Result<Response> {
     let workspace = AuthorizedWorkspace::read(&actor, uuid(&path.workspace)?).await?;
     let scope = workspace.scope();
     let row = service::item(scope, &path.file, Some(false)).await?;
     let version = service::content_hash(service::contents(scope, &settings, &row).await?);
-    let expires = Timestamp::now().checked_add(SignedDuration::from_secs(300))?;
-    let url = laravel::url::temporary_signed_route(
+    download_grant(
         redeem_download,
-        Span::new().minutes(5),
         [
             ("tenant", scope.id().to_string()),
             ("file", row.id),
             ("version", version),
+            ("actor", actor.id().to_owned()),
         ],
-    )?;
-    Ok((
-        [(header::CACHE_CONTROL, "no-store")],
-        Json(json!({"url": url, "expires_at": expires.to_string()})),
-    ))
+    )
 }
 
 /// Verify signature and expiry before looking up any tenant data. Read and
@@ -463,15 +454,11 @@ pub(crate) async fn redeem_download(
     settings: Inject<FileSettings>,
     request: Request,
 ) -> laravel::Result<FileDownload> {
-    let has_expiry =
-        url::form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())
-            .any(|(key, value)| key == "expires" && value.parse::<u64>().is_ok());
-    if !has_expiry || !request.has_valid_signature() {
-        return Err(laravel::abort(403));
-    }
-    let scope = WorkspaceScope::new(uuid(&path.tenant)?);
-    let row = service::item(&scope, &path.file, Some(false)).await?;
-    let bytes = service::contents(&scope, &settings, &row).await?;
+    let actor = download_grant_actor(&request)?;
+    let workspace = AuthorizedWorkspace::read_for_human(&actor, uuid(&path.tenant)?).await?;
+    let scope = workspace.scope();
+    let row = service::item(scope, &path.file, Some(false)).await?;
+    let bytes = service::contents(scope, &settings, &row).await?;
     if !bool::from(
         service::content_hash(&bytes)
             .as_bytes()

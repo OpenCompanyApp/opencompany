@@ -60,6 +60,25 @@ async fn replay<T>(
 where
     T: Serialize + serde::de::DeserializeOwned + Send,
 {
+    replay_response(headers, path, workspace, actor, payload, async {
+        Ok((status, operation.await?))
+    })
+    .await
+    .map(|(_, body)| body)
+}
+
+/// Store the command's actual status and body together, including for ensure-folder.
+async fn replay_response<T>(
+    headers: &HeaderMap,
+    path: &axum::http::Uri,
+    workspace: &AuthorizedWorkspace,
+    actor: &Principal,
+    payload: &impl Serialize,
+    operation: impl std::future::Future<Output = laravel::Result<(StatusCode, T)>> + Send,
+) -> laravel::Result<(StatusCode, T)>
+where
+    T: Serialize + serde::de::DeserializeOwned + Send,
+{
     let key = headers
         .get("idempotency-key")
         .and_then(|value| value.to_str().ok())
@@ -106,9 +125,15 @@ where
                     laravel::Error::msg("Invalid Files or Calendar replay receipt.")
                 })?;
                 let body = laravel::crypt::decrypt_string(ciphertext)?;
-                return Ok(serde_json::from_str(&body)?);
+                let status = u16::try_from(record.status)
+                    .ok()
+                    .and_then(|code| StatusCode::from_u16(code).ok())
+                    .ok_or_else(|| {
+                        laravel::Error::msg("Invalid Files or Calendar replay status.")
+                    })?;
+                return Ok((status, serde_json::from_str(&body)?));
             }
-            let response = operation.await?;
+            let (status, response) = operation.await?;
             let body = laravel::crypt::encrypt_string(&serde_json::to_string(&response)?)?;
             let expires =
                 Offset::UTC.to_datetime(now.checked_add(SignedDuration::from_secs(86_400))?);
@@ -121,7 +146,7 @@ where
                 expires,
             )
             .await?;
-            Ok(response)
+            Ok((status, response))
         })
     })
     .await

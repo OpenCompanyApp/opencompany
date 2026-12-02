@@ -377,7 +377,7 @@ pub(crate) async fn transition(
         replay(
             scope,
             principal.id(),
-            &format!("POST /tasks/{id}/transitions"),
+            &format!("POST /tasks/{id}/transition"),
             key(&headers)?,
             &json!(&fields),
             200,

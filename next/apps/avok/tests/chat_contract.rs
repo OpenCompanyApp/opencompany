@@ -346,6 +346,11 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
         .await;
     assert_response(MESSAGES, "post", 201, &post);
     assert_eq!(post.json()["author"]["id"], "ada");
+    assert!(post.json()["author"].get("avatar_url").is_some());
+    let sent = post.json();
+    let created_at = sent["created_at"].as_str().unwrap();
+    assert!(created_at.ends_with('Z'));
+    assert!(created_at.parse::<laravel::time::Timestamp>().is_ok());
     let root = id(&post);
     let message = format!("{messages}/{root}");
 
@@ -384,6 +389,24 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
     assert_eq!(next.json()["data"][0]["id"], root);
     let bad = acting(app.get(format!("{messages}?cursor=garbage")), "ada").await;
     assert_response(MESSAGES, "get", 422, &bad);
+
+    // An older writer that supplies only the legacy timestamp still appears in
+    // chronological history with a UTC created_at value.
+    let channel_id = channel.rsplit('/').next().unwrap();
+    laravel::db::query!(
+        "INSERT INTO messages (id, channel_id, author_id, content, timestamp)
+         VALUES ('legacy-message', {channel_id}, 'ada', 'Imported history', '2000-01-02 03:04:05')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let legacy = acting(app.get(format!("{messages}?before={root}")), "ada").await;
+    assert_response(MESSAGES, "get", 200, &legacy);
+    assert_eq!(legacy.json()["data"][0]["id"], "legacy-message");
+    assert_eq!(
+        legacy.json()["data"][0]["created_at"],
+        "2000-01-02T03:04:05Z"
+    );
 
     let show = acting(app.get(&message), "ben").await;
     assert_response(MESSAGE, "get", 200, &show);
@@ -496,6 +519,7 @@ async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Applic
         201,
         &uploaded,
     );
+    assert_eq!(uploaded.json()["size_bytes"], 16);
     let attachment = id(&uploaded);
     let path = format!("{uploads}/{attachment}");
     acting(app.get(&path), "ben").await.assert_status(404);
@@ -506,12 +530,13 @@ async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Applic
         .await
         .assert_status(404);
     let posted = acting(app.post(messages), "ada")
-        .json(json!({"content":"", "attachment_ids":[attachment]}))
+        .json(json!({"content":null, "attachment_ids":[attachment]}))
         .await;
     assert_response(MESSAGES, "post", 201, &posted);
     assert_eq!(posted.json()["attachments"][0]["id"], attachment);
 
     let linked = acting(app.post(format!("{path}/download-url")), "ben").await;
+    assert_eq!(linked.header("cache-control"), Some("private, no-store"));
     assert_response(
         "/workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url",
         "post",
@@ -519,6 +544,12 @@ async fn staged_upload_and_signed_download_keep_the_channel_boundary(app: Applic
         &linked,
     );
     let url = linked.json()["url"].as_str().unwrap().to_owned();
+    let signed = url::Url::parse(&url).unwrap();
+    assert!(
+        signed
+            .query_pairs()
+            .any(|(key, value)| key == "actor" && value == "ben")
+    );
     let download = app.get(&url).await;
     assert_response(
         "/workspaces/{workspace}/channels/{channel}/attachments/{attachment}",
