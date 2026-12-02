@@ -141,6 +141,38 @@ async fn approval_scope_pins_one_call_and_denies_widening_for_purge(app: Applica
         }
     }
 
+    // GIN-2877 parity: a time-limited exception needs a UTC `Z` expiry. Missing, numeric
+    // offset and lowercase-z values all fail on `expires_at` with the shared message, and
+    // the approval stays pending so a corrected request can still resolve it.
+    let id = Uuid::new_v4().to_string();
+    let data = json!({
+        "runtime": {"run_id":run, "surface":"provider", "sequence":"1", "signature":"old"},
+        "pin": {"tool":"scope_tool","action_class":"external_send","digest":pin},
+    })
+    .to_string();
+    laravel::db::query!(
+        "INSERT INTO approval_requests (id, workspace_id, title, description, type, requester_id, tool_execution_context, created_at)
+         VALUES ({id}, {workspace}, 'Review', '', 'action', 'scope-agent', CAST({data} AS JSON), now())"
+    ).insert().await.unwrap();
+    let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
+    for expiry in [
+        None,
+        Some(json!("2099-01-01T02:00:00+02:00")),
+        Some(json!("2099-01-01T00:00:00z")),
+        Some(json!(4_102_444_800_u64)),
+    ] {
+        let mut body = json!({"decision":"approved","scope":"until"});
+        if let Some(expiry) = expiry {
+            body["expires_at"] = expiry;
+        }
+        let answer = acting(app.post(&path), "scope-approver").json(body).await;
+        assert_work(&answer, "post", "/approvals/{approval}/decide", 422);
+        assert_eq!(
+            answer.json()["errors"]["expires_at"][0],
+            "Enter an RFC 3339 expiry."
+        );
+    }
+
     let grants = laravel::db::query!(
         "SELECT COUNT(*) FROM policy_grants WHERE workspace_id = {workspace} AND agent_id = 'scope-agent' AND exact_call = {pin}
          AND ((scope = 'run' AND run_id = {run}) OR (scope = 'task' AND task_id = {task})

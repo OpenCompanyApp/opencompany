@@ -198,6 +198,20 @@ pub(crate) async fn store_approval(
     Ok((StatusCode::CREATED, Json(value)))
 }
 
+/// Parse a time-limited exception's expiry as the shared `Timestamp` schema: an RFC 3339
+/// instant in UTC with a `Z` suffix. A missing, non-string or offset value is the same
+/// field error, because PHP (GIN-2877) and the shared conformance cases expect exactly
+/// this message. Offsets are rejected rather than normalised so both backends agree.
+/// Whether the instant lies in the future is checked later, under the workspace lock.
+fn utc_expiry(value: Option<&Value>) -> laravel::Result<Timestamp> {
+    let rejected = || invalid("expires_at", "Enter an RFC 3339 expiry.");
+    let text = value.and_then(Value::as_str).ok_or_else(rejected)?;
+    if text.len() > 64 || !text.ends_with('Z') {
+        return Err(rejected());
+    }
+    text.parse::<Timestamp>().map_err(|_| rejected())
+}
+
 /// Decide the recorded call and optionally retain its exact authority.
 pub(crate) async fn decide(
     workspace: AuthorizedWorkspace,
@@ -235,11 +249,7 @@ pub(crate) async fn decide(
         "once" => ExceptionScope::Once,
         "run" => ExceptionScope::Run,
         "task" => ExceptionScope::Task,
-        "until" => ExceptionScope::Until(
-            text(&fields, "expires_at", 64)?
-                .parse::<Timestamp>()
-                .map_err(|_| invalid("expires_at", "Enter an RFC 3339 expiry."))?,
-        ),
+        "until" => ExceptionScope::Until(utc_expiry(fields.get("expires_at"))?),
         "always" => ExceptionScope::Always,
         _ => return Err(invalid("scope", "Choose a scope.")),
     };
