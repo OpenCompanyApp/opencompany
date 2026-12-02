@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, sync::Arc};
 use async_trait::async_trait;
 use laravel::time::Timestamp;
 use opencompany_ai::ToolDefinition;
-use opencompany_authz::{Effect, Request, policy::ActionClass};
+use opencompany_authz::{Effect, Facts, Request, policy::ActionClass};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -147,13 +147,7 @@ impl Tool for SaveMemory {
                     // human's current workspace ability before a durable write.
                     if let Some(human) = context.on_behalf_of {
                         let facts = runtime_facts(scope, agent, Some(human)).await?;
-                        let request = Request {
-                            workspace: Some(scope.id().to_string()),
-                            actor: Some(human.to_owned()),
-                            on_behalf_of: None,
-                            action: "workspace.write".into(),
-                        };
-                        if opencompany_authz::decide(&request, &facts).effect != Effect::Allow {
+                        if !represented_can_write(scope, human, &facts) {
                             return Ok("The represented user cannot save workspace memory.".into());
                         }
                     }
@@ -162,6 +156,18 @@ impl Tool for SaveMemory {
                 .await?
         ))
     }
+}
+
+/// Require the represented human's current workspace write capability for
+/// both a normal tool call and a silent compaction turn.
+pub(crate) fn represented_can_write(scope: &WorkspaceScope, human: &str, facts: &Facts) -> bool {
+    let request = Request {
+        workspace: Some(scope.id().to_string()),
+        actor: Some(human.to_owned()),
+        on_behalf_of: None,
+        action: "workspace.write".into(),
+    };
+    opencompany_authz::decide(&request, facts).effect == Effect::Allow
 }
 
 fn active_agent<'a>(context: &'a ToolContext<'_>) -> laravel::Result<&'a str> {

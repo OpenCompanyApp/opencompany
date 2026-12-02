@@ -242,6 +242,9 @@ async fn flush_allowed(
         return Ok(false);
     }
     let mut facts = runtime_facts(scope, agent, Some(human)).await?;
+    if !memory::tools::represented_can_write(scope, human, &facts) {
+        return Ok(false);
+    }
     facts.context = Context::Tool(ToolContext {
         action_class: ActionClass::ReversibleEdit,
         explicit_permission: runtime::tool_permission(scope, agent, "save_memory").await?,
