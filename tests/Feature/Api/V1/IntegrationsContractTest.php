@@ -12,6 +12,7 @@ use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsOpenApi;
@@ -199,6 +200,21 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('GET', '/reranking-models', 200)->assertJsonStructure(['data', 'meta']);
         $this->requestContract('GET', '/ollama/status', 200)->assertJsonPath('online', true);
         $this->requestContract('POST', '/ollama/model-pulls', 422)->assertJsonValidationErrors(['model']);
+    }
+
+    public function test_changing_the_default_embedding_model_resets_vectors_once(): void
+    {
+        $this->actingAs(User::factory()->create());
+        Log::spy();
+        $settings = ['memory_embedding_model' => 'ollama:fixture-embed:latest'];
+
+        // A workspace can already have embeddings before its first override is saved.
+        $this->requestContract('PATCH', '/memory/settings', 200, $settings);
+        $this->requestContract('PATCH', '/memory/settings', 200, $settings);
+
+        Log::shouldHaveReceived('info')
+            ->with('Embedding model changed, embedding data reset', ['new_model' => $settings['memory_embedding_model']])
+            ->once();
     }
 
     public function test_ollama_stream_reports_success_and_sanitizes_provider_failures(): void

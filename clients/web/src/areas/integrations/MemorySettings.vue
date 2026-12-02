@@ -576,6 +576,7 @@
             <button
               type="button"
               class="p-1 text-neutral-400 hover:text-red-500 transition-colors shrink-0"
+              :aria-label="`Remove context window override for ${model}`"
               @click="deleteOverride(model as string)"
             >
               <Icon name="ph:x" class="w-3.5 h-3.5" />

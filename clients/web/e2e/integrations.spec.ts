@@ -69,8 +69,9 @@ test('opens a provider from a search link and saves its write-only credential on
   await expect(credential).toHaveValue('')
 })
 
-test('configures memory and selects an embedding model after Ollama finishes the pull', async ({ page }) => {
+test('configures memory and selects an embedding model after Ollama finishes the pull', async ({ page }, testInfo) => {
   test.setTimeout(150_000)
+  if (testInfo.project.name === 'dark') await page.setViewportSize({ width: 390, height: 844 })
   const model = `fixture-embed-${randomUUID().slice(0, 8)}:latest`
   let downloaded = false
   await page.route(url => url.pathname.endsWith('/embedding-models'), route => route.fulfill({
@@ -121,9 +122,17 @@ test('configures memory and selects an embedding model after Ollama finishes the
     memory_compaction_enabled: !wasEnabled,
   })
 
+  await page.getByPlaceholder('model name', { exact: true }).fill(model)
+  await page.getByPlaceholder('tokens', { exact: true }).fill('4096')
+  const overrideSave = page.waitForResponse(response => response.request().method() === 'PATCH'
+    && new URL(response.url()).pathname.endsWith('/memory/settings'), { timeout: 45_000 })
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  expect(await (await overrideSave).json()).toMatchObject({ model_context_windows: { [model]: 4096 } })
+
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Memory', exact: true })).toBeVisible()
   await expect(page.getByRole('radio', { name: `Use ${model} for embeddings` })).toBeChecked()
+  await expect(page.getByRole('button', { name: `Remove context window override for ${model}` })).toBeVisible()
   if (wasEnabled) await expect(compaction).not.toBeChecked()
   else await expect(compaction).toBeChecked()
 })
