@@ -28,6 +28,7 @@ pub mod revert;
 pub mod rows;
 pub(crate) mod schema;
 pub(crate) mod transfer;
+pub(crate) mod views;
 
 /// Records for the same PHP model classes, allowing reversals across cutover.
 const ROW: &str = r"App\Models\DataTableRow";

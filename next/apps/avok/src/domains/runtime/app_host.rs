@@ -179,6 +179,7 @@ impl RuntimeHost for AppHost {
             },
         )?;
         let mut registry = ToolRegistry::new(*scope);
+        crate::domains::vfs::register_tools(&mut registry, self.events, self.encrypter.clone())?;
         if run.channel_id.is_some() {
             register_chat_tools(&mut registry, Arc::new(Messenger(self.events)))?;
         }

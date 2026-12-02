@@ -57,6 +57,18 @@ pub fn classify_effect(line: &str) -> Effect {
     Effect::Read
 }
 
+/// Classify a built-in script for a host's composed write policy. Custom
+/// command effects are gated independently by their runtime tool registry.
+pub fn write_action(line: &str) -> Option<&'static str> {
+    if classify_effect(line) == Effect::Read {
+        return None;
+    }
+    Some(match (crate::parse_script(line), reference()) {
+        (Ok(script), Ok(registry)) => declared_action_class(&script, registry),
+        _ => "reversible_edit",
+    })
+}
+
 /// The declared shell action is a floor. The host can raise it according
 /// to the resource paths, and its own commands must apply their own policy.
 pub(crate) fn declared_action_class(

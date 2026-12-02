@@ -16,6 +16,7 @@ pub(crate) mod people;
 pub mod tables;
 pub(crate) mod tables_lists_page;
 pub mod workspace_admin;
+pub(crate) mod vfs;
 pub mod workspace_scope;
 pub mod workspaces;
 

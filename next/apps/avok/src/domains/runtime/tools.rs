@@ -107,7 +107,118 @@ impl<'a> ToolContext<'a> {
 #[async_trait]
 pub trait Tool: Send + Sync {
     fn spec(&self) -> ToolSpec;
+    /// Optional second gate for a composite tool, evaluated before claiming the
+    /// invocation. Its name and class come from trusted tool code.
+    fn composed_policy(&self, _arguments: &Value) -> Option<ComposedPolicy> {
+        None
+    }
+
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value>;
+
+    /// Entry point for tools that compose registered operations. Ordinary tools
+    /// execute without receiving registry internals.
+    async fn execute_registered(
+        &self,
+        context: &ToolContext<'_>,
+        arguments: Value,
+        _: RegistryCall<'_>,
+    ) -> laravel::Result<Value> {
+        self.execute(context, arguments).await
+    }
+}
+
+/// Authority to discover and invoke other registered tools under the current
+/// run. Nested calls still traverse the registry's normal guard.
+pub struct RegistryCall<'a> {
+    registry: &'a ToolRegistry,
+    guard: &'a ToolGuard<'a>,
+    parent: &'a CallSlot,
+}
+
+impl RegistryCall<'_> {
+    /// Enumerate the effective tool catalog, checking current permission for
+    /// each entry. Explicitly denied tools leave no discoverable entry.
+    pub(crate) async fn discover(&self) -> laravel::Result<Vec<ToolDefinition>> {
+        let context = self.guard.context;
+        let agent = context
+            .run
+            .agent_id
+            .as_deref()
+            .ok_or_else(|| laravel::abort(404))?;
+        let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
+        let request = Request {
+            workspace: Some(context.scope.id().to_string()),
+            actor: Some(agent.into()),
+            on_behalf_of: context.on_behalf_of.map(str::to_owned),
+            action: "tool.invoke".into(),
+        };
+        let mut visible = Vec::new();
+        for entry in self.registry.entries.values() {
+            let name = &entry.spec.definition.name;
+            let call = ToolCall {
+                id: String::new(),
+                name: name.clone(),
+                arguments: json!({}),
+                signature: None,
+            };
+            let mut tool = self
+                .guard
+                .policy
+                .context(context, &entry.spec, &call)
+                .await?;
+            tool.action_class = entry.spec.action_class;
+            tool.explicit_permission =
+                Box::pin(runtime::tool_permission(context.scope, agent, name)).await?;
+            tool.approval_exempt = false;
+            tool.trigger_started |= matches!(
+                context.run.kind.as_str(),
+                "routine_agent" | "routine_script"
+            );
+            facts.context = Context::Tool(tool);
+            if opencompany_authz::decide(&request, &facts).effect == Effect::Allow {
+                visible.push(entry.spec.definition.clone());
+            }
+        }
+        Ok(visible)
+    }
+
+    /// The adapter owns the index within the shell invocation. Multiplex it
+    /// with the provider slot so replays cannot collide with sibling calls.
+    pub(crate) async fn invoke(&self, index: i32, call: &ToolCall) -> laravel::Result<Invocation> {
+        const SLOTS: i32 = 4096;
+        if self.parent.surface.as_str() != Surface::Provider.as_str()
+            || !(1..SLOTS).contains(&index)
+            || call.name.starts_with("vfs_")
+        {
+            return Ok(rejected(
+                call,
+                "The VFS command is unavailable for this invocation.",
+            ));
+        }
+        let sequence = self
+            .parent
+            .sequence
+            .checked_mul(SLOTS)
+            .and_then(|base| base.checked_add(index))
+            .ok_or_else(|| laravel::Error::msg("VFS tool sequence exceeded its limit."))?;
+        Box::pin(self.registry.invoke(
+            self.guard,
+            CallSlot {
+                surface: Surface::Vfs,
+                sequence,
+            },
+            call,
+        ))
+        .await
+    }
+}
+
+/// An additional permission required by a composite tool's arguments.
+#[derive(Clone, Copy)]
+pub struct ComposedPolicy {
+    pub name: &'static str,
+    pub class: ActionClass,
+    pub preview: bool,
 }
 
 /// Supply tool-specific context such as exact grants and trigger provenance.
@@ -318,12 +429,43 @@ impl ToolRegistry {
             context.run.kind.as_str(),
             "routine_agent" | "routine_script"
         );
-        facts.context = Context::Tool(tool);
-        let decision = opencompany_authz::decide(&request, &facts);
+        facts.context = Context::Tool(tool.clone());
+        let mut decision = opencompany_authz::decide(&request, &facts);
+        if decision.effect != Effect::Deny
+            && let Some(additional) = entry.executable.composed_policy(&call.arguments)
+        {
+            tool.action_class = classify(
+                additional.name,
+                ToolMetadata {
+                    declared_class: Some(additional.class),
+                    read_only: false,
+                },
+                &self.install_floor,
+            );
+            tool.explicit_permission = Box::pin(runtime::tool_permission(
+                context.scope,
+                agent,
+                additional.name,
+            ))
+            .await?;
+            facts.context = Context::Tool(tool);
+            let extra = opencompany_authz::decide(&request, &facts);
+            if extra.effect == Effect::Deny
+                || (extra.effect == Effect::ApprovalRequired && !additional.preview)
+            {
+                decision = extra;
+            }
+        }
         let signature = signature(&entry.spec, &call.arguments)?;
         match decision.effect {
             Effect::Deny => return Ok(rejected(call, decision.reason_code)),
             Effect::Allow => {}
+            Effect::ApprovalRequired if matches!(slot.surface, Surface::Vfs) => {
+                return Ok(rejected(
+                    call,
+                    "Approval required. Invoke this tool directly.",
+                ));
+            }
             Effect::ApprovalRequired => {
                 match context
                     .approval
@@ -363,7 +505,7 @@ impl ToolRegistry {
                 Ok(success(call, output, slot.surface))
             }
             Claim::Fresh(id) => {
-                let Some(result) = self.execute_claimed(context, entry, call).await? else {
+                let Some(result) = self.execute_claimed(guard, &slot, entry, call).await? else {
                     return Ok(Invocation::Inactive);
                 };
                 let Ok(output) = result else {
@@ -397,11 +539,21 @@ impl ToolRegistry {
     /// stopped new work. A lost lease leaves the pre-call claim unresolved.
     async fn execute_claimed(
         &self,
-        context: &ToolContext<'_>,
+        guard: &ToolGuard<'_>,
+        slot: &CallSlot,
         entry: &Entry,
         call: &ToolCall,
     ) -> laravel::Result<Option<laravel::Result<Value>>> {
-        let execute = entry.executable.execute(context, call.arguments.clone());
+        let context = guard.context;
+        let execute = entry.executable.execute_registered(
+            context,
+            call.arguments.clone(),
+            RegistryCall {
+                registry: self,
+                guard,
+                parent: slot,
+            },
+        );
         tokio::pin!(execute);
         let mut tick = time::interval_at(
             time::Instant::now() + Duration::from_secs(5),

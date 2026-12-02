@@ -26,7 +26,7 @@ mod transform;
 
 pub use budget::DisplayBudget;
 pub use diff::{DiffOptions, LineDiff};
-pub use effect::{Effect, classify_effect};
+pub use effect::{Effect, classify_effect, write_action};
 pub use error::ShellError;
 pub use execute::{
     CommandContext, CommandHelp, CommandRegistry, Execution, Limits, RuntimeCommand as Command,
