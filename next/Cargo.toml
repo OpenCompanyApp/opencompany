@@ -8,8 +8,8 @@
 # The framework is pinned exactly; raise it only in its own pull request (see next/README.md).
 [workspace]
 resolver = "3"
-# `apps/*` is added by the skeleton PR (GIN-2777): Cargo refuses a member glob that matches nothing.
-members = ["crates/*"]
+# A single glob covers apps/* and crates/* even if one directory has no members yet.
+members = ["[ac]*/*"]
 
 [workspace.package]
 edition = "2024"
@@ -21,6 +21,7 @@ repository = "https://github.com/OpenCompanyApp/opencompany"
 [workspace.dependencies]
 # Pinned exactly: every laravel-rust sub-crate resolves to the same version.
 laravel-rust = { version = "=0.1.4", default-features = false }
+laravel-core = { package = "laravel-rust-core", version = "=0.1.4", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

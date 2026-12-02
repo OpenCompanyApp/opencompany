@@ -1,0 +1,9 @@
+{
+    "app_key": "base64:YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=",
+    "vault_key": "base64:dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnY=",
+    "plaintext": "A Laravel ciphertext fixture — café.",
+    "app_ciphertext": "eyJpdiI6Ikdocit6d0o1aVlGNWxYcE1PWWlGUmc9PSIsInZhbHVlIjoibnhjeksvcTk2MGZ6UXBnWk9uZ3N3YVBleGwxZlpmdWRkeWlRakI1Tzhqck1RY0F1UE5ObUFEYkFnTEtCVUo2eiIsIm1hYyI6IjcyOGQzN2IzN2M0ZjQxN2VkYmIyYWNmNDFkZDBmMmFiNDU0ZWE3ZjgyNDFkNTIxNDI0NzdhYjFhNTMzYzA0ZjgiLCJ0YWciOiIifQ==",
+    "vault_ciphertext": "eyJpdiI6ImQzT3NuVkJUa081dExrdWRGRkRkYUE9PSIsInZhbHVlIjoiTk5ncnduYzhQRFBvTHlhMGMvK2MrNTE3dHlaR2xoRnJFZVN5UW5tdFlNRDhlcVZRLzN0VWVXMFFpTzIxR2FobSIsIm1hYyI6ImJlMjMyMGVhZDBlOTg4ZjYzMjZkMmZhYmNkN2ZkZDE0MjZiZDcwYWIwZDEyMThlMzk5MzU2ZWQwOTExZTc4N2YiLCJ0YWciOiIifQ==",
+    "password": "fixture-password",
+    "bcrypt_hash": "$2y$04$I7NhFPcKvnJ.GYQ2yoOLLe/fGpqCar8b/3sv3NljTp0RldgaMipP2"
+}

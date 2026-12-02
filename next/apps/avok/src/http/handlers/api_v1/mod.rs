@@ -1,0 +1,15 @@
+//! Request handlers and typed resources grouped by OpenAPI area.
+
+pub(crate) mod client_config;
+
+/// Render a generic 404 regardless of whether a missing path resembles a
+/// workspace resource path.
+pub(crate) async fn not_found() -> laravel::Result<()> {
+    Err(laravel::abort(404))
+}
+pub mod auth;
+pub mod invitations;
+pub mod me;
+pub mod realtime;
+pub mod setup;
+pub mod workspaces;
