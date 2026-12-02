@@ -529,7 +529,7 @@
                 "label": "GLM 5.1 Coding",
                 "context_window": 131072,
                 "supports_reasoning": true,
-                "supports_streaming": false
+                "supports_streaming": true
             },
             "glm-4.6": {
                 "label": "GLM 4.6 Coding",

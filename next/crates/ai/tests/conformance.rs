@@ -313,8 +313,9 @@ async fn classify_errors_and_reject_truncated_or_malformed_tool_turns() {
 fn catalog_alias_unknown_model_and_cost_match_php() {
     let catalog = Catalog::bundled().unwrap();
     assert_eq!(catalog.providers().count(), 22);
-    let (provider, model, _) = catalog.resolve(" GLM-CODING ", "glm-4.7").unwrap();
+    let (provider, model, info) = catalog.resolve(" GLM-CODING ", "glm-4.7").unwrap();
     assert_eq!((provider.id.as_str(), model.as_str()), ("z", "glm-5.1"));
+    assert!(info.supports_streaming);
     let (_, model, info) = catalog.resolve("z", "glm-4.7").unwrap();
     assert_eq!(model, "glm-4.7");
     assert_eq!(info.status, "unknown");

@@ -18,6 +18,11 @@ foreach ($providers as $id => &$provider) {
     $provider['name'] ??= $id;
     $provider['auth'] ??= 'api_key';
     $provider['default_model'] ??= array_key_first($provider['models'] ?? []);
+    // Rust's live GLM 5.1 chat and tool streams are exercised in tests/live_glm.rs.
+    // PHP still selects collected chat for this model.
+    if ($id === 'z' && isset($provider['models']['glm-5.1'])) {
+        $provider['models']['glm-5.1']['supports_streaming'] = true;
+    }
     $provider['models'] = (object) ($provider['models'] ?? []);
     $replacements = [];
     foreach ($provider['alias_model_replacements'] ?? [] as $alias => $prefixes) {
