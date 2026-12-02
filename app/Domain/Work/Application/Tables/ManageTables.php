@@ -60,7 +60,7 @@ final class ManageTables
     /**
      * Append a batch in one transaction so a failed insert leaves no partial writes.
      *
-     * @param  iterable<array<string, mixed>>  $cells
+     * @param  iterable<array<array-key, mixed>>  $cells
      * @return Collection<int, DataTableRow>
      */
     public function addRows(DataTable $table, iterable $cells, ?string $creatorId, bool $strict = false): Collection
@@ -100,7 +100,7 @@ final class ManageTables
     /**
      * Merge cell changes against the latest committed data under the row lock.
      *
-     * @param  array<string, mixed>  $cells
+     * @param  array<array-key, mixed>  $cells
      */
     public function updateRow(DataTableRow $row, array $cells, bool $merge, bool $strict = false): DataTableRow
     {
@@ -118,7 +118,7 @@ final class ManageTables
     /**
      * Unknown column IDs are concealed the same way as other foreign child IDs.
      *
-     * @param  array<string, mixed>  $cells
+     * @param  array<array-key, mixed>  $cells
      * @param  array<string, true>  $columns
      */
     private function checkCellKeys(array $cells, array $columns): void

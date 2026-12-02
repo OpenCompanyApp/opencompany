@@ -52,6 +52,7 @@ final class TablesListsContractTest extends TestCase
         $this->operation('GET', '/tables/{table}/views/{view}', 200, $params + ['view' => $view])->assertJsonPath('config.title_column_id', $column);
         $this->operation('PATCH', '/tables/{table}/views/{view}', 200, $params + ['view' => $view], ['name' => 'Assets'])->assertJsonPath('name', 'Assets');
 
+        $this->operation('POST', '/tables/{table}/rows', 422, $params, ['data' => ['unnamed cell']])->assertJsonValidationErrors('data');
         $row = $this->operation('POST', '/tables/{table}/rows', 201, $params, ['data' => [$column => 'Laptop']])->json('id');
         $batch = $this->operation('POST', '/tables/{table}/rows/bulk-create', 201, $params, ['rows' => [['data' => [$column => 'Charger']]]])->json('rows.0.id');
         $this->operation('GET', '/tables/stats', 200)->assertJsonPath('data.0.row_count', 2)->assertJsonPath('data.0.column_count', 1);
