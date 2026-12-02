@@ -21,6 +21,5 @@ pub mod me;
 pub mod realtime;
 pub mod setup;
 pub(crate) mod tables_lists;
-pub mod workspaces;
 pub(crate) mod work;
 pub mod workspaces;

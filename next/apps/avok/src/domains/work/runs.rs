@@ -5,12 +5,13 @@ use crate::{
     domains::{
         chat::not_found,
         docs::{Documents, Edit, Save, version_token},
-        events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog},
+        events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
+        tables_lists::{self, Editor},
     },
     models::{
+        changes::{ChangeRecord, repository as changes},
         docs,
         runtime::{self, AgentRun},
-        work::changes::{self, RunChange},
     },
 };
 use laravel::{http::StatusCode, str::Uuid};
@@ -32,9 +33,22 @@ pub(crate) async fn visible(access: &WorkAccess<'_>, id: Uuid) -> laravel::Resul
 pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Result<Value> {
     let scope = access.scope();
     let service = Documents::for_human(access.workspace, access.principal.id());
-    let mut reverted = 0u64;
-    let mut conflicts = Vec::new();
-    for change in changes::pending(scope, run.id).await? {
+    let log = laravel::resolve::<EventLog>().await?;
+    let editor = Editor::human(access.workspace, access.principal.id(), &log);
+    let list_table = tables_lists::revert::revert_records(&editor, run.id).await?;
+    let mut reverted = list_table.reverted;
+    let mut conflicts = list_table
+        .conflicts
+        .into_iter()
+        .map(|conflict| json!(conflict))
+        .collect::<Vec<_>>();
+    for candidate in changes::pending(scope, run.id, &[r"App\Models\Document"]).await? {
+        let Some(change) = changes::lock(scope, candidate.id).await? else {
+            continue;
+        };
+        if change.reverted_at.is_some() {
+            continue;
+        }
         let subject = change
             .subject_type
             .rsplit('\\')
@@ -58,7 +72,7 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
             _ => false,
         };
         if applied {
-            changes::mark_reverted(scope, change.id, access.principal.id()).await?;
+            changes::stamp(scope, change.id, access.principal.id(), tables_lists::now()).await?;
             reverted += 1;
         } else if matches!(
             change.operation.as_str(),
@@ -69,6 +83,12 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
             }));
         }
     }
+    let audience = match run.channel_id.as_deref() {
+        Some(id) => EventAudience::Channel {
+            channel_id: id.parse()?,
+        },
+        None => EventAudience::Workspace,
+    };
     let mut event = EventEnvelope::new(
         "run.reverted".parse()?,
         "work".parse()?,
@@ -76,17 +96,18 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
             kind: ActorType::Human,
             id: Some(access.principal.id().parse()?),
         },
-        EventAudience::Internal,
+        audience,
     );
     event.run_id = Some(run.id);
+    event.route = Some(EventRoute::Run {
+        run_id: run.id.to_string().parse()?,
+    });
     if let Some(id) = run.causality_id {
         event.causality = Causality::from_event(id, u32::try_from(run.causality_depth)?, None);
     }
     event.payload = Some(json!({"reverted":reverted, "conflicts":conflicts.len()}));
-    laravel::resolve::<EventLog>()
-        .await?
-        .append_current(scope, event)
-        .await?;
+    event.public_payload = event.payload.clone();
+    log.append_current(scope, event).await?;
     Ok(json!({"reverted":reverted,"conflicts":conflicts}))
 }
 
@@ -95,12 +116,19 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
 async fn undo_document(
     scope: &crate::models::workspace_scope::WorkspaceScope,
     service: &Documents,
-    change: &RunChange,
+    change: &ChangeRecord,
 ) -> laravel::Result<bool> {
     let id = &change.subject_id;
     if change.operation == "deleted" {
         let row = docs::document(scope, id).await?;
-        if row.is_folder || row.deleted_at.is_none() || row.deleted_at != change.created_at {
+        if row.is_folder
+            || row.deleted_at.is_none()
+            || row.deleted_at.map(|timestamp| {
+                timestamp
+                    .to_zoned_datetime(laravel::time::tz::TimeZone::UTC)
+                    .datetime()
+            }) != change.created_on
+        {
             return Ok(false);
         }
         service.restore(id).await?;

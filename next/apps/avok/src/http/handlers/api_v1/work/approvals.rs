@@ -171,7 +171,8 @@ pub(crate) async fn store_approval(
         "POST /approvals",
         key(&headers)?,
         &json!(&fields),
-        async || {
+        201,
+        async {
             let row = repository::insert_approval(
                 scope,
                 kind,

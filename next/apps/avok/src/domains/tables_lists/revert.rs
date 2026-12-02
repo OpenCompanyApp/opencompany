@@ -54,51 +54,9 @@ pub async fn revert_run(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResul
     let run = runtime::find_run(scope, run_id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    editor.authorize(run_id.to_string(), ActionClass::ReversibleEdit)?;
-
-    let mut result = RevertResult::default();
-    for candidate in changes::pending(scope, run_id, &[ROW, ITEM]).await? {
-        let apply = async || {
-            // Lock each record separately. Locking an entire multi-table run
-            // would invert the table-to-event lock order of concurrent writes.
-            let Some(record) = changes::lock(scope, candidate.id).await? else {
-                return Ok(None);
-            };
-            if record.reverted_at.is_some() {
-                return Ok(None);
-            }
-            let applied = match record.subject_type.as_str() {
-                ROW => revert_row(editor, &record).await?,
-                ITEM => revert_item(editor, &record).await?,
-                _ => false,
-            };
-            if applied {
-                changes::stamp(scope, record.id, editor.actor, now()).await?;
-            }
-            Ok(Some(applied))
-        };
-        let reverted = if candidate.subject_type == ITEM {
-            scope.serialize(apply).await?
-        } else {
-            WorkspaceScope::transaction(|| Box::pin(apply())).await?
-        };
-        match reverted {
-            None => {}
-            Some(true) => result.reverted += 1,
-            Some(false) => result.conflicts.push(Conflict {
-                subject_type: if candidate.subject_type == ROW {
-                    "DataTableRow"
-                } else {
-                    "ListItem"
-                },
-                subject_id: candidate.subject_id,
-                operation: candidate.operation,
-            }),
-        }
-    }
-
-    // Work owns other subject adapters and can aggregate their results before
-    // appending the summary. Here the run's source and lineage stay intact.
+    let result = revert_records(editor, run_id).await?;
+    // This standalone command owns its summary. The Work coordinator
+    // combines this adapter with other subject-specific inverses.
     let audience = if let Some(channel) = run.channel_id.as_deref() {
         EventAudience::Channel {
             channel_id: channel.parse()?,
@@ -141,6 +99,58 @@ pub async fn revert_run(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResul
         })
     })
     .await?;
+    Ok(result)
+}
+
+/// Apply the table and list portion for the Work coordinator. It emits
+/// the per-resource changes; the caller owns the aggregate run event.
+pub(crate) async fn revert_records(editor: &Editor<'_>, run_id: Uuid) -> Result<RevertResult> {
+    if editor.run.is_some() {
+        return Err(laravel::abort(403));
+    }
+    editor.authorize(run_id.to_string(), ActionClass::ReversibleEdit)?;
+    let scope = editor.scope();
+    let mut result = RevertResult::default();
+    for candidate in changes::pending(scope, run_id, &[ROW, ITEM]).await? {
+        let apply = async || {
+            // Lock each record separately. Locking an entire multi-table run
+            // would invert the table-to-event lock order of concurrent writes.
+            let Some(record) = changes::lock(scope, candidate.id).await? else {
+                return Ok(None);
+            };
+            if record.reverted_at.is_some() {
+                return Ok(None);
+            }
+            let applied = match record.subject_type.as_str() {
+                ROW => revert_row(editor, &record).await?,
+                ITEM => revert_item(editor, &record).await?,
+                _ => false,
+            };
+            if applied {
+                changes::stamp(scope, record.id, editor.actor, now()).await?;
+            }
+            Ok(Some(applied))
+        };
+        let reverted = if candidate.subject_type == ITEM {
+            scope.serialize(apply).await?
+        } else {
+            WorkspaceScope::transaction(|| Box::pin(apply())).await?
+        };
+        match reverted {
+            None => {}
+            Some(true) => result.reverted += 1,
+            Some(false) => result.conflicts.push(Conflict {
+                subject_type: if candidate.subject_type == ROW {
+                    "DataTableRow"
+                } else {
+                    "ListItem"
+                },
+                subject_id: candidate.subject_id,
+                operation: candidate.operation,
+            }),
+        }
+    }
+
     Ok(result)
 }
 

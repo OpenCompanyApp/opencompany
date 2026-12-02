@@ -8,17 +8,23 @@ use super::approvals::redact;
 
 /// Opaque context keeps its shape after credential redaction.
 pub(super) fn context(value: Option<Value>) -> Value {
-    value.filter(|value| value.is_object() || value.is_array())
-        .map(|value| clean(value, false)).unwrap_or(Value::Null)
+    value
+        .filter(|value| value.is_object() || value.is_array())
+        .map(|value| clean(value, false))
+        .unwrap_or(Value::Null)
 }
 
 /// Normalize the legacy Ruby result's own fields, keeping tool outputs opaque.
 pub(super) fn result(mut value: Option<Value>) -> Value {
     if let Some(fields) = value.as_mut().and_then(Value::as_object_mut) {
         for name in ["error", "effects"] {
-            if let Some(field) = fields.get_mut(name) { snake(field); }
+            if let Some(field) = fields.get_mut(name) {
+                snake(field);
+            }
         }
-        if let Some(calls) = fields.get_mut("bridge_calls") { bridge_calls(calls); }
+        if let Some(calls) = fields.get_mut("bridge_calls") {
+            bridge_calls(calls);
+        }
     }
     context(value)
 }
@@ -29,13 +35,20 @@ pub(super) fn step(mut value: Option<Value>) -> Value {
         snake(code);
         if let Some(fields) = code.as_object_mut() {
             for name in ["error", "effects"] {
-                if let Some(field) = fields.get_mut(name) { snake(field); }
+                if let Some(field) = fields.get_mut(name) {
+                    snake(field);
+                }
             }
             bridge_calls(fields.entry("bridge_calls").or_insert_with(|| json!([])));
-            for (legacy, wire) in [("execution_time", "execution_time_ms"), ("cpu_time", "cpu_time_ms")] {
+            for (legacy, wire) in [
+                ("execution_time", "execution_time_ms"),
+                ("cpu_time", "cpu_time_ms"),
+            ] {
                 let previous = fields.remove(legacy);
                 let current = fields.entry(wire).or_insert(Value::Null);
-                if current.is_null() && let Some(previous) = previous {
+                if current.is_null()
+                    && let Some(previous) = previous
+                {
                     *current = previous;
                 }
             }
@@ -46,7 +59,10 @@ pub(super) fn step(mut value: Option<Value>) -> Value {
 
 fn snake(value: &mut Value) {
     if let Some(fields) = value.as_object_mut() {
-        *fields = std::mem::take(fields).into_iter().map(|(key, value)| (key.snake(), value)).collect();
+        *fields = std::mem::take(fields)
+            .into_iter()
+            .map(|(key, value)| (key.snake(), value))
+            .collect();
     }
 }
 
@@ -63,26 +79,64 @@ fn bridge_calls(value: &mut Value) {
 /// strings in their subtrees are withheld, as in the PHP redactor.
 pub(super) fn clean(value: Value, under_secret: bool) -> Value {
     match value {
-        Value::String(value) if under_secret && !value.is_empty() => Value::String("[redacted]".into()),
+        Value::String(value) if under_secret && !value.is_empty() => {
+            Value::String("[redacted]".into())
+        }
         Value::String(value) => Value::String(redact(&value)),
-        Value::Array(values) => Value::Array(values.into_iter().map(|value| clean(value, under_secret)).collect()),
-        Value::Object(values) => Value::Object(values.into_iter().map(|(key, value)| {
-            let treat_as_secret = under_secret || secret_key(&key);
-            (key, clean(value, treat_as_secret))
-        }).collect()),
+        Value::Array(values) => Value::Array(
+            values
+                .into_iter()
+                .map(|value| clean(value, under_secret))
+                .collect(),
+        ),
+        Value::Object(values) => Value::Object(
+            values
+                .into_iter()
+                .map(|(key, value)| {
+                    let treat_as_secret = under_secret || secret_key(&key);
+                    (key, clean(value, treat_as_secret))
+                })
+                .collect(),
+        ),
         other => other,
     }
 }
 
 fn secret_key(key: &str) -> bool {
     let normalized = key.snake();
-    let words: Vec<_> = normalized.split(|ch: char| !ch.is_ascii_alphanumeric())
-        .filter(|word| !word.is_empty()).collect();
-    words.iter().any(|word| matches!(*word,
-        "secret" | "secrets" | "password" | "passwd" | "passphrase" | "pwd" | "token" |
-        "credential" | "credentials" | "authorization" | "auth" | "bearer" | "cookie" |
-        "cookies" | "apikey" | "privatekey" | "signature" | "otp"
-    )) || words.windows(2).any(|pair| matches!(pair, ["api" | "private" | "access" | "secret" | "signing", "key"] | ["session", "id" | "key"]))
+    let words: Vec<_> = normalized
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    words.iter().any(|word| {
+        matches!(
+            *word,
+            "secret"
+                | "secrets"
+                | "password"
+                | "passwd"
+                | "passphrase"
+                | "pwd"
+                | "token"
+                | "credential"
+                | "credentials"
+                | "authorization"
+                | "auth"
+                | "bearer"
+                | "cookie"
+                | "cookies"
+                | "apikey"
+                | "privatekey"
+                | "signature"
+                | "otp"
+        )
+    }) || words.windows(2).any(|pair| {
+        matches!(
+            pair,
+            ["api" | "private" | "access" | "secret" | "signing", "key"]
+                | ["session", "id" | "key"]
+        )
+    })
 }
 
 #[cfg(test)]
@@ -101,6 +155,9 @@ mod tests {
         assert_eq!(out["code_meta"]["result"]["camelKey"], true);
         assert_eq!(out["arguments"]["password"], "[redacted]");
         assert_eq!(out["arguments"]["userField"], 1);
-        assert_eq!(super::result(Some(json!({"prompt_tokens": 23})))["prompt_tokens"], 23);
+        assert_eq!(
+            super::result(Some(json!({"prompt_tokens": 23})))["prompt_tokens"],
+            23
+        );
     }
 }

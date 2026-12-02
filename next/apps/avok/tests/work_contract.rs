@@ -260,6 +260,29 @@ async fn approval_creation_preview_and_private_channel_filters(app: Application)
         .json(json!({"name":"Private approval","type":"private"}))
         .await;
     let channel_id = resource_id(&channel);
+    acting(
+        app.post(format!("{base}/channels/{channel_id}/messages")),
+        actor,
+    )
+    .json(json!({"content":"Private case notes"}))
+    .await
+    .assert_status(201);
+    let mine = acting(app.get(format!("{base}/activity?type=message")), actor).await;
+    assert_work(&mine, "get", "/activity", 200);
+    assert_eq!(mine.json()["data"][0]["subject"]["id"], channel_id);
+    assert!(
+        !mine.json()["data"][0]["description"]
+            .as_str()
+            .unwrap()
+            .contains("Private case notes")
+    );
+    let hidden = acting(
+        app.get(format!("{base}/activity?type=message&limit=1")),
+        outsider,
+    )
+    .await;
+    assert_eq!(hidden.json()["data"], json!([]));
+    assert_eq!(hidden.json()["meta"]["has_more"], false);
     let body = json!({"type":"access","title":"Read file","requester_id":"approval-agent","channel_id":channel_id});
     let created = acting(app.post(format!("{base}/approvals")), actor)
         .header("Idempotency-Key", "approval")
@@ -376,6 +399,29 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
         .await;
     assert_work(&undo, "post", "/agent-runs/{run}/revert", 200);
     assert_eq!(undo.json(), json!({"reverted":0, "conflicts":[]}));
+
+    // A later human edit keeps its value, while unchanged agent work can
+    // be reverted through the existing Docs policy and mutation path.
+    for (id, current) in [("unchanged", "Agent title"), ("human-edited", "Human title")] {
+        laravel::db::query!(
+            "INSERT INTO documents (id, workspace_id, title, content, author_id)
+             VALUES ({id}, {workspace}, {current}, '', {actor})"
+        ).insert().await.unwrap();
+        let change = Uuid::new_v4();
+        let document = r"App\Models\Document";
+        let before = json!({"title":"Original"}).to_string();
+        let after = json!({"title":"Agent title"}).to_string();
+        laravel::db::query!(
+            "INSERT INTO change_records (id, workspace_id, run_id, subject_type, subject_id, operation, before, after)
+             VALUES ({change}, {workspace}, {run}, {document}, {id}, 'updated',
+                 CAST({before} AS JSON), CAST({after} AS JSON))"
+        ).insert().await.unwrap();
+    }
+    let undo = acting(app.post(format!("{path}/revert")), actor)
+        .header("Idempotency-Key", "undo-changes").await;
+    assert_work(&undo, "post", "/agent-runs/{run}/revert", 200);
+    assert_eq!(undo.json()["reverted"], 1);
+    assert_eq!(undo.json()["conflicts"][0]["subject_id"], "human-edited");
 
     let people = acting(app.get(format!("{base}/work-participants")), actor).await;
     assert_work(&people, "get", "/work-participants", 200);

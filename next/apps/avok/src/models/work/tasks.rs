@@ -2,44 +2,21 @@
 
 use crate::models::{
     runtime::{AgentRun, RunTask, ToolStep},
-    workspace_scope::{
-        Direct, ScopedChanges, ScopedModel, ScopedQuery, WorkspaceOwned, WorkspaceScope,
-    },
+    workspace_scope::{ScopedChanges, ScopedQuery, WorkspaceScope},
 };
-use laravel::{
-    model::{Column, model},
-    str::Uuid,
-    time::Timestamp,
-};
+use laravel::{str::Uuid, time::Timestamp};
 use serde_json::Value;
 
-/// Scoped list reference for manual tasks. General list access belongs to Lists.
-#[model(table = "list_items")]
-pub(crate) struct TaskListReference {
-    pub id: String,
-    pub workspace_id: Uuid,
-    pub title: String,
-    pub channel_id: Option<String>,
-    deleted_at: Option<Timestamp>,
-}
-impl ScopedModel for TaskListReference {
-    type Owner = Direct;
-}
-impl WorkspaceOwned for TaskListReference {
-    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
-}
-
-/// Resolve a non-trashed list item through the active workspace.
+/// Resolve a non-trashed list item through the shared Lists repository.
 pub(crate) async fn list_item(
     scope: &WorkspaceScope,
     id: &str,
-) -> laravel::Result<Option<TaskListReference>> {
-    scope
-        .query::<TaskListReference>()
-        .filter(TaskListReference::id.eq(id))
-        .filter(TaskListReference::deleted_at.is_null())
-        .first()
-        .await
+) -> laravel::Result<Option<crate::models::lists::ListItem>> {
+    match crate::models::lists::repository::item(scope, id, Some(false)).await {
+        Ok(item) => Ok(Some(item)),
+        Err(error) if error.status() == laravel::http::StatusCode::NOT_FOUND => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Compose a task query with the current channel visibility.
@@ -204,7 +181,7 @@ pub(crate) async fn add_step(
     let now = Timestamp::now();
     WorkspaceScope::create::<ToolStep>(
         scope,
-        Uuid::new_v4(),
+        Uuid::now_v7(),
         task,
         ScopedChanges::default()
             .set(ToolStep::description, description)?

@@ -114,7 +114,8 @@ pub(crate) async fn store_step(
         &format!("POST /tasks/{task}/steps"),
         key(&headers)?,
         &json!(&fields),
-        async || {
+        201,
+        async {
             let row = tasks::visible(&access, task).await?;
             let step = repository::add_step(scope, task, description, kind).await?;
             tasks::emit(&access, &row, "progress").await?;

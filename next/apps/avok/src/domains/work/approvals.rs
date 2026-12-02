@@ -173,6 +173,14 @@ pub(crate) async fn resource(
         .and_then(Value::as_str)
         .map(redact)
         .or_else(|| row.run_id().map(|_| "once".into()));
+    let detail = vfs.map(|data| {
+        let operation = data["operation"]
+            .as_str()
+            .map_or_else(|| "unknown".into(), redact);
+        let subject = subject.as_deref().unwrap_or("unknown");
+        let tool = scope.as_deref().unwrap_or("unknown");
+        format!("Operation: {operation}\nSubject: {subject}\nApproval tool: {tool}")
+    });
     Ok(json!({
         "id": row.id, "type": row.kind, "status": row.status, "title": redact(&row.title),
         "description": redact(&row.description), "amount": amount,
@@ -180,7 +188,7 @@ pub(crate) async fn resource(
         "responder_id": row.responded_by_id, "responder": responder, "channel_id": row.channel_id,
         "created_at": timestamp(row.created_at), "responded_at": timestamp(row.responded_at),
         "source": if vfs.is_some() {Some("vfs")} else {None}, "subject": subject,
-        "scope": scope, "details": null, "can_resolve": can_resolve,
+        "scope": scope, "details": detail, "can_resolve": can_resolve,
     }))
 }
 
@@ -190,7 +198,7 @@ pub(super) fn redact(value: &str) -> String {
     use std::sync::LazyLock;
     static SECRET: LazyLock<Result<regex::Regex, regex::Error>> = LazyLock::new(|| {
         regex::Regex::new(
-            r#"(?i)(?:\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:password|passwd|secret|token|api[_-]?key|authorization|access[_-]?key|private[_-]?key|client[_-]?secret|session[_-]?id)[\w-]*[\\'"\s]*[:=]|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk[-_]|rk[-_]|pk[-_]|gh[pousr]_|github_pat_|glpat-|xox[abposr]-|AKIA|ASIA|AIza|eyJ)[A-Za-z0-9_-]{10,})"#,
+            r#"(?i)(?:\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}|\b(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|authorization|auth|cookie|credential|signature|otp|access[_-]?key|private[_-]?key|client[_-]?secret|session[_-]?id)[\w-]*[\\'"\s]*[:=]|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk[-_]|rk[-_]|pk[-_]|gh[pousr]_|github_pat_|glpat-|xox[abposr]-|AKIA|ASIA|AIza|eyJ)[A-Za-z0-9_-]{10,})"#,
         )
     });
     if SECRET

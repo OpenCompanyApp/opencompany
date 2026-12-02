@@ -89,7 +89,8 @@ pub(crate) async fn revert(
         &format!("POST /agent-runs/{id}/revert"),
         key(&headers)?,
         &serde_json::json!({}),
-        async || runs::revert(&access, runs::visible(&access, id).await?).await,
+        200,
+        async { runs::revert(&access, runs::visible(&access, id).await?).await },
     )
     .await?;
     Ok(Json(result))

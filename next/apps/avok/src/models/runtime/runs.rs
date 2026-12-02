@@ -331,7 +331,9 @@ pub async fn ensure_run(
             {
                 return Ok(run.id);
             }
-            let principal = if let Some(parent) = task.parent_task_id {
+            let principal = if task.source.as_deref() != Some("manual")
+                && let Some(parent) = task.parent_task_id
+            {
                 scope
                     .query::<AgentRun>()
                     .filter(AgentRun::task_id.eq(parent))

@@ -299,7 +299,8 @@ pub(crate) async fn store_task(
         "POST /tasks",
         key(&headers)?,
         &json!(&fields),
-        async || {
+        201,
+        async {
             tasks::references(&access, &draft).await?;
             let row = repository::create_task(scope, principal.id(), &draft).await?;
             tasks::emit(&access, &row, "created").await?;
@@ -372,7 +373,7 @@ pub(crate) async fn transition(
     let id = path.id()?;
     tasks::visible(&access, id).await?;
     let mut dispatch = None;
-    let operation = async || {
+    let operation = async {
         let (row, run) = tasks::transition(&access, id, action, result).await?;
         dispatch = run;
         tasks::summary(&access, &access.readable().await?, &row).await
@@ -385,11 +386,12 @@ pub(crate) async fn transition(
             &format!("POST /tasks/{id}/transitions"),
             key(&headers)?,
             &json!(&fields),
+            200,
             operation,
         )
         .await?
     } else {
-        scope.serialize(operation).await?
+        scope.serialize(async || operation.await).await?
     };
     if let Some(run) = dispatch {
         ProcessAgentRun::publish(scope, run).await?;
