@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * Human approval record for tool execution or access expansion.
@@ -120,6 +121,14 @@ class ApprovalRequest extends Model
             'purge_completed_at' => 'datetime',
             'tool_execution_context' => 'array',
         ];
+    }
+
+    /** Read the native runtime link without passing malformed IDs to PostgreSQL. */
+    public function runtimeRunId(): ?string
+    {
+        $id = $this->tool_execution_context['runtime']['run_id'] ?? null;
+
+        return is_string($id) && Str::isUuid($id) ? $id : null;
     }
 
     /** Pending approvals become unanswerable at their deadline, even between sweeps. */

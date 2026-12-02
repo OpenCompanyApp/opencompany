@@ -2,10 +2,10 @@
 
 namespace App\Domain\Trash\Application;
 
-use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Files\Application\WorkspaceFileTrash;
+use App\Domain\Work\Application\ApprovalDecisions;
 use App\Events\WorkApprovalChanged;
 use App\Models\ApprovalRequest;
 use App\Models\DataTable;
@@ -15,6 +15,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -33,7 +34,7 @@ final class GovernedPurge
         private WorkspaceFileTrash $files,
         private DefinitionTrash $definitions,
         private OnBehalfOf $onBehalfOf,
-        private ApprovalResolutionPolicy $resolution,
+        private ApprovalDecisions $decisions,
     ) {}
 
     /**
@@ -96,22 +97,30 @@ final class GovernedPurge
      * marker commit before touching bytes. An interrupted approved file purge
      * may resume through another approved decision against this same record.
      */
-    public function resolve(ApprovalRequest $approval, string $status, ?User $responder): bool
-    {
-        $this->resolution->authorize($approval, $responder);
-        assert($responder !== null);
-        $result = DB::transaction(function () use ($approval, $status, $responder): bool|string|AuthorizationDenied {
-            $workspace = $this->policy->lockWorkspace((string) $approval->workspace_id);
-            $locked = ApprovalRequest::forWorkspace($workspace)->where('type', 'purge')->lockForUpdate()->findOrFail($approval->id);
+    public function resolve(
+        ApprovalRequest $approval,
+        string $status,
+        ?User $responder,
+        string $scope,
+        ?Workspace $visibleIn,
+    ): bool {
+        $result = $this->decisions->underLock($approval, $responder, $visibleIn, function (Workspace $workspace, ApprovalRequest $locked, User $responder) use ($status, $scope): bool|string|AuthorizationDenied|ValidationException|ConflictHttpException {
+            if ($locked->effectiveStatus() === 'expired') {
+                if ($locked->status === 'pending') {
+                    $this->expire($locked);
+                }
+
+                return new ConflictHttpException('This approval has expired.');
+            }
             if ($locked->status !== 'pending') {
-                return $status === 'approved' && $locked->status === 'approved' && $locked->purge_completed_at === null
+                return $status === 'approved' && $scope === 'once'
+                    && $locked->status === 'approved' && $locked->purge_completed_at === null
                     ? self::FINISH_FILE
                     : false;
             }
-            if ($locked->effectiveStatus() === 'expired') {
-                $this->expire($locked);
-
-                return false;
+            if ($scope !== 'once') {
+                // Workspace trash cards bind a deletion target, not a tool call.
+                return $this->decisions->invalidScope();
             }
 
             if ($status === 'rejected') {

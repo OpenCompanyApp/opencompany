@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * An admin-granted, scoped exception to the default approval policy.
@@ -22,12 +23,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $workspace_id
  * @property string $agent_id
  * @property string $tool_slug
+ * @property string|null $exact_call
  * @property string $scope
  * @property string|null $run_id
  * @property string|null $task_id
- * @property \Illuminate\Support\Carbon|null $expires_at
- * @property \Illuminate\Support\Carbon|null $consumed_at
- * @property \Illuminate\Support\Carbon|null $revoked_at
+ * @property Carbon|null $expires_at
+ * @property Carbon|null $consumed_at
+ * @property Carbon|null $revoked_at
  * @property string|null $granted_by_id
  * @property string|null $reason
  */
@@ -39,7 +41,7 @@ class PolicyGrant extends Model
 
     protected $fillable = [
         'workspace_id', 'agent_id', 'tool_slug', 'scope', 'run_id', 'task_id',
-        'expires_at', 'consumed_at', 'revoked_at', 'granted_by_id', 'reason',
+        'expires_at', 'consumed_at', 'revoked_at', 'granted_by_id', 'reason', 'exact_call',
     ];
 
     protected function casts(): array
