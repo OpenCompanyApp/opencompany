@@ -1,5 +1,10 @@
 # Wayfinder Routing
 
+**Historical.** The root SPA cutover (GIN-2774) removed Wayfinder and its
+generated route modules. Vue Router owns UI paths. The versioned API client is
+generated from OpenAPI. See the [API v1 conventions](api-v1-conventions.md).
+
+
 The standalone Vue client in `clients/web` uses Vue Router for navigation and
 OpenAPI-generated types for requests to `/api/v1`. Wayfinder remains part of
 the frozen Inertia client during migration.

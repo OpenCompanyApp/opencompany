@@ -1,6 +1,6 @@
 # API-First Client Split
 
-Status: Design — accepted rule (pillar 4, API-first now; Inertia frozen). Implementation planned from Phase 1. No implementation claims.
+Status: Accepted architecture (pillar 4). The web client cutover is complete. Native clients and the redesigned messenger remain planned.
 Verified: 2026-11-02 against docs/PRODUCT_DIRECTION.md; current-state statements checked against docs/CURRENT_STATE.md and a read-only look at `routes/`, `bootstrap/app.php`, `config/` and `app/Http/Middleware` in the working tree.
 Owner doc: [Product Direction](../PRODUCT_DIRECTION.md) (pillar 4, Messenger-first and API-first).
 Related: [Messenger UI](../planning/messenger-ui.md) ·
@@ -13,7 +13,7 @@ Related: [Messenger UI](../planning/messenger-ui.md) ·
 [`oc` CLI and hosts](../planning/oc-cli-and-hosts.md) (accepted) ·
 [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) (accepted) ·
 [Artifacts and Forms](../planning/artifacts-and-forms.md) (accepted) ·
-[Wayfinder routing](wayfinder-routing.md)
+[SPA port plan](../planning/spa-port-plan.md)
 
 This document owns the shape of OpenCompany's API-first architecture: one Laravel backend serving
 web, mobile and desktop clients through a versioned public API, a realtime event stream and push.
@@ -27,10 +27,9 @@ product UX (messenger doc), policy content (governance model), the connection/ev
 
 The direction decided API-first **now** (2026-11-02; previously "planned, likely soon"):
 
-> **Inertia is frozen: no new Inertia pages or page props.** The new web client is a **Vue 3 +
-> Reka UI single-page app with a token-based design system**, built only on the versioned public API
-> (OpenAPI), the realtime event stream and push notifications. Old Inertia pages keep working until
-> the new client reaches parity for their job, and are then **deleted**, not ported or polished.
+> The web client is a **Vue 3 and Reka UI single-page app** built on the public
+> OpenAPI contract and typed realtime transport. The 2026-12-02 port decision
+> moved the existing screens as-is. The messenger redesign follows separately.
 
 Corollaries:
 
@@ -47,26 +46,15 @@ Corollaries:
 
 ## Today
 
-Observed in the working tree (API and auth updated 2026-12-02); consistent with [CURRENT_STATE.md](../CURRENT_STATE.md):
+See [CURRENT_STATE.md](../CURRENT_STATE.md) for implementation details.
 
-- **Monolith:** Laravel 12 + Inertia + Vue 3. `routes/web.php` renders Inertia pages; most pages pass
-  only identifiers as props and load data through `useApi()` against `/api/*`. Wayfinder generates
-  TypeScript routes/actions from Laravel routes.
-- **API:** The beta `/api/v1` foundation serves session, setup, profile, workspaces, invitation
-  and realtime authorization. Its OpenAPI 3.1 contract is under `api/openapi/`. The unversioned
-  `/api/*` routes still serve the Inertia area screens, external webhooks, Telegram Mini App and
-  OpenAI-compatible AI Gateway.
-- **Auth:** Same-origin Sanctum cookies and CSRF through `/api/v1/auth/*`. Native OAuth and device
-  sessions are tracked in GIN-1754.
-- **Workspace resolution:** v1 scopes by the path workspace ID and caller membership. Legacy
-  `ResolveWorkspace` uses the route slug, then `X-Workspace-Id`, then session and first membership.
-- **Realtime:** Laravel Reverb private and presence channels. v1 exposes a Reverb authorization route
-  and the [API v1 conventions](api-v1-conventions.md) link the channel and event appendix. The
-  OpenCompany stream protocol belongs to the Rust rewrite.
-- **Telegram:** a deep server-side adapter with its own approval rendering and Mini App.
-- **Push:** none.
-- CURRENT_STATE's authorization gaps (channel membership, document permissions, DM creation,
-  approver capability, gateway key scopes) apply to every client and are Phase 0 work.
+- **Web:** the SPA in `clients/web` owns the root mount and workspace navigation. Laravel serves the built entry for deep links. `/next/…` bookmarks permanently redirect to the root mount.
+- **API:** the OpenAPI 3.1 contract under `api/openapi/` serves the Vue client and native clients. Server endpoints still receive external webhooks and serve the OpenAI-compatible AI Gateway and calendar feeds.
+- **Auth:** same-origin Sanctum cookies and CSRF through `/api/v1/auth/*`. Signed email verification completes server-side and returns to the SPA. Native OAuth and device sessions are tracked in GIN-1754.
+- **Workspace resolution:** v1 scopes by the path workspace ID and caller membership.
+- **Realtime:** Laravel Reverb private and presence channels carry the versioned frames listed in the [realtime appendix](../../api/openapi/realtime.yaml). The SPA also supports the OpenCompany stream protocol for the Rust backend.
+- **Telegram:** server-side bridge and a standalone Mini App entry using signed launch data and the v1 API.
+- **Push:** planned.
 
 ## Target
 
@@ -263,7 +251,7 @@ client:
   [UI doc](../planning/ui-structure-and-agent-editing.md): shell, Chats, Home, typed run activity and
   inline approvals first; then the context pane with change sets for Tables; then the agent panel,
   Issues and Docs suggestion mode; then the computer pane, Spaces and the anti-mess rules.
-- Old Inertia pages are deleted as the SPA reaches parity for their job; none are extended.
+- The SPA already serves the ported screens. Redesign each area in the same client.
 - The SPA calls the API through a TypeScript client generated from the spec-first `/api/v1`
   OpenAPI document; CI runs contract tests and a drift check. Wayfinder stays only for the existing
   pages until they are deleted.

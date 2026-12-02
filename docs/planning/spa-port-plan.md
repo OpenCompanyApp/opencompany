@@ -1,8 +1,6 @@
 # Port the Current UI to a Decoupled SPA
 
-Status: **Accepted** by the owner on 2026-12-02, with Q3 tightened to "as much cleanup as possible"
-(see [Decisions](#decisions-2026-12-02)). Implementation started the same day. Linear: GIN-1757 (under
-the epic GIN-1745).
+Status: **Complete** (GIN-2774). The SPA owns the root mount. This plan records the baseline and migration decisions.
 Verified: against `main` at `c3f99e8` (2026-12-02), by reading `routes/`, `app/Http`, `bootstrap/app.php`,
 `config/`, `resources/js`, `resources/views`, the `Dockerfile`, `docker/Caddyfile`, and the
 `laravel-rust` 0.1.4 docs (auth, CSRF, routing, broadcasting, validation, pagination).
