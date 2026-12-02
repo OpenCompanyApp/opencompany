@@ -5,7 +5,7 @@
 mod openapi;
 mod support;
 
-use std::time::Duration;
+use std::{convert::Infallible, sync::Arc, time::Duration};
 
 use app::{
     domains::events::{
@@ -27,7 +27,7 @@ use opencompany_stream::{
 };
 use reqwest::{Client, Method, Response, StatusCode};
 use serde_json::{Value, json};
-use tokio::{net::TcpListener, time::timeout};
+use tokio::{net::TcpListener, sync::Notify, time::timeout};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{Message, client::IntoClientRequest},
@@ -37,6 +37,7 @@ use uuid::Uuid;
 use support::ScratchDatabase;
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
+const DM_TIMEOUT: Duration = Duration::from_secs(45);
 const SECRET: &str = "Local-fixture-Password-2831!";
 const DM_PROMPT: &str = "Check this message with the read_channel tool.";
 const DM_ANSWER: &str = "I read your message.";
@@ -179,6 +180,7 @@ impl Running {
 struct FakeProvider {
     origin: String,
     client: SafeClient,
+    finish_reply: Arc<Notify>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -197,34 +199,35 @@ impl FakeProvider {
             .allow_private_hosts(["127.0.0.1"])
             .unwrap()
             .ports([address.port()])
-            .connect_timeout(HTTP_TIMEOUT)
-            .total_timeout(HTTP_TIMEOUT);
-        let router = axum::Router::new().route("/chat/completions", axum::routing::post(fake_turn));
+            .connect_timeout(DM_TIMEOUT)
+            .total_timeout(DM_TIMEOUT);
+        let finish_reply = Arc::new(Notify::new());
+        let router = axum::Router::new()
+            .route("/chat/completions", axum::routing::post(fake_turn))
+            .with_state(Arc::clone(&finish_reply));
         Self {
             origin: format!("http://{address}"),
             client: SafeClient::new(policy).unwrap(),
+            finish_reply,
             task: tokio::spawn(async move { axum::serve(listener, router).await.unwrap() }),
         }
     }
 }
 
-/// Require the tool's actual DM content before returning the final answer.
+/// Require the tool's actual DM content. Hold the end of the answer until the
+/// client receives its first text delta over the application's WebSocket.
 async fn fake_turn(
+    axum::extract::State(finish_reply): axum::extract::State<Arc<Notify>>,
     axum::Json(request): axum::Json<Value>,
-) -> ([(&'static str, &'static str); 1], String) {
+) -> ([(&'static str, &'static str); 1], axum::body::Body) {
     assert_eq!(request["stream"], true);
     let messages = request["messages"].as_array().unwrap();
     let last = messages.last().unwrap();
-    let (deltas, finish) = if last["role"] == "tool" {
+    let answer = last["role"] == "tool";
+    let first = if answer {
         assert_eq!(last["tool_call_id"], "fixture-read");
         assert!(last["content"].as_str().unwrap().contains(DM_PROMPT));
-        (
-            vec![
-                json!({"content": "I read "}),
-                json!({"content": "your message."}),
-            ],
-            "stop",
-        )
+        json!({"content": "I read "})
     } else {
         assert!(last["content"].to_string().contains(DM_PROMPT));
         assert!(
@@ -234,32 +237,43 @@ async fn fake_turn(
                 .iter()
                 .any(|tool| { tool["function"]["name"] == "read_channel" })
         );
-        (
-            vec![json!({
-                "reasoning_content": "Reading the DM.",
-                "tool_calls": [{
-                    "index": 0, "id": "fixture-read", "type": "function",
-                    "function": {"name": "read_channel", "arguments": "{}"}
-                }]
-            })],
-            "tool_calls",
-        )
+        json!({
+            "reasoning_content": "Reading the DM.",
+            "tool_calls": [{
+                "index": 0, "id": "fixture-read", "type": "function",
+                "function": {"name": "read_channel", "arguments": "{}"}
+            }]
+        })
     };
-    let mut body = String::new();
-    for delta in deltas {
-        body.push_str(&format!(
+    let delta = |delta: Value| {
+        format!(
             "data: {}\n\n",
             json!({"choices": [{"index": 0, "delta": delta}]})
-        ));
-    }
-    body.push_str(&format!(
+        )
+    };
+    let first = delta(first);
+    let finish = if answer { "stop" } else { "tool_calls" };
+    let done = format!(
         "data: {}\n\ndata: [DONE]\n\n",
         json!({
             "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
         })
-    ));
-    ([("content-type", "text/event-stream")], body)
+    );
+    let body = futures_util::stream::iter([Ok::<_, Infallible>(first)]).chain(
+        futures_util::stream::once(async move {
+            if answer {
+                finish_reply.notified().await;
+                Ok(delta(json!({"content": "your message."})) + &done)
+            } else {
+                Ok(done)
+            }
+        }),
+    );
+    (
+        [("content-type", "text/event-stream")],
+        axum::body::Body::from_stream(body),
+    )
 }
 
 impl Web {
@@ -438,12 +452,15 @@ async fn send(socket: &mut Socket, frame: ClientFrame) {
 }
 
 async fn recv(socket: &mut Socket) -> ServerFrame {
+    timeout(HTTP_TIMEOUT, recv_ws(socket))
+        .await
+        .expect("WebSocket frame")
+}
+
+/// Read application frames until the caller's deadline, answering heartbeats.
+async fn recv_ws(socket: &mut Socket) -> ServerFrame {
     loop {
-        let message = timeout(HTTP_TIMEOUT, socket.next())
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
+        let message = socket.next().await.unwrap().unwrap();
         let frame = decode_server(message.to_text().unwrap()).unwrap();
         if let ServerFrame::Ping { nonce } = frame {
             send(socket, ClientFrame::Pong { nonce }).await;
@@ -514,11 +531,27 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
         // consumes that job and uses the same Gateway as the live connections.
         let posted = chat(Method::POST, &messages).json(&json!({"content": DM_PROMPT})).send().await.unwrap();
         assert_eq!(posted.status(), StatusCode::CREATED, "{}", posted.text().await.unwrap());
+        let posted = posted.json::<Value>().await.unwrap();
+        let trigger = posted["id"].as_str().unwrap();
+        timeout(DM_TIMEOUT, async {
+            loop {
+                if matches!(recv_ws(&mut durable).await, ServerFrame::Event { event, .. }
+                    if event.subject.as_deref() == Some(trigger))
+                {
+                    break;
+                }
+            }
+        }).await.expect("human DM event before starting worker");
         let worker = async {
-            app.application.command("queue:work --stop-when-empty").await.assert_successful();
+            app.application.command("queue:work --max-jobs=1 --stop-when-empty")
+                .await.assert_successful();
+            let (status, error): (String, Option<String>) = sqlx::query_as(
+                "SELECT status, last_error FROM agent_runs WHERE workspace_id = $1 AND trigger_message_id = $2"
+            ).bind(web.workspace).bind(trigger).fetch_one(&db.pool).await.unwrap();
+            assert_eq!(status, "completed", "queued DM turn did not complete: {error:?}");
         };
         let reply_stream = async {
-            let first = recv(&mut preview).await;
+            let first = recv_ws(&mut preview).await;
             let ServerFrame::Ephemeral {
                 subscription_id, stream_id, seq, update: StreamStart { run_id, agent_id }
             } = first else { panic!("expected an agent preview, got {first:?}"); };
@@ -535,20 +568,23 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
                 StreamEnd,
             ];
             for (index, update) in updates.into_iter().enumerate() {
-                let frame = recv(&mut preview).await;
+                let frame = recv_ws(&mut preview).await;
                 assert!(matches!(&frame,
                     ServerFrame::Ephemeral { subscription_id, stream_id: stream, seq, update: actual }
                     if *subscription_id == id("reply") && *stream == stream_id
                         && seq.get() == index as u32 + 2 && *actual == update), "got {frame:?}, expected {update:?}");
+                if matches!(update, TextDelta { ref delta, .. } if delta == "I read ") {
+                    provider.finish_reply.notify_one();
+                }
             }
             run_id
         };
-        let ((), run_id) = timeout(HTTP_TIMEOUT * 2, async { tokio::join!(worker, reply_stream) })
+        let ((), run_id) = timeout(DM_TIMEOUT, async { tokio::join!(worker, reply_stream) })
             .await.expect("DM worker and preview must complete");
 
-        let reply_id = timeout(HTTP_TIMEOUT, async {
+        let reply_id = timeout(DM_TIMEOUT, async {
             loop {
-                if let ServerFrame::Event { event, .. } = recv(&mut durable).await
+                if let ServerFrame::Event { event, .. } = recv_ws(&mut durable).await
                     && event.run_id.as_ref() == Some(&run_id)
                 {
                     assert_eq!(event.actor.id.as_ref(), Some(&agent));
