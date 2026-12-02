@@ -93,7 +93,7 @@ class WorkspaceDiagnostics
                 'failed_at' => $run->finished_at,
                 'task_id' => $run->task_id,
                 'attempts' => $run->attempt_count,
-            ])->values();
+            ])->values()->all();
 
         return [
             'pending_jobs' => $open->count(),
@@ -125,7 +125,7 @@ class WorkspaceDiagnostics
                 'run_count' => $a->run_count,
                 'consecutive_failures' => $a->consecutive_failures,
                 'last_error' => $a->last_result['error'] ?? null,
-            ])->values(),
+            ])->values()->all(),
         ];
     }
 
@@ -144,7 +144,7 @@ class WorkspaceDiagnostics
                 'tool_count' => count($s->discovered_tools ?? []),
                 'tools_discovered_at' => $s->tools_discovered_at?->toIso8601String(),
                 'is_stale' => $s->isToolDiscoveryStale(),
-            ])->values(),
+            ])->values()->all(),
         ];
     }
 
@@ -161,7 +161,7 @@ class WorkspaceDiagnostics
                 'name' => $a->name,
                 'status' => $a->status,
                 'last_active' => $a->updated_at?->toIso8601String(),
-            ])->values(),
+            ])->values()->all(),
         ];
     }
 

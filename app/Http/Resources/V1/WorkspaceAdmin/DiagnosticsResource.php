@@ -26,13 +26,11 @@ class DiagnosticsResource extends V1Resource
             ['mcp_servers', 'items', ['tools_discovered_at']],
             ['agents', 'items', ['last_active']],
         ] as [$group, $list, $fields]) {
-            $snapshot[$group][$list] = collect($snapshot[$group][$list])->map(function (array $item) use ($fields, $date): array {
+            foreach ($snapshot[$group][$list] as $index => $item) {
                 foreach ($fields as $field) {
-                    $item[$field] = $date($item[$field]);
+                    $snapshot[$group][$list][$index][$field] = $date($item[$field]);
                 }
-
-                return $item;
-            })->all();
+            }
         }
         foreach ($snapshot['logs'] as &$log) {
             // The platform log line format includes a timestamp, but old

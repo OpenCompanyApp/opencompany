@@ -65,7 +65,9 @@ class ManageWorkspaceDisks
                 $disk->name = $data['name'];
             }
             if (isset($data['config'])) {
-                $updates = array_filter($data['config'], static fn ($value) => ! is_string($value) || ! str_contains($value, '****'));
+                /** @var array<string, mixed> $patch */
+                $patch = $data['config'];
+                $updates = array_filter($patch, static fn ($value) => ! is_string($value) || ! str_contains($value, '****'));
                 $disk->config = array_replace($disk->config ?? [], $updates);
             }
             if (array_key_exists('enabled', $data)) {
