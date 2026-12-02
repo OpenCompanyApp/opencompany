@@ -558,13 +558,13 @@ mod loop_tests {
                         result["stdout"]
                             .as_str()
                             .unwrap_or_default()
-                            .contains("shared-room")
+                            .contains("Shared room")
                     );
                     assert!(
                         !result["stdout"]
                             .as_str()
                             .unwrap_or_default()
-                            .contains("agent-only")
+                            .contains("Agent only")
                     );
                     json!({"command": "cat /channels/by-id/agent-only/messages/2026-01-03.md"})
                 }
