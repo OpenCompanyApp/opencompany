@@ -386,6 +386,19 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
         .assert_json_path("data.0.status", "completed")
         .assert_json_path("data.0.result.output", "Script");
 
+    let status_events = laravel::db::query!(
+        "SELECT public_payload FROM public.workspace_events
+         WHERE workspace_id = {workspace} AND type = 'agent.status.updated' ORDER BY position"
+    )
+    .select()
+    .await
+    .unwrap();
+    let statuses: Vec<Value> = status_events
+        .iter()
+        .map(|event| event.try_get::<Value>("public_payload").unwrap()["status"].clone())
+        .collect();
+    assert_eq!(statuses, vec![json!("working"), json!("idle")]);
+
     // A queued invocation may have been accepted against an earlier version.
     // Hold its first attempt by making the agent unavailable, then resume it
     // after editing. The old receipt must fence the newly supplied source.
@@ -425,7 +438,7 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
         .unwrap()
         .unwrap();
     assert_eq!(fenced.status, "cancelled");
-    assert_eq!(fenced.attempt_count, 1);
+    assert_eq!(fenced.attempt_count, 0);
 
     let snapshot = acting(app.get(format!("{revisions}/{revision_id}")), OWNER).await;
     conforms(&snapshot, "get", REVISION, 200).assert_json_path("source", original);

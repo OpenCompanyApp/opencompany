@@ -130,3 +130,49 @@ async fn append(
         .await?;
     Ok(())
 }
+
+/// Publish the roster's working/idle transition in the same commit as the
+/// routine lease. Preserve the agent's current task label and omit routine
+/// instructions and channel details from the workspace-wide roster event.
+pub(super) async fn routine_agent_status(
+    scope: &WorkspaceScope,
+    run: &AgentRun,
+    agent: &crate::models::agents::Agent,
+    status: &str,
+) -> laravel::Result<()> {
+    use crate::models::agents::{self, ProfileChanges};
+    let agent = agents::write_profile(
+        scope,
+        agent,
+        ProfileChanges {
+            status: Some(status.into()),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let mut event = EventEnvelope::new(
+        "agent.status.updated".parse()?,
+        "agent-runtime".parse()?,
+        Actor {
+            kind: ActorType::Agent,
+            id: Some(agent.id.parse()?),
+        },
+        EventAudience::Workspace,
+    );
+    let payload =
+        json!({"id": agent.id, "status": agent.status, "current_task": agent.current_task});
+    event.causality = Causality::from_event(
+        run.causality_id.unwrap_or(run.id),
+        u32::try_from(run.causality_depth)?,
+        None,
+    );
+    event.run_id = Some(run.id);
+    event.route = Some(EventRoute::AgentStatus);
+    event.payload = Some(payload.clone());
+    event.public_payload = Some(payload);
+    laravel::resolve::<EventLog>()
+        .await?
+        .append_current(scope, event)
+        .await?;
+    Ok(())
+}

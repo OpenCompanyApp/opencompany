@@ -445,6 +445,25 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                 finish(scope, &run, &task, state, None, Timestamp::now()).await?;
                 return Ok(Admission::Inactive);
             }
+            // Stale routine definitions cannot consume a semantic attempt.
+            if is_routine(&run)
+                && Box::pin(crate::domains::routines::execution::live_definition(
+                    scope, &run, &task,
+                ))
+                .await?
+                .is_none()
+            {
+                finish(
+                    scope,
+                    &run,
+                    &task,
+                    RunState::Cancelled,
+                    None,
+                    Timestamp::now(),
+                )
+                .await?;
+                return Ok(Admission::Inactive);
+            }
             let Some(agent) = run.agent_id.as_deref() else {
                 finish(
                     scope,
@@ -539,6 +558,9 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                     .set(RunTask::updated_at, now)?,
             )
             .await?;
+            if is_routine(&run) && record.status == "idle" {
+                super::events::routine_agent_status(scope, &run, &record, "working").await?;
+            }
             super::events::transition(scope, &run, "started", Some("active")).await?;
             Ok(Admission::Acquired(lease))
         })
@@ -924,6 +946,10 @@ pub(super) fn task_override(run: &AgentRun, task: &RunTask) -> Option<RunState> 
 }
 
 /// Complete both halves of the control plane under the caller's workspace lock.
+fn is_routine(run: &AgentRun) -> bool {
+    matches!(run.kind.as_str(), "routine_agent" | "routine_script")
+}
+
 async fn finish(
     scope: &WorkspaceScope,
     run: &AgentRun,
@@ -932,7 +958,7 @@ async fn finish(
     safe_error: Option<&str>,
     now: Timestamp,
 ) -> laravel::Result<()> {
-    if matches!(run.kind.as_str(), "routine_agent" | "routine_script") && !terminal(&task.status) {
+    if is_routine(run) && !terminal(&task.status) {
         Box::pin(crate::domains::routines::execution::record_outcome(
             scope, run, task, state, safe_error, now,
         ))
@@ -967,12 +993,20 @@ async fn finish(
             .set(RunTask::updated_at, now)?;
         if state == RunState::Failed
             && task.result.is_none()
-            && matches!(run.kind.as_str(), "routine_agent" | "routine_script")
+            && is_routine(run)
             && let Some(message) = safe_error
         {
             changes = changes.set(RunTask::result, serde_json::json!({"error": message}))?;
         }
         WorkspaceScope::update::<RunTask>(scope, task.id, changes).await?;
+    }
+    if is_routine(run)
+        && run.status == "running"
+        && let Some(agent_id) = run.agent_id.as_deref()
+        && let Some(agent) = active_agent(scope, agent_id).await?
+        && agent.status == "working"
+    {
+        super::events::routine_agent_status(scope, run, &agent, "idle").await?;
     }
     super::events::transition(
         scope,
