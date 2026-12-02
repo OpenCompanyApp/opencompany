@@ -200,8 +200,8 @@ impl Documents {
         Box::pin(self.search(query, &ranked)).await
     }
 
-    /// Keep all readable literal hits in the paginated results, even if a
-    /// queue delivery for that document has not happened yet.
+    /// Reserve the first ten positions for readable literal matches and
+    /// supplement them with distinct index hits, as the v1 contract requires.
     pub async fn search(
         &self,
         query: &str,
@@ -211,20 +211,23 @@ impl Documents {
         docs::inspect(&self.scope, async || {
             let mut tree = Tree::scoped(&self.scope).await?;
             let mut results = Vec::new();
-            for id in semantic_ids.iter().take(50) {
+            for doc in docs::text_matches(&self.scope, query).await? {
+                if self.authorize(&tree, &doc, "document.read").is_ok() {
+                    results.push(tree.take(&doc.id)?);
+                    if results.len() == 10 {
+                        break;
+                    }
+                }
+            }
+            for id in semantic_ids {
                 if let Ok(doc) = tree.find(id, Some(false))
                     && !doc.is_folder
                     && self.authorize(&tree, doc, "document.read").is_ok()
                 {
                     results.push(tree.take(id)?);
-                }
-            }
-            let matches = docs::text_matches(&self.scope, query).await?;
-            for doc in matches {
-                if tree.find(&doc.id, Some(false)).is_ok()
-                    && self.authorize(&tree, &doc, "document.read").is_ok()
-                {
-                    results.push(tree.take(&doc.id)?);
+                    if results.len() == 20 {
+                        break;
+                    }
                 }
             }
             Ok(results)

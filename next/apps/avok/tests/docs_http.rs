@@ -519,7 +519,7 @@ async fn hybrid_search_keeps_unindexed_text_and_isolates_cache_and_vectors(app: 
     let results = results.json();
     let rows = results["data"].as_array().unwrap();
     assert!(rows.iter().any(|row| row["id"] == index_id));
-    assert!(rows.iter().any(|row| row["id"] == pending));
+    assert_eq!(rows[0]["id"], pending);
     assert!(rows.iter().all(|row| row["title"] != "Another workspace"));
 
     // A second vector width must keep the original workspace's vectors.
