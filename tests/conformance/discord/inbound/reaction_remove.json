@@ -1,0 +1,13 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_REACTION_REMOVE",
+    "data": {
+        "user_id": "3750000000000000001",
+        "channel_id": "3400000000000000001",
+        "message_id": "1300000000000000003",
+        "emoji": {
+            "id": null,
+            "name": "👍"
+        }
+    }
+}

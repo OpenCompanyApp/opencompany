@@ -35,6 +35,23 @@ pub(crate) async fn replay<'a>(
     status: u16,
     create: impl FnOnce() -> BoxFuture<'a, laravel::Result<Value>> + Send,
 ) -> laravel::Result<Value> {
+    Ok(replay_response(scope, actor, operation, key, payload, || {
+        let created = create();
+        Box::pin(async move { Ok((status, created.await?)) })
+    })
+    .await?
+    .1)
+}
+
+/// Replay a command whose successful outcome has more than one HTTP status.
+pub(crate) async fn replay_response<'a>(
+    scope: &WorkspaceScope,
+    actor: &str,
+    operation: &str,
+    key: &str,
+    payload: &Value,
+    create: impl FnOnce() -> BoxFuture<'a, laravel::Result<(u16, Value)>> + Send,
+) -> laravel::Result<(u16, Value)> {
     let identity = serde_json::to_vec(&(scope.id(), actor, operation, key))?;
     let id = hex::encode(Sha256::digest(identity));
     let mut payload = payload.clone();
@@ -50,14 +67,14 @@ pub(crate) async fn replay<'a>(
             let now = crate::domains::tables_lists::now();
             if let Some(record) = api_replays::receipt(scope, &id, now).await? {
                 return if record.payload_hash == fingerprint {
-                    Ok(record.body)
+                    Ok((u16::try_from(record.status)?, record.body))
                 } else {
                     Err(crate::domains::work::conflict(
                         "This idempotency key already has a different request.",
                     ))
                 };
             }
-            let body = scope.serialize(async || create().await).await?;
+            let (status, body) = scope.serialize(async || create().await).await?;
             api_replays::store(
                 scope,
                 id,
@@ -67,7 +84,7 @@ pub(crate) async fn replay<'a>(
                 now.checked_add(24.hours())?,
             )
             .await?;
-            Ok(body)
+            Ok((status, body))
         })
     })
     .await

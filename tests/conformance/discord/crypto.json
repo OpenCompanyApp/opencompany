@@ -1,0 +1,92 @@
+{
+    "vectors": [
+        {
+            "php": true,
+            "name": "sodium_signature",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": true,
+            "name": "uppercase_hex",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "B8FCA77FD62E125A3684E30BDB16926DC8E5ADC4FD0CDB19C2D686CB29A0270CF9AD6EC519D3F030A37F5D24D6CA03BCE879EC5629D361736C448E5A04E7E106",
+            "public_key": "48287769177CA48D177BA5B2E7A283257FB3A78524A68A25D2CABBAC6773D680"
+        },
+        {
+            "php": true,
+            "name": "dalek_signature",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "d8b7501f0f357d6c75715e77b766d9eb4c5732664adbd4bc43dbb04cad21c086ff14a83a5838ad292238f720b90e2e9ce96c764acd4ff1704643967056c5190d",
+            "public_key": "0b513ad9b4924015ca0902ed079044d3ac5dbec2306f06948c10da8eb6e39f2d"
+        },
+        {
+            "php": false,
+            "name": "tampered_body",
+            "body": "{\"type\":2}",
+            "timestamp": "1796223600",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "other_timestamp",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223601",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "wrong_public_key",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "1c5e44beb6af5241ca5128660f310d39d585579b93f6542089e72d86c0c4c74a"
+        },
+        {
+            "php": false,
+            "name": "short_signature",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "abcd",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "non_hex_signature",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "empty_signature",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "empty_timestamp",
+            "body": "{\"type\":1}",
+            "timestamp": "",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "48287769177ca48d177ba5b2e7a283257fb3a78524a68a25d2cabbac6773d680"
+        },
+        {
+            "php": false,
+            "name": "short_public_key",
+            "body": "{\"type\":1}",
+            "timestamp": "1796223600",
+            "signature": "b8fca77fd62e125a3684e30bdb16926dc8e5adc4fd0cdb19c2d686cb29a0270cf9ad6ec519d3f030a37f5d24d6ca03bce879ec5629d361736c448e5a04e7e106",
+            "public_key": "abcd"
+        }
+    ]
+}

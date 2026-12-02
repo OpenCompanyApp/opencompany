@@ -96,7 +96,7 @@ fn one_of<'a>(value: &'a str, field: &'static str, values: &[&str]) -> laravel::
 }
 
 /// Parse the opaque retry token before entering the receipt transaction.
-fn key(headers: &HeaderMap) -> laravel::Result<&str> {
+pub(crate) fn key(headers: &HeaderMap) -> laravel::Result<&str> {
     headers
         .get("idempotency-key")
         .and_then(|value| value.to_str().ok())

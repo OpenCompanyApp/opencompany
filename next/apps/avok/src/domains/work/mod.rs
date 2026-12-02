@@ -20,6 +20,7 @@ use crate::{
 
 pub(crate) mod activity;
 pub(crate) mod approvals;
+pub(crate) mod purge;
 pub(crate) mod reports;
 pub(crate) mod runs;
 pub(crate) mod tasks;

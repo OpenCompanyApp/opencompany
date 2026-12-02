@@ -1,5 +1,7 @@
 //! Compose approval queries using the same scoped rows as the runtime.
 
+use serde_json::Value;
+
 use crate::models::{
     runtime::RuntimeApproval,
     workspace_scope::{ScopedChanges, ScopedQuery, WorkspaceScope},
@@ -90,6 +92,71 @@ pub(crate) async fn claim(
         .ok_or_else(|| laravel::Error::msg("Approval could not be resolved."))
 }
 
+/// Insert the exact governed purge choice. The caller also sets the root's
+/// pointer to this card while still holding the workspace transition lock.
+pub(crate) async fn insert_purge(
+    scope: &WorkspaceScope,
+    actor: &str,
+    name: &str,
+    context: Value,
+) -> laravel::Result<RuntimeApproval> {
+    use laravel::time::ToSpan;
+    let now = Timestamp::now();
+    let name: String = name.chars().take(220).collect();
+    WorkspaceScope::create::<RuntimeApproval>(
+        scope,
+        laravel::str::Uuid::new_v4().to_string(),
+        (),
+        ScopedChanges::default()
+            .set(RuntimeApproval::kind, "purge")?
+            .set(RuntimeApproval::title, format!("Permanently remove {name}"))?
+            .set(
+                RuntimeApproval::description,
+                "This workspace requires approval to permanently remove trash.",
+            )?
+            .set(RuntimeApproval::requester_id, actor)?
+            .set(RuntimeApproval::tool_execution_context, context)?
+            .set(RuntimeApproval::expires_at, now.checked_add(24.hours())?)?
+            .set(RuntimeApproval::created_at, now)?
+            .set(RuntimeApproval::updated_at, now)?,
+    )
+    .await?
+    .ok_or_else(|| laravel::Error::msg("Purge approval could not be created."))
+}
+
+/// Retire an overdue pending card while its decision row is locked.
+pub(crate) async fn expire(
+    scope: &WorkspaceScope,
+    row: &mut RuntimeApproval,
+) -> laravel::Result<()> {
+    WorkspaceScope::update::<RuntimeApproval>(
+        scope,
+        row.id.clone(),
+        ScopedChanges::default()
+            .set(RuntimeApproval::status, "expired")?
+            .set(RuntimeApproval::updated_at, Timestamp::now())?,
+    )
+    .await?;
+    row.status = "expired".into();
+    Ok(())
+}
+
+/// Store completion only after a successful transactional purge.
+pub(crate) async fn complete_purge(
+    scope: &WorkspaceScope,
+    row: &mut RuntimeApproval,
+) -> laravel::Result<()> {
+    let now = Timestamp::now();
+    WorkspaceScope::update::<RuntimeApproval>(
+        scope,
+        row.id.clone(),
+        ScopedChanges::default().set(RuntimeApproval::purge_completed_at, now)?,
+    )
+    .await?;
+    row.purge_completed_at = Some(now);
+    Ok(())
+}
+
 /// Install the E2E-only legacy VFS scope preview used by the SPA tests.
 pub(crate) async fn seed_preview(
     scope: &WorkspaceScope,
@@ -133,6 +200,23 @@ pub(crate) struct ApprovalFilters<'a> {
     pub search: Option<&'a str>,
 }
 
+/// Treat overdue pending cards as expired even before a maintenance run.
+fn effective_status(status: &str) -> laravel::db::Condition {
+    let overdue = RuntimeApproval::expires_at.le(Timestamp::now());
+    match status {
+        "pending" => {
+            RuntimeApproval::status.eq("pending")
+                & (RuntimeApproval::expires_at.is_null()
+                    | RuntimeApproval::expires_at.gt(Timestamp::now()))
+        }
+        "expired" => {
+            RuntimeApproval::status.eq("expired")
+                | (RuntimeApproval::status.eq("pending") & overdue)
+        }
+        other => RuntimeApproval::status.eq(other.to_owned()),
+    }
+}
+
 /// Page visible approvals newest first with a stable ID tie-breaker.
 pub(crate) async fn page(
     scope: &WorkspaceScope,
@@ -143,7 +227,7 @@ pub(crate) async fn page(
 ) -> laravel::Result<CursorPaginator<RuntimeApproval>> {
     let mut list = visible_approvals(scope, readable);
     if let Some(status) = filters.status {
-        list = list.filter(RuntimeApproval::status.eq(status));
+        list = list.filter(effective_status(status));
     }
     if let Some(kind) = filters.kind {
         list = list.filter(RuntimeApproval::kind.eq(kind));
@@ -166,8 +250,6 @@ pub(crate) struct ApprovalCounts {
     pending: u64,
     approved: u64,
     rejected: u64,
-    /// Purge approvals past their deadline (GIN-2863). Counted from the stored status, so it
-    /// stays truthful once governed purge (GIN-2873) starts expiring requests.
     expired: u64,
 }
 
@@ -184,12 +266,12 @@ pub(crate) async fn counts(
             .filter(RuntimeApproval::status.eq("approved"))
             .count()
             .await?,
-        rejected: visible()
-            .filter(RuntimeApproval::status.eq("rejected"))
+        expired: visible()
+            .filter(effective_status("expired"))
             .count()
             .await?,
-        expired: visible()
-            .filter(RuntimeApproval::status.eq("expired"))
+        rejected: visible()
+            .filter(RuntimeApproval::status.eq("rejected"))
             .count()
             .await?,
     })
@@ -201,7 +283,7 @@ pub(crate) async fn pending_count(
     readable: &[String],
 ) -> laravel::Result<u64> {
     visible_approvals(scope, readable)
-        .filter(RuntimeApproval::status.eq("pending"))
+        .filter(effective_status("pending"))
         .count()
         .await
 }

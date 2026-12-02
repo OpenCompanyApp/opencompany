@@ -347,7 +347,9 @@ async fn files_lifecycle_uses_private_versions_and_preserves_independent_trash(a
     let restored = acting(app.post(format!("{parent_url}/restore"))).await;
     contract(&restored, "post", &format!("{FILE}/restore"), 204);
     acting(app.delete(&parent_url)).await.assert_status(204);
-    let purged = acting(app.delete(format!("{parent_url}/purge"))).await;
+    let purged = acting(app.delete(format!("{parent_url}/purge")))
+        .header("Idempotency-Key", "purge-parent")
+        .await;
     contract(&purged, "delete", &format!("{FILE}/purge"), 204);
     let restored = acting(app.post(format!("{independent_url}/restore"))).await;
     contract(&restored, "post", &format!("{FILE}/restore"), 204);
@@ -425,11 +427,22 @@ async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_appr
     let created = contract(&created, "post", &format!("{PREFIX}/folders"), 201);
     let file = format!("{base}/files/{}", id(&created));
     as_actor(app.delete(&file), MEMBER).await.assert_status(204);
-    let denied = as_actor(app.delete(format!("{file}/purge")), MEMBER).await;
-    assert_eq!(
-        contract(&denied, "delete", &format!("{FILE}/purge"), 403)["code"],
-        "approval_required"
+    let request = as_actor(app.delete(format!("{file}/purge")), MEMBER)
+        .header("Idempotency-Key", "propose-file-purge")
+        .await;
+    let pending = contract(&request, "delete", &format!("{FILE}/purge"), 202);
+    assert_eq!(pending["approval"]["purge"]["area"], "files");
+    let reviewed = acting(app.post(pending["decision_url"].as_str().unwrap()))
+        .json(json!({"decision":"approved"}))
+        .await;
+    let reviewed = contract(
+        &reviewed,
+        "post",
+        "/workspaces/{workspace}/approvals/{approval}/decision",
+        200,
     );
+    assert!(reviewed["purge"]["completed_at"].is_string());
+    acting(app.get(&file)).await.assert_status(404);
 }
 
 #[laravel::test]
@@ -544,7 +557,9 @@ async fn failed_files_purge_is_retryable_and_cannot_restore_a_claimed_batch(app:
     disk.make_directory(&key).await.unwrap();
     let file = format!("{base}/{id}");
     acting(app.delete(&file)).await.assert_status(204);
-    let failed = acting(app.delete(format!("{file}/purge"))).await;
+    let failed = acting(app.delete(format!("{file}/purge")))
+        .header("Idempotency-Key", "retry-file-purge")
+        .await;
     contract(&failed, "delete", &format!("{FILE}/purge"), 500);
     let trash = acting(app.get(format!("{base}/trash"))).await;
     assert_eq!(
@@ -556,7 +571,9 @@ async fn failed_files_purge_is_retryable_and_cannot_restore_a_claimed_batch(app:
 
     disk.delete_directory(&key).await.unwrap();
     disk.put(&key, "Retry").await.unwrap();
-    let purged = acting(app.delete(format!("{file}/purge"))).await;
+    let purged = acting(app.delete(format!("{file}/purge")))
+        .header("Idempotency-Key", "retry-file-purge")
+        .await;
     contract(&purged, "delete", &format!("{FILE}/purge"), 204);
     assert!(!disk.exists(&key).await.unwrap());
     drop(local);
@@ -613,4 +630,75 @@ async fn legacy_static_attachments_are_private_while_public_avatars_still_resolv
     let avatar = app.get("/storage/avatars/legacy-avatar.svg").await;
     avatar.assert_status(200);
     assert_eq!(avatar.text(), "<svg/>");
+}
+
+/// An approved destructive storage claim survives an interrupted delete. Only
+/// an eligible answer against the same card may continue it.
+#[laravel::test]
+async fn approved_file_purge_retries_the_original_storage_claim(app: Application) {
+    use app::{domains::files, models::workspace_scope::WorkspaceScope};
+
+    let local = app
+        .resolve::<laravel::storage::StorageManager>()
+        .await
+        .fake("local")
+        .unwrap();
+    let workspace = tenant().await;
+    let reviewer = "file-purge-reviewer";
+    identity::actor_in_workspace(reviewer, workspace, "approver")
+        .await
+        .unwrap();
+    let scope = WorkspaceScope::new(workspace);
+    let base = format!("/api/v1/workspaces/{workspace}/files");
+    let uploaded = acting(app.post(&base))
+        .header("Idempotency-Key", "upload-review")
+        .attach(
+            "file",
+            Attachment::from_data(b"Retry".to_vec(), "retry-approved.txt"),
+        )
+        .await;
+    let uploaded = contract(&uploaded, "post", &format!("{PREFIX}/files"), 201);
+    let item = id(&uploaded);
+    let key = files::item(&scope, item, Some(false))
+        .await
+        .unwrap()
+        .storage_path
+        .unwrap();
+    let file = format!("{base}/{item}");
+    let disk = laravel::storage::disk("local").unwrap();
+    disk.delete(&key).await.unwrap();
+    disk.make_directory(&key).await.unwrap();
+    acting(app.delete(&file)).await.assert_status(204);
+
+    let proposed = acting(app.delete(format!("{file}/purge")))
+        .header("Idempotency-Key", "propose-interrupted-purge")
+        .await;
+    let proposed = contract(&proposed, "delete", &format!("{FILE}/purge"), 202);
+    let path = "/workspaces/{workspace}/approvals/{approval}/decision";
+    let respond = || {
+        as_actor(
+            app.post(proposed["decision_url"].as_str().unwrap()),
+            reviewer,
+        )
+        .json(json!({"decision":"approved"}))
+    };
+    contract(&respond().await, "post", path, 500);
+    let card = as_actor(
+        app.get(proposed["approval_url"].as_str().unwrap()),
+        reviewer,
+    )
+    .await;
+    assert_eq!(card.json()["purge"]["can_retry"], true);
+    acting(app.post(format!("{file}/restore")))
+        .await
+        .assert_status(409);
+
+    disk.delete_directory(&key).await.unwrap();
+    disk.put(&key, "Retry").await.unwrap();
+    let completed = contract(&respond().await, "post", path, 200);
+    assert!(completed["purge"]["completed_at"].is_string());
+    assert_eq!(completed["purge"]["can_retry"], false);
+    assert!(!disk.exists(&key).await.unwrap());
+    contract(&respond().await, "post", path, 409);
+    drop(local);
 }

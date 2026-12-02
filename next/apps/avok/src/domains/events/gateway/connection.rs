@@ -30,6 +30,9 @@ use crate::models::workspace_scope::{
 const MAX_SUBSCRIPTIONS: usize = 128;
 const MAX_VOLATILE_KEYS: usize = 256;
 const INBOUND_FRAMES: usize = 40;
+// Let adjacent reply frames queue while dispatch rechecks access to the
+// previous frame. Eight frame-sized items fit below the v1 byte limit.
+const OUTBOUND_FRAMES: usize = 8;
 const OUTBOUND_TIMEOUT: Duration = Duration::from_secs(10);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(20);
 const HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -271,8 +274,8 @@ impl Drop for Lease {
     }
 }
 
-/// Create one actor with a one-frame outbound queue, strictly below both v1
-/// limits. Authorization and database reads preserve the opening app context.
+/// Create one actor with a bounded outbound queue. Authorization and database
+/// reads preserve the opening app context.
 pub(super) fn start(
     gateway: Gateway,
     scope: WorkspaceScope,
@@ -281,7 +284,7 @@ pub(super) fn start(
     context: Context,
 ) -> laravel::Result<Session> {
     let (commands, input) = mpsc::channel(INBOUND_FRAMES);
-    let (out, output) = mpsc::channel(1);
+    let (out, output) = mpsc::channel(OUTBOUND_FRAMES);
     let (closed, terminal) = watch::channel(None);
     let id = new_id()?;
     let workspace_id = scope
@@ -793,12 +796,16 @@ impl Actor {
                     if matches!(lane.topic, Topic::ChatReplyStream { .. }) && run.is_none() {
                         continue;
                     }
-                    let _ = self.out.try_send(Outbound::Volatile {
-                        frame,
-                        topic: lane.topic.clone(),
-                        audience: msg.audience.clone(),
-                        run,
-                    });
+                    // This actor is the only sender. Leave a slot for the
+                    // next durable frame or control acknowledgement.
+                    if self.out.capacity() > 1 {
+                        let _ = self.out.try_send(Outbound::Volatile {
+                            frame,
+                            topic: lane.topic.clone(),
+                            audience: msg.audience.clone(),
+                            run,
+                        });
+                    }
                 }
                 if matches!(
                     msg.update,
