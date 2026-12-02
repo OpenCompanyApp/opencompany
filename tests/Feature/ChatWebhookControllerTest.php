@@ -5679,7 +5679,7 @@ class ChatWebhookControllerTest extends TestCase
         ]);
 
         $health = $this->actingAs($admin)
-            ->postJson($this->telegramAdminPath('health-check'))
+            ->postJson($this->telegramAdminPath('check-health'))
             ->assertOk()
             ->json();
 
@@ -5690,7 +5690,7 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertStringNotContainsString('telegram-secret', json_encode($health, JSON_THROW_ON_ERROR));
 
         $sync = $this->actingAs($admin)
-            ->postJson($this->telegramAdminPath('profile-sync'), [], ['Idempotency-Key' => 'sync-bot-profile'])
+            ->postJson($this->telegramAdminPath('sync-profile'), [], ['Idempotency-Key' => 'sync-bot-profile'])
             ->assertOk()
             ->json();
 
@@ -5794,7 +5794,7 @@ class ChatWebhookControllerTest extends TestCase
         $setting = $this->telegramSetting(['webhook_secret' => 'old-secret']);
 
         $response = $this->actingAs($admin)
-            ->postJson($this->telegramAdminPath('webhook/secret-rotation'), [], ['Idempotency-Key' => 'rotate-webhook-secret'])
+            ->postJson($this->telegramAdminPath('webhook/rotate-secret'), [], ['Idempotency-Key' => 'rotate-webhook-secret'])
             ->assertOk()
             ->json();
 
@@ -6097,7 +6097,7 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame($orphaned->id, $candidates['orphaned_conversations'][0]['id']);
         $this->assertSame($drifted->id, $candidates['broken_conversation_mappings'][0]['id']);
 
-        $this->postJson($this->telegramAdminPath('repairs'), [
+        $this->postJson($this->telegramAdminPath('repair'), [
             'actions' => ['expire_interactions', 'repair_conversations'],
         ], ['Idempotency-Key' => 'repair-expired-and-conversations'])->assertOk()
             // The missing health profile still needs a separate webhook repair.
@@ -6182,7 +6182,7 @@ class ChatWebhookControllerTest extends TestCase
             $operations->repairCandidates($setting)['stale_health_profile']['expected_webhook_url'],
         );
 
-        $this->postJson($this->telegramAdminPath('repairs'), ['actions' => ['repair_webhook']], ['Idempotency-Key' => 'repair-webhook'])
+        $this->postJson($this->telegramAdminPath('repair'), ['actions' => ['repair_webhook']], ['Idempotency-Key' => 'repair-webhook'])
             ->assertOk()->assertJsonPath('stale_health_profile', false)
             ->assertJsonPath('profile.health_status', 'healthy')
             ->assertJsonPath('profile.webhook_url', 'https://local-ngrok.example/api/webhooks/chat/telegram');

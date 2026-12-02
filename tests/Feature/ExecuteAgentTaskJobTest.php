@@ -160,7 +160,7 @@ class ExecuteAgentTaskJobTest extends TestCase
         ]);
 
         // Since queue is sync in test, this will execute immediately
-        $response = $this->actingAs($this->requester)->postJson("/api/v1/workspaces/{$this->workspace->id}/tasks/{$taskId}/transitions", ['action' => 'start'], ['Idempotency-Key' => $taskId]);
+        $response = $this->actingAs($this->requester)->postJson("/api/v1/workspaces/{$this->workspace->id}/tasks/{$taskId}/transition", ['action' => 'start'], ['Idempotency-Key' => $taskId]);
 
         $response->assertOk();
 

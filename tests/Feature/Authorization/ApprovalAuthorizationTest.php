@@ -102,7 +102,7 @@ class ApprovalAuthorizationTest extends TestCase
         $this->be($outsider)->withHeader('X-Workspace-Id', $other->id);
         $this->getJson('/api/v1/workspaces/'.$other->id.'/approvals')->assertOk()->assertJsonMissing(['id' => $approval->id]);
         $this->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}")->assertNotFound();
-        $this->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])->assertNotFound();
+        $this->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", ['decision' => 'approved'])->assertNotFound();
         $this->assertSame('pending', $approval->fresh()->status);
     }
 
@@ -115,7 +115,7 @@ class ApprovalAuthorizationTest extends TestCase
             ->assertOk()
             ->assertJsonFragment(['id' => $approval->id, 'can_resolve' => false]);
 
-        $this->actingAs($member)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])
+        $this->actingAs($member)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", ['decision' => 'approved'])
             ->assertForbidden()
             ->assertJson(['code' => ApprovalResolutionPolicy::DENY_ROLE]);
 
@@ -133,12 +133,12 @@ class ApprovalAuthorizationTest extends TestCase
             ->assertOk()
             ->assertJson(['can_resolve' => true]);
 
-        $this->actingAs($approver)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$first->id}/decision", ['decision' => 'rejected'])
+        $this->actingAs($approver)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$first->id}/decide", ['decision' => 'rejected'])
             ->assertOk()
             ->assertJson(['status' => 'rejected', 'can_resolve' => false]);
         $this->assertSame($approver->id, $first->fresh()->responded_by_id);
 
-        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$second->id}/decision", ['decision' => 'rejected'])->assertOk();
+        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$second->id}/decide", ['decision' => 'rejected'])->assertOk();
         $this->assertSame('rejected', $second->fresh()->status);
     }
 
@@ -151,7 +151,7 @@ class ApprovalAuthorizationTest extends TestCase
             ->assertOk()
             ->assertJson(['can_resolve' => false]);
 
-        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])
+        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", ['decision' => 'approved'])
             ->assertForbidden()
             ->assertJson(['code' => ApprovalResolutionPolicy::DENY_SELF]);
 

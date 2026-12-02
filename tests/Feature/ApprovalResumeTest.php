@@ -73,7 +73,7 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 
@@ -104,11 +104,11 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ])->assertOk();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ])->assertConflict()->assertJsonPath('code', 'conflict');
 
@@ -182,7 +182,7 @@ class ApprovalResumeTest extends TestCase
     {
         ['human' => $human, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'pending',
         ])->assertUnprocessable()->assertJsonPath('code', 'validation_failed')
             ->assertJsonValidationErrors('decision');
@@ -234,7 +234,7 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 
@@ -250,7 +250,7 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 
@@ -266,7 +266,7 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'rejected',
         ]);
 
@@ -291,7 +291,7 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'rejected',
         ]);
 
@@ -306,7 +306,7 @@ class ApprovalResumeTest extends TestCase
         // Agent is NOT waiting for this approval
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario(agentWaiting: false);
 
-        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 
@@ -345,7 +345,7 @@ class ApprovalResumeTest extends TestCase
             ],
         );
 
-        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 
@@ -376,7 +376,7 @@ class ApprovalResumeTest extends TestCase
             approvalType: 'budget',
         );
 
-        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decide", [
             'decision' => 'approved',
         ]);
 

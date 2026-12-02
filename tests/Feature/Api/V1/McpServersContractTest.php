@@ -118,10 +118,10 @@ class McpServersContractTest extends TestCase
         $this->fakeMcpServer();
         $ok = $this->server('Working', ['discovered_tools' => [['name' => 'old', 'description' => 'Old tool']]]);
         $failure = $this->server('Failing', ['url' => 'https://failure.example.test/api']);
-        $this->postJson("$this->base/{$ok->id}/connection-check")->assertNoContent();
-        $this->postJson("$this->base/{$failure->id}/connection-check")->assertUnprocessable()
+        $this->postJson("$this->base/{$ok->id}/check-connection")->assertNoContent();
+        $this->postJson("$this->base/{$failure->id}/check-connection")->assertUnprocessable()
             ->assertJsonPath('code', 'validation_failed')->assertJsonValidationErrors(['url'])->assertDontSee('Fixture provider error');
-        $this->postJson("$this->base/{$ok->id}/tool-discovery", [], ['Idempotency-Key' => 'refresh-tools'])
+        $this->postJson("$this->base/{$ok->id}/discover-tools", [], ['Idempotency-Key' => 'refresh-tools'])
             ->assertOk()->assertJsonCount(1, 'tools')->assertJsonPath('tools.0.name', 'lookup');
         $this->assertNotNull($ok->fresh()->tools_discovered_at);
         $this->assertSame(['lookup'], array_column($ok->fresh()->discovered_tools, 'name'));
