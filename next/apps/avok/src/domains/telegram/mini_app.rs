@@ -114,3 +114,11 @@ pub(crate) async fn approvals(session: &Session, target: Option<&str>) -> larave
 pub(crate) async fn documents(session: &Session, target: Option<&str>) -> laravel::Result<Value> {
     super::docs_panel::panel(session, target).await
 }
+
+/// Keep canonical slug hyphens in SPA bookmarks while escaping path delimiters.
+pub(super) fn workspace_url(base_path: &str, slug: &str, page: &str) -> String {
+    const SLUG_ENCODE_SET: &percent_encoding::AsciiSet =
+        &percent_encoding::NON_ALPHANUMERIC.remove(b'-');
+    let slug = percent_encoding::utf8_percent_encode(slug, SLUG_ENCODE_SET);
+    format!("{}/w/{slug}/{page}", base_path.trim_end_matches('/'))
+}

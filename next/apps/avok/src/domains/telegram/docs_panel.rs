@@ -10,7 +10,7 @@ use crate::{
     models::{docs, global_tables, workspaces},
 };
 
-use super::mini_app::Session;
+use super::mini_app::{Session, workspace_url};
 
 const PREVIEW_LIMIT: usize = 20;
 const EXCERPT_LIMIT: usize = 1200;
@@ -38,9 +38,9 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
             let updated = row.updated_at.map(|timestamp| timestamp.to_string());
             let (_, slug) = global_tables::telegram_workspace_label(scope).await?;
             let spa = laravel::resolve::<Spa>().await?;
-            let slug = percent_encoding::utf8_percent_encode(&slug, percent_encoding::NON_ALPHANUMERIC);
+            let path = workspace_url(spa.base_path(), &slug, "docs");
             let id = url::form_urlencoded::byte_serialize(id.as_bytes()).collect::<String>();
-            let web_url = format!("{}/w/{slug}/docs?document={id}", spa.base_path().trim_end_matches('/'));
+            let web_url = format!("{path}?document={id}");
             return Ok(json!({
                 "type": "document_detail", "id": row.id, "title": row.title,
                 "is_folder": row.is_folder, "is_system": row.is_system,

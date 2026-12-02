@@ -299,7 +299,7 @@ async fn seed(
     encrypted: &str,
     other_encrypted: &str,
 ) {
-    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary','personal'),($2,'Other','other','personal')")
+    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary-team','personal'),($2,'Other','other','personal')")
         .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
     // The historical users table defaults to offline. This agent must be
     // available so the worker can admit its queued Telegram run.
@@ -540,7 +540,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         let detail = app.post(&docs).json(json!({"init_data":init_data(), "target_id":"tg-doc"})).await;
         openapi::assert_response(&detail, "post", PANEL, 200);
         assert_eq!(detail.json()["content_excerpt"], "Review notes");
-        assert_eq!(detail.json()["web_url"], "/w/primary/docs?document=tg-doc");
+        assert_eq!(detail.json()["web_url"], "/w/primary-team/docs?document=tg-doc");
         let foreign = app.post(&docs).json(json!({"init_data":init_data(), "target_id":"tg-other-doc"})).await;
         openapi::assert_response(&foreign, "post", PANEL, 404);
 
@@ -579,7 +579,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         if normalized_contract {
             openapi::assert_response(&approvals, "post", PANEL, 200);
         }
-        assert_eq!(approvals.json()["web_url"], "/w/primary/approvals");
+        assert_eq!(approvals.json()["web_url"], "/w/primary-team/approvals");
         assert_eq!(approvals.json()["items"].as_array().unwrap().len(), 1);
         let token = {
             let writes = writes.lock().unwrap();

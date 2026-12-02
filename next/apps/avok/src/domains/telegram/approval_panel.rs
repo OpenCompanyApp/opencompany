@@ -11,7 +11,10 @@ use crate::{
     models::{global_tables, runtime, work::approvals as repository, workspaces},
 };
 
-use super::{approvals::approval_url, mini_app::Session};
+use super::{
+    approvals::approval_url,
+    mini_app::{Session, workspace_url},
+};
 
 const PREVIEW_LIMIT: u64 = 10;
 
@@ -84,8 +87,7 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
 /// Keep the total independent of the bounded preview and link back to the
 /// authenticated workspace approval queue using the configured SPA prefix.
 fn approval_list(pending: u64, items: Vec<Value>, base_path: &str, slug: &str) -> Value {
-    let slug = percent_encoding::utf8_percent_encode(slug, percent_encoding::NON_ALPHANUMERIC);
-    let web_url = format!("{}/w/{slug}/approvals", base_path.trim_end_matches('/'));
+    let web_url = workspace_url(base_path, slug, "approvals");
     json!({"type": "approval_list", "pending_count": pending, "items": items, "web_url": web_url})
 }
 
