@@ -263,9 +263,9 @@
     <ConfirmDialog
       :open="showBulkDeleteConfirm"
       variant="danger"
-      title="Delete Routines"
-      :description="`Delete ${selectedIds.size} routine${selectedIds.size !== 1 ? 's' : ''}? This cannot be undone.`"
-      confirm-label="Delete"
+      title="Move routines to trash"
+      :description="`Move ${selectedIds.size} routine${selectedIds.size !== 1 ? 's' : ''} to trash and pause their schedules?`"
+      confirm-label="Move to trash"
       @confirm="handleBulkDelete"
       @cancel="showBulkDeleteConfirm = false"
       @update:open="showBulkDeleteConfirm = $event"
@@ -490,13 +490,13 @@ async function handleTrigger(routine: Routine) {
 
 async function handleDelete(routine: Routine) {
   const workspace = id.value
-  if (!workspace || remove.isPending.value || !confirm(`Delete "${routine.name}"? This cannot be undone.`)) return
+  if (!workspace || remove.isPending.value || !confirm(`Move "${routine.name}" to trash and pause its schedule?`)) return
   try {
     await remove.mutateAsync({ workspace, routine: routine.id })
     if (workspace === id.value) selectedIds.value.delete(routine.id)
-    success('Routine deleted')
+    success('Routine moved to trash')
   } catch (error) {
-    showError('Failed to delete routine', error instanceof Error ? error.message : undefined)
+    showError('Could not move routine', error instanceof Error ? error.message : undefined)
   }
 }
 
@@ -505,13 +505,13 @@ async function handleBulkDelete() {
   if (!workspace || bulkDelete.isPending.value) return
   try {
     const { deleted } = await bulkDelete.mutateAsync({ workspace, ids: [...selectedIds.value] })
-    success(`${deleted} routine(s) deleted`)
+    success(`${deleted} routine(s) moved to trash`)
     if (workspace === id.value) {
       selectedIds.value.clear()
       showBulkDeleteConfirm.value = false
     }
   } catch (error) {
-    showError('Failed to delete routines', error instanceof Error ? error.message : undefined)
+    showError('Could not move routines', error instanceof Error ? error.message : undefined)
   }
 }
 

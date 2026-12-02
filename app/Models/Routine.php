@@ -173,7 +173,7 @@ class Routine extends Model
                 && ! $routine->wasChanged(['script', 'script_runtime', 'script_engine_digest']))) {
                 return;
             }
-            // Revisions are append-only and survive routine deletion. They
+            // Revisions are append-only and survive moving a routine to trash. They
             // remain workspace-owned; public resources never fetch them globally.
             DB::table('routine_script_revisions')->insertOrIgnore([
                 'id' => (string) Str::uuid(), 'workspace_id' => $routine->workspace_id,

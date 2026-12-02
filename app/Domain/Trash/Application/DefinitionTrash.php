@@ -38,7 +38,7 @@ final class DefinitionTrash
      */
     public function mutate(User $actor, Workspace $workspace, string $model, string $id, string $operation): void
     {
-        abort_unless(Str::isUuid($id), 404);
+        abort_unless($model === DataTable::class ? Str::isUuid($id) : ($id !== '' && strlen($id) <= 255), 404);
 
         $query = $operation === 'delete' ? $model::forWorkspace($workspace) : $this->query($workspace, $model);
         $record = (clone $query)->findOrFail($id);

@@ -83,7 +83,7 @@ paths:
       parameters:
         - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
       responses:
-        "204": {description: Table moved to trash with its rows, views and columns.}
+        "204": {description: "Table moved to trash with its rows, views and columns."}
         "401": {"$ref": "../shared.yaml#/components/responses/Error"}
         "403": {"$ref": "../shared.yaml#/components/responses/Error"}
         "404": {"$ref": "../shared.yaml#/components/responses/Error"}

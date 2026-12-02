@@ -101,20 +101,17 @@ class GovernanceGateTest extends TestCase
         $this->assertTrue($this->resolve('delete_document')['requires_approval']);
     }
 
-    // VFS rm moves objects to a restorable trash (purge is not a VFS
-    // operation), so vfs_rm is a delete: auto in Team, a proposal in Company,
-    // while the hard-deleting delete_file tool stays a purge.
-    public function test_vfs_rm_is_a_reversible_delete_not_a_purge(): void
+    // Direct delete tools and VFS rm take the same reversible route.
+    public function test_trash_tools_follow_the_delete_gate(): void
     {
-        $this->assertSame(ActionClassifier::DELETE, app(ActionClassifier::class)->classify('vfs_rm'));
-        $this->assertSame(ActionClassifier::PURGE, app(ActionClassifier::class)->classify('delete_file'));
-
-        $this->preset('team');
-        $this->assertFalse($this->resolve('vfs_rm')['requires_approval']);
-        $this->assertTrue($this->resolve('delete_file')['requires_approval']);
-
-        $this->preset('company');
-        $this->assertTrue($this->resolve('vfs_rm')['requires_approval']);
+        $tools = ['vfs_rm', 'delete_file', 'delete_table', 'delete_routine'];
+        foreach ($tools as $tool) {
+            $this->assertSame(ActionClassifier::DELETE, app(ActionClassifier::class)->classify($tool));
+            $this->preset('team');
+            $this->assertFalse($this->resolve($tool)['requires_approval']);
+            $this->preset('company');
+            $this->assertTrue($this->resolve($tool)['requires_approval']);
+        }
     }
 
     // The floor is denied before exemptions, grants, admin rules or presets.

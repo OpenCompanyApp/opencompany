@@ -90,7 +90,7 @@ final class RoutineController
     public function trash(CursorRequest $request, DefinitionTrash $trash): CursorResourceCollection
     {
         $this->authorizeRead($request);
-        $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && Str::isUuid($id)]);
+        $cursor = $request->cursor(['id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255]);
         $page = $trash->query(workspace(), Routine::class)->orderBy('id')
             ->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
