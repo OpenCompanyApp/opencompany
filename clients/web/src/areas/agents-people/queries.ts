@@ -15,7 +15,7 @@ export type AgentTask = components['schemas']['AgentTaskPreview']
 
 export const agentKey = (workspace: string) => [...workspaceKey(workspace), 'agents'] as const
 export const personKey = (workspace: string) => [...workspaceKey(workspace), 'people'] as const
-export const agentDetailKey = (workspace: string, agent: string) => [...agentKey(workspace), agent] as const
+export const agentDetailKey = (workspace: string, agent: string) => [...agentKey(workspace), 'detail', agent] as const
 export const identityKey = (workspace: string, agent: string) => [...agentDetailKey(workspace, agent), 'identity-files'] as const
 
 /** Drain a stable cursor traversal for clients that need a complete reporting hierarchy. */
@@ -74,7 +74,7 @@ export function useAgentRecord(agent: MaybeRefOrGetter<string>, active: MaybeRef
   return useQuery({
     queryKey: computed(() => agentDetailKey(id.value ?? '', toValue(agent))),
     enabled: computed(() => !!id.value && !!toValue(agent) && toValue(active)),
-    queryFn: async ({ queryKey: [, workspace, , agent], signal }) =>
+    queryFn: async ({ queryKey: [, workspace, , , agent], signal }) =>
       requireData(await api.GET('/workspaces/{workspace}/agents/{agent}', { params: { path: { workspace, agent } }, signal })),
   })
 }
@@ -87,7 +87,7 @@ export function useAgentDetail(agent: MaybeRefOrGetter<string>) {
   const enabled = computed(() => !!id.value && !!toValue(agent))
   const overview = useQuery({
     queryKey: computed(() => [...key.value, 'overview'] as const), enabled,
-    queryFn: async ({ queryKey: [, workspace, , agent], signal }) =>
+    queryFn: async ({ queryKey: [, workspace, , , agent], signal }) =>
       requireData(await api.GET('/workspaces/{workspace}/agents/{agent}/overview', { params: { path: { workspace, agent } }, signal })),
   })
   return { record, overview }
@@ -99,7 +99,7 @@ export function useIdentityFiles(agent: MaybeRefOrGetter<string>, enabled: Maybe
   return useQuery({
     queryKey: computed(() => identityKey(id.value ?? '', toValue(agent))),
     enabled: computed(() => !!id.value && !!toValue(agent) && toValue(enabled)),
-    queryFn: async ({ queryKey: [, workspace, , agent], signal }) =>
+    queryFn: async ({ queryKey: [, workspace, , , agent], signal }) =>
       requireData(await api.GET('/workspaces/{workspace}/agents/{agent}/identity-files', { params: { path: { workspace, agent } }, signal })).files,
   })
 }
@@ -108,9 +108,9 @@ export function usePerson(person: MaybeRefOrGetter<string>) {
   const { id } = useCurrentWorkspace()
   const { api } = useRuntime()
   return useQuery({
-    queryKey: computed(() => [...personKey(id.value ?? ''), toValue(person)] as const),
+    queryKey: computed(() => [...personKey(id.value ?? ''), 'detail', toValue(person)] as const),
     enabled: computed(() => !!id.value && !!toValue(person)),
-    queryFn: async ({ queryKey: [, workspace, , person], signal }) =>
+    queryFn: async ({ queryKey: [, workspace, , , person], signal }) =>
       requireData(await api.GET('/workspaces/{workspace}/people/{person}', { params: { path: { workspace, person } }, signal })),
   })
 }

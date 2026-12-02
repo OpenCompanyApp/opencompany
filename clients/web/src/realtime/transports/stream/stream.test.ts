@@ -200,7 +200,7 @@ it('selects Stream from client config, waits for hello and delivers to typed SPA
     }
     wire.frame(event)
     wire.frame(event)
-    expect(update).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3', status: 'working', currentTask: 'Writing' })
+    expect(update).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3', status: 'working', current_task: 'Writing' })
     expect(another).toHaveBeenCalledTimes(1)
     leave()
     expect(wire.commands).toHaveLength(1)
@@ -438,7 +438,7 @@ it('rejects one forbidden subscription without restarting the healthy connection
     })
     expect(wire.closed).toBe(false)
     expect(handler).not.toHaveBeenCalled()
-    expect(agents).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3', status: null, currentTask: null })
+    expect(agents).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3', status: null, current_task: null })
     expect(onError).toHaveBeenCalledOnce()
 })
 
@@ -457,4 +457,17 @@ it('closes SSE if a queued pong misses its deadline behind an outstanding comman
     expect(source.closed).toBe(true)
     expect(fetchSpy.mock.calls[0][1]?.signal?.aborted).toBe(true)
     expect(fetchSpy).toHaveBeenCalledTimes(1)
+})
+
+it('projects durable agent snapshot invalidations to the same cache topic as Reverb', () => {
+    const receive = vi.fn()
+    const refresh = vi.fn()
+    const params = { workspaceId: 'ws-1' }
+    expect(wireTopic('workspace.agent.updated', params)).toEqual({ name: 'workspace.event', event_type: 'agent.updated' })
+    projectTopicPayload(
+        'workspace.agent.updated', params, '.agent.updated',
+        { ...originalEvent.event, type: 'agent.updated', payload: { id: 'agent-3' } }, receive, refresh,
+    )
+    expect(receive).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3' })
+    expect(refresh).not.toHaveBeenCalled()
 })

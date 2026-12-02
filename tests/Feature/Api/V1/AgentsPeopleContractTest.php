@@ -3,7 +3,9 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Knowledge\Application\CreateAgentIdentityTree;
+use App\Events\AgentStatusUpdated;
 use App\Events\PersonPresenceUpdated;
+use App\Events\VersionedAgentStatusUpdated;
 use App\Models\AuthorizationLedgerEntry;
 use App\Models\Channel;
 use App\Models\User;
@@ -174,6 +176,25 @@ class AgentsPeopleContractTest extends TestCase
             }
         }
         $this->expectApi('GET', '/people/{person}', '/people/'.$foreignPerson->id, 404);
+    }
+
+    public function test_runtime_status_broadcast_has_the_versioned_workspace_shape(): void
+    {
+        Event::fake([VersionedAgentStatusUpdated::class]);
+        $this->agent->update(['status' => 'working', 'current_task' => 'Review the draft']);
+        event(new AgentStatusUpdated($this->agent));
+
+        Event::assertDispatched(VersionedAgentStatusUpdated::class, function (VersionedAgentStatusUpdated $event): bool {
+            self::assertSame('agent.status.updated', $event->broadcastAs());
+            self::assertSame('private-workspace.'.$this->workspace->id.'.agents', $event->broadcastOn()->name);
+            self::assertSame([
+                'id' => $this->agent->id,
+                'status' => 'working',
+                'current_task' => 'Review the draft',
+            ], $event->broadcastWith());
+
+            return true;
+        });
     }
 
     public function test_legacy_directory_links_keep_their_queries_at_the_configured_spa_mount(): void

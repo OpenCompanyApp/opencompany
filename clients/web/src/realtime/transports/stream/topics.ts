@@ -46,6 +46,8 @@ export function wireTopic(topic: string, params: object): WireTopic {
             return selectors.approvalId == null
                 ? { name: 'approval.updated' }
                 : { name: 'approval.updated', approval_id: id(selectors.approvalId) }
+        case 'workspace.agent.updated':
+            return { name: 'workspace.event', event_type: 'agent.updated' }
         case 'workspace.agent.status':
             return { name: 'agent.status.updated' }
         case 'agent.status.updated':
@@ -95,7 +97,7 @@ export function deliverEvent(topic: WireTopic, event: Envelope, receive: (event:
     if (topic.name === 'agent.status.updated') {
         if (event.type === topic.name && isObject(payload) && isId(payload.id)
             && nullableString(payload.status) && nullableString(payload.current_task)) {
-            receive({ id: payload.id, status: payload.status, currentTask: payload.current_task })
+            receive({ id: payload.id, status: payload.status, current_task: payload.current_task })
         } else refresh()
         return
     }
@@ -158,6 +160,10 @@ export function projectTopicPayload(
         const messageId = payload.message_id ?? value.subject
         if (!isId(channelId) || !isId(messageId)) refresh()
         else if (channelId === scope.channelId) receive({ channel_id: channelId, message_id: messageId })
+    } else if (name === 'workspace.agent.updated' && isObject(value)) {
+        const payload = value.payload
+        if (value.type === 'agent.updated' && isObject(payload) && isId(payload.id)) receive({ id: payload.id })
+        else refresh()
     } else if (name === 'workspace.approval.updated' && isObject(value)) {
         const approval = isObject(value.payload) && value.payload.approval
         const action = value.type === 'approval.created' ? 'created' : value.type === 'approval.resolved' ? 'resolved' : undefined

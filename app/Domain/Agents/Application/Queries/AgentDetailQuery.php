@@ -48,6 +48,7 @@ class AgentDetailQuery
         );
 
         $tasks = Task::where('workspace_id', $workspace->id)->where('agent_id', $agent->id);
+        $readable = null;
         if ($viewer !== null) {
             // Task previews can contain private conversation content.
             $channels = Channel::where('workspace_id', $workspace->id)->get();
@@ -127,7 +128,7 @@ class AgentDetailQuery
             'folderPermissions' => $folderPermissions,
             'fileFolderPermissions' => $fileFolderPermissions,
             'agentChannels' => $agent->channels()->where('channels.workspace_id', $workspace->id)
-                ->when(isset($readable), fn ($query) => $query->whereIn('channels.id', $readable))
+                ->when($readable !== null, fn ($query) => $query->whereIn('channels.id', $readable ?? []))
                 ->get(['channels.id', 'channels.name', 'channels.type']),
             'documentFolders' => $documentFolders,
             'fileFolders' => $this->files->getFolderTree($workspace->id),

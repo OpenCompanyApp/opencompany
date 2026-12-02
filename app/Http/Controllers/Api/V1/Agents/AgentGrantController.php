@@ -30,6 +30,7 @@ class AgentGrantController
             'document-folders' => 'folder',
             'file-folders' => 'file_folder',
             'integrations' => 'integration',
+            default => abort(404),
         };
         $keys = $request->validated('keys');
         $updated = $this->replace->handle(workspace(), $request->actor(), $agent, $kind, $keys, verifyTargets: true);

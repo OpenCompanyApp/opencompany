@@ -8354,6 +8354,12 @@ x-realtime:
       kind: private
       access: Workspace participant
       events:
+        agent.status.updated:
+          fields:
+            - 'id: string'
+            - 'status: string or null'
+            - 'current_task: string or null'
+          description: Patch the matching agent in the workspace roster and detail cache. Refetch on reconnect.
         agent.updated:
           fields:
             - 'id: string'

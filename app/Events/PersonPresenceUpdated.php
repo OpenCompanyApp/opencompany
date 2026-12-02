@@ -19,9 +19,9 @@ class PersonPresenceUpdated implements ShouldBroadcastNow
     /** @return list<PresenceChannel> */
     public function broadcastOn(): array
     {
-        return $this->person->workspaces()->get()->map(
-            fn ($workspace) => new PresenceChannel('workspace.'.$workspace->id.'.online'),
-        )->all();
+        return $this->person->workspaces()->pluck('workspaces.id')->map(
+            fn ($workspaceId) => new PresenceChannel('workspace.'.$workspaceId.'.online'),
+        )->values()->all();
     }
 
     /** @return array{user: array{id: string, name: string, presence: string|null}} */

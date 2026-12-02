@@ -14,8 +14,7 @@ export type PresenceEvent =
 export interface AgentStatusEvent {
     id: string
     status: string | null
-    /** Legacy Reverb payload key, documented in the realtime appendix. */
-    currentTask: string | null
+    current_task: string | null
 }
 
 interface TaskEvent {
@@ -37,7 +36,7 @@ export const topics = {
         ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.updated',
     ),
     'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.AgentStatusUpdated',
+        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.status.updated',
     ),
     'workspace.task.updated': privateTopic<{ workspaceId: string }, TaskEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.task.updated',

@@ -84,7 +84,10 @@ class AgentOverviewResource extends V1Resource
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  array<string, mixed>  $person
+     * @return array<string, mixed>
+     */
     private function participant(array $person): array
     {
         return [
@@ -97,7 +100,10 @@ class AgentOverviewResource extends V1Resource
         ];
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @param  list<array<string, mixed>>  $tree
+     * @return list<array<string, mixed>>
+     */
     private function fileFolders(array $tree): array
     {
         return array_map(fn (array $folder) => [
