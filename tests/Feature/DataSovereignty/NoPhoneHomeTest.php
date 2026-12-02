@@ -50,6 +50,7 @@ class NoPhoneHomeTest extends TestCase
         'app/Domain/Web/Providers/Fetch/DirectFetchProvider.php' => 'fetches a URL an agent or user asked for',
         'app/Domain/Web/Providers/Fetch/ZaiReaderFetchProvider.php' => 'configured Z.ai reader, called by agent tools',
         'app/Domain/Web/Providers/Search/ZaiMcpSearchProvider.php' => 'configured Z.ai search, called by agent tools',
+        'app/Domain/Files/Application/WorkspaceStorage.php' => 'admin-configured S3 and SFTP disks, only during file operations or explicit connection tests, with guarded destinations',
         'app/Domain/Calendar/Application/FetchCalendarIcs.php' => 'imports a public calendar URL only when a workspace member submits it',
         'app/Domain/Chat/Telegram/Application/TelegramSetupService.php' => 'Telegram bot setup, started by an admin',
         'app/Services/TelegramService.php' => 'Telegram Bot API, only when an admin configured a bot',

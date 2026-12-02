@@ -1604,12 +1604,6 @@ parameters:
 			path: app/Domain/Work/Application/ManageTasks.php
 
 		-
-			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Events/UserPresenceUpdated.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\Api\\CalendarEventController\:\:index\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
