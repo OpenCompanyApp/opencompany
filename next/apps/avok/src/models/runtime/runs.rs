@@ -838,6 +838,12 @@ pub(super) fn task_override(run: &AgentRun, task: &RunTask) -> Option<RunState> 
         "paused" => Some(RunState::Waiting),
         "failed" => Some(RunState::Failed),
         "completed" => Some(RunState::Completed),
+        _ if task.agent_id != run.agent_id
+            || task.channel_id != run.channel_id
+            || task.trigger_message_id != run.trigger_message_id =>
+        {
+            Some(RunState::Failed)
+        }
         _ => None,
     }
 }

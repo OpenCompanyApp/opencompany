@@ -272,7 +272,8 @@ impl TurnLoop<'_> {
             let mut invalid_calls = false;
             match response.stop_reason {
                 StopReason::ToolCalls => {
-                    let already = u32::try_from(journal.next_sequence - 1).unwrap_or(u32::MAX);
+                    let already =
+                        u32::try_from(journal.next_sequence.saturating_sub(1)).unwrap_or(u32::MAX);
                     invalid_calls = calls == 0
                         || !self.provider.supports_tools()
                         || u32::try_from(calls).is_err()
