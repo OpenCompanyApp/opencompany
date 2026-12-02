@@ -25,30 +25,6 @@ parameters:
 			path: app/Agents/OpenCompanyAgent.php
 
 		-
-			message: '#^Offset ''arguments'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: app/Agents/OpenCompanyAgent.php
-
-		-
-			message: '#^Offset ''result'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Agents/OpenCompanyAgent.php
-
-		-
-			message: '#^Offset ''tool'' does not exist on string\.$#'
-			identifier: offsetAccess.notFound
-			count: 2
-			path: app/Agents/OpenCompanyAgent.php
-
-		-
-			message: '#^Offset ''tool_call_id'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Agents/OpenCompanyAgent.php
-
-		-
 			message: '#^Method App\\Agents\\Runtime\\AgentRun\:\:snapshot\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -739,12 +715,6 @@ parameters:
 			path: app/Ai/Gateways/PromptCachePolicy.php
 
 		-
-			message: '#^Cannot call method gte\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Console/Commands/ReconcileAgentRuns.php
-
-		-
 			message: '#^Using nullsafe method call on non\-nullable type App\\Models\\IntegrationSetting\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
@@ -775,18 +745,6 @@ parameters:
 			path: app/Domain/AgentRuntime/Application/ExecuteAssignedTask.php
 
 		-
-			message: '#^Parameter \#2 \$startedAt of static method App\\Support\\TokenMetrics\:\:fromResponse\(\) expects Carbon\\Carbon\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Domain/AgentRuntime/Application/ExecuteAssignedTask.php
-
-		-
-			message: '#^Parameter \#3 \$completedAt of static method App\\Support\\TokenMetrics\:\:fromResponse\(\) expects Carbon\\Carbon\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Domain/AgentRuntime/Application/ExecuteAssignedTask.php
-
-		-
 			message: '#^Call to an undefined method Laravel\\Ai\\Streaming\\Events\\StreamEvent\:\:toArray\(\)\.$#'
 			identifier: method.notFound
 			count: 1
@@ -795,18 +753,6 @@ parameters:
 		-
 			message: '#^Negated boolean expression is always true\.$#'
 			identifier: booleanNot.alwaysTrue
-			count: 1
-			path: app/Domain/AgentRuntime/Application/RespondToChatMessage.php
-
-		-
-			message: '#^Parameter \#2 \$startedAt of static method App\\Support\\TokenMetrics\:\:fromResponse\(\) expects Carbon\\Carbon\|null, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Domain/AgentRuntime/Application/RespondToChatMessage.php
-
-		-
-			message: '#^Parameter \#3 \$completedAt of static method App\\Support\\TokenMetrics\:\:fromResponse\(\) expects Carbon\\Carbon\|null, string\|null given\.$#'
-			identifier: argument.type
 			count: 1
 			path: app/Domain/AgentRuntime/Application/RespondToChatMessage.php
 
@@ -894,12 +840,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Domain/Calendar/Application/ManageCalendarEvents.php
-
-		-
-			message: '#^Cannot call method timezone\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Domain/Chat/Telegram/Application/TelegramApprovalRenderer.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
