@@ -1,0 +1,302 @@
+{
+    "format": "opencompany.calendar.ics-import/v1",
+    "description": "ManageCalendarEvents::importIcsContent(): the events an ICS file creates, as stored.",
+    "cases": [
+        {
+            "name": "minimal-timed-event",
+            "timezone": "UTC",
+            "ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:a@example\r\nDTSTAMP:20260501T000000Z\r\nDTSTART:20260519T090000Z\r\nDTEND:20260519T100000Z\r\nSUMMARY:API planning\r\nLOCATION:Remote\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+            "expected": [
+                {
+                    "title": "API planning",
+                    "description": "",
+                    "location": "Remote",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": "2026-05-19 10:00:00",
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "all-day-event-with-an-exclusive-end",
+            "timezone": "UTC",
+            "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Launch day\r\nDTSTART;VALUE=DATE:20260519\r\nDTEND;VALUE=DATE:20260521\r\nDESCRIPTION:Ship\\, then review\r\nLOCATION:Remote\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+            "expected": [
+                {
+                    "title": "Launch day",
+                    "description": "Ship, then review",
+                    "location": "Remote",
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": "2026-05-20 00:00:00",
+                    "allDay": true
+                }
+            ]
+        },
+        {
+            "name": "all-day-event-without-an-end",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Launch day\r\nDTSTART;VALUE=DATE:20260519\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Launch day",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": null,
+                    "allDay": true
+                }
+            ]
+        },
+        {
+            "name": "escaped-text",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Comma\\, semicolon\\; backslash\\\\ and a newline\\nhere\r\nDTSTART:20260519T090000Z\r\nDESCRIPTION:\\n\\,\\;\\\\ end\r\nLOCATION:A\\, B\\; C\\\\ D\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Comma, semicolon; backslash\\ and a newline\nhere",
+                    "description": "\n,;\\ end",
+                    "location": "A, B; C\\ D",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "escaped-backslash-before-n-is-not-an-escaped-n",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Literal \\\\n is not what you think\r\nDTSTART:20260519T090000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Literal \\\n is not what you think",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "folded-lines-with-crlf-and-with-lf",
+            "timezone": "UTC",
+            "ics": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Folded over\r\n two lines\r\nDESCRIPTION:Folded\r\n\ttogether\r\nDTSTART:20260519T0900\r\n00Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\nSUMMARY:Unix folds\n  too\nDTSTART:20260520T090000Z\nEND:VEVENT\nEND:VCALENDAR\r\n",
+            "expected": [
+                {
+                    "title": "Unix folds too",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "lowercase-property-names-but-case-sensitive-block-markers",
+            "timezone": "UTC",
+            "ics": "begin:vevent\r\nsummary:Ignored, the marker is case-sensitive\r\ndtstart:20260519T090000Z\r\nend:vevent\r\nBEGIN:VEVENT\r\nsummary:Read anyway\r\ndtstart;value=date:20260519\r\nlocation:Somewhere\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Read anyway",
+                    "description": "",
+                    "location": "Somewhere",
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": null,
+                    "allDay": true
+                }
+            ]
+        },
+        {
+            "name": "a-later-property-replaces-an-earlier-one",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:First\r\nSUMMARY:Second\r\nDTSTART:20260519T090000Z\r\nDTSTART:20260520T100000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Second",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-20 10:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "events-without-a-title-or-a-usable-start-are-skipped",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:\r\nDTSTART:20260519T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Kept\r\nDTSTART:2026-05-19 09:00:00\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Also kept\r\nDTSTART:20260519T090000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:No start at all\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Real event\r\nDTSTART:20260519T090000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Also kept",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Real event",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "value-date-time-parameter-makes-the-event-all-day",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Says DATE, means DATE-TIME\r\nDTSTART;VALUE=DATE-TIME:20260519T090000Z\r\nDTEND;VALUE=DATE-TIME:20260519T100000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Says DATE, means DATE-TIME",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": "2026-05-18 00:00:00",
+                    "allDay": true
+                }
+            ]
+        },
+        {
+            "name": "an-all-day-event-with-a-timed-end-loses-a-day-from-the-utc-date",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Odd end\r\nDTSTART;VALUE=DATE:20260519\r\nDTEND:20260522T120000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Odd end",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": "2026-05-21 00:00:00",
+                    "allDay": true
+                }
+            ]
+        },
+        {
+            "name": "timezone-identifiers-are-ignored-and-times-read-as-utc",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Zoned start\r\nDTSTART;TZID=Europe/Amsterdam:20260519T090000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Lower-case z\r\nDTSTART:20260519T090000z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Zoned start",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "impossible-date-times-roll-over",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:February 30th\r\nDTSTART:20260230T100000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Hour 24\r\nDTSTART:20260519T240000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Minute 60\r\nDTSTART:20260519T236000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Month zero\r\nDTSTART:20260015T100000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Day zero\r\nDTSTART:20260500T100000Z\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "February 30th",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-03-02 10:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Hour 24",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-20 00:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Minute 60",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-20 00:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Month zero",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2025-12-15 10:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Day zero",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-04-30 10:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "an-unparsable-end-is-dropped-and-an-empty-end-is-absent",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:Bad end\r\nDTSTART:20260519T090000Z\r\nDTEND:not-a-date\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Empty end\r\nDTSTART:20260519T090000Z\r\nDTEND:\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Zero end\r\nDTSTART:20260519T090000Z\r\nDTEND:0\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "Bad end",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Empty end",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                },
+                {
+                    "title": "Zero end",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "surrounding-noise-is-ignored",
+            "timezone": "UTC",
+            "ics": "BEGIN:VCALENDAR\r\nBEGIN:VTIMEZONE\r\nTZID:Europe/Amsterdam\r\nEND:VTIMEZONE\r\nSUMMARY:Outside any event\r\nBEGIN:VEVENT\r\n  SUMMARY:Padded  \r\nno colon here\r\n:value only\r\nDTSTART : 20260519T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Nested resets\r\nBEGIN:VEVENT\r\nSUMMARY:After the reset\r\nDTSTART:20260519T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+            "expected": [
+                {
+                    "title": "After the reset",
+                    "description": "",
+                    "location": "",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        },
+        {
+            "name": "unicode-text",
+            "timezone": "UTC",
+            "ics": "BEGIN:VEVENT\r\nSUMMARY:同步会議 — Réunion ☕\r\nDTSTART:20260519T090000Z\r\nDESCRIPTION:Grüße aus München\\, שלום\r\nLOCATION:Zürich, Bahnhofstraße 1\r\nEND:VEVENT\r\n",
+            "expected": [
+                {
+                    "title": "同步会議 — Réunion ☕",
+                    "description": "Grüße aus München, שלום",
+                    "location": "Zürich, Bahnhofstraße 1",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false
+                }
+            ]
+        }
+    ]
+}

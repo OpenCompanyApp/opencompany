@@ -1,0 +1,21 @@
+[package]
+name = "calendar"
+version = "0.1.0"
+description = "Recurrence expansion and the ICS codec for OpenCompany calendars (framework-free)"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+# One time crate in the tree: laravel-rust 0.1.4 also builds on jiff. The bundled
+# tzdb keeps results identical on every host (CI, containers) instead of
+# depending on the operator's /usr/share/zoneinfo release.
+jiff = { version = "1.0.0", features = ["tzdb-bundle-always"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true
