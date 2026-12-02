@@ -10,7 +10,7 @@ use crate::{
     },
     http::{
         api_v1::{ApiError, ErrorCode, ErrorEnvelope},
-        auth::{AuthorizedWorkspace, Principal, runtime_facts},
+        auth::{AuthorizedWorkspace, Principal},
     },
     models::{
         chat::{self, Message, MessagePage, NewMessage, Reaction},
@@ -65,12 +65,7 @@ pub async fn post_message(
             on_behalf_of,
             run_id,
         } => (
-            ChatAccess::agent(
-                workspace,
-                agent_id,
-                on_behalf_of,
-                runtime_facts(workspace, agent_id, on_behalf_of).await?,
-            ),
+            ChatAccess::for_agent(workspace, agent_id, on_behalf_of).await?,
             ActorType::Agent,
             run_id,
             on_behalf_of,
@@ -176,12 +171,9 @@ async fn resolve_mentions(
         .filter(|person| matches.contains(&person.id.as_str()))
     {
         let readable = if person.kind == "agent" {
-            runtime_facts(scope, &person.id, None)
+            ChatAccess::for_agent(scope, &person.id, None)
                 .await
-                .and_then(|facts| {
-                    ChatAccess::agent(scope, &person.id, None, facts)
-                        .require_read(channel_id, channel.clone())
-                })
+                .and_then(|access| access.require_read(channel_id, channel.clone()))
         } else {
             AuthorizedWorkspace::read_for_human(&person.id, scope.id())
                 .await

@@ -432,7 +432,7 @@ async fn edit_and_search_keep_channel_visibility_and_author_ownership(app: Appli
 async fn runtime_agent_post_intersects_its_channel_access_with_the_human(app: Application) {
     use app::{
         domains::{
-            chat::{MessageActor, MessageDraft, post_message},
+            chat::{ChatAccess, MessageActor, MessageDraft, get_message, post_message},
             events::EventLog,
         },
         models::workspace_scope::WorkspaceScope,
@@ -527,6 +527,19 @@ async fn runtime_agent_post_intersects_its_channel_access_with_the_human(app: Ap
     .await
     .unwrap();
     assert_eq!(sent.id, retried.id);
+
+    // The production runtime's read adapter uses the same delegation gate.
+    let reader = ChatAccess::for_agent(&workspace, "agent", Some("ada"))
+        .await
+        .unwrap();
+    assert_eq!(
+        get_message(&reader, &channel, &sent.id).await.unwrap().id,
+        sent.id
+    );
+    let hidden = ChatAccess::for_agent(&workspace, "agent", Some("admin"))
+        .await
+        .unwrap();
+    assert!(get_message(&hidden, &channel, &sent.id).await.is_err());
 }
 
 #[laravel::test]

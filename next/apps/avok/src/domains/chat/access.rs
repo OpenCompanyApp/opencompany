@@ -12,7 +12,7 @@ use opencompany_authz::{
 use crate::{
     http::{
         api_v1::{ApiError, ErrorCode, ErrorEnvelope},
-        auth::AuthorizedWorkspace,
+        auth::{AuthorizedWorkspace, runtime_facts},
     },
     models::{
         chat::{self, Channel, ChannelKind},
@@ -41,19 +41,21 @@ impl<'a> ChatAccess<'a> {
         }
     }
 
-    /// Build access for a trusted runtime actor from identity-resolved facts.
-    pub(super) fn agent(
+    /// Load current identity facts for trusted runtime work in this workspace.
+    /// Callers supply the agent and represented human from the admitted run.
+    /// Every channel operation still applies the engine to its own resource.
+    pub async fn for_agent(
         scope: &'a WorkspaceScope,
         actor_id: &'a str,
         on_behalf_of: Option<&'a str>,
-        facts: Facts,
-    ) -> Self {
-        Self {
+    ) -> laravel::Result<Self> {
+        let facts = runtime_facts(scope, actor_id, on_behalf_of).await?;
+        Ok(Self {
             scope,
             actor_id,
             on_behalf_of,
             facts,
-        }
+        })
     }
 
     /// The authorized repository scope. Callers must also check channel policy.
