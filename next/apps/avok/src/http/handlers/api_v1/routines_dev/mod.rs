@@ -97,6 +97,7 @@ pub(crate) async fn update(
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     let scope = workspace.scope();
+    domain::find(scope, &path.routine, false).await?;
     let change = Change::parse(body(&request)?, false)?;
     let row = scope
         .serialize(async || domain::save(scope, principal.id(), &change, Some(&path.routine)).await)

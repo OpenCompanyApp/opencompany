@@ -38,7 +38,19 @@ impl Change {
                             .as_str()
                             .is_some_and(|s| !s.contains('\0') && s.chars().count() <= 10000)
                 }
-                "name" | "agent_id" | "cron_expression" | "timezone" => text(value, 255),
+                "name" | "agent_id" => text(value, 255),
+                "cron_expression" => {
+                    text(value, 255)
+                        && value
+                            .as_str()
+                            .is_some_and(|cron| calendar::RecurrenceRule::parse(cron).is_ok())
+                }
+                "timezone" => {
+                    text(value, 255)
+                        && value
+                            .as_str()
+                            .is_some_and(|zone| jiff::tz::TimeZone::get(zone).is_ok())
+                }
                 "instructions" => text(value, 10_000),
                 "script" => value
                     .as_str()

@@ -805,7 +805,8 @@ pub async fn complete(
     scope
         .serialize(async || {
             let now = Timestamp::now();
-            let Some((run, task)) = super::executions::live_task(scope, lease, now).await? else {
+            let Some((run, mut task)) = super::executions::live_task(scope, lease, now).await?
+            else {
                 return Ok(false);
             };
             deliver(&run).await?;
@@ -818,13 +819,13 @@ pub async fn complete(
             result.extend(super::journal::summarize_usage(scope, &run).await?);
             result.insert("response".into(), text.into());
             let result = serde_json::Value::Object(result);
+            task.result = Some(result.clone());
             WorkspaceScope::update::<RunTask>(
                 scope,
                 task.id,
                 ScopedChanges::default().set(RunTask::result, result)?,
             )
             .await?;
-            let task = task_for(scope, &run).await?;
             finish(scope, &run, &task, RunState::Completed, None, now).await?;
             Ok(true)
         })
