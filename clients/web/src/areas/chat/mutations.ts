@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/vue-query'
 import type { components } from '@/api/schema'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import { chatKeys } from './queries'
 
@@ -22,7 +22,7 @@ export function useCreateChatChannel() {
   const { api, queries } = useRuntime()
   return useMutation({
     mutationFn: async ({ workspace, body }: { workspace: string; body: Schemas['ChatChannelInput'] }) =>
-      requireData(await api.POST('/workspaces/{workspace}/channels', { params: { path: { workspace } }, body })),
+      requireData(await api.POST('/workspaces/{workspace}/channels', { params: { path: { workspace }, header: intentHeaders() }, body })),
     onSuccess: (channel, { workspace }) => rememberChannel(queries, workspace, channel),
   })
 }
@@ -41,7 +41,7 @@ export function useChatMutations() {
 
   const postMessage = useMutation({
     mutationFn: async ({ path, body }: { path: Scope; body: Schemas['ChatMessageInput'] }) =>
-      requireData(await api.POST('/workspaces/{workspace}/channels/{channel}/messages', { params: { path }, body })),
+      requireData(await api.POST('/workspaces/{workspace}/channels/{channel}/messages', { params: { path, header: intentHeaders() }, body })),
     onSuccess: (_, { path }) => {
       void queries.invalidateQueries({ queryKey: chatKeys.messages(path.workspace, path.channel) })
       void queries.invalidateQueries({ queryKey: chatKeys.channels(path.workspace) })
@@ -53,7 +53,7 @@ export function useChatMutations() {
     const body = new FormData()
     body.set('file', file)
     return requireData(await api.POST('/workspaces/{workspace}/channels/{channel}/attachments', {
-      params: { path },
+      params: { path, header: intentHeaders() },
       body: { file: file.name },
       bodySerializer: () => body,
     }))
@@ -71,7 +71,7 @@ export function useChatMutations() {
       void queries.invalidateQueries({ queryKey: chatKeys.tasks(path.workspace, path.channel) })
     },
     compact: async (path: Scope) => requireData(await api.POST(
-      '/workspaces/{workspace}/channels/{channel}/compact', { params: { path } },
+      '/workspaces/{workspace}/channels/{channel}/compact', { params: { path, header: intentHeaders() } },
     )),
   }
 }

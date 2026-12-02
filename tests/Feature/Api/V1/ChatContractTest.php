@@ -260,7 +260,7 @@ class ChatContractTest extends TestCase
 
         $staged = $this->assertOpenApi($this->post($url, [
             'file' => UploadedFile::fake()->createWithContent('notes.txt', 'Planning notes'),
-        ]), 'POST', self::WORKSPACE.$spec, 201);
+        ], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::WORKSPACE.$spec, 201);
         $id = $staged->json('id');
         $download = $staged->json('download_url');
 
@@ -299,7 +299,7 @@ class ChatContractTest extends TestCase
     private function chat(string $method, string $uri, string $path, int $status, array $body = []): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$uri, $body),
+            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$uri, $body, $method === 'POST' && in_array($path, ['/channels/{channel}/compact', '/channels/{channel}/attachments', '/channels/{channel}/messages', '/channels'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : []),
             $method, self::WORKSPACE.$path, $status,
         );
     }

@@ -12,13 +12,14 @@ return new class extends Migration
             // Previous receipts were all JSON creations and carried no representation headers.
             $table->unsignedSmallInteger('status')->default(201);
             $table->json('headers')->nullable();
+            $table->boolean('encrypted_body')->default(false);
         });
     }
 
     public function down(): void
     {
         Schema::table('work_request_replays', function (Blueprint $table): void {
-            $table->dropColumn(['status', 'headers']);
+            $table->dropColumn(['status', 'headers', 'encrypted_body']);
         });
     }
 };

@@ -90,15 +90,13 @@ class TelegramWebhookPipeline
         }
 
         $receipt = $this->receiptFor($payload, $setting, $workspace);
-        if ($receipt->status === 'processed') {
+        if (! $this->claimReceipt($receipt, replay: false)) {
             $this->recordDuplicateReceipt($receipt);
 
             return new Response('', 200);
         }
 
         try {
-            $receipt->update(['status' => 'processing']);
-
             $conversation = $this->processPayload($payload, $setting, $workspace, $receipt);
 
             $receipt->update([
@@ -158,12 +156,9 @@ class TelegramWebhookPipeline
             throw new \RuntimeException('Telegram receipt is missing a valid workspace integration setting.');
         }
 
-        $receipt->update([
-            'status' => 'processing',
-            'retry_count' => $receipt->retry_count + 1,
-            'error_class' => null,
-            'error_message' => null,
-        ]);
+        if (! $this->claimReceipt($receipt, replay: true)) {
+            throw new \RuntimeException('This Telegram receipt is already claimed or no longer replayable.');
+        }
 
         try {
             app()->instance('currentWorkspace', $workspace);
@@ -187,6 +182,24 @@ class TelegramWebhookPipeline
 
             throw $e;
         }
+    }
+
+    /** Claim the receipt before either delivery path can execute its stored update. */
+    private function claimReceipt(TelegramUpdateReceipt $receipt, bool $replay): bool
+    {
+        $query = TelegramUpdateReceipt::query()->whereKey($receipt->id)->where('retry_count', $receipt->retry_count);
+        if (! $replay) {
+            return $query->where('status', 'received')->update(['status' => 'processing']) === 1;
+        }
+
+        return $query->where(fn ($states) => $states->whereIn('status', ['received', 'failed'])
+            ->orWhere(fn ($stale) => $stale->where('status', 'processing')->where('updated_at', '<=', now()->subMinutes(5))))
+            ->update([
+                'status' => 'processing',
+                'retry_count' => $receipt->retry_count + 1,
+                'error_class' => null,
+                'error_message' => null,
+            ]) === 1;
     }
 
     private function resolveSetting(Request $request, Workspace $workspace): ?IntegrationSetting
@@ -244,7 +257,7 @@ class TelegramWebhookPipeline
      */
     private function recordDuplicateReceipt(TelegramUpdateReceipt $receipt): void
     {
-        TelegramUpdateReceipt::whereKey($receipt->id)->update([
+        DB::table('telegram_update_receipts')->where('id', $receipt->id)->update([
             'duplicate_count' => DB::raw('duplicate_count + 1'),
             'last_duplicate_at' => now(),
         ]);

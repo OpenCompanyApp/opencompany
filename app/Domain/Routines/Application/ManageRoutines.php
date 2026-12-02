@@ -293,15 +293,15 @@ class ManageRoutines
     }
 
     /** Manual dispatch; no trigger event, so the run starts a root chain. */
-    private function dispatch(Routine $routine): void
+    public function dispatch(Routine $routine): void
     {
         if ($routine->isBuiltin()) {
-            RunBuiltinRoutineJob::dispatch($routine);
+            RunBuiltinRoutineJob::dispatch($routine)->afterCommit();
 
             return;
         }
 
-        RunRoutineJob::dispatch($routine);
+        RunRoutineJob::dispatch($routine)->afterCommit();
     }
 
     /** @throws ValidationException */

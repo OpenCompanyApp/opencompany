@@ -223,6 +223,7 @@ paths:
       - sessionCookie: []
       description: A start or resume may queue agent work. Invalid state transitions return conflict.
       parameters:
+      - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
       - $ref: ../shared.yaml#/components/parameters/Csrf
       requestBody:
         required: true
@@ -746,6 +747,7 @@ paths:
       description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening
         edits are returned as conflicts.
       parameters:
+      - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
       - $ref: ../shared.yaml#/components/parameters/Csrf
       responses:
         '200':

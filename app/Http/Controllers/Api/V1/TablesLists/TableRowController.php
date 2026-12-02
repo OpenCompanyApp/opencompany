@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\BulkRowsRequest;
@@ -41,9 +42,13 @@ final class TableRowController extends AreaController
 
     public function store(RowRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), [$request->validated('data')], (string) $request->actor()->id, strict: true);
+        $record = TableController::find($table);
 
-        return $this->created(new RowResource($rows->first()));
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, [$request->validated('data')], (string) $request->actor()->id, strict: true);
+
+            return $this->created(new RowResource($rows->first()));
+        });
     }
 
     public function update(RowRequest $request, string $workspace, string $table, string $row, ManageTables $tables): RowResource
@@ -71,9 +76,13 @@ final class TableRowController extends AreaController
 
     public function bulkCreate(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        $rows = $tables->addRows(TableController::find($table), array_column($request->validated('rows'), 'data'), (string) $request->actor()->id, strict: true);
+        $record = TableController::find($table);
 
-        return $this->created(new RowBatchResource($rows));
+        return app(IdempotentReplay::class)->run($request, function () use ($record, $request, $tables): JsonResponse {
+            $rows = $tables->addRows($record, array_column($request->validated('rows'), 'data'), (string) $request->actor()->id, strict: true);
+
+            return $this->created(new RowBatchResource($rows));
+        });
     }
 
     public function bulkDelete(BulkRowsRequest $request, string $workspace, string $table, ManageTables $tables): Response

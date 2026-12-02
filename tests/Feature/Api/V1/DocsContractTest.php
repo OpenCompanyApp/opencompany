@@ -109,12 +109,12 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi($this->patchJson($url, ['content' => 'Weak'], ['If-Match' => 'W/'.$original]), 'PATCH', self::DOCUMENT, 422)
             ->assertJsonValidationErrors('if_match');
         $saved = $this->assertOpenApi(
-            $this->patchJson($url, ['content' => 'New', 'content_format' => 'markdown', 'save_version' => true], ['If-Match' => $original]),
+            $this->patchJson($url, ['content' => 'New', 'content_format' => 'markdown', 'save_version' => true], ['If-Match' => $original, 'Idempotency-Key' => (string) Str::uuid()]),
             'PATCH', self::DOCUMENT, 200,
         )->assertJsonPath('content', 'New');
         self::assertNotSame($original, $saved->headers->get('ETag'));
         $this->assertOpenApi(
-            $this->patchJson($url, ['content' => 'Stale', 'save_version' => true], ['If-Match' => $original]),
+            $this->patchJson($url, ['content' => 'Stale', 'save_version' => true], ['If-Match' => $original, 'Idempotency-Key' => (string) Str::uuid()]),
             'PATCH', self::DOCUMENT, 412,
         )->assertJsonPath('code', 'precondition_failed')->assertJsonPath('document.content', 'New');
 
@@ -124,9 +124,9 @@ class DocsContractTest extends TestCase
             ->assertJsonPath('content', '<p>Old</p>');
         $restoreUrl = $url.'/versions/'.$first.'/restore';
         $restorePath = self::VERSIONS.'/{version}/restore';
-        $this->assertOpenApi($this->postJson($restoreUrl), 'POST', $restorePath, 428);
-        $this->assertOpenApi($this->postJson($restoreUrl, [], ['If-Match' => $original]), 'POST', $restorePath, 412);
-        $this->assertOpenApi($this->postJson($restoreUrl, [], ['If-Match' => $saved->headers->get('ETag')]), 'POST', $restorePath, 200)
+        $this->assertOpenApi($this->postJson($restoreUrl, [], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', $restorePath, 428);
+        $this->assertOpenApi($this->postJson($restoreUrl, [], ['If-Match' => $original, 'Idempotency-Key' => (string) Str::uuid()]), 'POST', $restorePath, 412);
+        $this->assertOpenApi($this->postJson($restoreUrl, [], ['If-Match' => $saved->headers->get('ETag'), 'Idempotency-Key' => (string) Str::uuid()]), 'POST', $restorePath, 200)
             ->assertJsonPath('content', '<p>Old</p>')->assertJsonPath('content_format', 'html');
 
         $next = $this->assertOpenApi($this->getJson($url.'/versions?limit=1'), 'GET', self::VERSIONS, 200)
@@ -141,11 +141,11 @@ class DocsContractTest extends TestCase
         $id = $this->createDocument(['title' => 'Thread'])->json('id');
         $url = $this->base.'/'.$id.'/comments';
         $this->assertOpenApi($this->postJson($url, ['content' => '']), 'POST', self::COMMENTS, 422);
-        $parent = $this->assertOpenApi($this->postJson($url, ['content' => 'A note']), 'POST', self::COMMENTS, 201)
+        $parent = $this->assertOpenApi($this->postJson($url, ['content' => 'A note'], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::COMMENTS, 201)
             ->assertJsonPath('resolved', false)->json('id');
         $other = $this->createDocument(['title' => 'Other thread'])->json('id');
         $this->assertOpenApi($this->postJson($this->base.'/'.$other.'/comments', ['content' => 'Foreign reply', 'parent_id' => $parent]), 'POST', self::COMMENTS, 404);
-        $reply = $this->assertOpenApi($this->postJson($url, ['content' => 'Reply', 'parent_id' => $parent]), 'POST', self::COMMENTS, 201)
+        $reply = $this->assertOpenApi($this->postJson($url, ['content' => 'Reply', 'parent_id' => $parent], ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::COMMENTS, 201)
             ->assertJsonPath('parent_id', $parent)->json('id');
 
         $page = $this->assertOpenApi($this->getJson($url.'?limit=1'), 'GET', self::COMMENTS, 200)->assertJsonCount(1, 'data');
@@ -171,7 +171,7 @@ class DocsContractTest extends TestCase
 
         $this->assertOpenApi($this->postJson($url, []), 'POST', self::ATTACHMENTS, 422)->assertJsonValidationErrors('file');
         $upload = fn (string $name) => $this->assertOpenApi(
-            $this->post($url, ['file' => UploadedFile::fake()->createWithContent($name, 'fixture')], ['Accept' => 'application/json']),
+            $this->post($url, ['file' => UploadedFile::fake()->createWithContent($name, 'fixture')], ['Accept' => 'application/json', 'Idempotency-Key' => (string) Str::uuid()]),
             'POST', self::ATTACHMENTS, 201,
         );
         $first = $upload('notes.txt')->assertJsonPath('name', 'notes.txt')->assertJsonPath('size_bytes', 7);
@@ -297,7 +297,7 @@ class DocsContractTest extends TestCase
     /** @param array<string, mixed> $data */
     private function createDocument(array $data): TestResponse
     {
-        return $this->assertOpenApi($this->postJson($this->base, $data), 'POST', self::COLLECTION, 201);
+        return $this->assertOpenApi($this->postJson($this->base, $data, ['Idempotency-Key' => (string) Str::uuid()]), 'POST', self::COLLECTION, 201);
     }
 
     private function assertAttachmentDownload(TestResponse $response, string $path, string $bytes): void

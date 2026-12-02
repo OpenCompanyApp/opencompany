@@ -99,6 +99,7 @@ paths:
       summary: Run an audited settings command
       tags: [Workspace administration]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - name: command
           in: path
           schema:
@@ -116,6 +117,7 @@ paths:
         "419": {$ref: "../shared.yaml#/components/responses/Error"}
         "422": {$ref: "../shared.yaml#/components/responses/Error"}
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
       description: "Owner-only commands are reset-memory, reset-embeddings, reindex-documents-fresh, and clear-conversation-summaries. Other commands require settings.operate. The response describes completed work or work queued by the command."
   /workspaces/{workspace}/members:

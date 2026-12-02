@@ -35,6 +35,10 @@ class WorkContractTest extends TestCase
             ...$parameters,
         ]);
 
+        if ($method === 'POST' && in_array($path, ['/agent-runs/{run}/revert', '/tasks/{task}/transitions'], true)) {
+            $headers += ['Idempotency-Key' => (string) Str::uuid()];
+        }
+
         return $this->assertOpenApi(
             $this->json($method, $url, $body, $headers),
             $method, self::PREFIX.explode('?', $path)[0], $status,

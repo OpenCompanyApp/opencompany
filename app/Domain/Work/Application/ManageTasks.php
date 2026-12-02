@@ -286,7 +286,7 @@ class ManageTasks
             $this->dispatchOrRestoreWaiting($task);
         }
 
-        safeBroadcast(new TaskUpdated($task, 'started'), 'task started');
+        DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'started'), 'task started'));
 
         return $task->load(['agent', 'requester', 'channel', 'steps']);
     }
@@ -328,7 +328,7 @@ class ManageTasks
             'fail' => 'failed',
             'cancel' => 'cancelled',
         };
-        safeBroadcast(new TaskUpdated($task, $eventAction), "task {$action}");
+        DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, $eventAction), "task {$action}"));
 
         return $task->load(['agent', 'requester', 'channel', 'steps']);
     }

@@ -195,6 +195,16 @@ final class ManageTables
         return $fields;
     }
 
+    /**
+     * Persist a view after its columns have been resolved in the same table.
+     *
+     * @param  array<string, mixed>  $fields  Storage fields from viewFields().
+     */
+    public function createView(DataTable $table, array $fields): DataTableView
+    {
+        return $table->views()->create($fields);
+    }
+
     /** Clone the live table. Every copied cell and view points at its new schema. */
     public function duplicate(DataTable $source, string $creatorId): DataTable
     {

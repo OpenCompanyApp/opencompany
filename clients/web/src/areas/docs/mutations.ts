@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import { docsKeys } from './queries'
 import type { DocumentAttachment, DocumentInput, DocumentPatch, DocumentRecord, DocumentSummary } from './types'
@@ -41,14 +41,14 @@ export function useDocumentMutations() {
   return {
     create: useMutation({
       mutationFn: async ({ workspace, body }: { workspace: string; body: DocumentInput }) => requireData(await api.POST(
-        '/workspaces/{workspace}/documents', { params: { path: { workspace } }, body },
+        '/workspaces/{workspace}/documents', { params: { path: { workspace }, header: intentHeaders() }, body },
       )),
       onSuccess: (record, { workspace }) => cacheDocument(record, workspace),
     }),
     update: useMutation({
       mutationFn: async ({ workspace, document, body, baseVersion }: DocumentTarget & { body: DocumentPatch; baseVersion?: string }) => requireData(await api.PATCH(
         '/workspaces/{workspace}/documents/{document}', {
-          params: { path: { workspace, document }, header: baseVersion ? { 'If-Match': '"' + baseVersion + '"' } : {} },
+          params: { path: { workspace, document }, header: { ...(body.save_version ? intentHeaders() : {}), ...(baseVersion ? { 'If-Match': '"' + baseVersion + '"' } : {}) } },
           body,
         },
       )),
@@ -74,7 +74,7 @@ export function useDocumentMutations() {
     restoreVersion: useMutation({
       mutationFn: async ({ workspace, document, version, baseVersion }: DocumentTarget & { version: string; baseVersion: string }) => requireData(await api.POST(
         '/workspaces/{workspace}/documents/{document}/versions/{version}/restore', {
-          params: { path: { workspace, document, version }, header: { 'If-Match': '"' + baseVersion + '"' } },
+          params: { path: { workspace, document, version }, header: { ...intentHeaders(), 'If-Match': '"' + baseVersion + '"' } },
         },
       )),
       onMutate: ({ workspace, document }) => queries.cancelQueries({ queryKey: docsKeys.detail(workspace, document), exact: true }),
@@ -95,7 +95,7 @@ export function useCommentMutations() {
     create: useMutation({
       mutationFn: async ({ workspace, document, content, parent_id }: DocumentTarget & { content: string; parent_id?: string }) => requireData(await api.POST(
         '/workspaces/{workspace}/documents/{document}/comments', {
-          params: { path: { workspace, document } }, body: { content, parent_id },
+          params: { path: { workspace, document }, header: intentHeaders() }, body: { content, parent_id },
         },
       )),
       onSuccess: refresh,
@@ -128,7 +128,7 @@ export function useAttachmentMutations() {
         const multipart = new FormData()
         multipart.append('file', file)
         return requireData(await api.POST('/workspaces/{workspace}/documents/{document}/attachments', {
-          params: { path: { workspace, document } },
+          params: { path: { workspace, document }, header: intentHeaders() },
           body: { file: file.name },
           bodySerializer: () => multipart,
         }))

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/vue-query'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
@@ -13,7 +13,7 @@ export function useTaskTransition() {
       const workspace = id.value
       if (!workspace) throw new Error('No workspace selected.')
       return api.POST('/workspaces/{workspace}/tasks/{task}/transitions', {
-        params: { path: { workspace, task } }, body,
+        params: { path: { workspace, task }, header: intentHeaders() }, body,
       }).then(response => ({ workspace, task: requireData(response) }))
     },
     onSuccess: ({ workspace }) => Promise.all([

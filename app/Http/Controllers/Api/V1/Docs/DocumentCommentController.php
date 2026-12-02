@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Docs;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Docs\Application\DocumentComments;
 use App\Http\Requests\V1\Docs\CreateCommentRequest;
 use App\Http\Requests\V1\Docs\DocumentCursorRequest;
@@ -28,14 +29,18 @@ class DocumentCommentController
 
     public function store(CreateCommentRequest $request, string $workspace, string $document): JsonResponse
     {
-        $comment = $this->comments->create(
-            $request->actor(),
-            $document,
-            $request->validated('content'),
-            $request->validated('parent_id'),
-        );
+        $this->comments->resolveCreateReferences($request->actor(), $document, $request->validated('parent_id'));
 
-        return (new DocumentCommentResource($comment))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $document): JsonResponse {
+            $comment = $this->comments->create(
+                $request->actor(),
+                $document,
+                $request->validated('content'),
+                $request->validated('parent_id'),
+            );
+
+            return (new DocumentCommentResource($comment))->response()->setStatusCode(201);
+        });
     }
 
     public function show(EmptyRequest $request, string $workspace, string $document, string $comment): DocumentCommentResource

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -30,7 +31,9 @@ final class TableColumnController extends AreaController
 
     public function store(ColumnRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        return $this->created(new ColumnResource($tables->addColumn(TableController::find($table), $request->validated())));
+        $record = TableController::find($table);
+
+        return app(IdempotentReplay::class)->run($request, fn () => $this->created(new ColumnResource($tables->addColumn($record, $request->validated()))));
     }
 
     public function update(ColumnRequest $request, string $workspace, string $table, string $column): ColumnResource

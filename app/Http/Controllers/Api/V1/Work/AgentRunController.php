@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Work;
 
+use Illuminate\Http\JsonResponse;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Governance\RunReverter;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Work\WorkCursorRequest;
@@ -27,11 +29,15 @@ class AgentRunController
         return new AgentRunResource(AgentRunRecord::forWorkspace()->findOrFail($run));
     }
 
-    public function revert(EmptyRequest $request, string $workspace, string $run, RunReverter $reverter): RunReversionResource
+    public function revert(EmptyRequest $request, string $workspace, string $run, RunReverter $reverter): JsonResponse
     {
-        return new RunReversionResource($reverter->revert(
-            AgentRunRecord::forWorkspace()->findOrFail($run),
-            $request->actor(),
-        ));
+        $record = AgentRunRecord::forWorkspace()->findOrFail($run);
+
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $record, $reverter): JsonResponse {
+            return (new RunReversionResource($reverter->revert(
+                $record,
+                $request->actor(),
+            )))->response();
+        });
     }
 }

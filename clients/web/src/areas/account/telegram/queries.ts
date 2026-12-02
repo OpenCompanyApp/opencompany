@@ -1,9 +1,11 @@
 import createClient from 'openapi-fetch'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { onScopeDispose, ref, shallowRef, type Ref } from 'vue'
-import { requireData } from '@/api/client'
+import { intentHeaders, requireData } from '@/api/client'
 import { ApiError, isUnavailableResource } from '@/api/errors'
 import type { components, paths } from '@/api/schema'
+
+const replayableCommands = new Set(['run_routine', 'retry_telegram_delivery', 'replay_telegram_receipt'])
 
 type Schemas = components['schemas']
 type WithoutLaunch<T> = T extends { init_data: string } ? Omit<T, 'init_data'> : never
@@ -40,7 +42,7 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
     gcTime: 0,
     mutationFn: async (body: Command) => {
       await api.POST('/telegram/mini-app/workspaces/{workspace}/commands', {
-        params: { path: { workspace: workspace.value } },
+        params: { path: { workspace: workspace.value }, header: replayableCommands.has(body.command) ? intentHeaders() : undefined },
         body: { ...body, init_data: initData.value },
         parseAs: 'text',
       })

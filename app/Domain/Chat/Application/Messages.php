@@ -40,6 +40,25 @@ class Messages
     ) {}
 
     /**
+     * Recheck ownership and location of all inputs on a replay. An upload
+     * attached by a committed request is still a valid reference. Only the
+     * write path requires the upload to be unclaimed.
+     *
+     * @param  list<string>  $attachmentIds
+     */
+    public function assertPostReferences(User $actor, Channel $channel, ?string $replyId, array $attachmentIds): void
+    {
+        $this->authorization->authorize($actor, 'channel.post', $channel);
+        if ($replyId !== null) {
+            $channel->messages()->findOrFail($replyId);
+        }
+        if ($attachmentIds !== []) {
+            abort_unless(MessageAttachment::query()->whereKey($attachmentIds)
+                ->where('channel_id', $channel->id)->where('uploaded_by_id', $actor->id)->count() === count($attachmentIds), 404);
+        }
+    }
+
+    /**
      * Publish one message and atomically claim staged uploads. Legacy callers
      * historically ignore invalid attachment IDs and return 422 for a missing
      * reply. V1 conceals any foreign or unclaimable ID with 404.
@@ -81,14 +100,16 @@ class Messages
             return $message;
         });
 
-        // Publish the human message before any synchronous or async reply.
-        try {
-            broadcast(new MessageSent($message))->toOthers();
-        } catch (\Throwable $failure) {
-            Log::warning('Failed to publish chat message.', ['message_id' => $message->id, 'error' => $failure->getMessage()]);
-        }
-        $this->handleAgentResponse($message, $forceAsync);
-        $this->handleMentionedAgents($message);
+        DB::afterCommit(function () use ($message, $forceAsync): void {
+            // Publish the human message before any synchronous or async reply.
+            try {
+                broadcast(new MessageSent($message))->toOthers();
+            } catch (\Throwable $failure) {
+                Log::warning('Failed to publish chat message.', ['message_id' => $message->id, 'error' => $failure->getMessage()]);
+            }
+            $this->handleAgentResponse($message, $forceAsync);
+            $this->handleMentionedAgents($message);
+        });
 
         return $message;
     }

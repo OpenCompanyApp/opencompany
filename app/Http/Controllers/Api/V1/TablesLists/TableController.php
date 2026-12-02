@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Trash\Application\DefinitionTrash;
 use App\Http\Resources\V1\Trash\TrashEntryResource;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -49,7 +50,7 @@ final class TableController extends AreaController
 
     public function store(TableRequest $request, ManageTables $tables): JsonResponse
     {
-        return $this->created(new TableResource($tables->create(workspace(), $request->validated(), (string) $request->actor()->id)));
+        return app(IdempotentReplay::class)->run($request, fn () => $this->created(new TableResource($tables->create(workspace(), $request->validated(), (string) $request->actor()->id))));
     }
 
     public function update(TableRequest $request, string $workspace, string $table): TableResource
@@ -93,6 +94,8 @@ final class TableController extends AreaController
 
     public function duplicate(EmptyRequest $request, string $workspace, string $table, ManageTables $tables): JsonResponse
     {
-        return $this->created(new TableResource($tables->duplicate(self::find($table), (string) $request->actor()->id)));
+        $record = self::find($table);
+
+        return app(IdempotentReplay::class)->run($request, fn () => $this->created(new TableResource($tables->duplicate($record, (string) $request->actor()->id))));
     }
 }

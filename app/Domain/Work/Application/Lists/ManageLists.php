@@ -44,8 +44,7 @@ final class ManageLists
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $fields, $creatorId, $actor): ListItem {
             $folder = (bool) ($fields['is_folder'] ?? false);
             $parentId = $fields['parent_id'] ?? null;
-            $this->checkParent($workspace, $parentId, $folder);
-            $this->checkReferences($workspace, $fields, $actor);
+            $this->assertItemReferences($workspace, $fields, $actor);
 
             $status = $folder ? $this->defaultStatus($workspace) : ($fields['status'] ?? $this->defaultStatus($workspace));
             $statusRecord = $this->statusBySlug($workspace, $status);
@@ -141,9 +140,7 @@ final class ManageLists
     /** Replies can only attach to a top-level comment of the same item. */
     public function comment(ListItem $item, string $authorId, string $content, ?string $parentId): ListItemComment
     {
-        if ($parentId !== null) {
-            $item->comments()->whereNull('parent_id')->findOrFail($parentId);
-        }
+        $this->assertCommentParent($item, $parentId);
 
         return $item->comments()->create([
             'id' => (string) Str::uuid(),
@@ -151,6 +148,14 @@ final class ManageLists
             'content' => $content,
             'parent_id' => $parentId,
         ]);
+    }
+
+    /** Resolve an optional reply target before reading a comment creation receipt. */
+    public function assertCommentParent(ListItem $item, ?string $parentId): void
+    {
+        if ($parentId !== null) {
+            $item->comments()->whereNull('parent_id')->findOrFail($parentId);
+        }
     }
 
     /**
@@ -251,6 +256,39 @@ final class ManageLists
     }
 
     /**
+     * Store a workspace template after verifying the default assignee.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function createTemplate(Workspace $workspace, array $fields, User $actor): ListTemplate
+    {
+        $this->checkReferences($workspace, $fields, $actor);
+
+        return ListTemplate::create($fields + [
+            'id' => (string) Str::uuid(),
+            'workspace_id' => $workspace->id,
+            'created_by_id' => $actor->id,
+        ]);
+    }
+
+    /**
+     * Validate the selected folder and participants before a receipt is read.
+     *
+     * @param  array<string, mixed>  $fields
+     */
+    public function assertItemReferences(Workspace $workspace, array $fields, ?User $actor): void
+    {
+        $this->checkParent($workspace, $fields['parent_id'] ?? null, (bool) ($fields['is_folder'] ?? false));
+        $this->checkReferences($workspace, $fields, $actor);
+    }
+
+    /** @param array<string, mixed> $fields Submitted item overrides. */
+    public function assertTemplateItemReferences(Workspace $workspace, ListTemplate $template, array $fields, User $actor): void
+    {
+        $this->assertItemReferences($workspace, $this->templateItemFields($template, $fields), $actor);
+    }
+
+    /**
      * Create an item with template defaults, recording the use in the same commit.
      *
      * @param  array<string, mixed>  $fields
@@ -259,18 +297,24 @@ final class ManageLists
     {
         return $this->withWorkspaceLock($workspace, function () use ($workspace, $template, $fields, $actor): ListItem {
             $template = ListTemplate::forWorkspace($workspace)->lockForUpdate()->findOrFail($template->id);
-            $item = $this->createItem($workspace, $fields + [
-                'title' => $template->default_title,
-                'description' => $template->default_description,
-                'priority' => $template->default_priority,
-                'assignee_id' => $template->default_assignee_id,
-            ], (string) $actor->id, $actor);
+            $item = $this->createItem($workspace, $this->templateItemFields($template, $fields), (string) $actor->id, $actor);
             $item->setAttribute('estimated_cost', $fields['estimated_cost'] ?? $template->estimated_cost);
             $item->save();
             $template->increment('usage_count');
 
             return $item;
         });
+    }
+
+    /** @param array<string, mixed> $fields @return array<string, mixed> */
+    private function templateItemFields(ListTemplate $template, array $fields): array
+    {
+        return $fields + [
+            'title' => $template->default_title,
+            'description' => $template->default_description,
+            'priority' => $template->default_priority,
+            'assignee_id' => $template->default_assignee_id,
+        ];
     }
 
     /**

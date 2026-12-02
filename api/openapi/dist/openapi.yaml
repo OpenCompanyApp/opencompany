@@ -425,6 +425,16 @@ paths:
       summary: Execute a Mini App command as the linked user
       description: Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
       security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          description: Required for run_routine, retry_telegram_delivery and replay_telegram_receipt. Refreshing signed init_data does not change the intent. Replays the committed response for 24 hours.
       requestBody:
         required: true
         content:
@@ -450,9 +460,10 @@ paths:
         - approval_workspace_unknown
         - approval_agent_cannot_resolve
         - rate_limited
+        - conflict
       responses:
         '202':
-          description: The routine run was queued.
+          description: The routine run or Telegram recovery operation was queued.
         '204':
           description: The command completed.
         '401':
@@ -1175,6 +1186,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
         '422':
@@ -1184,6 +1197,7 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -1456,6 +1470,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
         '422':
@@ -1465,6 +1481,7 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -1704,6 +1721,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
         '422':
@@ -1713,6 +1732,7 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -1844,6 +1864,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
         '422':
@@ -1853,6 +1875,7 @@ paths:
         default:
           $ref: '#/components/responses/Error'
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       description: Returns an empty result list when there is too little history to summarize. A channel with no participating agents returns 422.
   /workspaces/{workspace}/chat-status:
@@ -2044,10 +2067,12 @@ paths:
         - system_document
         - document_editor_required
         - document_parent_not_folder
+        - conflict
       summary: Create a document or folder
       tags:
         - Documents
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -2070,6 +2095,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -2149,11 +2176,21 @@ paths:
         - document_parent_not_folder
         - precondition_failed
         - precondition_required
+        - conflict
       summary: Update a document
       tags:
         - Documents
       description: Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
       parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: ^[A-Za-z0-9._~-]+$
+          description: Required when save_version is true. When supplied, the replay fingerprint includes If-Match and the committed ETag is replayed. Replays the committed response for 24 hours.
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/DocumentIfMatch'
       requestBody:
@@ -2177,6 +2214,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '412':
           $ref: '#/components/responses/DocumentPreconditionFailed'
@@ -2290,10 +2329,12 @@ paths:
       operationId: createDocumentComment
       x-error-codes:
         - role_read_only
+        - conflict
       summary: Add a comment or reply
       tags:
         - Documents
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -2313,6 +2354,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -2482,10 +2525,12 @@ paths:
         - document_editor_required
         - precondition_failed
         - precondition_required
+        - conflict
       summary: Restore saved content and snapshot the replaced content
       tags:
         - Documents
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/DocumentRestoreIfMatch'
       responses:
@@ -2503,6 +2548,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '412':
           $ref: '#/components/responses/DocumentPreconditionFailed'
@@ -2553,10 +2600,12 @@ paths:
         - role_read_only
         - system_document
         - document_editor_required
+        - conflict
       summary: Upload one attachment
       tags:
         - Documents
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -2576,6 +2625,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
@@ -2796,6 +2847,7 @@ paths:
       tags:
         - Files
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -2838,6 +2890,7 @@ paths:
         - Files
       description: If the directory already contains a folder with this name, return the existing folder.
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -3072,6 +3125,7 @@ paths:
       tags:
         - Files
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -3551,6 +3605,7 @@ paths:
       tags:
         - Calendar
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -3570,6 +3625,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -3865,6 +3922,7 @@ paths:
       tags:
         - Calendar
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -3890,6 +3948,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -4050,6 +4110,7 @@ paths:
       tags:
         - Calendar
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -4070,6 +4131,8 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
         '419':
@@ -4089,6 +4152,7 @@ paths:
       tags:
         - Calendar
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -4108,6 +4172,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -6842,7 +6908,9 @@ paths:
         - validation_failed
         - rate_limited
         - role_read_only
+        - conflict
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -6862,6 +6930,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -7130,7 +7200,9 @@ paths:
         - csrf_mismatch
         - rate_limited
         - role_read_only
+        - conflict
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       responses:
         '202':
@@ -7141,7 +7213,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -7292,7 +7368,9 @@ paths:
         - validation_failed
         - rate_limited
         - role_read_only
+        - conflict
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -7312,6 +7390,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -7542,6 +7622,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -7561,6 +7642,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -7798,6 +7881,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       responses:
         '201':
@@ -7812,7 +7896,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -7859,6 +7947,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -7878,6 +7967,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -8073,6 +8164,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8092,6 +8184,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -8246,6 +8340,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8265,6 +8360,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -8353,6 +8450,7 @@ paths:
       tags:
         - Tables
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8372,6 +8470,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -8487,6 +8587,7 @@ paths:
         - Tables
       description: Appends an entire CSV or JSON import atomically. CSV headers match column names. JSON is a list of cell maps or an export with a rows array.
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8506,6 +8607,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '413':
           $ref: '#/components/responses/Error'
@@ -8749,6 +8852,7 @@ paths:
       tags:
         - Lists
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8768,6 +8872,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -8972,6 +9078,7 @@ paths:
       tags:
         - Lists
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -8991,6 +9098,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -9093,6 +9202,7 @@ paths:
       tags:
         - Lists
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -9112,6 +9222,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -9293,6 +9405,7 @@ paths:
       tags:
         - Lists
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -9312,6 +9425,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -9421,6 +9536,7 @@ paths:
       tags:
         - Lists
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -9440,6 +9556,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -9762,6 +9880,7 @@ paths:
         - sessionCookie: []
       description: A start or resume may queue agent work. Invalid state transitions return conflict.
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       requestBody:
         required: true
@@ -10310,6 +10429,7 @@ paths:
         - sessionCookie: []
       description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts.
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/Csrf'
       responses:
         '200':
@@ -10571,6 +10691,7 @@ paths:
       tags:
         - Workspace administration
       parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
         - name: command
           in: path
           schema:
@@ -10603,6 +10724,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -11236,7 +11359,7 @@ components:
         maxLength: 128
         pattern: ^[A-Za-z0-9._~-]+$
       description: |
-        Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict.
+        Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict.
     WorkspaceId:
       name: workspace
       in: path

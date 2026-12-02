@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Docs;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Docs\Application\DocumentAttachments;
 use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\UploadAttachmentRequest;
@@ -33,11 +34,15 @@ class DocumentAttachmentController
 
     public function store(UploadAttachmentRequest $request, string $workspace, string $document): JsonResponse
     {
-        /** @var UploadedFile $file */
-        $file = $request->validated('file');
-        $attachment = $this->attachments->upload($request->actor(), $document, $file);
+        $this->attachments->query($request->actor(), $document, 'document.write');
 
-        return (new DocumentAttachmentResource($attachment))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $document): JsonResponse {
+            /** @var UploadedFile $file */
+            $file = $request->validated('file');
+            $attachment = $this->attachments->upload($request->actor(), $document, $file);
+
+            return (new DocumentAttachmentResource($attachment))->response()->setStatusCode(201);
+        });
     }
 
     public function show(EmptyRequest $request, string $workspace, string $document, string $attachment): DocumentAttachmentResource

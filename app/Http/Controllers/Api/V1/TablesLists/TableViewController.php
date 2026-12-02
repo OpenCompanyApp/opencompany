@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -31,7 +32,9 @@ final class TableViewController extends AreaController
     {
         $record = TableController::find($table);
 
-        return $this->created(new ViewResource($record->views()->create($tables->viewFields($record, $request->validated()))));
+        $fields = $tables->viewFields($record, $request->validated());
+
+        return app(IdempotentReplay::class)->run($request, fn () => $this->created(new ViewResource($tables->createView($record, $fields))));
     }
 
     public function update(ViewRequest $request, string $workspace, string $table, string $view, ManageTables $tables): ViewResource

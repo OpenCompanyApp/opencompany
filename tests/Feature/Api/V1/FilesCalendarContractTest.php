@@ -96,7 +96,7 @@ class FilesCalendarContractTest extends TestCase
         $upload = $this->post($this->url('/files'), [
             'file' => UploadedFile::fake()->createWithContent('note.txt', 'Hello'),
             'folder_id' => $folder,
-        ]);
+        ], ['Idempotency-Key' => (string) Str::uuid()]);
         $file = $this->assertOpenApi($upload, 'POST', self::PREFIX.'/files', 201)
             ->assertJsonPath('folder_id', $folder)->assertJsonPath('size_bytes', 5)->json();
         $id = $file['id'];
@@ -274,7 +274,7 @@ class FilesCalendarContractTest extends TestCase
         $this->actAsOwner();
         $ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Imported event\r\nDTSTART:20261202T090000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
         $this->assertOpenApi(
-            $this->post($this->url('/calendar/import-file'), ['file' => UploadedFile::fake()->createWithContent('events.ics', $ics)]),
+            $this->post($this->url('/calendar/import-file'), ['file' => UploadedFile::fake()->createWithContent('events.ics', $ics)], ['Idempotency-Key' => (string) Str::uuid()]),
             'POST', self::PREFIX.'/calendar/import-file', 200,
         )->assertJsonPath('imported_count', 1);
         $this->contract('POST', '/calendar/import-url', 422, ['url' => 'http://127.0.0.1/calendar.ics'])->assertJsonValidationErrors('url');
@@ -352,7 +352,7 @@ class FilesCalendarContractTest extends TestCase
                 $method,
                 $this->url($actual ?? $path, $workspace),
                 $data,
-                $method === 'POST' && $path === '/storage-disks' ? ['Idempotency-Key' => (string) Str::uuid()] : [],
+                $method === 'POST' && in_array($path, ['/calendar/import-url', '/calendar/import-file', '/calendar/feeds', '/calendar/events', '/files/{file}/copy', '/folders', '/files', '/storage-disks'], true) ? ['Idempotency-Key' => (string) Str::uuid()] : [],
             ),
             $method, self::PREFIX.$path, $status,
         );

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Docs;
 
 use App\Domain\Docs\Application\Documents;
 use App\Domain\Docs\Application\DocumentVersionMismatch;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\DocumentPreconditionRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -11,6 +12,7 @@ use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Docs\DocumentResource;
 use App\Http\Resources\V1\Docs\DocumentVersionProblemResource;
 use App\Http\Resources\V1\Docs\DocumentVersionResource;
+use Illuminate\Http\JsonResponse;
 
 /** Reads immutable snapshots or restores their content under a document precondition. */
 class DocumentVersionController
@@ -36,14 +38,20 @@ class DocumentVersionController
         );
     }
 
-    public function restore(DocumentPreconditionRequest $request, string $workspace, string $document, string $version): DocumentResource|DocumentVersionProblemResource
+    public function restore(DocumentPreconditionRequest $request, string $workspace, string $document, string $version): JsonResponse
     {
-        try {
-            $restored = $this->documents->restoreVersion($request->actor(), $document, $version, $request->baseVersion(), guardVersion: true);
-        } catch (DocumentVersionMismatch $failure) {
-            return new DocumentVersionProblemResource($failure);
-        }
+        $actor = $request->actor();
+        $baseVersion = $request->baseVersion();
+        $this->documents->authorized($actor, $document, 'document.write')->versions()->findOrFail($version);
 
-        return new DocumentResource($restored->load('author'));
+        return app(IdempotentReplay::class)->run($request, function () use ($actor, $document, $version, $baseVersion): JsonResponse {
+            try {
+                $restored = $this->documents->restoreVersion($actor, $document, $version, $baseVersion, guardVersion: true);
+            } catch (DocumentVersionMismatch $failure) {
+                return (new DocumentVersionProblemResource($failure))->response();
+            }
+
+            return (new DocumentResource($restored->load('author')))->response();
+        }, ['if_match' => $baseVersion]);
     }
 }

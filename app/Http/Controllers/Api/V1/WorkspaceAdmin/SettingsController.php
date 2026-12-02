@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\WorkspaceAdmin;
 
+use Illuminate\Http\JsonResponse;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Collaboration\Application\UpdateWorkspaceProfile;
 use App\Domain\Settings\Application\SettingsCommands;
@@ -77,11 +79,17 @@ class SettingsController
     }
 
     /** Commands own their capability and audit trail, independently of profile updates. */
-    public function command(EmptyRequest $request, SettingsCommands $commands, string $workspaceId, string $command): CommandResultResource
+    public function command(EmptyRequest $request, SettingsCommands $commands, string $workspaceId, string $command): JsonResponse
     {
-        $result = $commands->run($request->actor(), workspace(), str_replace('-', '_', $command));
-        abort_if($result['status'] !== 200, $result['status'], $result['message']);
+        $actor = $request->actor();
+        $name = str_replace('-', '_', $command);
+        $commands->authorize($actor, workspace(), $name);
 
-        return new CommandResultResource($result['message']);
+        return app(IdempotentReplay::class)->run($request, function () use ($commands, $actor, $name): JsonResponse {
+            $result = $commands->run($actor, workspace(), $name);
+            abort_if($result['status'] !== 200, $result['status'], $result['message']);
+
+            return (new CommandResultResource($result['message']))->response();
+        });
     }
 }

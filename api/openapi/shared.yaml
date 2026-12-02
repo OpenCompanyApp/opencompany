@@ -47,8 +47,9 @@ components:
       required: true
       schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
       description: >
-        Retry the same payload with this key within 24 hours to replay the committed 201 response.
-        A different payload or concurrent creation with the same key returns 409 conflict.
+        Use one key per intent. Retry the same payload within 24 hours to replay the original
+        successful status, body, and stable response headers.
+        A different payload or a request still claiming the same key may return 409 conflict.
     WorkspaceId:
       name: workspace
       in: path

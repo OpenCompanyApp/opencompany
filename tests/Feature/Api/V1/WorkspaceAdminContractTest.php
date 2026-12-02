@@ -336,7 +336,7 @@ class WorkspaceAdminContractTest extends TestCase
         $parameters += ['workspace' => $this->workspace->id];
         $url = preg_replace_callback('/\{(\w+)\}/', fn ($match) => (string) $parameters[$match[1]], self::PREFIX.$path);
 
-        $creation = $method === 'POST' && in_array($path, ['/invitations', '/agents/{agent}/policy-grants', '/storage-disks'], true);
+        $creation = $method === 'POST' && in_array($path, ['/invitations', '/agents/{agent}/policy-grants', '/storage-disks', '/settings/commands/{command}'], true);
         $headers = $creation && $key !== '' ? ['Idempotency-Key' => $key ?? (string) Str::uuid()] : [];
 
         return $this->assertOpenApi($this->json($method, '/api/v1'.$url.$query, $body, $headers), $method, self::PREFIX.$path, $status);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Chat\Application\Attachments;
 use App\Domain\Chat\Application\Channels;
@@ -24,9 +25,13 @@ class AttachmentController
     public function store(UploadAttachmentRequest $request, string $workspace, string $channel, Channels $channels): JsonResponse
     {
         $actor = $request->actor();
-        $file = $this->attachments->stage($actor, $channels->resolve($actor, $channel), $request->file('file'));
+        $resolved = $channels->resolve($actor, $channel, 'channel.post');
 
-        return (new AttachmentResource($file))->response()->setStatusCode(201);
+        return app(IdempotentReplay::class)->run($request, function () use ($actor, $resolved, $request): JsonResponse {
+            $file = $this->attachments->stage($actor, $resolved, $request->file('file'));
+
+            return (new AttachmentResource($file))->response()->setStatusCode(201);
+        });
     }
 
     public function link(EmptyRequest $request, string $workspace, string $channel, string $attachment, Channels $channels): DownloadLinkResource

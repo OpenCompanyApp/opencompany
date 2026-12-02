@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Http\Resources\V1\Trash\TrashEntryResource;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Http\Requests\V1\EmptyRequest;
@@ -50,13 +51,15 @@ class FileController
         $disk = $request->validated('disk_id');
         $this->files->checkDestination(workspace(), $folder, $disk);
 
-        try {
-            $file = $this->storage->uploadFile(workspace()->id, $folder, $request->validated('file'), $request->actor()->id, $disk);
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
+            try {
+                $file = $this->storage->uploadFile(workspace()->id, $folder, $request->validated('file'), $request->actor()->id, $disk);
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($file))->response()->setStatusCode(201);
+            return (new FileResource($file))->response()->setStatusCode(201);
+        });
     }
 
     public function createFolder(CreateFolderRequest $request): JsonResponse
@@ -65,13 +68,15 @@ class FileController
         $disk = $request->validated('disk_id');
         $this->files->checkDestination(workspace(), $folder, $disk);
 
-        try {
-            $file = $this->storage->createFolder(workspace()->id, $folder, $request->validated('name'), $request->actor()->id, $disk);
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $disk): JsonResponse {
+            try {
+                $file = $this->storage->createFolder(workspace()->id, $folder, $request->validated('name'), $request->actor()->id, $disk);
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($file))->response()->setStatusCode(201);
+            return (new FileResource($file))->response()->setStatusCode(201);
+        });
     }
 
     public function show(EmptyRequest $request, string $workspace, string $file): FileResource
@@ -122,13 +127,15 @@ class FileController
         $folder = $request->validated('folder_id');
         $this->files->checkDestination(workspace(), $folder, null);
 
-        try {
-            $copy = $this->storage->copyFile($source, $folder, $request->validated('name'));
-        } catch (UniqueConstraintViolationException $error) {
-            throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
-        }
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $folder, $source): JsonResponse {
+            try {
+                $copy = $this->storage->copyFile($source, $folder, $request->validated('name'));
+            } catch (UniqueConstraintViolationException $error) {
+                throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
+            }
 
-        return (new FileResource($copy))->response()->setStatusCode(201);
+            return (new FileResource($copy))->response()->setStatusCode(201);
+        });
     }
 
     public function download(EmptyRequest $request, string $workspace, string $file): StreamedResponse

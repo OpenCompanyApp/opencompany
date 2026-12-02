@@ -32,8 +32,9 @@ paths:
       summary: "Create a routine"
       tags: ["Routines"]
       description: "Creates an active routine. Script source must compile with the installed runtime before it is saved."
-      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only"]
+      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only", conflict]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: true
@@ -52,6 +53,7 @@ paths:
         '419': {$ref: "../shared.yaml#/components/responses/Error"}
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routines/{routine}:
     parameters:
@@ -211,8 +213,9 @@ paths:
       operationId: "startRoutineRun"
       summary: "Queue a manual routine run"
       tags: ["Routines"]
-      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "rate_limited", "role_read_only"]
+      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "rate_limited", "role_read_only", conflict]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       responses:
         '202':
@@ -222,6 +225,8 @@ paths:
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
         '419': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routines/{routine}/script-revisions:
     parameters:
@@ -314,8 +319,9 @@ paths:
       summary: "Queue manual runs for selected routines"
       tags: ["Routines"]
       description: "All IDs must resolve inside the workspace. Paused routines are skipped."
-      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only"]
+      x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only", conflict]
       parameters:
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
       requestBody:
         required: true
@@ -334,6 +340,7 @@ paths:
         '419': {$ref: "../shared.yaml#/components/responses/Error"}
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routine-schedule-preview:
     parameters:
