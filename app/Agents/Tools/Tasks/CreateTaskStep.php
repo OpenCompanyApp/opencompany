@@ -3,6 +3,7 @@
 namespace App\Agents\Tools\Tasks;
 
 use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
@@ -26,7 +27,7 @@ class CreateTaskStep implements Tool
             $description = $request['description'];
             $stepType = $request['stepType'] ?? 'action';
 
-            $task = Task::query()->where('workspace_id', $this->agent->workspace_id)->find($taskId);
+            $task = app(WorkVisibility::class)->taskForAgent($this->agent, $taskId);
             if (!$task) {
                 return "Error: Task '{$taskId}' not found.";
             }

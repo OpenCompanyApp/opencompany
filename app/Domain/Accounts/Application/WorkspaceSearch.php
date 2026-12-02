@@ -5,6 +5,7 @@ namespace App\Domain\Accounts\Application;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationScopes;
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\Channel;
 use App\Models\Document;
 use App\Models\Message;
@@ -25,6 +26,7 @@ class WorkspaceSearch
         private readonly AuthorizationScopes $scopes,
         private readonly AuthorizationService $authorization,
         private readonly AuthorizationFacts $facts,
+        private readonly WorkVisibility $work,
     ) {}
 
     /**
@@ -106,7 +108,7 @@ class WorkspaceSearch
     /**
      * Scope the query before testing names or content.
      *
-     * @return ($type is 'documents' ? Builder<Document> : Builder<Channel>|Builder<Message>|Builder<Task>|Builder<User>)
+     * @return ($type is 'documents' ? Builder<Document> : ($type is 'tasks' ? Builder<Task> : Builder<Channel>|Builder<Message>|Builder<User>))
      */
     private function matches(User $actor, Workspace $workspace, string $term, string $type, bool $legacy = false): Builder
     {
@@ -126,7 +128,7 @@ class WorkspaceSearch
             }), ['name', 'email']],
             'channels' => [$this->scopes->readableChannels($actor, $workspace), ['name', 'description']],
             'messages' => [Message::query()->whereIn('channel_id', $channels()), ['content']],
-            'tasks' => [Task::forWorkspace($workspace), ['title', 'description']],
+            'tasks' => [$this->visibleTasks($actor, $workspace, $legacy), ['title', 'description']],
             'documents' => [Document::forWorkspace($workspace), ['title', 'content']],
             default => throw new \LogicException('Unvalidated search resource type.'),
         };
@@ -144,6 +146,14 @@ class WorkspaceSearch
                 }
             }
         });
+    }
+
+    /** @return Builder<Task> */
+    private function visibleTasks(User $actor, Workspace $workspace, bool $legacy): Builder
+    {
+        $tasks = $this->work->tasks($actor, $workspace);
+
+        return $legacy ? $this->work->withVisibleParent($actor, $tasks, $workspace) : $tasks;
     }
 
     /**

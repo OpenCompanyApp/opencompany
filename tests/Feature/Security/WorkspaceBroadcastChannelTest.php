@@ -5,6 +5,8 @@ namespace Tests\Feature\Security;
 use App\Events\AgentStatusUpdated;
 use App\Events\ApprovalCreated;
 use App\Models\ApprovalRequest;
+use App\Models\Channel;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -67,6 +69,24 @@ class WorkspaceBroadcastChannelTest extends TestCase
             $this->be($member)->postJson('/broadcasting/auth', $payload)->assertOk();
             $this->be($outsider)->postJson('/broadcasting/auth', $payload)->assertForbidden();
         }
+    }
+
+    public function test_task_topic_requires_channel_read_in_addition_to_workspace_membership(): void
+    {
+        $member = User::factory()->create();
+        $reader = User::factory()->create();
+        $channel = Channel::factory()->private()->create();
+        $channel->members()->create(['user_id' => $reader->id, 'role' => 'member']);
+        $task = Task::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
+            'requester_id' => $reader->id, 'channel_id' => $channel->id, 'title' => 'Private channel work',
+        ]);
+        $request = ['socket_id' => '123.456', 'channel_name' => "private-task.{$task->id}"];
+
+        $this->actingAs($member)->postJson('/api/v1/realtime/auth', $request)->assertForbidden();
+        $this->actingAs($reader)->postJson('/api/v1/realtime/auth', $request)->assertOk();
+        $channel->members()->where('user_id', $reader->id)->delete();
+        $this->postJson('/api/v1/realtime/auth', $request)->assertForbidden();
     }
 
     // Humans join workspaces only through workspace_members. The users

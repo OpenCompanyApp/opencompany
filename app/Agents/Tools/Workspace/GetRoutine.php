@@ -3,6 +3,7 @@
 namespace App\Agents\Tools\Workspace;
 
 use App\Models\Routine;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\Task;
 use App\Models\User;
 use Carbon\Carbon;
@@ -17,6 +18,8 @@ use Laravel\Ai\Tools\Request;
  */
 class GetRoutine implements Tool
 {
+    public function __construct(private User $actor) {}
+
     public function description(): string
     {
         return 'Get full routine details including config, instructions/script content, execution history, and status.';
@@ -97,7 +100,7 @@ class GetRoutine implements Tool
 
             // Execution history
             $limit = (int) ($request['historyLimit'] ?? 5);
-            $history = Task::forWorkspace()->where('source', Task::SOURCE_ROUTINE)
+            $history = app(WorkVisibility::class)->tasks($this->actor, workspace())->where('source', Task::SOURCE_ROUTINE)
                 ->whereJsonContains('context->routine_id', $routine->id)
                 ->orderByDesc('created_at')
                 ->limit($limit)

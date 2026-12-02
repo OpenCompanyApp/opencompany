@@ -29,6 +29,7 @@ class StatsController extends Controller
                 workspace()->id,
                 is_string($channelId) ? $channelId : null,
                 is_string($agentId) ? $agentId : null,
+                actor: $request->user(),
             )
         );
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Vfs;
 
+use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Vfs\Core\VfsBudget;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\OpenCompany\OpenCompanyVfs;
@@ -13,6 +14,7 @@ use App\Models\DataTableColumn;
 use App\Models\DataTableRow;
 use App\Models\Document;
 use App\Models\Message;
+use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -168,6 +170,26 @@ class VfsSearchTest extends TestCase
         $this->assertSame(["/docs/by-id/{$visible->id}"], array_values(array_unique(array_column($result['matches'], 'canonical_path'))));
         $this->assertSame(['/docs/open/a'], array_values(array_unique(array_column($result['matches'], 'path'))));
         $this->assertGreaterThanOrEqual(1, $result['skipped']);
+    }
+
+    public function test_task_search_intersects_channel_access_with_the_human_principal(): void
+    {
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $channel = Channel::factory()->private()->create();
+        $channel->members()->create(['user_id' => $this->agent->id, 'role' => 'member']);
+        $task = Task::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
+            'channel_id' => $channel->id, 'requester_id' => $this->agent->id, 'title' => 'Quokka work',
+        ]);
+        $candidates = fn () => app(VfsTextSearchService::class)
+            ->candidatePaths($this->agent, 'Quokka', ['/tasks'], new VfsBudget);
+
+        $this->assertSame(["/tasks/by-id/{$task->id}"], $candidates());
+        $this->assertSame([], app(OnBehalfOf::class)->runAs($human->id, $candidates));
+
+        $channel->members()->create(['user_id' => $human->id, 'role' => 'member']);
+        $this->assertSame(["/tasks/by-id/{$task->id}"], app(OnBehalfOf::class)->runAs($human->id, $candidates));
     }
 
     // Channel candidates map messages to transcript paths without one

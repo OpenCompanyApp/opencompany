@@ -2,7 +2,6 @@
 
 namespace App\Domain\Work\Application;
 
-use App\Domain\Chat\Application\Channels;
 use App\Events\TaskUpdated;
 use App\Events\WorkTaskChanged;
 use App\Jobs\AgentRespondJob;
@@ -19,6 +18,9 @@ use App\Models\Workspace;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -31,13 +33,35 @@ use Illuminate\Support\Str;
  */
 class ManageTasks
 {
+    public function __construct(private WorkVisibility $visibility) {}
+
+    /** @return Builder<Task> */
+    public function visible(User $actor, ?Workspace $workspace = null): Builder
+    {
+        return $this->visibility->tasks($actor, $workspace ?? workspace());
+    }
+
+    /** Resolve before loading steps, traversing relationships, or replaying a write. */
+    public function find(User $actor, string $id): Task
+    {
+        return $this->visibility->task($actor, workspace(), $id) ?? throw (new ModelNotFoundException)->setModel(Task::class);
+    }
+
+    /** @return Builder<Task> */
+    public function subtasks(User $actor, string $id): Builder
+    {
+        $parent = $this->find($actor, $id);
+
+        return $this->summaries($actor, $this->visible($actor)->where('parent_task_id', $parent->id));
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function list(array $filters): array
+    public function list(User $actor, array $filters): array
     {
-        $query = $this->query($filters)->with(['channel', 'steps']);
+        $query = $this->visibility->withVisibleParent($actor, $this->query($actor, $filters), workspace())->with(['channel', 'steps']);
 
         $query->orderBy($filters['orderBy'] ?? 'created_at', $filters['orderDir'] ?? 'desc');
 
@@ -46,7 +70,7 @@ class ManageTasks
         $rootIds = $paginated->getCollection()->pluck('id')->toArray();
 
         if ($rootIds !== []) {
-            $subtasks = Task::forWorkspace()->whereIn('parent_task_id', $rootIds)
+            $subtasks = $this->visibility->withVisibleParent($actor, $this->visible($actor), workspace())->whereIn('parent_task_id', $rootIds)
                 ->with(['agent', 'requester', 'channel', 'steps'])
                 ->orderBy('created_at')
                 ->get();
@@ -60,7 +84,7 @@ class ManageTasks
         });
 
         return array_merge($paginated->toArray(), [
-            'counts' => $this->counts(),
+            'counts' => $this->counts($actor),
         ]);
     }
 
@@ -71,9 +95,9 @@ class ManageTasks
      * @param  array<string, mixed>  $filters
      * @return Builder<Task>
      */
-    public function query(array $filters): Builder
+    public function query(User $actor, array $filters): Builder
     {
-        $query = Task::forWorkspace()
+        $query = $this->visible($actor)
             ->whereNull('parent_task_id')
             ->with(['agent', 'requester']);
 
@@ -103,9 +127,9 @@ class ManageTasks
     }
 
     /** @return array{total: int, pending: int, active: int, completed: int} */
-    public function counts(): array
+    public function counts(User $actor): array
     {
-        $byStatus = Task::forWorkspace()->whereNull('parent_task_id')
+        $byStatus = $this->visible($actor)->whereNull('parent_task_id')
             ->selectRaw('status, count(*) as count')->groupBy('status')->pluck('count', 'status');
 
         return [
@@ -116,17 +140,35 @@ class ManageTasks
         ];
     }
 
-    public function show(string $id): Task
+    public function show(User $actor, string $id): Task
     {
-        return Task::forWorkspace()->with([
+        return $this->visibility->withVisibleParent($actor, $this->visible($actor), workspace())->with([
             'agent',
             'requester',
             'channel',
             'listItem',
-            'parentTask',
-            'subtasks.agent',
+            'parentTask' => fn ($relation) => $this->legacyRelatedTask($actor, $relation),
+            'subtasks' => fn ($relation) => $this->legacyRelatedTask($actor, $relation)->with('agent'),
             'steps',
         ])->findOrFail($id);
+    }
+
+    /**
+     * @param  BelongsTo<Task, Task>|HasMany<Task, Task>  $relation
+     * @return Builder<Task>
+     */
+    private function visibleTaskRelation(User $actor, BelongsTo|HasMany $relation): Builder
+    {
+        return $this->visibility->constrain($relation->getQuery(), $actor, workspace());
+    }
+
+    /**
+     * @param  BelongsTo<Task, Task>|HasMany<Task, Task>  $relation
+     * @return Builder<Task>
+     */
+    private function legacyRelatedTask(User $actor, BelongsTo|HasMany $relation): Builder
+    {
+        return $this->visibility->withVisibleParent($actor, $this->visibleTaskRelation($actor, $relation), workspace());
     }
 
     /**
@@ -136,41 +178,45 @@ class ManageTasks
      * @param  Builder<Task>  $query
      * @return Builder<Task>
      */
-    public function summaries(Builder $query): Builder
+    public function summaries(User $actor, Builder $query, ?Workspace $tenant = null): Builder
     {
+        $tenant ??= workspace();
         $actors = app(WorkspaceActors::class);
 
-        return $query->with([
-            'agent' => fn ($relation) => $actors->constrain($relation->getQuery()),
-            'requester' => fn ($relation) => $actors->constrain($relation->getQuery()),
-        ])->withCount($this->progressCounts());
+        return $this->visibility->withVisibleParent($actor, $query, $tenant)->with([
+            'agent' => fn ($relation) => $actors->constrain($relation->getQuery(), $tenant),
+            'requester' => fn ($relation) => $actors->constrain($relation->getQuery(), $tenant),
+        ])->withCount($this->progressCounts($actor, $tenant));
     }
 
-    public function detail(string $id): Task
+    public function detail(User $actor, string $id): Task
     {
         $tenant = workspace();
 
-        return $this->summaries(Task::forWorkspace())->with([
+        return $this->summaries($actor, $this->visible($actor))->with([
             'channel' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
             'listItem' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
-            'parentTask' => fn ($relation) => $this->summaries($relation->getQuery())->where('workspace_id', $tenant->id),
-            'subtasks' => fn ($relation) => $this->summaries($relation->getQuery())->where('workspace_id', $tenant->id)
+            'parentTask' => fn ($relation) => $this->summaries($actor, $this->visibleTaskRelation($actor, $relation)),
+            'subtasks' => fn ($relation) => $this->summaries($actor, $this->visibleTaskRelation($actor, $relation))
                 ->orderBy('created_at')->orderBy('id'),
             'steps' => fn ($relation) => $relation->orderBy('id'),
-            'agentRun' => fn ($relation) => $relation->where('workspace_id', $tenant->id),
+            'agentRun' => fn ($relation) => $relation->whereIn('id', $this->visibility->runs($actor, $tenant)->select('id')),
         ])->findOrFail($id);
     }
 
-    public function refreshSummary(Task $task): Task
+    /** Re-read the result in its workspace even when a synchronous job reset the binding. */
+    public function refreshSummary(User $actor, Task $task): Task
     {
-        return $this->summaries(Task::forWorkspace())->findOrFail($task->id);
+        $tenant = $task->workspace()->firstOrFail();
+
+        return $this->summaries($actor, $this->visible($actor, $tenant), $tenant)->findOrFail($task->id);
     }
 
     /** @return array<string|int, mixed> */
-    private function progressCounts(): array
+    private function progressCounts(User $actor, Workspace $tenant): array
     {
         return [
-            'subtasks' => fn ($query) => $query->where('workspace_id', workspace()->id),
+            'subtasks' => fn ($query) => $query->whereIn($query->qualifyColumn('id'), $this->visible($actor, $tenant)->select('id')),
             'steps',
             'steps as completed_steps_count' => fn ($query) => $query->where('status', TaskStep::STATUS_COMPLETED),
         ];
@@ -179,9 +225,9 @@ class ManageTasks
     /**
      * @param  array<string, mixed>  $data
      */
-    public function create(array $data, ?User $actor = null): Task
+    public function create(User $actor, array $data): Task
     {
-        $this->assertWorkspaceReferences($data, actor: $actor);
+        $this->assertWorkspaceReferences($actor, $data);
 
         $task = Task::create([
             'id' => Str::uuid()->toString(),
@@ -203,17 +249,17 @@ class ManageTasks
 
         DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'created'), 'task created'));
 
-        return $task->load(['agent', 'requester', 'channel', 'steps']);
+        return $this->mutationProjection($actor, $task);
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function update(string $id, array $data, bool $protectRuntime = false): Task
+    public function update(User $actor, string $id, array $data, bool $protectRuntime = false): Task
     {
-        $task = DB::transaction(function () use ($id, $data, $protectRuntime): Task {
-            $task = Task::forWorkspace()->lockForUpdate()->findOrFail($id);
-            $this->assertWorkspaceReferences($data, $task);
+        $task = DB::transaction(function () use ($actor, $id, $data, $protectRuntime): Task {
+            $task = $this->visible($actor)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
+            $this->assertWorkspaceReferences($actor, $data, $task);
             // A live or runtime-authored task can carry dispatch and on-behalf-of
             // context tied to its agent/channel. Reassigning it would change who
             // executes that existing intent.
@@ -238,13 +284,13 @@ class ManageTasks
         });
         safeBroadcast(new TaskUpdated($task, 'updated'), 'task updated');
 
-        return $task->load(['agent', 'requester', 'channel', 'steps']);
+        return $this->mutationProjection($actor, $task);
     }
 
-    public function delete(string $id): void
+    public function delete(User $actor, string $id): void
     {
-        $task = DB::transaction(function () use ($id): Task {
-            $task = Task::forWorkspace()->lockForUpdate()->findOrFail($id);
+        $task = DB::transaction(function () use ($actor, $id): Task {
+            $task = $this->visible($actor)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
             if (! $task->isTerminal() && $task->agentRun()->exists()) {
                 throw new \DomainException('Running or queued agent tasks must be cancelled before deletion.');
             }
@@ -253,19 +299,21 @@ class ManageTasks
             return $task;
         });
 
-        safeBroadcast(new WorkTaskChanged($task, 'deleted'), 'task deleted');
+        safeBroadcast(new WorkTaskChanged($task), 'task deleted');
     }
 
-    public function start(string $id): Task
+    public function start(User $actor, string $id): Task
     {
-        $task = DB::transaction(function () use ($id): Task {
-            $task = Task::forWorkspace()->lockForUpdate()->findOrFail($id);
+        // Sync queue adapters can reset the workspace binding while dispatching.
+        $tenant = workspace();
+        $task = DB::transaction(function () use ($actor, $id, $tenant): Task {
+            $task = $this->visible($actor, $tenant)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
 
             if (! $task->isPending()) {
                 throw new \DomainException("Only pending tasks can be started; task [{$task->id}] is [{$task->status}].");
             }
 
-            $this->assertWorkspaceReferences([
+            $this->assertWorkspaceReferences($actor, [
                 'agentId' => $task->agent_id,
                 'channelId' => $task->channel_id,
                 'parentTaskId' => $task->parent_task_id,
@@ -287,15 +335,39 @@ class ManageTasks
 
         DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'started'), 'task started'));
 
-        return $task->load(['agent', 'requester', 'channel', 'steps']);
+        return $this->mutationProjection($actor, $task, $tenant);
     }
 
     /** The Mini App supplies its signed workspace explicitly because it has no browser session. */
-    public function transition(string $id, string $action, mixed $payload = null, ?Workspace $workspace = null): Task
+    public function transition(User $actor, string $id, string $action, mixed $payload = null, ?Workspace $workspace = null): Task
+    {
+        $tenant = $workspace ?? workspace();
+        $task = $this->applyTransition($this->visible($actor, $tenant), $id, $action, $payload);
+
+        return $this->mutationProjection($actor, $task, $tenant);
+    }
+
+    /**
+     * Telegram lane commands already authorize the connected conversation.
+     * Their authority is limited to tasks in that lane, including cascades.
+     */
+    public function transitionInTelegramChannel(Channel $channel, string $id, string $action): void
+    {
+        $visible = Task::query()->where('workspace_id', $channel->workspace_id)->where('channel_id', $channel->id);
+        $this->applyTransition($visible, $id, $action, null);
+    }
+
+    /**
+     * Claim and transition visible work, and constrain cancellation cascades
+     * to the same authority as the task that initiated them.
+     *
+     * @param  Builder<Task>  $visible
+     */
+    private function applyTransition(Builder $visible, string $id, string $action, mixed $payload): Task
     {
         $shouldDispatch = false;
-        $task = DB::transaction(function () use ($id, $action, $payload, $workspace, &$shouldDispatch): Task {
-            $task = Task::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
+        $task = DB::transaction(function () use ($id, $action, $payload, $visible, &$shouldDispatch): Task {
+            $task = (clone $visible)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
 
             match ($action) {
                 'pause' => $task->pause(),
@@ -309,7 +381,7 @@ class ManageTasks
                 })(),
                 'complete' => $task->complete($payload),
                 'fail' => $task->fail($payload),
-                'cancel' => $task->cancel(),
+                'cancel' => $task->cancel(fn (Builder $children) => $children->whereIn('tasks.id', (clone $visible)->select('tasks.id'))),
                 default => throw new \InvalidArgumentException("Unknown task action [{$action}]"),
             };
 
@@ -329,17 +401,21 @@ class ManageTasks
         };
         DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, $eventAction), "task {$action}"));
 
-        return $task->load(['agent', 'requester', 'channel', 'steps']);
+        return $task;
+    }
+
+    /** @return HasMany<TaskStep, Task> */
+    public function stepQuery(User $actor, string $id): HasMany
+    {
+        return $this->find($actor, $id)->steps();
     }
 
     /**
      * @return Collection<int, TaskStep>
      */
-    public function steps(string $id)
+    public function steps(User $actor, string $id)
     {
-        return Task::forWorkspace()
-            ->findOrFail($id)
-            ->steps()
+        return $this->stepQuery($actor, $id)
             ->orderBy('created_at')
             ->get();
     }
@@ -347,9 +423,9 @@ class ManageTasks
     /**
      * @param  array<string, mixed>  $data
      */
-    public function addStep(string $id, array $data): TaskStep
+    public function addStep(User $actor, string $id, array $data): TaskStep
     {
-        $task = Task::forWorkspace()->findOrFail($id);
+        $task = $this->find($actor, $id);
 
         $step = $task->addStep(
             $data['description'] ?? '',
@@ -364,9 +440,9 @@ class ManageTasks
     /**
      * @param  array<string, mixed>  $data
      */
-    public function updateStep(string $taskId, string $stepId, array $data): TaskStep
+    public function updateStep(User $actor, string $taskId, string $stepId, array $data): TaskStep
     {
-        $task = Task::forWorkspace()->findOrFail($taskId);
+        $task = $this->find($actor, $taskId);
         $step = $task->steps()
             ->where('id', $stepId)
             ->firstOrFail();
@@ -382,9 +458,9 @@ class ManageTasks
         return $step;
     }
 
-    public function completeStep(string $taskId, string $stepId): TaskStep
+    public function completeStep(User $actor, string $taskId, string $stepId): TaskStep
     {
-        $task = Task::forWorkspace()->findOrFail($taskId);
+        $task = $this->find($actor, $taskId);
 
         return DB::transaction(function () use ($task, $stepId): TaskStep {
             $step = $task->steps()->whereKey($stepId)->lockForUpdate()->firstOrFail();
@@ -403,7 +479,7 @@ class ManageTasks
      *
      * @param  array<string, mixed>  $data
      */
-    public function assertWorkspaceReferences(array $data, ?Task $task = null, ?User $actor = null): void
+    public function assertWorkspaceReferences(User $actor, array $data, ?Task $task = null): void
     {
         $workspaceId = workspace()->id;
 
@@ -425,19 +501,12 @@ class ManageTasks
             throw new UnknownTaskReference('The requester does not belong to the active workspace.');
         }
 
-        if (($channelId = $data['channelId'] ?? null) !== null && ! Channel::query()
-            ->whereKey($channelId)
-            ->where('workspace_id', $workspaceId)
-            ->exists()) {
+        if (($channelId = $data['channelId'] ?? null) !== null && ! $this->visibility->channels($actor, workspace())->whereKey($channelId)->exists()) {
             throw new UnknownTaskReference('The channel does not belong to the active workspace.');
         }
 
-        if ($actor !== null && $channelId !== null) {
-            app(Channels::class)->resolve($actor, $channelId);
-        }
-
         if (($parentTaskId = $data['parentTaskId'] ?? null) !== null) {
-            if (! Str::isUuid($parentTaskId) || $task?->id === $parentTaskId || ! Task::forWorkspace()->whereKey($parentTaskId)->exists()) {
+            if (! Str::isUuid($parentTaskId) || $task?->id === $parentTaskId || ! $this->visible($actor)->whereKey($parentTaskId)->exists()) {
                 throw new UnknownTaskReference('The parent task does not belong to the active workspace.');
             }
         }
@@ -445,6 +514,13 @@ class ManageTasks
         if (($listItemId = $data['listItemId'] ?? null) !== null && ! ListItem::forWorkspace()->whereKey($listItemId)->exists()) {
             throw new UnknownTaskReference('The list item does not belong to the active workspace.');
         }
+    }
+
+    /** Legacy clients serialize the returned model, so filter the parent ID here too. */
+    private function mutationProjection(User $actor, Task $task, ?Workspace $tenant = null): Task
+    {
+        return $this->visibility->withVisibleParent($actor, $this->visible($actor, $tenant), $tenant ?? workspace())
+            ->with(['agent', 'requester', 'channel', 'steps'])->findOrFail($task->id);
     }
 
     private function ensureRunForTask(Task $task): AgentRunRecord
@@ -521,7 +597,7 @@ class ManageTasks
             $this->dispatchTask($task);
         } catch (\Throwable $exception) {
             $task = DB::transaction(function () use ($task, $exception): Task {
-                $locked = Task::forWorkspace()->lockForUpdate()->findOrFail($task->id);
+                $locked = Task::query()->where('workspace_id', $task->workspace_id)->lockForUpdate()->findOrFail($task->id);
 
                 if ($locked->status === Task::STATUS_ACTIVE) {
                     $locked->pause();

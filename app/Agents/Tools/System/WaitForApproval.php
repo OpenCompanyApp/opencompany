@@ -2,7 +2,7 @@
 
 namespace App\Agents\Tools\System;
 
-use App\Models\ApprovalRequest;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
@@ -24,17 +24,19 @@ class WaitForApproval implements Tool
         try {
             $approvalId = $request['approvalId'];
 
-            $approval = ApprovalRequest::find($approvalId);
+            $workspace = $this->agent->workspace;
+            $approval = $workspace === null ? null : app(WorkVisibility::class)
+                ->approvals($this->agent, $workspace)->find($approvalId);
             if (!$approval) {
                 return "Error: Approval request '{$approvalId}' not found.";
             }
 
-            if ($approval->status !== 'pending') {
-                return "Error: Approval '{$approvalId}' is already {$approval->status}. No need to wait.";
+            if ($approval->requester_id !== $this->agent->id) {
+                return 'Error: This approval was not requested by you.';
             }
 
-            if ($approval->requester_id !== $this->agent->id) {
-                return "Error: This approval was not requested by you.";
+            if ($approval->status !== 'pending') {
+                return "Error: Approval '{$approvalId}' is already {$approval->status}. No need to wait.";
             }
 
             $this->agent->update(['awaiting_approval_id' => $approvalId]);

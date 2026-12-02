@@ -174,9 +174,7 @@ trait MountsVfsMe
      */
     private function pendingApprovalQuery(User $agent): Builder
     {
-        return ApprovalRequest::query()
-            ->where('requester_id', $agent->id)
-            ->where('workspace_id', $agent->workspace_id)
+        return $this->agentApprovalsQuery($agent)
             ->where('status', 'pending');
     }
 

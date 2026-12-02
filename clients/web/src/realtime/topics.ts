@@ -18,15 +18,7 @@ export interface AgentStatusEvent {
     current_task: string | null
 }
 
-interface TaskEvent {
-    action: string
-    task: { id: string; status: string; title: string; parent_task_id: string | null }
-}
-
-interface ApprovalEvent {
-    action: 'created' | 'resolved'
-    approval: { id: string; workspace_id: string; status: 'pending' | 'approved' | 'rejected' }
-}
+interface WorkRefreshEvent { refresh: true }
 
 interface ChatScope { channelId: string }
 export interface ChatMessageEvent { channel_id: string; message_id: string }
@@ -64,13 +56,13 @@ export const topics = {
     'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.status.updated',
     ),
-    'workspace.task.updated': privateTopic<{ workspaceId: string }, TaskEvent>(
+    'workspace.task.updated': privateTopic<{ workspaceId: string }, WorkRefreshEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.task.updated',
     ),
-    'task.updated': privateTopic<{ taskId: string }, TaskEvent>(
+    'task.updated': privateTopic<{ taskId: string }, WorkRefreshEvent>(
         ({ taskId }) => `task.${taskId}`, '.task.updated',
     ),
-    'workspace.approval.updated': privateTopic<{ workspaceId: string }, ApprovalEvent>(
+    'workspace.approval.updated': privateTopic<{ workspaceId: string }, WorkRefreshEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.approvals`, '.approval.updated',
     ),
     'notification.created': privateTopic<{ userId: string }, { notification: components['schemas']['InboxNotification'] }>(

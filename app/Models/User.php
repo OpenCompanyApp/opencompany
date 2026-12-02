@@ -128,7 +128,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(User::class, 'manager_id');
     }
 
-    /** Workspace this agent belongs to (null for human users). */
+    /**
+     * Workspace this agent belongs to (null for human users).
+     *
+     * @return BelongsTo<Workspace, $this>
+     */
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);

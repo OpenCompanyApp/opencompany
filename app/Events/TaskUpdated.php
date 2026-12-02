@@ -31,19 +31,11 @@ class TaskUpdated implements ShouldBroadcast
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{refresh: true} */
     public function broadcastWith(): array
     {
-        // Minimal payload — frontend uses this as a refresh trigger only.
-        // Full task data is fetched via API when needed.
-        return [
-            'action' => $this->action,
-            'task' => [
-                'id' => $this->task->id,
-                'status' => $this->task->status,
-                'title' => $this->task->title,
-                'parentTaskId' => $this->task->parent_task_id,
-            ],
-        ];
+        // Workspace subscribers may have different channel memberships.
+        // Leave all record identifiers, status and content to authorized reads.
+        return ['refresh' => true];
     }
 }

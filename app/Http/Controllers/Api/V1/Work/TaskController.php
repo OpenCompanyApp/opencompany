@@ -14,8 +14,6 @@ use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Work\TaskCountsResource;
 use App\Http\Resources\V1\Work\TaskDetailResource;
 use App\Http\Resources\V1\Work\TaskResource;
-use App\Models\Task;
-use App\Models\User;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -35,7 +33,7 @@ class TaskController
             $filters['status'] = explode(',', $filters['status']);
         }
 
-        $query = $this->apply(fn () => $this->tasks->summaries($this->tasks->query($filters)), $filters);
+        $query = $this->apply($request, fn () => $this->tasks->summaries($request->actor(), $this->tasks->query($request->actor(), $filters)), $filters);
 
         return new CursorResourceCollection(
             $query->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
@@ -46,20 +44,18 @@ class TaskController
 
     public function counts(EmptyRequest $request): TaskCountsResource
     {
-        return new TaskCountsResource($this->tasks->counts());
+        return new TaskCountsResource($this->tasks->counts($request->actor()));
     }
 
     public function show(EmptyRequest $request, string $workspace, string $task): TaskDetailResource
     {
-        return new TaskDetailResource($this->tasks->detail($task));
+        return new TaskDetailResource($this->tasks->detail($request->actor(), $task));
     }
 
     public function subtasks(WorkCursorRequest $request, string $workspace, string $task): CursorResourceCollection
     {
-        $parent = Task::forWorkspace()->findOrFail($task);
-
         return new CursorResourceCollection(
-            $this->tasks->summaries(Task::forWorkspace()->where('parent_task_id', $parent->id))
+            $this->tasks->subtasks($request->actor(), $task)
                 ->whereNotNull('created_at')->orderBy('created_at')->orderBy('id')
                 ->cursorPaginate($request->limit(), cursor: $request->position()),
             TaskResource::class,
@@ -71,25 +67,27 @@ class TaskController
         $data = $this->taskInput($request->validated());
         $data['requesterId'] = (string) $request->actor()->id;
 
-        return $this->apply(fn () => $replay->run($request, function () use ($data, $request): JsonResponse {
-            $created = $this->tasks->create($data, $request->actor());
+        $this->apply($request, fn () => null, $data);
 
-            return (new TaskResource($this->tasks->refreshSummary($created)))->response()->setStatusCode(201);
-        }), $data, $request->actor());
+        return $replay->run($request, function () use ($request, $data): JsonResponse {
+            $created = $this->apply($request, fn () => $this->tasks->create($request->actor(), $data));
+
+            return (new TaskResource($this->tasks->refreshSummary($request->actor(), $created)))->response()->setStatusCode(201);
+        });
     }
 
     public function update(TaskWriteRequest $request, string $workspace, string $task): TaskResource
     {
         $data = $this->taskInput($request->validated());
 
-        $updated = $this->apply(fn () => $this->tasks->update($task, $data, protectRuntime: true));
+        $updated = $this->apply($request, fn () => $this->tasks->update($request->actor(), $task, $data, protectRuntime: true));
 
-        return new TaskResource($this->tasks->refreshSummary($updated));
+        return new TaskResource($this->tasks->refreshSummary($request->actor(), $updated));
     }
 
     public function destroy(EmptyRequest $request, string $workspace, string $task): Response
     {
-        $this->apply(fn () => $this->tasks->delete($task));
+        $this->apply($request, fn () => $this->tasks->delete($request->actor(), $task));
 
         return response()->noContent();
     }
@@ -100,14 +98,15 @@ class TaskController
         $action = $input['action'];
         $payload = $input['result'] ?? $input['reason'] ?? null;
 
-        $this->tasks->detail($task);
+        $actor = $request->actor();
+        $this->tasks->find($actor, $task);
 
-        return app(IdempotentReplay::class)->run($request, function () use ($action, $payload, $task): JsonResponse {
-            $updated = $this->apply(fn () => $action === 'start'
-                ? $this->tasks->start($task)
-                : $this->tasks->transition($task, $action, $payload));
+        return app(IdempotentReplay::class)->run($request, function () use ($request, $actor, $action, $payload, $task): JsonResponse {
+            $updated = $this->apply($request, fn () => $action === 'start'
+                ? $this->tasks->start($actor, $task)
+                : $this->tasks->transition($actor, $task, $action, $payload));
 
-            return (new TaskResource($this->tasks->refreshSummary($updated)))->response();
+            return (new TaskResource($this->tasks->refreshSummary($actor, $updated)))->response();
         });
     }
 
@@ -146,10 +145,10 @@ class TaskController
      * @param  array<string, mixed>  $references
      * @return TResult
      */
-    private function apply(callable $operation, array $references = [], ?User $actor = null): mixed
+    private function apply(\App\Http\Requests\V1\V1Request $request, callable $operation, array $references = []): mixed
     {
         try {
-            $this->tasks->assertWorkspaceReferences($references, actor: $actor);
+            $this->tasks->assertWorkspaceReferences($request->actor(), $references);
 
             return $operation();
         } catch (UnknownTaskReference) {

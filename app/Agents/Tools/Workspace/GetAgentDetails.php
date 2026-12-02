@@ -2,7 +2,7 @@
 
 namespace App\Agents\Tools\Workspace;
 
-use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Contracts\Tool;
@@ -10,6 +10,8 @@ use Laravel\Ai\Tools\Request;
 
 class GetAgentDetails implements Tool
 {
+    public function __construct(private User $actor) {}
+
     public function description(): string
     {
         return 'Get detailed information about a specific agent including task statistics.';
@@ -28,7 +30,7 @@ class GetAgentDetails implements Tool
                 return "Agent not found: {$agentId}";
             }
 
-            $taskStats = Task::forWorkspace()->where('agent_id', $agent->id)
+            $taskStats = app(WorkVisibility::class)->tasks($this->actor, workspace())->where('agent_id', $agent->id)
                 ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed")
                 ->first();
 

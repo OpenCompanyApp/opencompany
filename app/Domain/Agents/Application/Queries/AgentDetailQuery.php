@@ -5,9 +5,7 @@ namespace App\Domain\Agents\Application\Queries;
 use App\Agents\Tools\ToolRegistry;
 use App\Domain\Knowledge\Application\ReadAgentPromptDocuments;
 use App\Models\Document;
-use App\Models\Channel;
-use App\Domain\Authorization\Application\AuthorizationService;
-use App\Models\Task;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\AgentPermissionService;
@@ -28,13 +26,13 @@ class AgentDetailQuery
         private ToolRegistry $toolRegistry,
         private AgentPermissionService $permissions,
         private FileSystemService $files,
-        private AuthorizationService $authorization,
+        private WorkVisibility $work,
     ) {}
 
     /**
      * @return array<string, mixed>
      */
-    public function handle(Workspace $workspace, string $agentId, ?User $viewer = null): array
+    public function handle(Workspace $workspace, string $agentId, User $viewer): array
     {
         $agent = User::query()
             ->where('type', 'agent')
@@ -42,28 +40,21 @@ class AgentDetailQuery
             ->findOrFail($agentId);
 
         $filesByType = $this->identityFilesByType($agent);
+        $this->work->projectAgentReferences($viewer, $workspace, $agent);
         $identity = $this->parseIdentityContent(
             $filesByType['IDENTITY']['content'] ?? '',
             $agent
         );
 
-        $tasks = Task::where('workspace_id', $workspace->id)->where('agent_id', $agent->id);
-        $readable = null;
-        if ($viewer !== null) {
-            // Task previews can contain private conversation content.
-            $channels = Channel::where('workspace_id', $workspace->id)->get();
-            $readable = $channels->filter(fn (Channel $channel) => $this->authorization
-                ->decide($viewer, 'channel.read', $channel, workspace: $workspace, record: false)->allowed())
-                ->modelKeys();
-            $tasks->where(fn ($query) => $query->whereNull('channel_id')->orWhereIn('channel_id', $readable));
-        }
+        $readable = $this->work->channels($viewer, $workspace)->select('channels.id');
+        $tasks = $this->work->tasks($viewer, $workspace)->where('agent_id', $agent->id);
 
         /** @var object{total: int, completed: int}|null $taskStats */
         $taskStats = (clone $tasks)
             ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed")
             ->first();
 
-        $recentTasks = $tasks->with(['requester', 'steps'])
+        $recentTasks = $this->work->withVisibleParent($viewer, $tasks, $workspace)->with(['requester', 'steps'])
             ->orderByDesc('created_at')->orderByDesc('id')
             ->limit(10)->get();
 
@@ -128,7 +119,7 @@ class AgentDetailQuery
             'folderPermissions' => $folderPermissions,
             'fileFolderPermissions' => $fileFolderPermissions,
             'agentChannels' => $agent->channels()->where('channels.workspace_id', $workspace->id)
-                ->when($readable !== null, fn ($query) => $query->whereIn('channels.id', $readable ?? []))
+                ->whereIn('channels.id', $readable)
                 ->get(['channels.id', 'channels.name', 'channels.type']),
             'documentFolders' => $documentFolders,
             'fileFolders' => $this->files->getFolderTree($workspace->id),

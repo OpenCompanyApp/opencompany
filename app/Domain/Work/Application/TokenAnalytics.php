@@ -2,21 +2,24 @@
 
 namespace App\Domain\Work\Application;
 
+use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /** Reads the workspace usage ledger, falling back to task usage on older installations. */
 class TokenAnalytics
 {
+    public function __construct(private WorkVisibility $work) {}
+
     /** @return array<string, mixed> */
-    public function summarize(string $workspaceId, string $period): array
+    public function summarize(User $actor, Workspace $workspace, string $period): array
     {
         if (Schema::hasTable('llm_usage_events')) {
-            return $this->ledgerAnalytics($workspaceId, $period);
+            return $this->ledgerAnalytics($actor, $workspace, $period);
         }
 
-        $baseQuery = fn () => DB::table('tasks')
-            ->where('tasks.workspace_id', $workspaceId)
+        $baseQuery = fn () => $this->work->tasks($actor, $workspace)->toBase()
             ->whereNotNull('tasks.result')
             ->when($period !== 'all', fn ($q) => $q->where('tasks.created_at', '>=', now()->subDays((int) $period)));
 
@@ -111,10 +114,15 @@ class TokenAnalytics
     /**
      * @return array<string, mixed>
      */
-    private function ledgerAnalytics(string $workspaceId, mixed $period): array
+    private function ledgerAnalytics(User $actor, Workspace $workspace, string $period): array
     {
+        // A usage row linked to missing or hidden work must not contribute to
+        // caller-visible aggregates. Unattributed usage remains workspace data.
+        $visibleTasks = $this->work->tasks($actor, $workspace)->selectRaw('CAST(tasks.id AS text)');
         $baseQuery = fn () => DB::table('llm_usage_events')
-            ->where('llm_usage_events.workspace_id', $workspaceId)
+            ->where('llm_usage_events.workspace_id', $workspace->id)
+            ->where(fn ($query) => $query->whereNull('llm_usage_events.task_id')
+                ->orWhereIn('llm_usage_events.task_id', clone $visibleTasks))
             ->when($period !== 'all', fn ($q) => $q->where('llm_usage_events.occurred_at', '>=', now()->subDays((int) $period)));
 
         $summary = $baseQuery()->selectRaw('

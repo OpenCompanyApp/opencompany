@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Domain\Work\Application\WorkVisibility;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\ConversationSummary;
 use App\Models\Message;
 use App\Models\Task;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Services\Memory\ContextBudget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -21,16 +23,32 @@ use Illuminate\Support\Collection;
  */
 class WorkspaceStatusService
 {
-    public function __construct(private ContextBudget $contextBudget) {}
+    public function __construct(private ContextBudget $contextBudget, private WorkVisibility $work) {}
 
     /**
      * Gather status counters and current agent activity for one workspace.
      *
-     * @param  Builder<Channel>|null  $readableChannels
      * @return array<string, mixed>
      */
-    public function gather(string $workspaceId, ?string $channelId = null, ?string $agentId = null, ?Builder $readableChannels = null): array
+    public function gather(string $workspaceId, ?string $channelId = null, ?string $agentId = null, ?User $actor = null): array
     {
+        if ($actor === null) {
+            $readableChannels = null;
+            $tasks = Task::query()->where('workspace_id', $workspaceId);
+            $approvals = ApprovalRequest::query()->where('workspace_id', $workspaceId);
+        } else {
+            $tenant = Workspace::query()->findOrFail($workspaceId);
+            $readableChannels = $this->work->channels($actor, $tenant)->select('channels.id');
+            $tasks = $this->work->tasks($actor, $tenant);
+            $approvals = $this->work->approvals($actor, $tenant);
+        }
+
+        // A legacy status request may provide a channel directly. Never descend
+        // into its messages or runs unless the caller can read it.
+        if ($channelId !== null && $readableChannels !== null && ! (clone $readableChannels)->whereKey($channelId)->exists()) {
+            abort(404);
+        }
+
         $agents = User::where('type', 'agent')
             ->where('workspace_id', $workspaceId)
             ->orderByRaw("CASE status WHEN 'working' THEN 1 WHEN 'idle' THEN 2 ELSE 3 END")
@@ -39,10 +57,8 @@ class WorkspaceStatusService
         $agentsOnline = $agents->whereIn('status', ['working', 'idle'])->count();
 
         // Current task for each agent
-        $agentList = $agents->map(function (User $agent) use ($workspaceId, $readableChannels) {
-            $currentTask = Task::where('workspace_id', $workspaceId)->where('agent_id', $agent->id)
-                ->when($readableChannels, fn ($query) => $query->where(fn ($allowed) =>
-                    $allowed->whereNull('channel_id')->orWhereIn('channel_id', clone $readableChannels)))
+        $agentList = $agents->map(function (User $agent) use ($tasks) {
+            $currentTask = (clone $tasks)->where('agent_id', $agent->id)
                 ->where('status', Task::STATUS_ACTIVE)
                 ->latest('started_at')
                 ->value('title');
@@ -55,25 +71,24 @@ class WorkspaceStatusService
             ];
         })->all();
 
-        $tasksActive = Task::where('workspace_id', $workspaceId)
+        $tasksActive = (clone $tasks)
             ->where('status', Task::STATUS_ACTIVE)
             ->count();
 
-        $tasksCompleted = Task::where('workspace_id', $workspaceId)
+        $tasksCompleted = (clone $tasks)
             ->where('status', Task::STATUS_COMPLETED)
             ->count();
 
-        $tasksToday = Task::where('workspace_id', $workspaceId)
+        $tasksToday = (clone $tasks)
             ->where('status', Task::STATUS_COMPLETED)
             ->whereDate('updated_at', today())
             ->count();
 
-        $tasksFailed = Task::where('workspace_id', $workspaceId)
+        $tasksFailed = (clone $tasks)
             ->where('status', Task::STATUS_FAILED)
             ->count();
 
-        $pendingApprovals = ApprovalRequest::where('workspace_id', $workspaceId)->where('status', 'pending')
-            ->when($readableChannels, fn ($query) => $query->whereIn('channel_id', clone $readableChannels))
+        $pendingApprovals = $approvals->where('status', 'pending')
             ->count();
 
         $messagesTotal = Message::whereHas('channel', function ($q) use ($workspaceId, $readableChannels) {
@@ -95,7 +110,7 @@ class WorkspaceStatusService
             'pending_approvals' => $pendingApprovals,
             'messages_total' => $messagesTotal,
             'messages_today' => $messagesToday,
-            'conversation' => $this->conversationStatus($workspaceId, $channelId, $agentId),
+            'conversation' => $this->conversationStatus($tasks, $workspaceId, $channelId, $agentId),
         ];
     }
 
@@ -107,9 +122,10 @@ class WorkspaceStatusService
      * "how much room is left?" without leaking conversation text into generic
      * workspace status logs or unrelated consumers.
      *
+     * @param  Builder<Task>  $tasks
      * @return array<string, mixed>|null
      */
-    private function conversationStatus(string $workspaceId, ?string $channelId, ?string $agentId): ?array
+    private function conversationStatus(Builder $tasks, string $workspaceId, ?string $channelId, ?string $agentId): ?array
     {
         if (! $channelId && ! $agentId) {
             return null;
@@ -134,7 +150,7 @@ class WorkspaceStatusService
                 ->first();
         }
 
-        $latestTask = Task::where('workspace_id', $workspaceId)
+        $latestTask = (clone $tasks)
             ->when($channel, fn ($query) => $query->where('channel_id', $channel->id))
             ->when($agent, fn ($query) => $query->where('agent_id', $agent->id))
             ->where('source', Task::SOURCE_CHAT)

@@ -26,12 +26,12 @@ class TaskController extends Controller
      */
     public function index(Request $request): array
     {
-        return $this->tasks->list($request->all());
+        return $this->tasks->list($request->user(), $request->all());
     }
 
-    public function show(string $id): Task
+    public function show(Request $request, string $id): Task
     {
-        return $this->tasks->show($id);
+        return $this->tasks->show($request->user(), $id);
     }
 
     public function store(Request $request): Task
@@ -51,7 +51,7 @@ class TaskController extends Controller
             'dueAt' => ['nullable', 'date'],
         ]);
 
-        return $this->tasks->create($validated);
+        return $this->tasks->create($request->user(), $validated);
     }
 
     public function update(Request $request, string $id): Task
@@ -68,66 +68,66 @@ class TaskController extends Controller
             'dueAt' => ['sometimes', 'nullable', 'date'],
         ]);
 
-        return $this->tasks->update($id, $validated);
+        return $this->tasks->update($request->user(), $id, $validated, protectRuntime: true);
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
-        $this->tasks->delete($id);
+        $this->tasks->delete($request->user(), $id);
 
         return response()->json(['success' => true]);
     }
 
-    public function start(string $id): Task
+    public function start(Request $request, string $id): Task
     {
-        return $this->tasks->start($id);
+        return $this->tasks->start($request->user(), $id);
     }
 
-    public function pause(string $id): Task
+    public function pause(Request $request, string $id): Task
     {
-        return $this->tasks->transition($id, 'pause');
+        return $this->tasks->transition($request->user(), $id, 'pause');
     }
 
-    public function resume(string $id): Task
+    public function resume(Request $request, string $id): Task
     {
-        return $this->tasks->transition($id, 'resume');
+        return $this->tasks->transition($request->user(), $id, 'resume');
     }
 
     public function complete(Request $request, string $id): Task
     {
-        return $this->tasks->transition($id, 'complete', $request->input('result'));
+        return $this->tasks->transition($request->user(), $id, 'complete', $request->input('result'));
     }
 
     public function fail(Request $request, string $id): Task
     {
-        return $this->tasks->transition($id, 'fail', $request->input('reason'));
+        return $this->tasks->transition($request->user(), $id, 'fail', $request->input('reason'));
     }
 
-    public function cancel(string $id): Task
+    public function cancel(Request $request, string $id): Task
     {
-        return $this->tasks->transition($id, 'cancel');
+        return $this->tasks->transition($request->user(), $id, 'cancel');
     }
 
     /**
      * @return Collection<int, TaskStep>
      */
-    public function steps(string $id)
+    public function steps(Request $request, string $id)
     {
-        return $this->tasks->steps($id);
+        return $this->tasks->steps($request->user(), $id);
     }
 
     public function addStep(Request $request, string $id): TaskStep
     {
-        return $this->tasks->addStep($id, $request->all());
+        return $this->tasks->addStep($request->user(), $id, $request->all());
     }
 
     public function updateStep(Request $request, string $taskId, string $stepId): TaskStep
     {
-        return $this->tasks->updateStep($taskId, $stepId, $request->all());
+        return $this->tasks->updateStep($request->user(), $taskId, $stepId, $request->all());
     }
 
-    public function completeStep(string $taskId, string $stepId): TaskStep
+    public function completeStep(Request $request, string $taskId, string $stepId): TaskStep
     {
-        return $this->tasks->completeStep($taskId, $stepId);
+        return $this->tasks->completeStep($request->user(), $taskId, $stepId);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Domain\Authorization\Application;
 use App\Domain\Authorization\Engine\Decision;
 use App\Domain\Authorization\Engine\PolicyEngine;
 use App\Models\ApprovalRequest;
+use App\Models\Channel;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -19,9 +20,9 @@ use App\Models\WorkspaceMember;
  * transports may call decide()/canResolve() earlier only to render UI or give
  * a friendlier message.
  *
- * Does not own: which approvals a user may *see* (workspace scoping via
- * ApprovalRequest::forWorkspace()), or whether an approved action may still
- * execute (ApprovalExecutionService re-checks tool permissions and workspace).
+ * WorkVisibility owns listing and lookup. This policy rechecks channel
+ * visibility before an external or in-app decision can claim the request.
+ * ApprovalExecutionService separately rechecks tool permissions before replay.
  *
  * Since GIN-1197 the rules are evaluated by the central PolicyEngine
  * (`approval.resolve`, see tests/conformance/authorization/approvals.json);
@@ -52,6 +53,8 @@ class ApprovalResolutionPolicy
     public const DENY_SELF = 'approval_self_resolution_forbidden';
 
     public const DENY_ROLE = 'approval_role_required';
+
+    public const DENY_CHANNEL = 'approval_channel_unreadable';
 
     /**
      * Per-instance memo of workspace roles keyed by "workspace:user" so list
@@ -97,7 +100,7 @@ class ApprovalResolutionPolicy
         $responderId = (string) $responder->id;
         $role = $responder->type === 'agent' || $knownWorkspaceId === null ? null : $this->roleFor($knownWorkspaceId, $responderId);
 
-        return app(PolicyEngine::class)->decide(
+        $decision = app(PolicyEngine::class)->decide(
             ['workspace' => $workspaceId, 'actor' => $responderId, 'on_behalf_of' => null, 'action' => 'approval.resolve'],
             [
                 'now' => now()->utc()->toIso8601String(),
@@ -109,6 +112,15 @@ class ApprovalResolutionPolicy
                 'context' => [],
             ],
         );
+
+        if ($decision->allowed() && $approval->channel_id !== null) {
+            $channel = $workspace === null ? null : Channel::forWorkspace($workspace)->find($approval->channel_id);
+            if ($channel === null || ! app(AuthorizationService::class)->allows($responder, 'channel.read', $channel, workspace: $workspace)) {
+                return new Decision(Decision::DENY, self::DENY_CHANNEL, 'The approval is not available in a readable channel.', [], PolicyEngine::VERSION);
+            }
+        }
+
+        return $decision;
     }
 
     public function canResolve(ApprovalRequest $approval, ?User $responder): bool

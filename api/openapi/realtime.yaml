@@ -69,19 +69,19 @@ channels:
     access: Workspace participant
     events:
       TaskUpdated:
-        fields: [action, 'task: {id, status, title, parentTaskId}']
+        fields: ['refresh: true']
       task.updated:
-        description: Invalidate affected task and aggregate queries. The action can be deleted.
-        fields: [action, 'task: {id, status, title, parent_task_id}']
+        description: Invalidate task queries and refetch through the caller-scoped API.
+        fields: ['refresh: true']
   'workspace.{id}.approvals':
     kind: private
     access: Workspace participant
     events:
       'App\Events\ApprovalCreated':
-        fields: ['approval: legacy approval with requester']
+        fields: ['refresh: true']
       approval.updated:
-        description: Refresh the approval through the API to obtain its viewer-specific permissions and redacted scope.
-        fields: ['action: created or resolved', 'approval: {id, workspace_id, status}']
+        description: Invalidate approval queries and refetch through the caller-scoped API.
+        fields: ['refresh: true']
   'workspace.{id}.vfs':
     kind: private
     access: Workspace participant
@@ -112,13 +112,13 @@ channels:
         fields: ['notification: InboxNotification as defined in the v1 schemas']
   'task.{id}':
     kind: private
-    access: Participant in the task workspace
+    access: Participant in the task workspace who can see the task, including channel.read for channel-bound work
     events:
       TaskUpdated:
-        fields: [action, 'task: {id, status, title, parentTaskId}']
+        fields: ['refresh: true']
       task.updated:
-        description: Invalidate affected task and aggregate queries. The action can be deleted.
-        fields: [action, 'task: {id, status, title, parent_task_id}']
+        description: Invalidate task queries and refetch through the caller-scoped API.
+        fields: ['refresh: true']
   'App.Models.User.{id}':
     kind: private
     access: The user with the exact ID

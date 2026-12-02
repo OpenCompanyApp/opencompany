@@ -14,10 +14,8 @@ use Illuminate\Http\Request;
 /**
  * Web/API surface for human approval requests in the active workspace.
  *
- * Visibility invariant: every lookup is `ApprovalRequest::forWorkspace()`
- * (approvals.workspace_id). Do not scope through `channel.workspace_id`:
- * channel-less approvals (e.g. ContactAgent access requests) would become
- * unreachable, and a foreign id must always be a 404.
+ * Channel-bound requests follow Work visibility. Standalone approvals keep
+ * workspace visibility.
  *
  * Resolution authority (admin/approver role, no self-approval, no agents) is
  * NOT decided here; ApprovalExecutionService::resolve() enforces
@@ -29,11 +27,12 @@ class ApprovalController extends Controller
     public function __construct(
         private ApprovalExecutionService $approvalService,
         private ApprovalResolutionPolicy $resolutionPolicy,
+        private ManageApprovals $approvals,
     ) {}
 
     public function index(Request $request): mixed
     {
-        $query = ApprovalRequest::forWorkspace()->with(['requester', 'respondedBy', 'channel']);
+        $query = $this->approvals->query($request->user())->with(['requester', 'respondedBy', 'channel']);
 
         if ($request->has('status')) {
             $query->where('status', $request->input('status'));
@@ -47,7 +46,7 @@ class ApprovalController extends Controller
 
     public function show(Request $request, string $id): mixed
     {
-        $approval = ApprovalRequest::forWorkspace()
+        $approval = $this->approvals->query($request->user())
             ->with(['requester', 'respondedBy', 'channel'])
             ->findOrFail($id);
 
@@ -69,7 +68,7 @@ class ApprovalController extends Controller
             'toolExecutionContext' => ['prohibited'],
         ]);
 
-        return app(ManageApprovals::class)->create($request->user(), [
+        return $this->approvals->create($request->user(), [
             ...$data,
             'requester_id' => $data['requesterId'],
             'channel_id' => $data['channelId'],
@@ -82,7 +81,7 @@ class ApprovalController extends Controller
             'status' => ['required', 'string', 'in:approved,rejected'],
         ]);
 
-        $approval = ApprovalRequest::forWorkspace()->findOrFail($id);
+        $approval = $this->approvals->query($request->user())->findOrFail($id);
 
         try {
             $resolved = $this->approvalService->resolve($approval, $data['status'], $request->user());

@@ -5,6 +5,7 @@ namespace App\Domain\Chat\Telegram\Application;
 use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Work\Application\ManageTasks;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Events\MessageSent;
 use App\Events\TaskUpdated;
 use App\Jobs\AgentRespondJob;
@@ -2101,9 +2102,7 @@ class TelegramWebhookPipeline
 
         $payload = $interaction->payload ?? [];
         $action = (string) ($payload['action'] ?? '');
-        $task = Task::where('workspace_id', $workspace->id)
-            ->where('id', $interaction->target_id ?? $payload['task_id'] ?? '')
-            ->first();
+        $task = app(WorkVisibility::class)->task($responder, $workspace, (string) ($interaction->target_id ?? $payload['task_id'] ?? ''));
 
         if (! $task) {
             $interaction->update(['resolved_at' => now(), 'resolved_by_id' => $responder->id, 'final_status' => 'missing']);
@@ -2113,7 +2112,7 @@ class TelegramWebhookPipeline
         }
 
         if (in_array($action, ['pause', 'resume', 'cancel'], true)) {
-            $task = app(ManageTasks::class)->transition($task->id, $action);
+            $task = app(ManageTasks::class)->transition($responder, $task->id, $action, workspace: $workspace);
         }
 
         $interaction->update([
@@ -4531,17 +4530,18 @@ class TelegramWebhookPipeline
 
     private function cancelText(Workspace $workspace, TelegramConversation $conversation): string
     {
-        if (! $conversation->channel_id) {
+        $channel = Channel::forWorkspace($workspace)->where('external_provider', 'telegram')->find($conversation->channel_id);
+        if (! $channel) {
             return app(TelegramCardRenderer::class)->cancelText(0, false);
         }
 
-        $tasks = Task::where('workspace_id', $workspace->id)
-            ->where('channel_id', $conversation->channel_id)
+        $tasks = Task::forWorkspace($workspace)
+            ->where('channel_id', $channel->id)
             ->whereIn('status', [Task::STATUS_PENDING, Task::STATUS_ACTIVE, Task::STATUS_PAUSED])
             ->get();
 
         foreach ($tasks as $task) {
-            app(ManageTasks::class)->transition($task->id, 'cancel');
+            app(ManageTasks::class)->transitionInTelegramChannel($channel, $task->id, 'cancel');
         }
 
         return app(TelegramCardRenderer::class)->cancelText($tasks->count(), true);
@@ -4549,17 +4549,18 @@ class TelegramWebhookPipeline
 
     private function resumeText(Workspace $workspace, TelegramConversation $conversation): string
     {
-        if (! $conversation->channel_id) {
+        $channel = Channel::forWorkspace($workspace)->where('external_provider', 'telegram')->find($conversation->channel_id);
+        if (! $channel) {
             return app(TelegramCardRenderer::class)->resumeText(0, false);
         }
 
-        $tasks = Task::where('workspace_id', $workspace->id)
-            ->where('channel_id', $conversation->channel_id)
+        $tasks = Task::forWorkspace($workspace)
+            ->where('channel_id', $channel->id)
             ->where('status', Task::STATUS_PAUSED)
             ->get();
 
         foreach ($tasks as $task) {
-            app(ManageTasks::class)->transition($task->id, 'resume');
+            app(ManageTasks::class)->transitionInTelegramChannel($channel, $task->id, 'resume');
         }
 
         return app(TelegramCardRenderer::class)->resumeText($tasks->count(), true);

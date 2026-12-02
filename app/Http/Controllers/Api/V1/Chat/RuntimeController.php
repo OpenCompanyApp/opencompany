@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api\V1\Chat;
 
-use App\Domain\Authorization\Application\AuthorizationScopes;
 use App\Domain\Chat\Application\Channels;
 use App\Domain\Chat\Application\ConversationRuntime;
 use App\Domain\Work\Application\ManageTasks;
@@ -46,19 +45,18 @@ class RuntimeController
     public function cancel(EmptyRequest $request, string $workspace, string $channel, string $task, ManageTasks $tasks): Response
     {
         $resolved = $this->channels->resolve($request->actor(), $channel, 'channel.post');
-        $this->runtime->cancel($resolved, $task, $tasks);
+        $this->runtime->cancel($request->actor(), $resolved, $task, $tasks);
 
         return response()->noContent();
     }
 
-    public function status(StatusRequest $request, WorkspaceStatusService $service, AuthorizationScopes $scopes): StatusResource
+    public function status(StatusRequest $request, WorkspaceStatusService $service): StatusResource
     {
         $channel = $request->validated('channel_id');
         if ($channel !== null) {
             $this->channels->resolve($request->actor(), $channel);
         }
-        $visible = $scopes->readableChannels($request->actor(), workspace())->select('channels.id');
 
-        return new StatusResource($service->gather(workspace()->id, $channel, readableChannels: $visible));
+        return new StatusResource($service->gather(workspace()->id, $channel, actor: $request->actor()));
     }
 }

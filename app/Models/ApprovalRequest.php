@@ -103,7 +103,7 @@ class ApprovalRequest extends Model
 
         static::created(function (self $approval): void {
             if ($approval->workspace_id !== null) {
-                safeBroadcast(new WorkApprovalChanged($approval, 'created'), 'public approval creation');
+                safeBroadcast(new WorkApprovalChanged($approval), 'public approval creation');
             }
         });
     }

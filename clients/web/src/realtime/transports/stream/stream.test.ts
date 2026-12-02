@@ -240,7 +240,7 @@ it('replays through the new fence across an empty page, then drains buffered liv
     expect(query.searchParams.get('after')).toBe(fence)
     expect(query.searchParams.get('through')).toBe(resumeFence)
     expect((fetchSpy.mock.calls[1][0] as URL).searchParams.get('after')).toBe(cursor('12'))
-    expect(handler.mock.calls.map(([event]) => event.task.title)).toEqual(['replay', 'live'])
+    expect(handler.mock.calls).toEqual([[{ refresh: true }], [{ refresh: true }]])
 
     socket().onclose?.()
     await retry()

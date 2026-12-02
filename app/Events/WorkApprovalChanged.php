@@ -10,22 +10,17 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 /** Identifies an approval to refresh through the viewer's authorized API. */
 class WorkApprovalChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
-    /** @var array{id: string, workspace_id: string|null, status: string} */
-    private array $approval;
+    private string $workspaceId;
 
-    public function __construct(ApprovalRequest $approval, private string $action)
+    public function __construct(ApprovalRequest $approval)
     {
-        $this->approval = [
-            'id' => (string) $approval->id,
-            'workspace_id' => $approval->workspace_id,
-            'status' => $approval->status,
-        ];
+        $this->workspaceId = (string) $approval->workspace_id;
     }
 
     /** @return list<PrivateChannel> */
     public function broadcastOn(): array
     {
-        return [new PrivateChannel('workspace.'.$this->approval['workspace_id'].'.approvals')];
+        return [new PrivateChannel('workspace.'.$this->workspaceId.'.approvals')];
     }
 
     public function broadcastAs(): string
@@ -33,9 +28,11 @@ class WorkApprovalChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         return 'approval.updated';
     }
 
-    /** @return array{action: string, approval: array{id: string, workspace_id: string|null, status: string}} */
+    /** @return array{refresh: true} */
     public function broadcastWith(): array
     {
-        return ['action' => $this->action, 'approval' => $this->approval];
+        // Workspace subscribers may have different channel memberships.
+        // Leave all record identifiers, status and content to authorized reads.
+        return ['refresh' => true];
     }
 }

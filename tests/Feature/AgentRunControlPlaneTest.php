@@ -121,7 +121,7 @@ class AgentRunControlPlaneTest extends TestCase
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('assigned agent');
 
-        app(ManageTasks::class)->create([
+        app(ManageTasks::class)->create(User::factory()->create(), [
             'title' => 'Cross-tenant task',
             'agentId' => $foreignAgent->id,
         ]);

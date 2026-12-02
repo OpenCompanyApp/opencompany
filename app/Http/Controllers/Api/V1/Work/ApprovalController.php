@@ -25,6 +25,7 @@ class ApprovalController
     {
         return new CursorResourceCollection(
             $this->approvals->query(
+                $request->actor(),
                 $request->validated('status'), $request->validated('search'), $request->validated('type'),
             )
                 ->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
@@ -35,12 +36,12 @@ class ApprovalController
 
     public function counts(EmptyRequest $request): ApprovalCountsResource
     {
-        return new ApprovalCountsResource($this->approvals->counts());
+        return new ApprovalCountsResource($this->approvals->counts($request->actor()));
     }
 
     public function show(EmptyRequest $request, string $workspace, string $approval): ApprovalResource
     {
-        return new ApprovalResource($this->approvals->query()->findOrFail($approval));
+        return new ApprovalResource($this->approvals->query($request->actor())->findOrFail($approval));
     }
 
     public function store(ApprovalCreateRequest $request, IdempotentReplay $replay): JsonResponse
@@ -59,10 +60,13 @@ class ApprovalController
         string $approval,
         ApprovalExecutionService $executor,
     ): ApprovalResource {
-        $record = $this->approvals->query()->findOrFail($approval);
+        $actor = $request->actor();
+        // Synchronous approval replay can reset the workspace binding.
+        $tenant = workspace();
+        $record = $this->approvals->query($actor, tenant: $tenant)->findOrFail($approval);
 
         try {
-            $resolved = $executor->resolve($record, $request->validated('decision'), $request->actor());
+            $resolved = $executor->resolve($record, $request->validated('decision'), $actor);
         } catch (ApprovalResolutionDenied $denied) {
             throw new ApiProblem(403, $denied->reason, $denied->getMessage());
         }
@@ -71,6 +75,6 @@ class ApprovalController
             throw new ApiProblem(409, 'conflict', 'This approval has already been resolved.');
         }
 
-        return new ApprovalResource($this->approvals->query()->findOrFail($record->id));
+        return new ApprovalResource($this->approvals->query($actor, tenant: $tenant)->findOrFail($record->id));
     }
 }

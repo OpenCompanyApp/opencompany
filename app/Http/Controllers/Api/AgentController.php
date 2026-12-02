@@ -9,6 +9,7 @@ use App\Domain\Agents\Application\Queries\AgentDetailQuery;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Knowledge\Application\ReadAgentPromptDocuments;
 use App\Domain\Knowledge\Application\UpdateAgentIdentityFile;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Domain\Agents\Application\ManageWorkspaceAgent;
@@ -48,9 +49,13 @@ class AgentController extends Controller
      *
      * @return Collection<int, User>
      */
-    public function index(ListWorkspaceAgents $agents): Collection
+    public function index(Request $request, ListWorkspaceAgents $agents, WorkVisibility $work): Collection
     {
-        return $agents->query(workspace())->get();
+        $tenant = workspace();
+        $records = $agents->query($tenant)->get();
+        $work->projectAgentReferences($request->user(), $tenant, ...$records);
+
+        return $records;
     }
 
     /**
@@ -101,13 +106,13 @@ class AgentController extends Controller
     {
         $this->authorization->authorize($request->user(), 'agent.read', workspace());
 
-        return response()->json($query->handle(workspace(), $id));
+        return response()->json($query->handle(workspace(), $id, $request->user()));
     }
 
     /**
      * Update an agent
      */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(Request $request, string $id, WorkVisibility $work): JsonResponse
     {
         $agent = User::where('type', 'agent')->where('workspace_id', workspace()->id)->findOrFail($id);
 
@@ -136,6 +141,8 @@ class AgentController extends Controller
                 'example' => $this->brainValidator->example(),
             ], 422);
         }
+
+        $work->projectAgentReferences($request->user(), workspace(), $agent);
 
         return response()->json($agent);
     }

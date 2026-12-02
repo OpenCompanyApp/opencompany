@@ -10,6 +10,6 @@ class BroadcastWorkTaskChange
 {
     public function handle(TaskUpdated $event): void
     {
-        safeBroadcast(new WorkTaskChanged($event->task, $event->action), 'public task change');
+        safeBroadcast(new WorkTaskChanged($event->task), 'public task change');
     }
 }

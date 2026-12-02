@@ -91,6 +91,7 @@ class RunTaskAndExternalSendGuardsTest extends TestCase
 
         $admin = User::factory()->create();
         WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $admin->id, 'role' => 'admin']);
+        $current->members()->create(['user_id' => $admin->id, 'role' => 'member']);
         $this->assertTrue(app(ApprovalExecutionService::class)->resolve($approval, 'approved', $admin));
 
         $this->assertSame(1, Message::where('channel_id', $external->id)->where('content', 'Hello customers')->count());

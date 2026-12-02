@@ -6,6 +6,8 @@ use App\Domain\Work\Application\ManageTasks;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Task;
+use App\Models\User;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -33,12 +35,12 @@ class ConversationRuntime
     }
 
     /** Stop only a chat response in the selected channel. */
-    public function cancel(Channel $channel, string $task, ManageTasks $tasks): void
+    public function cancel(User $actor, Channel $channel, string $task, ManageTasks $tasks): void
     {
-        DB::transaction(function () use ($channel, $task, $tasks): void {
-            $response = $this->responseTasks($channel)->lockForUpdate()->findOrFail($task);
+        DB::transaction(function () use ($actor, $channel, $task, $tasks): void {
+            $response = $this->responseTasks($channel)->lockForUpdate()->findOrFail(Str::isUuid($task) ? $task : null);
             if (! $response->isTerminal()) {
-                $tasks->transition($response->id, 'cancel');
+                $tasks->transition($actor, $response->id, 'cancel');
             }
         });
     }

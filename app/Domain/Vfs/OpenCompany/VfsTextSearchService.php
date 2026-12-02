@@ -103,7 +103,7 @@ class VfsTextSearchService
         $found = match (true) {
             $this->under($path, '/docs') => $this->documentCandidates($pattern, $budget),
             $this->under($path, '/files') => $this->fileCandidates($agent, $pattern, $budget),
-            $this->under($path, '/tasks') => $this->taskCandidates($pattern, $budget),
+            $this->under($path, '/tasks') => $this->taskCandidates($agent, $pattern, $budget),
             $this->under($path, '/lists') => $this->listCandidates($pattern, $budget),
             $this->under($path, '/channels') => $visibleChannels !== null ? $this->channelCandidates($pattern, $budget, $visibleChannels) : [],
             $this->under($path, '/tables') => array_merge($this->rowCandidates($pattern, $budget), $this->tableCandidates($pattern, $budget)),
@@ -112,7 +112,7 @@ class VfsTextSearchService
                 $this->fileCandidates($agent, $pattern, $budget),
                 $this->rowCandidates($pattern, $budget),
                 $this->tableCandidates($pattern, $budget),
-                $this->taskCandidates($pattern, $budget),
+                $this->taskCandidates($agent, $pattern, $budget),
                 $this->listCandidates($pattern, $budget),
                 $visibleChannels !== null ? $this->channelCandidates($pattern, $budget, $visibleChannels) : [],
             ),
