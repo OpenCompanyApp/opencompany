@@ -34,7 +34,8 @@ pub(crate) async fn typing(
     Json(input): Json<TypingInput>,
 ) -> laravel::Result<NoContent> {
     let access = ChatAccess::human(&workspace, principal.id());
-    access.require_channel_post(&path.channel).await?;
+    // Typing identifies the caller to readers of this channel.
+    access.readable_channel(&path.channel).await?;
     let person = participant(access.scope(), principal.id())
         .await?
         .ok_or_else(not_found)?;

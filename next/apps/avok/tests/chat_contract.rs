@@ -20,6 +20,8 @@ fn assert_response(path: &str, method: &str, status: u16, actual: &TestResponse)
 
 const CHANNELS: &str = "/workspaces/{workspace}/channels";
 const CHANNEL: &str = "/workspaces/{workspace}/channels/{channel}";
+const READ: &str = "/workspaces/{workspace}/channels/{channel}/read";
+const TYPING: &str = "/workspaces/{workspace}/channels/{channel}/typing";
 const DIRECT: &str = "/workspaces/{workspace}/direct-messages/{participant}";
 const MEMBERS: &str = "/workspaces/{workspace}/channels/{channel}/members/{participant}";
 const MESSAGES: &str = "/workspaces/{workspace}/channels/{channel}/messages";
@@ -158,7 +160,17 @@ async fn direct_open_is_canonical_and_conceals_foreign_targets(app: Application)
         .await
         .assert_status(404);
     let channel = format!("{base}/channels/{}", id(&first));
-    acting(app.get(channel), "admin").await.assert_status(404);
+    acting(app.get(&channel), "admin").await.assert_status(404);
+
+    // An existing DM is still readable after the caller becomes a viewer.
+    laravel::db::query!(
+        "UPDATE workspace_members SET role = 'viewer' WHERE workspace_id = {workspace} AND user_id = 'ben'"
+    )
+    .update()
+    .await
+    .unwrap();
+    let response = acting(app.put(format!("{channel}/read")), "ben").await;
+    assert_response(READ, "put", 204, &response);
 }
 
 #[laravel::test]
@@ -455,12 +467,7 @@ async fn post_threads_reactions_pins_and_trash_match_the_contract(app: Applicati
     let show = acting(app.get(&message), "ben").await;
     assert_response(MESSAGE, "get", 200, &show);
     let read = acting(app.put(format!("{channel}/read")), "ben").await;
-    assert_response(
-        "/workspaces/{workspace}/channels/{channel}/read",
-        "put",
-        204,
-        &read,
-    );
+    assert_response(READ, "put", 204, &read);
 
     let reaction = acting(app.post(format!("{message}/reactions")), "ben")
         .json(json!({"emoji":"👍"}))
@@ -781,38 +788,71 @@ async fn runtime_agent_post_intersects_its_channel_access_with_the_human(app: Ap
 }
 
 #[laravel::test]
-async fn typing_checks_channel_access_and_stays_out_of_the_event_log(app: Application) {
+async fn viewer_read_state_checks_channel_access_and_preserves_other_members(app: Application) {
     let workspace_id = Uuid::new_v4();
-    actor_in_workspace("ada", workspace_id, "member")
-        .await
-        .unwrap();
-    actor_in_workspace("ben", workspace_id, "admin")
-        .await
-        .unwrap();
+    let foreign = Uuid::new_v4();
+    for (actor, role) in [("ada", "member"), ("ben", "viewer"), ("cora", "viewer")] {
+        actor_in_workspace(actor, workspace_id, role).await.unwrap();
+    }
+    actor_in_workspace("ada", foreign, "member").await.unwrap();
     let base = format!("/api/v1/workspaces/{workspace_id}/channels");
     let channel = acting(app.post(&base), "ada")
-        .json(json!({"name":"Private", "type":"private"}))
+        .json(json!({"name":"Private", "type":"private", "member_ids":["ben"]}))
         .await;
     assert_response(CHANNELS, "post", 201, &channel);
-    let path = format!("{base}/{}/typing", id(&channel));
-    let denied = acting(app.put(&path), "ben")
-        .json(json!({"is_typing":true}))
+    let channel = id(&channel);
+    let path = format!("{base}/{channel}");
+    let read = format!("{path}/read");
+    let typing = format!("{path}/typing");
+    laravel::db::query!(
+        "UPDATE channel_members SET unread_count = 7, last_read_at = NULL
+         WHERE channel_id = {channel}"
+    )
+    .update()
+    .await
+    .unwrap();
+
+    // Both operations still conceal private channels and foreign workspaces.
+    for parent in [
+        path.clone(),
+        format!("/api/v1/workspaces/{foreign}/channels/{channel}"),
+    ] {
+        let denied = acting(app.put(format!("{parent}/typing")), "cora")
+            .json(json!({"is_typing":true}))
+            .await;
+        assert_response(TYPING, "put", 404, &denied);
+        denied.assert_json_path("code", "not_found");
+        let denied = acting(app.put(format!("{parent}/read")), "cora").await;
+        assert_response(READ, "put", 404, &denied);
+        denied.assert_json_path("code", "not_found");
+    }
+
+    let marked = acting(app.put(&read), "ben").await;
+    assert_response(READ, "put", 204, &marked);
+    for (actor, unread, marked) in [("ada", 7, false), ("ben", 0, true)] {
+        let row = laravel::db::query!(
+            "SELECT unread_count, last_read_at IS NOT NULL AS marked FROM channel_members
+             WHERE channel_id = {channel} AND user_id = {actor}"
+        )
+        .select_one()
         .await;
-    assert_response(
-        "/workspaces/{workspace}/channels/{channel}/typing",
-        "put",
-        404,
-        &denied,
-    );
-    let published = acting(app.put(path), "ada")
-        .json(json!({"is_typing":true, "user_id":"ben"}))
+        let row = row.unwrap().unwrap();
+        assert_eq!(row.try_get::<i32>("unread_count").unwrap(), unread);
+        assert_eq!(row.try_get::<bool>("marked").unwrap(), marked);
+    }
+    for is_typing in [true, false] {
+        let published = acting(app.put(&typing), "ben")
+            .json(json!({"is_typing":is_typing, "user_id":"ada"}))
+            .await;
+        assert_response(TYPING, "put", 204, &published);
+    }
+    let denied = acting(app.post(format!("{path}/messages")), "ben")
+        .json(json!({"content":"Viewer probe"}))
         .await;
-    assert_response(
-        "/workspaces/{workspace}/channels/{channel}/typing",
-        "put",
-        204,
-        &published,
-    );
+    assert_response(MESSAGES, "post", 403, &denied);
+    denied.assert_json_path("code", "role_read_only");
+
+    // Typing and read state remain outside the durable workspace event log.
     let count = laravel::db::query!(
         "SELECT count(*)::bigint FROM public.workspace_events WHERE workspace_id = {workspace_id}"
     )

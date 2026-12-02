@@ -74,14 +74,29 @@ async fn people_pages_and_heartbeats_are_membership_scoped(app: Application) {
     assert_response(&app.get(&url).await, "get", PEOPLE, 401);
 
     let pulse = format!("{url}/me/presence");
+    // A forged target is ignored. The heartbeat belongs to the viewer.
     assert_response(
         &acting(app.put(&pulse), "ben")
-            .json(json!({"presence":"away"}))
+            .json(json!({"presence":"away", "person":"ada"}))
             .await,
         "put",
         PRESENCE,
-        403,
+        204,
     );
+    let person = acting(app.get(format!("{url}/ben")), "ada").await;
+    assert_response(&person, "get", PERSON, 200);
+    assert_eq!(person.json()["presence"], "away");
+    assert!(person.json()["last_seen_at"].is_string());
+    let other = acting(app.get(format!("{url}/ada")), "ben").await;
+    assert_response(&other, "get", PERSON, 200);
+    assert_eq!(other.json()["presence"], "offline");
+
+    let foreign_pulse = format!("/api/v1/workspaces/{foreign}/people/me/presence");
+    let denied = acting(app.put(foreign_pulse), "ben")
+        .json(json!({"presence":"online"}))
+        .await;
+    assert_response(&denied, "put", PRESENCE, 404).assert_json_path("code", "not_found");
+
     assert_response(
         &acting(app.put(&pulse), "ada")
             .json(json!({"presence":"unknown"}))
@@ -93,7 +108,7 @@ async fn people_pages_and_heartbeats_are_membership_scoped(app: Application) {
     for _ in 0..2 {
         assert_response(
             &acting(app.put(&pulse), "ada")
-                .json(json!({"presence":"away", "person":"ben"}))
+                .json(json!({"presence":"busy", "person":"ben"}))
                 .await,
             "put",
             PRESENCE,
@@ -102,10 +117,10 @@ async fn people_pages_and_heartbeats_are_membership_scoped(app: Application) {
     }
     let person = acting(app.get(format!("{url}/ada")), "ben").await;
     assert_response(&person, "get", PERSON, 200);
-    assert_eq!(person.json()["presence"], "away");
+    assert_eq!(person.json()["presence"], "busy");
     assert!(person.json()["last_seen_at"].is_string());
     let other = acting(app.get(format!("{url}/ben")), "ada").await;
-    assert_eq!(other.json()["presence"], "offline");
+    assert_eq!(other.json()["presence"], "away");
 }
 
 const AGENTS: &str = "/workspaces/{workspace}/agents";
@@ -150,6 +165,11 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
         .to_owned();
     let input = json!({"agent_type":"writer", "name":"New Agent", "brain":brain, "manager_id":"manager",
         "identity":{"identity":"- **Name**: Worker", "instructions":"Write clearly"}});
+    let viewer_write = acting(app.post(&agents), "viewer")
+        .header("idempotency-key", "viewer-provision")
+        .json(input.clone())
+        .await;
+    assert_response(&viewer_write, "post", AGENTS, 403).assert_json_path("code", "role_read_only");
     assert_response(
         &acting(app.post(&agents), "admin").json(input.clone()).await,
         "post",

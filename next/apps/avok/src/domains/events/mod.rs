@@ -26,6 +26,8 @@ use crate::models::workspace_scope::{WorkspaceScope, WorkspaceTransaction, event
 pub struct AppendedEvent {
     pub id: Uuid,
     pub cursor: Cursor,
+    /// Whether this transaction inserted the event or replayed its key.
+    pub inserted: bool,
 }
 
 /// A refused causality hop. Abort the work that would extend this chain.

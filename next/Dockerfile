@@ -17,6 +17,9 @@ COPY next ./next
 # The VFS embeds its language-neutral command reference at compile time.
 COPY tests/conformance ./tests/conformance
 WORKDIR /src/next
+RUN apt-get update && apt-get install -y --no-install-recommends git jq ruby rake \
+    && rm -rf /var/lib/apt/lists/*
+RUN bash scripts/prepare-ruby-engine.sh
 RUN cargo build --locked --release -p avok --bin avok
 
 FROM scratch AS source-binary

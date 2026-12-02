@@ -1367,3 +1367,29 @@ pub(crate) async fn gateway_key_scope(
     })
     .transpose()
 }
+
+/// Installation scheduler discovery. Return workspace IDs only. The routine
+/// repository rechecks each candidate slot under the tenant's write fence.
+pub(crate) async fn due_routine_workspaces(
+    now: laravel::time::Timestamp,
+) -> laravel::Result<Vec<Uuid>> {
+    let rows = db::query!(
+        "SELECT DISTINCT workspace_id FROM public.routines
+        WHERE is_active AND deleted_at IS NULL AND next_run_at <= {now}"
+    )
+    .select()
+    .await?;
+    rows.iter().map(|row| row.try_get("workspace_id")).collect()
+}
+
+/// Discover tenants with routine definitions eligible for retention review.
+pub(crate) async fn routine_retention_workspaces(
+    cutoff: laravel::time::Timestamp,
+) -> laravel::Result<Vec<Uuid>> {
+    db::query!("SELECT DISTINCT workspace_id FROM public.routines WHERE deleted_at <= {cutoff}")
+        .select()
+        .await?
+        .iter()
+        .map(|row| row.try_get("workspace_id"))
+        .collect()
+}

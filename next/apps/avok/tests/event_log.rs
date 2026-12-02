@@ -94,10 +94,11 @@ async fn append_serializes_commits_and_only_notifies_committed_events() {
 
         // A duplicate is scoped to its workspace. Rollback left the other workspace at zero.
         let mut retry = connection.begin().await.unwrap();
-        assert_eq!(
-            log.append(&scope, event("once"), &mut retry).await.unwrap(),
-            a
-        );
+        let replayed = log.append(&scope, event("once"), &mut retry).await.unwrap();
+        assert_eq!(replayed.id, a.id);
+        assert_eq!(replayed.cursor, a.cursor);
+        assert!(a.inserted);
+        assert!(!replayed.inserted);
         let b = log
             .append(&foreign, event("once"), &mut retry)
             .await
