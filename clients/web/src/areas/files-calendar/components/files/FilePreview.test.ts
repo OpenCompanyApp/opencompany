@@ -58,6 +58,19 @@ it('loads preview text through the configured API origin and bearer transport', 
   }
 })
 
+it('renders an empty text file when the client skips parsing a zero-length response', async () => {
+  const wrapper = preview(createApiClient({
+    fetch: async () => new Response(null, { headers: { 'Content-Length': '0' } }),
+  }))
+  try {
+    await flushPromises()
+    expect(wrapper.get('pre').text()).toBe('')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('reports an expired session through the API client and displays a preview error', async () => {
   const onUnauthorized = vi.fn()
   const wrapper = preview(createApiClient({

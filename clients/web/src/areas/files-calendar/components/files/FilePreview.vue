@@ -97,7 +97,6 @@ import { DialogDescription, DialogTitle } from 'reka-ui'
 import Slideover from '@/components/shared/Slideover.vue'
 import FileIcon from './FileIcon.vue'
 import Icon from '@/components/shared/Icon.vue'
-import { requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import type { WorkspaceFile } from '../../types'
 
@@ -158,10 +157,14 @@ watch([() => props.workspaceId, () => props.file], async ([workspace, file], _, 
     const signal = request.signal
     // Resolve bytes against the configured API origin with the current
     // credentials. The resource URL is reserved for browser navigation.
-    const content = requireData(await api.GET('/workspaces/{workspace}/files/{file}/download', {
-      params, signal, parseAs: mime.startsWith('text/') ? 'text' : 'blob',
-    }))
+    const isText = mime.startsWith('text/')
+    const { data } = await api.GET('/workspaces/{workspace}/files/{file}/download', {
+      params, signal, parseAs: isText ? 'text' : 'blob',
+    })
     if (signal.aborted) return
+    // The transport throws on failed responses. A successful response with
+    // Content-Length: 0 skips parsing and represents an empty preview.
+    const content = data ?? (isText ? '' : new Blob())
     if (typeof content === 'string') {
       textContent.value = content
     } else {
