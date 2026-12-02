@@ -519,7 +519,7 @@ const toggleIconClasses = computed(() => [
 ])
 
 const colorBgMap: Record<string, { bg: string; bgSelected: string }> = {
-  neutral: { bg: 'bg-olympus-sidebar', bgSelected: 'bg-neutral-200 dark:bg-neutral-700' },
+  neutral: { bg: 'bg-neutral-100 dark:bg-neutral-800', bgSelected: 'bg-neutral-200 dark:bg-neutral-700' },
   blue: { bg: 'bg-blue-50 dark:bg-blue-950', bgSelected: 'bg-blue-100 dark:bg-blue-900' },
   green: { bg: 'bg-green-50 dark:bg-green-950', bgSelected: 'bg-green-100 dark:bg-green-900' },
   yellow: { bg: 'bg-yellow-50 dark:bg-yellow-950', bgSelected: 'bg-yellow-100 dark:bg-yellow-900' },
@@ -530,7 +530,7 @@ const colorBgMap: Record<string, { bg: string; bgSelected: string }> = {
 }
 
 const colorIconMap: Record<string, string> = {
-  neutral: 'text-olympus-text-muted',
+  neutral: 'text-neutral-500 dark:text-neutral-400',
   blue: 'text-blue-500 dark:text-blue-400',
   green: 'text-green-500 dark:text-green-400',
   yellow: 'text-yellow-600 dark:text-yellow-400',

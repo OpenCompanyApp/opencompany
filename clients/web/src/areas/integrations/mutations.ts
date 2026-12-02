@@ -94,13 +94,13 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
     )), false),
     pollCodex: action(async (workspace, attempt: string) => requireData(await api.POST(
       '/workspaces/{workspace}/installation/codex/device-attempts/{attempt}/poll', { params: { path: { workspace, attempt } } },
-    ))),
+    )), 'agent-models'),
     checkCodex: action(async (workspace, _: void) => {
       await api.POST('/workspaces/{workspace}/installation/codex/connection-check', { params: { path: { workspace } } })
     }, false),
     disconnectCodex: action(async (workspace, _: void) => {
       await api.DELETE('/workspaces/{workspace}/installation/codex/connection', { params: { path: { workspace } } })
-    }),
+    }, 'agent-models'),
     telegramProfile: action(async (workspace, command: 'health-check' | 'profile-sync' | 'webhook' | 'webhook/secret-rotation') => {
       const params = { path: { workspace } }
       if (command === 'health-check') return requireData(await api.POST('/workspaces/{workspace}/telegram/health-check', { params }))

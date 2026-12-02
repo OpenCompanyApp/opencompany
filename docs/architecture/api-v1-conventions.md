@@ -55,7 +55,7 @@ A list takes `?cursor=<opaque>&limit=25`. Limits are integers from 1 to 100 and 
 
 `has_more` indicates a following page. Each cursor is null when its page is unavailable. Use `CursorResourceCollection` with a resource class and a keyset paginator. Return counts through a separately specified operation when the UI needs them.
 
-For SPA queries that need a complete snapshot, use the shared cursor collector. It keeps the original query’s abort signal, forwards cursors unchanged, and rejects a repeated cursor before storing a partial snapshot. Scope query keys through `workspaceKey` and share the key for equivalent reads. A materialized list and infinite pages have distinct cache shapes and keys.
+For SPA queries that need a complete snapshot, use the shared cursor collector. It keeps the original query’s abort signal, forwards cursors unchanged, and rejects a repeated cursor before storing a partial snapshot. Infinite queries stop if the next cursor already appears in the loaded page parameters. Scope query keys through `workspaceKey` and share the key for equivalent reads. A materialized list and infinite pages have distinct cache shapes and keys.
 
 ## Sessions and email links
 
