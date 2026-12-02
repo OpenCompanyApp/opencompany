@@ -243,6 +243,23 @@ async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<
         }
     }
 
+    async fn set_webhook(
+        State(writes): State<Arc<Mutex<Vec<Value>>>>,
+        Json(body): Json<Value>,
+    ) -> (StatusCode, Json<Value>) {
+        let mut writes = writes.lock().unwrap();
+        let first = writes.iter().all(|body| body.get("secret_token").is_none());
+        writes.push(body);
+        if first {
+            // The provider may have accepted the update before the failure.
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({"ok":false,"error_code":502,"description":"Uncertain registration"})),
+            );
+        }
+        (StatusCode::OK, Json(json!({"ok":true,"result":true})))
+    }
+
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = format!("http://{}", listener.local_addr().unwrap());
     let writes = Arc::new(Mutex::new(Vec::new()));
@@ -254,6 +271,18 @@ async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<
             "/{bot}/answerCallbackQuery",
             post(|| async { Json(json!({"ok":true, "result":true})) }),
         )
+        .route("/{bot}/setWebhook", post(set_webhook))
+        .route("/{bot}/setMyCommands", post(|| async { Json(json!({"ok":true, "result":true})) }))
+        .route("/{bot}/getWebhookInfo", post(|| async { Json(json!({"ok":true, "result":{
+            "url":"http://localhost/api/webhooks/chat/telegram", "pending_update_count":0
+        }})) }))
+        .route("/{bot}/getMe", post(|| async { Json(json!({"ok":true, "result":{
+            "id":123456, "is_bot":true, "first_name":"Test", "username":"test_bot",
+            "can_join_groups":true, "can_read_all_group_messages":false, "supports_guest_queries":false,
+            "supports_inline_queries":false, "needs_inline_query_location":false, "can_connect_to_business":false,
+            "has_main_web_app":false, "has_topics_enabled":false, "allows_users_to_create_topics":false,
+            "has_topic_sidebar":false, "can_manage_bots":false, "supports_join_request_queries":false
+        }})) }))
         .with_state(Arc::clone(&writes));
     let task = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
     (address, writes, task)
@@ -442,9 +471,17 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         }
         tokio::time::sleep(Duration::from_secs(4)).await;
         app.command("queue:work --stop-when-empty").await.assert_successful();
+        // #65 and this backend change merge independently. The same test
+        // checks the new schema as soon as the bundle is available.
+        let normalized_contract = openapi::operations(&["Integrations"])
+            .contains(&("post", "/workspaces/{workspace}/telegram/check-health"));
         let approvals = app.post(format!("{prefix}/{workspace}/panels/approvals"))
             .json(json!({"init_data":init_data()})).await;
-        openapi::assert_response(&approvals, "post", PANEL, 200);
+        approvals.assert_status(200);
+        if normalized_contract {
+            openapi::assert_response(&approvals, "post", PANEL, 200);
+        }
+        assert_eq!(approvals.json()["web_url"], "/w/primary/approvals");
         assert_eq!(approvals.json()["items"].as_array().unwrap().len(), 1);
         let token = {
             let writes = writes.lock().unwrap();
@@ -491,6 +528,45 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             "SELECT user_id FROM user_external_identities WHERE provider='telegram' AND external_id='15'"
         ).fetch_one(&db.pool).await.unwrap();
         assert_eq!(owner, "tg-human");
+        // #65's normalized operations return the shared timestamp shape.
+        let human_session = app.scope(async || app::testing::acting_as("tg-human")).await;
+        let command = |path: &str, key: &str| app.post(format!("/api/v1/workspaces/{workspace}/telegram/{path}"))
+            .with_session(human_session.clone())
+            .with_session(json!({"_token": "telegram-xsrf"}))
+            .header("x-xsrf-token", "telegram-xsrf").header("idempotency-key", key);
+        for path in ["check-health", "sync-profile", "repair"] {
+            let response = command(path, path).await;
+            response.assert_status(200);
+            if normalized_contract {
+                openapi::assert_response(&response, "post", &format!("/workspaces/{{workspace}}/telegram/{path}"), 200);
+            }
+        }
+        let rotation = "webhook/rotate-secret";
+        command(rotation, "fixture-rotation").await.assert_status(422);
+        let staged = writes.lock().unwrap().last().unwrap()["secret_token"].as_str().unwrap().to_owned();
+        assert!(staged != SECRET, "Rotate to a new credential");
+        for (index, secret) in [SECRET, staged.as_str()].into_iter().enumerate() {
+            app.post(HOOK).header("x-telegram-bot-api-secret-token", secret)
+                .json(telegram_message(108 + index as u64, 10 + index as u64, 13, "untrusted")).await.assert_status(200);
+        }
+        // The retry reuses the candidate, and subsequent replays never set the webhook again.
+        for _ in 0..2 {
+            let response = command(rotation, "fixture-rotation").await;
+            response.assert_status(200);
+            if normalized_contract {
+                openapi::assert_response(&response, "post",
+                    "/workspaces/{workspace}/telegram/webhook/rotate-secret", 200);
+            }
+        }
+        {
+            let sent = writes.lock().unwrap();
+            let tokens: Vec<_> = sent.iter().filter_map(|row| row["secret_token"].as_str()).collect();
+            assert!(tokens.len() == 2 && tokens.iter().all(|token| *token == staged));
+        }
+        app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
+            .json(telegram_message(110, 12, 13, "untrusted")).await.assert_status(401);
+        app.post(HOOK).header("x-telegram-bot-api-secret-token", staged)
+            .json(telegram_message(110, 12, 13, "untrusted")).await.assert_status(200);
         bot.abort();
     }).await;
 }

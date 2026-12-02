@@ -6,14 +6,15 @@ use crate::http::handlers::api_v1::telegram_ops as telegram;
 pub(super) fn register(router: &mut Router) {
     router.prefix("/workspaces/{workspace}/telegram").group(|router| {
         router.get("/diagnostics", telegram::diagnostics);
-        router.post("/health-check", telegram::health);
-        router.post("/profile-sync", telegram::configure);
+        router.post("/check-health", telegram::health);
+        router.post("/sync-profile", telegram::configure);
         router.put("/webhook", telegram::configure);
+        router.post("/webhook/rotate-secret", telegram::rotate_secret);
         router.get("/receipts", telegram::receipts);
         router.get("/deliveries", telegram::deliveries);
         router.post("/receipts/{receipt}/replay", telegram::recover);
         router.post("/deliveries/{delivery}/retry", telegram::recover);
-        router.post("/repairs", telegram::repair);
+        router.post("/repair", telegram::repair);
         router.post("/test-deliveries", telegram::test_delivery);
     });
 }

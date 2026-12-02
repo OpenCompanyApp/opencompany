@@ -63,10 +63,17 @@ impl TelegramSettings {
         &self,
         connection: &Connection,
     ) -> Result<Telegram, opencompany_channels::Error> {
-        let mut config = Config::hosted(
-            connection.config.api_key.clone(),
-            connection.config.webhook_secret.clone(),
-        )?;
+        self.adapter_with_secret(connection, &connection.config.webhook_secret)
+    }
+
+    /// Construct the adapter with a credential already selected by the
+    /// verified ingress header or the staged registration command.
+    pub fn adapter_with_secret(
+        &self,
+        connection: &Connection,
+        secret: &str,
+    ) -> Result<Telegram, opencompany_channels::Error> {
+        let mut config = Config::hosted(connection.config.api_key.clone(), secret.to_owned())?;
         if let Some(base) = &self.api_base {
             config.api_base = base.clone();
         }
@@ -95,6 +102,7 @@ fn enrichment_brain(env: &Env, provider: &str, model_var: &str) -> Option<String
 pub(crate) struct ConnectionConfig {
     pub api_key: String,
     pub webhook_secret: String,
+    pub pending_webhook_rotation: Option<WebhookRotation>,
     #[serde(default)]
     pub bot_username: Option<String>,
     #[serde(default)]
@@ -105,6 +113,13 @@ pub(crate) struct ConnectionConfig {
     allowed_users: serde_json::Value,
     #[serde(default)]
     allowed_telegram_users: serde_json::Value,
+}
+
+/// An encrypted replacement accepted during a potentially ambiguous Bot API update.
+#[derive(Deserialize, serde::Serialize)]
+pub(crate) struct WebhookRotation {
+    pub intent: String,
+    pub secret: String,
 }
 
 impl ConnectionConfig {
@@ -190,4 +205,73 @@ impl ChatAdapterSettings for StoredSettings {
             .await?
             .and_then(|row| decode(&encrypter, row)))
     }
+}
+
+/// Assign one candidate to an authorized intent. The caller commits this
+/// before contacting Telegram so both credentials can authenticate ingress.
+pub(crate) async fn stage_rotation(
+    scope: &WorkspaceScope,
+    id: &str,
+    intent: &str,
+) -> laravel::Result<()> {
+    change_rotation(scope, id, intent, false).await
+}
+
+/// Promote the registered credential after Telegram confirms the update.
+pub(crate) async fn finish_rotation(
+    scope: &WorkspaceScope,
+    id: &str,
+    intent: &str,
+) -> laravel::Result<()> {
+    change_rotation(scope, id, intent, true).await
+}
+
+async fn change_rotation(
+    scope: &WorkspaceScope,
+    id: &str,
+    intent: &str,
+    finish: bool,
+) -> laravel::Result<()> {
+    use crate::models::telegram;
+    let row = telegram::lock_setting(scope, id)
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    let encrypter = Encrypter::from_config(&laravel::config().app)?;
+    let plain = encrypter
+        .decrypt_string(&row.config)
+        .map_err(|_| laravel::Error::msg("Unable to read Telegram settings."))?;
+    let mut fields: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&plain)
+        .map_err(|_| laravel::Error::msg("Unable to read Telegram settings."))?;
+    let pending = fields.get("pending_webhook_rotation");
+    let existing = pending.and_then(|value| value["intent"].as_str());
+    if finish {
+        let secret = pending
+            .filter(|_| existing == Some(intent))
+            .and_then(|value| value["secret"].as_str())
+            .ok_or_else(|| laravel::abort(409))?
+            .to_owned();
+        fields.insert("webhook_secret".into(), secret.into());
+        fields.remove("pending_webhook_rotation");
+    } else if let Some(existing) = existing {
+        return if existing == intent {
+            Ok(())
+        } else {
+            Err(laravel::abort(409))
+        };
+    } else {
+        let rotation = WebhookRotation {
+            intent: intent.to_owned(),
+            secret: format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()),
+        };
+        fields.insert(
+            "pending_webhook_rotation".into(),
+            serde_json::to_value(rotation)?,
+        );
+    }
+    telegram::save_setting(
+        scope,
+        id,
+        encrypter.encrypt_string(&serde_json::to_string(&fields)?)?,
+    )
+    .await
 }

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::{
     operations::profile_resource,
-    settings::{ChatAdapterSettings, StoredSettings, TelegramSettings},
+    settings::{ChatAdapterSettings, StoredSettings, TelegramSettings, finish_rotation},
 };
 use crate::{
     domains::chat::invalid,
@@ -40,12 +40,58 @@ pub(crate) async fn run(
     config: &TelegramSettings,
     action: Action,
 ) -> laravel::Result<Value> {
+    if matches!(action, Action::Register) {
+        return telegram::serialize_setup(scope, async || {
+            run_inner(scope, setting, config, action, None).await
+        })
+        .await;
+    }
+    run_inner(scope, setting, config, action, None).await
+}
+
+/// Register the previously committed candidate. Any ambiguous provider
+/// result retains both valid proofs for a retry of the same intent.
+pub(crate) async fn rotate(
+    scope: &WorkspaceScope,
+    setting: &str,
+    config: &TelegramSettings,
+    intent: &str,
+) -> laravel::Result<Value> {
+    telegram::serialize_setup(scope, async || {
+        let profile = run_inner(scope, setting, config, Action::Register, Some(intent)).await?;
+        finish_rotation(scope, setting, intent).await?;
+        Ok(profile)
+    })
+    .await
+}
+
+async fn run_inner(
+    scope: &WorkspaceScope,
+    setting: &str,
+    config: &TelegramSettings,
+    action: Action,
+    intent: Option<&str>,
+) -> laravel::Result<Value> {
     let bad = |_| invalid("telegram", "Could not complete the Telegram operation.");
+    if matches!(action, Action::Register) {
+        telegram::lock_setting(scope, setting)
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+    }
     let row = StoredSettings
         .connection(scope, setting)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    let adapter = config.adapter(&row).map_err(bad)?;
+    let pending = row.config.pending_webhook_rotation.as_ref();
+    let adapter = match (action, intent, pending) {
+        (Action::Register, Some(intent), Some(rotation)) if rotation.intent == intent => {
+            config.adapter_with_secret(&row, &rotation.secret)
+        }
+        (Action::Register, None, None) => config.adapter(&row),
+        (Action::Register, _, _) => return Err(laravel::abort(409)),
+        _ => config.adapter(&row),
+    }
+    .map_err(bad)?;
     let bot = adapter.identity().await.map_err(bad)?;
     let base = laravel::config().app.url.to_string();
     let webhook = url::Url::parse(&base)

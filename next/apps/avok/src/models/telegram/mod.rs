@@ -68,3 +68,50 @@ pub(crate) async fn enabled_setting(
         .first()
         .await
 }
+
+/// Lock the enabled bot configuration before editing encrypted fields. Other
+/// provider settings are preserved by editing the locked row's JSON.
+pub(crate) async fn lock_setting(
+    scope: &crate::models::workspace_scope::WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<Setting>> {
+    use crate::models::workspace_scope::WorkspaceScope;
+    Ok(WorkspaceScope::lock::<Setting>(scope, id.to_owned())
+        .await?
+        .filter(|row| row.enabled && row.integration_id == "telegram"))
+}
+
+/// Persist only the encrypted integration payload in the active scope.
+pub(crate) async fn save_setting(
+    scope: &crate::models::workspace_scope::WorkspaceScope,
+    id: &str,
+    encrypted: String,
+) -> laravel::Result<()> {
+    use crate::models::workspace_scope::{ScopedChanges, WorkspaceScope};
+    WorkspaceScope::update::<Setting>(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default().set(Setting::config, encrypted)?,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Serialize bot configuration commands without holding the workspace lock
+/// while Telegram responds. Webhook receipts can continue committing.
+pub(crate) async fn serialize_setup<
+    T: Send,
+    F: std::future::Future<Output = laravel::Result<T>> + Send,
+>(
+    scope: &crate::models::workspace_scope::WorkspaceScope,
+    operation: impl FnOnce() -> F + Send,
+) -> laravel::Result<T> {
+    use crate::models::workspace_scope::WorkspaceScope;
+    WorkspaceScope::transaction(|| {
+        Box::pin(async move {
+            WorkspaceScope::serialize_workspace(scope, "telegram-setup").await?;
+            Box::pin(operation()).await
+        })
+    })
+    .await
+}

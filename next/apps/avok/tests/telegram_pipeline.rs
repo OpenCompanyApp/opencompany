@@ -84,3 +84,61 @@ async fn live_telegram_identity_smoke() {
     let bot = Telegram::new(Config::hosted(token, "avok_live_test".into()).unwrap()).unwrap();
     assert!(bot.identity().await.is_ok(), "Telegram getMe failed");
 }
+
+#[path = "support/openapi.rs"]
+mod openapi;
+
+/// Exercise the post-normalization routes through Avok's actual middleware.
+#[tokio::test]
+async fn telegram_commands_use_the_normalized_paths() {
+    use laravel::{
+        config::Env,
+        crypt::{Cipher, Encrypter},
+        testing::MakesHttpRequests,
+    };
+    let key = Encrypter::generate_key(Cipher::Aes256Cbc);
+    let env = Env::from_iter([
+        ("APP_ENV", "testing"),
+        ("APP_URL", "http://localhost"),
+        ("APP_KEY", key.as_str()),
+        ("SESSION_DRIVER", "memory"),
+        ("CACHE_STORE", "memory"),
+        (
+            "DATABASE_URL",
+            "postgres://fixture@localhost/telegram_contract_test",
+        ),
+    ]);
+    let app = app::app::configure(env).unwrap().create();
+    let workspace = uuid::Uuid::nil();
+    for command in [
+        "check-health",
+        "sync-profile",
+        "webhook/rotate-secret",
+        "repair",
+    ] {
+        let response = app
+            .post(format!("/api/v1/workspaces/{workspace}/telegram/{command}"))
+            .await;
+        response.assert_status(419);
+        if std::env::var_os("OPENCOMPANY_OPENAPI_TEST_BUNDLE").is_some() {
+            openapi::assert_response(
+                &response,
+                "post",
+                &format!("/workspaces/{{workspace}}/telegram/{command}"),
+                419,
+            );
+        }
+    }
+    for previous in [
+        "health-check",
+        "profile-sync",
+        "webhook/secret-rotation",
+        "repairs",
+    ] {
+        app.post(format!(
+            "/api/v1/workspaces/{workspace}/telegram/{previous}"
+        ))
+        .await
+        .assert_status(404);
+    }
+}

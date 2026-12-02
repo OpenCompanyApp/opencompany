@@ -337,3 +337,43 @@ pub(crate) async fn test_delivery(
     .await?;
     Ok(Response::new((status, body)))
 }
+
+/// Rotate the owned bot's secret under a replayable intent. Staging commits
+/// before the provider call, preserving ingress even if that call times out.
+pub(crate) async fn rotate_secret(
+    workspace: AuthorizedWorkspace,
+    principal: Principal,
+    config: laravel::container::Inject<crate::domains::telegram::settings::TelegramSettings>,
+    request: Request,
+) -> laravel::Result<Json<Value>> {
+    use crate::domains::{
+        telegram::{settings::stage_rotation, setup},
+        workspace_admin,
+    };
+    workspace_admin::authorize(&workspace, &principal, "settings.update", workspace.facts())
+        .await?;
+    let scope = workspace.scope();
+    let setting = operations::setting(scope).await?;
+    let intent = replay::fingerprint(scope, principal.id(), &request)?;
+    telegram::serialize_setup(scope, async || {
+        let at = laravel::time::tz::TimeZone::UTC.to_datetime(laravel::now().timestamp());
+        if crate::models::api_replays::receipt(scope, &intent, at)
+            .await?
+            .is_none()
+        {
+            stage_rotation(scope, &setting, &intent).await?;
+        }
+        Ok(())
+    })
+    .await?;
+    let (_, body) = replay::command(scope, principal.id(), &request, &Value::Null, || {
+        Box::pin(async {
+            Ok((
+                StatusCode::OK,
+                Json(setup::rotate(scope, &setting, &config, &intent).await?),
+            ))
+        })
+    })
+    .await?;
+    Ok(body)
+}

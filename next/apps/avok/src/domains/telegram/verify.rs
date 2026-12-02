@@ -34,18 +34,34 @@ pub(crate) async fn webhook(
         .candidates()
         .await?
         .into_iter()
-        .filter(|row| {
-            bool::from(
-                digest
-                    .as_slice()
-                    .ct_eq(Sha256::digest(row.config.webhook_secret.as_bytes()).as_slice()),
-            )
+        .filter_map(|row| {
+            let matches = |secret: &str| {
+                bool::from(
+                    digest
+                        .as_slice()
+                        .ct_eq(Sha256::digest(secret.as_bytes()).as_slice()),
+                )
+            };
+            let current = matches(&row.config.webhook_secret);
+            let pending = row
+                .config
+                .pending_webhook_rotation
+                .as_ref()
+                .filter(|rotation| matches(&rotation.secret));
+            let secret = if current {
+                row.config.webhook_secret.clone()
+            } else {
+                pending?.secret.clone()
+            };
+            Some((row, secret))
         });
-    let row = matches
+    let (row, secret) = matches
         .next()
         .filter(|_| matches.next().is_none())
         .ok_or_else(|| laravel::abort(401))?;
-    let adapter = config.adapter(&row).map_err(|_| laravel::abort(401))?;
+    let adapter = config
+        .adapter_with_secret(&row, &secret)
+        .map_err(|_| laravel::abort(401))?;
     let method = request.method().clone();
     let headers = request.headers().clone();
     let body = to_bytes(request.into_body(), 1024 * 1024)
