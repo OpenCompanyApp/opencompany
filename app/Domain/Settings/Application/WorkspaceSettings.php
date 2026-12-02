@@ -32,7 +32,13 @@ class WorkspaceSettings
             }
         }
 
-        AppSetting::setMany($filtered, $category);
+        // An explicitly cleared setting inherits its default. The stored JSON
+        // column cannot hold SQL NULL, so remove the override within this tenant.
+        $cleared = array_filter($filtered, static fn (mixed $value): bool => $value === null);
+        if ($cleared !== []) {
+            AppSetting::forWorkspace()->where('category', $category)->whereIn('key', array_keys($cleared))->delete();
+        }
+        AppSetting::setMany(array_diff_key($filtered, $cleared), $category);
 
         // Reset embedding data when the model changes — old vectors are
         // incompatible with the new model's vector space.

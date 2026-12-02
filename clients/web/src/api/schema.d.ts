@@ -5062,6 +5062,7 @@ export interface components {
             level: "allow" | "require_approval" | "block";
             cost_threshold?: number | null;
         };
+        /** @description Omitted fields keep their values. Null removes an override for a nullable field and restores its default. */
         WorkspaceSettingsPatch: {
             organization?: {
                 org_name?: string | null;

@@ -101,11 +101,17 @@ class WorkspaceAdminContractTest extends TestCase
             'organization' => ['org_timezone' => 'not-a-timezone'],
         ])->assertJsonValidationErrors(['agents.auto_spawn', 'organization.org_timezone']);
         $this->callAdmin('PATCH', '/settings', 200, [
-            'organization' => ['org_name' => 'Acme'],
+            'organization' => ['org_name' => 'Acme', 'org_email' => 'workspace@example.test'],
+            'web' => ['web_country' => 'BE'],
             'policies' => ['action_policies' => [
                 ['id' => 'test-policy', 'name' => 'Test policy', 'pattern' => 'read:*', 'level' => 'require_approval', 'cost_threshold' => 3],
             ]],
         ])->assertJsonPath('organization.org_name', 'Acme')->assertJsonPath('policies.action_policies.0.cost_threshold', 3);
+        $this->callAdmin('PATCH', '/settings', 200, [
+            'organization' => ['org_email' => null],
+            'web' => ['web_country' => null],
+        ])->assertJsonPath('organization.org_email', '')->assertJsonPath('web.web_country', null)
+            ->assertJsonPath('organization.org_name', 'Acme');
         $this->callAdmin('GET', '/settings', 200)->assertJsonPath('organization.org_name', 'Acme')
             ->assertJsonPath('organization.org_timezone', $initial->json('organization.org_timezone'));
     }

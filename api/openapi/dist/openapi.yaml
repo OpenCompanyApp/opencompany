@@ -14272,6 +14272,7 @@ components:
             - type: 'null'
     WorkspaceSettingsPatch:
       type: object
+      description: Omitted fields keep their values. Null removes an override for a nullable field and restores its default.
       additionalProperties: false
       properties:
         organization:
