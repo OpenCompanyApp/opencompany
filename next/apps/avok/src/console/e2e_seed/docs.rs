@@ -31,7 +31,7 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
         .await?;
         if docs::versions(scope, &document.id).await?.is_empty() {
             document.content = "The original lighthouse draft.".to_owned();
-            docs::snapshot(scope, &document, owner, Some("Initial draft")).await?;
+            docs::snapshot(scope, &document, owner, Some("Initial draft"), None).await?;
         }
         Ok(())
     })

@@ -65,6 +65,16 @@ pub(super) trait Mount: Send + Sync {
 /// Effect passed from the shell to a mount. No adapter can fall back to an
 /// operating-system write or reinterpret the target as another workspace.
 pub(super) enum Write {
+    Content {
+        text: String,
+        version: Option<String>,
+        mode: WriteMode,
+    },
+    Edits {
+        version: Option<String>,
+        edits: Vec<Anchor>,
+        preview: bool,
+    },
     Overwrite {
         bytes: Vec<u8>,
         version: Option<String>,
@@ -92,8 +102,8 @@ pub(super) enum Write {
 impl Write {
     pub(super) fn operation(&self) -> &'static str {
         match self {
-            Self::Overwrite { .. } => "write",
-            Self::Patch { .. } => "patch",
+            Self::Overwrite { .. } | Self::Content { .. } => "write",
+            Self::Patch { .. } | Self::Edits { .. } => "patch",
             Self::Directory => "mkdir",
             Self::Create | Self::Touch => "touch",
             Self::Remove { .. } => "remove",
@@ -104,10 +114,27 @@ impl Write {
     }
 }
 
+/// Whole-content replacement mode from the direct tool.
+pub(super) enum WriteMode {
+    Create,
+    Overwrite,
+    Append,
+}
+
+/// One explicit anchored edit from the recorded tool schema.
+#[derive(serde::Deserialize)]
+pub(super) struct Anchor {
+    pub old_text: String,
+    pub new_text: String,
+    #[serde(default)]
+    pub replace_all: bool,
+}
+
 /// A mount supplies object identity from its authorized domain result.
 pub(super) struct Changed {
     pub entry: Entry,
     pub status: &'static str,
+    pub detail: serde_json::Value,
 }
 
 /// A virtual collection page before the facade seals its cursor.

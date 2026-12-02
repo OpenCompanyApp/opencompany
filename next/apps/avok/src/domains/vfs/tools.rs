@@ -58,6 +58,7 @@ pub fn register_tools(
     mounts
         .register("/lists", super::lists::ListsMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
+    super::direct::register(registry, &mounts, events, &encryption)?;
     registry.register(Arc::new(ShellTool {
         events,
         encryption,
@@ -116,7 +117,8 @@ impl Tool for ShellTool {
         call: RegistryCall<'_>,
     ) -> laravel::Result<Value> {
         let start = Instant::now();
-        let actor = Binding::new(context).map_err(|error| laravel::Error::msg(error.message))?;
+        let actor = Binding::new(context, self.events)
+            .map_err(|error| laravel::Error::msg(error.message))?;
         let command = args["command"].as_str().unwrap_or_default().trim();
         if command.is_empty() {
             return Ok(failure(ShellError::invalid(
@@ -127,7 +129,7 @@ impl Tool for ShellTool {
         let executable: Vec<_> = definitions
             .iter()
             .filter(|definition| {
-                !definition.name.starts_with("vfs_")
+                definition.name != "vfs_exec"
                     && vfs_shell::reference()
                         .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
             })

@@ -2,14 +2,14 @@
 //! projection and never retrieves personal email or credential fields.
 
 use async_trait::async_trait;
-use serde_json::json;
-use vfs_shell::{Content, Entry, FileKind, ShellError};
+use serde_json::{Value, json};
+use vfs_shell::{Content, Entry, FileKind, PageLimits, ShellError};
 
 use crate::domains::workspace_view::WorkspaceView;
 
 use super::{
     Binding,
-    mounts::{Mount, content, domain_error, entry, not_found, not_readable},
+    mounts::{Mount, ReadChunk, content, domain_error, entry, not_found, not_readable},
 };
 
 /// Read-only workspace-scoped settings and directory snapshot.
@@ -37,7 +37,11 @@ impl Mount for WorkspaceMount {
         } else {
             return Err(not_found(path));
         };
-        Ok(entry(path, kind))
+        let mut item = entry(path, kind);
+        if relative == "members.json" {
+            item.metadata.insert("paged_collection".into(), json!(true));
+        }
+        Ok(item)
     }
 
     async fn list(
@@ -84,10 +88,93 @@ impl Mount for WorkspaceMount {
             .map_err(|_| ShellError::invalid("Workspace metadata is unavailable."))?;
         content(path, bytes, None, ceiling)
     }
+    /// Each page is a self-contained JSON document. The position is the pair
+    /// defining stable directory order, and the host binds it to this actor.
+    async fn page(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        limits: PageLimits,
+        state: Option<Value>,
+    ) -> Result<Option<ReadChunk>, ShellError> {
+        if relative != "members.json" {
+            return Ok(None);
+        }
+        let view = view(actor, path).await?;
+        let mut members = view
+            .members()
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        let after = state
+            .map(serde_json::from_value::<MemberPosition>)
+            .transpose()
+            .map_err(|_| ShellError::invalid("Invalid members cursor."))?;
+        members.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
+        let selected = members.iter().filter(|member| {
+            after
+                .as_ref()
+                .is_none_or(|after| (&member.name, &member.id) > (&after.name, &after.id))
+        });
+        let mut people = Vec::<String>::new();
+        let mut agents = Vec::<String>::new();
+        const PREFIX: &str = "{\"members\":[";
+        const MIDDLE: &str = "],\"agents\":[";
+        const SUFFIX: &str = "],\"email_redaction\":\"Member email addresses are redacted.\"}";
+        let mut size = PREFIX.len() + MIDDLE.len() + SUFFIX.len();
+        let max_entries = limits.entries.min(limits.scanned);
+        let mut next = None;
+        let mut edge = None;
+        for member in selected {
+            let count = people.len() + agents.len();
+            let bucket = if member.kind == "agent" {
+                &mut agents
+            } else {
+                &mut people
+            };
+            let body = serde_json::to_string(member)
+                .map_err(|_| ShellError::invalid("Member metadata is unavailable."))?;
+            let next_size = size.saturating_add(body.len() + usize::from(!bucket.is_empty()));
+            if count == max_entries || next_size > limits.bytes {
+                if count == 0 {
+                    return Err(ShellError::invalid(
+                        "A member record exceeds the byte budget. Raise maxBytes to continue.",
+                    ));
+                }
+                next = edge;
+                break;
+            }
+            size = next_size;
+            bucket.push(body);
+            edge = Some(json!({"name": member.name, "id": member.id}));
+        }
+        if size > limits.bytes {
+            return Err(ShellError::invalid(
+                "The member envelope exceeds the byte budget.",
+            ));
+        }
+        let bytes = format!(
+            "{PREFIX}{}{MIDDLE}{}{SUFFIX}",
+            people.join(","),
+            agents.join(",")
+        )
+        .into_bytes();
+        Ok(Some(ReadChunk {
+            bytes,
+            next,
+            returned: people.len() + agents.len(),
+        }))
+    }
 }
 
 async fn view(actor: &Binding<'_>, path: &str) -> Result<WorkspaceView, ShellError> {
     WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))
+}
+
+#[derive(serde::Deserialize)]
+struct MemberPosition {
+    name: String,
+    id: String,
 }

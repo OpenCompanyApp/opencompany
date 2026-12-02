@@ -18,7 +18,7 @@ use super::Binding;
 /// operation and path within the call, while failures are recorded separately.
 #[derive(Default)]
 pub(super) struct Audit {
-    seen: BTreeSet<(&'static str, String)>,
+    seen: BTreeSet<(String, String)>,
     events: Vec<EventEnvelope>,
 }
 
@@ -26,18 +26,18 @@ impl Audit {
     pub(super) fn record(
         &mut self,
         actor: &Binding<'_>,
-        operation: &'static str,
+        operation: &str,
         path: &str,
         elapsed_from: Instant,
         details: Result<Option<&Entry>, &ShellError>,
     ) -> laravel::Result<()> {
-        if details.is_ok() && !self.seen.insert((operation, path.to_owned())) {
+        if details.is_ok() && !self.seen.insert((operation.to_owned(), path.to_owned())) {
             return Ok(());
         }
         let entry = details.as_ref().ok().copied().flatten();
         let error = details.err();
         let denied = error.is_some_and(|e| e.code == "permission_denied");
-        let (kind, effect) = if operation == "vfs_exec" {
+        let (kind, effect) = if operation.starts_with("vfs_") {
             ("vfs.tool_call", None)
         } else if denied {
             ("vfs.denied", Some("read"))
@@ -113,7 +113,7 @@ impl Audit {
     pub(super) fn failure(
         &mut self,
         actor: &Binding<'_>,
-        operation: &'static str,
+        operation: &str,
         path: &str,
         start: Instant,
         class: Option<&str>,
@@ -155,6 +155,14 @@ pub(super) fn mutation(
     let entry = &changed.entry;
     let noun = if entry.kind == vfs_shell::FileKind::Directory {
         "directory"
+    } else if matches!(
+        entry
+            .metadata
+            .get("backend_type")
+            .and_then(serde_json::Value::as_str),
+        Some("data_table_row" | "list_item" | "task")
+    ) {
+        "record"
     } else {
         "file"
     };
