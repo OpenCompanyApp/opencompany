@@ -1,0 +1,33 @@
+{
+  "id": "msg_fixture",
+  "stop_reason": "tool_use",
+  "usage": {
+    "input_tokens": 15,
+    "output_tokens": 9,
+    "cache_read_input_tokens": 5,
+    "cache_creation_input_tokens": 7
+  },
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "Check weather.",
+      "signature": "signed-fixture"
+    },
+    {
+      "type": "redacted_thinking",
+      "data": "opaque-redacted"
+    },
+    {
+      "type": "text",
+      "text": "Checking…"
+    },
+    {
+      "type": "tool_use",
+      "id": "toolu_fixture",
+      "name": "weather",
+      "input": {
+        "city": "Paris"
+      }
+    }
+  ]
+}

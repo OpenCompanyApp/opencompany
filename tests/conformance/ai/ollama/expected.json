@@ -1,0 +1,90 @@
+{
+  "events": [
+    {
+      "type": "reasoning_delta",
+      "index": 0,
+      "delta": "Check."
+    },
+    {
+      "type": "text_delta",
+      "index": 1,
+      "delta": "Checking…"
+    },
+    {
+      "type": "reasoning_end",
+      "index": 0,
+      "block": {
+        "text": "Check."
+      }
+    },
+    {
+      "type": "tool_call_start",
+      "index": 2,
+      "id": "local-ollama-call:0",
+      "name": "weather"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 2,
+      "delta": "{\"city\":\"Paris\"}"
+    },
+    {
+      "type": "tool_call_end",
+      "index": 2,
+      "call": {
+        "id": "local-ollama-call:0",
+        "name": "weather",
+        "arguments": {
+          "city": "Paris"
+        }
+      }
+    },
+    {
+      "type": "usage",
+      "usage": {
+        "input": 32,
+        "output": 7,
+        "reasoning": 0,
+        "cache_read": 0,
+        "cache_write": 0
+      }
+    },
+    {
+      "type": "stop",
+      "reason": "tool_calls"
+    }
+  ],
+  "response": {
+    "content": [
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "Check."
+        }
+      },
+      {
+        "type": "text",
+        "text": "Checking…"
+      },
+      {
+        "type": "tool_call",
+        "call": {
+          "id": "local-ollama-call:0",
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input": 32,
+      "output": 7,
+      "reasoning": 0,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "stop_reason": "tool_calls",
+    "metadata": {}
+  }
+}

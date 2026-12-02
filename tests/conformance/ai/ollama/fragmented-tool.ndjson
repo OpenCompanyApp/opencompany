@@ -1,0 +1,4 @@
+{"message":{"role":"assistant","tool_calls":[{"id":"call_fixture","function":{"name":"weather"}}]},"done":false}
+{"message":{"role":"assistant","tool_calls":[{"function":{"arguments":{"unit":"C"}}}]},"done":false}
+{"message":{"role":"assistant","tool_calls":[{"function":{"arguments":"{\"city\":"}}]},"done":false}
+{"message":{"role":"assistant","tool_calls":[{"function":{"arguments":"\"Paris\"}"}}]},"done_reason":"tool_calls","done":true,"prompt_eval_count":13,"eval_count":9}

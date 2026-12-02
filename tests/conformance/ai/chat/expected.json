@@ -1,0 +1,127 @@
+{
+  "events": [
+    {
+      "type": "reasoning_delta",
+      "index": 0,
+      "delta": "First."
+    },
+    {
+      "type": "text_delta",
+      "index": 1,
+      "delta": "Checking…"
+    },
+    {
+      "type": "tool_call_start",
+      "index": 2,
+      "id": "call_fixture",
+      "name": "weather"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 2,
+      "delta": "{\"city\":"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 2,
+      "delta": "\"Paris\"}"
+    },
+    {
+      "type": "reasoning_end",
+      "index": 0,
+      "block": {
+        "text": "First.",
+        "replay": {
+          "type": "chat_details",
+          "data": [
+            {
+              "type": "reasoning.text",
+              "text": "First.",
+              "index": 0,
+              "format": "example-v1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "tool_call_end",
+      "index": 2,
+      "call": {
+        "id": "call_fixture",
+        "name": "weather",
+        "arguments": {
+          "city": "Paris"
+        }
+      }
+    },
+    {
+      "type": "usage",
+      "usage": {
+        "input": 21,
+        "output": 8,
+        "reasoning": 2,
+        "cache_read": 3,
+        "cache_write": 5
+      }
+    },
+    {
+      "type": "metadata",
+      "metadata": {
+        "response_id": "gen-fixture",
+        "actual_cost_usd": 0.00017
+      }
+    },
+    {
+      "type": "stop",
+      "reason": "tool_calls"
+    }
+  ],
+  "response": {
+    "content": [
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "First.",
+          "replay": {
+            "type": "chat_details",
+            "data": [
+              {
+                "type": "reasoning.text",
+                "text": "First.",
+                "index": 0,
+                "format": "example-v1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "text",
+        "text": "Checking…"
+      },
+      {
+        "type": "tool_call",
+        "call": {
+          "id": "call_fixture",
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input": 21,
+      "output": 8,
+      "reasoning": 2,
+      "cache_read": 3,
+      "cache_write": 5
+    },
+    "stop_reason": "tool_calls",
+    "metadata": {
+      "response_id": "gen-fixture",
+      "actual_cost_usd": 0.00017
+    }
+  }
+}

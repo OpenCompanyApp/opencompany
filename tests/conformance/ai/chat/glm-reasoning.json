@@ -1,0 +1,25 @@
+{
+  "content": [
+    {
+      "type": "reasoning",
+      "block": {
+        "text": "17 × 19 = 17 × 20 - 17 = 340 - 17 = 323"
+      }
+    },
+    {
+      "type": "text",
+      "text": "323"
+    }
+  ],
+  "usage": {
+    "input": 26,
+    "output": 26,
+    "reasoning": 23,
+    "cache_read": 0,
+    "cache_write": 0
+  },
+  "stop_reason": "stop",
+  "metadata": {
+    "response_id": "fixture-request-1"
+  }
+}

@@ -1,0 +1,20 @@
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"17"}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" × 19 = "}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"17 × 20"}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" - 17"}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" = 340 - 17 = 3"}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"23"}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"323","reasoning_content":""}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}],"id":"fixture-request-1"}
+
+data: {"model":"glm-5.3","choices":[{"index":0,"finish_reason":"stop","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":26,"completion_tokens":26,"total_tokens":52,"prompt_tokens_details":{"cached_tokens":0},"completion_tokens_details":{"reasoning_tokens":23}},"id":"fixture-request-1"}
+
+data: [DONE]
+

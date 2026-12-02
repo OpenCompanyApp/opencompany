@@ -1,0 +1,25 @@
+{
+  "content": [
+    {
+      "type": "tool_call",
+      "call": {
+        "id": "fixture-call-2",
+        "name": "lookup_temperature",
+        "arguments": {
+          "city": "Paris"
+        }
+      }
+    }
+  ],
+  "usage": {
+    "input": 168,
+    "output": 11,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 0
+  },
+  "stop_reason": "tool_calls",
+  "metadata": {
+    "response_id": "fixture-request-1"
+  }
+}

@@ -1,0 +1,8 @@
+data: {"responseId":"gemini-fixture","candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"Check.","thought":true,"thoughtSignature":"gem-thought"}]}}]}
+
+data: {"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"Checking…","thoughtSignature":"gem-text"}]}}]}
+
+data: {"candidates":[{"index":0,"content":{"role":"model","parts":[{"functionCall":{"name":"weather","args":{"city":"Paris"},"id":"gem_fixture"},"thoughtSignature":"gem-call"}]}}]}
+
+data: {"usageMetadata":{"promptTokenCount":38,"candidatesTokenCount":7,"thoughtsTokenCount":5,"cachedContentTokenCount":9},"candidates":[{"index":0,"content":{"role":"model","parts":[]},"finishReason":"STOP"}]}
+

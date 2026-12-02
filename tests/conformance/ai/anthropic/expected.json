@@ -1,0 +1,132 @@
+{
+  "events": [
+    {
+      "type": "reasoning_delta",
+      "index": 0,
+      "delta": "Check weather."
+    },
+    {
+      "type": "reasoning_end",
+      "index": 0,
+      "block": {
+        "text": "Check weather.",
+        "replay": {
+          "type": "anthropic_signature",
+          "data": "signed-fixture"
+        }
+      }
+    },
+    {
+      "type": "reasoning_end",
+      "index": 1,
+      "block": {
+        "text": "",
+        "replay": {
+          "type": "anthropic_redacted",
+          "data": "opaque-redacted"
+        }
+      }
+    },
+    {
+      "type": "text_delta",
+      "index": 2,
+      "delta": "Checking…"
+    },
+    {
+      "type": "tool_call_start",
+      "index": 3,
+      "id": "toolu_fixture",
+      "name": "weather"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 3,
+      "delta": "{\"city\":"
+    },
+    {
+      "type": "tool_call_delta",
+      "index": 3,
+      "delta": "\"Paris\"}"
+    },
+    {
+      "type": "tool_call_end",
+      "index": 3,
+      "call": {
+        "id": "toolu_fixture",
+        "name": "weather",
+        "arguments": {
+          "city": "Paris"
+        }
+      }
+    },
+    {
+      "type": "usage",
+      "usage": {
+        "input": 27,
+        "output": 9,
+        "reasoning": 0,
+        "cache_read": 5,
+        "cache_write": 7
+      }
+    },
+    {
+      "type": "metadata",
+      "metadata": {
+        "response_id": "msg_fixture"
+      }
+    },
+    {
+      "type": "stop",
+      "reason": "tool_calls"
+    }
+  ],
+  "response": {
+    "content": [
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "Check weather.",
+          "replay": {
+            "type": "anthropic_signature",
+            "data": "signed-fixture"
+          }
+        }
+      },
+      {
+        "type": "reasoning",
+        "block": {
+          "text": "",
+          "replay": {
+            "type": "anthropic_redacted",
+            "data": "opaque-redacted"
+          }
+        }
+      },
+      {
+        "type": "text",
+        "text": "Checking…"
+      },
+      {
+        "type": "tool_call",
+        "call": {
+          "id": "toolu_fixture",
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          }
+        }
+      }
+    ],
+    "usage": {
+      "input": 27,
+      "output": 9,
+      "reasoning": 0,
+      "cache_read": 5,
+      "cache_write": 7
+    },
+    "stop_reason": "tool_calls",
+    "metadata": {
+      "response_id": "msg_fixture"
+    }
+  }
+}

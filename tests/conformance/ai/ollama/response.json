@@ -1,0 +1,22 @@
+{
+  "done": true,
+  "done_reason": "stop",
+  "prompt_eval_count": 32,
+  "eval_count": 7,
+  "message": {
+    "role": "assistant",
+    "thinking": "Check.",
+    "content": "Checking…",
+    "tool_calls": [
+      {
+        "function": {
+          "index": 0,
+          "name": "weather",
+          "arguments": {
+            "city": "Paris"
+          }
+        }
+      }
+    ]
+  }
+}
