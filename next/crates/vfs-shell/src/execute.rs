@@ -1,10 +1,19 @@
 //! Virtual command dispatch and per-line execution state. File access,
 //! permissions and approval requests always go through the app facade.
 
+mod archive;
+mod batch;
+mod browse;
 mod discovery;
+mod filters;
+mod find;
 mod glob;
+mod metadata;
+mod mutation;
+mod path_commands;
 mod read;
 mod registry;
+mod search;
 
 pub use registry::{Command as RuntimeCommand, CommandContext, CommandHelp, CommandRegistry};
 
@@ -32,6 +41,8 @@ pub struct Limits {
     pub wall_time: std::time::Duration,
     /// Maximum records returned by a page.
     pub max_entries: usize,
+    /// Maximum matching lines rendered by a search.
+    pub max_matches: usize,
     /// Maximum depth for recursive glob expansion.
     pub max_depth: usize,
     /// Maximum files considered by each bounded recursive operation.
@@ -52,6 +63,7 @@ impl Default for Limits {
             max_steps: 20_000,
             wall_time: std::time::Duration::from_secs(30),
             max_entries: 100,
+            max_matches: 100,
             max_depth: 3,
             max_files: 100,
             read_bytes: 100_000,
@@ -180,6 +192,7 @@ pub fn execute_with_options(
     filesystem.begin_execution(options.mode)?;
     let run = Run {
         mode: options.mode,
+        action_class: crate::effect::declared_action_class(&script, registry),
         successful_items: options
             .resume
             .iter()
@@ -221,7 +234,7 @@ fn run_script(
 ) -> Result<Execution> {
     let mut pending: Option<ShellError> = None;
     let mut metadata = json!([]);
-    for group in script.pipelines {
+    for (group_index, group) in script.pipelines.into_iter().enumerate() {
         if matches!(group.operator, Some(Connector::OnSuccess)) && run.session.last_status != 0
             || matches!(group.operator, Some(Connector::OnFailure)) && run.session.last_status == 0
         {
@@ -230,7 +243,7 @@ fn run_script(
         if let Some(error) = pending.take() {
             run.push_stderr(&error.message);
         }
-        match run.pipeline(&group.stages, registry, commands) {
+        match run.pipeline(&group.stages, registry, commands, group_index) {
             Ok(pipeline) => {
                 pending = pipeline.error;
                 metadata = pipeline.result;
@@ -347,9 +360,28 @@ fn preflight(
             json!({ "command": "tail", "suggestion": "Re-run tail later to see new content." }),
         ));
     }
+    if name == "ln" || name == "touch" {
+        mutation::validate_options(name, words, &command.literal[1..])?;
+    }
+    if name == "xargs" {
+        batch::validate(command, commands, mode)?;
+    }
+    if name == "find" {
+        find::validate(words)?;
+    }
     if !matches!(
         name,
-        "echo" | "printf" | "command" | "true" | "false" | "cd"
+        "echo"
+            | "printf"
+            | "command"
+            | "true"
+            | "false"
+            | "cd"
+            | "test"
+            | "env"
+            | "printenv"
+            | "find"
+            | "xargs"
     ) {
         parse_options(name, spec, words, &command.literal[1..], &command.glob[1..])?;
     }
@@ -376,6 +408,7 @@ fn resolve<'a>(registry: &'a Reference, name: &str) -> Result<(&'a str, &'a Comm
 
 struct Run<'a> {
     mode: ExecutionMode,
+    action_class: &'static str,
     successful_items: BTreeSet<&'a str>,
     seen_items: BTreeSet<String>,
     receipts: Vec<ItemReceipt>,
@@ -437,6 +470,7 @@ impl Run<'_> {
         stages: &[crate::Stage],
         registry: &Reference,
         commands: &CommandRegistry<'_>,
+        group_index: usize,
     ) -> Result<Pipeline> {
         let mut pipeline = Pipeline {
             stdout: Vec::new(),
@@ -509,12 +543,17 @@ impl Run<'_> {
                     run: self,
                     commands,
                     name,
+                    invocation,
                     spec,
                     argv: &words[1..],
                     literal: &command.literal[1..],
                     glob: &command.glob[1..],
                     stdin: &stdin,
+                    has_stdin: i > 0
+                        || command.stdin.is_some()
+                        || redirects.iter().any(|r| r.stream == Stream::Stdin),
                     displaying: last && descriptor.shows_stdout(),
+                    stage: (group_index, i),
                 })
             });
             let (segment, mut error) = match result {
@@ -927,6 +966,7 @@ impl Run<'_> {
             item_key: self.item_key.as_deref(),
             command: self.source,
             subject,
+            action_class: self.action_class,
             path,
         })
     }

@@ -3,8 +3,9 @@
 This framework-free crate executes the ported virtual commands against a
 workspace-bound `Filesystem`. The PHP baseline vectors live under
 `tests/conformance/vfs-shell`. The conformance ratchet replays every shell
-vector and tracks parity gaps by command family and case name. The crate
-also tests individual engines and the host interfaces.
+vector and tracks parity gaps by command family and case name. Mutation,
+browse, limits and paging, long options, and shell cases all pass. The
+crate also tests individual engines and the host interfaces.
 
 ## Syntax and execution
 
@@ -42,6 +43,9 @@ iteration and call-depth limits. The shell executes virtual commands only.
   The app can register permission-filtered tool entries for GIN-2810.
 - The same `Filesystem` instance serves reads, writes and patches.
   Appends and in-place edits pass the version of the bytes they read.
+  Directory creation, touch, copy, move, remove and truncate also stage
+  through this interface. The mount rechecks resource permissions for every
+  effect and handles atomic preconditions, including replacement during move.
   For GIN-2800, the app can supply one copy-on-write overlay per run and
   commit the resulting change set through policy, approval and audit.
 - `execute_with_options` accepts dry-run mode (GIN-2825). The host supplies a
@@ -53,10 +57,14 @@ iteration and call-depth limits. The shell executes virtual commands only.
   (GIN-2820). The runner tags staged effects with that key and returns item
   receipts, including on approval pauses. The host checks receipt scope and
   forwards successful apply receipts only after their effects are durable.
-  Future shell loops and `xargs` can use the same receipt contract.
+  Each `xargs` invocation uses this receipt contract. Its key binds the
+  source stage, enclosing batch, item position and arguments. Host receipts
+  remain scoped to the exact batch and become resumable after durable apply.
 - Mount adapters own authentication and binding of opaque cursor tokens.
-  The pure cursor module checks decoded payloads and binds their state to
-  the path, adapter and actor scope.
+  Listing and read adapters return opaque tokens. The shell's `find`
+  continuation uses the host's cursor codec and binds the decoded state to
+  the roots, exact query and workspace/agent scope. A continuation grants no
+  resource access. Resumed operations repeat normal permission checks.
 
 ## PHP baseline exceptions
 

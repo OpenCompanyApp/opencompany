@@ -31,7 +31,8 @@ pub use execute::{
     execute_with_options,
 };
 pub use filesystem::{
-    Content, Entry, FileKind, Filesystem, PageLimits, ReadPage, WriteAuthorization,
+    Content, Entry, FileKind, Filesystem, ListPage, Mutation, MutationResult, PageLimits, ReadPage,
+    WriteAuthorization,
 };
 pub use lexer::{STATUS_PLACEHOLDER, parse};
 pub use options::{Options, parse_options};

@@ -57,9 +57,52 @@ pub fn classify_effect(line: &str) -> Effect {
     Effect::Read
 }
 
+/// The declared shell action is a floor. The host can raise it according
+/// to the resource paths, and its own commands must apply their own policy.
+pub(crate) fn declared_action_class(
+    script: &crate::Script,
+    registry: &crate::Reference,
+) -> &'static str {
+    let order = [
+        "read",
+        "reversible_edit",
+        "delete",
+        "structural",
+        "governance",
+    ];
+    let mut rank = 1;
+    for stage in script.pipelines.iter().flat_map(|group| &group.stages) {
+        let command = stage.simple();
+        let mut words = command.words.as_slice();
+        let mut literal = command.literal.as_slice();
+        while let Some((name, args)) = words.split_first() {
+            let name = name.strip_prefix("/bin/").unwrap_or(name);
+            let Some((name, spec)) = registry.resolve(name) else {
+                break;
+            };
+            if let Some(position) = order
+                .iter()
+                .position(|class| Some(*class) == spec.action_class.as_deref())
+            {
+                rank = rank.max(position);
+            }
+            if name != "xargs" {
+                break;
+            }
+            let arg_literal = &literal[1..];
+            let Some(next) = inner_command(args, arg_literal) else {
+                break;
+            };
+            words = &args[next..];
+            literal = &arg_literal[next..];
+        }
+    }
+    order[rank]
+}
+
 /// Only explicitly typed xargs words decide the invocation's effect. Values
 /// added from stdin at runtime are literal operands.
-fn inner_command(words: &[String], literal: &[bool]) -> Option<usize> {
+pub(crate) fn inner_command(words: &[String], literal: &[bool]) -> Option<usize> {
     let mut index = 0;
     while let Some(word) = words.get(index) {
         if literal[index] || !word.starts_with('-') || word == "-" {
@@ -70,6 +113,9 @@ fn inner_command(words: &[String], literal: &[bool]) -> Option<usize> {
         }
         if matches!(word.as_str(), "-I" | "-n" | "-d" | "--max-args") {
             index += 2;
+            if index > words.len() {
+                return None;
+            }
             continue;
         }
         if matches!(word.as_str(), "-0" | "--null" | "-r" | "--no-run-if-empty")

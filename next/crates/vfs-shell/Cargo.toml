@@ -11,10 +11,12 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+sha2 = "0.10"
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib"] }
 pcre2 = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-
-[dev-dependencies]
-base64 = "0.22"
-sha2 = "0.10"
