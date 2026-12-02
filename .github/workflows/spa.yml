@@ -139,3 +139,101 @@ jobs:
           for context in clients/web/test-results/*/error-context.md; do
             if [[ -f "$context" ]]; then tail -50 "$context"; fi
           done
+  smoke-rust:
+    name: SPA Playwright smoke (Avok)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: opencompany
+          POSTGRES_PASSWORD: opencompany
+          POSTGRES_DB: avok_e2e_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U opencompany -d avok_e2e_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_URL: http://127.0.0.1:8000
+      DATABASE_URL: postgres://opencompany:opencompany@127.0.0.1:5432/avok_e2e_test
+      SERVER_HOST: 127.0.0.1
+      SERVER_PORT: 8000
+      QUEUE_CONNECTION: database
+      # Exercise the cutover mount. Vite still writes the distribution to public/next.
+      SPA_BASE_PATH: /
+      VITE_SPA_BASE_PATH: /
+      E2E_SPA_BASE_PATH: /
+      SPA_DIST_DIR: ${{ github.workspace }}/public/next
+      E2E_BASE_URL: http://127.0.0.1:8000
+      E2E_SEED_CMD: cd next/apps/avok && ../../target/debug/avok e2e:seed
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_TERM_COLOR: always
+      PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/clients/web/playwright-results.json
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - name: Toolchain
+        working-directory: next
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: next
+      - name: Build Avok
+        working-directory: next
+        run: cargo build --locked --package avok
+      - run: npm ci --workspace @opencompany/web --ignore-scripts
+      - run: npm run build --workspace @opencompany/web
+      - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
+      - name: Install the pinned mruby engine for the developer console
+        run: |
+          set -euo pipefail
+          bash scripts/install-ruby-engine.sh | sed -n '/^RUBY_ENGINE_\(BINARY\|SHA256\)=/p' >> "$GITHUB_ENV"
+      - name: Prepare the Avok database
+        working-directory: next/apps/avok
+        run: |
+          app_key="base64:$(openssl rand -base64 32)"
+          echo "::add-mask::$app_key"
+          echo "APP_KEY=$app_key" >> "$GITHUB_ENV"
+          export APP_KEY="$app_key"
+          ../../target/debug/avok migrate --force
+          ../../target/debug/avok e2e:seed
+      - name: Run smoke tests against Avok
+        run: |
+          (
+            cd next/apps/avok
+            exec ../../target/debug/avok queue:work
+          ) > avok-queue.log 2>&1 &
+          queue_pid=$!
+          (
+            cd next/apps/avok
+            exec ../../target/debug/avok serve
+          ) > avok-server.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" "$queue_pid" 2>/dev/null || true' EXIT
+
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/up" > /dev/null
+          curl --fail --silent --show-error "$E2E_BASE_URL/index.html" > /dev/null
+          kill -0 "$queue_pid"
+          # Global setup calls e2e:seed again through E2E_SEED_CMD.
+          npm run e2e --workspace @opencompany/web -- --reporter=line,json
+      - name: Show Avok logs on failure
+        if: failure()
+        run: |
+          for log in avok-server.log avok-queue.log; do
+            if [[ -f "$log" ]]; then tail -80 "$log"; fi
+          done
+      - name: Upload Avok Playwright results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-avok
+          path: |
+            clients/web/playwright-results.json
+            clients/web/test-results/
+          if-no-files-found: ignore

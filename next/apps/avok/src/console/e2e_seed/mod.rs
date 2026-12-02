@@ -2,6 +2,7 @@
 
 mod account;
 mod agents_people;
+mod chat;
 mod docs;
 mod files_calendar;
 mod integrations;
@@ -58,6 +59,7 @@ pub(super) async fn run() -> laravel::Result<()> {
         AuthorizedWorkspace::read_for_human(&owner.id, Uuid::parse_str(&workspace.id)?).await?;
     agents_people::seed(&authorized, &owner.id).await?;
     account::seed(&authorized, &owner.id).await?;
+    chat::seed(authorized.scope(), &owner.id).await?;
     docs::seed(&authorized, &owner.id).await?;
     tables_lists::seed(authorized.scope(), &owner.id).await?;
     files_calendar::seed(&authorized, &owner.id).await?;
