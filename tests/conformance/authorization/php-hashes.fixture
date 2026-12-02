@@ -1,0 +1,116 @@
+{
+    "policy_version": "2026-11-23.1",
+    "policy_hash": "c99ebb14fbf489d0d919ac3fe6141aaa64ab39b397d3eba477a00cc1849565c6",
+    "entries": [
+        {
+            "entry": {
+                "workspace_id": "ws1",
+                "sequence": 1,
+                "kind": "decision",
+                "action": "policy.edit",
+                "effect": "deny",
+                "reason_code": "capability_required",
+                "reason": "Édition / 管理\u2028blocked",
+                "actor_type": "human",
+                "actor_id": "u-member",
+                "on_behalf_of_id": null,
+                "resource_type": "workspace",
+                "resource_id": "ws1",
+                "policy_version": "2026-11-23.1",
+                "policy_hash": "c99ebb14fbf489d0d919ac3fe6141aaa64ab39b397d3eba477a00cc1849565c6",
+                "correlation_id": "request-1",
+                "run_id": null,
+                "details": {
+                    "zeta": [
+                        {
+                            "ClientToken": "placeholder",
+                            "cookiejar": "placeholder",
+                            "key_id": "key-7",
+                            "key_prefix": "oc_example",
+                            "path": "/documents/世界"
+                        },
+                        -0.0,
+                        1.0,
+                        1.0e-5,
+                        1.0e+17,
+                        true,
+                        null
+                    ],
+                    "2": "two",
+                    "10": "ten",
+                    "message": "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界end",
+                    "plain_text": "placeholder",
+                    "private_key": {
+                        "child": "placeholder"
+                    },
+                    "alpha": {
+                        "beta": "B",
+                        "alpha": "A",
+                        "empty": []
+                    }
+                },
+                "trace": [
+                    "action:policy.edit",
+                    "workspace_boundary:ok",
+                    "deny:capability_required"
+                ],
+                "occurred_at": "2026-11-23T12:15:01.123456+02:00"
+            },
+            "previous_hash": null,
+            "redacted_details": {
+                "zeta": [
+                    {
+                        "ClientToken": "[redacted]",
+                        "cookiejar": "[redacted]",
+                        "key_id": "key-7",
+                        "key_prefix": "oc_example",
+                        "path": "/documents/世界"
+                    },
+                    -0.0,
+                    1.0,
+                    1.0e-5,
+                    1.0e+17,
+                    true,
+                    null
+                ],
+                "2": "two",
+                "10": "ten",
+                "message": "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界...",
+                "plain_text": "[redacted]",
+                "private_key": "[redacted]",
+                "alpha": {
+                    "beta": "B",
+                    "alpha": "A",
+                    "empty": []
+                }
+            },
+            "hash": "9da504e8dcd4a5e0d2485647da1755b9958fa7b5c9e7e21d071a122562d460a1"
+        },
+        {
+            "entry": {
+                "workspace_id": "ws1",
+                "sequence": 2,
+                "kind": "security_change",
+                "action": "member.update_role",
+                "effect": "allow",
+                "reason_code": "changed",
+                "reason": null,
+                "actor_type": "human",
+                "actor_id": "u-admin",
+                "on_behalf_of_id": null,
+                "resource_type": "member",
+                "resource_id": "member-7",
+                "policy_version": "2026-11-23.1",
+                "policy_hash": "c99ebb14fbf489d0d919ac3fe6141aaa64ab39b397d3eba477a00cc1849565c6",
+                "correlation_id": "request-1",
+                "run_id": null,
+                "details": [],
+                "trace": [],
+                "occurred_at": "2026-11-23T10:16:02Z"
+            },
+            "previous_hash": "9da504e8dcd4a5e0d2485647da1755b9958fa7b5c9e7e21d071a122562d460a1",
+            "redacted_details": [],
+            "hash": "1fb3926355d9efb005e70ec6613ad63c4e772491cc12290b65a2c62d50adc9b0"
+        }
+    ]
+}
