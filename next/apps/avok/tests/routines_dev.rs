@@ -375,7 +375,10 @@ async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
     conforms(&empty, "get", CATALOG, 200).assert_json_path("groups", json!([]));
     insert_agent(workspace, "idle").await;
     let catalog = acting(app.get(&catalog), OWNER).await;
-    conforms(&catalog, "get", CATALOG, 200).assert_json_path("groups.0.code_namespace", "routine");
+    conforms(&catalog, "get", CATALOG, 200)
+        .assert_json_path("groups.0.code_namespace", "routine")
+        .assert_json_path("static_docs.0.slug", "overview")
+        .assert_json_path("static_docs.0.title", "Code Mode: restricted Ruby");
 
     let url = format!("{base}/developer/execute-code");
     let invoke = |body| acting(app.post(&url), OWNER).json(body);
@@ -392,6 +395,17 @@ async fn cron_and_developer_diagnostics_follow_the_contract(app: Application) {
         .assert_json_path("error", Value::Null);
     let executed = invoke(json!({"code": "puts 'hello'; 6 * 7"})).await;
     conforms(&executed, "post", CONSOLE, 200).assert_json_path("return_value", 42);
+    // A validation failure supplies a repair hint while keeping prior lines
+    // from running, even if they would have written to the console.
+    let syntax =
+        invoke(json!({"code": "puts 'before error'\n[1, ,2]\n", "mode": "validate"})).await;
+    conforms(&syntax, "post", CONSOLE, 200)
+        .assert_json_path("output", "")
+        .assert_json_path("error.line", 2)
+        .assert_json_path(
+            "error.suggestion",
+            "Check the highlighted source and validate again before running.",
+        );
     let denied = invoke(json!({"code": "app.routine.context()"})).await;
     conforms(&denied, "post", CONSOLE, 200).assert_json_path("error.effect_status", "none");
 }

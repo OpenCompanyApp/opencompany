@@ -7,6 +7,9 @@
 !clients/web/**
 !next/
 !next/**
+!resources/
+!resources/code-docs/
+!resources/code-docs/**
 !tests/
 !tests/conformance/
 !tests/conformance/**
