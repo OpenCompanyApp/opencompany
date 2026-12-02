@@ -9,21 +9,25 @@ import type { PresenceMember } from './topics'
 /** Owns the socket for a mounted session and releases workspace listeners on switches. */
 export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
     const { data: config } = useClientConfig()
-    const { data: session } = useSession()
+    const { data: session, refetch } = useSession()
     const userId = computed(() => session.value?.user.id)
     const realtime = shallowRef<ReturnType<typeof createRealtime>>()
     const toast = useToast()
     const onlineUsers = shallowRef(new Map<string, PresenceMember>())
 
-    watch([() => config.value?.realtime, userId], ([settings, user], _, cleanup) => {
-        if (!settings || !user) return
+    watch([() => config.value?.realtime, userId, workspaceId], ([settings, user, id], _, cleanup) => {
+        if (!settings || !user || !id) return
         let current = true
         cleanup(() => {
             current = false
             realtime.value?.disconnect()
             realtime.value = undefined
         })
-        void connectRealtime(settings).then(connection => {
+        void connectRealtime(settings, {
+            workspaceId: id,
+            refreshCredentials: async () => (await refetch()).data?.user.id === user,
+            onError: error => { if (current) toast.error('Realtime unavailable', error.message) },
+        }).then(connection => {
             if (current) realtime.value = connection
             else connection.disconnect()
         }, error => {

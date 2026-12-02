@@ -7,13 +7,17 @@ export interface TransportSubscription {
 }
 
 export interface RealtimeTransport {
-    subscribe(subscription: TransportSubscription, receive: (event: unknown) => void): () => void
+    subscribe(
+        subscription: TransportSubscription,
+        receive: (event: unknown) => void,
+        selection: { topic: Topic; params: TopicParams<Topic> },
+    ): () => void
     onReconnect(handler: () => void): () => void
     disconnect(): void
 }
 
 /**
- * Shares one wire listener per topic and resolved channel. The last subscriber
+ * Shares one wire listener per topic and selector. The last subscriber
  * releases it, so mounting a second view never disconnects the first view.
  */
 export function createRealtime(transport: RealtimeTransport) {
@@ -22,14 +26,15 @@ export function createRealtime(transport: RealtimeTransport) {
     function subscribe<T extends Topic>(topic: T, params: TopicParams<T>, handler: (event: TopicEvent<T>) => void) {
         const { kind, channel, event } = topics[topic]
         const name = (channel as (scope: TopicParams<T>) => string)(params)
-        const key = `${topic}:${name}`
+        const selectors = Object.entries(params).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))
+        const key = JSON.stringify([topic, name, selectors])
         const listener = (payload: never) => handler(payload)
         let entry = subscriptions.get(key)
         if (!entry) {
             const handlers = new Set([listener])
             const stop = transport.subscribe({ kind, channel: name, event }, payload => {
                 for (const receive of handlers) receive(payload as never)
-            })
+            }, { topic, params })
             entry = { handlers, stop }
             subscriptions.set(key, entry)
         } else {
