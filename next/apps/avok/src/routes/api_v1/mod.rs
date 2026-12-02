@@ -1,7 +1,7 @@
 //! Route plug-ins mirror api/openapi/areas. Each plug-in owns its paths relative
 //! to /api/v1 even when it also groups routes under an authorized workspace.
 
-use laravel::routing::Router;
+use laravel::{cookie::EncryptCookies, routing::Router, session::StartSession};
 
 macro_rules! areas {
     ($($area:ident),+ $(,)?) => {
@@ -22,10 +22,14 @@ areas!(
 
 /// Mount each area and render unknown paths using the API error contract.
 pub(crate) fn register(router: &mut Router) {
-    router.prefix("/v1").group(|router| {
-        for register_area in AREAS {
-            register_area(router);
-        }
-        router.fallback(crate::http::handlers::api_v1::not_found);
-    });
+    router
+        .prefix("/v1")
+        .middleware(EncryptCookies::default())
+        .middleware(StartSession)
+        .group(|router| {
+            for register_area in AREAS {
+                register_area(router);
+            }
+            router.fallback(crate::http::handlers::api_v1::not_found);
+        });
 }

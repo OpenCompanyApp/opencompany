@@ -211,6 +211,7 @@ dependencies = [
  "ipnet",
  "laravel-rust",
  "laravel-rust-core",
+ "opencompany-authz",
  "percent-encoding",
  "serde",
  "serde_json",

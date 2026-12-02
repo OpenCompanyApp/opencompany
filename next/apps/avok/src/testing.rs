@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use laravel::config::Env;
-use laravel::foundation::Application;
+use laravel::foundation::{Application, ApplicationBuilder};
 use laravel_core::config::EnvInternals;
 
 /// Load the test dotenv files with process variables taking precedence.
@@ -13,7 +13,7 @@ pub fn environment() -> Env {
 
 /// Entry point for #[laravel::test]. The base URL is validated before refresh_database
 /// can derive or open a numbered test copy.
-pub fn create() -> Application {
+pub fn configure() -> ApplicationBuilder {
     let mut env = environment();
     env.set(vec![
         ("APP_ENV".into(), "testing".into()),
@@ -27,8 +27,15 @@ pub fn create() -> Application {
             laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc),
         ),
     ]);
-    crate::app::configure(env)
-        .unwrap_or_else(|error| panic!("test configuration failed: {error}"))
-        .refresh_database()
-        .create()
+    crate::app::configure(env).unwrap_or_else(|error| panic!("test configuration failed: {error}"))
+}
+
+/// Use the production routes with a rollback transaction per test.
+pub fn create() -> Application {
+    configure().refresh_database().create()
+}
+
+/// Seed the web identity for a request using Laravel's `with_session` helper.
+pub fn acting_as(user_id: &str) -> serde_json::Value {
+    serde_json::json!({crate::http::auth::SESSION_USER_KEY: user_id})
 }
