@@ -86,6 +86,12 @@
             >
               {{ form.processing.value ? 'Joining...' : 'Create Account & Join' }}
             </button>
+            <p class="text-center text-sm text-neutral-500 dark:text-neutral-400">
+              Already have an account?
+              <RouterLink :to="{ name: 'login', query: { redirect: route.fullPath } }" class="text-neutral-900 underline dark:text-white">
+                Log in
+              </RouterLink>
+            </p>
           </form>
 
           <div v-else-if="needsAccount" class="text-center">

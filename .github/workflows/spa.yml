@@ -117,9 +117,9 @@ jobs:
           php artisan serve --host=127.0.0.1 --port=8000 --no-reload > spa-server.log 2>&1 &
           backend_pid=$!
           trap 'kill "$backend_pid" "$reverb_pid" 2>/dev/null || true' EXIT
-          # Serving the document needs no fixture data. Playwright seeds before
-          # the first API call so the same suite can run on a different backend.
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/next/login" > /dev/null
+          # Probe the static file before migrations. A Laravel route can
+          # query the database during app boot even for a public document.
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/next/index.html" > /dev/null
           npm run e2e --workspace @opencompany/web
         # The suite is quiet on success. Keep backend diagnostics when it fails.
       - name: Show backend logs on failure
