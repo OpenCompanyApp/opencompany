@@ -48,6 +48,8 @@ pub enum EphemeralError {
 pub(crate) struct OriginSequence {
     pub(crate) stream: Uuid,
     pub(crate) number: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) run: Option<Uuid>,
 }
 
 impl OriginSequence {
@@ -55,12 +57,14 @@ impl OriginSequence {
         Self {
             stream: Uuid::new_v4(),
             number: 0,
+            run: None,
         }
     }
 
     fn next(&mut self) -> Self {
         if self.number == u32::MAX {
-            *self = Self::new();
+            self.stream = Uuid::new_v4();
+            self.number = 0;
         }
         self.number += 1;
         *self
@@ -135,11 +139,15 @@ impl EphemeralBus {
         if state.sources.len() == MAX_ACTIVE_SOURCES && !state.sources.contains_key(&key) {
             state.sources.clear();
         }
-        let origin = state
+        let source = state
             .sources
             .entry(key.clone())
-            .or_insert_with(OriginSequence::new)
-            .next();
+            .or_insert_with(OriginSequence::new);
+        if let Ephemeral::StreamStart { run_id, .. } = &update {
+            source.run =
+                Some(Uuid::parse_str(run_id.as_str()).map_err(|_| EphemeralError::WrongTopic)?);
+        }
+        let origin = source.next();
         if matches!(
             update,
             Ephemeral::StreamEnd
@@ -166,6 +174,13 @@ impl EphemeralBus {
         origin: OriginSequence,
     ) -> Result<(), EphemeralError> {
         validate_update(&topic, &audience, &update)?;
+        if let Ephemeral::StreamStart { run_id, .. } = &update
+            && origin
+                .run
+                .is_none_or(|run| Uuid::parse_str(run_id.as_str()).ok() != Some(run))
+        {
+            return Err(EphemeralError::WrongTopic);
+        }
         if origin.number == 0 {
             return Err(EphemeralError::WrongTopic);
         }

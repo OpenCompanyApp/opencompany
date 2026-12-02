@@ -54,6 +54,7 @@ enum Outbound {
         frame: ServerFrame,
         topic: Topic,
         audience: EventAudience,
+        run: Option<Id>,
     },
 }
 
@@ -85,8 +86,9 @@ impl Session {
         loop {
             let next = tokio::select! {
                 biased;
-                result = self.terminal.wait_for(|code| code.is_some()) => {
-                    let terminal = result.ok().and_then(|code| *code);
+                terminal = async {
+                    self.terminal.wait_for(|code| code.is_some()).await.ok().and_then(|code| *code)
+                } => {
                     if let Some(code) = terminal {
                         return self.fail(code);
                     }
@@ -128,9 +130,15 @@ impl Session {
                             frame,
                             topic,
                             audience,
+                            run,
                         } => {
                             auth.revalidate().await?;
                             if !auth.topic(&topic).await? || !auth.audience(&audience).await? {
+                                return Ok(None);
+                            }
+                            if let Some(run_id) = run
+                                && !auth.topic(&Topic::RunUpdated { run_id }).await?
+                            {
                                 return Ok(None);
                             }
                             Ok(Some(frame))
@@ -680,6 +688,7 @@ impl Actor {
                     frame,
                     topic: Topic::WorkspacePresence,
                     audience,
+                    run: None,
                 })
                 .await?;
             }
@@ -746,6 +755,7 @@ impl Actor {
                         frame,
                         topic: lane.topic.clone(),
                         audience: msg.audience.clone(),
+                        run: None,
                     }
                 };
                 send(&out, outbound).await?;
@@ -774,10 +784,20 @@ impl Actor {
                 sequence.last_source = Some(origin.number);
                 if eligible {
                     let frame = sequence.frame(id, msg.update.clone())?;
+                    let run = origin
+                        .run
+                        .map(|id| id.to_string().parse())
+                        .transpose()
+                        .map_err(|_| ErrorCode::Unavailable)?;
+                    // A preview retains the run permission for every delta.
+                    if matches!(lane.topic, Topic::ChatReplyStream { .. }) && run.is_none() {
+                        continue;
+                    }
                     let _ = self.out.try_send(Outbound::Volatile {
                         frame,
                         topic: lane.topic.clone(),
                         audience: msg.audience.clone(),
+                        run,
                     });
                 }
                 if matches!(

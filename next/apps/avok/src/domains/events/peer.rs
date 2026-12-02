@@ -272,6 +272,7 @@ mod tests {
                         origin: OriginSequence {
                             stream: Uuid::new_v4(),
                             number: 7,
+                            run: None,
                         },
                         audience: EventAudience::Channel {
                             channel_id: channel.clone(),

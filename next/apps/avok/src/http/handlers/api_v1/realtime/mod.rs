@@ -6,6 +6,7 @@ mod policy;
 use std::{convert::Infallible, sync::Arc, time::Duration};
 
 use axum::{
+    Json,
     body::{Body, to_bytes},
     extract::{
         Query, Request,
@@ -20,7 +21,7 @@ use futures_util::{
     SinkExt, StreamExt,
     stream::{SplitSink, SplitStream},
 };
-use laravel::{container::Inject, http::Json, routing::Params, str::Uuid};
+use laravel::{container::Inject, routing::Params, str::Uuid};
 use opencompany_stream::{
     ErrorCode as StreamError, EventPage, MAX_CLIENT_BYTES, VERSION, WEBSOCKET_SUBPROTOCOL,
     WireError, decode_client,

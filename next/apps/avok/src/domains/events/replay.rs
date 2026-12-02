@@ -133,16 +133,14 @@ impl StoredEvent {
         // A message or notification may never use a weaker audience even if
         // a producer stamps incorrect metadata.
         match &self.route {
-            Some(EventRoute::Message { channel_id }) => {
-                if !matches!(&self.audience, EventAudience::Channel { channel_id: audience } if audience == channel_id)
-                {
-                    return Ok(None);
-                }
+            Some(EventRoute::Message { channel_id }) if !matches!(&self.audience, EventAudience::Channel { channel_id: audience } if audience == channel_id) =>
+            {
+                return Ok(None);
             }
-            Some(EventRoute::Notification) => {
-                if !matches!(self.audience, EventAudience::Recipient { .. }) {
-                    return Ok(None);
-                }
+            Some(EventRoute::Notification)
+                if !matches!(self.audience, EventAudience::Recipient { .. }) =>
+            {
+                return Ok(None);
             }
             _ => {}
         }

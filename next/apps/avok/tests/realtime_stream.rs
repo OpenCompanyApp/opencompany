@@ -516,6 +516,14 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
         let channel = id("private-stream-channel");
         sqlx::query("INSERT INTO public.channels (id, name, type, workspace_id) VALUES ($1,'Private','private',$2)")
             .bind(channel.as_str()).bind(scope.id()).execute(&db.pool).await.unwrap();
+        let unavailable = web.command(&connection_id, subscribe(
+            "private-denied", Topic::ChatTyping { channel_id: channel.clone() }, None,
+        )).await;
+        assert_eq!(unavailable.status(), StatusCode::ACCEPTED);
+        assert!(matches!(recv_sse(&mut response, &mut buffer).await, ServerFrame::Error {
+            subscription_id: Some(lane), code: ErrorCode::Forbidden, ..
+        } if lane == id("private-denied")));
+
         sqlx::query("INSERT INTO public.channel_members (id, channel_id, user_id, role) VALUES ($1,$2,$3,'member')")
             .bind(Uuid::new_v4()).bind(channel.as_str()).bind(&web.user).execute(&db.pool).await.unwrap();
         let typing_topic = Topic::ChatTyping { channel_id: channel.clone() };
@@ -531,6 +539,34 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             assert!(matches!(recv_sse(&mut response, &mut buffer).await,
                 ServerFrame::Ephemeral { subscription_id, seq, update: Ephemeral::Typing { is_typing: value, .. }, .. }
                 if subscription_id == id("typing") && seq.get() == index as u32 + 1 && value == is_typing));
+        }
+
+        let EventAudience::Channel { channel_id } = &typing_audience else { panic!("channel audience"); };
+        let task = Uuid::new_v4();
+        let run = Uuid::new_v4();
+        sqlx::query("INSERT INTO tasks (id,title,description,requester_id,channel_id,workspace_id) VALUES ($1,'Run task','Fixture',$2,$3,$4)")
+            .bind(task).bind(&web.user).bind(channel_id.as_str()).bind(scope.id()).execute(&db.pool).await.unwrap();
+        sqlx::query("INSERT INTO agent_runs (id,workspace_id,task_id,channel_id,kind) VALUES ($1,$2,$3,$4,'chat')")
+            .bind(run).bind(scope.id()).bind(task).bind(channel_id.as_str()).execute(&db.pool).await.unwrap();
+        let reply_topic = Topic::ChatReplyStream { channel_id: channel_id.clone() };
+        let accepted = web.command(&connection_id, subscribe("reply", reply_topic.clone(), None)).await;
+        assert_eq!(accepted.status(), StatusCode::ACCEPTED);
+        assert!(matches!(recv_sse(&mut response, &mut buffer).await, ServerFrame::Subscribed { through: None, .. }));
+        let summary = Ephemeral::ReasoningDelta { segment_id: id("summary"), delta: "Checking the context.".into() };
+        for (index, update) in [
+            Ephemeral::StreamStart { run_id: id(&run.to_string()), agent_id: id("preview-agent") },
+            summary,
+            Ephemeral::TextStart { segment_id: id("answer") },
+            Ephemeral::TextDelta { segment_id: id("answer"), delta: "Ready.".into() },
+            Ephemeral::TextEnd { segment_id: id("answer") },
+            Ephemeral::StreamEnd,
+        ].into_iter().enumerate() {
+            app.gateway.publish(
+                &scope, reply_topic.clone(), id("attempt"), typing_audience.clone(), update.clone(),
+            ).unwrap();
+            assert!(matches!(recv_sse(&mut response, &mut buffer).await,
+                ServerFrame::Ephemeral { subscription_id, seq, update: received, .. }
+                if subscription_id == id("reply") && seq.get() == index as u32 + 1 && received == update));
         }
 
         let unknown = web.command(&id("unknown-connection"), subscribe("missing", notification, None)).await;
