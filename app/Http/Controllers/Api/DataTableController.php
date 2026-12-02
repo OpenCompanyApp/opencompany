@@ -2,18 +2,21 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Work\Application\Tables\ManageTables;
+use App\Domain\Work\Application\Tables\TransferTableRows;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DataTableController extends Controller
 {
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, DataTable>
+     * @return Collection<int, DataTable>
      */
-    public function index(): \Illuminate\Database\Eloquent\Collection
+    public function index(): Collection
     {
         return DataTable::forWorkspace()->with(['creator', 'columns'])
             ->withCount('rows')
@@ -30,30 +33,8 @@ class DataTableController extends Controller
 
     public function store(Request $request): DataTable
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-        ]);
-
-        $table = DataTable::create([
-            'workspace_id' => workspace()->id,
-            'name' => $request->input('name'),
-            'description' => $request->input('description'),
-            'icon' => $request->input('icon'),
-            'created_by' => $request->input('createdBy', auth()->id()),
-        ]);
-
-        // Create default columns if provided
-        if ($request->has('columns')) {
-            foreach ($request->input('columns') as $index => $column) {
-                $table->columns()->create([
-                    'name' => $column['name'],
-                    'type' => $column['type'] ?? 'text',
-                    'options' => $column['options'] ?? null,
-                    'order' => $index,
-                    'required' => $column['required'] ?? false,
-                ]);
-            }
-        }
+        $request->validate(['name' => 'required|string|max:255']);
+        $table = app(ManageTables::class)->create(workspace(), $request->only(['name', 'description', 'icon', 'columns']), $request->input('createdBy', auth()->id()));
 
         return $table->load(['creator', 'columns']);
     }
@@ -79,7 +60,7 @@ class DataTableController extends Controller
         return $table->load(['creator', 'columns']);
     }
 
-    public function destroy(string $id): \Illuminate\Http\JsonResponse
+    public function destroy(string $id): JsonResponse
     {
         DataTable::forWorkspace()->findOrFail($id)->delete();
 
@@ -95,9 +76,11 @@ class DataTableController extends Controller
     public function export(Request $request, string $id): StreamedResponse|JsonResponse
     {
         $format = $request->string('format', 'json')->toString();
-        $table = DataTable::forWorkspace()->with(['columns', 'rows'])->findOrFail($id);
+        $table = DataTable::forWorkspace()->findOrFail($id);
 
         if ($format === 'json') {
+            $table->load(['columns', 'rows']);
+
             return response()->json([
                 'table' => $table,
                 'columns' => $table->columns,
@@ -107,18 +90,11 @@ class DataTableController extends Controller
 
         abort_unless($format === 'csv', 422, 'Unsupported export format.');
 
-        return response()->streamDownload(function () use ($table) {
-            $output = fopen('php://output', 'w');
-            $columns = $table->columns;
-            fputcsv($output, $columns->pluck('name')->all());
-
-            foreach ($table->rows as $row) {
-                $data = $row->data ?? [];
-                fputcsv($output, $columns->map(fn ($column) => $data[$column->id] ?? '')->all());
-            }
-
-            fclose($output);
-        }, $table->name.'.csv', ['Content-Type' => 'text/csv']);
+        return response()->streamDownload(
+            fn () => app(TransferTableRows::class)->writeCsv($table),
+            $table->name.'.csv',
+            ['Content-Type' => 'text/csv'],
+        );
     }
 
     /**
@@ -131,40 +107,9 @@ class DataTableController extends Controller
             'format' => 'required|string|in:csv,json',
         ]);
 
-        $table = DataTable::forWorkspace()->with('columns')->findOrFail($id);
-        $rows = [];
-
-        if ($request->string('format')->toString() === 'json') {
-            $decoded = json_decode($request->file('file')->get(), true);
-            $rows = collect(is_array($decoded) ? ($decoded['rows'] ?? $decoded) : [])
-                ->map(fn ($row) => $table->rows()->create([
-                    'data' => $row['data'] ?? $row,
-                    'created_by' => auth()->id(),
-                ]))
-                ->values()
-                ->all();
-        } else {
-            $handle = fopen($request->file('file')->getRealPath(), 'r');
-            $headers = $handle ? fgetcsv($handle) : false;
-            $columnsByName = $table->columns->keyBy('name');
-
-            while ($handle && ($values = fgetcsv($handle)) !== false) {
-                $data = [];
-                foreach (($headers ?: []) as $index => $header) {
-                    $column = $columnsByName->get($header);
-                    if ($column) {
-                        $data[$column->id] = $values[$index] ?? null;
-                    }
-                }
-                $rows[] = $table->rows()->create([
-                    'data' => $data,
-                    'created_by' => auth()->id(),
-                ]);
-            }
-            if ($handle) {
-                fclose($handle);
-            }
-        }
+        $table = DataTable::forWorkspace()->findOrFail($id);
+        $cells = app(TransferTableRows::class)->read($table, $request->file('file'), $request->string('format')->toString());
+        $rows = app(ManageTables::class)->addRows($table, $cells, (string) auth()->id());
 
         return response()->json(['rows' => $rows]);
     }
@@ -174,28 +119,8 @@ class DataTableController extends Controller
      */
     public function duplicate(string $id): DataTable
     {
-        $source = DataTable::forWorkspace()->with(['columns', 'views', 'rows'])->findOrFail($id);
-
-        $table = DataTable::create([
-            'workspace_id' => workspace()->id,
-            'name' => $source->name.' Copy',
-            'description' => $source->description,
-            'icon' => $source->icon,
-            'created_by' => auth()->id(),
-        ]);
-
-        foreach ($source->columns as $column) {
-            $table->columns()->create($column->only(['name', 'type', 'options', 'order', 'required']));
-        }
-        foreach ($source->views as $view) {
-            $table->views()->create($view->only(['name', 'type', 'filters', 'sorts', 'hidden_columns', 'config']));
-        }
-        foreach ($source->rows as $row) {
-            $table->rows()->create([
-                'data' => $row->data,
-                'created_by' => auth()->id(),
-            ]);
-        }
+        $source = DataTable::forWorkspace()->findOrFail($id);
+        $table = app(ManageTables::class)->duplicate($source, (string) auth()->id());
 
         return $table->load(['creator', 'columns', 'views'])->loadCount('rows');
     }

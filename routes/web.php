@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SetupController;
@@ -115,10 +116,16 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
 
         Route::get('/tasks/{id}', WorkSpaRedirectController::class)->whereUuid('id')->name('tasks.show');
 
-        // Lists (kanban boards)
-        Route::get('/lists', function () {
-            return Inertia::render('Lists');
-        })->name('lists');
+        // Preserve these named workspace URLs while callers migrate to the SPA.
+        $redirectTablesAndLists = static function () {
+            $target = SpaLinks::path(request()->path());
+            $query = request()->server('QUERY_STRING');
+
+            // Full-page visits receive a 302. An Inertia visit needs the
+            // location response so the legacy client performs a full navigation.
+            return Inertia::location($target.($query ? '?'.$query : ''));
+        };
+        Route::get('/lists', $redirectTablesAndLists)->name('lists');
 
         // Documents
         Route::get('/docs', function () {
@@ -182,16 +189,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             return Inertia::render('Calendar');
         })->name('calendar');
 
-        // Tables
-        Route::get('/tables', function () {
-            return Inertia::render('Tables');
-        })->name('tables');
-
-        Route::get('/tables/{id}', function () {
-            return Inertia::render('Tables/Show', [
-                'tableId' => request()->route('id'),
-            ]);
-        })->name('tables.show');
+        Route::get('/tables', $redirectTablesAndLists)->name('tables');
+        Route::get('/tables/{id}', $redirectTablesAndLists)->name('tables.show');
 
         // Agent detail
         Route::get('/agent/{id}', function () {
