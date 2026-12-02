@@ -26,7 +26,7 @@ tags:
   - name: Realtime
     description: Reverb subscription authorization for the PHP backend.
   - name: Account
-    description: Personal inbox and workspace search.
+    description: Personal sessions and credentials, inbox, and workspace search.
   - name: Telegram Mini App
     description: Bounded workspace views and commands for a signed Telegram WebView launch.
   - name: Agents
@@ -57,6 +57,232 @@ tags:
   - name: Workspace administration
     description: Workspace settings, storage, memberships and governance.
 paths:
+  /me/sessions:
+    get:
+      operationId: listAccountSessions
+      tags:
+        - Account
+      x-implementation: avok
+      summary: List the caller's active browser sessions
+      description: Requires a human browser session and the default database session store.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A page of browser sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccountSession'
+                  meta:
+                    $ref: '#/components/schemas/CursorMeta'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /me/sessions/{session}:
+    delete:
+      operationId: revokeAccountSession
+      tags:
+        - Account
+      x-implementation: avok
+      summary: Sign out an active browser session
+      description: Requires a human browser session and the default database session store. Revocation also invalidates the account's remember-me credentials.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: session
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/AccountSessionId'
+      responses:
+        '204':
+          description: The session was revoked.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/personal-access-tokens:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPersonalAccessTokens
+      tags:
+        - Account
+      x-implementation: avok
+      summary: List the caller's personal token metadata in this workspace
+      description: Requires a human browser session.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Token metadata only, including expired and revoked tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PersonalAccessToken'
+                  meta:
+                    $ref: '#/components/schemas/CursorMeta'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: issuePersonalAccessToken
+      tags:
+        - Account
+      x-implementation: avok
+      summary: Issue a personal access token in this workspace
+      description: Requires a human browser session with workspace write access. An idempotency key is reserved for 24 hours on a successful issue. Reusing the key returns 409. A lost secret must be revoked and replaced.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - name
+                - scopes
+                - expires_in_seconds
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: ^[^\x00]+$
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 32
+                  uniqueItems: true
+                  items:
+                    type: string
+                    minLength: 1
+                expires_in_seconds:
+                  type: integer
+                  minimum: 1
+                  maximum: 31536000
+      responses:
+        '201':
+          description: A new personal access token and its once-visible secret.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - token
+                  - secret
+                properties:
+                  token:
+                    $ref: '#/components/schemas/PersonalAccessToken'
+                  secret:
+                    type: string
+                    pattern: ^oc_pat_[A-Za-z0-9]{48}$
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/personal-access-tokens/{token}:
+    delete:
+      operationId: revokePersonalAccessToken
+      tags:
+        - Account
+      x-implementation: avok
+      summary: Revoke one of the caller's personal tokens
+      description: Requires a human browser session. A token can be revoked after its owner loses workspace write access.
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: '#/components/parameters/Csrf'
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The credential is revoked.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
   /workspaces/{workspace}/notifications:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -11794,6 +12020,59 @@ components:
       type: string
       minLength: 8
       writeOnly: true
+    AccountSessionId:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+      description: Opaque selector for a session, independent of the browser cookie.
+    AccountSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - current
+        - ip_address
+        - user_agent
+        - last_activity_at
+      properties:
+        id:
+          $ref: '#/components/schemas/AccountSessionId'
+        current:
+          type: boolean
+        ip_address:
+          type:
+            - string
+            - 'null'
+        user_agent:
+          type:
+            - string
+            - 'null'
+        last_activity_at:
+          $ref: '#/components/schemas/Timestamp'
+    PersonalAccessToken:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - scopes
+        - expires_at
+        - revoked_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        revoked_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
     InboxActor:
       type: object
       additionalProperties: false

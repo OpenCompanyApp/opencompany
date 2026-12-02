@@ -1,5 +1,6 @@
 //! Request handlers and typed resources grouped by OpenAPI area.
 
+pub(crate) mod account;
 pub(crate) mod agents;
 pub(crate) mod chat;
 pub(crate) mod client_config;

@@ -12,6 +12,7 @@ macro_rules! areas {
 }
 
 areas!(
+    account,
     auth,
     agents,
     chat,

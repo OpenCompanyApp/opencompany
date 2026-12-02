@@ -1,5 +1,6 @@
 //! Area-owned models and the database access boundary.
 
+pub(crate) mod account;
 pub(crate) mod accounts;
 pub(crate) mod agents;
 pub mod api_replays;

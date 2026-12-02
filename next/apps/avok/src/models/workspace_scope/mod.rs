@@ -266,6 +266,21 @@ impl WorkspaceScope {
         self.query::<M>().inner.filter(condition).delete().await
     }
 
+    /// Update the workspace-owned rows matching the additional predicate in a
+    /// single statement. The predicate cannot replace the ownership condition,
+    /// and the changes cannot include a key or owner column.
+    pub(crate) async fn update_matching<M: ScopedModel>(
+        &self,
+        condition: Condition,
+        changes: ScopedChanges<M>,
+    ) -> laravel::Result<u64> {
+        self.query::<M>()
+            .inner
+            .filter(condition)
+            .update_values(changes.values)
+            .await
+    }
+
     /// Physically delete a matching record. Domain policies decide whether to
     /// use this primitive or to write to trash. Foreign and missing both return zero.
     pub async fn delete<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<u64> {

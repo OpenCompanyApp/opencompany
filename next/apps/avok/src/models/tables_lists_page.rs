@@ -24,6 +24,20 @@ struct Cursor<K, I> {
     backward: bool,
 }
 
+impl<K, I> PageRequest<K, I> {
+    /// Apply collection-specific constraints after decoding the typed cursor.
+    pub(crate) fn validate_keys(self, valid: impl FnOnce(Option<&K>, &I) -> bool) -> Result<Self> {
+        if let Some(cursor) = &self.cursor
+            && !valid(cursor.key.as_ref(), &cursor.id)
+        {
+            return Err(InvalidInput::new()
+                .with("cursor", "The cursor is invalid.")
+                .into());
+        }
+        Ok(self)
+    }
+}
+
 impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
     /// Decode before accessing the parent so an invalid cursor has its own field error.
     pub(crate) fn parse(limit: u32, encoded: Option<&str>) -> Result<Self> {

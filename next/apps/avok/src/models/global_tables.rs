@@ -1110,3 +1110,105 @@ pub(crate) async fn seed_directory_member(scope: &WorkspaceScope) -> laravel::Re
         Ok(())
     }).await
 }
+
+/// Find named workspace members and resident agents. Match human email only
+/// after restricting the candidate to a member of this authorized workspace.
+pub(crate) async fn search_workspace_people(
+    scope: &super::workspace_scope::WorkspaceScope,
+    term: &str,
+    kind: Option<&str>,
+) -> laravel::Result<Vec<super::workspaces::Participant>> {
+    let workspace = scope.id();
+    db::query!(
+        "SELECT u.id, u.name, u.type AS kind, u.avatar, u.agent_type, u.status, u.presence
+         FROM public.users u
+         WHERE ((u.type = 'agent' AND u.workspace_id = {workspace})
+              OR (u.type = 'human' AND EXISTS (
+                  SELECT 1 FROM public.workspace_members m
+                  WHERE m.workspace_id = {workspace} AND m.user_id = u.id)))
+           AND ({kind}::varchar IS NULL OR u.type = {kind})
+           AND (strpos(lower(u.name), lower({term})) > 0
+                OR strpos(lower(u.email), lower({term})) > 0)"
+    )
+    .select_as()
+    .await
+}
+
+/// Resolve a repeatable browser fixture membership from the local E2E command.
+/// Hold the fixture workspace lock in the caller's transaction.
+pub(crate) async fn seed_account_member(
+    scope: &WorkspaceScope,
+    name: &str,
+    email: &str,
+    fixture_password: &str,
+) -> laravel::Result<()> {
+    let account = if let Some(account) = account_by_email(email).await? {
+        account
+    } else {
+        let hash = laravel::hash::make(fixture_password).await?;
+        create_account(name, email, hash.as_str(), true).await?
+    };
+    attach_member(scope.id(), &account.id, "member").await?;
+    Ok(())
+}
+
+/// List live framework sessions owned by the authenticated human. The raw
+/// session identifier is compared inside PostgreSQL and never returned.
+pub(crate) async fn active_account_sessions(
+    user: &str,
+    session: &str,
+    idle_seconds: i64,
+) -> laravel::Result<Vec<super::account::sessions::SessionDevice>> {
+    db::query!(
+        "SELECT encode(sha256(convert_to(id, 'UTF8')), 'hex') AS id,
+                id = {session} AS current, ip_address, user_agent,
+                to_char(last_activity, 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS last_activity_at
+         FROM public.web_sessions WHERE user_id = {user}
+            AND last_activity >= timezone('UTC', now()) - {idle_seconds} * INTERVAL '1 second'"
+    )
+    .select_as()
+    .await
+}
+
+/// Remove one live session and invalidate persistent remember credentials.
+/// The default Laravel store only updates sessions it previously loaded, so
+/// an in-flight request using the deleted session cannot insert it again.
+pub(crate) async fn revoke_account_session(
+    user: &str,
+    selector: &str,
+    session: &str,
+    idle_seconds: i64,
+) -> laravel::Result<Option<bool>> {
+    db::transaction(async move |_| {
+        let deleted = db::query!(
+            "DELETE FROM public.web_sessions
+             WHERE user_id = {user} AND encode(sha256(convert_to(id, 'UTF8')), 'hex') = {selector}
+                AND last_activity >= timezone('UTC', now()) - {idle_seconds} * INTERVAL '1 second'
+             RETURNING id = {session} AS current"
+        )
+        .scalar::<bool>()
+        .await?;
+        if deleted.is_some() {
+            db::query!(
+                "UPDATE public.users SET remember_token = NULL WHERE id = {user} AND type = 'human'"
+            )
+            .update()
+            .await?;
+        }
+        Ok(deleted)
+    })
+    .await
+}
+
+/// Seed the same installation-wide Telegram identity as the PHP browser suite.
+/// The caller runs only against the fixture database.
+pub(crate) async fn seed_telegram_identity(user: &str) -> laravel::Result<()> {
+    let id = Uuid::new_v4().to_string();
+    db::query!(
+        "INSERT INTO public.user_external_identities (id, provider, external_id, user_id)
+         VALUES ({id}, 'telegram', '7742', {user}) ON CONFLICT (provider, external_id) DO NOTHING"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
