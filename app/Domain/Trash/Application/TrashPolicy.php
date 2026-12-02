@@ -6,6 +6,7 @@ use App\Agents\Runtime\ActiveAgentRun;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Authorization\Policy\ActionClassifier;
 use App\Domain\Authorization\Policy\PresetGates;
+use App\Domain\Events\Causality;
 use App\Domain\Events\EventLog;
 use App\Models\User;
 use App\Models\Workspace;
@@ -59,6 +60,7 @@ final class TrashPolicy
             'workspace_trash',
             ['type' => $actor === null ? 'system' : ($actor->type === 'agent' ? 'agent' : 'human'), 'id' => $actor?->id],
             subject: (string) $record->getKey(),
+            causality: $run?->causality_id === null ? null : new Causality($run->causality_id, $run->causality_depth),
             runId: $run?->id,
         );
     }

@@ -165,6 +165,11 @@ class RoutinesDevContractTest extends TestCase
                 ->assertJsonPath('code', 'validation_failed');
         }
 
+        $foreignRoutine->delete();
+        $this->contract('POST', '/routines/{routine}/restore', '/routines/'.$id.'/restore', 404);
+        $this->contract('DELETE', '/routines/{routine}/purge', '/routines/'.$id.'/purge', 404);
+        $this->assertSoftDeleted($foreignRoutine);
+
         Bus::assertNothingDispatched();
         $this->assertModelExists($own);
         $this->assertModelExists($foreignRoutine);

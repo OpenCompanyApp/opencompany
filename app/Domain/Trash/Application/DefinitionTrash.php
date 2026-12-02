@@ -22,19 +22,19 @@ final class DefinitionTrash
     public function __construct(private TrashPolicy $policy) {}
 
     /**
-     * @template T of DataTable|Routine
-     * @param  class-string<T>  $model
-     * @return Builder<T>
+     * @param  class-string<DataTable|Routine>  $model
+     * @return Builder<DataTable>|Builder<Routine>
      */
     public function query(Workspace $workspace, string $model): Builder
     {
-        return $model::forWorkspace($workspace)->onlyTrashed();
+        return (new $model)->newQuery()->forWorkspace($workspace)->onlyTrashed();
     }
 
     /**
      * Apply one workspace-scoped transition and record the outcome atomically.
      *
      * @param  class-string<DataTable|Routine>  $model
+     * @param  'delete'|'restore'|'purge'  $operation
      */
     public function mutate(User $actor, Workspace $workspace, string $model, string $id, string $operation): void
     {
@@ -106,7 +106,11 @@ final class DefinitionTrash
         $this->policy->authorize($actor, $workspace, $operation, $record instanceof Routine ? 'routine' : 'table', $record);
     }
 
-    /** Apply an authorized transition to a locked definition. A null actor denotes retention. */
+    /**
+     * Apply an authorized transition to a locked definition. A null actor denotes retention.
+     *
+     * @param  'delete'|'restore'|'purge'  $operation
+     */
     private function apply(?User $actor, Workspace $workspace, DataTable|Routine $record, string $operation): void
     {
         match ($operation) {

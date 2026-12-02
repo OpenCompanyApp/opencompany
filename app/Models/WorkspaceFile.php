@@ -66,20 +66,25 @@ class WorkspaceFile extends Model
     }
 
     /**
-     * Coordinate incoming hierarchy changes with trash. The earlier parent
-     * lookup can become stale while an upload is writing its storage object.
-     * Hold the parent lock through the metadata write so a new child either
-     * joins a later trash batch or fails against the now-trashed destination.
+     * Coordinate live writes with trash. Hold the destination lock through an
+     * insert or move, then recheck an existing row before writing through a
+     * stale live model. Otherwise a move could escape an already stamped batch.
      */
     public function save(array $options = []): bool
     {
-        if ($this->parent_id === null || ($this->exists && ! $this->isDirty('parent_id'))) {
+        $changesParent = $this->parent_id !== null && (! $this->exists || $this->isDirty('parent_id'));
+        if (! $this->exists && ! $changesParent) {
             return parent::save($options);
         }
 
-        return DB::transaction(function () use ($options): bool {
-            self::query()->where('workspace_id', $this->workspace_id)->where('is_folder', true)
-                ->sharedLock()->findOrFail($this->parent_id);
+        return DB::transaction(function () use ($options, $changesParent): bool {
+            $workspace = self::query()->where('workspace_id', $this->workspace_id);
+            if ($changesParent) {
+                (clone $workspace)->where('is_folder', true)->sharedLock()->findOrFail($this->parent_id);
+            }
+            if ($this->exists && ! $this->trashed()) {
+                $workspace->lockForUpdate()->findOrFail($this->id);
+            }
 
             return parent::save($options);
         });

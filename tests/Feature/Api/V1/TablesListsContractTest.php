@@ -103,6 +103,32 @@ final class TablesListsContractTest extends TestCase
         $this->assertDatabaseMissing('data_table_views', ['id' => $view]);
     }
 
+    public function test_retention_purges_only_expired_trash_in_an_allowing_workspace(): void
+    {
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $team = Workspace::create(['name' => 'Team', 'slug' => 'team', 'governance_preset' => 'team']);
+
+        $old = DataTable::create(['workspace_id' => $this->workspace->id, 'name' => 'Expired']);
+        $recent = DataTable::create(['workspace_id' => $this->workspace->id, 'name' => 'Recent']);
+        $held = DataTable::create(['workspace_id' => $team->id, 'name' => 'Held for approval']);
+        foreach ([$old, $recent, $held] as $table) {
+            $table->delete();
+        }
+        foreach ([$old, $held] as $table) {
+            $table->forceFill(['deleted_at' => now()->subDays(30)])->save();
+        }
+
+        $this->artisan('trash:purge-expired')->assertSuccessful();
+        $this->assertModelMissing($old);
+        $this->assertSoftDeleted($recent);
+        $this->assertSoftDeleted($held);
+        $this->assertDatabaseHas('workspace_events', ['type' => 'table.purge', 'subject' => $old->id, 'actor_type' => 'system']);
+        $this->operation('DELETE', '/tables/{table}/purge', 404, ['table' => $held->id]);
+        $this->operation('POST', '/tables/{table}/restore', 404, ['table' => $held->id]);
+    }
+
     public function test_import_is_atomic_and_exports_can_be_redeemed_with_or_without_a_session(): void
     {
         $actor = User::factory()->create();

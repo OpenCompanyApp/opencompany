@@ -180,6 +180,29 @@ class FilesCalendarContractTest extends TestCase
         $this->contract('DELETE', '/files/{file}/purge', 404, actual: "/files/{$id}/purge", workspace: $foreign);
     }
 
+    public function test_partial_purge_keeps_the_batch_retryable_and_blocks_restore(): void
+    {
+        $this->actAsOwner();
+        $id = $this->post($this->url('/files'), ['file' => UploadedFile::fake()->createWithContent('retry.txt', 'Retry')])
+            ->assertCreated()->json('id');
+        $file = WorkspaceFile::findOrFail($id);
+        $this->contract('DELETE', '/files/{file}', 204, actual: "/files/{$id}");
+
+        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk->shouldReceive('delete')->once()->with($file->storage_path)->andReturnFalse();
+        $this->mock(\App\Services\FileSystemService::class)->shouldReceive('getDiskForFile')->once()->andReturn($disk);
+
+        $this->contract('DELETE', '/files/{file}/purge', 500, actual: "/files/{$id}/purge");
+        $this->contract('GET', '/files/trash', 200)->assertJsonPath('data.0.purge_in_progress', true);
+        $this->contract('POST', '/files/{file}/restore', 409, actual: "/files/{$id}/restore");
+        $this->assertDatabaseMissing('workspace_events', ['type' => 'file.purge', 'subject' => $id]);
+
+        app()->forgetInstance(\App\Services\FileSystemService::class);
+        $this->contract('DELETE', '/files/{file}/purge', 204, actual: "/files/{$id}/purge");
+        Storage::disk('local')->assertMissing($file->storage_path);
+        $this->assertDatabaseHas('workspace_events', ['type' => 'file.purge', 'subject' => $id]);
+    }
+
     public function test_disk_management_is_authorized_and_keeps_configuration_private(): void
     {
         $owner = $this->actAsOwner();

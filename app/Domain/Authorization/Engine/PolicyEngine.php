@@ -365,6 +365,7 @@ final class PolicyEngine
             'trash.delete' => C::DELETE,
             'trash.purge' => C::PURGE,
             'trash.restore' => C::REVERSIBLE_EDIT,
+            default => throw new \LogicException("Unmapped trash action: {$action}"),
         };
 
         return $this->presetDecision($class, $workspace, $trace, 'approval_required');
