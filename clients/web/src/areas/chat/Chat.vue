@@ -28,7 +28,9 @@
       :composer-error="composerError"
       :composer-focus-request-key="focusRequest"
       :empty-state-notice="emptyStateNotice"
-      :history-loading="!!selectedId && history.isPending.value"
+      :history-loading="!!selectedId && (history.isPending.value || locatingMessage)"
+      :linked-message-id="linkedMessage"
+      :link-error="messageLinkError"
       :history-error="history.error.value?.message"
       :has-earlier="history.hasNextPage.value"
       :loading-earlier="history.isFetchingNextPage.value"
@@ -59,6 +61,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { InfiniteData } from '@tanstack/vue-query'
+import { isUnavailableResource } from '@/api/errors'
 import type { components } from '@/api/schema'
 import Button from '@/components/shared/Button.vue'
 import { useIsMobile } from '@/composables/useMediaQuery'
@@ -68,7 +71,7 @@ import CreateChannelModal from './CreateChannelModal.vue'
 import CreateDmModal from './CreateDmModal.vue'
 import AssistantChatShell from './assistant/AssistantChatShell.vue'
 import type { ComposerAttachment } from './assistant/PromptComposer.vue'
-import { chatKeys, useChatApprovalCards, useChatChannels, useChatHistory, useChatParticipants, useChatResponseTasks, useChatStatus } from './queries'
+import { chatKeys, useChatApprovalCards, useChatChannels, useChatHistory, useChatMessage, useChatParticipants, useChatResponseTasks, useChatStatus } from './queries'
 import { useChatMutations, useOpenChatDm } from './mutations'
 import { asChannel, asMessage, asUser, type Channel, type Message, type User } from './types'
 import { useChatRealtime } from './useChatRealtime'
@@ -95,6 +98,21 @@ const sending = ref(false)
 const channelsQuery = useChatChannels(workspace)
 const participantsQuery = useChatParticipants(workspace)
 const history = useChatHistory(workspace, selectedId)
+// Resolve the target directly before paging so a bad link never reads the
+// entire history. Use the same history cache to display a valid target in context.
+const linkedMessage = computed(() => queryId(route.query.message))
+const messageTarget = useChatMessage(workspace, selectedId, linkedMessage)
+const locatingMessage = ref(false)
+const messageLinkError = computed(() => {
+  const error = messageTarget.error.value
+  if (isUnavailableResource(error)) return 'Message not found.'
+  if (error) return 'Could not load the linked message.'
+  if (history.isFetchNextPageError.value && linkedMessage.value && !linkedMessageLoaded.value) {
+    return 'Could not load the linked message in conversation history.'
+  }
+  if (messageTarget.isSuccess.value && history.isSuccess.value
+    && !history.hasNextPage.value && !linkedMessageLoaded.value) return 'Message not found.'
+})
 const workspaceStatus = useChatStatus(workspace, selectedId, statusPanelOpen)
 const channels = computed(() => (channelsQuery.data.value ?? []).map(asChannel))
 const people = computed(() => (participantsQuery.data.value ?? []).map(asUser))
@@ -147,6 +165,18 @@ const messages = computed(() => {
   return Array.from(available.values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 })
 
+const linkedMessageLoaded = computed(() => !!linkedMessage.value && !!history.data.value?.pages
+  .some(page => page.data.some(message => message.id === linkedMessage.value)))
+
+watch([
+  linkedMessage, selectedId, workspace, () => messageTarget.data.value?.id,
+  messageTarget.isPending, linkedMessageLoaded, history.isFetching, history.hasNextPage, history.isFetchNextPageError,
+], ([message, channel, workspaceId, target, pending, loaded, fetching, hasEarlier, failed]) => {
+  locatingMessage.value = !!(message && channel && workspaceId && !loaded
+    && (pending || (target === message && hasEarlier && !failed)))
+  if (locatingMessage.value && target === message && !fetching) void history.fetchNextPage()
+}, { immediate: true })
+
 let draftSequence = 0
 function localMessage(channel: string, content: string, author: User | null): Message {
   return {
@@ -176,56 +206,70 @@ async function openConversation(workspaceId: string, participant: string) {
   return resource.id
 }
 
+function queryId(value: unknown) {
+  return typeof value === 'string' && value ? value : undefined
+}
+
 function select(channel: string) {
   draftConversation.value = false
   emptyStateNotice.value = null
   composerError.value = null
   selectedId.value = channel
-  void router.replace({ query: { ...route.query, channel, dm: undefined, agent: undefined, action: undefined } })
+  void router.push({ query: { ...route.query, channel, message: undefined, dm: undefined, agent: undefined, action: undefined } })
 }
 
 function chooseChannel(channel: Channel) {
   select(channel.id)
 }
 
-function initialChannel() {
-  if (!draftConversation.value && !selectedId.value) selectedId.value = (channels.value.find(assistant) ?? channels.value[0])?.id
-}
-
-const routeIntent = computed(() => [route.query.channel, route.query.agent, route.query.dm, route.query.action] as const)
-watch([workspace, routeIntent, channelsQuery.isSuccess, participantsQuery.isSuccess], async ([workspaceId, intent, channelsReady, peopleReady], _, cleanup) => {
+watch([
+  workspace, () => queryId(route.query.channel), () => queryId(route.query.agent), () => queryId(route.query.dm),
+  channelsQuery.isSuccess, participantsQuery.isSuccess,
+], async ([workspaceId, channel, agent, dm, channelsReady, peopleReady], _, cleanup) => {
   if (!workspaceId || !channelsReady || !peopleReady) return
   let current = true
   cleanup(() => { current = false })
 
-  const [channel, agent, dm, action] = intent
-  if (action === 'new-channel') createChannelOpen.value = true
-  if (typeof channel === 'string') {
+  emptyStateNotice.value = null
+  composerError.value = null
+  if (channel) {
+    draftConversation.value = false
     selectedId.value = channels.value.find(item => item.id === channel)?.id
-    if (!selectedId.value) emptyStateNotice.value = 'Conversation not available in this workspace.'
+    if (!selectedId.value) emptyStateNotice.value = 'Conversation not found.'
+    return
   }
 
-  const target = typeof agent === 'string' ? agent : typeof dm === 'string' ? dm : undefined
+  const target = agent ?? dm
   if (target) {
-    if (typeof agent === 'string' && !agents.value.some(item => item.id === agent)) {
-      selectedId.value = undefined
-      draftConversation.value = true
-      selectedAgentId.value = ''
-      emptyStateNotice.value = 'Agent not available in this workspace.'
+    selectedId.value = undefined
+    draftConversation.value = false
+    selectedAgentId.value = ''
+    if (agent && !agents.value.some(item => item.id === agent)) {
+      emptyStateNotice.value = 'Agent not found.'
       return
     }
 
     try {
       const opened = await openConversation(workspaceId, target)
-      if (current) select(opened)
+      if (current) {
+        // Replace the resolver URL so reloads open the same channel without a write.
+        await router.replace({ query: { ...route.query, channel: opened, dm: undefined, agent: undefined } })
+      }
     } catch (error) {
-      if (current) composerError.value = error instanceof Error ? error.message : 'Conversation could not be opened.'
+      if (current) emptyStateNotice.value = isUnavailableResource(error)
+        ? 'Conversation not found.' : 'Conversation could not be opened.'
     }
+    return
   }
 
-  if (!current) return
-  initialChannel()
+  if (!draftConversation.value) selectedId.value = (channels.value.find(assistant) ?? channels.value[0])?.id
   if (!selectedAgentId.value) selectedAgentId.value = agents.value[0]?.id ?? ''
+}, { immediate: true })
+
+watch(() => route.query.action, action => {
+  if (action !== 'new-channel') return
+  createChannelOpen.value = true
+  void router.replace({ query: { ...route.query, action: undefined } })
 }, { immediate: true })
 
 watch(selectedChannel, (channel, previous) => {
@@ -242,6 +286,7 @@ function newAssistantChat(agent: string) {
   emptyStateNotice.value = null
   composerError.value = null
   focusRequest.value++
+  void router.push({ query: { ...route.query, channel: undefined, message: undefined, agent: undefined, dm: undefined } })
 }
 
 function prefill(content: string) {

@@ -409,7 +409,7 @@
         </div>
       </template>
 
-      <div v-else-if="loadError && !(loadError instanceof ApiError && loadError.status === 404)" class="text-center py-20">
+      <div v-else-if="loadError && !isUnavailableResource(loadError)" class="text-center py-20">
         <p role="alert">{{ loadError.message }}</p>
         <button type="button" class="mt-3 underline" @click="record.refetch(); overview.refetch()">Retry</button>
       </div>
@@ -439,7 +439,7 @@ import { useSession } from '@/session/runtime'
 import { useAreaLinks } from './navigation'
 import { useAgentDetail, useIdentityFiles, type IdentityFile } from './queries'
 import { useAgentMutations } from './mutations'
-import { ApiError } from '@/api/errors'
+import { isUnavailableResource } from '@/api/errors'
 import type { components } from '@/api/schema'
 
 const props = defineProps<{ id: string }>()

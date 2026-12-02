@@ -2,6 +2,7 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
@@ -660,7 +661,7 @@ class TelegramMiniApp
             'tool' => $this->toolName($context),
             'arguments' => $this->argumentSummary($context['parameters'] ?? []),
             'audit_id' => Str::limit($approval->id, 12, ''),
-            'web_url' => "/w/{$workspace->slug}/approvals/{$approval->id}",
+            'web_url' => SpaLinks::workspace($workspace->slug, ['approvals', $approval->id]),
             'actions' => $approval->status === 'pending' ? ['approve', 'reject', 'open'] : ['open'],
         ];
     }
@@ -815,7 +816,7 @@ class TelegramMiniApp
             'started_at' => $task->started_at,
             'completed_at' => $task->completed_at,
             'elapsed_seconds' => $startedAt ? max(0, $startedAt->diffInSeconds($finishedAt)) : null,
-            'web_url' => "/w/{$workspace->slug}/tasks/{$task->id}",
+            'web_url' => SpaLinks::workspace($workspace->slug, ['tasks', $task->id]),
             'step_counts' => [
                 'total' => $steps->count(),
                 'pending' => $steps->where('status', TaskStep::STATUS_PENDING)->count(),
@@ -1000,7 +1001,7 @@ class TelegramMiniApp
                 'attachments_count' => $document->attachments()->count(),
                 'comments_count' => $document->comments()->count(),
                 'updated_at' => $document->updated_at,
-                'web_url' => "/w/{$workspace->slug}/docs?document={$document->id}",
+                'web_url' => SpaLinks::workspace($workspace->slug, ['docs'], ['document' => $document->id]),
                 'actions' => ['open'],
             ];
         }
@@ -1103,7 +1104,7 @@ class TelegramMiniApp
             'run_count' => $routine->run_count,
             'consecutive_failures' => $routine->consecutive_failures,
             'last_error' => is_array($routine->last_result) ? Str::limit((string) ($routine->last_result['error'] ?? ''), 300) : null,
-            'web_url' => "/w/{$workspace->slug}/routines/{$routine->id}/edit",
+            'web_url' => SpaLinks::workspace($workspace->slug, ['routines', $routine->id, 'edit']),
             'actions' => [
                 'run',
                 $routine->is_active ? 'pause' : 'resume',

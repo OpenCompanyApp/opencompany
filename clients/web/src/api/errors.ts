@@ -34,3 +34,8 @@ export class ApiError extends Error {
         )
     }
 }
+
+/** Linked objects use the same empty state for missing or inaccessible IDs. */
+export function isUnavailableResource(error: unknown): boolean {
+    return error instanceof ApiError && (error.status === 404 || error.status === 403)
+}

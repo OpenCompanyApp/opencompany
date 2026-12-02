@@ -8,7 +8,7 @@
     </template>
 
     <div v-else-if="loadError || !routineData || routineData.kind === 'builtin'" class="p-6 text-sm">
-      <p role="alert">{{ loadError?.message ?? 'This routine cannot be edited.' }}</p>
+      <p role="alert">{{ isUnavailableResource(loadError) ? 'Routine not found.' : loadError?.message ?? 'This routine cannot be edited.' }}</p>
       <Button size="sm" variant="ghost" @click="goBack">Back to routines</Button>
     </div>
 
@@ -313,6 +313,7 @@
 </template>
 
 <script setup lang="ts">
+import { isUnavailableResource } from '@/api/errors'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'

@@ -638,7 +638,7 @@
         </div>
       </template>
 
-      <p v-else-if="error && !(error instanceof ApiError && error.status === 404)"
+      <p v-else-if="error && !isUnavailableResource(error)"
         class="p-6 text-sm text-red-600 dark:text-red-400" role="alert">
         {{ error.message }} <button type="button" class="underline" @click="refetch()">Retry</button>
       </p>
@@ -660,9 +660,9 @@ import SharedSkeleton from '@/components/shared/Skeleton.vue'
 import AgentAvatar from '@/components/shared/AgentAvatar.vue'
 import { useMarkdown } from '@/composables/useMarkdown'
 import { useToast } from '@/composables/useToast'
-import { ApiError } from '@/api/errors'
+import { isUnavailableResource } from '@/api/errors'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
-import { legacyHref, navigateToArea } from '@/shell/nav'
+import { navigateToArea } from '@/shell/nav'
 import ExecutionTrace from './components/ExecutionTrace.vue'
 import { useSafeHighlight } from './useSafeHighlight'
 import { useTask } from './queries'
@@ -1048,11 +1048,11 @@ function openTask(id: string) {
 }
 
 function agentUrl(id: string) {
-  return legacyHref(slug.value, 'agent/' + encodeURIComponent(id))
+  return router.resolve({ name: 'agent', params: { ws: slug.value, id } }).href
 }
 
 function openRoutine(id: string) {
-  window.location.assign(legacyHref(slug.value, 'routines/' + encodeURIComponent(id) + '/edit'))
+  void router.push({ name: 'routine-edit', params: { ws: slug.value, routineId: id } })
 }
 
 function goToChannel() {

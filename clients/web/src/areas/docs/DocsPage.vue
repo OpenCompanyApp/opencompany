@@ -81,6 +81,7 @@
       :comments="comments"
       :loading="!!selectedId && detail.isPending.value"
       :error="detail.isError.value"
+      :missing="documentMissing"
       :read-only="readOnly || !!selectedDoc?.isSystem"
       :save-status="saveStatus"
       class="flex-1"
@@ -290,6 +291,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { isUnavailableResource } from '@/api/errors'
 import AgentAvatar from '@/components/shared/AgentAvatar.vue'
 import Icon from '@/components/shared/Icon.vue'
 import { useToast } from '@/composables/useToast'
@@ -319,12 +321,22 @@ const showAttachmentsSidebar = ref(false)
 const showDiffViewer = ref(false)
 const comparedVersion = ref<string>()
 const newCommentContent = ref('')
-const selectedId = ref<string>()
-
 const list = useDocuments(workspaceId)
 const documents = computed(() => (list.data.value ?? []).map(toDocumentItem)
   .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.id.localeCompare(b.id)))
+const defaultDocument = ref<string>()
+watch(workspaceId, () => { defaultDocument.value = undefined }, { flush: 'sync' })
+watch(documents, rows => {
+  if (!rows.some(doc => doc.id === defaultDocument.value)) {
+    defaultDocument.value = (rows.find(doc => !doc.isFolder) ?? rows[0])?.id
+  }
+}, { immediate: true })
+// A linked document can be resolved before the tree loads and even while its
+// search filter hides that document. Only the bare Docs route uses the default.
+const selectedId = computed(() => typeof route.query.document === 'string' && route.query.document
+  ? route.query.document : defaultDocument.value)
 const detail = useDocument(workspaceId, selectedId)
+const documentMissing = computed(() => isUnavailableResource(detail.error.value))
 const commentsQuery = useDocumentComments(workspaceId, selectedId)
 const versionsQuery = useDocumentVersions(workspaceId, selectedId)
 const attachmentsQuery = useDocumentAttachments(workspaceId, selectedId)
@@ -346,10 +358,6 @@ const selectedDoc = computed(() => {
 })
 const saveStatus = computed(() => draft.value?.status ?? 'idle')
 
-watch(workspaceId, () => { selectedId.value = undefined }, { flush: 'sync' })
-watch(documents, rows => {
-  if (!selectedId.value && rows.length) selectedId.value = (rows.find(doc => !doc.isFolder) ?? rows[0]).id
-}, { immediate: true })
 watch(selectedId, () => {
   newCommentContent.value = ''
   showDiffViewer.value = false
@@ -357,7 +365,7 @@ watch(selectedId, () => {
 
 onBeforeRouteLeave(async () => { await autosave.flushAll() })
 onBeforeRouteUpdate(async (to, from) => {
-  if (to.params.ws !== from.params.ws) await autosave.flushAll()
+  if (to.params.ws !== from.params.ws || to.query.document !== from.query.document) await autosave.flushAll()
 })
 
 function targetFor(document = selectedId.value): DocumentTarget | undefined {
@@ -369,7 +377,7 @@ function notifyFailure(title: string, error: unknown) {
 }
 
 function handleSelectDocumentMobile(doc: DocumentItem) {
-  selectedId.value = doc.id
+  void router.push({ query: { ...route.query, document: doc.id } })
   showMobileDocList.value = false
 }
 
@@ -411,7 +419,7 @@ async function handleDeleteDocument(doc: DocumentItem) {
     await documentsApi.trash.mutateAsync(target)
     autosave.discard(target)
     if (workspaceId.value === target.workspace && !documents.value.some(item => item.id === selectedId.value)) {
-      selectedId.value = (documents.value.find(item => !item.isFolder) ?? documents.value[0])?.id
+      await router.replace({ query: { ...route.query, document: defaultDocument.value } })
     }
   } catch (error) {
     notifyFailure('Could not delete document', error)

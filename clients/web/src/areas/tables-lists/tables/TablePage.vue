@@ -101,7 +101,7 @@
       <div v-else-if="loadError || !table" class="flex items-center justify-center h-full">
         <div class="text-center">
           <Icon name="ph:warning" class="w-12 h-12 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
-          <p class="text-neutral-500 dark:text-neutral-400" role="alert">{{ loadError?.message ?? 'Table not found' }}</p>
+          <p class="text-neutral-500 dark:text-neutral-400" role="alert">{{ isUnavailableResource(loadError) ? 'Table not found.' : loadError?.message ?? 'Table not found' }}</p>
           <Button v-if="loadError" variant="ghost" size="sm" @click="retry">Try again</Button>
           <RouterLink :to="{ name: 'tables' }" class="text-sm text-neutral-900 dark:text-white hover:underline mt-2 inline-block">
             Back to Tables
@@ -220,6 +220,7 @@
 </template>
 
 <script setup lang="ts">
+import { isUnavailableResource } from '@/api/errors'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/composables/useToast'

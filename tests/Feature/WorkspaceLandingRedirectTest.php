@@ -58,10 +58,10 @@ class WorkspaceLandingRedirectTest extends TestCase
         // The standalone Messages pages are gone, but DM bookmarks still select their recipient in Chat.
         $this->actingAs($user)
             ->get("/w/{$slug}/messages")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
 
         $this->actingAs($user)
             ->get("/w/{$slug}/messages/{$recipient->id}")
-            ->assertRedirect("/w/{$slug}/chat?dm={$recipient->id}");
+            ->assertRedirect("/next/w/{$slug}/chat?dm={$recipient->id}");
     }
 }

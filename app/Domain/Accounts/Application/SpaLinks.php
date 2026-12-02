@@ -5,7 +5,7 @@ namespace App\Domain\Accounts\Application;
 use App\Models\User;
 use Illuminate\Support\Facades\URL;
 
-/** Generates public links for notifications and the signed verification handoff. */
+/** Owns the configurable SPA mount for server-generated navigation. */
 class SpaLinks
 {
     public static function basePath(): string
@@ -17,6 +17,22 @@ class SpaLinks
     public static function path(string $route = ''): string
     {
         return rtrim(self::basePath(), '/').'/'.ltrim($route, '/');
+    }
+
+    /**
+     * Build a workspace link from raw path segments and optional query values.
+     * Bot messages need an absolute URL, while redirects and Mini App panels
+     * use relative paths on the current installation.
+     *
+     * @param  list<string>  $segments
+     * @param  array<string, mixed>  $query
+     */
+    public static function workspace(string $slug, array $segments = [], array $query = [], bool $absolute = false): string
+    {
+        $path = self::path(implode('/', array_map(rawurlencode(...), ['w', $slug, ...$segments])));
+        $search = http_build_query($query, encoding_type: PHP_QUERY_RFC3986);
+
+        return ($absolute ? rtrim((string) config('app.url'), '/').$path : $path).($search === '' ? '' : '?'.$search);
     }
 
     public static function passwordReset(User $user, string $token): string

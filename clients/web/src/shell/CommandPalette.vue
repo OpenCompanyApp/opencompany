@@ -598,7 +598,7 @@ function openSearchResult(result: SearchResult) {
       go('chat', { channel: result.id })
       break
     case 'message':
-      if (result.channel_id) go('chat', { channel: result.channel_id })
+      if (result.channel_id) go('chat', { channel: result.channel_id, message: result.id })
       break
     case 'document':
       go('docs', { document: result.id })

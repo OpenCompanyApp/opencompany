@@ -3,7 +3,7 @@ import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'
 import Skeleton from '@/components/shared/Skeleton.vue'
-import { ApiError } from '@/api/errors'
+import { isUnavailableResource } from '@/api/errors'
 import { useSession } from '@/session/runtime'
 import { useAreaLinks } from './navigation'
 import { useAgentRecord, usePerson } from './queries'
@@ -14,7 +14,7 @@ const { agentUrl, messageUrl } = useAreaLinks()
 const { data: session } = useSession()
 const profile = usePerson(() => props.id)
 const { data: person, isPending: loading, error } = profile
-const missing = computed(() => error.value instanceof ApiError && error.value.status === 404)
+const missing = computed(() => isUnavailableResource(error.value))
 // Old links can use the profile URL for either kind of participant.
 const agent = useAgentRecord(() => props.id, missing)
 const resolvingAgent = computed(() => missing.value && agent.isPending.value)

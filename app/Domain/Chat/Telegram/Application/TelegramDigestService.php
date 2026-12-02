@@ -2,6 +2,7 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Models\ApprovalRequest;
 use App\Models\CalendarEvent;
 use App\Models\Document;
@@ -414,21 +415,20 @@ class TelegramDigestService
      */
     private function digestButtons(Workspace $workspace, TelegramConversation $conversation, TelegramSubscription $subscription): array
     {
-        $base = rtrim((string) config('app.url'), '/').'/w/'.$workspace->slug;
         $snooze = $this->snoozeInteraction($conversation, $subscription);
 
         return [
             'inline_keyboard' => [
                 [
-                    ['text' => 'Approvals', 'url' => $base.'/approvals'],
-                    ['text' => 'Failed work', 'url' => $base.'/tasks'],
+                    ['text' => 'Approvals', 'url' => SpaLinks::workspace($workspace->slug, ['approvals'], absolute: true)],
+                    ['text' => 'Failed work', 'url' => SpaLinks::workspace($workspace->slug, ['tasks'], absolute: true)],
                 ],
                 [
-                    ['text' => 'Open dashboard', 'url' => $base],
+                    ['text' => 'Open dashboard', 'url' => SpaLinks::workspace($workspace->slug, absolute: true)],
                     ['text' => 'Snooze', 'callback_data' => $snooze->token],
                 ],
                 [
-                    ['text' => 'Settings', 'url' => $base.'/integrations'],
+                    ['text' => 'Settings', 'url' => SpaLinks::workspace($workspace->slug, ['integrations'], absolute: true)],
                 ],
             ],
         ];
