@@ -43,7 +43,7 @@ impl FrameInput {
     /// and keep the latest complete pairs of conversational messages.
     pub fn assemble(
         self,
-        model: &str,
+        model_id: &str,
         memory: Vec<String>,
         budget: FrameBudget,
     ) -> laravel::Result<ChatRequest> {
@@ -115,7 +115,7 @@ impl FrameInput {
         };
         options.cache.system_prefix = Some(stable);
         Ok(ChatRequest {
-            model: model.to_owned(),
+            model: model_id.to_owned(),
             messages,
             tools: Vec::new(),
             options,

@@ -152,12 +152,12 @@ impl ProviderResolver<'_> {
             })
             .or(provider.default_model.as_deref())
             .ok_or_else(|| laravel::Error::msg("Agent provider has no default model."))?;
-        let (_, model, model_info) = self
+        let (_, model_id, model_info) = self
             .catalog
             .resolve(provider_key, requested_model)
             .ok_or_else(|| laravel::Error::msg("Agent model could not be resolved."))?;
         if !settings.enabled_models.is_empty()
-            && !settings.enabled_models.contains(&model)
+            && !settings.enabled_models.contains(&model_id)
             && !settings
                 .enabled_models
                 .iter()
@@ -221,7 +221,7 @@ impl ProviderResolver<'_> {
             client,
             requested_provider: provider_key.to_owned(),
             requested_model: requested_model.to_owned(),
-            model,
+            model: model_id,
             model_info,
         })
     }
