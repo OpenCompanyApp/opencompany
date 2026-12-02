@@ -707,7 +707,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Mark the current channel as read */
+        /**
+         * Mark the current channel as read
+         * @description Updates the caller's existing channel membership read marker. Requires channel.read. The same operation applies to direct-message channels.
+         */
         put: operations["markChatRead"];
         post?: never;
         delete?: never;
@@ -728,7 +731,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Send transient typing state */
+        /**
+         * Send transient typing state
+         * @description Publishes transient typing state for the authenticated caller. Requires channel.read.
+         */
         put: operations["setChatTyping"];
         post?: never;
         delete?: never;
@@ -3045,7 +3051,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Record presence and refresh the member heartbeat */
+        /**
+         * Record presence and refresh the member heartbeat
+         * @description Updates presence and last-seen time for the authenticated workspace member.
+         */
         put: operations["updateMyPresence"];
         post?: never;
         delete?: never;

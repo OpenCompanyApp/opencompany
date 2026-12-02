@@ -18,7 +18,9 @@ use App\Domain\Authorization\Policy\ActionClassifier as C;
 final class PresetGates
 {
     public const ALLOW = 'allow';
+
     public const APPROVAL = 'approval';
+
     public const DENY = 'deny';
 
     /** Classes where an `always` exception is never honoured: each instance asks. */
@@ -38,6 +40,12 @@ final class PresetGates
         C::GOVERNANCE => ['personal' => self::APPROVAL, 'team' => self::APPROVAL, 'company' => self::APPROVAL],
         C::FLOOR => ['personal' => self::DENY, 'team' => self::DENY, 'company' => self::DENY],
     ];
+
+    /** Only known classes outside the floor can carry an exact-call exception. */
+    public static function permitsScopedException(string $actionClass): bool
+    {
+        return $actionClass !== C::FLOOR && isset(self::TABLE[$actionClass]);
+    }
 
     public function gate(string $actionClass, string $preset): string
     {

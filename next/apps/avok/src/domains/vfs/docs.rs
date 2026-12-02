@@ -14,8 +14,8 @@ use crate::{
 use super::{
     Binding,
     mounts::{
-        Changed, Mount, Write, content, domain_error, entry, not_found, not_readable, not_writable,
-        slug, suffix,
+        Anchor, Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found,
+        not_readable, not_writable, slug, suffix,
     },
 };
 
@@ -39,6 +39,13 @@ impl Mount for DocsMount {
             return Ok(result);
         }
         let docs = service(actor, path).await?;
+        if relative == ".trash" {
+            return Ok(entry(path, FileKind::Directory));
+        }
+        if relative.starts_with(".trash/") {
+            let doc = trash_doc(&docs, path, relative).await?;
+            return Ok(trash_entry(path, &doc));
+        }
         let doc = resolve(&docs, path, relative).await?;
         let mut result = document_entry(path, &doc.id, &doc.title, doc.is_folder);
         result.version = Some(version_token(&doc));
@@ -60,6 +67,61 @@ impl Mount for DocsMount {
         limit: usize,
     ) -> Result<Vec<Entry>, ShellError> {
         let docs = service(actor, path).await?;
+        if relative == ".trash" || relative.starts_with(".trash/") {
+            let parent = if relative == ".trash" {
+                None
+            } else {
+                let folder = trash_doc(&docs, path, relative).await?;
+                if !folder.is_folder {
+                    return Err(not_readable(path));
+                }
+                Some(folder)
+            };
+            let rows = docs
+                .list(parent.as_ref().map(|folder| folder.id.as_str()), true)
+                .await
+                .map_err(|error| domain_error(path, error))?;
+            let active_batches: std::collections::BTreeMap<_, _> = rows
+                .iter()
+                .map(|row| (&row.id, &row.trash_batch_id))
+                .collect();
+            let mut selected: Vec<_> = rows
+                .iter()
+                .filter(|row| {
+                    !row.is_system
+                        && match &parent {
+                            Some(folder) => row.trash_batch_id == folder.trash_batch_id,
+                            None => row
+                                .parent_id
+                                .as_ref()
+                                .and_then(|id| active_batches.get(id))
+                                .is_none_or(|batch| **batch != row.trash_batch_id),
+                        }
+                })
+                .collect();
+            selected.sort_by(|a, b| {
+                b.deleted_at
+                    .cmp(&a.deleted_at)
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+            return Ok(selected
+                .into_iter()
+                .take(limit)
+                .map(|row| {
+                    let mut item = document_entry(
+                        &format!("{path}/{}", row.id),
+                        &row.id,
+                        &row.title,
+                        row.is_folder,
+                    );
+                    item.canonical_path = Some(format!("/docs/.trash/{}", row.id));
+                    item.metadata.insert("trashed".into(), json!(true));
+                    item.metadata
+                        .insert("deleted_at".into(), json!(row.deleted_at));
+                    item
+                })
+                .collect());
+        }
         let (parent, flat) = match relative {
             "" => (None, false),
             "by-id" => (None, true),
@@ -115,6 +177,16 @@ impl Mount for DocsMount {
             return Err(not_readable(path));
         }
         let docs = service(actor, path).await?;
+        if relative == ".trash" {
+            return Err(not_readable(path));
+        }
+        if relative.starts_with(".trash/") {
+            let doc = trash_doc(&docs, path, relative).await?;
+            if doc.is_folder {
+                return Err(not_readable(path));
+            }
+            return content(path, doc.content.into_bytes(), None, ceiling);
+        }
         let doc = resolve(&docs, path, relative).await?;
         if doc.is_folder {
             return Err(not_readable(path));
@@ -129,10 +201,51 @@ impl Mount for DocsMount {
         relative: &str,
         write: &Write,
     ) -> Result<Changed, ShellError> {
-        if matches!(relative, "" | "by-id") || relative.starts_with(".trash") {
+        if matches!(relative, "" | "by-id" | ".trash") {
             return Err(not_writable(path));
         }
         let docs = service(actor, path).await?;
+        if relative.starts_with(".trash/") {
+            let Write::Move { destination, .. } = write else {
+                return Err(not_writable(path));
+            };
+            actor.require_domain_tool("delete_document", path).await?;
+            let old = trash_doc(&docs, path, relative).await?;
+            let target = destination
+                .strip_prefix("/docs/")
+                .filter(|target| !target.starts_with(".trash"))
+                .ok_or_else(|| not_writable(destination))?;
+            let (parent, title) = target_parts(&docs, destination, target).await?;
+            match resolve(&docs, destination, target).await {
+                Err(error) if error.code == "not_found" => {}
+                Err(error) => return Err(error),
+                Ok(_) => {
+                    return Err(ShellError::invalid(
+                        "The restore destination already exists.",
+                    ));
+                }
+            }
+            let restored = docs
+                .restore(&old.id)
+                .await
+                .map_err(|error| domain_error(path, error))?;
+            if parent == restored.parent_id && title == restored.title {
+                return Ok(changed(destination, restored, "restored"));
+            }
+            let edit = Edit {
+                title: Some(title),
+                parent_id: Some(parent),
+                ..Edit::default()
+            };
+            let token = version_token(&restored);
+            return saved(
+                destination,
+                docs.edit(&old.id, edit, Some(&token))
+                    .await
+                    .map_err(|error| domain_error(path, error))?,
+                "restored",
+            );
+        }
         // Directory creation walks missing ancestors. Each create still uses
         // the domain's granted-folder check and the caller's transaction.
         if matches!(write, Write::Directory) {
@@ -172,6 +285,19 @@ impl Mount for DocsMount {
                 let text = std::str::from_utf8(bytes)
                     .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
                 create(actor, &docs, path, relative, text.to_owned(), false).await
+            }
+            (
+                Write::Content {
+                    text,
+                    version,
+                    mode,
+                },
+                Err(error),
+            ) if error.code == "not_found" => {
+                if version.is_some() || matches!(mode, WriteMode::Overwrite) {
+                    return Err(conflict(path));
+                }
+                create(actor, &docs, path, relative, text.clone(), false).await
             }
             (Write::Create | Write::Touch, Err(error)) if error.code == "not_found" => {
                 create(actor, &docs, path, relative, String::new(), false).await
@@ -261,6 +387,44 @@ impl Mount for DocsMount {
                     .map_err(|_| ShellError::invalid("Documents require UTF-8 text."))?;
                 replace(actor, &docs, path, doc, text.to_owned(), version.as_deref()).await
             }
+            (
+                Write::Content {
+                    text,
+                    version,
+                    mode,
+                },
+                Ok(doc),
+            ) => {
+                let current = version_token(&doc);
+                match mode {
+                    WriteMode::Create => {
+                        Err(ShellError::invalid("The destination already exists."))
+                    }
+                    WriteMode::Overwrite => {
+                        replace(actor, &docs, path, doc, text.clone(), version.as_deref()).await
+                    }
+                    WriteMode::Append => {
+                        let combined = format!("{}{text}", doc.content);
+                        replace(
+                            actor,
+                            &docs,
+                            path,
+                            doc,
+                            combined,
+                            version.as_deref().or(Some(&current)),
+                        )
+                        .await
+                    }
+                }
+            }
+            (
+                Write::Edits {
+                    version,
+                    edits,
+                    preview,
+                },
+                Ok(doc),
+            ) => edit_text(actor, &docs, path, doc, version.as_deref(), edits, *preview).await,
             (Write::Patch { source, version }, Ok(doc)) => {
                 let new = apply_patch(path, &doc.content, source)?;
                 let token = version.clone().unwrap_or_else(|| version_token(&doc));
@@ -276,9 +440,18 @@ impl Mount for DocsMount {
 }
 
 async fn service(actor: &Binding<'_>, path: &str) -> Result<Documents, ShellError> {
-    Documents::for_agent(actor.scope(), actor.agent, actor.represented())
+    let docs = Documents::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
-        .map_err(|error| domain_error(path, error))
+        .map_err(|error| domain_error(path, error))?;
+    let run = actor.context.run;
+    Ok(docs.for_run(
+        run.id,
+        crate::domains::events::Causality::from_event(
+            run.causality_id.unwrap_or(run.id),
+            u32::try_from(run.causality_depth).unwrap_or_default(),
+            None,
+        ),
+    ))
 }
 
 async fn headers(
@@ -497,7 +670,11 @@ fn conflict(path: &str) -> ShellError {
 fn changed(path: &str, doc: Document, status: &'static str) -> Changed {
     let mut entry = document_entry(path, &doc.id, &doc.title, doc.is_folder);
     entry.version = (status != "trashed").then(|| version_token(&doc));
-    Changed { entry, status }
+    Changed {
+        entry,
+        status,
+        detail: json!({}),
+    }
 }
 
 fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellError> {
@@ -532,4 +709,103 @@ fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellErro
         ));
     }
     Ok(text.replace(&patch.search, &patch.replace))
+}
+
+/// Apply exact anchors as one version-guarded document edit.
+async fn edit_text(
+    actor: &Binding<'_>,
+    docs: &Documents,
+    path: &str,
+    doc: Document,
+    base: Option<&str>,
+    edits: &[Anchor],
+    preview: bool,
+) -> Result<Changed, ShellError> {
+    if edits.is_empty() || edits.len() > 100 {
+        return Err(ShellError::invalid("Supply between 1 and 100 edits."));
+    }
+    let version = version_token(&doc);
+    let stale = base.is_some_and(|base| base != version);
+    let mut text = doc.content.clone();
+    let mut replacements = 0;
+    for edit in edits {
+        if edit.old_text.is_empty() {
+            return Err(ShellError::invalid("An edit needs nonempty old_text."));
+        }
+        let count = text.matches(&edit.old_text).count();
+        if count == 0 || count > 1 && (!edit.replace_all || stale) {
+            return Err(ShellError::new(
+                if stale {
+                    "conflict"
+                } else if count == 0 {
+                    "no_match"
+                } else {
+                    "ambiguous_match"
+                },
+                "The old text did not match uniquely.",
+                json!({"path": path}),
+            ));
+        }
+        let inherited = text
+            .len()
+            .saturating_sub(count.saturating_mul(edit.old_text.len()));
+        if inherited.saturating_add(count.saturating_mul(edit.new_text.len())) > 20 * 1024 * 1024 {
+            return Err(ShellError::invalid(
+                "The edited document exceeds the VFS content limit.",
+            ));
+        }
+        text = text.replace(&edit.old_text, &edit.new_text);
+        replacements += count;
+    }
+    let mut summary = json!({"edits_applied": edits.len(), "replacements": replacements});
+    if stale {
+        summary["stale_base"] = json!(true);
+    }
+    let mut result = if preview {
+        actor.require_domain_tool("update_document", path).await?;
+        let diff =
+            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
+        summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
+        changed(path, doc, "dry_run")
+    } else if text == doc.content {
+        changed(path, doc, "unchanged")
+    } else {
+        replace(actor, docs, path, doc, text, Some(&version)).await?
+    };
+    result.detail = summary;
+    Ok(result)
+}
+
+/// Canonical trash IDs remain behind the document read policy. Nested paths
+/// must follow the actual trash batch rather than jumping to another root.
+async fn trash_doc(docs: &Documents, path: &str, relative: &str) -> Result<Document, ShellError> {
+    let tail = relative
+        .strip_prefix(".trash/")
+        .ok_or_else(|| not_found(path))?;
+    let mut parent: Option<Document> = None;
+    for id in tail.split('/') {
+        let doc = docs
+            .read_trashed(id)
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        if doc.is_system
+            || parent.as_ref().is_some_and(|parent| {
+                doc.parent_id.as_deref() != Some(&parent.id)
+                    || doc.trash_batch_id != parent.trash_batch_id
+            })
+        {
+            return Err(not_found(path));
+        }
+        parent = Some(doc);
+    }
+    parent.ok_or_else(|| not_found(path))
+}
+
+fn trash_entry(path: &str, doc: &Document) -> Entry {
+    let mut item = document_entry(path, &doc.id, &doc.title, doc.is_folder);
+    item.canonical_path = Some(format!("/docs/.trash/{}", doc.id));
+    item.metadata.insert("trashed".into(), json!(true));
+    item.metadata
+        .insert("deleted_at".into(), json!(doc.deleted_at));
+    item
 }

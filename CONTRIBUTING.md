@@ -59,10 +59,11 @@ as an issue, not a pull request.
 
 Contribution rules that follow from the direction:
 
-- **API-first UI; Inertia is frozen.** Do not add Inertia pages or page props. New UI, starting with
-  the Phase 1 messenger, is a client of the versioned public API and the realtime event stream, so
-  web, mobile and desktop clients share one backend. The new client is a Vue 3 + Reka UI SPA with a
-  token design system. See
+- **API-first UI.** The only UI is the Vue 3 + Reka UI SPA in `clients/web`. It talks only to the
+  versioned `/api/v1` (spec-first, `api/openapi/`) and the realtime stream, so web, mobile and
+  desktop clients share one backend. Every capability the UI needs must be in the OpenAPI spec; never
+  add server-rendered pages or private endpoints. See `clients/web/README.md`,
+  [docs/architecture/api-v1-conventions.md](docs/architecture/api-v1-conventions.md),
   [docs/architecture/api-first-client-split.md](docs/architecture/api-first-client-split.md) and
   [docs/planning/ui-structure-and-agent-editing.md](docs/planning/ui-structure-and-agent-editing.md).
 - **Core primitives only.** Do not add new object kinds, generic pages or nested containers. New

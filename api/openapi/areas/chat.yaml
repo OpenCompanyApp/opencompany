@@ -182,7 +182,9 @@ paths:
         schema: {$ref: "../shared.yaml#/components/schemas/Id"}
     put:
       operationId: markChatRead
+      x-viewer-allowed: true
       summary: "Mark the current channel as read"
+      description: Updates the caller's existing channel membership read marker. Requires channel.read. The same operation applies to direct-message channels.
       tags: [Chat]
       responses:
         "204":
@@ -204,7 +206,9 @@ paths:
         schema: {$ref: "../shared.yaml#/components/schemas/Id"}
     put:
       operationId: setChatTyping
+      x-viewer-allowed: true
       summary: "Send transient typing state"
+      description: Publishes transient typing state for the authenticated caller. Requires channel.read.
       tags: [Chat]
       responses:
         "204":

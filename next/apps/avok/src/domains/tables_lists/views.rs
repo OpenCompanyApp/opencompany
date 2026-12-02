@@ -219,3 +219,9 @@ pub(crate) async fn item_markdown(view: &WorkspaceView, item: &ListItem) -> Resu
     text.push_str(&item.description);
     Ok(text)
 }
+
+/// Lock the live table for an adapter's version and per-cell precondition
+/// checks. The caller must keep its transaction through the domain write.
+pub(crate) async fn lock_table(view: &WorkspaceView, table: Uuid) -> Result<()> {
+    tables::lock_table(view.scope(), table).await.map(|_| ())
+}

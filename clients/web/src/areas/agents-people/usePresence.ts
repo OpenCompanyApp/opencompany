@@ -8,7 +8,7 @@ const HEARTBEAT = 30 * 1000
 type Presence = components['schemas']['PresenceUpdate']['presence']
 
 /** Owns the activity timers for the mounted workspace and publishes through the API. */
-export function usePresence(workspaceId: Ref<string | undefined>, canWrite: Ref<boolean>) {
+export function usePresence(workspaceId: Ref<string | undefined>) {
   const { api } = useRuntime()
   const presence = ref<Presence>('offline')
   const heartbeat = useMutation({
@@ -20,8 +20,8 @@ export function usePresence(workspaceId: Ref<string | undefined>, canWrite: Ref<
     },
   })
 
-  watch([workspaceId, canWrite], ([workspace, writable], _, cleanup) => {
-    if (!workspace || !writable) {
+  watch(workspaceId, (workspace, _, cleanup) => {
+    if (!workspace) {
       presence.value = 'offline'
       return
     }

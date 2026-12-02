@@ -7,7 +7,6 @@ use App\Agents\Support\UntrustedContent;
 use App\Agents\Tools\External\Tool as IntegrationTool;
 use App\Agents\Tools\ToolRegistry;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
-use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Trash\Application\GovernedPurge;
 use App\Domain\Vfs\Core\VfsError;
@@ -18,15 +17,18 @@ use App\Domain\Vfs\OpenCompany\Approvals\VfsApprovedExecutionContext;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsDirectToolOperation;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsPendingApproval;
 use App\Domain\Vfs\OpenCompany\OpenCompanyVfs;
+use App\Domain\Work\Application\ApprovalDecisions;
 use App\Events\WorkApprovalChanged;
 use App\Jobs\AgentRespondJob;
 use App\Models\AgentPermission;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Message;
+use App\Models\PolicyGrant;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -58,6 +60,8 @@ class ApprovalExecutionService
      * only the request that changes `pending` may execute the approved action
      * or resume the waiting agent. Side effects deliberately run after the
      * decision is durable so a slow provider call does not hold a DB lock.
+     * An optional scoped grant commits with the claim from server-owned pin
+     * data. A v1 caller also supplies its tenant for locked visibility checks.
      *
      * Returns false when the approval was no longer pending (lost the race).
      * Throws ApprovalResolutionDenied (403-mapped AuthorizationException) when
@@ -67,31 +71,34 @@ class ApprovalExecutionService
      *
      * @throws ApprovalResolutionDenied
      */
-    public function resolve(ApprovalRequest $approval, string $status, ?User $responder = null): bool
-    {
+    public function resolve(
+        ApprovalRequest $approval,
+        string $status,
+        ?User $responder = null,
+        string $scope = 'once',
+        ?DateTimeImmutable $expiresAt = null,
+        ?Workspace $visibleIn = null,
+    ): bool {
         if (! in_array($status, ['approved', 'rejected'], true)) {
             throw new \InvalidArgumentException('Approval status must be approved or rejected.');
         }
 
-        if ($approval->type === 'purge') {
-            return app(GovernedPurge::class)->resolve($approval, $status, $responder);
+        if (! in_array($scope, PolicyGrant::SCOPES, true) || ($status === 'rejected' && $scope !== 'once')) {
+            throw new \InvalidArgumentException('Invalid scope for this approval decision.');
         }
 
-        // Invariant: authorization is checked BEFORE the atomic pending->status
-        // claim below. A refused responder must leave the row pending with no
-        // side effects. Do not move this after the claim or into a transport.
-        app(ApprovalResolutionPolicy::class)->authorize($approval, $responder);
+        if ($approval->type === 'purge') {
+            return app(GovernedPurge::class)->resolve($approval, $status, $responder, $scope, $visibleIn);
+        }
 
-        $claimed = ApprovalRequest::query()
-            ->whereKey($approval->getKey())
-            ->where('status', 'pending')
-            ->update([
-                'status' => $status,
-                'responded_by_id' => $responder?->id,
-                'responded_at' => now(),
-            ]);
-
-        if ($claimed !== 1) {
+        $decisions = app(ApprovalDecisions::class);
+        $claimed = $decisions->underLock(
+            $approval,
+            $responder,
+            $visibleIn,
+            fn (Workspace $workspace, ApprovalRequest $locked, User $actor) => $decisions->claim($workspace, $locked, $status, $actor, $scope, $expiresAt),
+        );
+        if (! $claimed) {
             $approval->refresh();
 
             return false;

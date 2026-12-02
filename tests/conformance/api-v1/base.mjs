@@ -118,6 +118,44 @@ assert.deepEqual(seen, new Set(me.memberships.map(({ workspace }) => workspace.i
 await call('GET', `/workspaces/${randomUUID()}`, 404, { code: 'not_found' });
 await call('POST', '/auth/logout', 204);
 await call('GET', '/me', 401, { code: 'unauthenticated' });
+// A backend can seed a viewer, a visible channel and an unread notification.
+const viewerEmail = process.env.E2E_VIEWER_EMAIL;
+const viewerPassword = process.env.E2E_VIEWER_PASSWORD;
+if (viewerEmail || viewerPassword) {
+    assert.ok(viewerEmail && viewerPassword, 'Set both E2E_VIEWER_EMAIL and E2E_VIEWER_PASSWORD');
+    await call('GET', '/auth/csrf', 204);
+    const { json: viewer } = await call('POST', '/auth/login', 200, {
+        body: { email: viewerEmail, password: viewerPassword },
+    });
+    const membership = viewer.memberships.find(({ role }) => role === 'viewer');
+    assert.ok(membership, 'The fixture account needs a viewer membership');
+    const workspace = `/workspaces/${encodeURIComponent(membership.workspace.id)}`;
+
+    const { json: channels } = await call('GET', `${workspace}/channels?limit=1`, 200);
+    assert.ok(channels.data.length, 'The viewer fixture needs a readable channel');
+    const channel = `${workspace}/channels/${encodeURIComponent(channels.data[0].id)}`;
+    await call('PUT', `${channel}/read`, 204);
+    await call('PUT', `${channel}/typing`, 204, { body: { is_typing: true } });
+    await call('PUT', `${channel}/typing`, 204, { body: { is_typing: false } });
+    await call('POST', `${channel}/messages`, 403, { body: { content: 'Viewer probe' }, code: 'role_read_only' });
+
+    await call('PUT', `${workspace}/people/me/presence`, 204, { body: { presence: 'away' } });
+    const { json: person } = await call('GET', `${workspace}/people/${encodeURIComponent(viewer.user.id)}`, 200);
+    assert.equal(person.presence, 'away');
+    assert.ok(person.last_seen_at);
+
+    const { json: inbox } = await call('GET', `${workspace}/notifications?unread_only=true&limit=1`, 200);
+    assert.ok(inbox.data.length, 'The viewer fixture needs an unread notification');
+    const notification = `${workspace}/notifications/${encodeURIComponent(inbox.data[0].id)}`;
+    const { json: read } = await call('PATCH', notification, 200, { body: { is_read: true } });
+    assert.equal(read.is_read, true);
+    await call('PATCH', notification, 200, { body: { is_read: false } });
+    await call('POST', `${workspace}/notifications/mark-all-read`, 204);
+    const { json: unread } = await call('GET', `${workspace}/notifications/unread-count`, 200);
+    assert.equal(unread.count, 0);
+    await call('POST', '/auth/logout', 204);
+}
+
 const invalid = { email: `invalid-${randomUUID()}@example.test`, password: 'invalid-password' };
 for (let attempt = 0; attempt < 5; attempt++) {
     await call('POST', '/auth/login', 422, { body: invalid, code: 'invalid_credentials' });

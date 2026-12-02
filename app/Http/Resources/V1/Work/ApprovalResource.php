@@ -40,7 +40,9 @@ class ApprovalResource extends V1Resource
             'responded_at' => self::timestamp($approval->responded_at),
             'source' => $purge ? 'workspace_trash' : (isset($presentation['source']) ? strtolower($presentation['source']) : null),
             'subject' => VfsSecretRedactor::redact($presentation['resource'] ?? null),
-            'scope' => VfsSecretRedactor::redact($presentation['scope'] ?? null),
+            'scope' => VfsSecretRedactor::redact($presentation['scope'] ?? (
+                $approval->runtimeRunId() !== null ? ($context['decision_scope'] ?? 'once') : null
+            )),
             'details' => VfsSecretRedactor::redact($presentation['details'] ?? null),
             'expires_at' => self::timestamp($approval->expires_at),
             'purge' => $purge ? [

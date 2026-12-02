@@ -5,6 +5,7 @@ mod agents;
 mod audit;
 mod catalog;
 mod channels;
+mod direct;
 mod docs;
 mod host;
 mod lists;
@@ -23,17 +24,25 @@ use vfs_shell::ShellError;
 pub(super) struct Binding<'a> {
     context: &'a ToolContext<'a>,
     agent: &'a str,
+    events: crate::domains::events::EventLog,
 }
 
 impl<'a> Binding<'a> {
-    fn new(context: &'a ToolContext<'a>) -> Result<Self, ShellError> {
+    fn new(
+        context: &'a ToolContext<'a>,
+        events: crate::domains::events::EventLog,
+    ) -> Result<Self, ShellError> {
         let agent = context
             .run
             .agent_id
             .as_deref()
             .filter(|id| !id.is_empty())
             .ok_or_else(|| ShellError::invalid("VFS requires an active agent."))?;
-        let binding = Self { context, agent };
+        let binding = Self {
+            context,
+            agent,
+            events,
+        };
         binding.check()?;
         Ok(binding)
     }
@@ -67,6 +76,42 @@ impl<'a> Binding<'a> {
             ));
         }
         Ok(())
+    }
+
+    fn causality(&self) -> crate::domains::events::Causality {
+        let run = self.context.run;
+        crate::domains::events::Causality::from_event(
+            run.causality_id.unwrap_or(run.id),
+            u32::try_from(run.causality_depth).unwrap_or_default(),
+            None,
+        )
+    }
+
+    async fn editor_facts(&self, path: &str) -> Result<opencompany_authz::Facts, ShellError> {
+        crate::http::auth::runtime_facts(self.scope(), self.agent, self.represented())
+            .await
+            .map_err(|error| mounts::domain_error(path, error))
+    }
+
+    fn editor<'b>(
+        &'b self,
+        facts: &'b opencompany_authz::Facts,
+    ) -> crate::domains::tables_lists::Editor<'b> {
+        use crate::domains::tables_lists::{AgentRunEdit, Editor};
+        let edit = AgentRunEdit {
+            run_id: self.context.run.id,
+            on_behalf_of: self.represented(),
+            causality: self.causality(),
+            tool_policy: opencompany_authz::facts::ToolContext {
+                trigger_started: matches!(
+                    self.context.run.kind.as_str(),
+                    "routine_agent" | "routine_script"
+                ),
+                ..Default::default()
+            },
+        };
+        Editor::agent(*self.scope(), self.agent, facts, edit, &self.events)
+            .with_runtime_decision(self.context)
     }
 
     fn scope(&self) -> &WorkspaceScope {

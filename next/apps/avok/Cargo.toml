@@ -52,6 +52,7 @@ url = "2"
 web = { path = "../../crates/web" }
 uuid = { version = "1", features = ["v4", "v7"] }
 vfs-shell = { path = "../../crates/vfs-shell" }
+yaml_serde = "0.10"
 
 [dev-dependencies]
 oas3 = { version = "0.22", default-features = false, features = ["yaml-spec"] }

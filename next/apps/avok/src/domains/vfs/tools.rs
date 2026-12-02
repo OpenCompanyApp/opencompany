@@ -14,7 +14,8 @@ use crate::{
     domains::{
         events::EventLog,
         runtime::tools::{
-            ComposedPolicy, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource, ToolSpec,
+            ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
+            ToolSpec,
         },
     },
     models::vfs as store,
@@ -58,6 +59,7 @@ pub fn register_tools(
     mounts
         .register("/lists", super::lists::ListsMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
+    super::direct::register(registry, &mounts, events, &encryption)?;
     registry.register(Arc::new(ShellTool {
         events,
         encryption,
@@ -103,6 +105,18 @@ impl Tool for ShellTool {
         })
     }
 
+    async fn gate_audit(
+        &self,
+        context: &ToolContext<'_>,
+        call: &opencompany_ai::ToolCall,
+        notice: GateNotice,
+    ) -> laravel::Result<()> {
+        let class = self
+            .composed_policy(&call.arguments)
+            .map_or_else(|| self.spec().action_class, |policy| policy.class);
+        super::audit::tool_gate(context, self.events, call, class, notice).await
+    }
+
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
         Err(laravel::Error::msg(
             "VFS must execute inside the tool registry.",
@@ -116,7 +130,8 @@ impl Tool for ShellTool {
         call: RegistryCall<'_>,
     ) -> laravel::Result<Value> {
         let start = Instant::now();
-        let actor = Binding::new(context).map_err(|error| laravel::Error::msg(error.message))?;
+        let actor = Binding::new(context, self.events)
+            .map_err(|error| laravel::Error::msg(error.message))?;
         let command = args["command"].as_str().unwrap_or_default().trim();
         if command.is_empty() {
             return Ok(failure(ShellError::invalid(
@@ -127,7 +142,7 @@ impl Tool for ShellTool {
         let executable: Vec<_> = definitions
             .iter()
             .filter(|definition| {
-                !definition.name.starts_with("vfs_")
+                definition.name != "vfs_exec"
                     && vfs_shell::reference()
                         .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
             })
@@ -211,11 +226,21 @@ impl Tool for ShellTool {
             result.as_ref().map(|_| None),
         )?;
         audit.flush(actor.scope(), self.events).await?;
-        if mode == ExecutionMode::Apply && context.checkpoint().await? {
+        if mode == ExecutionMode::Apply {
             let ciphertext = self
                 .encryption
                 .encrypt_string(&serde_json::to_string(&session)?)?;
-            store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await?;
+            // Check ownership under the same runtime lock as the session
+            // update, so a stopped worker cannot overwrite a resumed cwd.
+            actor
+                .scope()
+                .serialize(async || {
+                    if !context.checkpoint().await? {
+                        return Err(laravel::Error::msg("VFS run ownership was lost."));
+                    }
+                    store::save(actor.scope(), context.run.id, actor.agent, ciphertext).await
+                })
+                .await?;
         }
         let primary = command
             .split(|c: char| c.is_whitespace() || "|;&".contains(c))

@@ -586,6 +586,7 @@ dependencies = [
  "uuid",
  "vfs-shell",
  "web",
+ "yaml_serde",
 ]
 
 [[package]]

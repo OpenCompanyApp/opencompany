@@ -534,14 +534,20 @@ mod loop_tests {
                 Message::Tool { results } => results.first().map(|result| &result.output["data"]),
                 _ => None,
             });
+            let mut tool = "vfs_exec";
+            let write = json!({
+                "path": "/docs/knowledge/replay-note.md",
+                "content": "Written once",
+                "idempotency_key": "runtime-test-key",
+            });
             let arguments = match call {
                 0 => {
                     assert!(request.tools.iter().any(|tool| tool.name == "vfs_exec"));
-                    json!({"command": "cd /docs && cat guide"})
+                    json!({"command": "cd /docs && cat knowledge/guide"})
                 }
                 1 => {
                     let result = answers.expect("first shell result");
-                    assert_eq!(result["cwd"], "/docs");
+                    assert_eq!(result["cwd"], "/docs", "{result}");
                     assert_eq!(result["stdout"], "Workspace guide");
                     assert!(result["orientation"].is_string());
                     json!({"command": "pwd"})
@@ -587,6 +593,67 @@ mod loop_tests {
                         answers.expect("transcript")["stdout"],
                         "[03:04:05] Runtime Human: Team message"
                     );
+                    assert!(request.tools.iter().any(|tool| tool.name == "vfs_write"));
+                    tool = "vfs_write";
+                    write
+                }
+                7 => {
+                    assert_eq!(answers.expect("document creation")["status"], "created");
+                    tool = "vfs_write";
+                    write
+                }
+                8 => {
+                    assert_eq!(answers.expect("idempotent replay")["status"], "created");
+                    tool = "vfs_write";
+                    let mut different = write;
+                    different["content"] = json!("Another body");
+                    different
+                }
+                9 => {
+                    assert_eq!(
+                        answers.expect("conflicting retry")["error"]["code"],
+                        "conflict"
+                    );
+                    tool = "vfs_read";
+                    json!({"path": "/docs/knowledge/replay-note", "raw": true})
+                }
+                10 => {
+                    let result = answers.expect("direct document read");
+                    assert_eq!(result["content"], "Written once");
+                    assert!(result["version"].is_string());
+                    json!({"command": "cat /tables/inventory/schema.json; cat /lists/projects/launch/checklist.md"})
+                }
+                11 => {
+                    let result = answers.expect("table and list mounts");
+                    let text = result["stdout"].as_str().expect("table and list output");
+                    assert!(text.contains("\"name\": \"Inventory\""), "{text}");
+                    assert!(text.contains("Launch checklist text"), "{text}");
+                    json!({"command": "cat /me/identity/IDENTITY.md; ls /agents; cat /workspace/settings.json; which vfs_read; vfs_read --help"})
+                }
+                12 => {
+                    let result = answers.expect("identity and tool mounts");
+                    let text = result["stdout"].as_str().expect("identity and tool output");
+                    for wanted in [
+                        "Scoped agent identity",
+                        "runtime-agent",
+                        "workspace_id",
+                        "--json -",
+                    ] {
+                        assert!(text.contains(wanted), "{text}");
+                    }
+                    json!({"command": "printf preview > /docs/knowledge/preview-note && cat /docs/knowledge/preview-note", "dry_run": true})
+                }
+                13 => {
+                    let result = answers.expect("preview reads staged content");
+                    assert_eq!(result["stdout"], "preview", "{result}");
+                    assert_eq!(result["intended_changes"].as_array().map(Vec::len), Some(1));
+                    json!({"command": "cat /docs/knowledge/preview-note"})
+                }
+                14 => {
+                    assert_eq!(
+                        answers.expect("preview left no document")["error"]["code"],
+                        "not_found"
+                    );
                     return Ok(ProviderTurn::Streaming(Box::pin(
                         futures_util::stream::iter([
                             Ok(Event::TextDelta {
@@ -607,7 +674,7 @@ mod loop_tests {
                         index: 0,
                         call: ToolCall {
                             id: format!("shell_{call}"),
-                            name: "vfs_exec".into(),
+                            name: tool.into(),
                             arguments,
                             signature: None,
                         },
@@ -636,6 +703,26 @@ mod loop_tests {
         )
         .statement()
         .await?;
+        laravel::db::query!(
+            "INSERT INTO public.documents (id, workspace_id, title, content, author_id, is_folder)
+             VALUES ('vfs-knowledge', {workspace}, 'Knowledge', '', 'runtime-human', true)"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
+             VALUES ('vfs-knowledge-rule', 'runtime-agent', 'folder', 'vfs-knowledge', 'allow')"
+        )
+        .statement()
+        .await?;
+        // A folder grant also narrows reads. Keep the guide under the grant
+        // used by the later write and preview scenarios.
+        laravel::db::query!(
+            "UPDATE public.documents SET parent_id = 'vfs-knowledge'
+             WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
+        )
+        .statement()
+        .await?;
         // A private room where the agent alone is a member must not be visible
         // through a friendly route, the by-id bypass attempt, or search.
         laravel::db::query!(
@@ -658,6 +745,26 @@ mod loop_tests {
              VALUES ('vfs-message', {workspace}, 'shared-room', 'runtime-human', 'Team message',
                      '2026-01-03 03:04:05', '2026-01-03 03:04:05')"
         ).statement().await?;
+        let table = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO public.data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Inventory')"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO public.list_items (id, workspace_id, title, description, creator_id, is_folder, parent_id)
+             VALUES ('vfs-project', {workspace}, 'Launch', '', 'runtime-human', true, NULL),
+                    ('vfs-checklist', {workspace}, 'Checklist', 'Launch checklist text', 'runtime-human', false, 'vfs-project')"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO public.documents (id, workspace_id, title, content, author_id, parent_id, is_folder, is_system)
+             VALUES ('vfs-agent-root', {workspace}, 'runtime-agent', '', 'runtime-agent', NULL, true, true),
+                    ('vfs-agent-identity', {workspace}, 'identity', '', 'runtime-agent', 'vfs-agent-root', true, true),
+                    ('vfs-agent-identity-leaf', {workspace}, 'IDENTITY.md', 'Scoped agent identity', 'runtime-agent', 'vfs-agent-identity', false, true)"
+        ).statement().await?;
+        laravel::db::query!(
+            "UPDATE public.users SET docs_folder_id = 'vfs-agent-root' WHERE id = 'runtime-agent'"
+        )
+        .statement()
+        .await?;
         let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
         laravel::db::query!(
             "UPDATE public.agent_runs SET on_behalf_of_user_id = 'runtime-human'
@@ -685,7 +792,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 8,
+                max_steps: 18,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -704,7 +811,17 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 6);
+        assert_eq!(audit, 14);
+        let writes = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.workspace_events
+             WHERE workspace_id = {workspace} AND run_id = {run}
+               AND type = 'vfs.file.created' AND route->>'type' = 'object'"
+        )
+        .select_one()
+        .await?
+        .expect("write count")
+        .try_get::<i64>("total")?;
+        assert_eq!(writes, 1);
         Ok(())
     }
 
