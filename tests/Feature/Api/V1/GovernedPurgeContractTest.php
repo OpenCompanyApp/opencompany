@@ -15,6 +15,7 @@ use App\Services\ApprovalExecutionService;
 use App\Services\FileSystemService;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -213,11 +214,9 @@ final class GovernedPurgeContractTest extends TestCase
             'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
             'name' => 'Quarterly files', 'is_folder' => true, 'owner_id' => $this->requester->id,
         ]);
-        $child = $this->trashed('files');
-        $child->restore();
-        $child->update(['parent_id' => $folder->id]);
-        $independent = $this->trashed('files');
-        $independent->forceFill(['parent_id' => $folder->id])->save();
+        $child = $this->uploadTo($folder, 'batch.txt');
+        $independent = $this->uploadTo($folder, 'independent.txt');
+        $this->deleteJson($this->url('/files/'.$independent->id))->assertNoContent();
         $this->deleteJson($this->url('/files/'.$folder->id))->assertNoContent();
 
         // The independently trashed child must be preserved, including
@@ -294,6 +293,16 @@ final class GovernedPurgeContractTest extends TestCase
         $this->assertOpenApi($this->deleteJson($this->url('/tables/'.$table->id.'/purge')), 'DELETE', '/workspaces/{workspace}/tables/{table}/purge', 422)
             ->assertJsonValidationErrors('idempotency_key');
         $this->assertSoftDeleted($table);
+    }
+
+    private function uploadTo(WorkspaceFile $folder, string $name): WorkspaceFile
+    {
+        $id = $this->post($this->url('/files'), [
+            'file' => UploadedFile::fake()->createWithContent($name, 'fixture'),
+            'folder_id' => $folder->id,
+        ], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated()->json('id');
+
+        return WorkspaceFile::findOrFail($id);
     }
 
     private function trashed(string $area): DataTable|Routine|WorkspaceFile
