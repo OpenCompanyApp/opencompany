@@ -164,6 +164,36 @@ pub(crate) async fn existing_tool(
     Ok(Some(Claim::Ambiguous))
 }
 
+/// Release an outer shell claim after its single nested command parked
+/// before claiming any effects. Other started claims remain ambiguous.
+pub(crate) async fn release_parked_shell(
+    scope: &WorkspaceScope,
+    lease: Lease,
+    id: Uuid,
+) -> laravel::Result<bool> {
+    scope
+        .serialize(async || {
+            let Some(run) = find_run(scope, lease.run_id()).await? else {
+                return Ok(false);
+            };
+            if !lease.holds(&run, Timestamp::now()) {
+                return Ok(false);
+            }
+            let Some(execution) = scope.find::<Execution>(id).await? else {
+                return Ok(false);
+            };
+            if execution.agent_run_id != run.id
+                || execution.status != "running"
+                || execution.tool_name != "vfs_exec"
+                || execution.surface != "provider"
+            {
+                return Ok(false);
+            }
+            Ok(WorkspaceScope::delete::<Execution>(scope, id).await? == 1)
+        })
+        .await
+}
+
 /// Commit encrypted replay data and human-visible evidence together, or flag an
 /// ambiguous outcome when the tool did not return a definitive result.
 pub async fn finish_tool(

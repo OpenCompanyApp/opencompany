@@ -4,7 +4,7 @@
 
 use std::time::Instant;
 
-use crate::domains::runtime::tools::{Invocation as ToolInvocation, RegistryCall};
+use crate::domains::runtime::tools::{Invocation as ToolInvocation, ParkedShell, RegistryCall};
 use laravel::crypt::Encrypter;
 use opencompany_ai::{ToolCall, ToolDefinition};
 use serde_json::json;
@@ -12,8 +12,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{mpsc, oneshot};
 use vfs_shell::{
     ChangeDetail, Content, CursorBinding, CursorPayload, Entry, Execution, ExecutionMode,
-    ExecutionOptions, FileKind, Filesystem, IntendedChange, Limits, ListPage, Mutation,
-    MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
+    ExecutionOptions, FileKind, Filesystem, IntendedChange, Limits, ListPage, LiteralSearch,
+    Mutation, MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
 };
 
 use super::{
@@ -33,6 +33,7 @@ enum Request {
     Stat(String, Reply<Entry>),
     List(String, usize, Reply<Vec<Entry>>),
     Read(String, usize, Reply<Content>),
+    Search(String, LiteralSearch, Reply<Vec<Entry>>),
     Page(
         String,
         PageLimits,
@@ -72,6 +73,11 @@ impl Bridge {
 }
 
 impl Filesystem for Bridge {
+    fn literal_candidates(&mut self, path: &str, search: LiteralSearch) -> Vec<Entry> {
+        self.call(|reply| Request::Search(path.to_owned(), search, reply))
+            .unwrap_or_default()
+    }
+
     fn begin_execution(&mut self, _: ExecutionMode) -> Result<(), ShellError> {
         Ok(())
     }
@@ -174,8 +180,10 @@ impl Filesystem for Bridge {
         if let Some(page) =
             self.call(|reply| Request::Page(path.to_owned(), limits, state, reply))?
         {
-            let next_cursor = page
+            let has_more = page.next.is_some();
+            let cursor = page
                 .next
+                .or(page.poll)
                 .map(|next| {
                     let payload = CursorPayload::new(
                         &binding,
@@ -187,7 +195,8 @@ impl Filesystem for Bridge {
                 .transpose()?;
             return Ok(ReadPage {
                 bytes: page.bytes,
-                next_cursor,
+                next_cursor: if has_more { cursor.clone() } else { None },
+                poll_cursor: if has_more { None } else { cursor },
                 seen_before,
                 returned: page.returned,
                 total_bytes: None,
@@ -203,6 +212,7 @@ impl Filesystem for Bridge {
         Ok(ReadPage {
             bytes,
             next_cursor: None,
+            poll_cursor: None,
             seen_before: 0,
             returned: 1,
             total_bytes: Some(length),
@@ -368,6 +378,7 @@ pub(super) async fn execute(
     ));
     let mode = input.mode;
     let action = vfs_shell::write_action(&input.command);
+    let standalone = standalone_command(&input.command);
     let mut bridge = Bridge {
         requests,
         encrypter: encryption,
@@ -434,8 +445,13 @@ pub(super) async fn execute(
                     ))
                 } else {
                     tool_index += 1;
-                    call.id = format!("vfs-{tool_index}");
-                    match tokio::time::timeout_at(deadline, tools.invoke(tool_index, &call)).await {
+                    let can_park = standalone.as_deref() == Some(call.name.as_str());
+                    match tokio::time::timeout_at(
+                        deadline,
+                        tools.invoke(tool_index, &mut call, can_park),
+                    )
+                    .await
+                    {
                         Ok(Ok(ToolInvocation::Result(result))) if !result.is_error => {
                             Ok(result.output)
                         }
@@ -444,9 +460,9 @@ pub(super) async fn execute(
                             "The registered tool rejected the call.",
                             json!({"tool": call.name}),
                         )),
-                        Ok(Ok(ToolInvocation::Parked(_))) => Err(ShellError::invalid(
-                            "The registered tool requires approval.",
-                        )),
+                        Ok(Ok(ToolInvocation::Parked(id))) => {
+                            return Err(laravel::Error::new(422, ParkedShell(id)));
+                        }
                         Ok(Ok(ToolInvocation::Inactive)) => {
                             return Err(laravel::Error::msg("VFS run ownership was lost."));
                         }
@@ -538,6 +554,16 @@ pub(super) async fn execute(
                     Err(error) => Err(error),
                 };
                 audit.record(actor, "read", &path, start, result.as_ref().map(|_| None))?;
+                let _ = reply.send(result);
+            }
+            Request::Search(path, search, reply) => {
+                let result = match binding {
+                    Ok(()) => {
+                        bounded(deadline, registry.literal_candidates(actor, &path, search)).await
+                    }
+                    Err(error) => Err(error),
+                };
+                audit.record(actor, "search", &path, start, result.as_ref().map(|_| None))?;
                 let _ = reply.send(result);
             }
         }
@@ -794,4 +820,43 @@ fn bin_arguments(
         return Err(ShellError::invalid("A tool flag has no value."));
     }
     Ok(serde_json::Value::Object(values))
+}
+
+/// Resuming the parent repeats its shell source. Allow a nested approval
+/// pause only for one literal command with no other executable effects.
+fn standalone_command(source: &str) -> Option<String> {
+    let script = vfs_shell::parse_script(source).ok()?;
+    let [pipeline] = script.pipelines.as_slice() else {
+        return None;
+    };
+    let [vfs_shell::Stage::Simple(command)] = pipeline.stages.as_slice() else {
+        return None;
+    };
+    let name = command.words.first()?;
+    if pipeline.operator.is_some() || !command.redirections.is_empty() {
+        return None;
+    }
+    Some(name.strip_prefix("/bin/").unwrap_or(name).to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::standalone_command;
+
+    #[test]
+    fn only_a_single_effect_free_prefix_can_pause() {
+        assert_eq!(
+            standalone_command("/bin/tool --json -").as_deref(),
+            Some("tool")
+        );
+        for compound in [
+            "tool | cat",
+            "cd /docs && tool",
+            "tool > /docs/out",
+            "tool; pwd",
+        ] {
+            assert!(standalone_command(compound).is_none());
+        }
+        assert_ne!(standalone_command("xargs tool").as_deref(), Some("tool"));
+    }
 }

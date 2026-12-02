@@ -188,11 +188,20 @@ pub(super) fn mutation(
         "after_version": entry.version, "duration_ms": start.elapsed().as_millis() as u64,
     }));
     if changed.status != "unchanged" {
-        event.audience = EventAudience::Workspace;
+        // Agent-area canonical paths can contain private note names. Only
+        // the writing agent receives this invalidation.
+        event.audience =
+            if backend_type.and_then(serde_json::Value::as_str) == Some("agent_document") {
+                EventAudience::Recipient {
+                    user_id: actor.agent.parse()?,
+                }
+            } else {
+                EventAudience::Workspace
+            };
         event.route = Some(crate::domains::events::EventRoute::Object);
         event.public_payload = Some(json!({
             "type": kind, "operation": operation,
-            "canonicalPath": canonical.filter(|path| path.contains("/by-id/")),
+            "canonicalPath": canonical.filter(|path| path.contains("/by-id/") || path.starts_with("/lists/.trash/")),
             "backendType": backend_type, "backendId": backend_id, "version": entry.version,
             "actorId": actor.agent, "occurredAt": laravel::time::Timestamp::now(),
         }));

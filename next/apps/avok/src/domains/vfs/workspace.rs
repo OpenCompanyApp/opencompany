@@ -9,13 +9,15 @@ use crate::domains::workspace_view::WorkspaceView;
 
 use super::{
     Binding,
-    mounts::{Mount, ReadChunk, content, domain_error, entry, not_found, not_readable},
+    mounts::{
+        Mount, MountRegistry, ReadChunk, content, domain_error, entry, not_found, not_readable,
+    },
 };
 
 /// Read-only workspace-scoped settings and directory snapshot.
-pub(super) struct WorkspaceMount;
+pub(super) struct WorkspaceMount(pub MountRegistry);
 
-const FILES: &[&str] = &["members.json", "settings.json"];
+const FILES: &[&str] = &["members.json", "changes.ndjson", "settings.json"];
 
 #[async_trait]
 impl Mount for WorkspaceMount {
@@ -38,7 +40,7 @@ impl Mount for WorkspaceMount {
             return Err(not_found(path));
         };
         let mut item = entry(path, kind);
-        if relative == "members.json" {
+        if matches!(relative, "members.json" | "changes.ndjson") {
             item.metadata.insert("paged_collection".into(), json!(true));
         }
         Ok(item)
@@ -73,6 +75,27 @@ impl Mount for WorkspaceMount {
         let value = match relative {
             "" => return Err(not_readable(path)),
             "settings.json" => json!({"workspace_id": view.scope().id()}),
+            "changes.ndjson" => {
+                let page = super::changes::page(
+                    actor,
+                    &self.0,
+                    path,
+                    PageLimits {
+                        entries: 2000,
+                        bytes: ceiling,
+                        scanned: 2000,
+                        content: ceiling,
+                    },
+                    None,
+                )
+                .await?;
+                if page.next.is_some() {
+                    return Err(ShellError::invalid(
+                        "Read the change feed using its continuation.",
+                    ));
+                }
+                return content(path, page.bytes, None, ceiling);
+            }
             "members.json" => {
                 let (agents, members): (Vec<_>, Vec<_>) = view
                     .members()
@@ -98,6 +121,11 @@ impl Mount for WorkspaceMount {
         limits: PageLimits,
         state: Option<Value>,
     ) -> Result<Option<ReadChunk>, ShellError> {
+        if relative == "changes.ndjson" {
+            return super::changes::page(actor, &self.0, path, limits, state)
+                .await
+                .map(Some);
+        }
         if relative != "members.json" {
             return Ok(None);
         }
@@ -160,6 +188,7 @@ impl Mount for WorkspaceMount {
         )
         .into_bytes();
         Ok(Some(ReadChunk {
+            poll: None,
             bytes,
             next,
             returned: people.len() + agents.len(),

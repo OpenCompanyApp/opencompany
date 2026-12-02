@@ -23,12 +23,28 @@ pub struct PageLimits {
     pub content: usize,
 }
 
+/// Bounds a literal text index lookup used to prioritize a recursive walk.
+pub struct LiteralSearch {
+    /// Exact text to match.
+    pub pattern: String,
+    /// Include candidates that differ in case.
+    pub ignore_case: bool,
+    /// Maximum depth below the requested directory.
+    pub max_depth: usize,
+    /// Maximum candidates to return.
+    pub max_files: usize,
+    /// Include entries with names starting with a dot.
+    pub hidden: bool,
+}
+
 /// One permission-filtered display page. The mount owns its cursor.
 pub struct ReadPage {
     /// Unadorned bytes, possibly a prefix of a clipped ordinary file.
     pub bytes: Vec<u8>,
     /// Opaque continuation token, if there is another page.
     pub next_cursor: Option<String>,
+    /// Opaque cursor for polling a feed after this page drained it.
+    pub poll_cursor: Option<String>,
     /// Records served before this page.
     pub seen_before: usize,
     /// Records returned by this page.
@@ -146,6 +162,12 @@ pub struct MutationResult {
 /// overlay and commit its changes after execution. Commit, rollback, and
 /// approval of the completed change set remain host responsibilities.
 pub trait Filesystem {
+    /// Supply authorized file hints for a literal walk. The executor re-reads
+    /// each hint and applies its normal matcher and shared walk budget.
+    fn literal_candidates(&mut self, _: &str, _: LiteralSearch) -> Vec<Entry> {
+        Vec::new()
+    }
+
     /// Select the run's workspace view before the first command. Accepting
     /// dry-run requires a disposable overlay. Every mutation method stages
     /// into it and later reads see the staged state. Drop or discard the
@@ -253,6 +275,7 @@ pub trait Filesystem {
         Ok(ReadPage {
             bytes,
             next_cursor: None,
+            poll_cursor: None,
             seen_before: 0,
             returned: 1,
             total_bytes: Some(length),

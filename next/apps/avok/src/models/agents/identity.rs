@@ -271,6 +271,135 @@ pub(crate) async fn folder_exists(scope: &WorkspaceScope, id: &str) -> laravel::
         .await
 }
 
+/// Resolve a live system child by exact name inside a checked agent subtree.
+pub(crate) async fn area_child(
+    scope: &WorkspaceScope,
+    parent: &str,
+    title: &str,
+) -> laravel::Result<Option<IdentityDoc>> {
+    scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::parent_id.eq(parent))
+        .filter(IdentityDoc::title.eq(title))
+        .filter(IdentityDoc::is_system.eq(true))
+        .filter(IdentityDoc::deleted_at.is_null())
+        .order_by(IdentityDoc::id.asc())
+        .first()
+        .await
+}
+
+/// Return only live system children of the domain-authorized parent.
+pub(crate) async fn area_children(
+    scope: &WorkspaceScope,
+    parent: &str,
+    limit: usize,
+) -> laravel::Result<Vec<IdentityDoc>> {
+    scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::parent_id.eq(parent))
+        .filter(IdentityDoc::is_system.eq(true))
+        .filter(IdentityDoc::deleted_at.is_null())
+        .order_by(IdentityDoc::title.asc())
+        .order_by(IdentityDoc::id.asc())
+        .limit(limit as u64)
+        .get()
+        .await
+}
+
+/// Insert within the locked system subtree that the Agents domain resolved.
+pub(crate) async fn create_area_child(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    parent: &str,
+    title: &str,
+    directory: bool,
+    content: &str,
+) -> laravel::Result<IdentityDoc> {
+    insert_item(scope, &agent.id, Some(parent), title, directory, content).await
+}
+
+/// Update a resolved system document with a new API/VFS version.
+pub(crate) async fn update_area_content(
+    scope: &WorkspaceScope,
+    doc: &IdentityDoc,
+    text: &str,
+    token: &str,
+) -> laravel::Result<IdentityDoc> {
+    WorkspaceScope::update(
+        scope,
+        doc.id.clone(),
+        ScopedChanges::default()
+            .set(IdentityDoc::content, text)?
+            .set(IdentityDoc::content_token, token)?
+            .set(IdentityDoc::updated_at, Timestamp::now())?,
+    )
+    .await?;
+    scope
+        .find::<IdentityDoc>(doc.id.clone())
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+/// Clear the note's trash state and move it under its approved live parent.
+pub(crate) async fn restore_area_child(
+    scope: &WorkspaceScope,
+    id: &str,
+    parent: &str,
+    title: &str,
+    token: &str,
+) -> laravel::Result<IdentityDoc> {
+    WorkspaceScope::update(
+        scope,
+        id.to_owned(),
+        ScopedChanges::default()
+            .set(IdentityDoc::deleted_at, None::<Timestamp>)?
+            .set(IdentityDoc::deleted_by, None::<String>)?
+            .set(IdentityDoc::trash_batch_id, None::<String>)?
+            .set(IdentityDoc::parent_id, parent)?
+            .set(IdentityDoc::title, title)?
+            .set(IdentityDoc::content_token, token)?
+            .set(IdentityDoc::updated_at, Timestamp::now())?,
+    )
+    .await?;
+    scope
+        .find::<IdentityDoc>(id.to_owned())
+        .await?
+        .ok_or_else(|| laravel::abort(404))
+}
+
+/// Resolve a node for ancestry checks. The domain still proves it descends
+/// from the authorized agent root and matches the requested area.
+pub(crate) async fn area_node(
+    scope: &WorkspaceScope,
+    id: &str,
+) -> laravel::Result<Option<IdentityDoc>> {
+    scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::id.eq(id))
+        .filter(IdentityDoc::is_system.eq(true))
+        .first()
+        .await
+}
+
+/// Return only possible trash entries for the authorized agent. The domain
+/// verifies the working-area ancestry before disclosing each record.
+pub(crate) async fn area_trash_candidates(
+    scope: &WorkspaceScope,
+    agent: &Agent,
+    limit: usize,
+) -> laravel::Result<Vec<IdentityDoc>> {
+    scope
+        .query::<IdentityDoc>()
+        .filter(IdentityDoc::author_id.eq(&agent.id))
+        .filter(IdentityDoc::is_system.eq(true))
+        .filter(IdentityDoc::deleted_at.is_not_null())
+        .order_by(IdentityDoc::deleted_at.desc())
+        .order_by(IdentityDoc::id.asc())
+        .limit(limit as u64)
+        .get()
+        .await
+}
+
 /// Resolve or provision one bounded, app-selected memory subfolder path, then
 /// write an agent-owned file in the caller's workspace transaction.
 pub(crate) async fn write_memory(
