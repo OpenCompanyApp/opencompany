@@ -531,3 +531,76 @@ async fn settings_commands_grants_and_disk_configuration_keep_their_own_boundari
     )
     .await;
 }
+
+#[laravel::test]
+async fn memory_commands_queue_index_and_only_clear_the_active_workspace(app: Application) {
+    let api = Browser::owner(app).await;
+    let workspace = api.workspace.parse::<Uuid>().unwrap();
+    let owner = api.session.json()["me"]["user"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let other = Uuid::new_v4();
+    identity::actor_in_workspace("memory-other", other, "admin")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id,name,type,workspace_id,status)
+         VALUES ('memory-agent','Memory Agent','agent',{workspace},'idle'),
+                ('memory-agent-other','Another Agent','agent',{other},'idle')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO public.documents
+           (id, workspace_id, title, content, author_id, parent_id, is_folder, is_system)
+         VALUES ('admin-agents', {workspace}, 'agents', '', {owner}, NULL, true, true),
+                ('admin-agent-root', {workspace}, 'memory-agent', '', 'memory-agent', 'admin-agents', true, true),
+                ('admin-memory-folder', {workspace}, 'memory', '', 'memory-agent', 'admin-agent-root', true, true),
+                ('admin-core-memory', {workspace}, 'MEMORY.md', 'local memory', 'memory-agent', 'admin-memory-folder', false, true),
+                ('admin-shared-doc', {workspace}, 'Ordinary doc', 'shared content', {owner}, NULL, false, false),
+                ('other-agents', {other}, 'agents', '', 'memory-other', NULL, true, true),
+                ('other-agent-root', {other}, 'another-agent', '', 'memory-agent-other', 'other-agents', true, true),
+                ('other-memory-folder', {other}, 'memory', '', 'memory-agent-other', 'other-agent-root', true, true),
+                ('other-core-memory', {other}, 'MEMORY.md', 'foreign memory', 'memory-agent-other', 'other-memory-folder', false, true)"
+    ).statement().await.unwrap();
+    let command = "/settings/commands/{command}";
+    let queued = api
+        .call(
+            "post",
+            "/settings/commands/reindex-documents",
+            command,
+            200,
+            Value::Null,
+            "index-memory",
+        )
+        .await;
+    assert_eq!(
+        queued["message"],
+        "Reindex: 2 document(s) queued for indexing."
+    );
+    let reset = api
+        .call(
+            "post",
+            "/settings/commands/reset-memory",
+            command,
+            200,
+            Value::Null,
+            "reset-memory",
+        )
+        .await;
+    assert_eq!(reset["message"], "Agent memory has been reset.");
+    let rows = laravel::db::query!(
+        "SELECT id, content FROM documents WHERE id IN ('admin-core-memory', 'admin-shared-doc', 'other-core-memory') ORDER BY id"
+    ).select().await.unwrap();
+    let content = rows
+        .iter()
+        .map(|row| row.try_get::<String>("content").unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(content, ["", "shared content", "foreign memory"]);
+    let local_chunk = laravel::db::query!(
+        "SELECT count(*) FROM document_chunks WHERE workspace_id = {workspace} AND document_id = 'admin-core-memory'"
+    ).scalar::<i64>().await.unwrap();
+    assert_eq!(local_chunk, Some(0));
+}

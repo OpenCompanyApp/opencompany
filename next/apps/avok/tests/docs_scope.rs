@@ -151,7 +151,7 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     let scope = human.scope();
     let input = || Create {
         title: "Agent notes".into(),
-        content: Some("first".into()),
+        content: Some("The pending entries are literal.".into()),
         content_format: Format::Markdown,
         parent_id: Some(folder_id.clone()),
         is_folder: false,
@@ -183,16 +183,25 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
         .await
         .unwrap();
     let doc = service.create(input()).await.unwrap();
-    // The rank adapter may return duplicates or IDs that no longer resolve.
-    let hits = service
-        .search(
-            "unmatched",
-            &["missing".into(), doc.id.clone(), doc.id.clone()],
-        )
-        .await
-        .unwrap();
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].id, doc.id);
+    // The agent can only search its granted folder. The readable literal
+    // match has no chunks. The other match comes from the full-text index.
+    let pending = Uuid::new_v4().to_string();
+    let outside = Uuid::new_v4().to_string();
+    let workspace_id = scope.id();
+    laravel::db::query!(
+        "INSERT INTO public.documents (id, workspace_id, title, content, author_id, parent_id)
+         VALUES ({pending}, {workspace_id}, 'Unindexed', 'pending literal match', {owner}, {folder_id}),
+                ({outside}, {workspace_id}, 'Outside grant', 'pending literal match', {owner}, NULL)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    assert!(service.read(&pending).await.is_ok());
+    assert!(service.read(&outside).await.is_err());
+    let hits = service.search("pending literal").await.unwrap();
+    let ids = hits.iter().map(|hit| hit.id.as_str()).collect::<Vec<_>>();
+    assert_eq!(ids, [pending.as_str(), doc.id.as_str()]);
+
     let token = version_token(&doc);
     let edit = || Edit {
         content: Some(Some("second".into())),
