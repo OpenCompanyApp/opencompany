@@ -6,6 +6,7 @@ use App\Domain\Agents\Application\CreateAgent;
 use App\Domain\Agents\Application\ManageWorkspaceAgent;
 use App\Domain\Agents\Application\Queries\AgentDetailQuery;
 use App\Events\AgentChanged;
+use App\Domain\Work\Application\WorkVisibility;
 use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Agents\CreateAgentRequest;
 use App\Http\Requests\V1\Agents\UpdateAgentRequest;
@@ -32,6 +33,7 @@ class AgentController
         CursorRequest $request,
         AuthorizationService $authorization,
         ListWorkspaceAgents $agents,
+        WorkVisibility $work,
     ): CursorResourceCollection {
         $workspace = workspace();
         $authorization->authorize($request->actor(), 'agent.read', $workspace, workspace: $workspace);
@@ -41,14 +43,18 @@ class AgentController
         ]);
         $page = $agents->query($workspace)->cursorPaginate($request->limit(), ['users.*'], 'cursor', $cursor);
 
+        $work->projectAgentReferences($request->actor(), $workspace, ...$page->items());
+
         return new CursorResourceCollection($page, AgentResource::class);
     }
 
     /** Read the canonical record from the roster's workspace. */
-    public function show(EmptyRequest $request, string $workspace, string $agent, ManageWorkspaceAgent $agents, AuthorizationService $authorization): AgentResource
+    public function show(EmptyRequest $request, string $workspace, string $agent, ManageWorkspaceAgent $agents, AuthorizationService $authorization, WorkVisibility $work): AgentResource
     {
         $target = $agents->find(workspace(), $agent);
         $authorization->authorize($request->actor(), 'agent.read', $target, workspace: workspace());
+
+        $work->projectAgentReferences($request->actor(), workspace(), $target);
 
         return new AgentResource($target);
     }
@@ -96,7 +102,7 @@ class AgentController
     }
 
     /** Apply profile edits, requiring the separate admin decision for reassignments. */
-    public function update(UpdateAgentRequest $request, string $workspace, string $agent, ManageWorkspaceAgent $agents): AgentResource
+    public function update(UpdateAgentRequest $request, string $workspace, string $agent, ManageWorkspaceAgent $agents, WorkVisibility $work): AgentResource
     {
         $tenant = workspace();
         $manager = $request->validated('manager_id');
@@ -112,6 +118,8 @@ class AgentController
         }
 
         safeBroadcast(new AgentChanged($updated), 'agent updated');
+
+        $work->projectAgentReferences($request->actor(), $tenant, $updated);
 
         return new AgentResource($updated);
     }

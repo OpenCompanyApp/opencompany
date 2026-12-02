@@ -322,8 +322,11 @@ components:
         manager_id: {type: [string, 'null']}
         docs_folder_id: {type: [string, 'null']}
         is_ephemeral: {type: boolean}
-        awaiting_approval_id: {type: [string, 'null']}
+        awaiting_approval_id:
+          description: The approval the agent is waiting on, or null when the caller cannot see it.
+          type: [string, 'null']
         awaiting_delegation_ids:
+          description: Only includes tasks visible to the caller.
           type: array
           items: {$ref: '../shared.yaml#/components/schemas/Id'}
         must_wait_for_approval: {type: boolean}

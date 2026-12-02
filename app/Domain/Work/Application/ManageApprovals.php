@@ -5,6 +5,7 @@ namespace App\Domain\Work\Application;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
@@ -14,18 +15,20 @@ class ManageApprovals
     public function __construct(private WorkspaceActors $actors, private WorkVisibility $visibility) {}
 
     /** @return Builder<ApprovalRequest> */
-    public function query(User $actor, ?string $status = null, ?string $search = null, ?string $type = null): Builder
+    public function query(User $actor, ?string $status = null, ?string $search = null, ?string $type = null, ?Workspace $tenant = null): Builder
     {
-        return $this->visibility->approvals($actor, workspace())->with([
-            'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
-            'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery()),
+        $tenant ??= workspace();
+
+        return $this->visibility->approvals($actor, $tenant)->with([
+            'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
+            'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
         ])
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($type !== null, fn ($query) => $query->where('type', $type))
             ->when($search !== null, fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('title', '%'.$search.'%')
                 ->orWhereLike('description', '%'.$search.'%')
-                ->orWhereIn('requester_id', $this->actors->query()->whereLike('name', '%'.$search.'%')->select('users.id'))));
+                ->orWhereIn('requester_id', $this->actors->constrain(User::query(), $tenant)->whereLike('name', '%'.$search.'%')->select('users.id'))));
     }
 
     /** @return array{total: int, pending: int, approved: int, rejected: int} */

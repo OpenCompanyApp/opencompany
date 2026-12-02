@@ -5564,7 +5564,9 @@ export interface components {
             manager_id: string | null;
             docs_folder_id: string | null;
             is_ephemeral: boolean;
+            /** @description The approval the agent is waiting on, or null when the caller cannot see it. */
             awaiting_approval_id: string | null;
+            /** @description Only includes tasks visible to the caller. */
             awaiting_delegation_ids: components["schemas"]["Id"][];
             must_wait_for_approval: boolean;
             /** Format: date-time */

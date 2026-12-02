@@ -75,9 +75,12 @@ class WorkVisibility
     public function constrain(Builder $query, User $actor, Workspace $workspace): Builder
     {
         $query->where($query->qualifyColumn('workspace_id'), $workspace->id);
+        $principalId = $actor->type === 'agent' ? $this->onBehalfOf->currentPrincipalId() : null;
+        $principal = $principalId === null ? null : User::query()->find($principalId);
         $member = $actor->type === 'agent'
             ? $actor->workspace_id === $workspace->id
-            : $this->authorization->allows($actor, 'workspace.read', $workspace, workspace: $workspace);
+                && ($principalId === null || ($principal?->type === 'human' && $this->canReadWorkspace($principal, $workspace)))
+            : $this->canReadWorkspace($actor, $workspace);
         if (! $member) {
             return $query->whereRaw('1 = 0');
         }
@@ -85,7 +88,12 @@ class WorkVisibility
         $channel = $query->qualifyColumn('channel_id');
 
         return $query->where(fn (Builder $visible) => $visible->whereNull($channel)
-            ->orWhereIn($channel, $this->channels($actor, $workspace)->select('channels.id')));
+            ->orWhereIn($channel, $this->scopes->readableChannels($actor, $workspace, $principal)->select('channels.id')));
+    }
+
+    private function canReadWorkspace(User $actor, Workspace $workspace): bool
+    {
+        return $this->authorization->allows($actor, 'workspace.read', $workspace, workspace: $workspace);
     }
 
     /**
@@ -100,6 +108,33 @@ class WorkVisibility
         return $query->withExists([
             'parentTask as parent_is_visible' => fn (Builder $parent) => $this->constrain($parent, $actor, $workspace),
         ]);
+    }
+
+    /**
+     * Filter runtime references on a page of agent projections in two queries.
+     * The caller has already selected the agents. These models are for
+     * serialization and must not be saved with the projected attributes.
+     */
+    public function projectAgentReferences(User $actor, Workspace $workspace, User ...$agents): void
+    {
+        $records = collect($agents);
+        $approvalIds = $records->pluck('awaiting_approval_id')->filter()->unique();
+        $taskIds = $records->flatMap(fn (User $agent) => $agent->awaiting_delegation_ids ?? [])
+            ->filter(fn ($id) => Str::isUuid($id))->unique();
+
+        $approvals = $approvalIds->isEmpty() ? [] : $this->approvals($actor, $workspace)
+            ->whereIn('id', $approvalIds)->pluck('id')->all();
+        $tasks = $taskIds->isEmpty() ? [] : $this->tasks($actor, $workspace)
+            ->whereIn('id', $taskIds)->pluck('id')->all();
+
+        foreach ($agents as $agent) {
+            if (! in_array($agent->awaiting_approval_id, $approvals, true)) {
+                $agent->setAttribute('awaiting_approval_id', null);
+            }
+            if ($agent->awaiting_delegation_ids !== null) {
+                $agent->setAttribute('awaiting_delegation_ids', array_values(array_intersect($agent->awaiting_delegation_ids, $tasks)));
+            }
+        }
     }
 
     /** Resolve tool targets against the agent's own workspace, even outside HTTP. */

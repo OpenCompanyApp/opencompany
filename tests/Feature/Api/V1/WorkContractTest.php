@@ -330,6 +330,11 @@ class WorkContractTest extends TestCase
             'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id,
         ]);
 
+        $agent->update(['awaiting_approval_id' => $approval->id, 'awaiting_delegation_ids' => [$hidden->id]]);
+        $agentPath = ['{agent}' => $agent->id];
+        $this->callWork('GET', '/agents/{agent}', 200, parameters: $agentPath)
+            ->assertJsonPath('awaiting_approval_id', null)->assertJsonPath('awaiting_delegation_ids', []);
+
         $this->callWork('GET', '/tasks', 200)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $root->id);
         $this->callWork('GET', '/tasks/counts', 200)->assertJsonPath('total', 1);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $root->id])
@@ -371,6 +376,8 @@ class WorkContractTest extends TestCase
         $this->assertSame(ApprovalResolutionPolicy::DENY_CHANNEL, app(ApprovalResolutionPolicy::class)->decide($approval, $viewer)['code']);
 
         $this->actingAs($participant);
+        $this->callWork('GET', '/agents/{agent}', 200, parameters: $agentPath)
+            ->assertJsonPath('awaiting_approval_id', $approval->id)->assertJsonPath('awaiting_delegation_ids', [$hidden->id]);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: $taskPath)->assertJsonPath('steps.0.id', $step->id);
         $this->callWork('GET', '/tasks/{task}/subtasks', 200, parameters: ['{task}' => $root->id])
             ->assertJsonPath('data.0.id', $hiddenChild->id);
@@ -406,6 +413,29 @@ class WorkContractTest extends TestCase
         foreach ([new TaskUpdated($task), new WorkTaskChanged($task), new ApprovalCreated($approval), new WorkApprovalChanged($approval)] as $event) {
             $this->assertSame(['refresh' => true], $event->broadcastWith());
         }
+    }
+
+    public function test_work_replays_recheck_channel_visibility_after_membership_is_revoked(): void
+    {
+        $reader = User::factory()->create();
+        $this->actingAs($reader);
+        $channel = Channel::factory()->private()->create();
+        $channel->members()->create(['user_id' => $reader->id, 'role' => 'member']);
+        $task = $this->task($reader, $this->workspace, ['channel_id' => $channel->id]);
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $path = ['{task}' => $task->id];
+        $transitionKey = ['Idempotency-Key' => 'private-start'];
+        $approvalKey = ['Idempotency-Key' => 'private-approval'];
+        $approval = [
+            'type' => 'action', 'title' => 'Private request', 'requester_id' => $agent->id, 'channel_id' => $channel->id,
+        ];
+
+        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], $path, $transitionKey);
+        $this->callWork('POST', '/approvals', 201, $approval, headers: $approvalKey);
+
+        $channel->members()->where('user_id', $reader->id)->delete();
+        $this->callWork('POST', '/tasks/{task}/transitions', 404, ['action' => 'start'], $path, $transitionKey);
+        $this->callWork('POST', '/approvals', 404, $approval, headers: $approvalKey);
     }
 
     private function task(User $requester, Workspace $workspace, array $fields = []): Task

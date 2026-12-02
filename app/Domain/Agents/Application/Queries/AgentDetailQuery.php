@@ -40,6 +40,7 @@ class AgentDetailQuery
             ->findOrFail($agentId);
 
         $filesByType = $this->identityFilesByType($agent);
+        $this->work->projectAgentReferences($viewer, $workspace, $agent);
         $identity = $this->parseIdentityContent(
             $filesByType['IDENTITY']['content'] ?? '',
             $agent
