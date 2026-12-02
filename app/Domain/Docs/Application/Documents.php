@@ -2,6 +2,7 @@
 
 namespace App\Domain\Docs\Application;
 
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\Document;
@@ -135,8 +136,8 @@ class Documents
      */
     public function create(User $actor, array $data): Document
     {
-        return DB::transaction(function () use ($actor, $data): Document {
-            $parent = $this->destination($actor, $data['parent_id'] ?? null, lock: true);
+        return $this->mutate(function () use ($actor, $data): Document {
+            $parent = $this->destination($actor, $data['parent_id'] ?? null);
             $shares = array_replace(
                 array_fill_keys($data['viewer_ids'] ?? [], 'viewer'),
                 array_fill_keys($data['editor_ids'] ?? [], 'editor'),
@@ -176,7 +177,7 @@ class Documents
      */
     public function update(User $actor, string $id, array $data, ?string $baseVersion): Document
     {
-        return DB::transaction(function () use ($actor, $id, $data, $baseVersion): Document {
+        return $this->mutate(function () use ($actor, $id, $data, $baseVersion): Document {
             if (array_key_exists('parent_id', $data)) {
                 // Serialize parent changes across concurrent HTTP requests.
                 Workspace::whereKey(workspace()->id)->lockForUpdate()->firstOrFail();
@@ -204,7 +205,7 @@ class Documents
             $document->update(array_intersect_key($data, array_flip(['title', 'content', 'content_format', 'parent_id', 'color', 'icon'])));
 
             return $document;
-        }, attempts: 3);
+        });
     }
 
     /**
@@ -213,26 +214,26 @@ class Documents
      */
     public function trash(User $actor, string $id): void
     {
-        DB::transaction(function () use ($actor, $id): void {
+        $this->mutate(function () use ($actor, $id): void {
             Workspace::whereKey(workspace()->id)->lockForUpdate()->firstOrFail();
             $document = $this->authorized($actor, $id, 'document.delete', lock: true);
             $this->authorizeSubtree($actor, $document, 'document.delete');
             $document->trashAsBatch((string) $actor->id);
-        }, attempts: 3);
+        });
     }
 
     /** Restore the original batch in place, after checking its parent and sharing rules. */
     public function restore(User $actor, string $id): Document
     {
-        return DB::transaction(function () use ($actor, $id): Document {
+        return $this->mutate(function () use ($actor, $id): Document {
             Workspace::whereKey(workspace()->id)->lockForUpdate()->firstOrFail();
             $document = $this->authorized($actor, $id, 'document.write', trashed: true, lock: true);
-            $this->destination($actor, $document->parent_id, lock: true);
+            $this->destination($actor, $document->parent_id);
             $this->authorizeSubtree($actor, $document, 'document.write', restoring: true);
             $document->restore();
 
             return $document;
-        }, attempts: 3);
+        });
     }
 
     /**
@@ -241,7 +242,7 @@ class Documents
      */
     public function restoreVersion(User $actor, string $id, string $versionId, ?string $baseVersion = null, bool $guardVersion = false): Document
     {
-        return DB::transaction(function () use ($actor, $id, $versionId, $baseVersion, $guardVersion): Document {
+        return $this->mutate(function () use ($actor, $id, $versionId, $baseVersion, $guardVersion): Document {
             $document = $this->authorized($actor, $id, 'document.write', lock: true);
             $version = $document->versions()->findOrFail($versionId);
             if ($guardVersion) {
@@ -255,16 +256,43 @@ class Documents
     }
 
     /** Compare a token after the caller has locked and authorized the row. */
-    public function checkVersion(Document $document, ?string $version): void
+    private function checkVersion(Document $document, ?string $version): void
     {
         if ($version === null || $version === '' || ! hash_equals($document->contentVersion(), $version)) {
             throw new DocumentVersionMismatch($document, $version === null || $version === '');
         }
     }
 
-    private function destination(User $actor, ?string $id, bool $lock): ?Document
+    /**
+     * Keep row locks through the decision and the write. A policy exception
+     * only occurs before any data mutation, so commit its audit entry before
+     * surfacing the denial to either HTTP contract. Other failures roll back.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $operation
+     * @return TResult
+     */
+    private function mutate(callable $operation): mixed
     {
-        $parent = $id === null ? null : $this->authorized($actor, $id, lock: $lock);
+        $result = DB::transaction(function () use ($operation) {
+            try {
+                return $operation();
+            } catch (AuthorizationDenied $denial) {
+                return $denial;
+            }
+        }, attempts: 3);
+
+        if ($result instanceof AuthorizationDenied) {
+            throw $result;
+        }
+
+        return $result;
+    }
+
+    private function destination(User $actor, ?string $id): ?Document
+    {
+        $parent = $id === null ? null : $this->authorized($actor, $id, lock: true);
         $this->authorization->authorize($actor, 'document.create', $parent ?? workspace());
 
         return $parent;
@@ -294,7 +322,7 @@ class Documents
             return;
         }
 
-        $descendants = new Collection;
+        $descendants = [];
         $frontier = [$document->id];
         $seen = [$document->id => true];
         while ($frontier !== []) {
@@ -305,16 +333,20 @@ class Documents
             foreach ($children as $child) {
                 if (! isset($seen[$child->id])) {
                     $seen[$child->id] = true;
-                    $descendants->push($child);
+                    $descendants[] = $child;
                     $frontier[] = $child->id;
                 }
             }
         }
 
-        if ($descendants->isNotEmpty()) {
+        if ($descendants !== []) {
             $decisions = $this->authorization->decideMany($actor, $action, $this->facts->documents(workspace(), $descendants), workspace());
             foreach ($descendants as $child) {
-                abort_unless(($decisions[$child->id] ?? null)?->allowed(), 403, 'A protected descendant prevents this operation.');
+                if (! ($decisions[$child->id] ?? null)?->allowed()) {
+                    // The single-resource decision records the denial and
+                    // supplies the same concealment as a direct request.
+                    $this->authorization->authorize($actor, $action, $child);
+                }
             }
         }
     }

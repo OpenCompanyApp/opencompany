@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * plain `$folder->delete()` callers stay correct.
  *
  * @property Carbon|null $deleted_at
+ * @property string|null $trash_batch_id
  */
 class Document extends Model implements RevertibleContent
 {

@@ -247,8 +247,15 @@ class DocsContractTest extends TestCase
         foreach (['/comments', '/versions', '/attachments', ''] as $suffix) {
             $this->assertOpenApi($this->getJson($url.$suffix), 'GET', self::DOCUMENT.$suffix, 404)->assertJsonPath('code', 'not_found');
         }
-        $this->assertOpenApi($this->deleteJson($this->base.'/'.$folder), 'DELETE', self::DOCUMENT, 403);
+        $this->assertOpenApi($this->deleteJson($this->base.'/'.$folder), 'DELETE', self::DOCUMENT, 404);
         $this->assertDatabaseHas('documents', ['id' => $folder, 'deleted_at' => null]);
+        $this->assertDatabaseHas('authorization_ledger_entries', [
+            'workspace_id' => $this->workspace->id,
+            'resource_id' => $child,
+            'action' => 'document.delete',
+            'effect' => 'deny',
+            'reason_code' => 'document_not_shared',
+        ]);
 
         DocumentPermission::where('document_id', $child)->delete();
         $this->assertOpenApi($this->deleteJson($this->base.'/'.$folder), 'DELETE', self::DOCUMENT, 204);
