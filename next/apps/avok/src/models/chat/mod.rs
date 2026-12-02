@@ -3,6 +3,7 @@
 
 mod channels;
 pub(crate) use channels::remove_direct_pairs;
+mod fixtures;
 mod messages;
 pub(crate) use messages::{latest_transcript_timestamp, transcript_messages};
 mod status;
@@ -12,6 +13,7 @@ pub use channels::{
     direct_message, drop_member, insert_channel, insert_dm, insert_member, mark_read, members,
     membership, touch_channel,
 };
+pub(crate) use fixtures::seed_browser_history;
 pub use messages::{
     Attachment, Message, MessagePage, NewMessage, Reaction, attachment, attachments,
     claim_attachment, drop_reaction, edit_message, has_other_dm_authors, history, insert_message,

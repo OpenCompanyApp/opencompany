@@ -1094,21 +1094,45 @@ pub(super) fn agent_removal_error(error: laravel::Error) -> laravel::Error {
 
 /// Attach the synthetic teammate to the authorized browser fixture workspace.
 pub(crate) async fn seed_directory_member(scope: &WorkspaceScope) -> laravel::Result<()> {
+    seed_fixture_member(scope, "Test Teammate", "teammate@example.test", false)
+        .await
+        .map(|_| ())
+}
+
+/// Attach the verified peer used by the browser's direct-message picker.
+pub(crate) async fn seed_chat_peer(scope: &WorkspaceScope) -> laravel::Result<String> {
+    seed_fixture_member(scope, "Chat Peer", "chat-peer@example.test", true).await
+}
+
+/// Insert a passwordless fixture user, then bind their membership in the
+/// same transaction. The onboarding lock serializes the email lookup and insert.
+async fn seed_fixture_member(
+    scope: &WorkspaceScope,
+    name: &str,
+    email: &str,
+    verified: bool,
+) -> laravel::Result<String> {
     db::transaction(async move |_| {
         lock_onboarding().await?;
-        let teammate = match account_by_email("teammate@example.test").await? {
+        let member = match account_by_email(email).await? {
             Some(person) => person.id,
             None => {
-                let teammate = laravel::str::uuid().to_string();
-                db::query!("INSERT INTO public.users (id, name, email, type, created_at, updated_at)
-                           VALUES ({teammate}, 'Test Teammate', 'teammate@example.test', 'human', timezone('UTC', now()), timezone('UTC', now()))")
-                    .insert().await?;
-                teammate
+                let id = Uuid::new_v4().to_string();
+                db::query!(
+                    "INSERT INTO public.users (id, name, email, type, email_verified_at, created_at, updated_at)
+                     VALUES ({id}, {name}, {email}, 'human',
+                             CASE WHEN {verified} THEN timezone('UTC', now()) END,
+                             timezone('UTC', now()), timezone('UTC', now()))"
+                )
+                .insert()
+                .await?;
+                id
             }
         };
-        attach_member(scope.id(), &teammate, "member").await?;
-        Ok(())
-    }).await
+        attach_member(scope.id(), &member, "member").await?;
+        Ok(member)
+    })
+    .await
 }
 
 /// Find named workspace members and resident agents. Match human email only
