@@ -33,7 +33,11 @@ class CalendarEventRequest extends V1Request
         ];
     }
 
-    /** Keep ISO 8601 instants in UTC before storing in timezone-less database columns. */
+    /**
+     * Keep ISO 8601 instants in UTC before storing in timezone-less database columns.
+     *
+     * @return array<string, mixed>
+     */
     public function calendarFields(): array
     {
         $input = [];

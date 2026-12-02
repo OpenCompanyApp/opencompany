@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\FilesCalendar;
 
 use App\Http\Requests\V1\V1Request;
 
+/** Accepts a multipart file capped by the installation upload limit. */
 class UploadFileRequest extends V1Request
 {
     public function rules(): array

@@ -11,7 +11,11 @@ use Illuminate\Support\Str;
 /** Manages personal subscription credentials scoped to an owner and workspace. */
 class ManageCalendarFeeds
 {
-    /** Each feed is a credential, so a workspace administrator sees only their own. */
+    /**
+     * Each feed is a credential, so a workspace administrator sees only their own.
+     *
+     * @return Builder<CalendarFeed>
+     */
     public function query(Workspace $workspace, User $owner): Builder
     {
         return CalendarFeed::forWorkspace($workspace)->where('user_id', $owner->id);

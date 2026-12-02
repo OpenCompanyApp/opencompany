@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\FilesCalendar;
 
 use App\Http\Requests\V1\V1Request;
 
+/** Accepts a destination folder and optional name for a new copy. */
 class CopyFileRequest extends V1Request
 {
     public function rules(): array

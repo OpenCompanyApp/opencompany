@@ -82,6 +82,7 @@ class CalendarEventController
         return response()->noContent();
     }
 
+    /** @return array<string, mixed> */
     private function input(CalendarEventRequest $request): array
     {
         $input = $request->calendarFields();

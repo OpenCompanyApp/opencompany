@@ -18,7 +18,11 @@ class StorageDiskRequest extends V1Request
         ];
     }
 
-    /** Adapter option names are private implementation details of the storage driver. */
+    /**
+     * Adapter option names are private implementation details of the storage driver.
+     *
+     * @return array<string, mixed>
+     */
     public function fields(): array
     {
         $fields = $this->validated();

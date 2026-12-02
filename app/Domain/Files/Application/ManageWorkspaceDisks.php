@@ -20,7 +20,11 @@ class ManageWorkspaceDisks
         return WorkspaceDisk::forWorkspace($workspace)->findOrFail($id);
     }
 
-    /** Serialize setting the default and changing disk eligibility within the workspace. */
+    /**
+     * Serialize setting the default and changing disk eligibility within the workspace.
+     *
+     * @param  array<string, mixed>|null  $config  Driver options, including write-only credentials.
+     */
     public function create(Workspace $workspace, string $name, string $driver, ?array $config): WorkspaceDisk
     {
         $config ??= [];
@@ -37,7 +41,11 @@ class ManageWorkspaceDisks
         ]));
     }
 
-    /** Update only submitted config keys. Old clients can echo masking placeholders. */
+    /**
+     * Update only submitted config keys. Old clients can echo masking placeholders.
+     *
+     * @param  array<string, mixed>  $fields  Metadata and write-only config to merge.
+     */
     public function update(WorkspaceDisk $disk, array $fields): WorkspaceDisk
     {
         return $this->change($disk->workspace_id, function () use ($disk, $fields) {
@@ -99,6 +107,12 @@ class ManageWorkspaceDisks
         }
     }
 
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $change
+     * @return T
+     */
     private function change(string $workspaceId, Closure $change): mixed
     {
         try {
@@ -112,6 +126,7 @@ class ManageWorkspaceDisks
         }
     }
 
+    /** @param array<string, mixed> $config */
     private function validateDriverConfig(string $driver, array $config): void
     {
         $required = match ($driver) {

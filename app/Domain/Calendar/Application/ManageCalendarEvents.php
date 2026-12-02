@@ -132,6 +132,8 @@ class ManageCalendarEvents
     /**
      * Validate the final date range after applying a partial update to the
      * current event. The row lock keeps two concurrent patches consistent.
+     *
+     * @param  array<string, mixed>  $input  Validated calendar fields from the API adapter.
      */
     public function updateValidated(Workspace $workspace, string $id, array $input): CalendarEvent
     {
@@ -243,6 +245,7 @@ class ManageCalendarEvents
         return $created;
     }
 
+    /** @return Builder<CalendarEvent> */
     public function baseQuery(Workspace $workspace, ?string $userId = null): Builder
     {
         return CalendarEvent::forWorkspace($workspace)

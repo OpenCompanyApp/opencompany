@@ -7,6 +7,7 @@ use App\Models\WorkspaceDisk;
 use App\Models\WorkspaceFile;
 use App\Services\FileSystemService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -26,7 +27,12 @@ class ManageWorkspaceFiles
             ->findOrFail($id);
     }
 
-    /** Filter metadata before pagination. Folder browsing only accesses immediate children. */
+    /**
+     * Filter metadata before pagination. Folder browsing only accesses immediate children.
+     *
+     * @param  array<string, mixed>  $filters  Validated display filters and optional folder or disk IDs.
+     * @return Builder<WorkspaceFile>
+     */
     public function query(Workspace $workspace, array $filters): Builder
     {
         $folder = $filters['folder_id'] ?? null;
@@ -44,7 +50,7 @@ class ManageWorkspaceFiles
             ->when($search !== null, fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->where('name', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%")))
             ->when($mime !== null, fn (Builder $q) => $q->where('mime_type', 'like', "{$mime}%"))
-            ->with(['owner', 'workspaceDisk'])
+            ->with('owner')
             ->withCount(['children' => fn (Builder $q) => $q->forWorkspace($workspace)]);
     }
 
@@ -62,6 +68,8 @@ class ManageWorkspaceFiles
     /**
      * Move, rename and edit in one transaction. Serialize hierarchy changes
      * per workspace so concurrent moves cannot introduce cycles.
+     *
+     * @param  array<string, mixed>  $fields  Validated metadata fields.
      */
     public function update(WorkspaceFile $file, array $fields): WorkspaceFile
     {
@@ -88,7 +96,7 @@ class ManageWorkspaceFiles
                 }
 
                 return $this->storage->moveFile($file, $parentId, $fields['name'] ?? null);
-            } catch (\Illuminate\Database\UniqueConstraintViolationException $error) {
+            } catch (UniqueConstraintViolationException $error) {
                 throw new ConflictHttpException('An item with that name already exists in this folder.', $error);
             }
         });

@@ -4,6 +4,7 @@ namespace App\Http\Requests\V1\FilesCalendar;
 
 use App\Http\Requests\V1\V1Request;
 
+/** Accepts a folder name and optional destination within the workspace. */
 class CreateFolderRequest extends V1Request
 {
     public function rules(): array
