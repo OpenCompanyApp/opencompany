@@ -76,8 +76,9 @@ pub async fn compact_channel(
         return Err(laravel::abort(StatusCode::FORBIDDEN));
     }
 
-    let model: Arc<dyn CompactionModel> = match laravel::resolve::<dyn CompactionModel>().await {
-        Ok(model) => model.into(),
+    let summarizer: Arc<dyn CompactionModel> = match laravel::resolve::<dyn CompactionModel>().await
+    {
+        Ok(service) => service.into(),
         Err(_) => {
             let host: Arc<AppHost> = laravel::resolve::<AppHost>().await?.into();
             host
@@ -87,7 +88,7 @@ pub async fn compact_channel(
     for agent in agents {
         let access = ChatAccess::for_agent(scope, &agent.id, Some(principal.id())).await?;
         if let Some(record) = Box::pin(compact_one(
-            model.as_ref(),
+            summarizer.as_ref(),
             &access,
             channel_id,
             &agent.id,
@@ -115,7 +116,7 @@ pub async fn compact_channel(
 /// Summarize only the unsummarized interval. A successful answer competes
 /// with other writes through the durable compare-and-set checkpoint.
 async fn compact_one(
-    model: &dyn CompactionModel,
+    summarizer: &dyn CompactionModel,
     access: &ChatAccess<'_>,
     channel: &str,
     agent: &str,
@@ -148,7 +149,7 @@ async fn compact_one(
         return Ok(None);
     };
 
-    let answer = model
+    let answer = summarizer
         .summarize(scope, agent, prepared.prompt.clone())
         .await?;
     let outcome = compaction::finish(
