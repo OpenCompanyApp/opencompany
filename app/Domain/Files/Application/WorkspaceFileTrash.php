@@ -131,8 +131,15 @@ final class WorkspaceFileTrash
             $root = $this->query($workspace)->lockForUpdate()->find($id);
             if ($root === null
                 || $root->deleted_at?->gt(now()->subDays(TrashPolicy::RETENTION_DAYS))
-                || ! $this->policy->allowsRetentionPurge($workspace->refresh())
-                || ($root->purge_started_at !== null && $root->purge_approval_id !== null)) {
+                || ! $this->policy->allowsRetentionPurge($workspace->refresh())) {
+                return false;
+            }
+
+            // Only a committed human decision owns the claim after a preset
+            // change. An older direct storage failure can also have a linked,
+            // unanswered or rejected approval, which has no execution rights.
+            if ($root->purge_started_at !== null && $root->purgeApproval()
+                ->where('workspace_id', $workspace->id)->where('status', 'approved')->whereNull('purge_completed_at')->exists()) {
                 return false;
             }
 

@@ -251,6 +251,11 @@ final class GovernedPurgeContractTest extends TestCase
         $this->assertDatabaseMissing('workspace_events', ['type' => 'file.purge', 'subject' => $file->id]);
 
         app()->forgetInstance(FileSystemService::class);
+        $file->refresh()->forceFill(['deleted_at' => now()->subDays(31)])->save();
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $this->artisan('trash:purge-expired')->assertSuccessful();
+        $this->assertSoftDeleted($file);
+
         $this->decide($approval, 'approved', 200)->assertJsonPath('purge.can_retry', false);
         $this->decide($approval, 'approved', 409);
         Storage::disk('local')->assertMissing($file->storage_path);
@@ -285,6 +290,25 @@ final class GovernedPurgeContractTest extends TestCase
             $this->assertDatabaseCount('approval_requests', 1);
             $this->purge($old, $area, 202)->assertJsonPath('approval.status', 'pending');
         }
+    }
+
+    public function test_personal_retention_can_finish_an_old_direct_claim_after_rejection(): void
+    {
+        $this->workspace->update(['governance_preset' => 'team']);
+        $file = $this->trashed('files');
+        $file->forceFill(['deleted_at' => now()->subDays(31), 'purge_started_at' => now()->subDays(1)])->save();
+        // An interrupted Personal purge can enter Team review after a preset
+        // change. A rejected request never owns the pre-existing claim.
+        $approval = $this->purge($file, 'files', 202)->json('approval.id');
+        $this->actingAs(User::factory()->create());
+        $this->decide($approval, 'rejected', 200);
+        $this->assertSoftDeleted($file);
+
+        $this->workspace->update(['governance_preset' => 'personal']);
+        $this->artisan('trash:purge-expired')->assertSuccessful();
+        $this->assertDatabaseMissing('workspace_files', ['id' => $file->id]);
+        $this->assertDatabaseHas('workspace_events', ['type' => 'file.purge', 'subject' => $file->id, 'actor_type' => 'system']);
+        $this->readApproval($approval)->assertJsonPath('status', 'rejected');
     }
 
     public function test_purge_requires_an_idempotency_key(): void

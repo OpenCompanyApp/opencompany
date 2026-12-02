@@ -33,7 +33,8 @@ use Illuminate\Support\Str;
 use Laravel\Ai\Tools\Request as ToolRequest;
 
 /**
- * Applies approval decisions to pending tool/access requests.
+ * Applies approval decisions to pending tool and access requests and
+ * dispatches governed trash requests to their domain executor.
  *
  * Approval callbacks can arrive from external chat buttons or in-app flows after
  * the original agent job has paused. This service re-binds workspace context,
