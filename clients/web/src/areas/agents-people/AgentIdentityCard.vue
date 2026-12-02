@@ -26,7 +26,7 @@
             {{ agent.identity?.name || agent.name }}
           </h3>
           <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-300 capitalize">
-            {{ agent.identity?.type || agent.agentType }}
+            {{ agent.identity?.type || agent.agent_type }}
           </span>
         </div>
         <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
@@ -36,18 +36,14 @@
     </div>
 
     <!-- Stats Row -->
-    <div v-if="showStats && agent.stats" class="flex items-center gap-6 mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-700">
+    <div v-if="showStats && agent.task_counts" class="flex items-center gap-6 mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-700">
       <div>
         <p class="text-xs text-neutral-500 dark:text-neutral-400">Efficiency</p>
-        <p class="text-sm font-semibold text-neutral-900 dark:text-white">{{ agent.stats.efficiency }}%</p>
+        <p class="text-sm font-semibold text-neutral-900 dark:text-white">{{ efficiency }}%</p>
       </div>
       <div>
         <p class="text-xs text-neutral-500 dark:text-neutral-400">Tasks</p>
-        <p class="text-sm font-semibold text-neutral-900 dark:text-white">{{ agent.stats.tasksCompleted }}</p>
-      </div>
-      <div>
-        <p class="text-xs text-neutral-500 dark:text-neutral-400">Sessions</p>
-        <p class="text-sm font-semibold text-neutral-900 dark:text-white">{{ agent.stats.totalSessions }}</p>
+        <p class="text-sm font-semibold text-neutral-900 dark:text-white">{{ agent.task_counts.completed }}</p>
       </div>
     </div>
   </div>
@@ -55,16 +51,21 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Agent, AgentType } from '@/types'
+import type { Agent, AgentOverview } from './queries'
 
 const props = withDefaults(defineProps<{
-  agent: Agent
+  agent: Agent & Pick<AgentOverview, 'identity' | 'task_counts'>
   showStats?: boolean
 }>(), {
   showStats: true
 })
 
-const agentColors: Record<AgentType, string> = {
+const efficiency = computed(() => {
+  const { completed, total } = props.agent.task_counts
+  return total ? Math.round(completed / total * 100) : 0
+})
+
+const agentColors: Record<string, string> = {
   manager: 'bg-purple-100 dark:bg-purple-900/30',
   writer: 'bg-green-100 dark:bg-green-900/30',
   analyst: 'bg-cyan-100 dark:bg-cyan-900/30',
@@ -76,7 +77,7 @@ const agentColors: Record<AgentType, string> = {
 }
 
 const agentBgColor = computed(() => {
-  const type = props.agent.identity?.type || props.agent.agentType || 'coder'
+  const type = props.agent.identity?.type || props.agent.agent_type || 'coder'
   return agentColors[type] || 'bg-neutral-100 dark:bg-neutral-700'
 })
 
@@ -97,8 +98,8 @@ const statusColor = computed(() => {
 })
 
 const statusLabel = computed(() => {
-  if (props.agent.status === 'working' && props.agent.currentTask) {
-    return `Working on ${props.agent.currentTask}`
+  if (props.agent.status === 'working' && props.agent.current_task) {
+    return `Working on ${props.agent.current_task}`
   }
   switch (props.agent.status) {
     case 'working':

@@ -1,6 +1,6 @@
 <template>
   <div class="h-full overflow-y-auto">
-    <div class="max-w-4xl mx-auto p-6">
+    <div class="max-w-4xl mx-auto p-4 sm:p-6">
       <!-- Back button -->
       <button
         type="button"
@@ -10,6 +10,8 @@
         <Icon name="ph:arrow-left" class="w-4 h-4" />
         Back
       </button>
+
+      <p v-if="failure" role="alert" class="mb-4 text-sm text-red-600 dark:text-red-400">{{ failure }}</p>
 
       <!-- Loading State -->
       <div v-if="loading" class="space-y-6">
@@ -23,24 +25,25 @@
       <template v-else-if="agent">
         <!-- Sleep Status Banner -->
         <div
-          v-if="agentSleepingUntil"
+          v-if="agent.sleeping_until"
           class="mb-4 flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800"
         >
           <div class="flex items-center gap-3 min-w-0">
             <Icon name="ph:moon" class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
             <div class="min-w-0">
               <p class="text-sm font-medium text-amber-800 dark:text-amber-200">
-                Sleeping until {{ new Date(agentSleepingUntil).toLocaleString() }}
+                Sleeping until {{ new Date(agent.sleeping_until).toLocaleString() }}
               </p>
-              <p v-if="agentSleepingReason" class="text-xs text-amber-600 dark:text-amber-400 truncate">
-                {{ agentSleepingReason }}
+              <p v-if="agent.sleeping_reason" class="text-xs text-amber-600 dark:text-amber-400 truncate">
+                {{ agent.sleeping_reason }}
               </p>
             </div>
           </div>
           <button
             type="button"
             class="shrink-0 px-3 py-1.5 text-sm font-medium rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors"
-            @click="handleSleepChange({ sleepingUntil: null, sleepingReason: null })"
+            v-if="canManage"
+            @click="showFailure(handleSleepChange({ sleeping_until: null, sleeping_reason: null }))"
           >
             <Icon name="ph:sun" class="w-4 h-4 mr-1 inline" />
             Wake Up
@@ -48,10 +51,10 @@
         </div>
 
         <!-- Simplified Header -->
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div class="flex items-center gap-4">
             <AgentAvatar
-              :user="agent"
+              :user="avatar!"
               size="xl"
               shape="rounded"
               :show-status="true"
@@ -63,7 +66,7 @@
                   {{ agent.identity?.name || agent.name }}
                 </h1>
                 <span class="px-2 py-0.5 text-xs font-medium rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 capitalize">
-                  {{ agent.identity?.type || agent.agentType }}
+                  {{ agent.identity?.type || agent.agent_type }}
                 </span>
               </div>
               <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">
@@ -73,13 +76,13 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <Link
+            <a
               :href="messageUrl(agent.id)"
               class="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
             >
               <Icon name="ph:chat-circle" class="w-4 h-4" />
               Message
-            </Link>
+            </a>
             <button
               type="button"
               :class="[
@@ -88,6 +91,7 @@
                   ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20'
                   : 'text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20'
               ]"
+              v-if="canManage"
               @click="togglePause"
             >
               <Icon :name="agent.status === 'working' ? 'ph:pause' : 'ph:play'" class="w-4 h-4" />
@@ -121,13 +125,13 @@
             <AgentIdentityCard :agent="agent" />
 
             <!-- Manager & Direct Reports -->
-            <section v-if="agentManager || agentDirectReports.length > 0">
+            <section v-if="agent.manager || agent.direct_reports.length > 0">
               <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Hierarchy</h3>
               <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700">
                 <!-- Manager -->
-                <div v-if="agentManager" class="px-4 py-3 flex items-center gap-3">
+                <div v-if="agent.manager" class="px-4 py-3 flex items-center gap-3">
                   <AgentAvatar
-                    :user="agentManager"
+                    :user="participantAvatar(agent.manager)"
                     size="sm"
                     shape="rounded"
                     :show-status="false"
@@ -135,29 +139,29 @@
                   />
                   <div class="flex-1 min-w-0">
                     <p class="text-xs text-neutral-500 dark:text-neutral-400">Reports to</p>
-                    <Link
-                      :href="memberUrl(agentManager)"
+                    <RouterLink
+                      :to="memberUrl(agent.manager)"
                       class="text-sm font-medium text-neutral-900 dark:text-white hover:underline"
                     >
-                      {{ agentManager.name }}
-                    </Link>
+                      {{ agent.manager.name }}
+                    </RouterLink>
                   </div>
                   <Icon name="ph:arrow-up-right" class="w-4 h-4 text-neutral-400 shrink-0" />
                 </div>
 
                 <!-- Direct Reports -->
-                <div v-if="agentDirectReports.length > 0" class="p-4 space-y-2">
+                <div v-if="agent.direct_reports.length > 0" class="p-4 space-y-2">
                   <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-2">
-                    {{ agentDirectReports.length }} direct report{{ agentDirectReports.length !== 1 ? 's' : '' }}
+                    {{ agent.direct_reports.length }} direct report{{ agent.direct_reports.length !== 1 ? 's' : '' }}
                   </p>
-                  <Link
-                    v-for="report in agentDirectReports"
+                  <RouterLink
+                    v-for="report in agent.direct_reports"
                     :key="report.id"
-                    :href="agentUrl(report.id)"
+                    :to="agentUrl(report.id)"
                     class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
                   >
                     <AgentAvatar
-                      :user="report"
+                      :user="participantAvatar(report)"
                       size="xs"
                       shape="rounded"
                       :show-status="true"
@@ -173,25 +177,25 @@
                         report.status === 'working' || report.status === 'idle' ? 'bg-green-500' : 'bg-neutral-400'
                       ]"
                     />
-                  </Link>
+                  </RouterLink>
                 </div>
               </div>
             </section>
 
             <!-- Delegation Queue -->
-            <section v-if="agentAwaitingDelegationIds.length > 0">
+            <section v-if="agent.awaiting_delegation_ids.length > 0">
               <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">
                 Awaiting Delegations
                 <span class="ml-1.5 px-1.5 py-0.5 text-xs font-medium rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-                  {{ agentAwaitingDelegationIds.length }}
+                  {{ agent.awaiting_delegation_ids.length }}
                 </span>
               </h3>
               <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700">
                 <div
-                  v-for="delegationId in agentAwaitingDelegationIds"
+                  v-for="delegationId in agent.awaiting_delegation_ids"
                   :key="delegationId"
                   class="px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-neutral-100 dark:hover:bg-neutral-700/50 transition-colors"
-                  @click="router.visit(taskUrl(delegationId))"
+                  @click="openTaskDetail(delegationId)"
                 >
                   <Icon name="ph:arrow-bend-up-right" class="w-4 h-4 text-amber-500 shrink-0" />
                   <span class="text-sm text-neutral-600 dark:text-neutral-300 truncate">{{ delegationId }}</span>
@@ -201,10 +205,10 @@
             </section>
 
             <!-- Current Task -->
-            <section v-if="agent.currentTask">
+            <section v-if="agent.current_task">
               <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Current Task</h3>
               <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl p-4 border border-neutral-200 dark:border-neutral-700">
-                <p class="text-sm text-neutral-900 dark:text-white">{{ agent.currentTask }}</p>
+                <p class="text-sm text-neutral-900 dark:text-white">{{ agent.current_task }}</p>
               </div>
             </section>
 
@@ -220,7 +224,8 @@
                   View all
                 </button>
               </div>
-              <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700">
+              <p v-if="!recentActivity.length" class="text-sm text-neutral-500 dark:text-neutral-400">No recent activity.</p>
+              <div v-else class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-200 dark:divide-neutral-700">
                 <div
                   v-for="activity in recentActivity"
                   :key="activity.id"
@@ -262,7 +267,7 @@
               v-for="task in agentTasks"
               :key="task.id"
               class="p-4 bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
-              @click="openTaskDetail(task)"
+              @click="openTaskDetail(task.id)"
             >
               <div class="flex items-start justify-between gap-4">
                 <div class="flex-1 min-w-0">
@@ -289,8 +294,8 @@
                 </div>
                 <div class="flex flex-col items-end gap-2 shrink-0">
                   <Icon :name="taskTypeIcons[task.type] || 'ph:gear'" class="w-4 h-4 text-neutral-400" />
-                  <span v-if="task.steps?.length" class="text-xs text-neutral-400">
-                    {{ task.steps.filter(s => s.status === 'completed').length }}/{{ task.steps.length }} steps
+                  <span v-if="task.step_count" class="text-xs text-neutral-400">
+                    {{ task.completed_step_count }}/{{ task.step_count }} steps
                   </span>
                 </div>
               </div>
@@ -299,8 +304,13 @@
 
           <!-- Identity Tab -->
           <div v-if="activeTab === 'identity'">
+            <p v-if="identityLoading" role="status">Loading prompt files…</p>
+            <p v-else-if="identityError" role="alert">{{ identityError.message }}</p>
             <AgentIdentityFiles
-              :files="identityFiles"
+              v-else
+              :key="agent.id"
+              :editable="canManage"
+              :files="identityFiles ?? []"
               :saving="identityFileSaving"
               @save="saveIdentityFile"
             />
@@ -309,23 +319,26 @@
           <!-- Capabilities Tab -->
           <div v-if="activeTab === 'capabilities'">
             <AgentCapabilities
-              :capabilities="agent.capabilities"
-              :app-groups="appGroups"
-              :vfs-policy="vfsPolicy"
-              :enabled-integrations="enabledIntegrations"
-              :must-wait-for-approval="mustWaitForApproval"
-              :channel-permissions="channelPermissions"
-              :folder-permissions="folderPermissions"
-              :file-folder-permissions="fileFolderPermissions"
-              :agent-channels="agentChannels"
-              :document-folders="documentFolders"
-              :file-folders="fileFolders"
-              @update-integrations="handleIntegrations"
-              @update-tool-permissions="handleToolPermissions"
-              @update-channel-permissions="handleChannelPermissions"
-              @update-folder-permissions="handleFolderPermissions"
-              @update-file-folder-permissions="handleFileFolderPermissions"
-              @update-must-wait-for-approval="handleMustWaitChange"
+              :editable="isAdmin"
+              :can-manage="canManage"
+              :key="agent.id"
+              :capabilities="agent.tools"
+              :app-groups="agent.tool_groups"
+              :vfs-policy="agent.vfs_policy"
+              :enabled-integrations="agent.grants.integration_keys"
+              :must-wait-for-approval="agent.must_wait_for_approval"
+              :channel-permissions="agent.grants.channel_ids"
+              :folder-permissions="agent.grants.document_folder_ids"
+              :file-folder-permissions="agent.grants.file_folder_ids"
+              :agent-channels="agent.channels"
+              :document-folders="agent.document_folders"
+              :file-folders="agent.file_folders"
+              :on-integrations-change="keys => access('integrations', keys)"
+              :on-tool-grants-change="handleToolPermissions"
+              :on-channels-change="keys => access('channels', keys)"
+              :on-folders-change="keys => access('document-folders', keys)"
+              :on-file-folders-change="keys => access('file-folders', keys)"
+              :on-approval-change="value => update({ must_wait_for_approval: value })"
             />
           </div>
 
@@ -377,17 +390,17 @@
           <!-- Settings Tab -->
           <div v-if="activeTab === 'settings'">
             <AgentSettingsPanel
-              :settings="agent.settings"
+              :can-manage="canManage"
+              :can-reassign="isAdmin"
               :brain="agent.brain"
               :agent-id="agent.id"
-              :manager-id="agentManagerId"
-              :manager="agentManager"
-              :sleeping-until="agentSleepingUntil"
-              :sleeping-reason="agentSleepingReason"
-              :on-brain-change="updateBrain"
-              @update="updateSettings"
-              @update-manager="handleManagerChange"
-              @update-sleep="handleSleepChange"
+              :manager-id="agent.manager_id"
+              :manager="agent.manager"
+              :sleeping-until="agent.sleeping_until"
+              :sleeping-reason="agent.sleeping_reason"
+              :on-brain-change="brain => update({ brain })"
+              :on-manager-change="manager_id => update({ manager_id })"
+              :on-sleep-change="handleSleepChange"
               @reset-memory="resetAgentMemory"
               @pause-agent="togglePause"
               @delete-agent="deleteAgentHandler"
@@ -396,6 +409,10 @@
         </div>
       </template>
 
+      <div v-else-if="loadError && !(loadError instanceof ApiError && loadError.status === 404)" class="text-center py-20">
+        <p role="alert">{{ loadError.message }}</p>
+        <button type="button" class="mt-3 underline" @click="record.refetch(); overview.refetch()">Retry</button>
+      </div>
       <!-- Not Found -->
       <div v-else class="text-center py-20">
         <Icon name="ph:robot" class="w-12 h-12 mx-auto text-neutral-300 dark:text-neutral-600 mb-3" />
@@ -408,109 +425,75 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { Link, router } from '@inertiajs/vue3'
-import Icon from '@/Components/shared/Icon.vue'
-import SharedSkeleton from '@/Components/shared/Skeleton.vue'
-import AgentAvatar from '@/Components/shared/AgentAvatar.vue'
-import AgentIdentityCard from '@/Components/agents/AgentIdentityCard.vue'
-import AgentIdentityFiles from '@/Components/agents/AgentIdentityFiles.vue'
-import AgentCapabilities from '@/Components/agents/AgentCapabilities.vue'
-import AgentSettingsPanel from '@/Components/agents/AgentSettingsPanel.vue'
-import { useApi } from '@/composables/useApi'
-import { useWorkspace } from '@/composables/useWorkspace'
-import type { Agent, AgentType, AgentSettings, AgentTask } from '@/types'
+import { ref, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import Icon from '@/components/shared/Icon.vue'
+import SharedSkeleton from '@/components/shared/Skeleton.vue'
+import AgentAvatar from '@/components/shared/AgentAvatar.vue'
+import AgentIdentityCard from './AgentIdentityCard.vue'
+import AgentIdentityFiles from './AgentIdentityFiles.vue'
+import AgentCapabilities from './AgentCapabilities.vue'
+import AgentSettingsPanel from './AgentSettingsPanel.vue'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { useSession } from '@/session/runtime'
+import { useAreaLinks } from './navigation'
+import { useAgentDetail, useIdentityFiles, type IdentityFile } from './queries'
+import { useAgentMutations } from './mutations'
+import { ApiError } from '@/api/errors'
+import type { components } from '@/api/schema'
 
-const { agentUrl, chatUrl, memberUrl, messageUrl, taskUrl } = useWorkspace()
-
-const { fetchAgentDetail, fetchAgentIdentityFiles, updateAgentIdentityFile, updateAgent, deleteAgent: deleteAgentApi, updateAgentToolPermissions, updateAgentChannelPermissions, updateAgentFolderPermissions, updateAgentFileFolderPermissions, updateAgentIntegrations } = useApi()
-
-type TabId = 'overview' | 'tasks' | 'identity' | 'capabilities' | 'activity' | 'settings'
-
-interface ActivityItem {
-  id: string
-  type: 'completed' | 'working' | 'pending'
-  description: string
-  timestamp: string
-  duration?: number
+const props = defineProps<{ id: string }>()
+const router = useRouter()
+const { id: workspaceId, workspace, role, isAdmin } = useCurrentWorkspace()
+const { data: session } = useSession()
+const { agentUrl, memberUrl, messageUrl, taskUrl } = useAreaLinks()
+const { record, overview } = useAgentDetail(() => props.id)
+const mutations = useAgentMutations()
+const failure = ref('')
+const loading = computed(() => record.isPending.value || overview.isPending.value)
+const loadError = computed(() => record.error.value ?? overview.error.value)
+const agent = computed(() => record.data.value && overview.data.value
+  ? { ...record.data.value, ...overview.data.value }
+  : null)
+const avatar = computed(() => agent.value && ({
+  id: agent.value.id, name: agent.value.name, type: 'agent' as const,
+  avatar: agent.value.avatar_url ?? undefined,
+  status: agent.value.status ?? undefined,
+  agentType: agent.value.agent_type ?? undefined,
+  currentTask: agent.value.current_task ?? undefined,
+}))
+function participantAvatar(person: NonNullable<components['schemas']['AgentOverview']['manager']>) {
+  return {
+    id: person.id, name: person.name, type: person.type,
+    avatar: person.avatar_url ?? undefined,
+    status: person.status ?? undefined,
+    agentType: person.agent_type ?? undefined,
+  }
 }
-
-const props = defineProps<{
-  id: string
-}>()
-
-const loading = ref(true)
-const agent = ref<Agent | null>(null)
-const activityLog = ref<ActivityItem[]>([])
-const identityFiles = ref<{ type: string; title: string; content: string; updatedAt: string }[]>([])
-const identityFileSaving = ref(false)
-const agentTasks = ref<AgentTask[]>([])
-const mustWaitForApproval = ref(false)
-const channelPermissions = ref<string[]>([])
-const folderPermissions = ref<string[]>([])
-const fileFolderPermissions = ref<string[]>([])
-const agentChannels = ref<{ id: string; name: string; type: string }[]>([])
-const documentFolders = ref<{ id: string; title: string }[]>([])
-const fileFolders = ref<any[]>([])
-const appGroups = ref<{ name: string; description: string; icon: string; logo?: string; isIntegration?: boolean }[]>([])
-const vfsPolicy = ref<any>(null)
-const enabledIntegrations = ref<string[]>([])
-const agentManagerId = ref<string | null>(null)
-const agentManager = ref<{ id: string; name: string; type: string; agentType?: string; avatar?: string } | null>(null)
-const agentDirectReports = ref<{ id: string; name: string; type: string; agent_type?: string; status: string; avatar?: string }[]>([])
-const agentSleepingUntil = ref<string | null>(null)
-const agentSleepingReason = ref<string | null>(null)
-const agentAwaitingDelegationIds = ref<string[]>([])
-
-const activeTab = ref<TabId>('overview')
-
-const tabs: { id: TabId; label: string }[] = [
+const canManage = computed(() => isAdmin.value || (
+  !!role.value && role.value !== 'viewer' && agent.value?.manager_id === session.value?.user.id
+))
+const tabs = [
   { id: 'overview', label: 'Overview' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'identity', label: 'Identity' },
   { id: 'capabilities', label: 'Capabilities' },
   { id: 'activity', label: 'Activity' },
   { id: 'settings', label: 'Settings' },
-]
-
-const agentColors: Record<AgentType, string> = {
-  manager: 'bg-purple-100 dark:bg-purple-900/30',
-  writer: 'bg-green-100 dark:bg-green-900/30',
-  analyst: 'bg-cyan-100 dark:bg-cyan-900/30',
-  creative: 'bg-pink-100 dark:bg-pink-900/30',
-  researcher: 'bg-amber-100 dark:bg-amber-900/30',
-  coder: 'bg-indigo-100 dark:bg-indigo-900/30',
-  coordinator: 'bg-teal-100 dark:bg-teal-900/30',
-  system: 'bg-neutral-100 dark:bg-neutral-900/30',
-}
-
-const agentBgColor = computed(() => {
-  if (!agent.value) return 'bg-neutral-100 dark:bg-neutral-700'
-  const type = agent.value.identity?.type || agent.value.agentType || 'coder'
-  return agentColors[type] || 'bg-neutral-100 dark:bg-neutral-700'
-})
-
-const statusColor = computed(() => {
-  if (!agent.value) return 'bg-neutral-400'
-  switch (agent.value.status) {
-    case 'working':
-    case 'online':
-      return 'bg-green-500'
-    case 'busy':
-      return 'bg-amber-500'
-    case 'paused':
-      return 'bg-yellow-500'
-    case 'awaiting_approval':
-      return 'bg-amber-500'
-    default:
-      return 'bg-neutral-400'
-  }
+] as const
+const activeTab = ref<(typeof tabs)[number]['id']>('overview')
+const identity = useIdentityFiles(() => props.id, () => activeTab.value === 'identity')
+const { data: identityFiles, error: identityError, isPending: identityLoading } = identity
+const identityFileSaving = mutations.identity.isPending
+watch([workspaceId, () => props.id], () => {
+  activeTab.value = 'overview'
+  failure.value = ''
 })
 
 const statusLabel = computed(() => {
   if (!agent.value) return 'Unknown'
-  if (agent.value.status === 'working' && agent.value.currentTask) {
-    return `Working on ${agent.value.currentTask}`
+  if (agent.value.status === 'working' && agent.value.current_task) {
+    return `Working on ${agent.value.current_task}`
   }
   switch (agent.value.status) {
     case 'working':
@@ -527,232 +510,53 @@ const statusLabel = computed(() => {
   }
 })
 
-const recentActivity = computed(() => {
-  return activityLog.value.slice(0, 5)
-})
-
-const goBack = () => {
-  window.history.back()
+const agentTasks = computed(() => agent.value?.recent_tasks ?? [])
+const activityLog = computed(() => agentTasks.value
+  .filter(task => task.status === 'completed' || task.status === 'active')
+  .map(task => ({
+    id: task.id,
+    type: task.status === 'completed' ? 'completed' : 'working',
+    description: task.title,
+    timestamp: task.completed_at ?? task.started_at ?? task.created_at,
+    duration: task.started_at && task.completed_at
+      ? Math.max(0, Math.round((Date.parse(task.completed_at) - Date.parse(task.started_at)) / 1000))
+      : undefined,
+  })))
+const recentActivity = computed(() => activityLog.value.slice(0, 5))
+const goBack = () => router.back()
+const target = () => {
+  if (!workspaceId.value) throw new Error('No workspace selected.')
+  return { workspace: workspaceId.value, agent: props.id }
 }
 
-const fetchData = async () => {
-  loading.value = true
+/** Rejections remain visible and are rethrown only to callers that own a draft. */
+async function perform<T>(action: () => Promise<T>): Promise<T> {
+  failure.value = ''
   try {
-    // Fetch agent detail (includes identity files, tasks, capabilities)
-    const agentFetch = fetchAgentDetail(props.id)
-    await agentFetch.promise
-
-    const raw = agentFetch.data.value as Record<string, unknown> | null
-    if (!raw) {
-      agent.value = null
-      return
-    }
-
-    // Map API response to Agent interface
-    agent.value = {
-      id: raw.id as string,
-      name: raw.name as string,
-      avatar: raw.avatar as string | undefined,
-      type: raw.type as 'agent',
-      agentType: (raw.agentType as AgentType) || 'coder',
-      status: (raw.status as string) || 'idle',
-      currentTask: raw.currentTask as string | undefined,
-      brain: raw.brain as string | undefined,
-      identity: raw.identity as Agent['identity'],
-      capabilities: (raw.capabilities as Agent['capabilities']) || [],
-      settings: {
-        costLimit: 100,
-        resetPolicy: { mode: 'daily', dailyHour: 4 },
-      },
-      stats: raw.stats as Agent['stats'],
-    } as Agent
-
-    mustWaitForApproval.value = (raw.mustWaitForApproval as boolean) || false
-    channelPermissions.value = (raw.channelPermissions as string[]) || []
-    folderPermissions.value = (raw.folderPermissions as string[]) || []
-    fileFolderPermissions.value = (raw.fileFolderPermissions as string[]) || []
-    agentChannels.value = (raw.agentChannels as { id: string; name: string; type: string }[]) || []
-    documentFolders.value = (raw.documentFolders as { id: string; title: string }[]) || []
-    fileFolders.value = (raw.fileFolders as any[]) || []
-    appGroups.value = (raw.appGroups as typeof appGroups.value) || []
-    vfsPolicy.value = raw.vfsPolicy || null
-    enabledIntegrations.value = (raw.enabledIntegrations as string[]) || []
-    agentManagerId.value = (raw.managerId as string) || null
-    agentManager.value = (raw.manager as typeof agentManager.value) || null
-    agentDirectReports.value = (raw.directReports as typeof agentDirectReports.value) || []
-    agentSleepingUntil.value = (raw.sleepingUntil as string) || null
-    agentSleepingReason.value = (raw.sleepingReason as string) || null
-    agentAwaitingDelegationIds.value = (raw.awaitingDelegationIds as string[]) || []
-
-    // Map tasks from the detail response
-    const rawTasks = (raw.tasks as AgentTask[]) || []
-    agentTasks.value = rawTasks
-
-    // Fetch identity files
-    try {
-      const identityFetch = fetchAgentIdentityFiles(props.id)
-      await identityFetch.promise
-      identityFiles.value = (identityFetch.data.value as typeof identityFiles.value) || []
-    } catch (e) {
-      console.error('Failed to fetch identity files:', e)
-    }
-
-    // Build activity log from completed tasks
-    activityLog.value = rawTasks
-      .filter((t: AgentTask) => t.status === 'completed' || t.status === 'active')
-      .map((t: AgentTask) => ({
-        id: t.id,
-        type: t.status === 'completed' ? 'completed' as const : 'working' as const,
-        description: t.title,
-        timestamp: (t.completedAt || t.startedAt || t.createdAt)?.toString() || new Date().toISOString(),
-      }))
+    return await action()
   } catch (error) {
-    console.error('Failed to fetch agent data:', error)
-    agent.value = null
-  } finally {
-    loading.value = false
+    failure.value = error instanceof Error ? error.message : 'Unable to save changes.'
+    throw error
   }
 }
-
-const togglePause = async () => {
-  if (!agent.value) return
-  const newStatus = agent.value.status === 'working' ? 'idle' : 'working'
-  try {
-    await updateAgent(props.id, { status: newStatus })
-    agent.value = { ...agent.value, status: newStatus } as Agent
-  } catch (e) {
-    console.error('Failed to toggle pause:', e)
-  }
-}
-
-const saveIdentityFile = async (fileType: string, content: string) => {
-  identityFileSaving.value = true
-  try {
-    await updateAgentIdentityFile(props.id, fileType, content)
-    // Update the local identity files array
-    const idx = identityFiles.value.findIndex(f => f.type === fileType)
-    if (idx >= 0) {
-      identityFiles.value[idx] = { ...identityFiles.value[idx], content, updatedAt: new Date().toISOString() }
-    }
-  } catch (e) {
-    console.error('Failed to save identity file:', e)
-  } finally {
-    identityFileSaving.value = false
-  }
-}
-
-const handleMustWaitChange = async (value: boolean) => {
-  try {
-    await updateAgent(props.id, { mustWaitForApproval: value })
-    mustWaitForApproval.value = value
-  } catch (e) {
-    console.error('Failed to update must-wait setting:', e)
-  }
-}
-
-const handleIntegrations = async (integrations: string[]) => {
-  try {
-    await updateAgentIntegrations(props.id, integrations)
-    enabledIntegrations.value = integrations
-  } catch (e) {
-    console.error('Failed to update integrations:', e)
-  }
-}
-
-const handleToolPermissions = async (tools: { scopeKey: string; permission: string; requiresApproval: boolean }[]) => {
-  try {
-    await updateAgentToolPermissions(props.id, tools)
-    // Refresh agent data to get updated capabilities
-    await fetchData()
-  } catch (e) {
-    console.error('Failed to update tool permissions:', e)
-  }
-}
-
-const handleChannelPermissions = async (channels: string[]) => {
-  try {
-    await updateAgentChannelPermissions(props.id, channels)
-    channelPermissions.value = channels
-  } catch (e) {
-    console.error('Failed to update channel permissions:', e)
-  }
-}
-
-const handleFolderPermissions = async (folders: string[]) => {
-  try {
-    await updateAgentFolderPermissions(props.id, folders)
-    folderPermissions.value = folders
-  } catch (e) {
-    console.error('Failed to update folder permissions:', e)
-  }
-}
-
-const handleFileFolderPermissions = async (folders: string[]) => {
-  try {
-    await updateAgentFileFolderPermissions(props.id, folders)
-    fileFolderPermissions.value = folders
-  } catch (e) {
-    console.error('Failed to update file folder permissions:', e)
-  }
-}
-
-const handleManagerChange = async (managerId: string | null) => {
-  try {
-    await updateAgent(props.id, { managerId })
-    agentManagerId.value = managerId
-    // Refresh to get updated manager details
-    await fetchData()
-  } catch (e) {
-    console.error('Failed to update manager:', e)
-  }
-}
-
-const handleSleepChange = async (data: { sleepingUntil: string | null; sleepingReason: string | null }) => {
-  try {
-    await updateAgent(props.id, {
-      sleepingUntil: data.sleepingUntil,
-      sleepingReason: data.sleepingReason,
-    })
-    agentSleepingUntil.value = data.sleepingUntil
-    agentSleepingReason.value = data.sleepingReason
-  } catch (e) {
-    console.error('Failed to update sleep status:', e)
-  }
-}
-
-const updateSettings = async (settings: AgentSettings) => {
-  if (!agent.value) return
-  try {
-    await updateAgent(props.id, {
-    })
-    agent.value = { ...agent.value, settings } as Agent
-  } catch (e) {
-    console.error('Failed to update settings:', e)
-  }
-}
-
-const updateBrain = async (brain: string) => {
-  if (!agent.value) throw new Error('No agent loaded')
-  await updateAgent(props.id, { brain })
-  agent.value = { ...agent.value, brain } as Agent
-}
-
-const resetAgentMemory = async () => {
-  try {
-    await updateAgentIdentityFile(props.id, 'MEMORY', '# Long-term Memory\n\n(Cleared)')
-  } catch (e) {
-    console.error('Failed to reset memory:', e)
-  }
-}
-
-const deleteAgentHandler = async () => {
+const showFailure = (action: Promise<unknown>) => { void action.catch(() => {}) }
+const update = (body: components['schemas']['AgentUpdate']) =>
+  perform(() => mutations.update.mutateAsync({ ...target(), body }))
+const handleSleepChange = (data: { sleeping_until: string | null; sleeping_reason: string | null }) => update(data)
+const togglePause = () => showFailure(update({ status: agent.value?.status === 'working' ? 'idle' : 'working' }))
+const saveIdentityFile = (kind: IdentityFile['kind'], content: string) =>
+  showFailure(perform(() => mutations.identity.mutateAsync({ ...target(), kind, content })))
+const access = (scope: 'integrations' | 'channels' | 'document-folders' | 'file-folders', keys: string[]) =>
+  perform(() => mutations.access.mutateAsync({ ...target(), scope, keys }))
+const handleToolPermissions = (grants: components['schemas']['AgentToolGrantSet']['grants']) =>
+  perform(() => mutations.tools.mutateAsync({ ...target(), grants }))
+const resetAgentMemory = () => saveIdentityFile('memory', '# Long-term Memory\n\n(Cleared)')
+const deleteAgentHandler = () => {
   if (!confirm('Are you sure you want to delete this agent?')) return
-  try {
-    await deleteAgentApi(props.id)
-    window.location.href = chatUrl()
-  } catch (e) {
-    console.error('Failed to delete agent:', e)
-  }
+  showFailure(perform(async () => {
+    await mutations.remove.mutateAsync(target())
+    await router.push({ name: 'org', params: { ws: workspace.value?.slug } })
+  }))
 }
 
 const formatTimeAgo = (dateString: string): string => {
@@ -846,15 +650,5 @@ const taskTypeIcons: Record<string, string> = {
   custom: 'ph:gear',
 }
 
-const openTaskDetail = (task: AgentTask) => {
-  router.visit(taskUrl(task.id))
-}
-
-onMounted(() => {
-  fetchData()
-})
-
-watch(() => props.id, () => {
-  fetchData()
-})
+const openTaskDetail = (id: string) => window.location.assign(taskUrl(id))
 </script>

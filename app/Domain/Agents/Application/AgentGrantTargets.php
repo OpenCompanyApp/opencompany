@@ -27,6 +27,7 @@ class AgentGrantTargets
             'channel' => Channel::query(),
             'folder' => Document::query()->where('is_folder', true),
             'file_folder' => WorkspaceFile::query()->where('is_folder', true),
+            default => throw new \LogicException('Expected an access grant scope.'),
         };
 
         // The wildcard is the existing file-folder-wide access grant.

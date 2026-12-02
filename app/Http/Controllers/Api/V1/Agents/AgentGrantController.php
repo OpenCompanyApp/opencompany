@@ -2,11 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Agents;
 
-use App\Agents\Tools\ToolRegistry;
-use App\Domain\Agents\Application\AgentGrantTargets;
-use App\Domain\Agents\Application\ManageWorkspaceAgent;
 use App\Domain\Agents\Application\ReplaceAgentGrants;
-use App\Domain\Authorization\Application\AuthorizationService;
 use App\Events\AgentChanged;
 use App\Http\Requests\V1\Agents\ReplaceAccessGrantsRequest;
 use App\Http\Requests\V1\Agents\ReplaceToolGrantsRequest;
@@ -27,19 +23,8 @@ class AgentGrantController
     }
 
     /** Replace one access scope, resolving every submitted ID inside the workspace. */
-    public function access(
-        ReplaceAccessGrantsRequest $request,
-        string $workspace,
-        string $agent,
-        string $scope,
-        ManageWorkspaceAgent $agents,
-        AuthorizationService $authorization,
-        AgentGrantTargets $targets,
-        ToolRegistry $tools,
-    ): Response {
-        $tenant = workspace();
-        $target = $agents->find($tenant, $agent);
-        $authorization->authorize($request->actor(), 'agent.update_grants', $target, workspace: $tenant);
+    public function access(ReplaceAccessGrantsRequest $request, string $workspace, string $agent, string $scope): Response
+    {
         $kind = match ($scope) {
             'channels' => 'channel',
             'document-folders' => 'folder',
@@ -47,8 +32,7 @@ class AgentGrantController
             'integrations' => 'integration',
         };
         $keys = $request->validated('keys');
-        $targets->validate($tenant, $kind, $keys, $tools);
-        $updated = $this->replace->handle($tenant, $request->actor(), $agent, $kind, $keys);
+        $updated = $this->replace->handle(workspace(), $request->actor(), $agent, $kind, $keys, verifyTargets: true);
         safeBroadcast(new AgentChanged($updated), 'agent grants');
 
         return response()->noContent();

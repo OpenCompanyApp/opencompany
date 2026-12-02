@@ -23,20 +23,6 @@ class AdditionalPagesTest extends DuskTestCase
     }
 
     /**
-     * Test that the organization page displays.
-     */
-    public function test_org_page_displays(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/org')
-                ->assertSee('Organization');
-        });
-    }
-
-    /**
      * Test that the credits page displays.
      */
     public function test_credits_page_displays(): void

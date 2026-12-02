@@ -53,6 +53,8 @@ paths:
       operationId: updateMyPresence
       summary: Record presence and refresh the member heartbeat
       tags: [People]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:

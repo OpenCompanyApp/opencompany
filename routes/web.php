@@ -1,12 +1,12 @@
 <?php
 
 use App\Domain\Accounts\Application\SpaLinks;
+use App\Domain\People\Application\WorkspacePeople;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TelegramLinkController;
 use App\Http\Controllers\WorkSpaRedirectController;
-use App\Models\User;
 use App\Models\WorkspaceInvitation;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
@@ -92,6 +92,14 @@ Route::middleware(['auth', 'verified'])->get('/', function () {
 Route::middleware(['auth', 'verified', 'resolve.workspace'])
     ->prefix('w/{workspace_slug}')
     ->group(function () {
+        // Keep pre-port bookmarks and their query strings valid at the SPA mount.
+        $redirectToSpa = static function (string $area) {
+            $slug = rawurlencode(workspace()->slug);
+            $query = request()->server('QUERY_STRING');
+
+            return redirect(SpaLinks::path("w/{$slug}/{$area}").($query ? '?'.$query : ''), 302);
+        };
+
         // Workspace root and the legacy /dashboard URL redirect to chat, which is
         // the authenticated landing page. The Dashboard Inertia page was deleted
         // (Inertia is frozen); these redirects only keep old bookmarks/links from
@@ -160,9 +168,7 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         })->name('routines');
 
         // Organization
-        Route::get('/org', function () {
-            return Inertia::render('Org');
-        })->name('org');
+        Route::get('/org', fn () => $redirectToSpa('org'))->name('org');
 
         // Settings (admin-only enforced in frontend + API)
         Route::get('/settings', function () {
@@ -193,11 +199,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         Route::get('/tables/{id}', $redirectTablesAndLists)->name('tables.show');
 
         // Agent detail
-        Route::get('/agent/{id}', function () {
-            return Inertia::render('Agent/Show', [
-                'id' => request()->route('id'),
-            ]);
-        })->name('agent.show');
+        Route::get('/agent/{id}', fn (string $workspace_slug, string $id) => $redirectToSpa('agent/'.rawurlencode($id)))
+            ->name('agent.show');
 
         // Messages (DM) - Redirect to unified chat
         Route::get('/messages', function () {
@@ -214,15 +217,15 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         })->name('messages.show');
 
         // Profile pages
-        Route::get('/profile/{id}', function () {
-            $id = request()->route('id');
-            $user = User::findOrFail($id);
-            $slug = request()->route('workspace_slug');
-            if ($user->type === 'agent') {
-                return redirect("/w/{$slug}/agent/{$id}");
+        Route::get('/profile/{id}', function (WorkspacePeople $people, string $workspace_slug, string $id) use ($redirectToSpa) {
+            $workspace = workspace();
+            if ($workspace->agents()->whereKey($id)->exists()) {
+                return $redirectToSpa('agent/'.rawurlencode($id));
             }
 
-            return Inertia::render('Profile/Show', ['id' => $id]);
+            $people->query($workspace)->findOrFail($id);
+
+            return $redirectToSpa('profile/'.rawurlencode($id));
         })->name('profile.show');
 
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

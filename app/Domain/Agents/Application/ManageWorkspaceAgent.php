@@ -2,6 +2,7 @@
 
 namespace App\Domain\Agents\Application;
 
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\User;
 use App\Models\Workspace;
@@ -51,17 +52,22 @@ class ManageWorkspaceAgent
      */
     public function update(Workspace $workspace, User $actor, string $id, array $changes): User
     {
-        return DB::transaction(function () use ($workspace, $actor, $id, $changes): User {
+        $result = DB::transaction(function () use ($workspace, $actor, $id, $changes): User|AuthorizationDenied {
             $agent = $workspace->agents()->lockForUpdate()->findOrFail($id);
-            $this->authorization->authorize($actor, 'agent.update', $agent, workspace: $workspace);
             $previous = $agent->manager_id;
             $reassigning = array_key_exists('managerId', $changes) && $previous !== $changes['managerId'];
-            if ($reassigning) {
-                $next = $changes['managerId'];
-                $this->authorization->authorize($actor, 'agent.reassign_manager', $agent, ['new_manager_id' => $next], workspace: $workspace);
-                if ($next !== null && ($next === $id || ! $this->hasParticipant($workspace, $next))) {
-                    throw new InvalidArgumentException('The manager must be another member or agent of this workspace.');
+            try {
+                $this->authorization->authorize($actor, 'agent.update', $agent, workspace: $workspace);
+                if ($reassigning) {
+                    $next = $changes['managerId'];
+                    $this->authorization->authorize($actor, 'agent.reassign_manager', $agent, ['new_manager_id' => $next], workspace: $workspace);
+                    if ($next !== null && ($next === $id || ! $this->hasParticipant($workspace, $next))) {
+                        throw new InvalidArgumentException('The manager must be another member or agent of this workspace.');
+                    }
                 }
+            } catch (AuthorizationDenied $denied) {
+                // Commit the denial's audit row without applying any changes.
+                return $denied;
             }
 
             $updated = $this->update->handle($workspace, $agent, $changes);
@@ -74,15 +80,29 @@ class ManageWorkspaceAgent
 
             return $updated;
         });
+        if ($result instanceof AuthorizationDenied) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /** Delete the authorized agent and its system document tree. */
     public function delete(Workspace $workspace, User $actor, string $id): void
     {
-        DB::transaction(function () use ($workspace, $actor, $id): void {
+        $denied = DB::transaction(function () use ($workspace, $actor, $id): ?AuthorizationDenied {
             $agent = $workspace->agents()->lockForUpdate()->findOrFail($id);
-            $this->authorization->authorize($actor, 'agent.delete', $agent, workspace: $workspace);
-            $this->delete->handle($agent);
+            try {
+                $this->authorization->authorize($actor, 'agent.delete', $agent, workspace: $workspace);
+            } catch (AuthorizationDenied $denied) {
+                return $denied;
+            }
+            $this->delete->handle($agent, $actor);
+
+            return null;
         });
+        if ($denied !== null) {
+            throw $denied;
+        }
     }
 }

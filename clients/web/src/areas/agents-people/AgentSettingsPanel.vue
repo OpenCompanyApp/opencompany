@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <!-- Brain / AI Model -->
-    <section>
+    <section v-if="canManage">
       <div class="flex items-center gap-2 mb-3">
         <h3 class="text-sm font-medium text-neutral-900 dark:text-white">AI Model</h3>
         <Transition
@@ -29,9 +29,9 @@
 
         <div v-else-if="groupedBrains.length === 0" class="text-sm text-neutral-500 dark:text-neutral-400">
           <p>No AI models configured.</p>
-          <Link :href="integrationsUrl()" class="text-neutral-900 dark:text-white underline hover:no-underline mt-1 inline-block">
+          <a :href="integrationsUrl()" class="text-neutral-900 dark:text-white underline hover:no-underline mt-1 inline-block">
             Configure integrations
-          </Link>
+          </a>
         </div>
 
         <template v-else>
@@ -93,53 +93,8 @@
       </div>
     </section>
 
-    <!-- Session Reset -->
-    <section>
-      <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Session Reset</h3>
-      <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 space-y-4">
-        <div>
-          <label class="text-sm text-neutral-600 dark:text-neutral-300 mb-2 block">Reset mode:</label>
-          <select
-            v-model="localSettings.resetPolicy.mode"
-            class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
-            @change="emitUpdate"
-          >
-            <option value="daily">Daily at specific hour</option>
-            <option value="idle">After idle period</option>
-            <option value="manual">Manual only</option>
-          </select>
-        </div>
-
-        <div v-if="localSettings.resetPolicy.mode === 'daily'" class="flex items-center gap-3">
-          <label class="text-sm text-neutral-600 dark:text-neutral-300">Reset at:</label>
-          <select
-            v-model.number="localSettings.resetPolicy.dailyHour"
-            class="px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
-            @change="emitUpdate"
-          >
-            <option v-for="hour in 24" :key="hour - 1" :value="hour - 1">
-              {{ formatHour(hour - 1) }}
-            </option>
-          </select>
-        </div>
-
-        <div v-if="localSettings.resetPolicy.mode === 'idle'" class="flex items-center gap-3">
-          <label class="text-sm text-neutral-600 dark:text-neutral-300">Idle for:</label>
-          <input
-            v-model.number="localSettings.resetPolicy.idleMinutes"
-            type="number"
-            min="5"
-            step="5"
-            class="w-20 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-700 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
-            @change="emitUpdate"
-          />
-          <span class="text-sm text-neutral-500 dark:text-neutral-400">minutes</span>
-        </div>
-      </div>
-    </section>
-
     <!-- Manager Assignment -->
-    <section>
+    <section v-if="canReassign || manager">
       <div class="flex items-center gap-2 mb-3">
         <h3 class="text-sm font-medium text-neutral-900 dark:text-white">Manager</h3>
         <Transition
@@ -160,14 +115,14 @@
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{{ manager.name }}</p>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400 capitalize">{{ manager.type === 'agent' ? manager.agentType || 'agent' : 'Human' }}</p>
+            <p class="text-xs text-neutral-500 dark:text-neutral-400 capitalize">{{ manager.type === 'agent' ? manager.agent_type || 'agent' : 'Human' }}</p>
           </div>
-          <Link
-            :href="memberUrl(manager)"
+          <RouterLink
+            :to="memberUrl(manager)"
             class="text-xs text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300"
           >
             View
-          </Link>
+          </RouterLink>
         </div>
 
         <select
@@ -191,7 +146,7 @@
     </section>
 
     <!-- Sleep Controls -->
-    <section>
+    <section v-if="canManage || isSleeping">
       <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Sleep</h3>
       <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 space-y-3">
         <div v-if="isSleeping" class="space-y-3">
@@ -208,7 +163,7 @@
           <button
             type="button"
             class="px-3 py-1.5 text-sm font-medium rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
-            :disabled="savingSleep"
+            :disabled="!canManage || savingSleep"
             @click="wakeUp"
           >
             <Icon name="ph:sun" class="w-4 h-4 mr-1 inline" />
@@ -216,7 +171,7 @@
           </button>
         </div>
 
-        <div v-else class="space-y-3">
+        <div v-else-if="canManage" class="space-y-3">
           <p class="text-xs text-neutral-500 dark:text-neutral-400">
             Put the agent to sleep. Delegated tasks will be queued until it wakes.
           </p>
@@ -236,7 +191,7 @@
           <button
             type="button"
             class="px-3 py-1.5 text-sm font-medium rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors"
-            :disabled="savingSleep"
+            :disabled="!canManage || savingSleep || !sleepUntil"
             @click="putToSleep"
           >
             <Icon name="ph:moon" class="w-4 h-4 mr-1 inline" />
@@ -247,7 +202,7 @@
     </section>
 
     <!-- Danger Zone -->
-    <section>
+    <section v-if="canManage">
       <h3 class="text-sm font-medium text-red-600 dark:text-red-400 mb-3">Danger Zone</h3>
       <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-red-200 dark:border-red-900/50 divide-y divide-neutral-200 dark:divide-neutral-700">
         <div class="flex items-center justify-between p-4">
@@ -304,60 +259,48 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import { enabledModels } from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import { index as usersIndex } from '@/actions/App/Http/Controllers/Api/UserController'
-import Icon from '@/Components/shared/Icon.vue'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { wayfinderFetch } from '@/utils/wayfinder'
-import type { AgentSettings } from '@/types'
+import Icon from '@/components/shared/Icon.vue'
+import { useAreaLinks } from './navigation'
+import { useAgentModels, useDirectory, type AgentModel, type AgentOverview } from './queries'
 
-const { integrationsUrl, memberUrl } = useWorkspace()
-
-interface BrainOption {
-  id: string
-  provider: string
-  providerName: string
-  model: string
-  name: string
-  icon: string
-}
+const { integrationsUrl, memberUrl } = useAreaLinks()
 
 interface BrainGroup {
   provider: string
   providerName: string
   icon: string
-  models: BrainOption[]
+  models: AgentModel[]
 }
 
 const props = defineProps<{
-  settings: AgentSettings
-  brain?: string
+  canManage: boolean
+  canReassign: boolean
+  brain?: string | null
   agentId?: string
   managerId?: string | null
-  manager?: { id: string; name: string; type: string; agentType?: string; avatar?: string } | null
+  manager?: AgentOverview['manager']
   sleepingUntil?: string | null
   sleepingReason?: string | null
-  onBrainChange?: (brain: string) => Promise<void>
+  onBrainChange: (brain: string) => Promise<unknown>
+  onManagerChange: (id: string | null) => Promise<unknown>
+  onSleepChange: (data: { sleeping_until: string | null; sleeping_reason: string | null }) => Promise<unknown>
 }>()
 
 const emit = defineEmits<{
-  update: [settings: AgentSettings]
-  updateManager: [managerId: string | null]
-  updateSleep: [data: { sleepingUntil: string | null; sleepingReason: string | null }]
   resetMemory: []
   pauseAgent: []
   deleteAgent: []
 }>()
 
-const localSettings = ref<AgentSettings>({ ...props.settings })
-const availableBrains = ref<BrainOption[]>([])
-const loadingBrains = ref(false)
+const models = useAgentModels(() => props.canManage)
+const availableBrains = computed(() => models.data.value ?? [])
+const loadingBrains = computed(() => props.canManage && models.isPending.value)
+const { participants } = useDirectory(() => props.canReassign)
 const selectedBrain = ref(props.brain || '')
 const expandedProviders = ref(new Set<string>())
 
 // Manager
-const availableManagers = ref<Array<{ id: string; name: string; type: string }>>([])
+const availableManagers = computed(() => participants.value.filter(person => person.id !== props.agentId))
 const selectedManagerId = ref(props.managerId || '')
 const savingManager = ref(false)
 const managerSaved = ref(false)
@@ -372,10 +315,6 @@ const savingSleep = ref(false)
 const savingBrain = ref(false)
 const brainSaved = ref(false)
 const brainError = ref(false)
-
-watch(() => props.settings, (newSettings) => {
-  localSettings.value = { ...newSettings }
-}, { deep: true })
 
 watch(() => props.brain, (newBrain) => {
   if (newBrain) selectedBrain.value = newBrain
@@ -392,7 +331,7 @@ const groupedBrains = computed<BrainGroup[]>(() => {
     if (!groups.has(brain.provider)) {
       groups.set(brain.provider, {
         provider: brain.provider,
-        providerName: brain.providerName,
+        providerName: brain.provider_name,
         icon: brain.icon,
         models: [],
       })
@@ -402,28 +341,13 @@ const groupedBrains = computed<BrainGroup[]>(() => {
   return Array.from(groups.values())
 })
 
-onMounted(async () => {
-  await Promise.all([loadAvailableBrains(), loadAvailableManagers()])
+onMounted(() => {
   // Auto-expand the provider of the currently selected brain
   if (selectedBrain.value) {
     const [provider] = selectedBrain.value.split(':')
     if (provider) expandedProviders.value.add(provider)
   }
 })
-
-const loadAvailableBrains = async () => {
-  loadingBrains.value = true
-  try {
-    const response = await wayfinderFetch(enabledModels())
-    if (response.ok) {
-      availableBrains.value = await response.json()
-    }
-  } catch (error) {
-    console.error('Failed to load available brains:', error)
-  } finally {
-    loadingBrains.value = false
-  }
-}
 
 const toggleProvider = (provider: string) => {
   if (expandedProviders.value.has(provider)) {
@@ -459,54 +383,44 @@ const changeBrain = async (brainId: string) => {
   }
 }
 
-const loadAvailableManagers = async () => {
+const changeManager = async (newManagerId: string) => {
+  savingManager.value = true
+  managerSaved.value = false
   try {
-    const response = await wayfinderFetch(usersIndex())
-    if (response.ok) {
-      const users = await response.json()
-      // Exclude the current agent from the manager list
-      availableManagers.value = users
-        .filter((u: any) => u.id !== props.agentId)
-        .map((u: any) => ({ id: u.id, name: u.name, type: u.type }))
-    }
-  } catch (error) {
-    console.error('Failed to load available managers:', error)
+    await props.onManagerChange(newManagerId || null)
+    managerSaved.value = true
+    setTimeout(() => { managerSaved.value = false }, 2000)
+  } catch {
+    selectedManagerId.value = props.managerId || ''
+  } finally {
+    savingManager.value = false
   }
 }
 
-const changeManager = (newManagerId: string) => {
-  savingManager.value = true
-  managerSaved.value = false
-  emit('updateManager', newManagerId || null)
-  selectedManagerId.value = newManagerId
-  savingManager.value = false
-  managerSaved.value = true
-  setTimeout(() => { managerSaved.value = false }, 2000)
-}
-
-const putToSleep = () => {
+const putToSleep = async () => {
   savingSleep.value = true
-  emit('updateSleep', {
-    sleepingUntil: sleepUntil.value || null,
-    sleepingReason: sleepReason.value || null,
-  })
-  sleepReason.value = ''
-  sleepUntil.value = ''
-  savingSleep.value = false
+  try {
+    await props.onSleepChange({
+      sleeping_until: sleepUntil.value ? new Date(sleepUntil.value).toISOString() : null,
+      sleeping_reason: sleepReason.value || null,
+    })
+    sleepReason.value = ''
+    sleepUntil.value = ''
+  } catch {
+    // The parent displays the API error. Keep this draft available for retry.
+  } finally {
+    savingSleep.value = false
+  }
 }
 
-const wakeUp = () => {
+const wakeUp = async () => {
   savingSleep.value = true
-  emit('updateSleep', { sleepingUntil: null, sleepingReason: null })
-  savingSleep.value = false
-}
-
-const emitUpdate = () => {
-  emit('update', { ...localSettings.value })
-}
-const formatHour = (hour: number): string => {
-  const period = hour >= 12 ? 'PM' : 'AM'
-  const displayHour = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour
-  return `${displayHour}:00 ${period}`
+  try {
+    await props.onSleepChange({ sleeping_until: null, sleeping_reason: null })
+  } catch {
+    // The parent displays the API error.
+  } finally {
+    savingSleep.value = false
+  }
 }
 </script>

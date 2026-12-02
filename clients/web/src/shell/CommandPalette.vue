@@ -311,7 +311,7 @@ import {
 } from 'reka-ui'
 import { useColorMode } from '@/composables/useColorMode'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
-import { legacyHref, nav, navigateToArea } from './nav'
+import { nav, navigateToArea } from './nav'
 
 // Types
 type PaletteSize = 'sm' | 'md' | 'lg'
@@ -373,6 +373,7 @@ const props = withDefaults(defineProps<{
   showFooterActions?: boolean
   maxRecentSearches?: number
   modelValue?: boolean
+  canSpawn?: boolean
   channels?: Array<{ id: string; name: string; description?: string; type?: string; unreadCount?: number }>
   agents?: Array<{ id: string; name: string; role?: string; status?: string }>
 }>(), {
@@ -507,14 +508,14 @@ const commandGroups = computed<CommandGroup[]>(() => {
         avatar: { name: agent.name, isAI: true },
         badge: agent.status,
         badgeVariant: agent.status === 'online' ? 'success' : agent.status === 'busy' ? 'warning' : 'default',
-        action: () => workspace.value && window.location.assign(legacyHref(workspace.value.slug, 'agent/' + encodeURIComponent(agent.id))),
+        action: () => workspace.value && router.push({ name: 'agent', params: { ws: workspace.value.slug, id: agent.id } }),
       })),
     },
     {
       label: 'Actions',
       icon: 'ph:lightning',
       items: [
-        {
+        ...(props.canSpawn ? [{
           id: 'action-agent',
           label: 'Spawn Agent',
           description: 'Deploy a new AI agent',
@@ -522,7 +523,7 @@ const commandGroups = computed<CommandGroup[]>(() => {
           iconColor: 'text-neutral-600 dark:text-neutral-200',
           shortcut: 'N A',
           action: () => emit('action', 'spawn-agent'),
-        },
+        }] : []),
         {
           id: 'action-channel',
           label: 'New Channel',

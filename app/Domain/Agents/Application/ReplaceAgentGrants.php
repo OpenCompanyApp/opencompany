@@ -3,6 +3,7 @@
 namespace App\Domain\Agents\Application;
 
 use App\Agents\Tools\ToolRegistry;
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\AgentPermission;
 use App\Models\User;
@@ -16,6 +17,7 @@ class ReplaceAgentGrants
     public function __construct(
         private AuthorizationService $authorization,
         private ToolRegistry $tools,
+        private AgentGrantTargets $targets,
     ) {}
 
     /**
@@ -24,12 +26,20 @@ class ReplaceAgentGrants
      *
      * @param list<string>|list<array{scope_key: string, permission: string, requires_approval: bool}> $items
      */
-    public function handle(Workspace $workspace, User $actor, string $agentId, string $scope, array $items): User
+    public function handle(Workspace $workspace, User $actor, string $agentId, string $scope, array $items, bool $verifyTargets = false): User
     {
-        return DB::transaction(function () use ($workspace, $actor, $agentId, $scope, $items): User {
+        $result = DB::transaction(function () use ($workspace, $actor, $agentId, $scope, $items, $verifyTargets): User|AuthorizationDenied {
             // The same lock serializes replacements and deletion of the agent.
             $agent = $workspace->agents()->lockForUpdate()->findOrFail($agentId);
-            $this->authorization->authorize($actor, 'agent.update_grants', $agent, workspace: $workspace);
+            try {
+                $this->authorization->authorize($actor, 'agent.update_grants', $agent, workspace: $workspace);
+            } catch (AuthorizationDenied $denied) {
+                // Keep the denied decision in the ledger as no grants have changed.
+                return $denied;
+            }
+            if ($verifyTargets) {
+                $this->targets->validate($workspace, $scope, array_values(array_filter($items, 'is_string')), $this->tools);
+            }
             $before = $this->snapshot($agentId, $scope);
             AgentPermission::forAgent($agentId)->where('scope_type', $scope)->delete();
 
@@ -58,6 +68,11 @@ class ReplaceAgentGrants
 
             return $agent;
         });
+        if ($result instanceof AuthorizationDenied) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /** @return list<string> Sorted keys, effects and approval flags for the audit ledger. */

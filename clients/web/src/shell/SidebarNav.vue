@@ -33,14 +33,16 @@
           />
           <span>Agents</span>
         </CollapsibleTrigger>
-        <a
-          :href="legacyHref(slug, 'org')"
+        <button
+          v-if="canSpawn"
+          type="button"
+          aria-label="Spawn new agent"
+          @click="$emit('spawnAgent')"
           class="p-1 rounded-md text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors duration-150"
           title="Spawn new agent"
-
         >
           <Icon name="ph:plus" class="w-3.5 h-3.5" />
-        </a>
+        </button>
       </div>
 
       <CollapsibleContent>
@@ -57,10 +59,10 @@
           </template>
           <p v-else-if="loadError && !collapsed" class="px-3 py-1.5 text-xs text-neutral-500" role="status">Could not load agents.</p>
           <template v-else>
-            <a
+            <RouterLink
               v-for="agent in agents"
               :key="agent.id"
-              :href="agentUrl(agent.id)"
+              :to="agentUrl(agent.id)"
               :aria-label="`${agent.name}, ${agent.status ?? 'unknown'}`"
               :class="[
                 'w-full flex items-center gap-2 px-3 py-1.5 rounded-lg transition-colors duration-150 text-left outline-none',
@@ -74,7 +76,7 @@
                 <span class="text-sm truncate block leading-tight">{{ agent.name }}</span>
                 <span v-if="agent.agentType" class="text-[11px] text-neutral-400 dark:text-neutral-500 truncate block leading-tight">{{ agent.agentType }}</span>
               </div>
-            </a>
+            </RouterLink>
           </template>
         </div>
       </CollapsibleContent>
@@ -89,16 +91,17 @@ import AgentAvatar from '@/components/shared/AgentAvatar.vue'
 import Icon from '@/components/shared/Icon.vue'
 import type { User } from '@/types'
 import NavLink from './NavLink.vue'
-import { legacyHref, nav } from './nav'
+import { nav } from './nav'
 
-const props = defineProps<{ slug: string; collapsed?: boolean; loading?: boolean; agents: User[]; loadError?: boolean }>()
+const props = defineProps<{ slug: string; collapsed?: boolean; loading?: boolean; agents: User[]; loadError?: boolean; canSpawn: boolean }>()
+defineEmits<{ spawnAgent: [] }>()
 const agentsSectionOpen = ref(localStorage.getItem('sidebar-agents-open') !== 'false')
 
 watch(agentsSectionOpen, value => localStorage.setItem('sidebar-agents-open', String(value)))
 
 const agentWorkItems = computed(() => nav.filter(item => item.section === 'agent-work' && !item.adminOnly))
 const officeItems = computed(() => nav.filter(item => item.section === 'office' && !item.adminOnly))
-const agentUrl = (id: string) => legacyHref(props.slug, 'agent/' + encodeURIComponent(id))
+const agentUrl = (id: string) => ({ name: 'agent', params: { ws: props.slug, id } })
 </script>
 
 <style scoped>

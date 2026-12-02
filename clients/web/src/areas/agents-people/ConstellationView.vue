@@ -31,11 +31,11 @@
             {{ hoveredNode.name }}
           </span>
           <span
-            v-if="hoveredNode.agentType"
+            v-if="hoveredNode.agent_type"
             class="text-[10px] px-1.5 py-0.5 rounded font-medium"
-            :class="agentTypeBadgeClass(hoveredNode.agentType)"
+            :class="agentTypeBadgeClass(hoveredNode.agent_type)"
           >
-            {{ capitalize(hoveredNode.agentType) }}
+            {{ capitalize(hoveredNode.agent_type) }}
           </span>
         </div>
 
@@ -50,8 +50,8 @@
           <div v-if="hoveredNode.brain" :class="['text-xs', isDark ? 'text-neutral-400' : 'text-neutral-500']">
             Model: <span :class="isDark ? 'text-neutral-200' : 'text-neutral-800'">{{ shortenBrain(hoveredNode.brain) }}</span>
           </div>
-          <div v-if="hoveredNode.currentTask" :class="['text-xs mt-1 line-clamp-2', isDark ? 'text-neutral-300' : 'text-neutral-600']">
-            {{ hoveredNode.currentTask }}
+          <div v-if="hoveredNode.current_task" :class="['text-xs mt-1 line-clamp-2', isDark ? 'text-neutral-300' : 'text-neutral-600']">
+            {{ hoveredNode.current_task }}
           </div>
         </div>
       </div>
@@ -73,19 +73,21 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
-import { router } from '@inertiajs/vue3'
-import Icon from '@/Components/shared/Icon.vue'
-import { useConstellation, type ConstellationNode } from '@/composables/useConstellation'
-import { shortenBrain } from '@/Components/org/constellation.config'
+import { useRouter } from 'vue-router'
+import Icon from '@/components/shared/Icon.vue'
+import { useConstellation, type ConstellationNode } from './useConstellation'
+import { shortenBrain } from './constellation.config'
 import { useColorMode } from '@/composables/useColorMode'
-import { useWorkspace } from '@/composables/useWorkspace'
+import { useAreaLinks } from './navigation'
 
 const props = defineProps<{
   nodes: ConstellationNode[]
 }>()
 
+const router = useRouter()
+const emit = defineEmits<{ unavailable: [] }>()
 const { isDark } = useColorMode()
-const { memberUrl } = useWorkspace()
+const { memberUrl } = useAreaLinks()
 const canvasEl = ref<HTMLElement | null>(null)
 const hoveredNode = ref<ConstellationNode | null>(null)
 const tooltipPos = ref({ x: 0, y: 0 })
@@ -100,10 +102,7 @@ const { init, isReady, updateNodeData } = useConstellation(
   canvasEl,
   nodesRef,
   isDark,
-  (id: string) => {
-    const node = nodesRef.value.find(n => n.id === id)
-    router.visit(memberUrl({ id, type: node?.type }))
-  },
+  node => { void router.push(memberUrl(node)) },
   (node: ConstellationNode | null, x: number, y: number) => {
     hoveredNode.value = node
     if (node) {
@@ -113,7 +112,7 @@ const { init, isReady, updateNodeData } = useConstellation(
 )
 
 onMounted(() => {
-  init()
+  void init().catch(() => emit('unavailable'))
 })
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ')

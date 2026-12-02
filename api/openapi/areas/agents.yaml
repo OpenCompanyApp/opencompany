@@ -28,6 +28,8 @@ paths:
       operationId: createAgent
       summary: Provision an agent
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:
@@ -72,6 +74,8 @@ paths:
       operationId: updateAgent
       summary: Update the agent profile
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:
@@ -94,12 +98,20 @@ paths:
       operationId: deleteAgent
       summary: Delete an agent and its identity tree
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       responses:
         '204':
           description: No content.
         '401': {$ref: '../shared.yaml#/components/responses/Error'}
         '403': {$ref: '../shared.yaml#/components/responses/Error'}
         '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409':
+          description: The agent is referenced by retained workspace history.
+          content:
+            application/json:
+              schema: {$ref: '../shared.yaml#/components/schemas/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/agents/{agent}/overview:
@@ -161,6 +173,8 @@ paths:
       operationId: replaceAgentIdentityFile
       summary: Replace one prompt document
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:
@@ -190,6 +204,8 @@ paths:
       operationId: replaceAgentToolGrants
       summary: Replace the tool grant overrides
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:
@@ -220,6 +236,8 @@ paths:
       operationId: replaceAgentAccessGrants
       summary: Replace one access grant allowlist
       tags: [Agents]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
       requestBody:
         required: true
         content:
@@ -343,7 +361,7 @@ components:
         current_task: {type: [string, 'null']}
         must_wait_for_approval: {type: boolean}
         manager_id: {type: [string, 'null'], maxLength: 255}
-        sleeping_until: {type: [string, 'null'], format: date-time, pattern: '\.\d{3}Z$'}
+        sleeping_until: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
         sleeping_reason: {type: [string, 'null'], maxLength: 500}
     AgentIdentityFile:
       type: object

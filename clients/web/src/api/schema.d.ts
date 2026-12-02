@@ -17,6 +17,157 @@ export interface paths {
         /** List agents in a member workspace */
         get: operations["listWorkspaceAgents"];
         put?: never;
+        /** Provision an agent */
+        post: operations["createAgent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read an agent */
+        get: operations["getAgent"];
+        put?: never;
+        post?: never;
+        /** Delete an agent and its identity tree */
+        delete: operations["deleteAgent"];
+        options?: never;
+        head?: never;
+        /** Update the agent profile */
+        patch: operations["updateAgent"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read related settings and task previews for an agent */
+        get: operations["getAgentOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/identity-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read the fixed prompt document set */
+        get: operations["getAgentIdentityFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/identity-files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                kind: "identity" | "instructions" | "memory";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace one prompt document */
+        put: operations["replaceAgentIdentityFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/grants/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace the tool grant overrides */
+        put: operations["replaceAgentToolGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/grants/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                scope: "channels" | "document-folders" | "file-folders" | "integrations";
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace one access grant allowlist */
+        put: operations["replaceAgentAccessGrants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agent-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read configured model choices for agents */
+        get: operations["getAgentModels"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -246,6 +397,67 @@ export interface paths {
         get?: never;
         /** Change the current account password */
         put: operations["changeMyPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List human workspace members ordered by name and ID */
+        get: operations["listWorkspacePeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/people/{person}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                person: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a human workspace member */
+        get: operations["getWorkspacePerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/people/me/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Record presence and refresh the member heartbeat */
+        put: operations["updateMyPresence"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1558,6 +1770,168 @@ export interface components {
             data: components["schemas"]["Agent"][];
             meta: components["schemas"]["CursorMeta"];
         };
+        AgentCreate: {
+            name: string;
+            /** @enum {string} */
+            agent_type: "general" | "writer" | "analyst" | "creative" | "researcher" | "coder" | "coordinator" | "workspace_manager";
+            /** @description Configured provider and model identifier. */
+            brain: string;
+            current_task?: string | null;
+            /** @default false */
+            is_ephemeral: boolean;
+            manager_id?: string | null;
+            identity?: {
+                identity?: string | null;
+                instructions?: string | null;
+                memory?: string | null;
+            };
+        };
+        AgentUpdate: {
+            name?: string;
+            brain?: string;
+            /** @enum {string} */
+            status?: "idle" | "working" | "offline" | "awaiting_approval";
+            current_task?: string | null;
+            must_wait_for_approval?: boolean;
+            manager_id?: string | null;
+            /** Format: date-time */
+            sleeping_until?: string | null;
+            sleeping_reason?: string | null;
+        };
+        AgentParticipant: {
+            id: components["schemas"]["Id"];
+            name: string;
+            /** @enum {string} */
+            type: "human" | "agent";
+            agent_type: string | null;
+            avatar_url: string | null;
+            status: string | null;
+        };
+        AgentToolDecision: {
+            id: string;
+            name: string;
+            description: string;
+            type: string;
+            icon: string;
+            app: string;
+            is_integration: boolean;
+            enabled: boolean;
+            requires_approval: boolean;
+        };
+        AgentToolGroup: {
+            name: string;
+            description: string;
+            icon: string;
+            is_integration: boolean;
+            logo_url: string | null;
+        };
+        AgentVfsPolicy: {
+            interface_enabled: boolean;
+            summary: string[];
+            rows: {
+                mount: string;
+                path: string;
+                scope: string;
+                actions: string[];
+                approval: string;
+                /** @enum {string} */
+                status: "enabled" | "limited" | "blocked";
+                reason: string | null;
+            }[];
+        };
+        AgentFileFolder: {
+            id: components["schemas"]["Id"];
+            name: string;
+            parent_id: string | null;
+            children: components["schemas"]["AgentFileFolder"][];
+        };
+        AgentTaskPreview: {
+            id: components["schemas"]["Id"];
+            title: string;
+            description: string | null;
+            type: string;
+            status: string;
+            step_count: number;
+            completed_step_count: number;
+            created_at: components["schemas"]["Timestamp"];
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            completed_at: string | null;
+        };
+        AgentOverview: {
+            identity: {
+                name: string;
+                emoji: string;
+                type: string;
+                description: string;
+            };
+            manager: components["schemas"]["AgentParticipant"] | null;
+            direct_reports: components["schemas"]["AgentParticipant"][];
+            tools: components["schemas"]["AgentToolDecision"][];
+            tool_groups: components["schemas"]["AgentToolGroup"][];
+            vfs_policy: components["schemas"]["AgentVfsPolicy"];
+            grants: {
+                integration_keys: string[];
+                channel_ids: string[];
+                document_folder_ids: string[];
+                file_folder_ids: string[];
+            };
+            channels: {
+                id: components["schemas"]["Id"];
+                name: string;
+                type: string;
+            }[];
+            document_folders: {
+                id: components["schemas"]["Id"];
+                title: string;
+            }[];
+            file_folders: components["schemas"]["AgentFileFolder"][];
+            task_counts: {
+                completed: number;
+                total: number;
+            };
+            recent_tasks: components["schemas"]["AgentTaskPreview"][];
+        };
+        AgentIdentityFile: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            kind: "identity" | "instructions" | "memory";
+            title: string;
+            content: string;
+            updated_at: components["schemas"]["Timestamp"];
+        };
+        AgentIdentityFiles: {
+            files: components["schemas"]["AgentIdentityFile"][];
+        };
+        AgentIdentityFileUpdate: {
+            content: string;
+        };
+        AgentToolGrant: {
+            scope_key: string;
+            /** @enum {string} */
+            permission: "allow" | "deny";
+            requires_approval: boolean;
+        };
+        AgentToolGrantSet: {
+            /** @description One override per scope key. An empty set restores default tool decisions. */
+            grants: components["schemas"]["AgentToolGrant"][];
+        };
+        AgentAccessGrantSet: {
+            /** @description For channels and document folders, an empty set means unrestricted. For file folders, an empty set means home only, and the wildcard grants all file folders. Integration keys form an explicit enabled set. */
+            keys: string[];
+        };
+        AgentModelOption: {
+            id: string;
+            provider: string;
+            provider_name: string;
+            model: string;
+            name: string;
+            icon: string;
+        };
+        AgentModelOptions: {
+            models: components["schemas"]["AgentModelOption"][];
+        };
         LoginInput: {
             email: components["schemas"]["EmailInput"];
             password: components["schemas"]["PasswordInput"];
@@ -1649,6 +2023,24 @@ export interface components {
             current_password: components["schemas"]["PasswordInput"];
             password: components["schemas"]["NewPassword"];
             password_confirmation: components["schemas"]["PasswordInput"];
+        };
+        Person: {
+            id: components["schemas"]["Id"];
+            name: string;
+            email: string | null;
+            avatar_url: string | null;
+            presence: string | null;
+            /** Format: date-time */
+            last_seen_at: string | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        PersonPage: {
+            data: components["schemas"]["Person"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        PresenceUpdate: {
+            /** @enum {string} */
+            presence: "online" | "away" | "busy" | "offline";
         };
         RealtimeAuthInput: {
             socket_id: string;
@@ -2570,6 +2962,348 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    createAgent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentCreate"];
+            };
+        };
+        responses: {
+            /** @description Provision an agent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read an agent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteAgent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            /** @description The agent is referenced by retained workspace history. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAgent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Update the agent profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Agent"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgentOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read related settings and task previews for an agent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgentIdentityFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the fixed prompt document set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentIdentityFiles"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceAgentIdentityFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                kind: "identity" | "instructions" | "memory";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentIdentityFileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Replace one prompt document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentIdentityFile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceAgentToolGrants: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentToolGrantSet"];
+            };
+        };
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceAgentAccessGrants: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                scope: "channels" | "document-folders" | "file-folders" | "integrations";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentAccessGrantSet"];
+            };
+        };
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgentModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read configured model choices for agents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentModelOptions"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
     getCsrfCookie: {
         parameters: {
             query?: never;
@@ -2995,6 +3729,103 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspacePeople: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List human workspace members ordered by name and ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspacePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                person: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a human workspace member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Person"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateMyPresence: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceUpdate"];
+            };
+        };
+        responses: {
+            /** @description No content. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];

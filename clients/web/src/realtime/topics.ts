@@ -3,7 +3,7 @@ import type { PresenceStatus } from '@/types'
 export interface PresenceMember {
     id: string
     name?: string
-    presence?: PresenceStatus
+    presence?: PresenceStatus | null
 }
 
 export type PresenceEvent =
@@ -33,6 +33,9 @@ function privateTopic<Params, Event>(channel: (params: Params) => string, event:
 }
 
 export const topics = {
+    'workspace.agent.updated': privateTopic<{ workspaceId: string }, { id: string }>(
+        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.updated',
+    ),
     'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.AgentStatusUpdated',
     ),
@@ -48,7 +51,7 @@ export const topics = {
     'workspace.presence': {
         kind: 'presence' as const,
         channel: ({ workspaceId }: { workspaceId: string }) => `workspace.${workspaceId}.online`,
-        event: 'App\\Events\\UserPresenceUpdated',
+        event: 'person.presence_updated',
         payload: undefined as PresenceEvent | undefined,
     },
 }

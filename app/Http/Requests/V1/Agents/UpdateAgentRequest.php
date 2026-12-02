@@ -17,7 +17,7 @@ class UpdateAgentRequest extends V1Request
             'current_task' => 'sometimes|nullable|string',
             'must_wait_for_approval' => 'sometimes|boolean:strict',
             'manager_id' => 'sometimes|nullable|string|max:255',
-            'sleeping_until' => 'sometimes|nullable|date_format:Y-m-d\\TH:i:s.v\\Z',
+            'sleeping_until' => ['sometimes', 'nullable', 'date', 'regex:/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/D'],
             'sleeping_reason' => 'sometimes|nullable|string|max:500',
         ];
     }
