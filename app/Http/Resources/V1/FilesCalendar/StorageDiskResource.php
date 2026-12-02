@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Disk summary safe for workspace members who use the file picker. */
 class StorageDiskResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

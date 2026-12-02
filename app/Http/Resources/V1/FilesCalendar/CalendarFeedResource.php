@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Personal calendar subscription. The URL itself is the subscription credential. */
 class CalendarFeedResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

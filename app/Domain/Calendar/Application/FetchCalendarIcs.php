@@ -2,7 +2,6 @@
 
 namespace App\Domain\Calendar\Application;
 
-use App\Domain\Web\Exceptions\WebProviderException;
 use App\Domain\Web\Safety\WebRequestGuard;
 use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Uri;
@@ -70,7 +69,7 @@ class FetchCalendarIcs
                 }
                 $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
             }
-        } catch (WebProviderException|ConnectionException|RuntimeException|\InvalidArgumentException) {
+        } catch (ConnectionException|RuntimeException|\InvalidArgumentException) {
             // URLs can carry feed credentials. Return a fixed validation error.
         }
 

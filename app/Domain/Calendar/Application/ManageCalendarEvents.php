@@ -166,13 +166,7 @@ class ManageCalendarEvents
         CalendarEvent::forWorkspace($workspace)->findOrFail($id)->delete();
     }
 
-    public function exportIcs(
-        Workspace $workspace,
-        ?Carbon $rangeStart = null,
-        ?Carbon $rangeEnd = null,
-        ?string $participant = null,
-        ?string $name = null,
-    ): string
+    public function exportIcs(Workspace $workspace, ?Carbon $rangeStart = null, ?Carbon $rangeEnd = null): string
     {
         $lines = [
             'BEGIN:VCALENDAR',
@@ -182,11 +176,7 @@ class ManageCalendarEvents
             'METHOD:PUBLISH',
         ];
 
-        if ($name !== null) {
-            $lines[] = 'X-WR-CALNAME:'.$this->escapeIcsText($name);
-        }
-
-        foreach ($this->list($workspace, $rangeStart, $rangeEnd, $participant) as $event) {
+        foreach ($this->list($workspace, $rangeStart, $rangeEnd) as $event) {
             $lines = array_merge($lines, $this->eventToIcsLines($event));
         }
 
@@ -311,17 +301,10 @@ class ManageCalendarEvents
                     break;
                 }
 
-                // Occurrences inherit series metadata, including timestamps.
-                $cursor = $nextDate;
-                if ($nextDate->lt($effectiveStart)) {
-                    // Cron occurrences land on minute boundaries, even when
-                    // the visible calendar window starts mid-minute.
-                    $limit++;
-
-                    continue;
-                }
-
-                $instance = clone $event;
+                // Preserve the established occurrence and export contract used
+                // by both the legacy calendar and the Rust conformance fixtures.
+                $instance = $event->replicate();
+                $instance->id = $event->id;
                 $instance->start_at = $nextDate;
                 if ($duration !== null) {
                     $instance->end_at = $nextDate->copy()->addSeconds($duration);
@@ -331,6 +314,7 @@ class ManageCalendarEvents
                 $instance->setRelations($event->getRelations());
 
                 $expanded->push($instance);
+                $cursor = $nextDate->copy()->addMinute();
             }
         }
 

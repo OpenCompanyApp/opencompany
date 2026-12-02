@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Domain\Calendar\Application\ManageCalendarEvents;
 use App\Domain\Calendar\Application\ManageCalendarFeeds;
 use App\Http\Controllers\Controller;
 use App\Models\CalendarFeed;
@@ -60,17 +59,10 @@ class CalendarFeedController extends Controller
     /**
      * Public ICS feed endpoint — no auth required, uses token.
      */
-    public function feed(string $token, ManageCalendarEvents $calendar): Response
+    public function feed(string $token): Response
     {
-        $feed = CalendarFeed::where('token', $token)->firstOrFail();
-        $content = $calendar->exportIcs(
-            $feed->workspace,
-            now()->subDays(30),
-            now()->addYear(),
-            $feed->user_id,
-            $feed->name ?? 'OpenCompany',
-        );
-
-        return response($content, 200, ['Content-Type' => 'text/calendar; charset=utf-8']);
+        return response(app(ManageCalendarFeeds::class)->render($token), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+        ]);
     }
 }

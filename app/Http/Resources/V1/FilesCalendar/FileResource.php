@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** File metadata with a workspace-bound cookie download URL and no storage credentials. */
 class FileResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $file = $this->resource;

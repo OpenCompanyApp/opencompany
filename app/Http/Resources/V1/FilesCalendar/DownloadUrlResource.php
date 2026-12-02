@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** A short-lived capability to retrieve one authorized version of a file. */
 class DownloadUrlResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

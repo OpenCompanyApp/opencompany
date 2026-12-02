@@ -824,24 +824,6 @@ parameters:
 
 
 		-
-			message: '#^Method App\\Domain\\Calendar\\Application\\ManageCalendarEvents\:\:baseQuery\(\) return type with generic class Illuminate\\Database\\Eloquent\\Builder does not specify its types\: TModel$#'
-			identifier: missingType.generics
-			count: 1
-			path: app/Domain/Calendar/Application/ManageCalendarEvents.php
-
-		-
-			message: '#^Method App\\Domain\\Calendar\\Application\\ManageCalendarEvents\:\:list\(\) should return Illuminate\\Support\\Collection\<int, App\\Models\\CalendarEvent\> but returns Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\.$#'
-			identifier: return.type
-			count: 2
-			path: app/Domain/Calendar/Application/ManageCalendarEvents.php
-
-		-
-			message: '#^Parameter \#1 \$recurringEvents of method App\\Domain\\Calendar\\Application\\ManageCalendarEvents\:\:expandRecurringEvents\(\) expects Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\CalendarEvent\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Domain/Calendar/Application/ManageCalendarEvents.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 5
@@ -1838,12 +1820,6 @@ parameters:
 			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Api/UserController.php
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\WorkspaceDiskController\:\:validateDriverConfig\(\) has parameter \$config with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/WorkspaceDiskController.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$avatar\.$#'

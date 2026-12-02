@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** RSVP and public identity scoped through the parent calendar event. */
 class CalendarAttendeeResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

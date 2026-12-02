@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Calendar record or virtual occurrence. Occurrences retain their series ID. */
 class CalendarEventResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $event = $this->resource;

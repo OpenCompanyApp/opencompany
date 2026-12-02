@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Small person or agent identity suitable for calendar and file metadata. */
 class FileCalendarPersonResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
