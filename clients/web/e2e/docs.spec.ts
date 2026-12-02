@@ -13,7 +13,23 @@ async function openDocs(page: Page) {
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible()
 }
 
-test('searches and edits a document, adds a comment, and downloads an attachment', async ({ page }, testInfo) => {
+async function docsApi(page: Page) {
+  const headers = { Accept: 'application/json', Origin: new URL(page.url()).origin }
+  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')
+  expect(cookie).toBeDefined()
+  const writeHeaders = { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(cookie!.value) }
+  const account = await (await page.request.get('/api/v1/me', { headers })).json()
+  const workspace = account.memberships.find((item: { workspace: { slug: string } }) => item.workspace.slug === 'test-workspace').workspace.id
+
+  return { headers, writeHeaders, collection: `/api/v1/workspaces/${workspace}/documents` }
+}
+
+async function findDocument(page: Page, title: string) {
+  await page.getByPlaceholder('Search documents...').fill(title)
+  await page.getByRole('complementary', { name: 'Document list' }).getByText(title, { exact: true }).click()
+}
+
+test('searches, creates, and autosaves a document', async ({ page }, testInfo) => {
   await openDocs(page)
   if (testInfo.project.name === 'dark') await expect(page.locator('html')).toHaveClass('dark')
   else await expect(page.locator('html')).not.toHaveClass(/dark/)
@@ -21,24 +37,51 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   const search = page.getByPlaceholder('Search documents...')
   const tree = page.getByRole('complementary', { name: 'Document list' })
   await search.fill('lighthouse')
-  await expect(tree.getByText('Docs Fixture', { exact: true })).toBeVisible()
+  // Creation uses the selected document's folder. The shared agent fixtures
+  // can leave a system document selected by default, where creation is denied.
+  await tree.getByText('Docs Fixture', { exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Docs Fixture', exact: true })).toBeVisible()
   await search.clear()
 
   await page.getByRole('button', { name: 'Create document or folder' }).click()
-  const created = page.waitForResponse(response => response.url().endsWith('/documents')
-    && response.request().method() === 'POST' && response.status() === 201)
+  const created = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/documents')
+    && response.request().method() === 'POST')
   await page.getByRole('menuitem', { name: 'New Document' }).click()
-  const { id } = await (await created).json()
+  const creation = await created
+  expect(creation.status()).toBe(201)
+  const { id } = await creation.json()
   const viewer = page.locator(`[data-document-id="${id}"]`)
   await viewer.getByRole('heading', { name: 'Untitled Document', exact: true }).dblclick()
   const title = `Docs Browser ${randomUUID().slice(0, 8)}`
   await viewer.getByPlaceholder('Untitled Document').fill(title)
+  const renamed = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/documents/${id}`)
+    && response.request().method() === 'PATCH')
   await viewer.getByPlaceholder('Untitled Document').press('Enter')
+  expect((await renamed).status()).toBe(200)
   await expect(viewer.getByRole('heading', { name: title })).toBeVisible()
 
-  const editor = page.locator('.tiptap[contenteditable="true"]')
+  const editor = viewer.locator('.tiptap[contenteditable="true"]')
+  const saved = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/documents/${id}`)
+    && response.request().method() === 'PATCH')
   await editor.fill('An autosaved document.')
+  expect((await saved).status()).toBe(200)
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+
+  await page.reload()
+  await findDocument(page, title)
+  await expect(editor).toContainText('An autosaved document.')
+})
+
+test('resolves a comment, downloads an attachment, and trashes a document', async ({ page }) => {
+  await openDocs(page)
+  const { writeHeaders, collection } = await docsApi(page)
+  const title = `Docs Review ${randomUUID().slice(0, 8)}`
+  const created = await page.request.post(collection, { headers: writeHeaders, data: { title } })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json()
+  await findDocument(page, title)
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+
   await page.getByRole('button', { name: 'Comments', exact: true }).last().click()
   await page.getByPlaceholder('Add a comment...').fill('Review this draft')
   await page.getByRole('button', { name: 'Add Comment', exact: true }).click()
@@ -48,12 +91,12 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   await page.getByRole('button', { name: 'Close comments' }).click()
 
   await page.getByRole('button', { name: 'Attachments', exact: true }).click()
-  const uploaded = page.waitForResponse(response => response.url().endsWith('/attachments')
-    && response.request().method() === 'POST' && response.status() === 201)
+  const uploaded = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/documents/${id}/attachments`)
+    && response.request().method() === 'POST')
   await page.locator('input[type="file"]').setInputFiles({
     name: 'fixture.txt', mimeType: 'text/plain', buffer: Buffer.from('Docs attachment fixture'),
   })
-  await uploaded
+  expect((await uploaded).status()).toBe(201)
   const link = page.getByRole('link', { name: 'fixture.txt' })
   await expect(link).toBeVisible()
   const download = page.waitForEvent('download')
@@ -61,38 +104,25 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   expect((await download).suggestedFilename()).toBe('fixture.txt')
   await page.getByRole('button', { name: 'Close attachments' }).click()
 
-  await page.reload()
-  await search.fill(title)
-  await page.getByText(title, { exact: true }).first().click()
-  await expect(editor).toContainText('An autosaved document.')
   await page.getByRole('button', { name: 'Document options' }).click()
-  const deleted = page.waitForResponse(response => response.url().endsWith(`/documents/${id}`)
-    && response.request().method() === 'DELETE' && response.status() === 204)
+  const deleted = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/documents/${id}`)
+    && response.request().method() === 'DELETE')
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
-  await deleted
+  expect((await deleted).status()).toBe(204)
   await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
 })
 
 test('keeps the local draft and stops autosave when the server version changes', async ({ page }) => {
   await openDocs(page)
-  const origin = new URL(page.url()).origin
-  const headers = { Accept: 'application/json', Origin: origin }
-  const cookie = (await page.context().cookies()).find(item => item.name === 'XSRF-TOKEN')
-  expect(cookie).toBeDefined()
-  const writeHeaders = { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(cookie!.value) }
-  const account = await (await page.request.get('/api/v1/me', { headers })).json()
-  const workspace = account.memberships.find((item: { workspace: { slug: string } }) => item.workspace.slug === 'test-workspace').workspace.id
-  const collection = `/api/v1/workspaces/${workspace}/documents`
+  const { headers, writeHeaders, collection } = await docsApi(page)
   const title = `Conflict ${randomUUID().slice(0, 8)}`
   const created = await page.request.post(collection, { headers: writeHeaders, data: { title, content: 'Starting draft' } })
   expect(created.status()).toBe(201)
   const document = await created.json()
   const url = `${collection}/${document.id}`
 
-  await page.reload()
-  await page.getByPlaceholder('Search documents...').fill(title)
-  await page.getByText(title, { exact: true }).first().click()
+  await findDocument(page, title)
   const editor = page.locator('.tiptap[contenteditable="true"]')
   await expect(editor).toContainText('Starting draft')
 
@@ -121,6 +151,5 @@ test('opens the mobile tree and compares a stored version', async ({ page }) => 
   await page.getByRole('button', { name: 'Document options' }).click()
   await page.getByRole('menuitem', { name: 'Version history', exact: true }).click()
   await page.getByRole('button', { name: 'Compare Versions', exact: true }).click()
-  await expect(page.getByRole('dialog')).toBeVisible()
-  await expect(page.getByText('The original lighthouse draft.')).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('The original lighthouse draft.')).toBeVisible()
 })
