@@ -1,0 +1,1639 @@
+tags:
+  - {name: Tables, description: "Workspace tables, schemas, saved views and row data."}
+  - {name: Lists, description: "Workspace list projects, items, comments, statuses and templates."}
+paths:
+  /workspaces/{workspace}/tables:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listTables
+      summary: List a table resources
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a table resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TablePage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createTable
+      summary: Create a table
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody: {required: true, content: {"application/json": {schema: {"$ref": "#/components/schemas/TableCreate"}}}}
+      responses:
+        "201":
+          description: Create a table.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/Table"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getTable
+      summary: Read a table
+      tags: [Tables]
+      responses:
+        "200":
+          description: Read a table.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/Table"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateTable
+      summary: Update a table
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody: {required: true, content: {"application/json": {schema: {"$ref": "#/components/schemas/TableUpdate"}}}}
+      responses:
+        "200":
+          description: Update a table.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/Table"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteTable
+      summary: Delete a table
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a table.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/stats:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listTableStats
+      summary: List table row and column counts
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List table row and column counts.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableStatsPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/duplicate:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: duplicateTable
+      summary: "Duplicate a table with its columns, views and live rows"
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "201":
+          description: "Duplicate a table with its columns, views and live rows."
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/Table"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/columns:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listTableColumns
+      summary: List a table column resources
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a table column resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumnPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createTableColumn
+      summary: Create a table column
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumnCreate"}}}
+      responses:
+        "201":
+          description: Create a table column.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumn"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/columns/{column}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+      - {name: column, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getTableColumn
+      summary: Read a table column
+      tags: [Tables]
+      responses:
+        "200":
+          description: Read a table column.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumn"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateTableColumn
+      summary: Update a table column
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumnUpdate"}}}
+      responses:
+        "200":
+          description: Update a table column.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableColumn"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteTableColumn
+      summary: Delete a table column
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a table column.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/columns/order:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    put:
+      operationId: reorderTableColumns
+      summary: Set table column positions
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/PositionChanges"}}}
+      responses:
+        "204": {description: Set table column positions.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listTableRows
+      summary: List a table row resources
+      tags: [Tables]
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
+        - {name: search, in: query, schema: {type: string, minLength: 1, maxLength: 255}, description: Case-insensitive literal search over serialized cell data.}
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a table row resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createTableRow
+      summary: Create a table row
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowCreate"}}}
+      responses:
+        "201":
+          description: Create a table row.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows/{row}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+      - {name: row, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getTableRow
+      summary: Read a table row
+      tags: [Tables]
+      responses:
+        "200":
+          description: Read a table row.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateTableRow
+      summary: Update a table row
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowUpdate"}}}
+      responses:
+        "200":
+          description: Update a table row.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteTableRow
+      summary: Delete a table row
+      tags: [Tables]
+      description: Move the row to trash.
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a table row.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows/{row}/restore:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+      - {name: row, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: restoreTableRow
+      summary: Restore a table row from trash
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: Restore a table row from trash.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRow"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows/bulk-create:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: bulkCreateTableRows
+      summary: Create multiple table rows together
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowsCreate"}}}
+      responses:
+        "201":
+          description: Create multiple table rows together.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowsBatch"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/rows/bulk-trash:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: bulkTrashTableRows
+      summary: Move several live rows to trash together
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableRowsTrash"}}}
+      responses:
+        "204": {description: Move several live rows to trash together.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/views:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listTableViews
+      summary: List a table view resources
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a table view resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableViewPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createTableView
+      summary: Create a table view
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableViewCreate"}}}
+      responses:
+        "201":
+          description: Create a table view.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableView"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/views/{view}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+      - {name: view, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getTableView
+      summary: Read a table view
+      tags: [Tables]
+      responses:
+        "200":
+          description: Read a table view.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableView"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateTableView
+      summary: Update a table view
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableViewUpdate"}}}
+      responses:
+        "200":
+          description: Update a table view.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableView"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteTableView
+      summary: Delete a table view
+      tags: [Tables]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a table view.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/import:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: importTableRows
+      summary: Import table rows
+      tags: [Tables]
+      description: Appends an entire CSV or JSON import atomically. CSV headers match column names. JSON is a list of cell maps or an export with a rows array.
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"multipart/form-data": {schema: {"$ref": "#/components/schemas/TableImport"}}}
+      responses:
+        "200":
+          description: Import table rows.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableImportResult"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "413": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/export:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: downloadTableExport
+      summary: Download a table export
+      tags: [Tables]
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [csv, json]}}
+      responses:
+        "200":
+          description: Download a table export.
+          headers:
+            Content-Disposition:
+              required: true
+              description: Attachment with a filename ending in the selected format.
+              schema: {type: string}
+            Cache-Control: {required: true, schema: {type: string}}
+            Referrer-Policy: {required: true, schema: {type: string}}
+          content:
+            "text/csv": {schema: {type: string}}
+            "application/json": {schema: {"$ref": "#/components/schemas/TableExport"}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/export/download-url:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: issueTableExportDownloadUrl
+      summary: Issue a signed table export URL
+      tags: [Tables]
+      description: Requires table read access. The returned URL is a credential with a five-minute lifetime. Redeem it exactly as issued.
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/TableExportFormat"}}}
+      responses:
+        "200":
+          description: Issue a signed table export URL.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/TableExportDownloadUrl"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/tables/{table}/export/signed:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: table, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: redeemTableExportDownloadUrl
+      summary: Redeem a signed table export URL
+      tags: [Tables]
+      description: Consume the intact query string returned by issueTableExportDownloadUrl. A revoked workspace membership invalidates the URL.
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [csv, json]}}
+        - {name: actor, in: query, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+        - {name: expires, in: query, required: true, schema: {type: integer}}
+        - {name: signature, in: query, required: true, schema: {type: string}}
+      security: []
+      responses:
+        "200":
+          description: Redeem a signed table export URL.
+          headers:
+            Content-Disposition:
+              required: true
+              description: Attachment with a filename ending in the selected format.
+              schema: {type: string}
+            Cache-Control: {required: true, schema: {type: string}}
+            Referrer-Policy: {required: true, schema: {type: string}}
+          content:
+            "text/csv": {schema: {type: string}}
+            "application/json": {schema: {"$ref": "#/components/schemas/TableExport"}}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listListItems
+      summary: List a list project or item resources
+      tags: [Lists]
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [live, trashed], default: live}, description: Whether to list active records or trash.}
+        - {name: kind, in: query, schema: {type: string, enum: [project, item]}}
+        - {name: parent_id, in: query, schema: {type: string, minLength: 1, maxLength: 255}}
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a list project or item resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createListItem
+      summary: Create a list project or item
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemCreate"}}}
+      responses:
+        "201":
+          description: Create a list project or item.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItem"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items/{item}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: item, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getListItem
+      summary: Read a list project or item
+      tags: [Lists]
+      responses:
+        "200":
+          description: Read a list project or item.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItem"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateListItem
+      summary: Update a list project or item
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemUpdate"}}}
+      responses:
+        "200":
+          description: Update a list project or item.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItem"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteListItem
+      summary: Delete a list project or item
+      tags: [Lists]
+      description: Move the item and its live descendants to trash as a restorable batch.
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a list project or item.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items/order:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    put:
+      operationId: reorderListItems
+      summary: Set item positions and optional status transitions
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemPositionChanges"}}}
+      responses:
+        "204": {description: Set item positions and optional status transitions.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items/{item}/restore:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: item, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: restoreListItem
+      summary: Restore an item and its trash batch
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "200":
+          description: Restore an item and its trash batch.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItem"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items/{item}/comments:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: item, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: listListComments
+      summary: List a list item comment resources
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a list item comment resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListCommentPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createListComment
+      summary: Create a list item comment
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListCommentCreate"}}}
+      responses:
+        "201":
+          description: Create a list item comment.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListComment"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-items/{item}/comments/{comment}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: item, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+      - {name: comment, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getListComment
+      summary: Read a list item comment
+      tags: [Lists]
+      responses:
+        "200":
+          description: Read a list item comment.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListComment"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteListComment
+      summary: Delete a list item comment
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a list item comment.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-statuses:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listListStatuses
+      summary: List a workspace list status resources
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a workspace list status resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatusPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createListStatus
+      summary: Create a workspace list status
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatusCreate"}}}
+      responses:
+        "201":
+          description: Create a workspace list status.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatus"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-statuses/{status}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: status, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getListStatus
+      summary: Read a workspace list status
+      tags: [Lists]
+      responses:
+        "200":
+          description: Read a workspace list status.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatus"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateListStatus
+      summary: Update a workspace list status
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatusUpdate"}}}
+      responses:
+        "200":
+          description: Update a workspace list status.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListStatus"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteListStatus
+      summary: Delete a workspace list status
+      tags: [Lists]
+      description: "Reassign items using the deleted status, including items in trash. The default status and last open status cannot be deleted."
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+        - {name: replacement_status, in: query, schema: {type: string, minLength: 1, maxLength: 50}}
+      responses:
+        "204": {description: Delete a workspace list status.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-statuses/order:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    put:
+      operationId: reorderListStatuses
+      summary: Set workspace list status positions
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/PositionChanges"}}}
+      responses:
+        "204": {description: Set workspace list status positions.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-templates:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listListTemplates
+      summary: List a list item template resources
+      tags: [Lists]
+      parameters:
+        - {name: state, in: query, schema: {type: string, enum: [active, all], default: active}}
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List a list item template resources.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplatePage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    post:
+      operationId: createListTemplate
+      summary: Create a list item template
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplateCreate"}}}
+      responses:
+        "201":
+          description: Create a list item template.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplate"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-templates/{template}:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: template, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    get:
+      operationId: getListTemplate
+      summary: Read a list item template
+      tags: [Lists]
+      responses:
+        "200":
+          description: Read a list item template.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplate"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    patch:
+      operationId: updateListTemplate
+      summary: Update a list item template
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplateUpdate"}}}
+      responses:
+        "200":
+          description: Update a list item template.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListTemplate"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteListTemplate
+      summary: Delete a list item template
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      responses:
+        "204": {description: Delete a list item template.}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-templates/{template}/items:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+      - {name: template, in: path, required: true, schema: {"$ref": "../shared.yaml#/components/schemas/Id"}}
+    post:
+      operationId: instantiateListTemplate
+      summary: Create an item from a template
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItemFromTemplate"}}}
+      responses:
+        "201":
+          description: Create an item from a template.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListItem"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "419": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-assignees:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listListAssignees
+      summary: List workspace users available for list assignments
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List workspace users available for list assignments.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListAssigneePage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/list-channels:
+    parameters:
+      - {"$ref": "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listListChannels
+      summary: List readable channels available for list items
+      tags: [Lists]
+      parameters:
+        - {"$ref": "../shared.yaml#/components/parameters/Cursor"}
+        - {"$ref": "../shared.yaml#/components/parameters/Limit"}
+      responses:
+        "200":
+          description: List readable channels available for list items.
+          content: {"application/json": {schema: {"$ref": "#/components/schemas/ListChannelPage"}}}
+        "401": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "403": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "404": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "422": {"$ref": "../shared.yaml#/components/responses/Error"}
+        "429": {"$ref": "../shared.yaml#/components/responses/RateLimited"}
+        default: {"$ref": "../shared.yaml#/components/responses/Error"}
+components:
+  schemas:
+    Table:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, icon, created_by, created_at, updated_at]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        icon: {type: [string, "null"], maxLength: 255}
+        created_by: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+        created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    TableStats:
+      type: object
+      additionalProperties: false
+      required: [id, column_count, row_count]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        column_count: {type: integer, minimum: 0, maximum: 2147483647}
+        row_count: {type: integer, minimum: 0, maximum: 2147483647}
+    TableColumn:
+      type: object
+      additionalProperties: false
+      required: [id, table_id, name, type, options, required, order]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        table_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [text, number, date, select, multiselect, checkbox, url, email, user, attachment]}
+        options:
+          type: [object, "null"]
+          additionalProperties: true
+          description: "Type-specific column settings, including an options array for select columns."
+        required: {type: boolean}
+        order: {type: integer, minimum: 0, maximum: 2147483647}
+    TableRow:
+      type: object
+      additionalProperties: false
+      required: [id, table_id, data, created_by, created_at, updated_at, deleted_at]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        table_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        data:
+          type: object
+          additionalProperties: true
+          description: Cell values keyed by column ID. Each cell is JSON.
+        created_by: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+        created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        deleted_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    TableView:
+      type: object
+      additionalProperties: false
+      required: [id, table_id, name, type, hidden_columns, filters, sorts, config]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        table_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [grid, kanban, gallery, calendar]}
+        hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
+        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
+        sorts:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [column_id, direction]
+            properties:
+              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+              direction: {type: string, enum: [asc, desc]}
+        config:
+          type: [object, "null"]
+          additionalProperties: false
+          properties:
+            group_by_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            date_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            title_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+    TableCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        icon: {type: [string, "null"], maxLength: 255}
+        columns:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: {type: string, minLength: 1, maxLength: 255}
+              type: {type: string, enum: [text, number, date, select, multiselect, checkbox, url, email, user, attachment]}
+              options:
+                type: [object, "null"]
+                additionalProperties: true
+                description: "Type-specific column settings, including an options array for select columns."
+              required: {type: boolean}
+          maxItems: 100
+    TableUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        icon: {type: [string, "null"], maxLength: 255}
+    TableColumnCreate:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [text, number, date, select, multiselect, checkbox, url, email, user, attachment]}
+        options:
+          type: [object, "null"]
+          additionalProperties: true
+          description: "Type-specific column settings, including an options array for select columns."
+        required: {type: boolean}
+    TableColumnUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [text, number, date, select, multiselect, checkbox, url, email, user, attachment]}
+        options:
+          type: [object, "null"]
+          additionalProperties: true
+          description: "Type-specific column settings, including an options array for select columns."
+        required: {type: boolean}
+        order: {type: integer, minimum: 0, maximum: 2147483647}
+    TableRowCreate:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+          description: Cell values keyed by column ID. Each cell is JSON.
+    TableRowUpdate:
+      type: object
+      additionalProperties: false
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+          description: Cell values keyed by column ID. Each cell is JSON.
+        replace: {type: boolean, default: false}
+    TableViewCreate:
+      type: object
+      additionalProperties: false
+      required: [name, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [grid, kanban, gallery, calendar]}
+        hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
+        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
+        sorts:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [column_id, direction]
+            properties:
+              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+              direction: {type: string, enum: [asc, desc]}
+        config:
+          type: [object, "null"]
+          additionalProperties: false
+          properties:
+            group_by_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            date_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            title_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+    TableViewUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        type: {type: string, enum: [grid, kanban, gallery, calendar]}
+        hidden_columns: {type: [array, "null"], items: {"$ref": "../shared.yaml#/components/schemas/Id"}, uniqueItems: true}
+        filters: {type: [array, "null"], items: {type: object, additionalProperties: true}}
+        sorts:
+          type: [array, "null"]
+          items:
+            type: object
+            additionalProperties: false
+            required: [column_id, direction]
+            properties:
+              column_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+              direction: {type: string, enum: [asc, desc]}
+        config:
+          type: [object, "null"]
+          additionalProperties: false
+          properties:
+            group_by_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            date_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+            title_column_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+    TableRowsBatch:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties: {rows: {type: array, items: {"$ref": "#/components/schemas/TableRow"}, minItems: 1, maxItems: 100}}
+    TableRowsCreate:
+      type: object
+      additionalProperties: false
+      required: [rows]
+      properties: {rows: {type: array, items: {"$ref": "#/components/schemas/TableRowCreate"}, minItems: 1, maxItems: 100}}
+    TableRowsTrash:
+      type: object
+      additionalProperties: false
+      required: [row_ids]
+      properties:
+        row_ids:
+          type: array
+          items: {"$ref": "../shared.yaml#/components/schemas/Id"}
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+    TableImport:
+      type: object
+      additionalProperties: false
+      required: [format, file]
+      properties:
+        format: {type: string, enum: [csv, json]}
+        file:
+          type: string
+          format: binary
+          description: A CSV or JSON file up to client-config.uploads.max_file_size_bytes.
+    TableImportResult:
+      type: object
+      additionalProperties: false
+      required: [imported_count]
+      properties: {imported_count: {type: integer, minimum: 0, maximum: 2147483647}}
+    TableExportFormat:
+      type: object
+      additionalProperties: false
+      required: [format]
+      properties: {format: {type: string, enum: [csv, json]}}
+    TableExport:
+      type: object
+      additionalProperties: false
+      required: [table, columns, rows]
+      properties:
+        table: {"$ref": "#/components/schemas/Table"}
+        columns: {type: array, items: {"$ref": "#/components/schemas/TableColumn"}}
+        rows: {type: array, items: {"$ref": "#/components/schemas/TableRow"}}
+    TableExportDownloadUrl:
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties: {url: {type: string, format: uri}, expires_at: {"$ref": "../shared.yaml#/components/schemas/Timestamp"}}
+    ListItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, parent_id, status, priority, assignee_id, channel_id, due_date, collaborator_ids, is_folder, creator_id, position, estimated_cost, completed_at, created_at, updated_at, deleted_at]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        title: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, maxLength: 65000}
+        parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        status: {type: string, minLength: 1, maxLength: 50}
+        priority: {type: string, enum: [low, medium, high, urgent]}
+        assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        channel_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        due_date: {type: [string, "null"], format: date}
+        collaborator_ids: {type: array, items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100, uniqueItems: true}
+        is_folder: {type: boolean}
+        creator_id: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Id"}, {type: "null"}]}
+        position: {type: integer, minimum: 0, maximum: 2147483647}
+        estimated_cost: {type: [number, "null"], minimum: 0, maximum: 9999999999.99}
+        completed_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        deleted_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    ListItemCreate:
+      type: object
+      additionalProperties: false
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, maxLength: 65000}
+        parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        status: {type: string, minLength: 1, maxLength: 50}
+        priority: {type: string, enum: [low, medium, high, urgent]}
+        assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        channel_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        due_date: {type: [string, "null"], format: date}
+        collaborator_ids: {type: array, items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100, uniqueItems: true}
+        is_folder: {type: boolean}
+    ListItemUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, maxLength: 65000}
+        parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        status: {type: string, minLength: 1, maxLength: 50}
+        priority: {type: string, enum: [low, medium, high, urgent]}
+        assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        channel_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        due_date: {type: [string, "null"], format: date}
+        collaborator_ids: {type: array, items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100, uniqueItems: true}
+        position: {type: integer, minimum: 0, maximum: 2147483647}
+    ListItemFromTemplate:
+      type: object
+      additionalProperties: false
+      required: [parent_id]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, maxLength: 65000}
+        parent_id: {type: string, minLength: 1, maxLength: 255}
+        status: {type: string, minLength: 1, maxLength: 50}
+        priority: {type: string, enum: [low, medium, high, urgent]}
+        assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        channel_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        due_date: {type: [string, "null"], format: date}
+        collaborator_ids: {type: array, items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100, uniqueItems: true}
+    ListComment:
+      type: object
+      additionalProperties: false
+      required: [id, item_id, author_id, content, parent_id, created_at, updated_at]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        item_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        author_id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        content: {type: string, minLength: 1, maxLength: 65000}
+        parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        created_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+        updated_at: {anyOf: [{"$ref": "../shared.yaml#/components/schemas/Timestamp"}, {type: "null"}]}
+    ListCommentCreate:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 65000}
+        parent_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+    ListStatus:
+      type: object
+      additionalProperties: false
+      required: [id, name, color, icon, is_done, slug, is_default, position]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string, minLength: 1, maxLength: 50}
+        color: {type: string, minLength: 1, maxLength: 30}
+        icon: {type: string, minLength: 1, maxLength: 50}
+        is_done: {type: boolean}
+        slug: {type: string, minLength: 1, maxLength: 50}
+        is_default: {type: boolean}
+        position: {type: integer, minimum: 0, maximum: 2147483647}
+    ListStatusCreate:
+      type: object
+      additionalProperties: false
+      required: [name, color, icon]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 50}
+        color: {type: string, minLength: 1, maxLength: 30}
+        icon: {type: string, minLength: 1, maxLength: 50}
+        is_done: {type: boolean}
+    ListStatusUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 50}
+        color: {type: string, minLength: 1, maxLength: 30}
+        icon: {type: string, minLength: 1, maxLength: 50}
+        is_done: {type: boolean}
+        is_default: {type: boolean}
+    ListTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, default_title, default_description, default_priority, default_assignee_id, estimated_cost, tags, is_active, created_by, usage_count]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        default_title: {type: string, minLength: 1, maxLength: 255}
+        default_description: {type: [string, "null"]}
+        default_priority: {type: string, enum: [low, medium, high, urgent]}
+        default_assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        estimated_cost: {type: [number, "null"], minimum: 0, maximum: 9999999999.99}
+        tags: {type: [array, "null"], items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100}
+        is_active: {type: boolean}
+        created_by: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        usage_count: {type: integer, minimum: 0, maximum: 2147483647}
+    ListTemplateCreate:
+      type: object
+      additionalProperties: false
+      required: [name, default_title]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        default_title: {type: string, minLength: 1, maxLength: 255}
+        default_description: {type: [string, "null"]}
+        default_priority: {type: string, enum: [low, medium, high, urgent]}
+        default_assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        estimated_cost: {type: [number, "null"], minimum: 0, maximum: 9999999999.99}
+        tags: {type: [array, "null"], items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100}
+        is_active: {type: boolean}
+    ListTemplateUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"]}
+        default_title: {type: string, minLength: 1, maxLength: 255}
+        default_description: {type: [string, "null"]}
+        default_priority: {type: string, enum: [low, medium, high, urgent]}
+        default_assignee_id: {type: [string, "null"], minLength: 1, maxLength: 255}
+        estimated_cost: {type: [number, "null"], minimum: 0, maximum: 9999999999.99}
+        tags: {type: [array, "null"], items: {type: string, minLength: 1, maxLength: 255}, maxItems: 100}
+        is_active: {type: boolean}
+    ListAssignee:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, avatar_url, agent_type, status]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string}
+        type: {type: string, enum: [human, agent]}
+        avatar_url: {type: [string, "null"], format: uri-reference}
+        agent_type: {type: [string, "null"]}
+        status: {type: [string, "null"]}
+    ListChannel:
+      type: object
+      additionalProperties: false
+      required: [id, name, type]
+      properties:
+        id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+        name: {type: string}
+        type: {type: string, enum: [public, private, dm, external]}
+    PositionChanges:
+      type: object
+      additionalProperties: false
+      required: [positions]
+      properties:
+        positions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, position]
+            properties:
+              id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+              position: {type: integer, minimum: 0, maximum: 2147483647}
+          minItems: 1
+          maxItems: 100
+    ListItemPositionChanges:
+      type: object
+      additionalProperties: false
+      required: [positions]
+      properties:
+        positions:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, position]
+            properties:
+              id: {"$ref": "../shared.yaml#/components/schemas/Id"}
+              position: {type: integer, minimum: 0, maximum: 2147483647}
+              status: {type: string, minLength: 1, maxLength: 50}
+          minItems: 1
+          maxItems: 100
+    TablePage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/Table"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    TableStatsPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/TableStats"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    TableColumnPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/TableColumn"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    TableRowPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/TableRow"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    TableViewPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/TableView"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListItemPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListItem"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListCommentPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListComment"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListStatusPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListStatus"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListTemplatePage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListTemplate"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListAssigneePage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListAssignee"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}
+    ListChannelPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {"$ref": "#/components/schemas/ListChannel"}}
+        meta: {"$ref": "../shared.yaml#/components/schemas/CursorMeta"}

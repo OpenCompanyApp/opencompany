@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Work\Application\Lists\ManageLists;
 use App\Http\Controllers\Controller;
 use App\Models\ListItem;
 use App\Models\ListTemplate;
@@ -89,31 +90,19 @@ class ListTemplateController extends Controller
     public function createListItem(Request $request, string $templateId): ListItem|\Illuminate\Http\JsonResponse
     {
         $template = ListTemplate::forWorkspace()->findOrFail($templateId);
-
-        $parentId = $request->input('parentId');
-        if (!$parentId) {
+        if (! $request->input('parentId')) {
             return response()->json(['error' => 'Items must belong to a project (parentId is required).'], 422);
         }
 
-        $maxPosition = ListItem::forWorkspace()->where('status', 'todo')->max('position') ?? 0;
+        $fields = $request->only(['title', 'description', 'priority']);
+        foreach (['parentId', 'assigneeId', 'channelId', 'estimatedCost'] as $alias) {
+            if ($request->has($alias)) {
+                $fields[Str::snake($alias)] = $request->input($alias);
+            }
+        }
 
-        $listItem = ListItem::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => workspace()->id,
-            'parent_id' => $parentId,
-            'title' => $request->input('title', $template->default_title),
-            'description' => $request->input('description', $template->default_description),
-            'status' => 'todo',
-            'priority' => $request->input('priority', $template->default_priority),
-            'assignee_id' => $request->input('assigneeId', $template->default_assignee_id),
-            'channel_id' => $request->input('channelId'),
-            'estimated_cost' => $request->input('estimatedCost', $template->estimated_cost),
-            'position' => $maxPosition + 1,
-        ]);
+        $item = app(ManageLists::class)->instantiate(workspace(), $template, $fields, $request->user());
 
-        // Increment template usage count
-        $template->increment('usage_count');
-
-        return $listItem->load(['assignee', 'creator', 'collaborators', 'channel']);
+        return $item->load(['assignee', 'creator', 'collaborators', 'channel']);
     }
 }

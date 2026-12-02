@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
 use App\Models\DataTableRow;
@@ -49,33 +50,18 @@ class DataTableRowController extends Controller
     public function store(Request $request, string $tableId): DataTableRow
     {
         $table = DataTable::forWorkspace()->findOrFail($tableId);
+        $request->validate(['data' => 'required|array']);
+        $rows = app(ManageTables::class)->addRows($table, [$request->input('data')], (string) $request->input('createdBy', auth()->id()));
 
-        $request->validate([
-            'data' => 'required|array',
-        ]);
-
-        $row = $table->rows()->create([
-            'data' => $request->input('data'),
-            'created_by' => $request->input('createdBy', auth()->id()),
-        ]);
-
-        return $row->load('creator');
+        return $rows->first()->load('creator');
     }
 
     public function update(Request $request, string $tableId, string $rowId): DataTableRow
     {
-        DataTable::forWorkspace()->findOrFail($tableId);
-
-        $row = DataTableRow::where('table_id', $tableId)
-            ->findOrFail($rowId);
-
+        $table = DataTable::forWorkspace()->findOrFail($tableId);
+        $row = $table->rows()->findOrFail($rowId);
         if ($request->has('data')) {
-            // Merge with existing data or replace entirely
-            $newData = $request->input('data');
-            if ($request->input('merge', false)) {
-                $newData = array_merge($row->data ?? [], $newData);
-            }
-            $row->update(['data' => $newData]);
+            $row = app(ManageTables::class)->updateRow($row, $request->input('data'), (bool) $request->input('merge', false));
         }
 
         return $row->load('creator');
@@ -98,40 +84,20 @@ class DataTableRowController extends Controller
     public function bulkCreate(Request $request, string $tableId): Collection
     {
         $table = DataTable::forWorkspace()->findOrFail($tableId);
-
         $request->validate([
             'rows' => 'required|array',
             'rows.*.data' => 'required|array',
         ]);
+        $rows = app(ManageTables::class)->addRows($table, array_column($request->input('rows'), 'data'), (string) $request->input('createdBy', auth()->id()));
 
-        $createdBy = $request->input('createdBy', auth()->id());
-        $rows = [];
-
-        foreach ($request->input('rows') as $rowData) {
-            $rows[] = $table->rows()->create([
-                'data' => $rowData['data'],
-                'created_by' => $createdBy,
-            ]);
-        }
-
-        /** @var \Illuminate\Database\Eloquent\Collection<int, DataTableRow> $collection */
-        $collection = (new DataTableRow)->newCollection($rows);
-
-        return $collection->load('creator');
+        return $rows->load('creator');
     }
 
     public function bulkDelete(Request $request, string $tableId): JsonResponse
     {
-        DataTable::forWorkspace()->findOrFail($tableId);
-
-        $request->validate([
-            'rowIds' => 'required|array',
-            'rowIds.*' => 'required|string',
-        ]);
-
-        DataTableRow::where('table_id', $tableId)
-            ->whereIn('id', $request->input('rowIds'))
-            ->delete();
+        $table = DataTable::forWorkspace()->findOrFail($tableId);
+        $request->validate(['rowIds' => 'required|array', 'rowIds.*' => 'required|string']);
+        app(ManageTables::class)->trashRows($table, $request->input('rowIds'), strict: false);
 
         return response()->json(['success' => true]);
     }

@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Work\Application\Lists\ManageLists;
 use App\Http\Controllers\Controller;
 use App\Models\ListItem;
 use App\Models\ListItemComment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * API for comments on kanban/list items.
@@ -32,17 +32,10 @@ class ListItemCommentController extends Controller
 
     public function store(Request $request, string $listItemId): mixed
     {
-        ListItem::forWorkspace()->findOrFail($listItemId);
-
-        // parentId is optional and represents a threaded reply to another
-        // comment on the same list item.
-        $comment = ListItemComment::create([
-            'id' => Str::uuid()->toString(),
-            'list_item_id' => $listItemId,
-            'author_id' => auth()->id(),
-            'content' => $request->input('content'),
-            'parent_id' => $request->input('parentId'),
-        ]);
+        $item = ListItem::forWorkspace()->findOrFail($listItemId);
+        $comment = app(ManageLists::class)->comment(
+            $item, (string) auth()->id(), $request->input('content'), $request->input('parentId'),
+        );
 
         return $comment->load('author');
     }

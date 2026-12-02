@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Controllers\Controller;
 use App\Models\DataTable;
 use App\Models\DataTableColumn;
@@ -30,17 +31,7 @@ class DataTableColumnController extends Controller
             'type' => 'required|in:text,number,date,select,multiselect,checkbox,url,email,user,attachment',
         ]);
 
-        $maxOrder = $table->columns()->max('order') ?? -1;
-
-        $column = $table->columns()->create([
-            'name' => $request->input('name'),
-            'type' => $request->input('type'),
-            'options' => $request->input('options'),
-            'order' => $maxOrder + 1,
-            'required' => $request->input('required', false),
-        ]);
-
-        return $column;
+        return app(ManageTables::class)->addColumn($table, $request->only(['name', 'type', 'options', 'required']));
     }
 
     public function update(Request $request, string $tableId, string $columnId): DataTableColumn
@@ -86,19 +77,14 @@ class DataTableColumnController extends Controller
 
     public function reorder(Request $request, string $tableId): \Illuminate\Http\JsonResponse
     {
-        DataTable::forWorkspace()->findOrFail($tableId);
-
+        $table = DataTable::forWorkspace()->findOrFail($tableId);
         $request->validate([
             'columnOrders' => 'required|array',
             'columnOrders.*.id' => 'required|string',
             'columnOrders.*.order' => 'required|integer',
         ]);
-
-        foreach ($request->input('columnOrders') as $order) {
-            DataTableColumn::where('table_id', $tableId)
-                ->where('id', $order['id'])
-                ->update(['order' => $order['order']]);
-        }
+        $positions = array_map(fn (array $order): array => ['id' => $order['id'], 'position' => $order['order']], $request->input('columnOrders'));
+        app(ManageTables::class)->reorderColumns($table, $positions, strict: false);
 
         return response()->json(['success' => true]);
     }
