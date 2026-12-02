@@ -10,6 +10,7 @@ use laravel::{
     crypt::Encrypter,
     foundation::{Application, ApplicationBuilder},
 };
+use net::{NetPolicy, SafeClient};
 
 use crate::{
     config,
@@ -87,17 +88,19 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(agent_catalog)
                 .instance(stream_gateway)
                 .instance(Accounts);
+            services.singleton(|_| async { Ok(SafeClient::new(NetPolicy::new())?) });
             services.singleton(move |app| {
                 let defaults = Arc::clone(&runtime_defaults);
                 async move {
                     let encrypter = Encrypter::from_config(&app.config().app)?;
                     let events = app.resolve::<EventLog>().await?;
+                    let network = app.resolve::<SafeClient>().await?;
                     let codex = app
                         .resolve::<dyn CodexCredentials>()
                         .await
                         .unwrap_or_else(|_| Arc::new(DisconnectedCodex));
                     let memory = app.resolve::<dyn MemorySource>().await.ok();
-                    defaults.host(encrypter, *events, codex, memory)
+                    defaults.host(encrypter, *events, network, codex, memory)
                 }
             });
             services.singleton(|app| async move {

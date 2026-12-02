@@ -17,12 +17,15 @@ use futures_util::{SinkExt, StreamExt};
 use laravel::{
     crypt::{Cipher, Encrypter},
     db::sqlx,
+    foundation::Application,
+    testing::MakesConsoleRequests,
 };
+use net::{NetPolicy, SafeClient};
 use opencompany_stream::{
     ClientFrame, Cursor, Ephemeral, ErrorCode, EventPage, Id, PresenceMember, ServerFrame, Topic,
     VERSION, WEBSOCKET_SUBPROTOCOL, decode_server, decode_sse_event, encode_client,
 };
-use reqwest::{Client, Response, StatusCode};
+use reqwest::{Client, Method, Response, StatusCode};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, time::timeout};
 use tokio_tungstenite::{
@@ -35,6 +38,8 @@ use support::ScratchDatabase;
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(8);
 const SECRET: &str = "Local-fixture-Password-2831!";
+const DM_PROMPT: &str = "Check this message with the read_channel tool.";
+const DM_ANSWER: &str = "I read your message.";
 type Socket =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
@@ -49,6 +54,7 @@ struct Web {
 }
 
 struct Running {
+    application: Application,
     gateway: Gateway,
     task: tokio::task::JoinHandle<()>,
     origin: String,
@@ -63,6 +69,12 @@ impl Drop for Running {
 impl Running {
     /// Start the production request router with a scratch DB and local port.
     async fn start(db: &ScratchDatabase) -> Self {
+        Self::start_with_provider(db, None).await
+    }
+
+    /// With a provider fixture, share one app and gateway with the database
+    /// worker and permit the fixture's loopback address and port.
+    async fn start_with_provider(db: &ScratchDatabase, provider: Option<&FakeProvider>) -> Self {
         let migration = db.migrate();
         assert!(
             migration.status.success(),
@@ -82,11 +94,27 @@ impl Running {
             ("CACHE_STORE".into(), "memory".into()),
             ("QUEUE_CONNECTION".into(), "sync".into()),
         ]);
-        let app = app::app::configure(env).unwrap().create();
+        if let Some(provider) = provider {
+            env.set(vec![
+                ("QUEUE_CONNECTION".into(), "database".into()),
+                ("AI_DEFAULT_FOR_AGENTS".into(), "z:glm-5.1".into()),
+                ("ZAI_API_KEY".into(), "fixture-key".into()),
+                ("Z_URL".into(), provider.origin.clone()),
+            ]);
+        }
+        let mut builder = app::app::configure(env).unwrap();
+        if let Some(provider) = provider {
+            let client = provider.client.clone();
+            builder = builder.with_services(move |services| {
+                services.instance(client);
+            });
+        }
+        let app = builder.create();
         let gateway = (*app.resolve::<Gateway>().await).clone();
-        let router = app.into_router();
+        let router = app.clone().into_router();
         let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         Self {
+            application: app,
             gateway,
             origin,
             task,
@@ -139,6 +167,94 @@ impl Running {
             user,
         }
     }
+}
+
+/// Serve two Chat Completions turns over SSE. Production still parses the
+/// provider stream and invokes the real registered tool between turns.
+struct FakeProvider {
+    origin: String,
+    client: SafeClient,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for FakeProvider {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+impl FakeProvider {
+    async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let mut policy = NetPolicy::new();
+        policy
+            .allow_private_hosts(["127.0.0.1"])
+            .unwrap()
+            .ports([address.port()])
+            .connect_timeout(HTTP_TIMEOUT)
+            .total_timeout(HTTP_TIMEOUT);
+        let router = axum::Router::new().route("/chat/completions", axum::routing::post(fake_turn));
+        Self {
+            origin: format!("http://{address}"),
+            client: SafeClient::new(policy).unwrap(),
+            task: tokio::spawn(async move { axum::serve(listener, router).await.unwrap() }),
+        }
+    }
+}
+
+/// Require the tool's actual DM content before returning the final answer.
+async fn fake_turn(
+    axum::Json(request): axum::Json<Value>,
+) -> ([(&'static str, &'static str); 1], String) {
+    assert_eq!(request["stream"], true);
+    let messages = request["messages"].as_array().unwrap();
+    let last = messages.last().unwrap();
+    let (deltas, finish) = if last["role"] == "tool" {
+        assert_eq!(last["tool_call_id"], "fixture-read");
+        assert!(last["content"].as_str().unwrap().contains(DM_PROMPT));
+        (
+            vec![
+                json!({"content": "I read "}),
+                json!({"content": "your message."}),
+            ],
+            "stop",
+        )
+    } else {
+        assert!(last["content"].to_string().contains(DM_PROMPT));
+        assert!(
+            request["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| { tool["function"]["name"] == "read_channel" })
+        );
+        (
+            vec![json!({
+                "reasoning_content": "Reading the DM.",
+                "tool_calls": [{
+                    "index": 0, "id": "fixture-read", "type": "function",
+                    "function": {"name": "read_channel", "arguments": "{}"}
+                }]
+            })],
+            "tool_calls",
+        )
+    };
+    let mut body = String::new();
+    for delta in deltas {
+        body.push_str(&format!(
+            "data: {}\n\n",
+            json!({"choices": [{"index": 0, "delta": delta}]})
+        ));
+    }
+    body.push_str(&format!(
+        "data: {}\n\ndata: [DONE]\n\n",
+        json!({
+            "choices": [{"index": 0, "delta": {}, "finish_reason": finish}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}
+        })
+    ));
+    ([("content-type", "text/event-stream")], body)
 }
 
 impl Web {
@@ -354,6 +470,94 @@ fn fence(frame: ServerFrame, lane: &str) -> Cursor {
         } if subscription_id == id(lane) => through,
         other => panic!("expected subscribed fence: {other:?}"),
     }
+}
+
+#[tokio::test]
+async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
+    use Ephemeral::{ReasoningDelta, StreamEnd, StreamStart, TextDelta, TextEnd, TextStart};
+
+    ScratchDatabase::run(|db| async move {
+        let provider = FakeProvider::start().await;
+        let app = Running::start_with_provider(&db, Some(&provider)).await;
+        let web = app.setup(&db).await;
+        let agent = id("realtime-dm-agent");
+        sqlx::query("INSERT INTO users (id,name,type,status,workspace_id) VALUES ($1,'Relay','agent','idle',$2)")
+            .bind(agent.as_str()).bind(web.workspace).execute(&db.pool).await.unwrap();
+        let chat = |method, path: &str| {
+            web.client.request(method, format!("{}{}{path}", web.origin, web.path))
+                .header("Cookie", &web.cookie)
+                .header("Origin", &web.origin)
+                .header("X-XSRF-TOKEN", &web.xsrf)
+                .header("Accept", "application/json")
+                .timeout(HTTP_TIMEOUT)
+        };
+        let direct = chat(Method::PUT, &format!("/direct-messages/{agent}"))
+            .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
+        let channel = id(direct["id"].as_str().unwrap());
+        let messages = format!("/channels/{channel}/messages");
+
+        let mut preview = web.connect_ws(None).await;
+        assert!(matches!(recv(&mut preview).await, ServerFrame::Hello { .. }));
+        send(&mut preview, subscribe("reply", Topic::ChatReplyStream { channel_id: channel.clone() }, None)).await;
+        assert_eq!(recv(&mut preview).await, ServerFrame::Subscribed { subscription_id: id("reply"), through: None });
+        let mut durable = web.connect_ws(None).await;
+        assert!(matches!(recv(&mut durable).await, ServerFrame::Hello { .. }));
+        send(&mut durable, subscribe("messages", Topic::ChatMessageCreated { channel_id: channel }, None)).await;
+        fence(recv(&mut durable).await, "messages");
+
+        // The signed-in human's POST is the only trigger. The native worker
+        // consumes that job and uses the same Gateway as the live connections.
+        let posted = chat(Method::POST, &messages).json(&json!({"content": DM_PROMPT})).send().await.unwrap();
+        assert_eq!(posted.status(), StatusCode::CREATED, "{}", posted.text().await.unwrap());
+        let worker = async {
+            app.application.command("queue:work --stop-when-empty").await.assert_successful();
+        };
+        let reply_stream = async {
+            let first = recv(&mut preview).await;
+            let ServerFrame::Ephemeral {
+                subscription_id, stream_id, seq, update: StreamStart { run_id, agent_id }
+            } = first else { panic!("expected an agent preview, got {first:?}"); };
+            assert_eq!(subscription_id, id("reply"));
+            assert_eq!(seq.get(), 1);
+            assert_eq!(agent_id, agent);
+            let segment = id("turn-1");
+            let updates = [
+                ReasoningDelta { segment_id: id("turn-0"), delta: "Reading the DM.".into() },
+                TextStart { segment_id: segment.clone() },
+                TextDelta { segment_id: segment.clone(), delta: "I read ".into() },
+                TextDelta { segment_id: segment.clone(), delta: "your message.".into() },
+                TextEnd { segment_id: segment },
+                StreamEnd,
+            ];
+            for (index, update) in updates.into_iter().enumerate() {
+                let frame = recv(&mut preview).await;
+                assert!(matches!(&frame,
+                    ServerFrame::Ephemeral { subscription_id, stream_id: stream, seq, update: actual }
+                    if *subscription_id == id("reply") && *stream == stream_id
+                        && seq.get() == index as u32 + 2 && *actual == update), "got {frame:?}, expected {update:?}");
+            }
+            run_id
+        };
+        let ((), run_id) = timeout(HTTP_TIMEOUT * 2, async { tokio::join!(worker, reply_stream) })
+            .await.expect("DM worker and preview must complete");
+
+        let reply_id = timeout(HTTP_TIMEOUT, async {
+            loop {
+                if let ServerFrame::Event { event, .. } = recv(&mut durable).await
+                    && event.run_id.as_ref() == Some(&run_id)
+                {
+                    assert_eq!(event.actor.id.as_ref(), Some(&agent));
+                    break event.subject.expect("durable reply ID");
+                }
+            }
+        }).await.expect("durable reply event");
+        let reply = chat(Method::GET, &format!("{messages}/{reply_id}"))
+            .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
+        openapi::assert_json_body("get", "/workspaces/{workspace}/channels/{channel}/messages/{message}", 200, &reply);
+        assert_eq!(reply["content"], DM_ANSWER);
+        assert_eq!(reply["run_id"], run_id.as_str());
+        assert_eq!(reply["author"]["id"], agent.as_str());
+    }).await;
 }
 
 #[tokio::test]
