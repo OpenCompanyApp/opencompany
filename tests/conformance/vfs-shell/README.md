@@ -23,10 +23,10 @@ in-memory filesystem and compares the recorded result, trace and effect, plus
 syntax where present. It validates continuation payloads by running `cursor_from`
 when specified.
 
-`pending.txt` lists known mismatches by `family: case name`. The test fails
-on a mismatch outside that list, an unknown entry or an entry that now
-passes. Remove a case's entry when implementing its behavior. Deliberate
-fixes recorded in `expected_fix` must pass.
+`pending.txt` lists one case name per line under each `# family` header.
+The test fails on a mismatch outside that list, an unknown entry or an entry
+that now passes. Remove a case's entry when implementing its behavior.
+Deliberate fixes recorded in `expected_fix` must pass.
 
 ## Shell files
 
@@ -71,7 +71,8 @@ in `next_cursor` (including under error context) and substitutes its compact
 JSON form for quoted ciphertext after `pass cursor` in stdout and stderr. It
 preserves the rest of the text. Scope is lowercase hexadecimal SHA-256 of
 `workspace_id + "|" + agent_id`. These fixtures contain no ciphertext or
-installation key.
+installation key. The Rust fixture uses compact JSON as its test token so it
+can exercise payload binding without reproducing PHP's encryption envelope.
 
 A `cursor_from` command runs with the case's starting directory and budget, and
 its actual token is passed to the case command. The vector records the
