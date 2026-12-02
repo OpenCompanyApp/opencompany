@@ -1,0 +1,150 @@
+{
+    "direct": {
+        "label": "Direct Fetch",
+        "capabilities": [
+            "fetch"
+        ],
+        "enabled": true,
+        "integration_id": null
+    },
+    "tavily": {
+        "label": "Tavily",
+        "capabilities": [
+            "search",
+            "fetch",
+            "crawl"
+        ],
+        "enabled": true,
+        "integration_id": "web.tavily",
+        "api_key_env": "TAVILY_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.tavily.com",
+        "api_key_url": "https://app.tavily.com/home"
+    },
+    "zai": {
+        "label": "Z.AI",
+        "capabilities": [
+            "search",
+            "fetch"
+        ],
+        "enabled": true,
+        "integration_id": "web.zai",
+        "api_key_env": "ZAI_API_KEY",
+        "api_key": null,
+        "remote_url": "https://api.z.ai/api/mcp/web_search_prime/mcp",
+        "base_url": "https://api.z.ai/api/coding/paas/v4",
+        "chat_model": "glm-5.1",
+        "api_key_url": "https://api.z.ai/"
+    },
+    "firecrawl": {
+        "label": "Firecrawl",
+        "capabilities": [
+            "search",
+            "fetch",
+            "crawl"
+        ],
+        "enabled": true,
+        "integration_id": "web.firecrawl",
+        "api_key_env": "FIRECRAWL_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.firecrawl.dev",
+        "api_key_url": "https://www.firecrawl.dev/app/api-keys"
+    },
+    "exa": {
+        "label": "Exa",
+        "capabilities": [
+            "search",
+            "fetch"
+        ],
+        "enabled": true,
+        "integration_id": "web.exa",
+        "api_key_env": "EXA_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.exa.ai",
+        "api_key_url": "https://dashboard.exa.ai/api-keys"
+    },
+    "brave": {
+        "label": "Brave Search",
+        "capabilities": [
+            "search"
+        ],
+        "enabled": true,
+        "integration_id": "web.brave",
+        "api_key_env": "BRAVE_SEARCH_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.search.brave.com",
+        "api_key_url": "https://api.search.brave.com/app/keys"
+    },
+    "parallel": {
+        "label": "Parallel",
+        "capabilities": [
+            "search",
+            "fetch"
+        ],
+        "enabled": true,
+        "integration_id": "web.parallel",
+        "api_key_env": "PARALLEL_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.parallel.ai"
+    },
+    "jina": {
+        "label": "Jina Reader",
+        "capabilities": [
+            "search",
+            "fetch"
+        ],
+        "enabled": true,
+        "integration_id": "web.jina",
+        "api_key_env": "JINA_API_KEY",
+        "api_key": null,
+        "search_url": "https://s.jina.ai",
+        "reader_url": "https://r.jina.ai",
+        "api_key_url": "https://jina.ai/reader"
+    },
+    "searxng": {
+        "label": "SearXNG",
+        "capabilities": [
+            "search"
+        ],
+        "enabled": false,
+        "integration_id": "web.searxng",
+        "base_url": null
+    },
+    "perplexity": {
+        "label": "Perplexity Search",
+        "capabilities": [
+            "search"
+        ],
+        "enabled": true,
+        "integration_id": "web.perplexity",
+        "api_key_env": "PERPLEXITY_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.perplexity.ai",
+        "api_key_url": "https://www.perplexity.ai/settings/api"
+    },
+    "openai_native": {
+        "label": "OpenAI Native Web Search",
+        "capabilities": [
+            "search"
+        ],
+        "enabled": true,
+        "integration_id": "web.openai_native",
+        "api_key_env": "OPENAI_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-5"
+    },
+    "anthropic_native": {
+        "label": "Anthropic Native Web Search",
+        "capabilities": [
+            "search"
+        ],
+        "enabled": true,
+        "integration_id": "web.anthropic_native",
+        "api_key_env": "ANTHROPIC_API_KEY",
+        "api_key": null,
+        "base_url": "https://api.anthropic.com",
+        "model": "claude-sonnet-4-20250514",
+        "max_uses": 5
+    }
+}

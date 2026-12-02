@@ -373,7 +373,8 @@ final class WebConformanceTest extends TestCase
             $json[] = [
                 'name' => $name,
                 'flags' => $options,
-                'value' => json_decode(json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR), true),
+                // Preserve empty objects separately from empty PHP arrays in the recorded input.
+                'value' => json_decode(json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR), false, flags: JSON_THROW_ON_ERROR),
                 'output' => json_encode($value, $options, JSON_THROW_ON_ERROR),
             ];
         }
@@ -2233,7 +2234,7 @@ final class WebConformanceCases
                 MD],
             'markdown without headings' => ['kind' => 'markdown', 'title' => null, 'metadata' => [], 'input' => "Just some text.\n\nAnd more text.\n"],
             'markdown crlf and trailing whitespace' => ['kind' => 'markdown', 'title' => null, 'metadata' => [], 'input' => "# A\r\n\r\nText with trailing spaces.   \r\n   \r\n## B  ##\r\n\r\nBody\r\n\r\n\r\n\r\nTail\r\n"],
-            'markdown heading syntax edge cases' => ['kind' => 'markdown', 'title' => null, 'metadata' => [], 'input' => <<<'MD'
+            'markdown heading syntax edge cases' => ['kind' => 'markdown', 'title' => null, 'metadata' => [], 'input' => <<<MD
                 #No space
                 # Leading space
                 ####### Seven hashes
@@ -2241,10 +2242,10 @@ final class WebConformanceCases
                 ###Tab after hashes#
                 #
                 ##
-                ## 
+                ##\x20
                 ## Ending with hash#
                 ## Hash # in the middle#
-                ## Trailing spaces then hash ###   
+                ## Trailing spaces then hash ###\x20\x20\x20
                 MD],
             'markdown heading slugs' => ['kind' => 'markdown', 'title' => null, 'metadata' => [], 'input' => <<<'MD'
                 ## Ünicode — Ünicode
