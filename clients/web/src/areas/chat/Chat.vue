@@ -172,9 +172,6 @@ watch(workspace, () => {
 
 async function openConversation(workspaceId: string, participant: string) {
   const resource = await openDm({ workspace: workspaceId, participant })
-  queries.setQueryData<components['schemas']['ChatChannel'][]>(chatKeys.channels(workspaceId), rows => [
-    resource, ...(rows ?? []).filter(row => row.id !== resource.id),
-  ])
   return resource.id
 }
 

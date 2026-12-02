@@ -7,12 +7,23 @@ import { chatKeys } from './queries'
 type Scope = { workspace: string; channel: string }
 type Schemas = components['schemas']
 
+function rememberChannel(
+  queries: ReturnType<typeof useRuntime>['queries'],
+  workspace: string,
+  channel: Schemas['ChatChannel'],
+) {
+  queries.setQueryData<Schemas['ChatChannel'][]>(chatKeys.channels(workspace), rows => [
+    channel, ...(rows ?? []).filter(row => row.id !== channel.id),
+  ])
+  void queries.invalidateQueries({ queryKey: chatKeys.channels(workspace) })
+}
+
 export function useCreateChatChannel() {
   const { api, queries } = useRuntime()
   return useMutation({
     mutationFn: async ({ workspace, body }: { workspace: string; body: Schemas['ChatChannelInput'] }) =>
       requireData(await api.POST('/workspaces/{workspace}/channels', { params: { path: { workspace } }, body })),
-    onSuccess: (_, { workspace }) => { void queries.invalidateQueries({ queryKey: chatKeys.channels(workspace) }) },
+    onSuccess: (channel, { workspace }) => rememberChannel(queries, workspace, channel),
   })
 }
 
@@ -21,7 +32,7 @@ export function useOpenChatDm() {
   return useMutation({
     mutationFn: async (path: { workspace: string; participant: string }) =>
       requireData(await api.PUT('/workspaces/{workspace}/direct-messages/{participant}', { params: { path } })),
-    onSuccess: (_, { workspace }) => { void queries.invalidateQueries({ queryKey: chatKeys.channels(workspace) }) },
+    onSuccess: (channel, { workspace }) => rememberChannel(queries, workspace, channel),
   })
 }
 

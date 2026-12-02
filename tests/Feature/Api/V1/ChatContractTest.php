@@ -40,6 +40,14 @@ class ChatContractTest extends TestCase
         $this->withHeader('Origin', 'http://localhost');
     }
 
+    public function test_legacy_chat_redirect_keeps_the_direct_message_query(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $slug = $this->workspace->slug;
+        $this->get("/w/{$slug}/chat?dm=h-peer")
+            ->assertRedirect("/next/w/{$slug}/chat?dm=h-peer");
+    }
+
     public function test_private_channels_do_not_become_visible_to_workspace_admins(): void
     {
         $actor = User::factory()->create();
