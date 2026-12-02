@@ -113,3 +113,100 @@ async fn foreign_document_and_children_cannot_be_read_or_mutated(_app: Applicati
     deny_child_insert!(Version);
     deny_child_insert!(Permission);
 }
+
+#[laravel::test]
+async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_access(
+    _app: Application,
+) {
+    use app::{
+        domains::docs::{Create, Documents, Edit, Format, Save, version_token},
+        http::auth::AuthorizedWorkspace,
+    };
+
+    let workspace = Uuid::new_v4();
+    let owner = "docs-agent-owner";
+    let viewer = "docs-agent-viewer";
+    let agent = "docs-worker";
+    identity::actor_in_workspace(owner, workspace, "member")
+        .await
+        .unwrap();
+    identity::actor_in_workspace(viewer, workspace, "viewer")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO public.users (id, name, type, workspace_id) VALUES ({agent}, 'Docs Worker', 'agent', {workspace})"
+    ).insert().await.unwrap();
+
+    let folder_id = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO public.documents (id, workspace_id, title, content, author_id, is_folder)
+         VALUES ({folder_id}, {workspace}, 'Knowledge', '', {owner}, true)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let human = AuthorizedWorkspace::read_for_human(owner, workspace)
+        .await
+        .unwrap();
+    let scope = human.scope();
+    let input = || Create {
+        title: "Agent notes".into(),
+        content: Some("first".into()),
+        content_format: Format::Markdown,
+        parent_id: Some(folder_id.clone()),
+        is_folder: false,
+        color: None,
+        icon: None,
+        viewer_ids: vec![],
+        editor_ids: vec![],
+    };
+    let ungranted = Documents::for_agent(scope, agent, Some(owner))
+        .await
+        .unwrap();
+    assert!(ungranted.read(&folder_id).await.is_ok());
+    assert!(ungranted.create(input()).await.is_err());
+
+    let grant = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
+         VALUES ({grant}, {agent}, 'folder', {folder_id}, 'allow')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let limited = Documents::for_agent(scope, agent, Some(viewer))
+        .await
+        .unwrap();
+    assert!(limited.create(input()).await.is_err());
+
+    let service = Documents::for_agent(scope, agent, Some(owner))
+        .await
+        .unwrap();
+    let doc = service.create(input()).await.unwrap();
+    let token = version_token(&doc);
+    let edit = || Edit {
+        content: Some(Some("second".into())),
+        ..Edit::default()
+    };
+    let saved = service.edit(&doc.id, edit(), Some(&token)).await.unwrap();
+    assert!(matches!(saved, Save::Saved(_)));
+    let stale = service.edit(&doc.id, edit(), Some(&token)).await.unwrap();
+    assert!(
+        matches!(stale, Save::Conflict { current, missing_base: false } if current.content == "second")
+    );
+
+    let deny = Uuid::new_v4().to_string();
+    let id = doc.id;
+    laravel::db::query!(
+        "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
+         VALUES ({deny}, {agent}, 'folder', {id}, 'deny')"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let service = Documents::for_agent(scope, agent, Some(owner))
+        .await
+        .unwrap();
+    assert!(service.read(&id).await.is_err());
+    assert!(service.trash(&folder_id).await.is_err());
+}

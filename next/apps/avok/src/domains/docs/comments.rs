@@ -1,14 +1,11 @@
 //! Comment authorization and mutation within an already authorized workspace.
 
-use laravel::{time::Timestamp, validation::InvalidInput};
+use laravel::validation::InvalidInput;
 use opencompany_authz::facts::ResourceKind;
 use serde::Deserialize;
 
 use super::{Documents, Tree, check_length, optional_length, present};
-use crate::models::{
-    docs::{self, Comment},
-    workspace_scope::ScopedChanges,
-};
+use crate::models::docs::{self, Comment};
 
 /// Initial text and an optional reply target in the same document.
 #[derive(Deserialize)]
@@ -52,24 +49,13 @@ impl Documents {
         check_length("content", &input.content, 1, 20000)?;
         optional_length("parent_id", input.parent_id.as_deref(), 1, 255)?;
         docs::mutate(&self.scope, async || {
-            let tree = Tree::load(&self.scope).await?;
+            let tree = Tree::scoped(&self.scope).await?;
             let document = tree.find(id, Some(false))?;
             self.authorize(&tree, document, "document.comment")?;
             if let Some(parent) = &input.parent_id {
                 docs::comment(&self.scope, id, parent).await?;
             }
-            let now = Timestamp::now();
-            let comment = docs::insert_comment(
-                &self.scope,
-                id,
-                ScopedChanges::default()
-                    .set(Comment::author_id, &self.actor)?
-                    .set(Comment::parent_id, input.parent_id)?
-                    .set(Comment::content, input.content)?
-                    .set(Comment::created_at, now)?
-                    .set(Comment::updated_at, now)?,
-            )
-            .await?;
+            let comment = docs::insert_comment(&self.scope, id, input, &self.actor).await?;
             self.event("document.comment_created", id, &comment.id)
                 .await?;
             Ok(comment)
@@ -92,21 +78,8 @@ impl Documents {
         }
         docs::mutate(&self.scope, async || {
             self.manage_comment(id, comment).await?;
-            let now = Timestamp::now();
-            let mut changes = ScopedChanges::default().set(Comment::updated_at, now)?;
-            if let Some(content) = input.content {
-                changes = changes.set(Comment::content, content)?;
-            }
-            if let Some(resolved) = input.resolved {
-                changes = changes
-                    .set(Comment::resolved, resolved)?
-                    .set(Comment::resolved_at, resolved.then_some(now))?
-                    .set(
-                        Comment::resolved_by_id,
-                        resolved.then(|| self.actor.clone()),
-                    )?;
-            }
-            let updated = docs::update_comment(&self.scope, id, comment, changes).await?;
+            let updated =
+                docs::update_comment(&self.scope, id, comment, input, &self.actor).await?;
             self.event("document.comment_updated", id, comment).await?;
             Ok(updated)
         })
@@ -124,7 +97,7 @@ impl Documents {
     }
 
     async fn manage_comment(&self, id: &str, comment: &str) -> laravel::Result<()> {
-        let tree = Tree::load(&self.scope).await?;
+        let tree = Tree::scoped(&self.scope).await?;
         let document = tree.find(id, Some(false))?;
         self.authorize(&tree, document, "document.read")?;
         let row = docs::comment(&self.scope, id, comment).await?;

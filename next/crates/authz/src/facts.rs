@@ -302,6 +302,12 @@ pub enum Context {
     #[default]
     None,
     Tool(ToolContext),
+    /// Server-resolved folder grants for a governed agent tool or VFS command.
+    /// This does not make the legacy human document actions agent API endpoints.
+    DocumentRuntime {
+        allowed_folders: Vec<String>,
+        denied_folders: Vec<String>,
+    },
     ChannelManageMembers {
         target_in_workspace: bool,
     },

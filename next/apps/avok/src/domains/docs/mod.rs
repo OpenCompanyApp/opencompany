@@ -1,8 +1,11 @@
 //! Governed document mutations shared by the API, agent tools and the VFS.
 
+mod attachments;
+pub(crate) use attachments::DocumentAttachment;
 mod comments;
 pub use comments::{CreateComment, EditComment};
 mod policy;
+mod purge;
 
 use laravel::{str::Uuid, time::Timestamp, validation::InvalidInput};
 use opencompany_authz::{Facts, facts::Actor as PolicyActor};
@@ -14,8 +17,8 @@ use crate::{
     domains::events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog},
     http::auth::{AuthorizedWorkspace, Principal, runtime_facts},
     models::{
-        docs::{self, Document, Version},
-        workspace_scope::{ScopedChanges, WorkspaceScope},
+        docs::{self, Document, DocumentHeader, Version},
+        workspace_scope::WorkspaceScope,
         workspaces,
     },
 };
@@ -41,7 +44,7 @@ pub enum Format {
 }
 
 impl Format {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Markdown => "markdown",
             Self::Html => "html",
@@ -145,17 +148,14 @@ impl Documents {
         agent: &str,
         on_behalf_of: Option<&str>,
     ) -> laravel::Result<Self> {
+        let mut facts = runtime_facts(scope, agent, on_behalf_of).await?;
+        facts.context = docs::folder_grants(scope, agent).await?;
         Ok(Self {
             scope: *scope,
             actor: agent.to_owned(),
             on_behalf_of: on_behalf_of.map(str::to_owned),
-            facts: runtime_facts(scope, agent, on_behalf_of).await?,
+            facts,
         })
-    }
-
-    /// The authorized repository scope for projections.
-    pub(crate) fn scope(&self) -> &WorkspaceScope {
-        &self.scope
     }
 
     /// List matching tree entries after the document policy has filtered them.
@@ -163,8 +163,8 @@ impl Documents {
         &self,
         parent: Option<&str>,
         trashed: bool,
-    ) -> laravel::Result<Vec<Document>> {
-        let tree = Tree::load(&self.scope).await?;
+    ) -> laravel::Result<Vec<DocumentHeader>> {
+        let tree = Tree::scoped(&self.scope).await?;
         if let Some(id) = parent {
             let folder = tree.find(id, None)?;
             if !trashed && folder.deleted_at.is_some() {
@@ -185,50 +185,50 @@ impl Documents {
         &self,
         query: &str,
         semantic_ids: &[String],
-    ) -> laravel::Result<Vec<Document>> {
+    ) -> laravel::Result<Vec<DocumentHeader>> {
         check_length("query", query, 2, 255)?;
-        let tree = Tree::load(&self.scope).await?;
-        let visible = tree.into_visible(self, |doc| doc.deleted_at.is_none() && !doc.is_folder);
-        let mut by_id = visible
-            .into_iter()
-            .map(|doc| (doc.id.clone(), doc))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        let ranked = semantic_ids
-            .iter()
-            .filter_map(|id| by_id.remove(id))
-            .take(20)
-            .collect::<Vec<_>>();
-        if !ranked.is_empty() {
-            return Ok(ranked);
-        }
-        let query = query.to_lowercase();
-        let mut matching = by_id
-            .into_values()
-            .filter(|doc| {
-                doc.title.to_lowercase().contains(&query)
-                    || doc.content.to_lowercase().contains(&query)
-            })
-            .collect::<Vec<_>>();
-        matching.sort_by(|left, right| {
-            right
-                .updated_at
-                .cmp(&left.updated_at)
-                .then_with(|| left.id.cmp(&right.id))
-        });
-        matching.truncate(10);
-        Ok(matching)
+        docs::inspect(&self.scope, async || {
+            let mut tree = Tree::scoped(&self.scope).await?;
+            let mut ranked = Vec::new();
+            let mut seen = std::collections::BTreeSet::new();
+            for id in semantic_ids {
+                if let Ok(doc) = tree.find(id, Some(false))
+                    && !doc.is_folder
+                    && seen.insert(id)
+                    && self.authorize(&tree, doc, "document.read").is_ok()
+                {
+                    ranked.push(id);
+                    if ranked.len() == 20 {
+                        break;
+                    }
+                }
+            }
+            if !ranked.is_empty() {
+                return ranked.into_iter().map(|id| tree.take(id)).collect();
+            }
+
+            let matches = docs::text_matches(&self.scope, query).await?;
+            Ok(matches
+                .into_iter()
+                .filter(|doc| self.authorize(&tree, doc, "document.read").is_ok())
+                .take(10)
+                .collect())
+        })
+        .await
     }
 
     /// Read active content after checking the whole sharing chain.
     pub async fn read(&self, id: &str) -> laravel::Result<Document> {
-        let tree = Tree::load(&self.scope).await?;
-        let doc = tree.find(id, Some(false))?;
-        self.authorize(&tree, doc, "document.read")?;
-        tree.take(id)
+        docs::inspect(&self.scope, async || {
+            let tree = Tree::scoped(&self.scope).await?;
+            self.authorize(&tree, tree.find(id, Some(false))?, "document.read")?;
+            docs::document(&self.scope, id).await
+        })
+        .await
     }
 
     /// Create at the root or inside a writable folder, with validated share targets.
-    pub async fn create(&self, input: Create) -> laravel::Result<Document> {
+    pub async fn create(&self, mut input: Create) -> laravel::Result<Document> {
         use std::collections::{BTreeMap, BTreeSet};
 
         check_length("title", &input.title, 1, 255)?;
@@ -237,8 +237,16 @@ impl Documents {
         optional_length("icon", input.icon.as_deref(), 0, 255)?;
         let mut shares = BTreeMap::new();
         for (field, ids, role) in [
-            ("viewer_ids", input.viewer_ids, "viewer"),
-            ("editor_ids", input.editor_ids, "editor"),
+            (
+                "viewer_ids",
+                std::mem::take(&mut input.viewer_ids),
+                "viewer",
+            ),
+            (
+                "editor_ids",
+                std::mem::take(&mut input.editor_ids),
+                "editor",
+            ),
         ] {
             if ids.len() > 100 || ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
                 return Err(InvalidInput::new()
@@ -252,29 +260,14 @@ impl Documents {
         }
 
         docs::mutate(&self.scope, async || {
-            let tree = Tree::load(&self.scope).await?;
+            let tree = Tree::scoped(&self.scope).await?;
             self.authorize_destination(&tree, input.parent_id.as_deref())?;
             let ids = shares.keys().cloned().collect::<Vec<_>>();
             if workspaces::participants(&self.scope, &ids).await?.len() != ids.len() {
                 return Err(laravel::abort(404));
             }
-            let now = Timestamp::now();
-            let document = docs::insert_document(
-                &self.scope,
-                ScopedChanges::default()
-                    .set(Document::title, input.title)?
-                    .set(Document::author_id, &self.actor)?
-                    .set(Document::content, input.content.unwrap_or_default())?
-                    .set(Document::content_format, input.content_format.as_str())?
-                    .set(Document::content_token, new_token())?
-                    .set(Document::parent_id, input.parent_id)?
-                    .set(Document::is_folder, input.is_folder)?
-                    .set(Document::color, input.color)?
-                    .set(Document::icon, input.icon)?
-                    .set(Document::created_at, now)?
-                    .set(Document::updated_at, now)?,
-            )
-            .await?;
+            let document =
+                docs::insert_document(&self.scope, input, &self.actor, new_token()).await?;
             for (id, role) in shares {
                 docs::share(&self.scope, &document.id, &id, role).await?;
             }
@@ -314,13 +307,21 @@ impl Documents {
             2000,
         )?;
         docs::mutate(&self.scope, async || {
-            let tree = Tree::load(&self.scope).await?;
+            let tree = Tree::scoped(&self.scope).await?;
             let doc = tree.find(id, Some(false))?;
             self.authorize(&tree, doc, "document.write")?;
             if let Some(parent) = &input.parent_id
                 && *parent != doc.parent_id
             {
                 self.authorize_destination(&tree, parent.as_deref())?;
+                if matches!(
+                    self.facts.actors.get(&self.actor),
+                    Some(PolicyActor::Agent(_))
+                ) {
+                    for child in tree.descendants(doc, |row| row.deleted_at.is_none()) {
+                        self.authorize(&tree, child, "document.write")?;
+                    }
+                }
                 if let Some(parent) = parent
                     && tree
                         .ancestry(parent)?
@@ -333,44 +334,24 @@ impl Documents {
                 }
             }
 
+            let doc = docs::document(&self.scope, id).await?;
             let content_write = input.content.is_some() || input.content_format.is_some();
-            if (content_write || base.is_some()) && base != Some(version_token(doc).as_str()) {
+            if (content_write || base.is_some()) && base != Some(version_token(&doc).as_str()) {
                 return Ok(Save::Conflict {
-                    current: tree.take(id)?,
+                    current: doc,
                     missing_base: base.is_none(),
                 });
             }
             if input.save_version && !doc.content.is_empty() {
                 docs::snapshot(
                     &self.scope,
-                    doc,
+                    &doc,
                     &self.actor,
                     input.change_description.as_deref(),
                 )
                 .await?;
             }
-            let mut changes = ScopedChanges::default()
-                .set(Document::updated_at, Timestamp::now())?
-                .set(Document::content_token, new_token())?;
-            if let Some(title) = input.title {
-                changes = changes.set(Document::title, title)?;
-            }
-            if let Some(content) = input.content {
-                changes = changes.set(Document::content, content.unwrap_or_default())?;
-            }
-            if let Some(format) = input.content_format {
-                changes = changes.set(Document::content_format, format.as_str())?;
-            }
-            if let Some(parent) = input.parent_id {
-                changes = changes.set(Document::parent_id, parent)?;
-            }
-            if let Some(color) = input.color {
-                changes = changes.set(Document::color, color)?;
-            }
-            if let Some(icon) = input.icon {
-                changes = changes.set(Document::icon, icon)?;
-            }
-            let updated = docs::update_document(&self.scope, id, changes).await?;
+            let updated = docs::edit_document(&self.scope, id, input, new_token()).await?;
             self.event("document.updated", id, id).await?;
             Ok(Save::Saved(updated))
         })
@@ -403,7 +384,7 @@ impl Documents {
 
     async fn change_trash(&self, id: &str, restoring: bool) -> laravel::Result<Document> {
         docs::mutate(&self.scope, async || {
-            let tree = Tree::load(&self.scope).await?;
+            let tree = Tree::scoped(&self.scope).await?;
             let root = tree.find(id, Some(restoring))?;
             let action = if restoring {
                 "document.write"
@@ -414,7 +395,12 @@ impl Documents {
             if restoring {
                 self.authorize_destination(&tree, root.parent_id.as_deref())?;
             }
-            let descendants = tree.descendants(root, restoring);
+            let descendants = tree.descendants(root, |row| {
+                row.deleted_at.is_some() == restoring
+                    && (!restoring
+                        || root.trash_batch_id.is_some()
+                            && root.trash_batch_id == row.trash_batch_id)
+            });
             for child in &descendants {
                 self.authorize(&tree, child, action)?;
             }
@@ -422,18 +408,13 @@ impl Documents {
             let batch = (!restoring).then(|| Uuid::new_v4().to_string());
             let mut root_row = None;
             for row in std::iter::once(root).chain(descendants) {
-                let updated = docs::update_document(
+                let updated = docs::set_trash(
                     &self.scope,
                     &row.id,
-                    ScopedChanges::default()
-                        .set(Document::deleted_at, (!restoring).then_some(now))?
-                        .set(
-                            Document::deleted_by,
-                            (!restoring).then(|| self.actor.clone()),
-                        )?
-                        .set(Document::trash_batch_id, batch.clone())?
-                        .set(Document::updated_at, now)?
-                        .set(Document::content_token, new_token())?,
+                    batch.as_deref(),
+                    &self.actor,
+                    now,
+                    new_token(),
                 )
                 .await?;
                 let kind = if restoring {
@@ -477,13 +458,14 @@ impl Documents {
         base: Option<&str>,
     ) -> laravel::Result<Save> {
         docs::mutate(&self.scope, async || {
-            let tree = Tree::load(&self.scope).await?;
+            let tree = Tree::scoped(&self.scope).await?;
             let doc = tree.find(id, Some(false))?;
             self.authorize(&tree, doc, "document.write")?;
+            let doc = docs::document(&self.scope, id).await?;
             let snapshot = docs::version(&self.scope, id, version).await?;
-            if base != Some(version_token(doc).as_str()) {
+            if base != Some(version_token(&doc).as_str()) {
                 return Ok(Save::Conflict {
-                    current: tree.take(id)?,
+                    current: doc,
                     missing_base: base.is_none(),
                 });
             }
@@ -491,17 +473,8 @@ impl Documents {
                 "Auto-saved before restoring version {}",
                 snapshot.version_number
             );
-            docs::snapshot(&self.scope, doc, &self.actor, Some(&description)).await?;
-            let updated = docs::update_document(
-                &self.scope,
-                id,
-                ScopedChanges::default()
-                    .set(Document::content, snapshot.content)?
-                    .set(Document::content_format, snapshot.content_format)?
-                    .set(Document::content_token, new_token())?
-                    .set(Document::updated_at, Timestamp::now())?,
-            )
-            .await?;
+            docs::snapshot(&self.scope, &doc, &self.actor, Some(&description)).await?;
+            let updated = docs::replace_content(&self.scope, id, snapshot, new_token()).await?;
             self.event("document.version_restored", id, version).await?;
             Ok(Save::Saved(updated))
         })

@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::{
     domains::docs::version_token,
     models::{
-        docs::{Comment, Document, Version},
+        docs::{Comment, Document, DocumentHeader, Version},
         workspace_scope::WorkspaceScope,
         workspaces,
     },
@@ -21,11 +21,8 @@ use crate::{
 pub(super) struct Authors(BTreeMap<String, Value>);
 
 impl Authors {
-    pub async fn load<'a>(
-        scope: &WorkspaceScope,
-        ids: impl IntoIterator<Item = &'a str>,
-    ) -> laravel::Result<Self> {
-        let ids = ids.into_iter().map(str::to_owned).collect::<BTreeSet<_>>();
+    pub async fn assemble(scope: &WorkspaceScope, ids: Vec<String>) -> laravel::Result<Self> {
+        let ids = ids.into_iter().collect::<BTreeSet<_>>();
         let participants =
             workspaces::participants(scope, &ids.into_iter().collect::<Vec<_>>()).await?;
         Ok(Self(participants.into_iter().map(|author| {
@@ -43,14 +40,21 @@ pub(super) fn timestamp(value: Option<Timestamp>) -> Option<String> {
     value.map(|time| time.to_string())
 }
 
-pub(super) fn summary(doc: &Document, authors: &Authors) -> Value {
-    json!({
-        "id": doc.id, "title": doc.title, "parent_id": doc.parent_id,
-        "is_folder": doc.is_folder, "is_system": doc.is_system,
-        "color": doc.color, "icon": doc.icon, "author": authors.get(&doc.author_id),
-        "created_at": timestamp(doc.created_at), "updated_at": timestamp(doc.updated_at),
-        "deleted_at": timestamp(doc.deleted_at)
-    })
+// Keep summary fields identical with either the metadata or full row projection.
+macro_rules! summary {
+    ($doc:ident, $authors:ident) => {
+        json!({
+            "id": $doc.id, "title": $doc.title, "parent_id": $doc.parent_id,
+            "is_folder": $doc.is_folder, "is_system": $doc.is_system,
+            "color": $doc.color, "icon": $doc.icon, "author": $authors.get(&$doc.author_id),
+            "created_at": timestamp($doc.created_at), "updated_at": timestamp($doc.updated_at),
+            "deleted_at": timestamp($doc.deleted_at)
+        })
+    };
+}
+
+pub(super) fn summary(doc: &DocumentHeader, authors: &Authors) -> Value {
+    summary!(doc, authors)
 }
 
 /// A single resource or precondition problem with its current strong ETag.
@@ -59,9 +63,9 @@ pub(super) async fn document(
     doc: Document,
     status: StatusCode,
 ) -> laravel::Result<Response> {
-    let authors = Authors::load(scope, [doc.author_id.as_str()]).await?;
+    let authors = Authors::assemble(scope, vec![doc.author_id.clone()]).await?;
     let token = version_token(&doc);
-    let mut body = summary(&doc, &authors);
+    let mut body = summary!(doc, authors);
     body["content"] = json!(doc.content);
     body["content_format"] = json!(doc.content_format);
     body["version"] = json!(token);

@@ -1,8 +1,10 @@
 //! Exercise document version guards and hierarchy through the bundled API.
 
-use laravel::testing::{TestResponse, prelude::*};
+use laravel::testing::{TestRequest, TestResponse, prelude::*};
 use serde_json::json;
 
+#[path = "support/identity.rs"]
+mod identity;
 #[path = "support/openapi.rs"]
 mod openapi;
 use openapi::assert_response as conforms;
@@ -80,6 +82,17 @@ async fn format_only_write_invalidates_base_and_restores_snapshot(app: Applicati
         200,
     );
     let version = history.json()["data"][0]["id"].as_str().unwrap().to_owned();
+    let snapshot = app
+        .get(format!("{url}/versions/{version}"))
+        .with_cookies_from(&cookies)
+        .await;
+    conforms(
+        &snapshot,
+        "get",
+        "/workspaces/{workspace}/documents/{document}/versions/{version}",
+        200,
+    )
+    .assert_json_path("content_format", "html");
     let restored = app
         .post(format!("{url}/versions/{version}/restore"))
         .with_cookies_from(&cookies)
@@ -217,4 +230,163 @@ async fn tree_search_comments_and_batch_restore(app: Application) {
     .await
     .unwrap();
     assert_eq!(events, Some(2));
+}
+
+#[laravel::test]
+async fn attachment_download_rechecks_the_document_and_file_placement(app: Application) {
+    // A grant can be used without the session, but cannot outlive document access.
+    let (base, cookies) = setup(&app).await;
+    let xsrf = cookies.cookie("XSRF-TOKEN").unwrap();
+    let created = app
+        .post(&base)
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", &xsrf)
+        .json(json!({"title": "Notes"}))
+        .await;
+    let path = format!(
+        "{base}/{}/attachments",
+        created.json()["id"].as_str().unwrap()
+    );
+    const ATTACHMENTS: &str = "/workspaces/{workspace}/documents/{document}/attachments";
+    const ATTACHMENT: &str =
+        "/workspaces/{workspace}/documents/{document}/attachments/{attachment}";
+    const GRANT: &str =
+        "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download-url";
+    let uploaded = app
+        .post(&path)
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", &xsrf)
+        .header("content-type", "multipart/form-data; boundary=docs-test")
+        .body(concat!(
+            "--docs-test\r\n",
+            "Content-Disposition: form-data; name=\"file\"; filename=\"notes.txt\"\r\n",
+            "Content-Type: text/plain\r\n\r\n",
+            "private notes\r\n",
+            "--docs-test--\r\n",
+        ))
+        .await;
+    conforms(&uploaded, "post", ATTACHMENTS, 201);
+    let attachment = uploaded.json();
+    let detail = format!("{path}/{}", attachment["id"].as_str().unwrap());
+    let download = attachment["download_url"].as_str().unwrap();
+    let page = app.get(&path).with_cookies_from(&cookies).await;
+    conforms(&page, "get", ATTACHMENTS, 200);
+    let metadata = app.get(&detail).with_cookies_from(&cookies).await;
+    conforms(&metadata, "get", ATTACHMENT, 200);
+    let bytes = app.get(download).with_cookies_from(&cookies).await;
+    conforms(
+        &bytes,
+        "get",
+        "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download",
+        200,
+    );
+    assert_eq!(bytes.text(), "private notes");
+    assert_eq!(bytes.header("x-content-type-options"), Some("nosniff"));
+    assert_eq!(bytes.header("cache-control"), Some("private, no-store"));
+    assert!(
+        bytes
+            .header("content-disposition")
+            .unwrap()
+            .contains("notes.txt")
+    );
+
+    let grant = app
+        .post(format!("{detail}/download-url"))
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", &xsrf)
+        .await;
+    conforms(&grant, "post", GRANT, 200);
+    let granted = grant.json();
+    let signed = url::Url::parse(granted["url"].as_str().unwrap()).unwrap();
+    let request = format!("{}?{}", signed.path(), signed.query().unwrap());
+    let bytes = app.get(&request).await;
+    conforms(
+        &bytes,
+        "get",
+        "/document-attachment-downloads/{workspace}/{document}/{attachment}",
+        200,
+    );
+    assert_eq!(bytes.text(), "private notes");
+    app.get(format!("{request}&tamper=yes"))
+        .await
+        .assert_status(403);
+
+    let deleted = app
+        .delete(&detail)
+        .with_cookies_from(&cookies)
+        .header("x-xsrf-token", &xsrf)
+        .await;
+    conforms(&deleted, "delete", ATTACHMENT, 204);
+    app.get(&request).await.assert_status(404);
+    app.get(download)
+        .with_cookies_from(&cookies)
+        .await
+        .assert_status(404);
+}
+
+fn acting(request: TestRequest, actor: &str) -> TestRequest {
+    request
+        .with_session(app::testing::acting_as(actor))
+        .with_session(json!({"_token": "docs-test-xsrf"}))
+        .header("x-xsrf-token", "docs-test-xsrf")
+}
+
+#[laravel::test]
+async fn sharing_is_inherited_and_admin_cannot_bypass_it(app: Application) {
+    // A readable folder can contain a child individually shared with someone
+    // else. Recursive mutation must fail before touching even the folder.
+    let workspace = laravel::str::Uuid::new_v4();
+    for (actor, role) in [
+        ("doc-owner", "member"),
+        ("doc-admin", "admin"),
+        ("doc-reader", "member"),
+    ] {
+        identity::actor_in_workspace(actor, workspace, role)
+            .await
+            .unwrap();
+    }
+    let base = format!("/api/v1/workspaces/{workspace}/documents");
+    let folder = acting(app.post(&base), "doc-owner")
+        .json(json!({"title": "Folder", "is_folder": true}))
+        .await;
+    conforms(&folder, "post", COLLECTION, 201);
+    let folder_id = folder.json()["id"].as_str().unwrap().to_owned();
+    let document = acting(app.post(&base), "doc-owner")
+        .json(
+            json!({"title": "Hidden match", "parent_id": folder_id, "viewer_ids": ["doc-reader"]}),
+        )
+        .await;
+    conforms(&document, "post", COLLECTION, 201);
+    let url = format!("{base}/{}", document.json()["id"].as_str().unwrap());
+
+    let readable = acting(app.get(&url), "doc-reader").await;
+    conforms(&readable, "get", DOCUMENT, 200);
+    let denied_edit = acting(app.patch(&url), "doc-reader")
+        .json(json!({"title": "Cannot edit"}))
+        .await;
+    conforms(&denied_edit, "patch", DOCUMENT, 403)
+        .assert_json_path("code", "document_editor_required");
+
+    let concealed = acting(app.get(&url), "doc-admin").await;
+    conforms(&concealed, "get", DOCUMENT, 404).assert_json_path("code", "not_found");
+    for suffix in ["comments", "versions", "attachments"] {
+        acting(app.get(format!("{url}/{suffix}")), "doc-admin")
+            .await
+            .assert_status(404);
+    }
+    let search = acting(app.get(format!("{base}/search?query=match")), "doc-admin").await;
+    conforms(
+        &search,
+        "get",
+        "/workspaces/{workspace}/documents/search",
+        200,
+    )
+    .assert_json_path("data", json!([]));
+    let folder_url = format!("{base}/{folder_id}");
+    let denied_trash = acting(app.delete(&folder_url), "doc-admin").await;
+    conforms(&denied_trash, "delete", DOCUMENT, 404);
+    acting(app.get(&folder_url), "doc-admin")
+        .await
+        .assert_status(200);
+    acting(app.get(&url), "doc-owner").await.assert_status(200);
 }

@@ -1,5 +1,5 @@
-//! Workspace Files metadata shared by normal files and chat uploads.
-//! Chat resolves the attachment and its channel before calling this repository.
+//! Workspace Files metadata shared by normal files, chat uploads and Docs.
+//! Each placement service checks its resource policy before returning bytes.
 
 use laravel::{
     model::{Column, model},
@@ -22,10 +22,13 @@ pub struct WorkspaceFile {
     pub size: Option<i64>,
     pub owner_id: String,
     pub deleted_at: Option<Timestamp>,
+    pub deleted_by: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
     /// Access to an attachment upload is mediated by its chat placement.
     pub chat_attachment_only: bool,
+    /// A document placement must authorize reads; exclude from general Files views.
+    pub document_attachment_only: bool,
 }
 
 impl ScopedModel for WorkspaceFile {
@@ -64,6 +67,22 @@ pub async fn insert_file(
     scope: &WorkspaceScope,
     data: NewFile<'_>,
 ) -> laravel::Result<WorkspaceFile> {
+    insert(scope, data, false).await
+}
+
+/// Insert a File accessible only through a Docs attachment placement.
+pub(crate) async fn insert_document_file(
+    scope: &WorkspaceScope,
+    data: NewFile<'_>,
+) -> laravel::Result<WorkspaceFile> {
+    insert(scope, data, true).await
+}
+
+async fn insert(
+    scope: &WorkspaceScope,
+    data: NewFile<'_>,
+    document_attachment_only: bool,
+) -> laravel::Result<WorkspaceFile> {
     let now = Timestamp::now();
     WorkspaceScope::create(
         scope,
@@ -80,9 +99,38 @@ pub async fn insert_file(
                 WorkspaceFile::chat_attachment_only,
                 data.chat_attachment_only,
             )?
+            .set(
+                WorkspaceFile::document_attachment_only,
+                document_attachment_only,
+            )?
             .set(WorkspaceFile::created_at, now)?
             .set(WorkspaceFile::updated_at, now)?,
     )
     .await?
     .ok_or_else(|| laravel::Error::msg("Workspace File insert did not return a row."))
+}
+
+/// Retain the uploaded bytes in governed Files trash after revoking the placement.
+pub(crate) async fn trash_document_file(
+    scope: &WorkspaceScope,
+    id: &str,
+    actor: &str,
+) -> laravel::Result<()> {
+    let Some(file) = file(scope, id).await? else {
+        return Ok(());
+    };
+    if !file.document_attachment_only {
+        return Err(laravel::abort(404));
+    }
+    let now = Timestamp::now();
+    WorkspaceScope::update(
+        scope,
+        file.id,
+        ScopedChanges::default()
+            .set(WorkspaceFile::deleted_at, now)?
+            .set(WorkspaceFile::updated_at, now)?
+            .set(WorkspaceFile::deleted_by, actor)?,
+    )
+    .await?;
+    Ok(())
 }

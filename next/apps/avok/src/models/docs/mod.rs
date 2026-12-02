@@ -1,10 +1,15 @@
 //! Persistence for the document tree and its directly owned child records.
 
 use laravel::{
-    db,
     model::{Column, model},
     str::Uuid,
     time::Timestamp,
+};
+
+mod writes;
+
+pub(crate) use writes::{
+    edit_document, insert_comment, insert_document, replace_content, set_trash, update_comment,
 };
 
 use super::{
@@ -41,6 +46,32 @@ impl ScopedModel for Document {
 }
 
 impl WorkspaceOwned for Document {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+
+/// Tree/search projection. Policy and pagination never load document bodies.
+#[model(table = "documents")]
+pub struct DocumentHeader {
+    pub id: String,
+    pub workspace_id: Uuid,
+    pub title: String,
+    pub author_id: String,
+    pub parent_id: Option<String>,
+    pub is_folder: bool,
+    pub is_system: bool,
+    pub color: Option<String>,
+    pub icon: Option<String>,
+    pub created_at: Option<Timestamp>,
+    pub updated_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
+    pub trash_batch_id: Option<String>,
+}
+
+impl ScopedModel for DocumentHeader {
+    type Owner = Direct;
+}
+
+impl WorkspaceOwned for DocumentHeader {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
@@ -86,6 +117,7 @@ pub struct Version {
 /// Attachment placement. The associated Files record owns new uploads.
 #[model(table = "document_attachments")]
 pub struct Attachment {
+    pub file_id: Option<String>,
     pub id: String,
     pub document_id: String,
     pub filename: String,
@@ -122,35 +154,17 @@ pub(crate) async fn mutate<T>(
 }
 
 /// Load the workspace's document graph, including ancestry in trash.
-pub(crate) async fn tree(scope: &WorkspaceScope) -> laravel::Result<Vec<Document>> {
+async fn tree(scope: &WorkspaceScope) -> laravel::Result<Vec<DocumentHeader>> {
     scope
-        .query::<Document>()
-        .order_by(Document::id.asc())
+        .query::<DocumentHeader>()
+        .order_by(DocumentHeader::id.asc())
         .get()
         .await
 }
 
 /// Load sharing restrictions for the scoped graph.
-pub(crate) async fn permissions(scope: &WorkspaceScope) -> laravel::Result<Vec<Permission>> {
+async fn permissions(scope: &WorkspaceScope) -> laravel::Result<Vec<Permission>> {
     scope.query::<Permission>().get().await
-}
-
-/// Insert a workspace-owned document at an already authorized destination.
-pub(crate) async fn insert_document(
-    scope: &WorkspaceScope,
-    changes: ScopedChanges<Document>,
-) -> laravel::Result<Document> {
-    inserted(WorkspaceScope::create(scope, Uuid::new_v4().to_string(), (), changes).await?)
-}
-
-/// Write columns selected by the domain and reload the row.
-pub(crate) async fn update_document(
-    scope: &WorkspaceScope,
-    id: &str,
-    changes: ScopedChanges<Document>,
-) -> laravel::Result<Document> {
-    WorkspaceScope::update(scope, id.to_owned(), changes).await?;
-    found(scope.find::<Document>(id.to_owned()).await?)
 }
 
 /// Attach one validated principal and role to a document.
@@ -265,28 +279,6 @@ pub(crate) async fn comment(
     )
 }
 
-/// Create a comment after the domain has checked the reply target and its policy.
-pub(crate) async fn insert_comment(
-    scope: &WorkspaceScope,
-    doc: &str,
-    changes: ScopedChanges<Comment>,
-) -> laravel::Result<Comment> {
-    inserted(
-        WorkspaceScope::create(scope, Uuid::new_v4().to_string(), doc.to_owned(), changes).await?,
-    )
-}
-
-/// Update an already authorized comment.
-pub(crate) async fn update_comment(
-    scope: &WorkspaceScope,
-    doc: &str,
-    id: &str,
-    changes: ScopedChanges<Comment>,
-) -> laravel::Result<Comment> {
-    WorkspaceScope::update(scope, id.to_owned(), changes).await?;
-    comment(scope, doc, id).await
-}
-
 /// Remove an already authorized comment and let the existing reply FK apply.
 pub(crate) async fn delete_comment(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
     WorkspaceScope::delete::<Comment>(scope, id.to_owned()).await?;
@@ -304,9 +296,8 @@ fn inserted<T>(result: Option<T>) -> laravel::Result<T> {
 /// Resolve consistent scoped rows and permissions while document writes wait.
 pub(crate) async fn graph(
     scope: &WorkspaceScope,
-) -> laravel::Result<(Vec<Document>, Vec<Permission>)> {
-    db::transaction(async move |_| {
-        global_tables::lock_document_snapshot(scope).await?;
+) -> laravel::Result<(Vec<DocumentHeader>, Vec<Permission>)> {
+    inspect(scope, async || {
         Ok((tree(scope).await?, permissions(scope).await?))
     })
     .await
@@ -317,9 +308,111 @@ pub(crate) async fn inspect<T>(
     scope: &WorkspaceScope,
     read: impl AsyncFnOnce() -> laravel::Result<T>,
 ) -> laravel::Result<T> {
-    db::transaction(async move |_| {
-        global_tables::lock_document_snapshot(scope).await?;
-        read().await
-    })
-    .await
+    global_tables::inspect_document_snapshot(scope, read).await
+}
+
+/// List attachment placements in stable ID order.
+pub(crate) async fn attachments(
+    scope: &WorkspaceScope,
+    doc: &str,
+) -> laravel::Result<Vec<Attachment>> {
+    scope
+        .query::<Attachment>()
+        .filter(Attachment::document_id.eq(doc))
+        .order_by(Attachment::id.asc())
+        .get()
+        .await
+}
+
+/// Resolve a placement through its actual parent document.
+pub(crate) async fn attachment(
+    scope: &WorkspaceScope,
+    doc: &str,
+    id: &str,
+) -> laravel::Result<Attachment> {
+    found(
+        scope
+            .query::<Attachment>()
+            .filter(Attachment::document_id.eq(doc))
+            .filter(Attachment::id.eq(id))
+            .first()
+            .await?,
+    )
+}
+
+/// Attach a newly saved Files record to its document inside the same transaction.
+pub(crate) async fn attach_file(
+    scope: &WorkspaceScope,
+    doc: &str,
+    file: &super::files::WorkspaceFile,
+    path: &str,
+) -> laravel::Result<Attachment> {
+    let now = Timestamp::now();
+    inserted(
+        WorkspaceScope::create(
+            scope,
+            Uuid::new_v4().to_string(),
+            doc.to_owned(),
+            ScopedChanges::default()
+                .set(Attachment::file_id, &file.id)?
+                .set(
+                    Attachment::filename,
+                    path.rsplit('/').next().unwrap_or(&file.id),
+                )?
+                .set(Attachment::original_name, &file.name)?
+                .set(
+                    Attachment::mime_type,
+                    file.mime_type
+                        .as_deref()
+                        .unwrap_or("application/octet-stream"),
+                )?
+                .set(Attachment::size, file.size.unwrap_or_default())?
+                .set(Attachment::url, "")?
+                .set(Attachment::uploaded_by_id, &file.owner_id)?
+                .set(Attachment::created_at, now)?
+                .set(Attachment::updated_at, now)?,
+        )
+        .await?,
+    )
+}
+
+/// Revoke a placement within the authorized workspace.
+pub(crate) async fn delete_attachment(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
+    WorkspaceScope::delete::<Attachment>(scope, id.to_owned()).await?;
+    Ok(())
+}
+
+/// Purge a scoped row after the domain checks the whole affected subtree.
+pub(crate) async fn purge(scope: &WorkspaceScope, id: &str) -> laravel::Result<()> {
+    WorkspaceScope::delete::<Document>(scope, id.to_owned()).await?;
+    Ok(())
+}
+
+/// Load one full record after the caller has checked its resource policy.
+pub(crate) async fn document(scope: &WorkspaceScope, id: &str) -> laravel::Result<Document> {
+    found(scope.find::<Document>(id.to_owned()).await?)
+}
+
+/// Search matching metadata only, using the workspace query and literal text.
+pub(crate) async fn text_matches(
+    scope: &WorkspaceScope,
+    query: &str,
+) -> laravel::Result<Vec<DocumentHeader>> {
+    scope
+        .query::<DocumentHeader>()
+        .filter(DocumentHeader::deleted_at.is_null())
+        .filter(DocumentHeader::is_folder.eq(false))
+        .filter(DocumentHeader::title.contains(query) | Document::content.contains(query))
+        .order_by(DocumentHeader::updated_at.desc())
+        .order_by(DocumentHeader::id.asc())
+        .get()
+        .await
+}
+
+/// Load workspace-scoped persisted folder grants for a trusted runtime actor.
+pub(crate) async fn folder_grants(
+    scope: &WorkspaceScope,
+    actor: &str,
+) -> laravel::Result<opencompany_authz::facts::Context> {
+    global_tables::document_folder_grants(scope, actor).await
 }

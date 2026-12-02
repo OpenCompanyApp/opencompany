@@ -195,6 +195,14 @@ impl Evaluation<'_> {
     /// Retains the ordering of capability and share checks for each
     /// document action, including root creation and comment ownership.
     pub(super) fn document_rule(&self, rule: Rule, trace: &mut Vec<String>) -> RuleResult {
+        if matches!(self.actor, Actor::Agent(_))
+            && let Context::DocumentRuntime {
+                allowed_folders,
+                denied_folders,
+            } = &self.facts.context
+        {
+            return self.runtime_document_rule(rule, allowed_folders, denied_folders, trace);
+        }
         match rule {
             Rule::DocumentCreate => return self.document_create(trace),
             Rule::DocumentCommentManage => return self.document_manage_comment(trace),
@@ -229,6 +237,95 @@ impl Evaluation<'_> {
             }
             _ => Err(deny("unknown_action", "This is not a document action.")),
         }
+    }
+
+    /// Match the VFS folder policy after workspace membership. The engine's
+    /// principal intersection runs afterward with the ordinary human rules.
+    fn runtime_document_rule(
+        &self,
+        rule: Rule,
+        allowed_folders: &[String],
+        denied_folders: &[String],
+        trace: &mut Vec<String>,
+    ) -> RuleResult {
+        let doc = match self.resource_kind() {
+            Some(ResourceKind::Document(doc)) => doc,
+            Some(ResourceKind::DocumentComment {
+                document: Some(doc),
+                ..
+            }) if matches!(rule, Rule::DocumentCommentManage) => doc,
+            Some(ResourceKind::Workspace) if matches!(rule, Rule::DocumentCreate) => {
+                return Err(deny(
+                    "document_folder_grant_required",
+                    "Agent writes require a granted document folder.",
+                ));
+            }
+            _ => return Err(mismatch("This action needs a document.")),
+        };
+        if doc
+            .chain
+            .iter()
+            .any(|node| denied_folders.contains(&node.id))
+        {
+            return Err(deny(
+                "document_folder_denied",
+                "A folder grant denies access to this document.",
+            ));
+        }
+        let folders = if doc.is_folder {
+            &doc.chain[..]
+        } else {
+            doc.chain.get(1..).unwrap_or_default()
+        };
+        let covered = folders
+            .iter()
+            .any(|node| allowed_folders.contains(&node.id));
+        if !allowed_folders.is_empty() && !covered {
+            return Err(deny(
+                "document_folder_denied",
+                "This document is outside the agent's granted folders.",
+            ));
+        }
+        self.document_shares(doc, false, trace)?;
+        if matches!(rule, Rule::DocumentRead) {
+            return Ok(allow(
+                "document_readable",
+                "The actor can read this document.",
+            ));
+        }
+        if doc.is_system {
+            return Err(deny(
+                "system_document",
+                "Agent identity and memory documents change through their own APIs.",
+            ));
+        }
+        if !covered {
+            return Err(deny(
+                "document_folder_grant_required",
+                "Agent writes require a granted document folder.",
+            ));
+        }
+        if matches!(rule, Rule::DocumentCreate) && !doc.is_folder {
+            return Err(deny(
+                "document_parent_not_folder",
+                "Documents can only be created inside a folder.",
+            ));
+        }
+        if matches!(rule, Rule::DocumentComment) {
+            return Ok(allow(
+                "document_commentable",
+                "The actor can comment in this folder.",
+            ));
+        }
+        if matches!(self.resource_kind(), Some(ResourceKind::DocumentComment { owner_id: Some(owner), .. }) if owner == self.id)
+        {
+            return Ok(allow("comment_owner", "The actor wrote this comment."));
+        }
+        self.document_shares(doc, true, trace)?;
+        Ok(allow(
+            "document_writable",
+            "The actor can edit this document.",
+        ))
     }
 
     /// Root create needs workspace write. Nested create additionally needs a

@@ -26,6 +26,9 @@ impl ClientSettings {
     }
 }
 
+/// Workspace API upload limit advertised to clients.
+pub(crate) const MAX_FILE_SIZE_BYTES: u64 = 100 * 1024 * 1024;
+
 /// The ClientConfig resource in the client-config OpenAPI area.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -78,7 +81,7 @@ pub(crate) async fn show(
             url: settings.realtime_url.clone(),
         },
         uploads: UploadConfig {
-            max_file_size_bytes: 100 * 1024 * 1024,
+            max_file_size_bytes: MAX_FILE_SIZE_BYTES,
         },
     }))
 }

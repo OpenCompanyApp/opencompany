@@ -12,20 +12,20 @@ use super::Documents;
 use crate::{
     http::api_v1::{ErrorCode, problem},
     models::{
-        docs::{self, Document},
+        docs::{self, DocumentHeader},
         workspace_scope::WorkspaceScope,
     },
 };
 
 /// Scoped graph snapshot. Mutation callers load this after their workspace lock.
 pub(super) struct Tree {
-    documents: BTreeMap<String, Document>,
+    documents: BTreeMap<String, DocumentHeader>,
     shares: BTreeMap<String, BTreeMap<String, ShareRole>>,
 }
 
 impl Tree {
     /// Load document rows and shares in bounded query count, regardless of depth.
-    pub(super) async fn load(scope: &WorkspaceScope) -> laravel::Result<Self> {
+    pub(super) async fn scoped(scope: &WorkspaceScope) -> laravel::Result<Self> {
         let mut shares = BTreeMap::<_, BTreeMap<_, _>>::new();
         // Keep the hierarchy and its shares on the same side of each mutation.
         let (documents, permissions) = docs::graph(scope).await?;
@@ -50,7 +50,7 @@ impl Tree {
     }
 
     /// Resolve within a requested trash state, with identical failures for missing IDs.
-    pub(super) fn find(&self, id: &str, trashed: Option<bool>) -> laravel::Result<&Document> {
+    pub(super) fn find(&self, id: &str, trashed: Option<bool>) -> laravel::Result<&DocumentHeader> {
         self.documents
             .get(id)
             .filter(|doc| trashed.is_none_or(|value| doc.deleted_at.is_some() == value))
@@ -58,12 +58,12 @@ impl Tree {
     }
 
     /// Transfer the authorized row to the caller.
-    pub(super) fn take(mut self, id: &str) -> laravel::Result<Document> {
+    pub(super) fn take(&mut self, id: &str) -> laravel::Result<DocumentHeader> {
         self.documents.remove(id).ok_or_else(|| laravel::abort(404))
     }
 
     /// Fail closed on cycles or an invalid parent outside the authorized graph.
-    pub(super) fn ancestry(&self, id: &str) -> laravel::Result<Vec<&Document>> {
+    pub(super) fn ancestry(&self, id: &str) -> laravel::Result<Vec<&DocumentHeader>> {
         let mut seen = BTreeSet::new();
         let mut path = Vec::new();
         let mut current = Some(id);
@@ -78,14 +78,18 @@ impl Tree {
         Ok(path)
     }
 
-    /// Walk live descendants for trash or same-batch descendants for restoration.
-    pub(super) fn descendants(&self, root: &Document, restoring: bool) -> Vec<&Document> {
+    /// Traverse descendants through rows that satisfy the caller's batch filter.
+    pub(super) fn descendants(
+        &self,
+        root: &DocumentHeader,
+        include: impl Fn(&DocumentHeader) -> bool,
+    ) -> Vec<&DocumentHeader> {
         let mut children = BTreeMap::<_, Vec<_>>::new();
-        for row in self.documents.values().filter(|row| {
-            row.deleted_at.is_some() == restoring
-                && (!restoring
-                    || root.trash_batch_id.is_some() && root.trash_batch_id == row.trash_batch_id)
-        }) {
+        for row in self
+            .documents
+            .values()
+            .filter(|row| row.id != root.id && include(row))
+        {
             if let Some(parent) = row.parent_id.as_deref() {
                 children.entry(parent).or_default().push(row);
             }
@@ -108,8 +112,8 @@ impl Tree {
     pub(super) fn into_visible(
         mut self,
         caller: &Documents,
-        filter: impl Fn(&Document) -> bool,
-    ) -> Vec<Document> {
+        filter: impl Fn(&DocumentHeader) -> bool,
+    ) -> Vec<DocumentHeader> {
         let readable = self
             .documents
             .values()
@@ -122,7 +126,7 @@ impl Tree {
             .collect()
     }
 
-    pub(super) fn facts(&self, doc: &Document) -> laravel::Result<DocumentFacts> {
+    pub(super) fn facts(&self, doc: &DocumentHeader) -> laravel::Result<DocumentFacts> {
         Ok(DocumentFacts {
             is_folder: doc.is_folder,
             is_system: doc.is_system,
@@ -145,7 +149,7 @@ impl Documents {
     pub(super) fn authorize(
         &self,
         tree: &Tree,
-        doc: &Document,
+        doc: &DocumentHeader,
         action: &str,
     ) -> laravel::Result<()> {
         let resource = self.resource(&doc.id, ResourceKind::Document(tree.facts(doc)?));

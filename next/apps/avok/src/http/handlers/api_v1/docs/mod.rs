@@ -1,5 +1,6 @@
 //! HTTP adapters for the Docs OpenAPI area.
 
+pub(crate) mod attachments;
 mod pagination;
 mod resource;
 
@@ -87,10 +88,14 @@ pub(crate) async fn search(
 async fn summarize(
     scope: &WorkspaceScope,
     page: Page,
-    rows: Vec<crate::models::docs::Document>,
+    rows: Vec<crate::models::docs::DocumentHeader>,
 ) -> laravel::Result<JsonPage> {
     let (data, meta) = page.slice(rows, |doc| &doc.id)?;
-    let authors = Authors::load(scope, data.iter().map(|doc| doc.author_id.as_str())).await?;
+    let authors = Authors::assemble(
+        scope,
+        data.iter().map(|doc| doc.author_id.clone()).collect(),
+    )
+    .await?;
     Ok(Json(CursorPage {
         data: data
             .iter()
@@ -113,7 +118,7 @@ pub(crate) async fn show(
 }
 
 /// Create at an authorized destination and project the initial revision.
-pub(crate) async fn create(
+pub(crate) async fn store(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     request: Request,
@@ -125,7 +130,7 @@ pub(crate) async fn create(
 }
 
 /// Edit or move a document under its content precondition.
-pub(crate) async fn update(
+pub(crate) async fn patch(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(target): Params<Target>,
@@ -173,9 +178,9 @@ pub(crate) async fn versions(
         .versions(&target.document)
         .await?;
     let (data, meta) = page.slice(rows, |version| &version.id)?;
-    let authors = Authors::load(
+    let authors = Authors::assemble(
         workspace.scope(),
-        data.iter().map(|row| row.author_id.as_str()),
+        data.iter().map(|row| row.author_id.clone()).collect(),
     )
     .await?;
     Ok(Json(CursorPage {
@@ -196,7 +201,7 @@ pub(crate) async fn version(
     let row = Documents::for_http(&workspace, &principal)
         .version(&target.document, target.version()?)
         .await?;
-    let authors = Authors::load(workspace.scope(), [&row.author_id[..]]).await?;
+    let authors = Authors::assemble(workspace.scope(), vec![row.author_id.clone()]).await?;
     Ok(Json(resource::version(row, &authors)))
 }
 
@@ -336,13 +341,12 @@ async fn comment_resource(scope: &WorkspaceScope, row: Comment) -> laravel::Resu
 }
 
 async fn comment_authors(scope: &WorkspaceScope, comments: &[Comment]) -> laravel::Result<Authors> {
-    Authors::load(
-        scope,
-        comments.iter().flat_map(|row| {
-            std::iter::once(row.author_id.as_str()).chain(row.resolved_by_id.as_deref())
-        }),
-    )
-    .await
+    let mut ids = Vec::with_capacity(comments.len() * 2);
+    for row in comments {
+        ids.push(row.author_id.clone());
+        ids.extend(row.resolved_by_id.clone());
+    }
+    Authors::assemble(scope, ids).await
 }
 
 /// Decode the spec shape while preserving the distinction between null and omitted.
