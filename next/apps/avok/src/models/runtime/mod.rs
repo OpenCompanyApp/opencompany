@@ -5,7 +5,7 @@ mod executions;
 pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, response_steps};
 mod runs;
 pub(crate) use runs::{
-    dispatch_due, ensure_chat_task, heartbeat_tool, reserve_dispatch, task_prompt,
+    dispatch_due, ensure_chat_task, heartbeat_tool, overview_tasks, reserve_dispatch, task_prompt,
 };
 
 pub use runs::{
@@ -26,10 +26,9 @@ pub(crate) async fn running_scopes()
 }
 
 mod providers;
-pub(crate) use providers::provider_settings;
+pub(crate) use providers::{integration_keys, provider_settings, seed_model_settings};
 
-mod permissions;
-pub(crate) use permissions::tool_permission;
+pub(crate) use super::agents::grants::tool_permission;
 
 mod journal;
 pub(crate) use journal::record_compaction_usage;

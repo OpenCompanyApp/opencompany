@@ -10,7 +10,6 @@ use std::time::Duration;
 use app::{
     domains::events::{
         Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute, Gateway,
-        PresenceChange,
     },
     models::workspace_scope::WorkspaceScope,
 };
@@ -508,12 +507,20 @@ async fn sse_controls_and_volatile_frames_and_per_recipient_filtering() {
             recv_sse(&mut response, &mut buffer).await else { panic!("missing presence snapshot"); };
         assert!(members.is_empty());
         assert_eq!(seq.get(), 1);
+        let pulse = |presence: &str| web.client
+            .put(format!("{}{}/people/me/presence", web.origin, web.path))
+            .header("Cookie", &web.cookie)
+            .header("Origin", &web.origin)
+            .header("X-XSRF-TOKEN", &web.xsrf)
+            .json(&json!({"presence": presence}))
+            .send();
         let member = PresenceMember { user_id: id(&web.user), name: "Stream tester".into(), presence: id("online") };
-        app.gateway.presence(&scope, PresenceChange::Upsert { member: member.clone(), audience: EventAudience::Workspace }).unwrap();
+        assert_eq!(pulse("online").await.unwrap().status(), StatusCode::NO_CONTENT);
         assert!(matches!(recv_sse(&mut response, &mut buffer).await,
             ServerFrame::Ephemeral { stream_id: stream, seq, update: Ephemeral::PresenceUpsert { member: received }, .. }
             if stream == stream_id && seq.get() == 2 && member == received));
-        app.gateway.presence(&scope, PresenceChange::Remove { user_id: id(&web.user) }).unwrap();
+        assert_eq!(pulse("online").await.unwrap().status(), StatusCode::NO_CONTENT);
+        assert_eq!(pulse("offline").await.unwrap().status(), StatusCode::NO_CONTENT);
         assert!(matches!(recv_sse(&mut response, &mut buffer).await,
             ServerFrame::Ephemeral { stream_id: stream, seq, update: Ephemeral::PresenceRemove { user_id }, .. }
             if stream == stream_id && seq.get() == 3 && user_id == id(&web.user)));

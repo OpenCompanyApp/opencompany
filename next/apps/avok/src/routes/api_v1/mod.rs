@@ -13,11 +13,13 @@ macro_rules! areas {
 
 areas!(
     auth,
+    agents,
     chat,
     client_config,
     docs,
     invitations,
     me,
+    people,
     realtime,
     setup,
     tables_lists,

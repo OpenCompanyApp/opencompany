@@ -39,6 +39,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let ingress = http::middleware::Ingress::from_env(&env)?;
     let event_log = EventLog::from_env(&env);
     let runtime_defaults = Arc::new(RuntimeDefaults::from_env(&env));
+    let agent_catalog = crate::domains::agents::catalog::AgentCatalog {
+        catalog: opencompany_ai::Catalog::bundled()?,
+        defaults: crate::domains::runtime::providers::ProviderDefaults::from_env(&env),
+    };
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = config::vault::Vault::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
@@ -77,6 +81,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(spa)
                 .instance(client_settings)
                 .instance(event_log)
+                .instance(agent_catalog)
                 .instance(stream_gateway)
                 .instance(Accounts);
             services.singleton(move |app| {
@@ -123,6 +128,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                                 http::handlers::api_v1::auth::verify_email,
                             );
                         });
+                    router.get(
+                        "/agent-avatars/{avatar}",
+                        http::handlers::api_v1::agents::avatar,
+                    );
                     router.post(PEER_PATH, http::handlers::api_v1::realtime::peer);
                     router.fallback(http::handlers::spa::serve);
                 });

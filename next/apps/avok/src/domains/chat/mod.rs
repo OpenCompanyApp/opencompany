@@ -6,6 +6,7 @@ use std::{collections::BTreeSet, fmt};
 mod access;
 mod attachments;
 mod channels;
+pub(crate) use channels::join_general;
 mod messages;
 mod presence;
 mod runtime;
@@ -82,7 +83,7 @@ impl<'a> MessageDraft<'a> {
     }
 }
 
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.trim().is_empty() && id.chars().count() <= 255 && !id.contains('\0')
 }
 

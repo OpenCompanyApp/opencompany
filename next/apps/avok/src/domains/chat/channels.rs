@@ -232,3 +232,19 @@ pub async fn unread_count(access: &ChatAccess<'_>, channel_id: &str) -> laravel:
     }
     Ok(0)
 }
+
+/// Join the new agent to the conventional public channel, when present.
+/// Caller provisions the agent and owns the transaction.
+pub(crate) async fn join_general(
+    scope: &crate::models::workspace_scope::WorkspaceScope,
+    agent: &str,
+) -> laravel::Result<()> {
+    if let Some(channel) = chat::channel_candidates(scope, Some(ChannelKind::Public), None)
+        .await?
+        .into_iter()
+        .find(|channel| channel.name == "general")
+    {
+        chat::insert_member(scope, &channel.id, agent, ChannelRole::Member).await?;
+    }
+    Ok(())
+}

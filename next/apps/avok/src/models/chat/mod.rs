@@ -2,6 +2,7 @@
 //! before loading children or opening a mutation transaction.
 
 mod channels;
+pub(crate) use channels::remove_direct_pairs;
 mod messages;
 mod status;
 

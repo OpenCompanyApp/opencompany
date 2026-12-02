@@ -1,9 +1,12 @@
 //! Request handlers and typed resources grouped by OpenAPI area.
 
+pub(crate) mod agents;
 pub(crate) mod chat;
 pub(crate) mod client_config;
+mod directory_page;
 pub(crate) mod docs;
 pub(crate) mod identity;
+pub(crate) mod people;
 
 /// Render a generic 404 regardless of whether a missing path resembles a
 /// workspace resource path.

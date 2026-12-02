@@ -309,3 +309,20 @@ pub async fn insert_dm(
 fn sorted_pair<'a>(a: &'a str, b: &'a str) -> [&'a str; 2] {
     if a <= b { [a, b] } else { [b, a] }
 }
+
+/// Remove direct-pair indexes before deleting an agent. The channels and
+/// message history keep their normal retention lifecycle.
+pub(crate) async fn remove_direct_pairs(
+    scope: &WorkspaceScope,
+    agent: &str,
+) -> laravel::Result<()> {
+    let matches = scope
+        .query::<DirectMessage>()
+        .filter(DirectMessage::user1_id.eq(agent) | DirectMessage::user2_id.eq(agent))
+        .get()
+        .await?;
+    for pair in matches {
+        WorkspaceScope::delete::<DirectMessage>(scope, pair.id).await?;
+    }
+    Ok(())
+}

@@ -217,6 +217,16 @@ impl EphemeralBus {
         let roster = state.roster.entry(workspace).or_default();
         let (update, audience) = match change {
             PresenceChange::Upsert { member, audience } => {
+                if roster
+                    .get(&member.user_id)
+                    .is_some_and(|(current, current_audience)| {
+                        current.name == member.name
+                            && current.presence == member.presence
+                            && current_audience == &audience
+                    })
+                {
+                    return Ok(());
+                }
                 let update = Ephemeral::PresenceUpsert {
                     member: member.clone(),
                 };
