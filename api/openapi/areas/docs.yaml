@@ -220,6 +220,21 @@ paths:
       - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
       - {$ref: '#/components/parameters/DocumentId'}
       - {$ref: '#/components/parameters/CommentId'}
+    get:
+      operationId: getDocumentComment
+      summary: Read one comment or reply
+      tags: [Documents]
+      responses:
+        '200':
+          description: The requested comment or reply.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DocumentComment'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
     patch:
       operationId: updateDocumentComment
       summary: Edit or resolve a comment

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Domain\Docs\Application\Documents;
 use App\Http\Controllers\Controller;
 use App\Models\Document;
+use App\Models\DocumentVersion;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 
@@ -13,7 +14,7 @@ class DocumentVersionController extends Controller
 {
     public function __construct(private readonly Documents $documents) {}
 
-    /** @return Collection<int, \App\Models\DocumentVersion> */
+    /** @return Collection<int, DocumentVersion> */
     public function index(Request $request, string $documentId): Collection
     {
         return $this->documents->authorized($request->user(), $documentId)->versions()->with('author')->orderByDesc('version_number')->get();

@@ -19,6 +19,7 @@ Route::prefix('documents')->group(function (): void {
 
         Route::get('/comments', [DocumentCommentController::class, 'index']);
         Route::post('/comments', [DocumentCommentController::class, 'store']);
+        Route::get('/comments/{comment}', [DocumentCommentController::class, 'show']);
         Route::patch('/comments/{comment}', [DocumentCommentController::class, 'update']);
         Route::delete('/comments/{comment}', [DocumentCommentController::class, 'destroy']);
 

@@ -11,6 +11,7 @@ use App\Models\WorkspaceMember;
 use App\Services\Memory\DocumentIndexingService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -73,7 +74,7 @@ class Documents
     public function search(User $actor, string $query): Collection
     {
         if (strlen($query) < 2) {
-            return new Collection();
+            return new Collection;
         }
 
         try {
@@ -130,7 +131,7 @@ class Documents
      * Create a document and its optional sharing rows atomically. Share IDs must
      * belong to this workspace. An editor grant takes precedence over a viewer grant.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     public function create(User $actor, array $data): Document
     {
@@ -141,9 +142,7 @@ class Documents
                 array_fill_keys($data['editor_ids'] ?? [], 'editor'),
             );
             if ($this->outsideWorkspace(array_keys($shares)) !== []) {
-                throw ValidationException::withMessages([
-                    'sharing' => 'Documents can only be shared with people and agents of this workspace.',
-                ]);
+                throw (new ModelNotFoundException)->setModel(User::class);
             }
 
             $document = Document::create([
@@ -171,7 +170,8 @@ class Documents
      * Check the same content token as VFS under the same row lock. An optional
      * snapshot captures the previous state in the transaction that changes it.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
+     *
      * @throws DocumentVersionMismatch
      */
     public function update(User $actor, string $id, array $data, ?string $baseVersion): Document
@@ -190,7 +190,8 @@ class Documents
                 $this->authorization->authorize($actor, 'document.create', $parent ?? workspace());
             }
 
-            if ($baseVersion !== null && $baseVersion !== '' || array_key_exists('content', $data) || array_key_exists('content_format', $data)) {
+            $changesContent = array_key_exists('content', $data) || array_key_exists('content_format', $data);
+            if ($changesContent || ($baseVersion !== null && $baseVersion !== '')) {
                 $this->checkVersion($document, $baseVersion);
             }
             if (($data['save_version'] ?? false) && $document->content !== '') {
@@ -293,7 +294,7 @@ class Documents
             return;
         }
 
-        $descendants = new Collection();
+        $descendants = new Collection;
         $frontier = [$document->id];
         $seen = [$document->id => true];
         while ($frontier !== []) {

@@ -148,6 +148,8 @@ class DocsContractTest extends TestCase
         $page = $this->assertOpenApi($this->getJson($url.'?limit=1'), 'GET', self::COMMENTS, 200)->assertJsonCount(1, 'data');
         $this->assertOpenApi($this->getJson($url.'?limit=1&cursor='.$page->json('meta.next_cursor')), 'GET', self::COMMENTS, 200)
             ->assertJsonPath('meta.has_more', false);
+        $this->assertOpenApi($this->getJson($url.'/'.$reply), 'GET', self::COMMENTS.'/{comment}', 200)
+            ->assertJsonPath('parent_id', $parent);
         $this->assertOpenApi($this->patchJson($url.'/'.$parent), 'PATCH', self::COMMENTS.'/{comment}', 422);
         $this->assertOpenApi($this->patchJson($url.'/'.$parent, ['resolved' => true]), 'PATCH', self::COMMENTS.'/{comment}', 200)
             ->assertJsonPath('resolved', true);
@@ -179,10 +181,10 @@ class DocsContractTest extends TestCase
 
         // AssertsOpenApi validates exact media types. Arbitrary binary types
         // use the OpenAPI wildcard and are verified here with their wire headers.
-        $this->assertAttachmentDownload($this->get($first->json('download_url')), 'fixture');
+        $this->assertAttachmentDownload($this->get($first->json('download_url')), self::ATTACHMENTS.'/{attachment}/download', 'fixture');
         $grant = $this->assertOpenApi($this->postJson($file.'/download-url'), 'POST', self::ATTACHMENTS.'/{attachment}/download-url', 200)->json('url');
         auth()->forgetGuards();
-        $this->assertAttachmentDownload($this->get($grant), 'fixture');
+        $this->assertAttachmentDownload($this->get($grant), '/document-attachment-downloads/{workspace}/{document}/{attachment}', 'fixture');
         $this->assertOpenApi($this->get($grant.'&tamper=yes'), 'GET', '/document-attachment-downloads/{workspace}/{document}/{attachment}', 403);
         $this->travel(6)->minutes();
         $this->assertOpenApi($this->get($grant), 'GET', '/document-attachment-downloads/{workspace}/{document}/{attachment}', 403);
@@ -193,32 +195,26 @@ class DocsContractTest extends TestCase
 
     public function test_authentication_scope_and_workspace_write_guard_cover_every_route(): void
     {
-        $this->assertOpenApi($this->get($this->base), 'GET', self::COLLECTION, 401)->assertJsonPath('code', 'unauthenticated');
         $actor = User::factory()->create();
         WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $actor->id, 'role' => 'viewer']);
-        $this->actingAs($actor);
         $foreign = Workspace::create(['name' => 'Private', 'slug' => 'private']);
-        $this->assertOpenApi($this->getJson('/api/v1/workspaces/'.$foreign->id.'/documents'), 'GET', self::COLLECTION, 404);
         $foreignDoc = Document::factory()->create(['workspace_id' => $foreign->id, 'author_id' => $actor->id]);
-        $this->assertOpenApi($this->getJson($this->base.'/'.$foreignDoc->id), 'GET', self::DOCUMENT, 404);
+        $operations = $this->workspaceOperations();
 
-        foreach ($this->openApi()->paths as $path => $operations) {
-            if (! str_starts_with($path, self::COLLECTION)) {
-                continue;
-            }
+        foreach ($operations as [$method, $path]) {
+            $url = $this->operationUrl($path, $this->workspace->id, $foreignDoc->id);
+            $this->assertOpenApi($this->json($method, $url), $method, $path, 401)->assertJsonPath('code', 'unauthenticated');
+        }
 
-            $url = '/api/v1'.strtr($path, [
-                '{workspace}' => $this->workspace->id,
-                '{document}' => 'missing',
-                '{attachment}' => 'missing',
-                '{comment}' => 'missing',
-                '{version}' => 'missing',
-            ]);
-            foreach ($operations as $method => $operation) {
-                if (in_array($method, ['post', 'patch', 'delete'], true)) {
-                    $this->assertOpenApi($this->json($method, $url), $method, $path, 403)
-                        ->assertJsonPath('code', 'role_read_only');
-                }
+        $this->actingAs($actor);
+        foreach ($operations as [$method, $path]) {
+            $foreignUrl = $this->operationUrl($path, $foreign->id, $foreignDoc->id);
+            $this->assertOpenApi($this->json($method, $foreignUrl), $method, $path, 404)->assertJsonPath('code', 'not_found');
+            $localUrl = $this->operationUrl($path, $this->workspace->id, $foreignDoc->id);
+            if ($method !== 'get') {
+                $this->assertOpenApi($this->json($method, $localUrl), $method, $path, 403)->assertJsonPath('code', 'role_read_only');
+            } elseif (str_contains($path, '{document}')) {
+                $this->assertOpenApi($this->json($method, $localUrl), $method, $path, 404)->assertJsonPath('code', 'not_found');
             }
         }
         $this->assertOpenApi($this->getJson($this->base), 'GET', self::COLLECTION, 200);
@@ -232,6 +228,11 @@ class DocsContractTest extends TestCase
         $this->actingAs($editor);
         $this->actingAs($viewer);
         $this->actingAs($owner);
+        $foreignActor = User::factory()->create();
+        $this->assertOpenApi(
+            $this->postJson($this->base, ['title' => 'Foreign share', 'viewer_ids' => [$foreignActor->id]]),
+            'POST', self::COLLECTION, 404,
+        );
 
         $folder = $this->createDocument(['title' => 'Private folder', 'is_folder' => true, 'editor_ids' => [$editor->id], 'viewer_ids' => [$viewer->id]])->json('id');
         $child = $this->createDocument(['title' => 'Protected child', 'parent_id' => $folder, 'viewer_ids' => [$viewer->id]])->json('id');
@@ -253,15 +254,53 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi($this->deleteJson($this->base.'/'.$folder), 'DELETE', self::DOCUMENT, 204);
     }
 
+    /** @return list<array{string, string}> */
+    private function workspaceOperations(): array
+    {
+        $operations = [];
+        foreach ($this->openApi()->paths as $path => $pathItem) {
+            if (! str_starts_with($path, self::COLLECTION)) {
+                continue;
+            }
+
+            foreach ($pathItem as $method => $definition) {
+                if (in_array($method, ['get', 'post', 'patch', 'delete'], true)) {
+                    $operations[] = [$method, $path];
+                }
+            }
+        }
+
+        return $operations;
+    }
+
+    private function operationUrl(string $path, string $workspace, string $document): string
+    {
+        return '/api/v1'.strtr($path, [
+            '{workspace}' => $workspace,
+            '{document}' => $document,
+            '{attachment}' => 'missing',
+            '{comment}' => 'missing',
+            '{version}' => 'missing',
+        ]);
+    }
+
     /** @param array<string, mixed> $data */
     private function createDocument(array $data): TestResponse
     {
         return $this->assertOpenApi($this->postJson($this->base, $data), 'POST', self::COLLECTION, 201);
     }
 
-    private function assertAttachmentDownload(TestResponse $response, string $bytes): void
+    private function assertAttachmentDownload(TestResponse $response, string $path, string $bytes): void
     {
-        $response->assertOk()->assertHeader('Content-Type', 'text/plain')->assertHeader('X-Content-Type-Options', 'nosniff')
+        $schema = $this->resolveOpenApiRef($this->openApi()->paths->{$path}->get->responses->{'200'});
+        self::assertSame('binary', $schema->content->{'*/*'}->schema->format);
+        foreach (array_keys((array) $schema->headers) as $header) {
+            $response->assertHeader($header);
+        }
+
+        $mimeType = explode(';', (string) $response->headers->get('Content-Type'), 2)[0];
+        self::assertSame('text/plain', $mimeType);
+        $response->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertDownload('notes.txt')->assertStreamedContent($bytes);
     }
 }

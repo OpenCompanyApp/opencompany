@@ -3,6 +3,7 @@
 namespace App\Domain\Docs\Application;
 
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Models\Document;
 use App\Models\DocumentComment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,18 +17,18 @@ class DocumentComments
         private readonly AuthorizationService $authorization,
     ) {}
 
-    /** @return HasMany<DocumentComment, \App\Models\Document> */
+    /** @return HasMany<DocumentComment, Document> */
     public function query(User $actor, string $id): HasMany
     {
         return $this->documents->authorized($actor, $id)->comments()->with(['author', 'resolvedBy']);
     }
 
     /** Resolve the reply target through the same document before persisting a comment. */
-    public function create(User $actor, string $id, string $content, ?string $parentId, bool $legacy = false): DocumentComment
+    public function create(User $actor, string $id, string $content, ?string $parentId): DocumentComment
     {
         $document = $this->documents->authorized($actor, $id, 'document.comment');
-        if ($parentId !== null && ! $document->comments()->whereKey($parentId)->exists()) {
-            abort($legacy ? 422 : 404, 'The comment replied to is not on this document.');
+        if ($parentId !== null) {
+            $document->comments()->findOrFail($parentId);
         }
 
         return $document->comments()->create([

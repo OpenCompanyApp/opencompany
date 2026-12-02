@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\V1\Docs;
 
-use App\Http\Requests\V1\CursorRequest;
-
 /** Filters the workspace tree without overloading root and all-descendant queries. */
-class ListDocumentsRequest extends CursorRequest
+class ListDocumentsRequest extends DocumentCursorRequest
 {
     public function rules(): array
     {

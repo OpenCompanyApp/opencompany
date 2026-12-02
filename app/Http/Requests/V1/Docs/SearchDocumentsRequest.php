@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\V1\Docs;
 
-use App\Http\Requests\V1\CursorRequest;
-
 /** Validates the query used by both semantic and fallback content search. */
-class SearchDocumentsRequest extends CursorRequest
+class SearchDocumentsRequest extends DocumentCursorRequest
 {
     public function rules(): array
     {

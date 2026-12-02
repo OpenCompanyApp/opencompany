@@ -25,7 +25,7 @@ class DocumentController
 
     public function index(ListDocumentsRequest $request): CursorResourceCollection
     {
-        $cursor = $request->cursor(['id' => self::validId(...)]);
+        $cursor = $request->documentCursor();
         $page = $this->documents->visibleQuery(
             $request->actor(),
             $request->validated('state') === 'trashed',
@@ -41,7 +41,7 @@ class DocumentController
      */
     public function search(SearchDocumentsRequest $request): CursorResourceCollection
     {
-        $cursor = Cursor::fromEncoded($request->cursor(['id' => self::validId(...)]));
+        $cursor = Cursor::fromEncoded($request->documentCursor());
         $matches = $this->documents->search($request->actor(), $request->validated('query'));
         $backwards = $cursor !== null && $cursor->pointsToPreviousItems();
         if ($backwards) {
@@ -92,10 +92,5 @@ class DocumentController
     public function restore(EmptyRequest $request, string $workspace, string $document): DocumentResource
     {
         return new DocumentResource($this->documents->restore($request->actor(), $document)->load('author'));
-    }
-
-    public static function validId(mixed $id): bool
-    {
-        return is_string($id) && $id !== '' && strlen($id) <= 255;
     }
 }

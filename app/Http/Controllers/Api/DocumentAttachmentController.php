@@ -14,7 +14,7 @@ class DocumentAttachmentController extends Controller
 {
     public function __construct(private readonly DocumentAttachments $attachments) {}
 
-    /** @return Collection<int, \App\Models\DocumentAttachment> */
+    /** @return Collection<int, DocumentAttachment> */
     public function index(Request $request, string $documentId): Collection
     {
         return $this->attachments->query($request->user(), $documentId)->orderByDesc('created_at')->get();

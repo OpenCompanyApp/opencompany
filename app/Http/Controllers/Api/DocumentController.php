@@ -6,7 +6,10 @@ use App\Domain\Docs\Application\Documents;
 use App\Domain\Docs\Application\DocumentVersionMismatch;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DocumentResource;
+use App\Models\Document;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +19,7 @@ class DocumentController extends Controller
 {
     public function __construct(private readonly Documents $documents) {}
 
-    /** @return Collection<int, \App\Models\Document> */
+    /** @return Collection<int, Document> */
     public function index(Request $request): Collection
     {
         return $this->documents->readable($request->user(), $this->documents->query()
@@ -24,7 +27,7 @@ class DocumentController extends Controller
             ->orderByDesc('updated_at')->get());
     }
 
-    /** @return Collection<int, \App\Models\Document> */
+    /** @return Collection<int, Document> */
     public function search(Request $request): Collection
     {
         return $this->documents->search($request->user(), trim($request->input('q', '')))->load('author');
@@ -48,8 +51,15 @@ class DocumentController extends Controller
                 'viewer_ids' => (array) $request->input('viewerIds', []),
                 'editor_ids' => (array) $request->input('editorIds', []),
             ]);
-        } catch (ValidationException $failure) {
-            return response()->json(['message' => $failure->getMessage(), 'error' => 'target_not_in_workspace'], 422);
+        } catch (ModelNotFoundException $failure) {
+            if ($failure->getModel() !== User::class) {
+                throw $failure;
+            }
+
+            return response()->json([
+                'message' => 'Documents can only be shared with people and agents of this workspace.',
+                'error' => 'target_not_in_workspace',
+            ], 422);
         }
 
         return new DocumentResource($document->load(['author', 'permissions.user']));

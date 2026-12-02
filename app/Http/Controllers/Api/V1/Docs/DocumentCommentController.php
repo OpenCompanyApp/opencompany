@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Docs;
 
 use App\Domain\Docs\Application\DocumentComments;
-use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\Docs\CreateCommentRequest;
+use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\UpdateCommentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
@@ -17,9 +17,9 @@ class DocumentCommentController
 {
     public function __construct(private readonly DocumentComments $comments) {}
 
-    public function index(CursorRequest $request, string $workspace, string $document): CursorResourceCollection
+    public function index(DocumentCursorRequest $request, string $workspace, string $document): CursorResourceCollection
     {
-        $cursor = $request->cursor(['id' => DocumentController::validId(...)]);
+        $cursor = $request->documentCursor();
         $page = $this->comments->query($request->actor(), $document)
             ->orderBy('id')->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
@@ -36,6 +36,11 @@ class DocumentCommentController
         );
 
         return (new DocumentCommentResource($comment))->response()->setStatusCode(201);
+    }
+
+    public function show(EmptyRequest $request, string $workspace, string $document, string $comment): DocumentCommentResource
+    {
+        return new DocumentCommentResource($this->comments->query($request->actor(), $document)->findOrFail($comment));
     }
 
     public function update(UpdateCommentRequest $request, string $workspace, string $document, string $comment): DocumentCommentResource

@@ -6,6 +6,7 @@ use App\Domain\Docs\Application\DocumentComments;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentComment;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,7 +15,7 @@ class DocumentCommentController extends Controller
 {
     public function __construct(private readonly DocumentComments $comments) {}
 
-    /** @return Collection<int, \App\Models\DocumentComment> */
+    /** @return Collection<int, DocumentComment> */
     public function index(Request $request, string $documentId): Collection
     {
         return $this->comments->query($request->user(), $documentId)->with('parent')->orderBy('created_at')->get();
@@ -22,7 +23,15 @@ class DocumentCommentController extends Controller
 
     public function store(Request $request, string $documentId): DocumentComment
     {
-        return $this->comments->create($request->user(), $documentId, $request->input('content'), $request->input('parentId'), legacy: true);
+        try {
+            return $this->comments->create($request->user(), $documentId, $request->input('content'), $request->input('parentId'));
+        } catch (ModelNotFoundException $failure) {
+            if ($failure->getModel() !== DocumentComment::class) {
+                throw $failure;
+            }
+
+            abort(422, 'The comment replied to is not on this document.');
+        }
     }
 
     public function update(Request $request, string $documentId, string $commentId): DocumentComment

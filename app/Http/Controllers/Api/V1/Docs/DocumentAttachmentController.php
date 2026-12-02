@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Docs;
 
 use App\Domain\Docs\Application\DocumentAttachments;
-use App\Http\Requests\V1\CursorRequest;
+use App\Http\Requests\V1\Docs\DocumentCursorRequest;
 use App\Http\Requests\V1\Docs\UploadAttachmentRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
@@ -22,9 +22,9 @@ class DocumentAttachmentController
 {
     public function __construct(private readonly DocumentAttachments $attachments) {}
 
-    public function index(CursorRequest $request, string $workspace, string $document): CursorResourceCollection
+    public function index(DocumentCursorRequest $request, string $workspace, string $document): CursorResourceCollection
     {
-        $cursor = $request->cursor(['id' => DocumentController::validId(...)]);
+        $cursor = $request->documentCursor();
         $page = $this->attachments->query($request->actor(), $document)
             ->orderBy('id')->cursorPaginate($request->limit(), ['*'], 'cursor', $cursor);
 
