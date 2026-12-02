@@ -115,6 +115,11 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .await
         .assert_ok()
         .assert_see("Avok fixture");
+    // A Telegram launch uses its own client entry point and never mounts the web shell.
+    app.get("/next/telegram/mini-app?panel=approvals")
+        .await
+        .assert_ok()
+        .assert_see("Avok Telegram fixture");
     app.get("/next/assets/app.js")
         .await
         .assert_ok()
