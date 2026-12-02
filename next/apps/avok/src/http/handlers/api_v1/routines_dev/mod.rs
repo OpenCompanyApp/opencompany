@@ -119,6 +119,8 @@ pub(crate) async fn trash(
     let data = page.into_items().into_iter().map(|row| json!({
         "id": row.id, "name": row.name, "deleted_at": row.deleted_at.map(|time| time.to_string()),
         "purge_in_progress": false,
+        "expired_awaiting_purge_approval": false,
+        "purge_approval_id": null,
     })).collect();
     Ok(Json(CursorPage { data, meta }))
 }
