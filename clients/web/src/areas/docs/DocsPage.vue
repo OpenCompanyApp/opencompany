@@ -40,6 +40,7 @@
 
     <!-- Document List Sidebar - Desktop always visible, Mobile as overlay -->
     <aside
+      aria-label="Document list"
       :class="[
         'border-r border-neutral-200 dark:border-neutral-700 flex flex-col shrink-0 bg-white dark:bg-neutral-900',
         'fixed inset-0 top-14 z-30 md:relative md:top-auto md:w-56',
@@ -49,6 +50,7 @@
       <!-- Mobile close button -->
       <button
         class="md:hidden absolute top-3 right-3 p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 z-10"
+        aria-label="Close document list"
         @click="showMobileDocList = false"
       >
         <Icon name="ph:x" class="w-5 h-5 text-neutral-500 dark:text-neutral-300" />

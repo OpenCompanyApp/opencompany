@@ -19,18 +19,22 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   else await expect(page.locator('html')).not.toHaveClass(/dark/)
 
   const search = page.getByPlaceholder('Search documents...')
+  const tree = page.getByRole('complementary', { name: 'Document list' })
   await search.fill('lighthouse')
-  await expect(page.getByText('Docs Fixture', { exact: true }).first()).toBeVisible()
+  await expect(tree.getByText('Docs Fixture', { exact: true })).toBeVisible()
   await search.clear()
 
   await page.getByRole('button', { name: 'Create document or folder' }).click()
+  const created = page.waitForResponse(response => response.url().endsWith('/documents')
+    && response.request().method() === 'POST' && response.status() === 201)
   await page.getByRole('menuitem', { name: 'New Document' }).click()
-  const untitled = page.getByRole('heading', { name: 'Untitled Document', exact: true })
-  await untitled.dblclick()
+  const { id } = await (await created).json()
+  const viewer = page.locator(`[data-document-id="${id}"]`)
+  await viewer.getByRole('heading', { name: 'Untitled Document', exact: true }).dblclick()
   const title = `Docs Browser ${randomUUID().slice(0, 8)}`
-  await page.getByPlaceholder('Untitled Document').fill(title)
-  await page.getByPlaceholder('Untitled Document').press('Enter')
-  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await viewer.getByPlaceholder('Untitled Document').fill(title)
+  await viewer.getByPlaceholder('Untitled Document').press('Enter')
+  await expect(viewer.getByRole('heading', { name: title })).toBeVisible()
 
   const editor = page.locator('.tiptap[contenteditable="true"]')
   await editor.fill('An autosaved document.')
@@ -44,9 +48,12 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   await page.getByRole('button', { name: 'Close comments' }).click()
 
   await page.getByRole('button', { name: 'Attachments', exact: true }).click()
+  const uploaded = page.waitForResponse(response => response.url().endsWith('/attachments')
+    && response.request().method() === 'POST' && response.status() === 201)
   await page.locator('input[type="file"]').setInputFiles({
     name: 'fixture.txt', mimeType: 'text/plain', buffer: Buffer.from('Docs attachment fixture'),
   })
+  await uploaded
   const link = page.getByRole('link', { name: 'fixture.txt' })
   await expect(link).toBeVisible()
   const download = page.waitForEvent('download')
@@ -59,8 +66,11 @@ test('searches and edits a document, adds a comment, and downloads an attachment
   await page.getByText(title, { exact: true }).first().click()
   await expect(editor).toContainText('An autosaved document.')
   await page.getByRole('button', { name: 'Document options' }).click()
+  const deleted = page.waitForResponse(response => response.url().endsWith(`/documents/${id}`)
+    && response.request().method() === 'DELETE' && response.status() === 204)
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await deleted
   await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
 })
 
@@ -96,7 +106,7 @@ test('keeps the local draft and stops autosave when the server version changes',
   const staleWrite = page.waitForResponse(response => response.url().endsWith(url) && response.request().method() === 'PATCH')
   await editor.fill('Unsaved local draft')
   expect((await staleWrite).status()).toBe(412)
-  await expect(page.getByRole('status').filter({ hasText: 'Conflict' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Changed elsewhere' })).toBeVisible()
   await expect(editor).toContainText('Unsaved local draft')
   const persisted = await page.request.get(url, { headers })
   expect((await persisted.json()).content).toBe('<p>External edit</p>')
@@ -106,7 +116,7 @@ test('opens the mobile tree and compares a stored version', async ({ page }) => 
   await openDocs(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Docs', exact: true }).click()
-  await page.getByText('Docs Fixture', { exact: true }).first().click()
+  await page.getByRole('complementary', { name: 'Document list' }).getByText('Docs Fixture', { exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Docs Fixture', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Document options' }).click()
   await page.getByRole('menuitem', { name: 'Version history', exact: true }).click()

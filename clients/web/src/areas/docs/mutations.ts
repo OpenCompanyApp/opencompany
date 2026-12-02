@@ -2,11 +2,32 @@ import { useMutation } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import { docsKeys } from './queries'
-import type { DocumentInput, DocumentPatch, DocumentRecord } from './types'
+import type { DocumentAttachment, DocumentInput, DocumentPatch, DocumentRecord, DocumentSummary } from './types'
 
 export interface DocumentTarget {
   workspace: string
   document: string
+}
+
+/** Drop the confirmed trash batch from all loaded tree and search snapshots. */
+function documentSubtree(root: string, tree: DocumentSummary[]): Set<string> {
+  const children = new Map<string, string[]>()
+  for (const { id, parent_id } of tree) {
+    if (!parent_id) continue
+    const siblings = children.get(parent_id) ?? []
+    siblings.push(id)
+    children.set(parent_id, siblings)
+  }
+
+  const affected = new Set<string>()
+  const pending = [root]
+  while (pending.length) {
+    const id = pending.pop()!
+    if (affected.has(id)) continue
+    affected.add(id)
+    pending.push(...(children.get(id) ?? []))
+  }
+  return affected
 }
 
 export function useDocumentMutations() {
@@ -42,8 +63,12 @@ export function useDocumentMutations() {
         await api.DELETE('/workspaces/{workspace}/documents/{document}', { params: { path } })
       },
       onSuccess: (_, { workspace, document }) => {
-        queries.removeQueries({ queryKey: docsKeys.detail(workspace, document) })
-        return invalidateLists(workspace)
+        const tree = queries.getQueryData<DocumentSummary[]>(docsKeys.list(workspace)) ?? []
+        const removed = documentSubtree(document, tree)
+        queries.setQueriesData<DocumentSummary[]>({ queryKey: docsKeys.lists(workspace) }, existing =>
+          existing?.filter(item => !removed.has(item.id)))
+        for (const id of removed) queries.removeQueries({ queryKey: docsKeys.detail(workspace, id) })
+        void invalidateLists(workspace)
       },
     }),
     restoreVersion: useMutation({
@@ -94,7 +119,7 @@ export function useCommentMutations() {
 
 export function useAttachmentMutations() {
   const { api, queries } = useRuntime()
-  const refresh = (_: unknown, { workspace, document }: DocumentTarget) =>
+  const refresh = ({ workspace, document }: DocumentTarget) =>
     queries.invalidateQueries({ queryKey: docsKeys.attachments(workspace, document) })
 
   return {
@@ -108,13 +133,21 @@ export function useAttachmentMutations() {
           bodySerializer: () => multipart,
         }))
       },
-      onSuccess: refresh,
+      onSuccess: (attachment, target) => {
+        const key = docsKeys.attachments(target.workspace, target.document)
+        queries.setQueryData<DocumentAttachment[]>(key, existing => [...(existing ?? []).filter(item => item.id !== attachment.id), attachment])
+        void refresh(target)
+      },
     }),
     remove: useMutation({
       mutationFn: async (path: DocumentTarget & { attachment: string }) => {
         await api.DELETE('/workspaces/{workspace}/documents/{document}/attachments/{attachment}', { params: { path } })
       },
-      onSuccess: refresh,
+      onSuccess: (_, target) => {
+        const key = docsKeys.attachments(target.workspace, target.document)
+        queries.setQueryData<DocumentAttachment[]>(key, existing => existing?.filter(item => item.id !== target.attachment))
+        void refresh(target)
+      },
     }),
   }
 }

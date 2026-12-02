@@ -1,5 +1,5 @@
 <template>
-  <div :class="containerClasses">
+  <div :class="containerClasses" :data-document-id="document?.id">
     <!-- Loading State -->
     <template v-if="loading">
       <DocViewerSkeleton />

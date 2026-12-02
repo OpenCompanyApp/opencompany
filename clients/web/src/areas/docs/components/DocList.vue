@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="p-3 border-b border-neutral-200 dark:border-neutral-700">
       <!-- Title Row -->
-      <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center justify-between mb-3 pr-10 md:pr-0">
         <div>
           <h2 class="text-sm font-semibold text-neutral-900 dark:text-white">{{ title }}</h2>
           <p v-if="!loading" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
@@ -44,6 +44,7 @@
           v-if="searchQuery"
           type="button"
           class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+          aria-label="Clear search"
           @click="searchQuery = ''"
         >
           <Icon name="ph:x" class="w-3 h-3 text-neutral-400" />

@@ -139,9 +139,16 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         };
         Route::get('/lists', $redirectTablesAndLists)->name('lists');
 
-        // Documents
+        // Keep old Docs links and shortcuts working during the SPA migration.
         Route::get('/docs', function () {
-            return Inertia::render('Docs');
+            $slug = rawurlencode((string) request()->route('workspace_slug'));
+            $path = SpaLinks::path("w/{$slug}/docs");
+            $query = (string) request()->server('QUERY_STRING', '');
+            $destination = $path.($query === '' ? '' : '?'.$query);
+
+            // A plain visit redirects with 302. Inertia links need the
+            // protocol handoff so the browser loads the SPA as a new page.
+            return Inertia::location(redirect()->to($destination));
         })->name('docs');
 
         // Bookmarks keep their original query bytes. Inertia navigation uses

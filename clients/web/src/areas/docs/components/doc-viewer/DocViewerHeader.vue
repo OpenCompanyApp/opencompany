@@ -134,7 +134,6 @@
                 :placeholder="title"
                 @keydown.enter="saveTitle"
                 @keydown.escape="cancelTitleEdit"
-                @blur="saveTitle"
               />
               <div class="flex items-center gap-1">
                 <button
@@ -360,7 +359,8 @@
               variant="ghost"
               :class="actionButtonClasses"
               aria-label="Document options"
-              icon="ph:dots-three"
+              icon-left="ph:dots-three"
+              icon-only
             />
           </DropdownMenu>
         </div>
@@ -723,9 +723,8 @@ const startTitleEdit = () => {
 }
 
 const saveTitle = () => {
-  if (editedTitle.value.trim() && editedTitle.value !== props.title) {
-    // Emit would be handled by parent
-  }
+  const title = editedTitle.value.trim()
+  if (title && title !== props.title) emit('title-change', title)
   isEditingTitle.value = false
 }
 

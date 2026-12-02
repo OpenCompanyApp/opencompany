@@ -2,141 +2,127 @@
   <Modal
     :open="open"
     title="Compare Versions"
-    description="Compare document versions side by side"
-    fullscreen
+    size="full"
     @update:open="$emit('update:open', $event)"
   >
-    <template #header>
-      <div class="flex items-center justify-between w-full">
-        <h2 class="text-lg font-semibold text-neutral-900 dark:text-white">Compare Versions</h2>
-        <button
-          class="p-2 text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 rounded-lg transition-colors"
-          @click="$emit('update:open', false)"
+    <!-- Version Selectors -->
+    <div class="mt-4 flex items-center gap-4">
+      <div class="flex-1">
+        <label for="docs-diff-from" class="block text-sm font-medium text-neutral-500 mb-1">From (older)</label>
+        <select
+          id="docs-diff-from"
+          v-model="selectedOldVersion"
+          class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
         >
-          <Icon name="ph:x" class="w-5 h-5" />
-        </button>
+          <option v-for="v in availableOldVersions" :key="v.id" :value="v">
+            Version {{ v.version_number }} - {{ formatDate(v.created_at) }}
+          </option>
+        </select>
       </div>
+      <Icon name="ph:arrow-right" class="w-5 h-5 text-neutral-400 mt-6" />
+      <div class="flex-1">
+        <label for="docs-diff-to" class="block text-sm font-medium text-neutral-500 mb-1">To (newer)</label>
+        <select
+          id="docs-diff-to"
+          v-model="selectedNewVersion"
+          class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
+        >
+          <option :value="null">
+            Current - {{ formatDate(currentDocument?.updatedAt) }}
+          </option>
+          <option v-for="v in availableNewVersions" :key="v.id" :value="v">
+            Version {{ v.version_number }} - {{ formatDate(v.created_at) }}
+          </option>
+        </select>
+      </div>
+    </div>
+    <!-- Stats -->
+    <div v-if="diffStats" class="flex justify-end gap-3 text-sm py-2">
+      <span class="text-green-600">+{{ diffStats.additions }} added</span>
+      <span class="text-red-600">-{{ diffStats.deletions }} removed</span>
+    </div>
 
-          <!-- Version Selectors -->
-          <div class="mt-4 flex items-center gap-4">
-            <div class="flex-1">
-              <label class="block text-sm font-medium text-neutral-500 mb-1">From (older)</label>
-              <select
-                v-model="selectedOldVersion"
-                class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
-              >
-                <option v-for="v in availableOldVersions" :key="v.id" :value="v">
-                  Version {{ v.version_number }} - {{ formatDate(v.created_at) }}
-                </option>
-              </select>
-            </div>
-            <Icon name="ph:arrow-right" class="w-5 h-5 text-neutral-400 mt-6" />
-            <div class="flex-1">
-              <label class="block text-sm font-medium text-neutral-500 mb-1">To (newer)</label>
-              <select
-                v-model="selectedNewVersion"
-                class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
-              >
-                <option :value="null">
-                  Current - {{ formatDate(currentDocument?.updatedAt) }}
-                </option>
-                <option v-for="v in availableNewVersions" :key="v.id" :value="v">
-                  Version {{ v.version_number }} - {{ formatDate(v.created_at) }}
-                </option>
-              </select>
-            </div>
+    <!-- Diff Content -->
+    <div class="flex-1 overflow-hidden flex">
+      <!-- Side by Side View -->
+      <div class="flex-1 grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-700 overflow-hidden">
+        <!-- Old Version -->
+        <div class="flex flex-col overflow-hidden">
+          <div class="shrink-0 px-4 py-2 bg-red-50 dark:bg-red-950 border-b border-neutral-200 dark:border-neutral-700">
+            <span class="text-sm font-medium text-red-700 dark:text-red-300">
+              {{ selectedOldVersion ? `Version ${selectedOldVersion.version_number}` : 'Previous' }}
+            </span>
+            <span v-if="selectedOldVersion?.author" class="text-xs text-red-600 ml-2">
+              by {{ selectedOldVersion.author.name }}
+            </span>
           </div>
-      </template>
-
-      <template #body>
-        <!-- Diff Content -->
-        <div class="flex-1 overflow-hidden flex">
-          <!-- Stats -->
-          <div v-if="diffStats" class="absolute top-24 right-8 flex items-center gap-3 text-sm">
-            <span class="text-green-600">+{{ diffStats.additions }} added</span>
-            <span class="text-red-600">-{{ diffStats.deletions }} removed</span>
-          </div>
-
-          <!-- Side by Side View -->
-          <div class="flex-1 grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-700 overflow-hidden">
-            <!-- Old Version -->
-            <div class="flex flex-col overflow-hidden">
-              <div class="shrink-0 px-4 py-2 bg-red-50 dark:bg-red-950 border-b border-neutral-200 dark:border-neutral-700">
-                <span class="text-sm font-medium text-red-700 dark:text-red-300">
-                  {{ selectedOldVersion ? `Version ${selectedOldVersion.version_number}` : 'Previous' }}
-                </span>
-                <span v-if="selectedOldVersion?.author" class="text-xs text-red-600 ml-2">
-                  by {{ selectedOldVersion.author.name }}
-                </span>
-              </div>
-              <div class="flex-1 overflow-auto font-mono text-sm">
-                <div
-                  v-for="(line, index) in diffLines"
-                  :key="`old-${index}`"
-                  :class="[
-                    'flex border-b border-neutral-100',
-                    line.type === 'removed' ? 'bg-red-50 dark:bg-red-950' : '',
-                    line.type === 'added' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
-                  ]"
-                >
-                  <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
-                    {{ line.type !== 'added' ? line.oldLineNum : '' }}
-                  </span>
-                  <pre
-                    class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
-                    :class="line.type === 'removed' ? 'text-red-700 dark:text-red-300' : 'text-neutral-700 dark:text-neutral-200'"
-                  >{{ line.type !== 'added' ? line.oldContent : '' }}</pre>
-                </div>
-              </div>
-            </div>
-
-            <!-- New Version -->
-            <div class="flex flex-col overflow-hidden">
-              <div class="shrink-0 px-4 py-2 bg-green-50 dark:bg-green-950 border-b border-neutral-200 dark:border-neutral-700">
-                <span class="text-sm font-medium text-green-700 dark:text-green-300">
-                  {{ isCurrentVersion ? 'Current Version' : `Version ${selectedNewVersion?.version_number}` }}
-                </span>
-                <span v-if="!isCurrentVersion && selectedNewVersion?.author" class="text-xs text-green-600 ml-2">
-                  by {{ selectedNewVersion.author.name }}
-                </span>
-              </div>
-              <div class="flex-1 overflow-auto font-mono text-sm">
-                <div
-                  v-for="(line, index) in diffLines"
-                  :key="`new-${index}`"
-                  :class="[
-                    'flex border-b border-neutral-100',
-                    line.type === 'added' ? 'bg-green-50 dark:bg-green-950' : '',
-                    line.type === 'removed' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
-                  ]"
-                >
-                  <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
-                    {{ line.type !== 'removed' ? line.newLineNum : '' }}
-                  </span>
-                  <pre
-                    class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
-                    :class="line.type === 'added' ? 'text-green-700 dark:text-green-300' : 'text-neutral-700 dark:text-neutral-200'"
-                  >{{ line.type !== 'removed' ? line.newContent : '' }}</pre>
-                </div>
-              </div>
+          <div class="flex-1 overflow-auto font-mono text-sm">
+            <div
+              v-for="(line, index) in diffLines"
+              :key="`old-${index}`"
+              :class="[
+                'flex border-b border-neutral-100',
+                line.type === 'removed' ? 'bg-red-50 dark:bg-red-950' : '',
+                line.type === 'added' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
+              ]"
+            >
+              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
+                {{ line.type !== 'added' ? line.oldLineNum : '' }}
+              </span>
+              <pre
+                class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
+                :class="line.type === 'removed' ? 'text-red-700 dark:text-red-300' : 'text-neutral-700 dark:text-neutral-200'"
+              >{{ line.type !== 'added' ? line.oldContent : '' }}</pre>
             </div>
           </div>
         </div>
-      </template>
 
-      <template #footer>
-        <div class="flex items-center justify-between w-full">
-          <div class="text-sm text-neutral-500">
-            {{ diffLines.length }} lines compared
+        <!-- New Version -->
+        <div class="flex flex-col overflow-hidden">
+          <div class="shrink-0 px-4 py-2 bg-green-50 dark:bg-green-950 border-b border-neutral-200 dark:border-neutral-700">
+            <span class="text-sm font-medium text-green-700 dark:text-green-300">
+              {{ isCurrentVersion ? 'Current Version' : `Version ${selectedNewVersion?.version_number}` }}
+            </span>
+            <span v-if="!isCurrentVersion && selectedNewVersion?.author" class="text-xs text-green-600 ml-2">
+              by {{ selectedNewVersion.author.name }}
+            </span>
           </div>
-          <Button
-            v-if="selectedOldVersion && !readOnly"
-            @click="handleRestore"
-          >
-            Restore to Version {{ selectedOldVersion.version_number }}
-          </Button>
+          <div class="flex-1 overflow-auto font-mono text-sm">
+            <div
+              v-for="(line, index) in diffLines"
+              :key="`new-${index}`"
+              :class="[
+                'flex border-b border-neutral-100',
+                line.type === 'added' ? 'bg-green-50 dark:bg-green-950' : '',
+                line.type === 'removed' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
+              ]"
+            >
+              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
+                {{ line.type !== 'removed' ? line.newLineNum : '' }}
+              </span>
+              <pre
+                class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
+                :class="line.type === 'added' ? 'text-green-700 dark:text-green-300' : 'text-neutral-700 dark:text-neutral-200'"
+              >{{ line.type !== 'removed' ? line.newContent : '' }}</pre>
+            </div>
+          </div>
         </div>
-      </template>
+      </div>
+    </div>
+
+    <template #footer>
+      <div class="flex items-center justify-between w-full">
+        <div class="text-sm text-neutral-500">
+          {{ diffLines.length }} lines compared
+        </div>
+        <Button
+          v-if="selectedOldVersion && !readOnly"
+          @click="handleRestore"
+        >
+          Restore to Version {{ selectedOldVersion.version_number }}
+        </Button>
+      </div>
+    </template>
   </Modal>
 </template>
 

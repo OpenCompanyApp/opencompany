@@ -65,6 +65,9 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi($this->postJson($this->base.'/'.$folderId.'/restore'), 'POST', self::DOCUMENT.'/restore', 200)
             ->assertJsonPath('deleted_at', null);
         $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)->assertJsonPath('parent_id', $folderId);
+        $this->assertOpenApi($this->deleteJson($url), 'DELETE', self::DOCUMENT, 204);
+        $this->assertOpenApi($this->getJson($this->base.'?state=trashed&parent_id='.$folderId), 'GET', self::COLLECTION, 200)
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
     }
 
     public function test_list_and_search_page_only_readable_rows(): void

@@ -46,7 +46,10 @@ class Documents
     public function visibleQuery(User $actor, bool $trashed, ?string $parentId): Builder
     {
         if ($parentId !== null) {
-            $this->authorized($actor, $parentId, trashed: $trashed);
+            // A trashed child can still belong to a live folder. Both parent
+            // states remain subject to the same inherited sharing decision.
+            $parent = Document::forWorkspace()->when($trashed, fn (Builder $query) => $query->withTrashed())->findOrFail($parentId);
+            $this->authorization->authorize($actor, 'document.read', $parent);
         }
 
         $query = $this->query($trashed)->when($parentId !== null, fn (Builder $query) => $query->where('parent_id', $parentId));
