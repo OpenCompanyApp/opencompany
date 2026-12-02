@@ -144,7 +144,9 @@ It is aimed at teams and companies, not individuals.
 ### 3. The VFS is the governed path to company data
 
 - **Without a computer**, the VFS is a complete workspace: an agent can do real file-style work
-  through it alone.
+  through it alone. It reads common binary formats (PDF, Office files, images) as text, offers SQL
+  and rendering, and its shell aims to emulate a computer, while every write is still a governed
+  change set. See [the tier without a computer](planning/computerless-tier.md).
 - **With a computer**, both work together. The VFS is projected into the computer (mount, sync or CLI
   bridge), and every read and write still goes through VFS scoping, resource permissions, write
   policy, approvals and audit. **The computer is never a bypass.**
