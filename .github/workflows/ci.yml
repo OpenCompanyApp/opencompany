@@ -154,31 +154,6 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
 
-  frontend:
-    name: Frontend typecheck and build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Type-check Vue and TypeScript
-        run: npm run typecheck
-
-      # Wayfinder sources are committed; the PHP stage owns regeneration.
-      - name: Build production assets
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: WAYFINDER_SKIP_GENERATE=true npm run build
-
   api-contract:
     name: OpenAPI lint and bundle freshness
     runs-on: ubuntu-24.04

@@ -48,7 +48,6 @@
     "require": {
         "php": "^8.4",
         "bowerbird/ruby-engine": "0.1.0-rc.1",
-        "inertiajs/inertia-laravel": "^2.0",
         "laravel/ai": "^0.6.7",
         "laravel/framework": "^12.0",
         "laravel/octane": "^2.13",
@@ -56,7 +55,6 @@
         "laravel/sanctum": "^4.0",
         "laravel/telescope": "^5.18",
         "laravel/tinker": "^2.10.1",
-        "laravel/wayfinder": "^0.1",
         "league/flysystem-aws-s3-v3": "^3.0",
         "league/flysystem-sftp-v3": "^3.0",
         "opencompany/chatogrator": "^1.1",
@@ -65,8 +63,6 @@
     "require-dev": {
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3.9",
-        "laravel/breeze": "^2.3",
-        "laravel/dusk": "^8.3",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",
@@ -74,7 +70,6 @@
         "nunomaduro/collision": "^8.6",
         "opis/json-schema": "^2.6",
         "pestphp/pest": "^4",
-        "pestphp/pest-plugin-browser": "^4",
         "pestphp/pest-plugin-laravel": "^4",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12"
