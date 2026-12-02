@@ -152,10 +152,10 @@ test('password reset reads the email and token from the email-link URL', async (
 test('table directory links keep the table on reload and report a missing table', async ({ page }) => {
   await signIn(page, spa + workspace + '/tables')
   await page.getByRole('link', { name: /Reference Inventory/ }).click()
-  const name = page.getByText('Reference Inventory', { exact: true })
-  await expect(name).toBeVisible()
+  const name = page.getByRole('textbox', { name: 'Table name' })
+  await expect(name).toHaveValue('Reference Inventory')
   await page.reload()
-  await expect(name).toBeVisible()
+  await expect(name).toHaveValue('Reference Inventory')
   await page.goto(spa + workspace + '/tables/' + missingId)
   await expect(page.getByRole('alert')).toHaveText('Table not found.')
 })

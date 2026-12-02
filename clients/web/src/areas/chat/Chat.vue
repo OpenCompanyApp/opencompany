@@ -112,6 +112,7 @@ const messageLinkError = computed(() => {
   }
   if (messageTarget.isSuccess.value && history.isSuccess.value
     && !history.hasNextPage.value && !linkedMessageLoaded.value) return 'Message not found.'
+  return undefined
 })
 const workspaceStatus = useChatStatus(workspace, selectedId, statusPanelOpen)
 const channels = computed(() => (channelsQuery.data.value ?? []).map(asChannel))
