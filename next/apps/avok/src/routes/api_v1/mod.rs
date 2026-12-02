@@ -15,6 +15,7 @@ areas!(
     auth,
     chat,
     client_config,
+    docs,
     invitations,
     me,
     realtime,

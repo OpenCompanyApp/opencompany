@@ -3,6 +3,7 @@
 pub(crate) mod accounts;
 pub mod chat;
 pub(crate) mod client_config;
+pub mod docs;
 pub mod events;
 pub mod files;
 pub(crate) mod global_tables;

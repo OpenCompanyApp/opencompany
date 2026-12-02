@@ -960,3 +960,13 @@ pub(crate) async fn running_workspaces() -> laravel::Result<Vec<laravel::str::Uu
     .await?;
     rows.iter().map(|row| row.try_get("workspace_id")).collect()
 }
+
+/// Hold a read lock across document-tree and permission queries.
+pub(super) async fn lock_document_snapshot(scope: &WorkspaceScope) -> laravel::Result<()> {
+    let id = scope.id();
+    db::query!("SELECT id FROM public.workspaces WHERE id = {id} FOR SHARE")
+        .scalar::<Uuid>()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    Ok(())
+}
