@@ -241,6 +241,12 @@ final class GovernedPurgeContractTest extends TestCase
         $approval = $this->purge($file, 'files', 202)->json('approval.id');
         $this->actingAs(User::factory()->create());
 
+        $url = $this->url('/approvals/'.$approval.'/decide');
+        $this->postJson($url, ['decision' => 'approved', 'scope' => 'run'])->assertUnprocessable()
+            ->assertJsonPath('errors.scope.0', 'This approval cannot create that exception.');
+        $this->readApproval($approval)->assertJsonPath('status', 'pending');
+        $this->assertDatabaseCount('policy_grants', 0);
+
         $disk = Mockery::mock(Filesystem::class);
         $disk->shouldReceive('delete')->once()->with($file->storage_path)->andReturnFalse();
         $this->mock(FileSystemService::class)->shouldReceive('getDiskForFile')->once()->andReturn($disk);
@@ -248,6 +254,7 @@ final class GovernedPurgeContractTest extends TestCase
         $this->readApproval($approval)->assertJsonPath('status', 'approved')->assertJsonPath('purge.can_retry', true);
         $this->postJson($this->url('/files/'.$file->id.'/restore'))->assertConflict();
         $this->decide($approval, 'rejected', 409);
+        $this->postJson($url, ['decision' => 'approved', 'scope' => 'run'])->assertConflict();
         $this->assertDatabaseMissing('workspace_events', ['type' => 'file.purge', 'subject' => $file->id]);
 
         app()->forgetInstance(FileSystemService::class);
@@ -256,7 +263,8 @@ final class GovernedPurgeContractTest extends TestCase
         $this->artisan('trash:purge-expired')->assertSuccessful();
         $this->assertSoftDeleted($file);
 
-        $this->decide($approval, 'approved', 200)->assertJsonPath('purge.can_retry', false);
+        $this->postJson($url, ['decision' => 'approved', 'scope' => 'once'])->assertOk()
+            ->assertJsonPath('purge.can_retry', false);
         $this->decide($approval, 'approved', 409);
         Storage::disk('local')->assertMissing($file->storage_path);
     }
@@ -351,7 +359,7 @@ final class GovernedPurgeContractTest extends TestCase
     {
         return $this->assertOpenApi(
             $this->deleteJson($this->url('/'.$area.'/'.$item->id.'/purge', $workspace), [], ['Idempotency-Key' => $key ?? (string) Str::uuid()]),
-            'DELETE', '/workspaces/{workspace}/'.$area.'/{'.rtrim($area, 's'). '}/purge', $status,
+            'DELETE', '/workspaces/{workspace}/'.$area.'/{'.rtrim($area, 's').'}/purge', $status,
         );
     }
 
