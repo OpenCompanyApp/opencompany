@@ -32,12 +32,27 @@ pub struct RuntimeApproval {
     pub channel_id: Option<String>,
     pub responded_by_id: Option<String>,
     pub responded_at: Option<Timestamp>,
+    pub expires_at: Option<Timestamp>,
+    pub purge_completed_at: Option<Timestamp>,
     pub tool_execution_context: Option<Value>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
 
 impl RuntimeApproval {
+    /// A pending card stops being actionable at its expiry, even before a sweep.
+    pub(crate) fn effective_status(&self) -> &str {
+        if self.status == "pending"
+            && self
+                .expires_at
+                .is_some_and(|at| at.as_second() <= Timestamp::now().as_second())
+        {
+            "expired"
+        } else {
+            &self.status
+        }
+    }
+
     /// Link a Work resolution to the exact runtime continuation, when present.
     pub fn run_id(&self) -> Option<Uuid> {
         self.tool_execution_context

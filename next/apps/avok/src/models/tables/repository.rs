@@ -52,7 +52,19 @@ pub(crate) async fn set_table_trash(
         id,
         ScopedChanges::default()
             .set(DataTable::deleted_at, deleted)?
+            .set(DataTable::purge_approval_id, None::<String>)?
             .set(DataTable::updated_on, Some(now))?,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Pin the pending decision to the table's currently locked trash visit.
+pub(crate) async fn attach_purge(scope: &WorkspaceScope, id: Uuid, approval: &str) -> Result<()> {
+    WorkspaceScope::update(
+        scope,
+        id,
+        ScopedChanges::default().set(DataTable::purge_approval_id, Some(approval.to_owned()))?,
     )
     .await?;
     Ok(())

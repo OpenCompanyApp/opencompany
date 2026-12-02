@@ -10,7 +10,7 @@ use opencompany_authz::{
 };
 use serde_json::{Value, json};
 
-use super::{WorkAccess, conflict, resolve_actor, timestamp};
+use super::{WorkAccess, conflict, purge, resolve_actor, timestamp};
 use crate::{
     domains::{chat::not_found, events::EventRoute, runtime::approvals::resume_resolved_step},
     http::{
@@ -68,7 +68,7 @@ pub(crate) async fn resolve(
     let responder = access.principal.id();
     let result = scope
         .serialize(async || {
-            let row = repository::lock_approval(scope, id)
+            let mut row = repository::lock_approval(scope, id)
                 .await?
                 .ok_or_else(not_found)?;
             // Refresh membership under the workspace lock before claiming.
@@ -110,14 +110,40 @@ pub(crate) async fn resolve(
                     decision.reason,
                 )));
             }
+            if row.effective_status() == "expired" {
+                if row.status == "pending" {
+                    repository::expire(scope, &mut row).await?;
+                    emit(access, &row, "expired").await?;
+                }
+                return Ok(Err(conflict("This approval has expired.")));
+            }
             if row.status != "pending" {
+                if status == "approved" && purge::file_in_progress(&row) {
+                    return Ok(Ok(row));
+                }
                 return Ok(Err(conflict("This approval has already been resolved.")));
             }
-            let row = repository::claim(scope, id, responder, status).await?;
+            if row.kind == "purge"
+                && status == "approved"
+                && let Err(error) = Box::pin(purge::apply_approved(scope, &row)).await
+            {
+                return match error.status() {
+                    StatusCode::CONFLICT | StatusCode::FORBIDDEN => Ok(Err(error)),
+                    _ => Err(error),
+                };
+            }
+            let mut row = repository::claim(scope, id, responder, status).await?;
+            if row.kind == "purge" && status == "approved" && !purge::file_in_progress(&row) {
+                repository::complete_purge(scope, &mut row).await?;
+            }
             emit(access, &row, "resolved").await?;
             Ok(Ok(row))
         })
         .await??;
+
+    if status == "approved" && purge::file_in_progress(&result) {
+        return Box::pin(purge::finish_approved_file(access, &result.id)).await;
+    }
 
     // Run after commit. This callback cannot lift a manual pause, and handles
     // resolution racing the worker's transition to approval wait.
@@ -154,8 +180,8 @@ pub(crate) async fn resource(
 ) -> laravel::Result<Value> {
     let requester = resolve_actor(access.scope(), Some(&row.requester_id)).await?;
     let responder = resolve_actor(access.scope(), row.responded_by_id.as_deref()).await?;
-    let can_resolve = row.status == "pending"
-        && policy(access.workspace, access.principal.id(), &row).effect == Effect::Allow;
+    let can_answer = policy(access.workspace, access.principal.id(), &row).effect == Effect::Allow;
+    let can_resolve = row.effective_status() == "pending" && can_answer;
     let amount = row
         .amount
         .as_ref()
@@ -181,17 +207,17 @@ pub(crate) async fn resource(
         let tool = scope.as_deref().unwrap_or("unknown");
         format!("Operation: {operation}\nSubject: {subject}\nApproval tool: {tool}")
     });
+    let purge =
+        purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
     Ok(json!({
-        "id": row.id, "type": row.kind, "status": row.status, "title": redact(&row.title),
+        "id": row.id, "type": row.kind, "status": row.effective_status(), "title": redact(&row.title),
         "description": redact(&row.description), "amount": amount,
         "requester_id": row.requester_id, "requester": requester,
         "responder_id": row.responded_by_id, "responder": responder, "channel_id": row.channel_id,
         "created_at": timestamp(row.created_at), "responded_at": timestamp(row.responded_at),
-        "source": if vfs.is_some() {Some("vfs")} else {None}, "subject": subject,
+        "source": if purge.is_some() { Some("workspace_trash") } else { vfs.map(|_| "vfs") }, "subject": subject,
         "scope": scope, "details": detail, "can_resolve": can_resolve,
-        // Only governed purge approvals carry a deadline and a purge scope (GIN-2863). Avok
-        // creates no purge approvals until governed purge lands (GIN-2873), so both are null.
-        "expires_at": null, "purge": null,
+        "expires_at": timestamp(row.expires_at), "purge": purge,
     }))
 }
 

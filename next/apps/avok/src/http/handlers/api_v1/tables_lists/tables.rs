@@ -229,21 +229,34 @@ pub(crate) async fn trash_index(
 ) -> Result<Json<CursorPage<Value>>> {
     let page =
         repository::trash_page(workspace.scope(), parse_page(&query_fields(&request))?).await?;
-    Ok(json_page(
-        page,
-        // Governed purge (GIN-2863) is not wired in Avok yet: no purge can be in progress or
-        // awaiting approval, so the honest values are false/false/null until GIN-2873 lands it.
-        |table| {
-            json!({
-                "id": table.id,
-                "name": table.name,
-                "deleted_at": timestamp(table.deleted_at),
-                "purge_in_progress": false,
-                "expired_awaiting_purge_approval": false,
-                "purge_approval_id": null,
-            })
+    use laravel::time::ToSpan;
+    let cutoff = crate::domains::tables_lists::now().checked_sub(30.days())?;
+    let requires_review = opencompany_authz::policy::preset_gate(
+        opencompany_authz::policy::ActionClass::Purge,
+        workspace.facts().workspace.preset,
+    ) != opencompany_authz::Effect::Allow;
+    let mut data = Vec::new();
+    for table in page.data {
+        let pending = crate::domains::work::purge::pending(
+            workspace.scope(),
+            table.purge_approval_id.as_deref(),
+        )
+        .await?;
+        data.push(json!({
+            "id": table.id, "name": table.name, "deleted_at": timestamp(table.deleted_at),
+            "purge_in_progress": false,
+            "expired_awaiting_purge_approval": requires_review && table.deleted_at.is_some_and(|at| at <= cutoff),
+            "purge_approval_id": pending.map(|row| row.id),
+        }));
+    }
+    Ok(Json(CursorPage {
+        data,
+        meta: super::CursorMeta {
+            has_more: page.next.is_some(),
+            next_cursor: page.next,
+            prev_cursor: page.previous,
         },
-    ))
+    }))
 }
 
 pub(crate) async fn restore(
@@ -261,19 +274,25 @@ pub(crate) async fn restore(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Return the replayable approval or the committed no-content receipt.
 pub(crate) async fn purge(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
-) -> Result<StatusCode> {
-    let log = laravel::resolve::<EventLog>().await?;
-    schema::table_trash(
-        &Editor::human(&workspace, principal.id(), &log),
+    headers: laravel::http::HeaderMap,
+) -> Result<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let (status, body) = crate::domains::work::purge::request_table(
+        &workspace,
+        &principal,
         uuid(&path, "table")?,
-        schema::TrashOperation::Purge,
+        super::super::work::key(&headers)?,
     )
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    if status == 204 {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    Ok((StatusCode::ACCEPTED, axum::Json(body)).into_response())
 }
 
 pub(crate) async fn duplicate(

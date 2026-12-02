@@ -530,7 +530,8 @@ pub(crate) async fn clear_trash(scope: &WorkspaceScope, id: &str) -> laravel::Re
         ScopedChanges::default()
             .set(WorkspaceFile::deleted_at, None::<Timestamp>)?
             .set(WorkspaceFile::deleted_by, None::<String>)?
-            .set(WorkspaceFile::trash_batch_id, None::<String>)?,
+            .set(WorkspaceFile::trash_batch_id, None::<String>)?
+            .set(WorkspaceFile::purge_approval_id, None::<String>)?,
     )
     .await
 }
@@ -541,6 +542,23 @@ pub(crate) async fn detach(scope: &WorkspaceScope, id: &str) -> laravel::Result<
         scope,
         id,
         ScopedChanges::default().set(WorkspaceFile::parent_id, None::<String>)?,
+    )
+    .await
+}
+
+/// Pin the Work approval to this visit to Files trash.
+pub(crate) async fn set_purge_approval(
+    scope: &WorkspaceScope,
+    id: &str,
+    approval: Option<&str>,
+) -> laravel::Result<()> {
+    change_item(
+        scope,
+        id,
+        ScopedChanges::default().set(
+            WorkspaceFile::purge_approval_id,
+            approval.map(str::to_owned),
+        )?,
     )
     .await
 }

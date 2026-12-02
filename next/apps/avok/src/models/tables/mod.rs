@@ -27,6 +27,7 @@ pub struct TableDefinition {
     #[column("updated_at")]
     pub updated_on: Option<DateTime>,
     pub deleted_at: Option<DateTime>,
+    pub purge_approval_id: Option<String>,
 }
 
 impl ScopedModel for TableDefinition {
