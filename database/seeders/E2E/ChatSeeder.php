@@ -2,6 +2,7 @@
 
 namespace Database\Seeders\E2E;
 
+use App\Models\ApprovalRequest;
 use App\Models\Channel;
 use App\Models\Message;
 use App\Models\User;
@@ -39,5 +40,20 @@ class ChatSeeder extends Seeder
             'content' => 'Welcome to the chat lobby.',
             'timestamp' => now(),
         ]);
+
+        $agent = User::where('workspace_id', $workspace->id)->where('name', 'Test Agent')->firstOrFail();
+        foreach (['light', 'dark'] as $mode) {
+            ApprovalRequest::firstOrCreate([
+                'workspace_id' => $workspace->id,
+                'title' => "Review chat request ({$mode})",
+            ], [
+                'id' => Str::uuid()->toString(),
+                'channel_id' => $channel->id,
+                'requester_id' => $agent->id,
+                'type' => 'action',
+                'description' => 'Review the next step from this conversation.',
+                'status' => 'pending',
+            ]);
+        }
     }
 }

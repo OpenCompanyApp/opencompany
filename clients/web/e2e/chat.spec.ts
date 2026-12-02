@@ -97,3 +97,28 @@ test('renders versioned stream frames through the chat subscription', async ({ p
     sendFrame?.('message.stream.end', { ...frame, id: 'end' })
     await expect(page.getByText('Hello from the agent stream.')).toHaveCount(1)
 })
+
+test('approves inline and shows the decision in Work', async ({ page }, testInfo) => {
+    await page.goto(spa('/w/test-workspace/chat?channel=chat-e2e-lobby'))
+    await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+
+    const title = `Review chat request (${testInfo.project.name})`
+    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) })
+    await expect(card).toBeVisible()
+    const detail = await card.getByRole('link', { name: 'Open approval' }).getAttribute('href')
+    const decision = page.waitForResponse(response =>
+        response.request().method() === 'POST' && response.url().endsWith('/decision'),
+    )
+    await card.getByRole('button', { name: 'Approve', exact: true }).click()
+    const response = await decision
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toMatchObject({ title, status: 'approved', can_resolve: false })
+    await expect(card).toHaveCount(0)
+
+    expect(detail).toBeTruthy()
+    await page.goto(detail!)
+    await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible()
+})
