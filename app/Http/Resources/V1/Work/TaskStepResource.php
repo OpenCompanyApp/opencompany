@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Work;
 
+use App\Domain\Work\Application\TaskTrace;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\TaskStep;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class TaskStepResource extends V1Resource
         return [
             'id' => $row->id,
             'task_id' => $row->task_id,
-            'description' => $row->description,
+            'description' => TaskTrace::text($row->description),
             'status' => $row->status,
             'step_type' => $row->step_type,
             'created_at' => self::timestamp($row->created_at),

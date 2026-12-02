@@ -225,6 +225,28 @@ class FilesCalendarContractTest extends TestCase
         $this->contract('POST', '/storage-disks', 403, ['name' => 'Denied', 'driver' => 'local']);
     }
 
+    public function test_storage_connection_policy_keeps_settings_permission_and_workspace_scope(): void
+    {
+        $owner = $this->actAsOwner();
+        $disk = $this->contract('POST', '/storage-disks', 201, [
+            'name' => 'Private destination', 'driver' => 'sftp',
+            'config' => ['host' => '127.0.0.1', 'username' => 'fixture-user', 'password' => 'fixture-password'],
+        ])->json('id');
+        $spec = '/storage-disks/{disk}/test-connection';
+        $path = "/storage-disks/{$disk}/test-connection";
+        $this->contract('POST', $spec, 422, actual: $path)->assertJsonValidationErrors(['disk'])
+            ->assertDontSee('fixture-password');
+
+        $foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'storage-test-foreign', 'owner_id' => $owner->id]);
+        WorkspaceMember::create(['workspace_id' => $foreign->id, 'user_id' => $owner->id, 'role' => 'owner']);
+        $this->contract('POST', $spec, 404, actual: $path, workspace: $foreign);
+
+        $member = User::factory()->create();
+        $this->actingAs($member);
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $member->id)->update(['role' => 'member']);
+        $this->contract('POST', $spec, 403, actual: $path);
+    }
+
     public function test_calendar_windows_rsvps_and_feed_revocation(): void
     {
         $user = $this->actAsOwner();

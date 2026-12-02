@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Work\Application\TaskTrace;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -75,6 +76,13 @@ class TaskStep extends Model
     public function toArray(): array
     {
         $array = parent::toArray();
+
+        if (array_key_exists('metadata', $array)) {
+            $array['metadata'] = TaskTrace::redact($this->metadata);
+        }
+        if (isset($array['description'])) {
+            $array['description'] = TaskTrace::text($array['description']);
+        }
 
         $array['taskId'] = $this->task_id;
         $array['stepType'] = $this->step_type;

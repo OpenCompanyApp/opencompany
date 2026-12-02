@@ -460,6 +460,7 @@ paths:
       - {$ref: '#/components/parameters/AttachmentId'}
     get:
       operationId: downloadDocumentAttachment
+      description: Uploads are stored privately and served only after authorization on the owning document.
       summary: Download an attachment with an authorized session
       tags: [Documents]
       responses:
@@ -503,7 +504,7 @@ paths:
       summary: Redeem an attachment download URL
       tags: [Documents]
       security: []
-      description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl.
+      description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl. Redemption rechecks the issuer's current read access to the document.
       parameters:
         - {$ref: '#/components/parameters/AttachmentGrantActor'}
         - {$ref: '#/components/parameters/AttachmentGrantExpires'}

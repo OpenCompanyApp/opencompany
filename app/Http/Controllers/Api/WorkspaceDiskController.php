@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceDisks;
 use App\Http\Controllers\Controller;
 use App\Models\WorkspaceDisk;
@@ -19,7 +20,10 @@ use Illuminate\Validation\Rule;
  */
 class WorkspaceDiskController extends Controller
 {
-    public function __construct(private ManageWorkspaceDisks $disks) {}
+    public function __construct(
+        private ManageWorkspaceDisks $disks,
+        private AuthorizationService $authorization,
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -35,6 +39,7 @@ class WorkspaceDiskController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->authorization->authorize($request->user(), 'settings.update', workspace());
         $workspaceId = workspace()->id;
 
         $request->validate([
@@ -85,9 +90,10 @@ class WorkspaceDiskController extends Controller
         return response()->json($disk->toSafeArray());
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $disk = WorkspaceDisk::forWorkspace()->findOrFail($id);
+        $this->authorization->authorize($request->user(), 'settings.update', workspace());
 
         try {
             $this->disks->delete($disk);
@@ -98,9 +104,10 @@ class WorkspaceDiskController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function test(string $id): JsonResponse
+    public function test(Request $request, string $id): JsonResponse
     {
         $disk = WorkspaceDisk::forWorkspace()->findOrFail($id);
+        $this->authorization->authorize($request->user(), 'settings.update', workspace());
 
         try {
             $this->disks->testConnection($disk);
@@ -117,9 +124,10 @@ class WorkspaceDiskController extends Controller
         }
     }
 
-    public function setDefault(string $id): JsonResponse
+    public function setDefault(Request $request, string $id): JsonResponse
     {
         $disk = WorkspaceDisk::forWorkspace()->findOrFail($id);
+        $this->authorization->authorize($request->user(), 'settings.update', workspace());
         try {
             $this->disks->setDefault($disk);
         } catch (ConflictHttpException $error) {

@@ -15,6 +15,12 @@ return [
 
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    'workspace_storage' => [
+        'allowed_private_targets' => array_values(array_filter(array_map(
+            'trim', explode(',', env('WORKSPACE_STORAGE_ALLOWED_PRIVATE_TARGETS', '')),
+        ))),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
@@ -36,6 +42,14 @@ return [
             'serve' => true,
             'throw' => false,
             'report' => false,
+        ],
+
+        // Dedicated storage keeps attachment bytes outside both the web root
+        // and Laravel's generic signed local-storage route.
+        'attachments' => [
+            'driver' => 'local',
+            'root' => storage_path('app/attachments'),
+            'throw' => false,
         ],
 
         'public' => [

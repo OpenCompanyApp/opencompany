@@ -274,15 +274,16 @@ class DocumentSeeder extends Seeder
         foreach (array_slice($documents, 0, 6) as $index => $doc) {
             if (isset($attachments[$index])) {
                 [$name, $type, $size] = $attachments[$index];
+                $filename = Str::random(40).'.'.pathinfo($name, PATHINFO_EXTENSION);
 
                 DocumentAttachment::create([
                     'id' => Str::uuid()->toString(),
                     'document_id' => $doc->id,
-                    'filename' => Str::random(40) . '.' . pathinfo($name, PATHINFO_EXTENSION),
+                    'filename' => $filename,
                     'original_name' => $name,
                     'mime_type' => $type,
                     'size' => $size,
-                    'url' => '/storage/document-attachments/' . Str::random(40) . '/' . $name,
+                    'url' => "{$doc->workspace_id}/document-attachments/{$filename}",
                     'uploaded_by_id' => $doc->author_id,
                 ]);
             }

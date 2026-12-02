@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Work\Application\TaskTrace;
 use App\Models\Concerns\BelongsToWorkspace;
 use Carbon\Carbon;
 use Database\Factories\TaskFactory;
@@ -133,6 +134,10 @@ class Task extends Model
     public function toArray(): array
     {
         $array = parent::toArray();
+
+        if (array_key_exists('result', $array)) {
+            $array['result'] = TaskTrace::redact($this->result);
+        }
 
         $array['agentId'] = $this->agent_id;
         $array['requesterId'] = $this->requester_id;

@@ -40,7 +40,11 @@ class ListDocumentAttachments implements Tool
                 'originalName' => $a->original_name,
                 'mimeType' => $a->mime_type,
                 'size' => $a->size,
-                'url' => $a->url,
+                'url' => route('api.v1.docs.attachments.download', [
+                    'workspace' => $document->workspace_id,
+                    'document' => $document->id,
+                    'attachment' => $a->id,
+                ], absolute: false),
                 'uploadedBy' => $a->uploadedBy?->name ?? 'Unknown',
                 'createdAt' => $a->created_at->toIso8601String(),
             ])->values()->toArray(), JSON_PRETTY_PRINT);

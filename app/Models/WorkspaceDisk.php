@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use App\Domain\Files\Application\WorkspaceStorage;
 use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A workspace-owned storage adapter with encrypted connection settings.
@@ -62,14 +62,7 @@ class WorkspaceDisk extends Model
      */
     public function buildFilesystem(): Filesystem
     {
-        if (in_array($this->driver, ['local', 'public'])) {
-            return Storage::disk($this->driver);
-        }
-
-        return Storage::build(array_merge(
-            ['driver' => $this->driver],
-            $this->config ?? [],
-        ));
+        return app(WorkspaceStorage::class)->build($this);
     }
 
     /**

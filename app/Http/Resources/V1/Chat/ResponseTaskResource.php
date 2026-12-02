@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\Chat;
 
+use App\Domain\Work\Application\TaskTrace;
 use App\Http\Resources\V1\V1Resource;
 use App\Models\Task;
 use App\Models\TaskStep;
@@ -28,7 +29,7 @@ class ResponseTaskResource extends V1Resource
             'started_at' => self::timestamp($task->started_at),
             'completed_at' => self::timestamp($task->completed_at),
             'steps' => $task->steps->map(fn (TaskStep $step) => $this->step($step))->values(),
-            'result' => (object) Arr::only($task->result ?? [], [
+            'result' => (object) Arr::only(TaskTrace::result($task->result) ?? [], [
                 'prompt_tokens', 'completion_tokens', 'total_prompt_tokens', 'total_completion_tokens',
                 'tool_calls_count', 'generation_time_ms', 'tokens_per_second', 'cache_read_tokens',
                 'cache_write_tokens', 'error',
@@ -40,14 +41,14 @@ class ResponseTaskResource extends V1Resource
     private function step(TaskStep $step): array
     {
         $stored = $step->getAttribute('metadata');
-        $metadata = is_array($stored) ? $stored : [];
+        $metadata = TaskTrace::step(is_array($stored) ? $stored : null) ?? [];
         if (array_key_exists('durationMs', $metadata) && ! array_key_exists('duration_ms', $metadata)) {
             $metadata['duration_ms'] = $metadata['durationMs'];
         }
 
         return [
             'id' => (string) $step->id,
-            'description' => $step->description,
+            'description' => TaskTrace::text($step->description),
             'status' => $step->status,
             'step_type' => $step->step_type,
             'metadata' => (object) Arr::only($metadata, [

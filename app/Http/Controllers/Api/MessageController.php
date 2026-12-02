@@ -9,7 +9,6 @@ use App\Domain\Chat\Application\Channels;
 use App\Domain\Chat\Application\Messages;
 use App\Http\Controllers\Controller;
 use App\Models\Message;
-use App\Models\MessageAttachment;
 use App\Models\MessageReaction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -130,11 +129,17 @@ class MessageController extends Controller
             ->findOrFail($id);
     }
 
-    public function uploadAttachment(Request $request): MessageAttachment
+    public function uploadAttachment(Request $request): JsonResponse
     {
         $request->validate(['file' => 'required|file', 'channelId' => 'required|string']);
         $channel = $this->channels->resolve($request->user(), $request->input('channelId'), 'channel.post');
 
-        return $this->attachments->stage($request->user(), $channel, $request->file('file'), legacy: true);
+        $attachment = $this->attachments->stage($request->user(), $channel, $request->file('file'));
+
+        return response()->json(array_replace($attachment->toArray(), ['url' => route('api.v1.chat.attachments.download', [
+            'workspace' => $channel->workspace_id,
+            'channel' => $channel->id,
+            'attachment' => $attachment->id,
+        ], absolute: false)]), 201);
     }
 }

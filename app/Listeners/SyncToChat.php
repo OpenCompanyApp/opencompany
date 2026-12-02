@@ -2,6 +2,7 @@
 
 namespace App\Listeners;
 
+use App\Domain\Chat\Application\Attachments;
 use App\Domain\Chat\Telegram\Application\TelegramOutboundSync;
 use App\Events\MessageDeleted;
 use App\Events\MessageEdited;
@@ -13,6 +14,7 @@ use App\Models\WorkspaceFile;
 use App\Services\Chat\ChatManager;
 use App\Services\Chat\ChatProviderCapabilities;
 use App\Services\FileSystemService;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Cache;
@@ -476,23 +478,15 @@ class SyncToChat implements ShouldQueue
                     continue;
                 }
 
-                // Legacy public storage attachments are sent from disk so
-                // external users can view generated artifacts without local app
-                // authentication.
-                if (str_starts_with($url, '/storage/')) {
-                    $relativePath = str_replace('/storage/', '', $url);
-                    $filePath = storage_path('app/public/'.$relativePath);
-
-                    if (! file_exists($filePath)) {
-                        continue;
-                    }
-
-                    $isDocument = $mime === 'application/pdf';
-
+                // Chat sync runs for a delivered message and uses the same
+                // channel-scoped blob key as the authenticated download.
+                $path = app(Attachments::class)->uploadPath($message->channel, $attachment);
+                $disk = Storage::disk('attachments');
+                if ($path !== null && $disk->exists($path)) {
                     $adapter->sendFile($threadId, FileUpload::fromPath(
-                        $filePath,
+                        $disk->path($path),
                         filename: $attachment->original_name,
-                        forceDocument: $isDocument,
+                        forceDocument: $mime === 'application/pdf',
                     ));
                 }
             } catch (\Throwable $e) {

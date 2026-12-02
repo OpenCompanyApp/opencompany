@@ -22,11 +22,10 @@ class Attachments
     ) {}
 
     /** Authorize before storing bytes. Roll back the file if the metadata write fails. */
-    public function stage(User $actor, Channel $channel, UploadedFile $file, bool $legacy = false): MessageAttachment
+    public function stage(User $actor, Channel $channel, UploadedFile $file): MessageAttachment
     {
         $this->authorization->authorize($actor, 'channel.post', $channel);
-        $disk = $legacy ? 'public' : 'local';
-        $path = $file->store("{$channel->workspace_id}/message-attachments", $disk);
+        $path = $file->store("{$channel->workspace_id}/message-attachments", 'attachments');
         if ($path === false) {
             throw new \RuntimeException('Chat attachment could not be stored.');
         }
@@ -39,26 +38,37 @@ class Attachments
                 'original_name' => Str::limit($file->getClientOriginalName(), 255, ''),
                 'mime_type' => $file->getMimeType() ?? 'application/octet-stream',
                 'size' => $file->getSize(),
-                'url' => $legacy ? '/storage/'.$path : $path,
+                'url' => $path,
                 'uploaded_by_id' => $actor->id,
             ]);
         } catch (\Throwable $failure) {
-            Storage::disk($disk)->delete($path);
+            Storage::disk('attachments')->delete($path);
             throw $failure;
         }
+    }
+
+    /** Resolve the exact attachment after checking the actor's current channel access. */
+    public function open(User $actor, string $workspaceId, string $channelId, string $attachmentId): StreamedResponse
+    {
+        abort_unless($actor->isHuman() && Str::isUuid($workspaceId), 404);
+        $workspace = $actor->workspaces()->whereKey($workspaceId)->firstOrFail();
+        $channel = Channel::forWorkspace($workspace)->findOrFail($channelId);
+        $this->authorization->authorize($actor, 'channel.read', $channel, workspace: $workspace);
+
+        return $this->download($channel, $this->resolve($channel, $attachmentId, $actor));
     }
 
     /**
      * Resolve through either the parent message or the staged channel. Signed
      * links carry the same scope in the path. Callers authorize the channel first.
      */
-    public function resolve(Channel $channel, string $id, ?User $actor): MessageAttachment
+    public function resolve(Channel $channel, string $id, User $actor): MessageAttachment
     {
         return MessageAttachment::query()
             ->where(fn ($query) => $query
                 ->whereHas('message', fn ($message) => $message->where('channel_id', $channel->id))
                 ->orWhere(fn ($staged) => $staged->whereNull('message_id')->where('channel_id', $channel->id)
-                    ->when($actor !== null, fn ($own) => $own->where('uploaded_by_id', $actor->id))))
+                    ->where('uploaded_by_id', $actor->id)))
             ->findOrFail($id);
     }
 
@@ -72,10 +82,9 @@ class Attachments
             $disk = $this->files->getDiskForFile($file);
             $path = $file->storage_path;
         } else {
-            $public = str_starts_with($location, '/storage/');
-            $path = $public ? substr($location, strlen('/storage/')) : $location;
-            abort_unless($path === "{$channel->workspace_id}/message-attachments/{$attachment->filename}", 404);
-            $disk = Storage::disk($public ? 'public' : 'local');
+            $path = $this->uploadPath($channel, $attachment);
+            abort_if($path === null, 404);
+            $disk = Storage::disk('attachments');
         }
 
         abort_unless($disk->exists($path), 404);
@@ -93,5 +102,15 @@ class Attachments
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /** Resolve an uploaded blob's private key for download and chat sync. */
+    public function uploadPath(Channel $channel, MessageAttachment $attachment): ?string
+    {
+        $filename = $attachment->filename;
+        $path = "{$channel->workspace_id}/message-attachments/{$filename}";
+
+        return $filename === basename($filename) && ! in_array($filename, ['', '.', '..'], true)
+            && ! str_contains($filename, '\\') && $path === $attachment->url ? $path : null;
     }
 }

@@ -486,6 +486,20 @@ paths:
         schema: {$ref: "../shared.yaml#/components/schemas/Id"}
     get:
       operationId: downloadChatAttachment
+      description: Uploaded bytes are private. Send a session cookie or use the complete signed URL. Signed redemption rechecks the issuer's current channel access and staged-file ownership.
+      parameters:
+        - name: actor
+          in: query
+          schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+          description: Issuer ID included in a signed URL.
+        - name: expires
+          in: query
+          schema: {type: integer}
+          description: Expiration in Unix seconds included in a signed URL.
+        - name: signature
+          in: query
+          schema: {type: string}
+          description: Signature included in a signed URL.
       summary: "Download a channel attachment"
       tags: [Chat]
       responses:
@@ -495,6 +509,10 @@ paths:
             Content-Disposition:
               required: true
               schema: {type: string}
+            Cache-Control:
+              required: true
+              schema: {type: string}
+              description: Private response which must not be stored.
             X-Content-Type-Options:
               required: true
               schema: {type: string}
@@ -509,14 +527,6 @@ paths:
       security:
         - {}
         - sessionCookie: []
-      parameters:
-        - name: signature
-          in: query
-          schema: {type: string}
-        - name: expires
-          in: query
-          schema: {type: integer}
-      description: "A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream."
   /workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
@@ -530,6 +540,7 @@ paths:
         schema: {$ref: "../shared.yaml#/components/schemas/Id"}
     post:
       operationId: createChatAttachmentDownloadUrl
+      description: The URL expires after five minutes and ceases to authorize downloads when the issuer loses access.
       summary: "Issue a short-lived URL for an attachment"
       tags: [Chat]
       responses:
@@ -855,7 +866,7 @@ components:
         steps: {type: array, items: {$ref: '#/components/schemas/ChatResponseStep'}}
         result:
           type: object
-          description: Token counters, execution timings, and optional error for this response.
+          description: Token counters, execution timings, and an optional error with recognized credentials redacted.
           properties:
             prompt_tokens: {type: [integer, 'null']}
             completion_tokens: {type: [integer, 'null']}
@@ -880,7 +891,7 @@ components:
         metadata:
           type: object
           additionalProperties: true
-          description: Tool-specific arguments and result, with optional duration, icon and tool name.
+          description: Tool-specific arguments and result, with optional duration, icon and tool name. Recognized credentials are redacted recursively.
     ChatStatus:
       type: object
       additionalProperties: false

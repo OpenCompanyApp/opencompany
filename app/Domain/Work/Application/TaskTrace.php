@@ -1,17 +1,32 @@
 <?php
 
-namespace App\Http\Resources\V1\Work;
+namespace App\Domain\Work\Application;
 
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
 use Illuminate\Support\Str;
 
 /**
- * Normalizes runtime-owned trace keys at the HTTP boundary. Tool arguments,
- * return values and provider data remain opaque and retain their original
- * keys. The persisted checkpoint still has the shape the runtime expects.
+ * Builds a redacted copy of a stored runtime trace for readers. Chat and Work
+ * can select different fields from this copy. Tool payload keys are preserved,
+ * and the runtime keeps its original checkpoint for replay.
  */
 final class TaskTrace
 {
+    /** Redact an error or description without changing its presentation shape. */
+    public static function text(string $text): string
+    {
+        return VfsSecretRedactor::redactString($text);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $data
+     * @return array<string, mixed>|null
+     */
+    public static function redact(?array $data): ?array
+    {
+        return VfsSecretRedactor::redact($data);
+    }
+
     /**
      * @param  array<string, mixed>|null  $metadata
      * @return array<string, mixed>|null
@@ -36,7 +51,7 @@ final class TaskTrace
             $metadata['code_meta'] = $code;
         }
 
-        return VfsSecretRedactor::redact($metadata);
+        return self::redact($metadata);
     }
 
     /**
@@ -54,7 +69,7 @@ final class TaskTrace
             }
         }
 
-        return VfsSecretRedactor::redact($result);
+        return self::redact($result);
     }
 
     /** @return list<array<string, mixed>> */

@@ -173,7 +173,7 @@ class MessageSeeder extends Seeder
                     'original_name' => $name,
                     'mime_type' => $mimeType,
                     'size' => $size,
-                    'url' => '/storage/message-attachments/' . $filename,
+                    'url' => "{$message->channel->workspace_id}/message-attachments/{$filename}",
                     'uploaded_by_id' => $message->author_id,
                 ]);
             }

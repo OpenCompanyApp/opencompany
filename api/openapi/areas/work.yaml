@@ -1078,6 +1078,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkBridgeCall'
     WorkStepMetadata:
+      description: Tool metadata with recognized credentials redacted recursively.
       type: object
       additionalProperties: true
       properties:

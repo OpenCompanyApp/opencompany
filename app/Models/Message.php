@@ -51,6 +51,28 @@ class Message extends Model
         ];
     }
 
+    /**
+     * The legacy API and message broadcasts carry authenticated attachment URLs.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        $data = parent::toArray();
+        if (! empty($data['attachments'])) {
+            $channel = $this->channel;
+            foreach ($data['attachments'] as $index => $attachment) {
+                $data['attachments'][$index]['url'] = $channel === null ? null : route('api.v1.chat.attachments.download', [
+                    'workspace' => $channel->workspace_id,
+                    'channel' => $channel->id,
+                    'attachment' => $attachment['id'],
+                ], absolute: false);
+            }
+        }
+
+        return $data;
+    }
+
     /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {

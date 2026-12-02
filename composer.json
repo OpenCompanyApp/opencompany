@@ -57,6 +57,8 @@
         "laravel/telescope": "^5.18",
         "laravel/tinker": "^2.10.1",
         "laravel/wayfinder": "^0.1",
+        "league/flysystem-aws-s3-v3": "^3.0",
+        "league/flysystem-sftp-v3": "^3.0",
         "opencompany/chatogrator": "^1.1",
         "pgvector/pgvector": "^0.2.2"
     },
