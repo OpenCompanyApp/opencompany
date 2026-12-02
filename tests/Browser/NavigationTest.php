@@ -28,23 +28,6 @@ class NavigationTest extends DuskTestCase
     }
 
     /**
-     * Test navigate to chat.
-     */
-    public function test_navigate_to_chat(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/')
-                ->pause(2000)
-                ->clickLink('Chat')
-                ->pause(1000)
-                ->assertPathIs('/chat');
-        });
-    }
-
-    /**
      * Test navigate to docs.
      */
     public function test_navigate_to_docs(): void

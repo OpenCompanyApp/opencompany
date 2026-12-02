@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Events\MessageSent;
+use App\Domain\Chat\Application\Messages;
 use App\Http\Controllers\Controller;
-use App\Jobs\AgentRespondJob;
-use App\Models\Channel;
 use App\Models\ChannelMember;
 use App\Models\DirectMessage;
 use App\Models\Message;
-use App\Models\Task;
 use App\Models\User;
 use App\Services\Chat\DirectMessageParticipantRejected;
 use App\Services\Chat\DirectMessageResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * One-to-one direct message API for the authenticated user.
@@ -30,6 +26,7 @@ class DmController extends Controller
 {
     public function __construct(
         private readonly DirectMessageResolver $directMessages,
+        private readonly Messages $messages,
     ) {}
 
     /**
@@ -99,21 +96,7 @@ class DmController extends Controller
             return $this->rejectedResponse($rejected);
         }
 
-        // Create the message
-        $message = Message::create([
-            'id' => Str::uuid()->toString(),
-            'content' => $request->input('content'),
-            'channel_id' => $dm->channel_id,
-            'author_id' => $currentUserId,
-            'timestamp' => now(),
-        ]);
-
-        // Update timestamps
-        Channel::where('id', $dm->channel_id)->update(['last_message_at' => now()]);
-        $dm->update(['last_message_at' => now()]);
-
-        // Broadcast user's message
-        broadcast(new MessageSent($message))->toOthers();
+        $message = $this->messages->post($currentUser, $dm->channel, $request->input('content'), legacy: true, forceAsync: true);
 
         // Build response with user's message
         $response = [
@@ -132,13 +115,6 @@ class DmController extends Controller
             ],
             'agentMessage' => null,
         ];
-
-        // Check if the other user is an agent and dispatch async response
-        $otherUser = User::find($userId);
-        if ($otherUser?->type === 'agent') {
-            $task = Task::createPending($message, $otherUser, $dm->channel_id);
-            AgentRespondJob::dispatch($message, $otherUser, $dm->channel_id, $task->id);
-        }
 
         return response()->json($response);
     }

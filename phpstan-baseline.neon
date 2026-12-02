@@ -2194,12 +2194,6 @@ parameters:
 			path: app/Services/Chat/ChatBridge.php
 
 		-
-			message: '#^PHPDoc tag @return with type array\<int, string\> is incompatible with native type string\.$#'
-			identifier: return.phpDocType
-			count: 1
-			path: app/Services/Chat/DirectMessageResolver.php
-
-		-
 			message: '#^Unable to resolve the template type T in call to function array_values$#'
 			identifier: argument.templateType
 			count: 1

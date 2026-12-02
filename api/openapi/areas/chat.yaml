@@ -1,0 +1,1004 @@
+tags:
+  - name: Chat
+    description: "Workspace conversations, messages and attachments."
+paths:
+  /workspaces/{workspace}/chat-participants:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listChatParticipants
+      summary: "List human and agent conversation participants"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "List human and agent conversation participants."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatParticipantPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+        - name: type
+          in: query
+          schema: {type: string, enum: [human, agent]}
+  /workspaces/{workspace}/channels:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+    get:
+      operationId: listChatChannels
+      summary: "List readable conversation channels"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "List readable conversation channels."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatChannelPage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+        - name: type
+          in: query
+          schema: {type: string, enum: [public, private, dm, external]}
+        - name: provider
+          in: query
+          schema: {type: string, minLength: 1, maxLength: 255}
+    post:
+      operationId: createChatChannel
+      summary: "Create a public or private channel"
+      tags: [Chat]
+      responses:
+        "201":
+          description: "Create a public or private channel."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatChannel"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatChannelInput"}
+  /workspaces/{workspace}/channels/{channel}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    get:
+      operationId: getChatChannel
+      summary: "Get a readable conversation channel"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Get a readable conversation channel."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatChannel"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+  /workspaces/{workspace}/direct-messages/{participant}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: participant
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    put:
+      operationId: openDirectMessage
+      summary: "Open the direct conversation with a workspace participant"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Open the direct conversation with a workspace participant."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatChannel"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/members/{participant}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: participant
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    put:
+      operationId: addChatMember
+      summary: "Ensure a channel membership exists"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Ensure a channel membership exists."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatMembership"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+    delete:
+      operationId: removeChatMember
+      summary: "Remove a channel membership"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Remove a channel membership."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/read:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    put:
+      operationId: markChatRead
+      summary: "Mark the current channel as read"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Mark the current channel as read."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/typing:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    put:
+      operationId: setChatTyping
+      summary: "Send transient typing state"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Send transient typing state."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatTypingInput"}
+  /workspaces/{workspace}/channels/{channel}/messages:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    get:
+      operationId: listChatMessages
+      summary: "List channel messages newest first"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "List channel messages newest first."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatMessagePage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Cursor"}
+        - {$ref: "../shared.yaml#/components/parameters/Limit"}
+        - name: before
+          in: query
+          schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+        - name: after
+          in: query
+          schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+        - name: reply_to_id
+          in: query
+          schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+        - name: pinned
+          in: query
+          schema: {type: boolean}
+      description: "Pass a message ID as before or after to limit history to one side of that message. Use at most one anchor. Further pages use cursor and the same filters. Newest first with ID as a tie-breaker."
+    post:
+      operationId: createChatMessage
+      summary: "Post a channel message"
+      tags: [Chat]
+      responses:
+        "201":
+          description: "Post a channel message."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatMessage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatMessageInput"}
+      description: "Content may be empty when attachment_ids contains at least one staged attachment. An attachment can be claimed only once."
+  /workspaces/{workspace}/channels/{channel}/messages/{message}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: message
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    get:
+      operationId: getChatMessage
+      summary: "Get a channel message"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Get a channel message."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatMessage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+    delete:
+      operationId: deleteChatMessage
+      summary: "Delete a channel message"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Delete a channel message."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/messages/{message}/reactions:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: message
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    post:
+      operationId: addChatReaction
+      summary: "Add a reaction to a message"
+      tags: [Chat]
+      responses:
+        "201":
+          description: "Add a reaction to a message."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatReaction"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChatReactionInput"}
+  /workspaces/{workspace}/channels/{channel}/messages/{message}/reactions/{reaction}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: message
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: reaction
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    delete:
+      operationId: removeChatReaction
+      summary: "Remove a message reaction"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Remove a message reaction."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/messages/{message}/pin:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: message
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    put:
+      operationId: pinChatMessage
+      summary: "Pin a channel message"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Pin a channel message."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatMessage"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+    delete:
+      operationId: unpinChatMessage
+      summary: "Unpin a channel message"
+      tags: [Chat]
+      responses:
+        "204":
+          description: "Unpin a channel message."
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/attachments:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    post:
+      operationId: uploadChatAttachment
+      summary: "Stage an attachment for the next message"
+      tags: [Chat]
+      responses:
+        "201":
+          description: "Stage an attachment for the next message."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatAttachment"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: "#/components/schemas/ChatUploadInput"}
+      description: "The multipart file limit is client-config.uploads.max_file_size_bytes. Only the uploader may read or claim a staged file before it is posted in this channel."
+  /workspaces/{workspace}/channels/{channel}/attachments/{attachment}:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: attachment
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    get:
+      operationId: downloadChatAttachment
+      summary: "Download a channel attachment"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Download a channel attachment."
+          headers:
+            Content-Disposition:
+              required: true
+              schema: {type: string}
+            X-Content-Type-Options:
+              required: true
+              schema: {type: string}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      security:
+        - {}
+        - sessionCookie: []
+      parameters:
+        - name: signature
+          in: query
+          schema: {type: string}
+        - name: expires
+          in: query
+          schema: {type: integer}
+      description: "A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream."
+  /workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+      - name: attachment
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    post:
+      operationId: createChatAttachmentDownloadUrl
+      summary: "Issue a short-lived URL for an attachment"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Issue a short-lived URL for an attachment."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatDownloadLink"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+  /workspaces/{workspace}/channels/{channel}/compact:
+    parameters:
+      - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
+      - name: channel
+        in: path
+        required: true
+        schema: {$ref: "../shared.yaml#/components/schemas/Id"}
+    post:
+      operationId: compactChatChannel
+      summary: "Compact agent conversation memory"
+      tags: [Chat]
+      responses:
+        "200":
+          description: "Compact agent conversation memory."
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ChatCompaction"}
+        "401": {$ref: "../shared.yaml#/components/responses/Error"}
+        "403": {$ref: "../shared.yaml#/components/responses/Error"}
+        "404": {$ref: "../shared.yaml#/components/responses/Error"}
+        "419": {$ref: "../shared.yaml#/components/responses/Error"}
+        "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
+        default: {$ref: "../shared.yaml#/components/responses/Error"}
+        "422": {$ref: "../shared.yaml#/components/responses/Error"}
+      parameters:
+        - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+      description: "Returns an empty result list when there is too little history to summarize. A channel with no participating agents returns 422."
+  /workspaces/{workspace}/chat-status:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: getChatStatus
+      summary: Read the status panel snapshot for chat
+      tags: [Chat]
+      parameters:
+        - name: channel_id
+          in: query
+          schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+      responses:
+        '200':
+          description: Workspace counters and optional readable conversation diagnostics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatStatus'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/response-tasks:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    get:
+      operationId: listChatResponseTasks
+      summary: List agent response activity for a readable chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: Responses ordered by creation time and ID, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatResponseTaskPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/response-tasks/{task}/cancel:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+      - {name: task, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    post:
+      operationId: cancelChatResponseTask
+      summary: Cancel an agent response in this chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      responses:
+        '204':
+          description: The response has stopped or the agent will stop at its next cancellation checkpoint.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/channels/{channel}/approval-cards:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
+    get:
+      operationId: listChatApprovalCards
+      summary: List pending approval summaries for a readable chat channel
+      tags: [Chat]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: The newest pending approval summaries. Decisions use the Work area.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChatApprovalCardPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+
+components:
+  schemas:
+    ChatParticipant:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, avatar, agent_type, status, presence]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        name: {type: string}
+        type: {type: string, enum: [human, agent]}
+        avatar: {type: [string, "null"]}
+        agent_type: {type: [string, "null"]}
+        status: {type: [string, "null"]}
+        presence: {type: [string, "null"]}
+    ChatMessagePreview:
+      type: object
+      additionalProperties: false
+      required: [id, content, author, created_at]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        content: {type: string}
+        author:
+          anyOf:
+            - {$ref: "#/components/schemas/ChatParticipant"}
+            - {type: "null"}
+        created_at: {type: string, format: "date-time"}
+    ChatChannel:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, description, external_provider, members, latest_message]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        name: {type: string}
+        type: {type: string, enum: [public, private, dm, external]}
+        description: {type: [string, "null"]}
+        external_provider: {type: [string, "null"]}
+        members: {type: array, items: {$ref: "#/components/schemas/ChatParticipant"}}
+        latest_message:
+          anyOf:
+            - {$ref: "#/components/schemas/ChatMessagePreview"}
+            - {type: "null"}
+    ChatMembership:
+      type: object
+      additionalProperties: false
+      required: [user_id, role]
+      properties:
+        user_id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        role: {type: string}
+    ChatChannelInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: [string, "null"], maxLength: 10000}
+        type: {type: string, enum: [public, private]}
+        member_ids: {type: array, items: {$ref: "../shared.yaml#/components/schemas/Id"}, uniqueItems: true, maxItems: 100}
+    ChatAttachment:
+      type: object
+      additionalProperties: false
+      required: [id, name, mime_type, size, download_url]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        name: {type: string}
+        mime_type: {type: string}
+        size: {type: integer, minimum: 0}
+        download_url: {type: string}
+    ChatDownloadLink:
+      type: object
+      additionalProperties: false
+      required: [url, expires_at]
+      properties:
+        url: {type: string}
+        expires_at: {type: string, format: "date-time"}
+    ChatReaction:
+      type: object
+      additionalProperties: false
+      required: [id, emoji, user_id]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        emoji: {type: string}
+        user_id: {$ref: "../shared.yaml#/components/schemas/Id"}
+    ChatMessage:
+      type: object
+      additionalProperties: false
+      required: [id, channel_id, author, content, created_at, reply_to_id, pinned_at, approval_id, run_id, attachments, reactions]
+      properties:
+        id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        channel_id: {$ref: "../shared.yaml#/components/schemas/Id"}
+        author:
+          anyOf:
+            - {$ref: "#/components/schemas/ChatParticipant"}
+            - {type: "null"}
+        content: {type: string}
+        created_at: {type: string, format: "date-time"}
+        reply_to_id: {type: [string, "null"]}
+        pinned_at: {type: [string, "null"], format: "date-time"}
+        approval_id: {type: [string, "null"]}
+        run_id: {type: [string, "null"]}
+        attachments: {type: array, items: {$ref: "#/components/schemas/ChatAttachment"}}
+        reactions: {type: array, items: {$ref: "#/components/schemas/ChatReaction"}}
+    ChatMessageInput:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: {type: string, maxLength: 100000}
+        reply_to_id: {type: [string, "null"]}
+        attachment_ids: {type: array, items: {$ref: "../shared.yaml#/components/schemas/Id"}, uniqueItems: true, maxItems: 10}
+    ChatReactionInput:
+      type: object
+      additionalProperties: false
+      required: [emoji]
+      properties:
+        emoji: {type: string, minLength: 1, maxLength: 64}
+    ChatTypingInput:
+      type: object
+      additionalProperties: false
+      required: [is_typing]
+      properties:
+        is_typing: {type: boolean}
+    ChatUploadInput:
+      type: object
+      additionalProperties: false
+      required: [file]
+      properties:
+        file: {type: string, format: binary}
+    ChatCompaction:
+      type: object
+      additionalProperties: false
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [agent, messages_summarized, tokens_before, tokens_after, compaction_count, summary_preview]
+            properties:
+              agent: {type: string}
+              messages_summarized: {type: integer}
+              tokens_before: {type: integer}
+              tokens_after: {type: integer}
+              compaction_count: {type: integer}
+              summary_preview: {type: string}
+    ChatParticipantPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/ChatParticipant"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    ChatChannelPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/ChatChannel"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    ChatMessagePage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: "#/components/schemas/ChatMessage"}}
+        meta: {$ref: "../shared.yaml#/components/schemas/CursorMeta"}
+    ChatResponseTaskPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/ChatResponseTask'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    ChatResponseTask:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, agent, trigger_message_id, created_at, updated_at, started_at, completed_at, steps, result]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        status: {type: string}
+        agent:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatParticipant'}
+            - {type: 'null'}
+        trigger_message_id: {type: [string, 'null']}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        started_at: {type: [string, 'null'], format: date-time}
+        completed_at: {type: [string, 'null'], format: date-time}
+        steps: {type: array, items: {$ref: '#/components/schemas/ChatResponseStep'}}
+        result:
+          type: object
+          description: Token counters, execution timings, and optional error for this response.
+          properties:
+            prompt_tokens: {type: [integer, 'null']}
+            completion_tokens: {type: [integer, 'null']}
+            total_prompt_tokens: {type: [integer, 'null']}
+            total_completion_tokens: {type: [integer, 'null']}
+            tool_calls_count: {type: [integer, 'null']}
+            generation_time_ms: {type: [number, 'null']}
+            tokens_per_second: {type: [number, 'null']}
+            cache_read_tokens: {type: [integer, 'null']}
+            cache_write_tokens: {type: [integer, 'null']}
+            error: {type: [string, 'null']}
+          additionalProperties: false
+    ChatResponseStep:
+      type: object
+      additionalProperties: false
+      required: [id, description, status, step_type, metadata]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        description: {type: string}
+        status: {type: string}
+        step_type: {type: string}
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Tool-specific arguments and result, with optional duration, icon and tool name.
+    ChatStatus:
+      type: object
+      additionalProperties: false
+      required: [agents, agents_online, agents_total, tasks_active, tasks_completed, tasks_today, tasks_failed, pending_approvals, messages_total, messages_today, conversation]
+      properties:
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, status, current_task]
+            properties:
+              id: {$ref: '../shared.yaml#/components/schemas/Id'}
+              name: {type: string}
+              status: {type: string}
+              current_task: {type: [string, 'null']}
+        agents_online: {type: integer}
+        agents_total: {type: integer}
+        tasks_active: {type: integer}
+        tasks_completed: {type: integer}
+        tasks_today: {type: integer}
+        tasks_failed: {type: integer}
+        pending_approvals: {type: integer}
+        messages_total: {type: integer}
+        messages_today: {type: integer}
+        conversation:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatConversationStatus'}
+            - {type: 'null'}
+    ChatConversationStatus:
+      type: object
+      additionalProperties: false
+      required: [channel_id, agent_id, provider, model, context, messages_total, messages_in_budget, summary, last_run]
+      properties:
+        channel_id: {type: [string, 'null']}
+        agent_id: {type: [string, 'null']}
+        provider: {type: [string, 'null']}
+        model: {type: [string, 'null']}
+        messages_total: {type: integer}
+        messages_in_budget: {type: integer}
+        context:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [provider, model, context_window, effective_window, raw_message_tokens, adjusted_message_tokens, compaction_threshold, percent_left, is_above_warning, is_above_compaction, is_at_blocking_limit]
+          properties:
+            provider: {type: [string, 'null']}
+            model: {type: [string, 'null']}
+            context_window: {type: integer}
+            effective_window: {type: integer}
+            raw_message_tokens: {type: integer}
+            adjusted_message_tokens: {type: integer}
+            compaction_threshold: {type: integer}
+            percent_left: {type: integer}
+            is_above_warning: {type: boolean}
+            is_above_compaction: {type: boolean}
+            is_at_blocking_limit: {type: boolean}
+        summary:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [tokens_after, messages_summarized, compaction_count, last_compacted_at, circuit_open_until, last_error]
+          properties:
+            tokens_after: {type: [integer, 'null']}
+            messages_summarized: {type: [integer, 'null']}
+            compaction_count: {type: integer}
+            last_compacted_at: {type: [string, 'null'], format: date-time}
+            circuit_open_until: {type: [string, 'null'], format: date-time}
+            last_error: {type: [string, 'null']}
+        last_run:
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, title, status, started_at, completed_at, updated_at, token_breakdown, result]
+          properties:
+            id: {$ref: '../shared.yaml#/components/schemas/Id'}
+            title: {type: string}
+            status: {type: string}
+            started_at: {type: [string, 'null'], format: date-time}
+            completed_at: {type: [string, 'null'], format: date-time}
+            updated_at: {type: [string, 'null'], format: date-time}
+            token_breakdown:
+              type: [object, 'null']
+              description: Input token budget diagnostics, when recorded by this run.
+              additionalProperties: true
+              properties:
+                context_window: {type: integer}
+                output_reserve: {type: integer}
+                system_prompt: {type: object, properties: {total: {type: integer}}}
+                volatile_prompt_context: {type: object, properties: {total: {type: integer}}}
+                messages: {type: object, properties: {total: {type: integer}, count: {type: integer}}}
+                compaction:
+                  type: object
+                  properties:
+                    threshold: {type: integer}
+                    adjusted_tokens: {type: integer}
+                    remaining: {type: integer}
+                    pct_used: {type: number}
+                actual_prompt_tokens: {type: integer}
+            result:
+              type: object
+              additionalProperties: false
+              required: [prompt_tokens, completion_tokens, tool_calls_count, generation_time_ms]
+              properties:
+                prompt_tokens: {type: [integer, 'null']}
+                completion_tokens: {type: [integer, 'null']}
+                tool_calls_count: {type: [integer, 'null']}
+                generation_time_ms: {type: [number, 'null']}
+
+    ChatApprovalCardPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/ChatApprovalCard'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    ChatApprovalCard:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, description, requester, amount, created_at, can_resolve]
+      properties:
+        can_resolve: {type: boolean}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        type: {type: string}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        requester:
+          anyOf:
+            - {$ref: '#/components/schemas/ChatParticipant'}
+            - {type: 'null'}
+        amount: {type: [number, 'null']}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}

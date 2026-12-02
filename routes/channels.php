@@ -1,6 +1,7 @@
 <?php
 
-use App\Models\ChannelMember;
+use App\Domain\Authorization\Application\AuthorizationService;
+use App\Models\Channel;
 use App\Models\Task;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Str;
@@ -22,11 +23,14 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (string) $user->id === (string) $id;
 });
 
-// Chat channel - only members can access
-Broadcast::channel('chat.{channelId}', function ($user, $channelId) {
-    return ChannelMember::where('channel_id', $channelId)
-        ->where('user_id', $user->id)
-        ->exists();
+// Keep chat HTTP reads and realtime visibility on the same workspace and
+// channel decision. Moderators outside a private channel or DM cannot listen.
+Broadcast::channel('chat.{channelId}', function ($user, string $channelId) use ($isWorkspaceParticipant): bool {
+    $channel = Channel::with('workspace')->find($channelId);
+
+    return $channel?->workspace !== null
+        && $isWorkspaceParticipant($user, $channel->workspace_id)
+        && app(AuthorizationService::class)->allows($user, 'channel.read', $channel, workspace: $channel->workspace);
 });
 
 // Workspace-scoped online presence channel

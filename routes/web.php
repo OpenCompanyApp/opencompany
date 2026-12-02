@@ -114,7 +114,11 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
 
         // Chat
         Route::get('/chat', function () {
-            return Inertia::render('Chat');
+            $base = rtrim((string) config('app.spa_base_path'), '/');
+            $slug = rawurlencode(workspace()->slug);
+            $query = request()->getQueryString();
+
+            return redirect($base."/w/{$slug}/chat".($query === null ? '' : '?'.$query));
         })->name('chat');
 
         // Tasks (cases - discrete work items agents work on)

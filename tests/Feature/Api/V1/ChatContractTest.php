@@ -1,0 +1,306 @@
+<?php
+
+namespace Tests\Feature\Api\V1;
+
+use App\Events\ChatTypingChanged;
+use App\Models\ApprovalRequest;
+use App\Models\Channel;
+use App\Models\Task;
+use App\Models\Message;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\AssertsOpenApi;
+use Tests\TestCase;
+
+/** Exercises the chat contract through tenant routes, including staged-file ownership. */
+class ChatContractTest extends TestCase
+{
+    use AssertsOpenApi;
+    use RefreshDatabase;
+
+    private const WORKSPACE = '/workspaces/{workspace}';
+
+    private const CHANNEL = '/channels/{channel}';
+
+    private const MESSAGE = self::CHANNEL.'/messages/{message}';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['sanctum.stateful' => ['localhost']]);
+        $this->withHeader('Origin', 'http://localhost');
+    }
+
+    public function test_legacy_chat_redirect_keeps_the_direct_message_query(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $slug = $this->workspace->slug;
+        $this->get("/w/{$slug}/chat?dm=h-peer")
+            ->assertRedirect("/next/w/{$slug}/chat?dm=h-peer");
+    }
+
+    public function test_private_channels_do_not_become_visible_to_workspace_admins(): void
+    {
+        $actor = User::factory()->create();
+        $reader = User::factory()->create();
+        $hiddenFrom = User::factory()->create();
+        $this->role($reader, 'member');
+        $this->role($hiddenFrom, 'admin');
+        $this->chat('GET', '/channels', '/channels', 401);
+        $this->actingAs($actor);
+        $this->chat('POST', '/channels', '/channels', 422, ['type' => 'dm'])
+            ->assertJsonValidationErrors(['type', 'name']);
+
+        $channel = $this->chat('POST', '/channels', '/channels', 201, [
+            'name' => 'Planning',
+            'type' => 'private',
+            'member_ids' => [$reader->id],
+        ])->assertJsonCount(2, 'members')->json('id');
+        $this->actingAs($reader);
+        $this->chat('GET', "/channels/{$channel}", self::CHANNEL, 200)->assertJsonPath('name', 'Planning');
+
+        $this->actingAs($hiddenFrom);
+        $this->chat('GET', '/channels?type=private', '/channels', 200)->assertJsonCount(0, 'data');
+        $this->chat('GET', "/channels/{$channel}", self::CHANNEL, 404)->assertJsonPath('code', 'not_found');
+        $this->chat('POST', "/channels/{$channel}/messages", self::CHANNEL.'/messages', 404, ['content' => 'Invisible channel.']);
+        $this->chat('PUT', "/channels/{$channel}/members/{$hiddenFrom->id}", self::CHANNEL.'/members/{participant}', 404);
+    }
+
+    public function test_workspace_and_participant_lookups_are_scoped_before_membership_changes(): void
+    {
+        $actor = User::factory()->create();
+        $member = User::factory()->create();
+        $this->role($member, 'member');
+        $outsideWorkspace = Workspace::create(['name' => 'Other', 'slug' => 'other']);
+        $outsider = User::factory()->create(['workspace_id' => $outsideWorkspace->id]);
+        WorkspaceMember::query()->where('user_id', $outsider->id)->where('workspace_id', $this->workspace->id)->delete();
+        $this->actingAs($actor);
+
+        $this->assertOpenApi(
+            $this->getJson("/api/v1/workspaces/{$outsideWorkspace->id}/channels"),
+            'GET', self::WORKSPACE.'/channels', 404,
+        );
+        $this->chat('GET', '/chat-participants?limit=1', '/chat-participants', 200)->assertJsonCount(1, 'data');
+        $this->chat('GET', '/chat-participants?type=robot', '/chat-participants', 422);
+        $this->chat('POST', '/channels', '/channels', 404, ['name' => 'Planning', 'member_ids' => [$outsider->id]]);
+        $channel = $this->chat('POST', '/channels', '/channels', 201, ['name' => 'Planning'])->json('id');
+        $path = "/channels/{$channel}/members";
+        $members = self::CHANNEL.'/members/{participant}';
+
+        $this->chat('PUT', "{$path}/{$outsider->id}", $members, 404);
+        $this->chat('PUT', "{$path}/{$member->id}", $members, 200)->assertJsonPath('user_id', $member->id);
+        $this->chat('PUT', "/channels/{$channel}/read", self::CHANNEL.'/read', 204);
+        $this->chat('DELETE', "{$path}/{$member->id}", $members, 204);
+        $this->role($member, 'viewer');
+        $this->actingAs($member);
+        $this->chat('GET', "/channels/{$channel}", self::CHANNEL, 200);
+        $this->chat('POST', "/channels/{$channel}/messages", self::CHANNEL.'/messages', 403, ['content' => 'No write.']);
+        $this->chat('PUT', "{$path}/{$member->id}", $members, 403);
+    }
+
+    public function test_typing_is_transient_and_uses_the_authenticated_participant(): void
+    {
+        Event::fake([ChatTypingChanged::class]);
+        $actor = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $this->actingAs($actor);
+        $url = "/channels/{$channel->id}/typing";
+        $spec = self::CHANNEL.'/typing';
+
+        $this->chat('PUT', $url, $spec, 422, ['is_typing' => 'true'])->assertJsonValidationErrors(['is_typing']);
+        $this->chat('PUT', $url, $spec, 204, ['is_typing' => true, 'user_id' => 'forged']);
+        Event::assertDispatched(ChatTypingChanged::class, fn (ChatTypingChanged $event) => $event->broadcastWith() === [
+            'channel_id' => $channel->id, 'user_id' => $actor->id, 'is_typing' => true,
+        ]);
+        $this->role($actor, 'viewer');
+        $this->chat('PUT', $url, $spec, 403, ['is_typing' => true]);
+        Event::assertDispatchedTimes(ChatTypingChanged::class, 1);
+    }
+
+    public function test_direct_message_open_is_idempotent_and_private_to_the_pair(): void
+    {
+        $one = User::factory()->create();
+        $two = User::factory()->create();
+        $admin = User::factory()->create();
+        $this->role($two, 'member');
+        $this->role($admin, 'admin');
+        $this->actingAs($one);
+        $spec = '/direct-messages/{participant}';
+
+        $this->chat('PUT', "/direct-messages/{$one->id}", $spec, 422)->assertJsonValidationErrors(['participant']);
+        $this->chat('PUT', '/direct-messages/missing', $spec, 404);
+        $first = $this->chat('PUT', "/direct-messages/{$two->id}", $spec, 200)
+            ->assertJsonPath('type', 'dm')->assertJsonCount(2, 'members')->json('id');
+
+        $this->actingAs($two);
+        $this->chat('PUT', "/direct-messages/{$one->id}", $spec, 200)->assertJsonPath('id', $first);
+        $this->actingAs($admin);
+        $this->chat('GET', "/channels/{$first}", self::CHANNEL, 404);
+    }
+
+    public function test_history_cursors_and_reply_anchors_are_stable_across_timestamp_ties(): void
+    {
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $url = "/channels/{$channel->id}/messages";
+        $spec = self::CHANNEL.'/messages';
+        $this->travelTo(now()->startOfSecond());
+        $original = $this->chat('POST', $url, $spec, 201, ['content' => 'Original.'])->json('id');
+        $reply = $this->chat('POST', $url, $spec, 201, ['content' => 'Reply.', 'reply_to_id' => $original])->json('id');
+        $items = [$original, $reply];
+        rsort($items, SORT_STRING);
+
+        $first = $this->chat('GET', $url.'?limit=1', $spec, 200)
+            ->assertJsonPath('data.0.id', $items[0]);
+        $cursor = $first->json('meta.next_cursor');
+        $second = $this->chat('GET', $url.'?limit=1&cursor='.$cursor, $spec, 200)
+            ->assertJsonPath('data.0.id', $items[1])->assertJsonPath('meta.has_more', false);
+        $this->chat('GET', $url.'?limit=1&cursor='.$second->json('meta.prev_cursor'), $spec, 200)
+            ->assertExactJson($first->json());
+        $this->chat('GET', $url.'?before='.$items[0], $spec, 200)->assertJsonPath('data.0.id', $items[1]);
+        $this->chat('GET', $url.'?after='.$items[1], $spec, 200)->assertJsonPath('data.0.id', $items[0]);
+        $this->chat('GET', $url.'?reply_to_id='.$original, $spec, 200)->assertJsonPath('data.0.id', $reply);
+        $this->chat('GET', $url.'?before='.$original.'&after='.$reply, $spec, 422)->assertJsonValidationErrors(['before']);
+        $this->chat('GET', $url.'?cursor=malformed', $spec, 422)->assertJsonValidationErrors(['cursor']);
+        $this->chat('POST', $url, $spec, 422, ['content' => ''])->assertJsonValidationErrors(['content']);
+        $this->chat('POST', $url, $spec, 404, ['content' => 'Bad reply.', 'reply_to_id' => 'missing']);
+    }
+
+    public function test_reactions_pins_and_deletes_use_the_message_parent_and_existing_policies(): void
+    {
+        $author = User::factory()->create();
+        $member = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $message = Message::factory()->create(['author_id' => $author->id, 'channel_id' => $channel->id]);
+        $url = "/channels/{$channel->id}/messages/{$message->id}";
+
+        $this->actingAs($author);
+        $this->chat('GET', $url, self::MESSAGE, 200)->assertJsonPath('id', $message->id);
+        $this->chat('POST', $url.'/reactions', self::MESSAGE.'/reactions', 422)->assertJsonValidationErrors(['emoji']);
+        $reaction = $this->chat('POST', $url.'/reactions', self::MESSAGE.'/reactions', 201, ['emoji' => '👍'])->json('id');
+        $this->chat('PUT', $url.'/pin', self::MESSAGE.'/pin', 200)->assertJsonPath('reactions.0.id', $reaction);
+        $this->chat('GET', "/channels/{$channel->id}/messages?pinned=true", self::CHANNEL.'/messages', 200)->assertJsonCount(1, 'data');
+        $this->chat('DELETE', $url.'/pin', self::MESSAGE.'/pin', 204);
+
+        $this->role($member, 'member');
+        $this->actingAs($member);
+        $this->chat('DELETE', $url.'/reactions/'.$reaction, self::MESSAGE.'/reactions/{reaction}', 403);
+        $this->chat('DELETE', $url, self::MESSAGE, 403);
+
+        $this->actingAs($author);
+        $this->chat('DELETE', $url.'/reactions/'.$reaction, self::MESSAGE.'/reactions/{reaction}', 204);
+        $this->chat('DELETE', $url, self::MESSAGE, 204);
+        $this->chat('GET', $url, self::MESSAGE, 404);
+        $this->chat('POST', "/channels/{$channel->id}/compact", self::CHANNEL.'/compact', 422);
+    }
+
+    public function test_runtime_tasks_approvals_and_status_stay_within_the_readable_channel(): void
+    {
+        $actor = User::factory()->create();
+        $reader = User::factory()->create();
+        $agent = User::factory()->agent()->create();
+        $this->actingAs($actor);
+        $channel = $this->chat('POST', '/channels', '/channels', 201, ['name' => 'Private', 'type' => 'private'])->json('id');
+        $parent = "/channels/{$channel}";
+        $message = Message::factory()->create(['author_id' => $actor->id, 'channel_id' => $channel]);
+        $task = Task::createPending($message, $agent, $channel);
+        $task->addStep('Reading the conversation.', 'action');
+        $approval = ApprovalRequest::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'channel_id' => $channel,
+            'requester_id' => $agent->id,
+            'type' => 'action',
+            'title' => 'Review the next step',
+            'description' => 'An agent is waiting for a decision.',
+            'status' => 'pending',
+        ]);
+
+        $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 200)
+            ->assertJsonPath('data.0.id', $task->id)->assertJsonCount(1, 'data.0.steps');
+        $this->chat('GET', $parent.'/approval-cards', self::CHANNEL.'/approval-cards', 200)
+            ->assertJsonPath('data.0.id', $approval->id);
+        $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 200)
+            ->assertJsonPath('conversation.last_run.id', $task->id);
+
+        $this->actingAs($reader);
+        $this->chat('GET', $parent.'/response-tasks', self::CHANNEL.'/response-tasks', 404);
+        $this->chat('GET', $parent.'/approval-cards', self::CHANNEL.'/approval-cards', 404);
+        $this->chat('GET', '/chat-status?channel_id='.$channel, '/chat-status', 404);
+        $this->chat('GET', '/chat-status', '/chat-status', 200)->assertJsonPath('messages_total', 0);
+
+        $this->actingAs($actor);
+        $cancel = $parent.'/response-tasks/'.$task->id.'/cancel';
+        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
+        $this->chat('POST', $cancel, self::CHANNEL.'/response-tasks/{task}/cancel', 204);
+        $this->assertSame(Task::STATUS_CANCELLED, $task->fresh()->status);
+    }
+
+    public function test_staged_upload_claim_is_atomic_and_downloads_are_scoped(): void
+    {
+        Storage::fake('local');
+        $uploader = User::factory()->create();
+        $reader = User::factory()->create();
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $this->actingAs($uploader);
+        $parent = "/channels/{$channel->id}";
+        $url = '/api/v1/workspaces/'.$this->workspace->id.$parent.'/attachments';
+        $spec = self::CHANNEL.'/attachments';
+        $this->chat('POST', $parent.'/attachments', $spec, 422)->assertJsonValidationErrors(['file']);
+
+        $staged = $this->assertOpenApi($this->post($url, [
+            'file' => UploadedFile::fake()->createWithContent('notes.txt', 'Planning notes'),
+        ]), 'POST', self::WORKSPACE.$spec, 201);
+        $id = $staged->json('id');
+        $download = $staged->json('download_url');
+
+        $this->actingAs($reader);
+        $this->getJson($download)->assertNotFound();
+        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id]]);
+        $this->actingAs($uploader);
+        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id, 'missing']]);
+        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 201, ['content' => '', 'attachment_ids' => [$id]])
+            ->assertJsonPath('attachments.0.id', $id);
+        $this->chat('POST', $parent.'/messages', self::CHANNEL.'/messages', 404, ['content' => '', 'attachment_ids' => [$id]]);
+        $this->assertDatabaseCount('messages', 1);
+
+        $this->actingAs($reader);
+        $this->assertOpenApi($this->get($download), 'GET', self::WORKSPACE.$spec.'/{attachment}', 200)
+            ->assertDownload('notes.txt')
+            ->assertStreamedContent('Planning notes');
+        $signed = $this->chat('POST', $parent.'/attachments/'.$id.'/download-url', $spec.'/{attachment}/download-url', 200)->json('url');
+        Auth::guard('web')->logout();
+        Auth::forgetGuards();
+        $this->get($download)->assertUnauthorized();
+        $this->get($signed)->assertDownload('notes.txt');
+        $this->get($signed.'&extra=1')->assertForbidden();
+        $this->travel(6)->minutes();
+        $this->get($signed)->assertForbidden();
+    }
+
+    private function role(User $user, string $role): void
+    {
+        WorkspaceMember::updateOrCreate([
+            'workspace_id' => $this->workspace->id, 'user_id' => $user->id,
+        ], ['role' => $role]);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function chat(string $method, string $uri, string $path, int $status, array $body = []): TestResponse
+    {
+        return $this->assertOpenApi(
+            $this->json($method, '/api/v1/workspaces/'.$this->workspace->id.$uri, $body),
+            $method, self::WORKSPACE.$path, $status,
+        );
+    }
+}

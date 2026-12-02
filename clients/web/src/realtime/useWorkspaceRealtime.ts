@@ -1,4 +1,4 @@
-import { computed, shallowRef, watch, type Ref } from 'vue'
+import { computed, inject, provide, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
 import { useClientConfig, useRuntime, useSession } from '@/session/runtime'
 import { connectRealtime } from '.'
 import type { createRealtime } from './adapter'
@@ -8,6 +8,13 @@ import type { PresenceMember } from './topics'
 import { personKey } from '@/areas/agents-people/queries'
 import { usePresence } from '@/areas/agents-people/usePresence'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+
+const WorkspaceRealtimeKey: InjectionKey<Ref<ReturnType<typeof createRealtime> | undefined>> = Symbol('workspace realtime')
+
+/** Views subscribe to the shell's connection without opening a second socket. */
+export function useRealtimeConnection() {
+    return inject(WorkspaceRealtimeKey, () => shallowRef(undefined), true)
+}
 
 /** Owns the socket for a mounted session and releases workspace listeners on switches. */
 export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
@@ -19,6 +26,7 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
     const { data: session, refetch } = useSession()
     const userId = computed(() => session.value?.user.id)
     const realtime = shallowRef<ReturnType<typeof createRealtime>>()
+    provide(WorkspaceRealtimeKey, realtime)
     const toast = useToast()
     const onlineUsers = shallowRef(new Map<string, PresenceMember>())
 

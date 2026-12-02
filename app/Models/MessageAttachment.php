@@ -13,6 +13,7 @@ class MessageAttachment extends Model
     protected $fillable = [
         'id',
         'message_id',
+        'channel_id',
         'filename',
         'original_name',
         'mime_type',

@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\Memory\ContextBudget;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -25,9 +26,10 @@ class WorkspaceStatusService
     /**
      * Gather status counters and current agent activity for one workspace.
      *
+     * @param  Builder<Channel>|null  $readableChannels
      * @return array<string, mixed>
      */
-    public function gather(string $workspaceId, ?string $channelId = null, ?string $agentId = null): array
+    public function gather(string $workspaceId, ?string $channelId = null, ?string $agentId = null, ?Builder $readableChannels = null): array
     {
         $agents = User::where('type', 'agent')
             ->where('workspace_id', $workspaceId)
@@ -37,8 +39,10 @@ class WorkspaceStatusService
         $agentsOnline = $agents->whereIn('status', ['working', 'idle'])->count();
 
         // Current task for each agent
-        $agentList = $agents->map(function (User $agent) use ($workspaceId) {
+        $agentList = $agents->map(function (User $agent) use ($workspaceId, $readableChannels) {
             $currentTask = Task::where('workspace_id', $workspaceId)->where('agent_id', $agent->id)
+                ->when($readableChannels, fn ($query) => $query->where(fn ($allowed) =>
+                    $allowed->whereNull('channel_id')->orWhereIn('channel_id', clone $readableChannels)))
                 ->where('status', Task::STATUS_ACTIVE)
                 ->latest('started_at')
                 ->value('title');
@@ -69,14 +73,15 @@ class WorkspaceStatusService
             ->count();
 
         $pendingApprovals = ApprovalRequest::where('workspace_id', $workspaceId)->where('status', 'pending')
+            ->when($readableChannels, fn ($query) => $query->whereIn('channel_id', clone $readableChannels))
             ->count();
 
-        $messagesTotal = Message::whereHas('channel', function ($q) use ($workspaceId) {
-            $q->where('workspace_id', $workspaceId);
+        $messagesTotal = Message::whereHas('channel', function ($q) use ($workspaceId, $readableChannels) {
+            $q->where('workspace_id', $workspaceId)->when($readableChannels, fn ($channel) => $channel->whereIn('id', clone $readableChannels));
         })->count();
 
-        $messagesToday = Message::whereHas('channel', function ($q) use ($workspaceId) {
-            $q->where('workspace_id', $workspaceId);
+        $messagesToday = Message::whereHas('channel', function ($q) use ($workspaceId, $readableChannels) {
+            $q->where('workspace_id', $workspaceId)->when($readableChannels, fn ($channel) => $channel->whereIn('id', clone $readableChannels));
         })->whereDate('created_at', today())->count();
 
         return [
