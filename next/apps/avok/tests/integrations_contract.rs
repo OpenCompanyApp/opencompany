@@ -148,14 +148,25 @@ async fn catalogs_and_aliases_follow_the_same_encrypted_workspace_records(app: A
         "/workspaces/{workspace}/ai-providers/{provider}/check-connection",
         422,
     );
+    // Use a policy-blocked saved endpoint so refresh fails before any network call.
+    owner
+        .auth(app.patch(owner.path("/ai-providers/openai")))
+        .json(json!({"enabled":true,"config":{"url":"http://169.254.169.254"}}))
+        .await
+        .assert_status(200);
     let discovery = owner
         .auth(app.post(owner.path("/ai-providers/openai/refresh-models")))
+        .header("idempotency-key", "blocked-model-refresh")
         .await;
     conforms(
         &discovery,
         "post",
         "/workspaces/{workspace}/ai-providers/{provider}/refresh-models",
         422,
+    )
+    .assert_json_path(
+        "errors.provider.0",
+        "Could not discover models for this provider.",
     );
 }
 
@@ -266,7 +277,11 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
     let base = owner.path("/mcp-servers");
     let draft = json!({"name":"Live fixture","url":url,"timeout":5,
         "auth_type":"bearer","auth_config":{"token":"fixture-secret"}});
-    let created = owner.auth(app.post(&base)).json(draft).await;
+    let created = owner
+        .auth(app.post(&base))
+        .header("idempotency-key", "live-mcp-create")
+        .json(draft)
+        .await;
     conforms(&created, "post", MCP, 201)
         .assert_json_path("enabled", true)
         .assert_json_path("tools.0.name", "fixture_tool");
@@ -280,7 +295,10 @@ async fn mcp_checks_and_refreshes_tools_through_the_shared_client(app: Applicati
         &format!("{MCP}/{{server}}/check-connection"),
         204,
     );
-    let refreshed = owner.auth(app.post(format!("{row}/discover-tools"))).await;
+    let refreshed = owner
+        .auth(app.post(format!("{row}/discover-tools")))
+        .header("idempotency-key", "live-mcp-discovery")
+        .await;
     conforms(
         &refreshed,
         "post",
@@ -344,10 +362,14 @@ async fn codex_uses_an_installation_operator_and_opaque_attempts(app: Applicatio
         .auth(app.post(format!("{base}/check-connection")))
         .await;
     conforms(&check, "post", &format!("{CODEX}/check-connection"), 422);
+    // A missing key is rejected before contacting the installation's OAuth issuer.
     let start = owner
         .auth(app.post(format!("{base}/device-attempts")))
         .await;
-    conforms(&start, "post", &format!("{CODEX}/device-attempts"), 422);
+    conforms(&start, "post", &format!("{CODEX}/device-attempts"), 422).assert_json_path(
+        "errors.idempotency_key.0",
+        "A valid Idempotency-Key header is required.",
+    );
     let missing = Uuid::new_v4();
     let poll = owner
         .auth(app.post(format!("{base}/device-attempts/{missing}/poll")))
