@@ -1613,7 +1613,7 @@ export interface paths {
         put?: never;
         /**
          * Check connectivity to the disk
-         * @description Requires settings.update. The storage egress policy applies to this test and to file operations. Disallowed destinations fail the connection test with validation_failed.
+         * @description Requires settings.update. The storage egress policy applies to this test and to file operations. A denied destination or an S3 endpoint redirect fails the connection test with validation_failed.
          */
         post: operations["testWorkspaceStorageDisk"];
         delete?: never;

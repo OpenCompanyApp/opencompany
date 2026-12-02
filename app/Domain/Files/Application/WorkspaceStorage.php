@@ -15,6 +15,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Builds tenant-controlled storage adapters for settings tests, file operations
@@ -91,8 +92,6 @@ final class WorkspaceStorage
                 // Preserve TLS hostname verification and the signed Host header.
                 // Bypass environment proxies, redirects and cached connections.
                 $curl = [
-                    CURLOPT_PROXY => '',
-                    CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_FRESH_CONNECT => true,
                     CURLOPT_FORBID_REUSE => true,
                 ];
@@ -105,7 +104,15 @@ final class WorkspaceStorage
                     'allow_redirects' => false,
                     'curl' => $curl,
                     'proxy' => '',
-                ]));
+                ]))->then(function (ResponseInterface $response): ResponseInterface {
+                    // A redirect is a failed storage operation. In particular,
+                    // the SDK must not interpret a redirect as an empty listing.
+                    if (intdiv($response->getStatusCode(), 100) === 3) {
+                        throw $this->invalid();
+                    }
+
+                    return $response;
+                });
             },
         ];
     }

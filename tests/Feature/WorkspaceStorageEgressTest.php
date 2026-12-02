@@ -66,6 +66,77 @@ class WorkspaceStorageEgressTest extends TestCase
         }
     }
 
+    public function test_allowed_s3_request_uses_the_pinned_host_and_rejects_redirects(): void
+    {
+        if (! function_exists('pcntl_fork')) {
+            $this->markTestSkipped('The loopback storage fixture needs pcntl.');
+        }
+
+        // A DNS-only name ensures an allowed connection reaches the fixture
+        // only through the pin. The second response redirects to the same
+        // allowed host so a second request would reveal transport following.
+        $listener = stream_socket_server('tcp://127.0.0.1:0');
+        $this->assertIsResource($listener);
+        $port = parse_url('tcp://'.stream_socket_get_name($listener, false), PHP_URL_PORT);
+        $this->assertIsInt($port);
+        $fixture = pcntl_fork();
+        if ($fixture === 0) {
+            $this->serveS3Fixture($listener, $port);
+        }
+        fclose($listener);
+        $this->assertGreaterThan(0, $fixture);
+
+        config(['filesystems.workspace_storage.allowed_private_targets' => ['storage-fixture.invalid']]);
+        $this->app->instance(WebRequestGuard::class, new class extends WebRequestGuard
+        {
+            protected function resolveIpAddresses(string $host): array
+            {
+                return $host === 'storage-fixture.invalid' ? ['127.0.0.1'] : [];
+            }
+        });
+
+        try {
+            $disk = $this->disk('s3', [
+                'endpoint' => "http://storage-fixture.invalid:{$port}", 'key' => 'fixture-key', 'secret' => 'fixture-secret',
+                'region' => 'us-east-1', 'bucket' => 'fixture-bucket',
+            ]);
+            $this->assertSame(['example'], $disk->buildFilesystem()->directories('/'));
+            $this->expectException(ValidationException::class);
+            app(ManageWorkspaceDisks::class)->testConnection($disk);
+        } finally {
+            pcntl_waitpid($fixture, $status);
+            $this->assertTrue(pcntl_wifexited($status) && pcntl_wexitstatus($status) === 0);
+        }
+    }
+
+    /** @param resource $listener */
+    private function serveS3Fixture($listener, int $port): never
+    {
+        $body = '<?xml version="1.0"?><ListBucketResult><Name>fixture-bucket</Name><IsTruncated>false</IsTruncated><CommonPrefixes><Prefix>example/</Prefix></CommonPrefixes></ListBucketResult>';
+        $responses = [
+            "200 OK\r\nContent-Type: application/xml\r\nContent-Length: ".strlen($body)."\r\nConnection: close\r\n\r\n".$body,
+            "302 Found\r\nLocation: http://storage-fixture.invalid:{$port}/second\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        ];
+        foreach ($responses as $response) {
+            $request = @stream_socket_accept($listener, 5);
+            if (! is_resource($request)) {
+                exit(1);
+            }
+            stream_set_timeout($request, 5);
+            $headers = '';
+            while (($line = fgets($request)) !== false && $line !== "\r\n") {
+                $headers .= $line;
+            }
+            if (! str_contains($headers, "Host: storage-fixture.invalid:{$port}")) {
+                exit(2);
+            }
+            fwrite($request, 'HTTP/1.1 '.$response);
+            fclose($request);
+        }
+
+        exit(is_resource(@stream_socket_accept($listener, 1)) ? 3 : 0);
+    }
+
     public function test_allowlist_is_operator_owned_and_cannot_enable_metadata(): void
     {
         $trusted = $this->disk('sftp', [
