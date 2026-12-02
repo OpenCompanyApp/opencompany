@@ -78,6 +78,10 @@ async fn catalogs_and_aliases_follow_the_same_encrypted_workspace_records(app: A
         conforms(&list_resp, "get", &list, 200);
         let show = owner.auth(app.get(&url)).await;
         conforms(&show, "get", &single, 200);
+        if kind == "web" {
+            // The SPA uses the settings title from the shared integration catalog.
+            assert_eq!(show.json()["name"], "Tavily Web");
+        }
 
         let new_account = format!("{url}/accounts");
         let created = owner

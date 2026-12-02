@@ -9,6 +9,7 @@
     },
     "tavily": {
         "label": "Tavily",
+        "integration_name": "Tavily Web",
         "capabilities": [
             "search",
             "fetch",
@@ -23,6 +24,7 @@
     },
     "zai": {
         "label": "Z.AI",
+        "integration_name": "Z.AI Web",
         "capabilities": [
             "search",
             "fetch"
@@ -38,6 +40,7 @@
     },
     "firecrawl": {
         "label": "Firecrawl",
+        "integration_name": "Firecrawl Web",
         "capabilities": [
             "search",
             "fetch",
@@ -52,6 +55,7 @@
     },
     "exa": {
         "label": "Exa",
+        "integration_name": "Exa Web",
         "capabilities": [
             "search",
             "fetch"
@@ -77,6 +81,7 @@
     },
     "parallel": {
         "label": "Parallel",
+        "integration_name": "Parallel Web",
         "capabilities": [
             "search",
             "fetch"
