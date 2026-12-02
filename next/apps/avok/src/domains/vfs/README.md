@@ -20,3 +20,21 @@ Session state is encrypted under the owning run. The shell's current grammar
 persists cwd and exit status, and the same record can store variables and
 functions when the grammar supports them. Read events coalesce by workspace,
 actor, run, operation, and path. Mutation events share the mutation transaction.
+
+One shell invocation owns a private mutation view. Docs stage by canonical ID,
+including creates, moves and trash state. They record the first visible
+revision and verify it under the workspace lock before publication. Tables
+and Lists currently use a transaction-backed view from their first write.
+The shell sees both views, and the final transaction publishes or rolls back
+all participating mounts together. Direct provider tool calls still use their
+own scoped write and idempotency path.
+
+A write failure invalidates the run's staged items even if the script handles
+the error in a conditional. Dry-run discards the view and reports its staged
+effects. Both paths use the same mount conversion logic. Registered tool
+mutations need a staging adapter before the shell can execute them.
+
+This slice uses the runtime's existing composed preflight. Approval of a
+durable staged bundle, atomic revert coverage for document create/move/trash,
+and connecting Code Mode to the same staging API are follow-up work for
+GIN-2800.

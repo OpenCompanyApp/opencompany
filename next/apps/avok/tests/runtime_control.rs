@@ -654,6 +654,59 @@ mod loop_tests {
                         answers.expect("preview left no document")["error"]["code"],
                         "not_found"
                     );
+                    // A read from another mount is valid input to the write
+                    // overlay. Subsequent reads see append and rename effects.
+                    json!({"command": concat!(
+                        "cat /channels/by-id/shared-room/messages/2026-01-03.md > /docs/knowledge/draft; ",
+                        "echo staged >> /docs/knowledge/draft; ",
+                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json; ",
+                        "cat /tables/inventory/rows.ndjson; ",
+                        "mv /docs/knowledge/draft /docs/knowledge/published; ",
+                        "cat /docs/knowledge/published"
+                    )})
+                }
+                15 => {
+                    let result = answers.expect("same-script reads");
+                    assert_eq!(result["ok"], true, "{result}");
+                    let text = result["stdout"].as_str().expect("shell stdout");
+                    assert!(text.contains("Team message") && text.contains("staged"));
+                    assert!(text.contains("\"id\""), "{text}");
+                    json!({"command": concat!(
+                        "printf '%s' '{\"data\":{}}' > /tables/inventory/rows/new.json; ",
+                        "printf '/docs/knowledge/rollback\n/docs/denied\n' | xargs -I {} touch {}"
+                    )})
+                }
+                16 => {
+                    let result = answers.expect("partway denial");
+                    assert_eq!(result["error"]["code"], "permission_denied", "{result}");
+                    let receipts = result["receipts"].as_array().expect("batch receipts");
+                    assert_eq!(receipts[0]["error_code"], "change_set_aborted");
+                    assert_eq!(receipts[1]["error_code"], "permission_denied");
+                    json!({"command": "rm /docs/knowledge/published; ls /docs/knowledge"})
+                }
+                17 => {
+                    let result = answers.expect("same-script trash");
+                    assert_eq!(result["ok"], true, "{result}");
+                    assert!(
+                        !result["stdout"]
+                            .as_str()
+                            .expect("list stdout")
+                            .contains("published")
+                    );
+                    json!({"command": concat!(
+                        "cat /docs/knowledge/conflict; echo tentative > /docs/knowledge/tentative; ",
+                        "inject_human_edit; echo agent >> /docs/knowledge/conflict"
+                    )})
+                }
+                18 => {
+                    let result = answers.expect("human wins");
+                    assert_eq!(result["error"]["code"], "conflict", "{result}");
+                    assert!(
+                        result["error"]["context"]["diff"]["patch"]
+                            .as_str()
+                            .expect("conflict diff")
+                            .contains("+Human edited")
+                    );
                     return Ok(ProviderTurn::Streaming(Box::pin(
                         futures_util::stream::iter([
                             Ok(Event::TextDelta {
@@ -697,29 +750,20 @@ mod loop_tests {
         let workspace = scope.id();
         let other = foreign.id();
         laravel::db::query!(
-            "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
-             VALUES ('vfs-guide', {workspace}, 'Guide', 'Workspace guide', 'runtime-human'),
-                    ('foreign-vfs-doc', {other}, 'Foreign', 'Private text', 'runtime-human')"
-        )
-        .statement()
-        .await?;
-        laravel::db::query!(
             "INSERT INTO public.documents (id, workspace_id, title, content, author_id, is_folder)
              VALUES ('vfs-knowledge', {workspace}, 'Knowledge', '', 'runtime-human', true)"
         )
         .statement()
         .await?;
         laravel::db::query!(
+            "INSERT INTO public.documents (id, workspace_id, title, content, author_id, parent_id)
+             VALUES ('vfs-conflict', {workspace}, 'Conflict', 'Original', 'runtime-human', 'vfs-knowledge'),
+                    ('vfs-guide', {workspace}, 'Guide', 'Workspace guide', 'runtime-human', 'vfs-knowledge'),
+                    ('foreign-vfs-doc', {other}, 'Foreign', 'Private text', 'runtime-human', NULL)"
+        ).statement().await?;
+        laravel::db::query!(
             "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
              VALUES ('vfs-knowledge-rule', 'runtime-agent', 'folder', 'vfs-knowledge', 'allow')"
-        )
-        .statement()
-        .await?;
-        // A folder grant also narrows reads. Keep the guide under the grant
-        // used by the later write and preview scenarios.
-        laravel::db::query!(
-            "UPDATE public.documents SET parent_id = 'vfs-knowledge'
-             WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
         )
         .statement()
         .await?;
@@ -781,6 +825,7 @@ mod loop_tests {
         })?;
         let mut registry = ToolRegistry::new(scope);
         register_tools(&mut registry, EventLog::default(), key.clone())?;
+        registry.register(Arc::new(HumanEdit))?;
         let provider = ShellProvider {
             calls: AtomicUsize::new(0),
         };
@@ -792,7 +837,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 18,
+                max_steps: 23,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -811,7 +856,7 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 14);
+        assert_eq!(audit, 18);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
@@ -821,8 +866,66 @@ mod loop_tests {
         .await?
         .expect("write count")
         .try_get::<i64>("total")?;
-        assert_eq!(writes, 1);
+        assert_eq!(writes, 2);
+        let rows = laravel::db::query!(
+            "SELECT title, content, deleted_at IS NOT NULL AS trashed
+               FROM public.documents WHERE workspace_id = {workspace} AND parent_id = 'vfs-knowledge' AND id != 'vfs-guide' AND title != 'replay-note'
+               ORDER BY title"
+        ).select().await?;
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].try_get::<String>("content")?, "Human edited");
+        assert_eq!(rows[1].try_get::<String>("title")?, "published");
+        assert!(rows[1].try_get::<bool>("trashed")?);
+        let row_count = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.data_table_rows WHERE table_id = {table}"
+        )
+        .select_one()
+        .await?
+        .expect("row count")
+        .try_get::<i64>("total")?;
+        assert_eq!(
+            row_count, 1,
+            "the table row from the denied script rolls back"
+        );
+
+        let bundles = laravel::db::query!(
+            "SELECT count(*) AS total FROM public.workspace_events
+             WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.change_set.applied'"
+        ).select_one().await?.expect("bundle count").try_get::<i64>("total")?;
+        assert_eq!(bundles, 2, "one receipt for each successful writing script");
         Ok(())
+    }
+
+    /// Test-only synchronization point for a human edit after the overlay
+    /// captures the old version and before it tries to publish.
+    struct HumanEdit;
+
+    #[async_trait]
+    impl Tool for HumanEdit {
+        fn spec(&self) -> ToolSpec {
+            ToolSpec {
+                definition: ToolDefinition {
+                    name: "inject_human_edit".into(),
+                    description: "Test-only synchronization point".into(),
+                    parameters: json!({"type": "object"}),
+                },
+                action_class: ActionClass::Read,
+                source: ToolSource::BuiltIn,
+                model_visible: false,
+                definition_revision: None,
+            }
+        }
+
+        async fn execute(&self, context: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
+            let workspace = context.scope.id();
+            laravel::db::query!(
+                "UPDATE public.documents SET content = 'Human edited', updated_at = now()
+                 WHERE workspace_id = {workspace} AND id = 'vfs-conflict'"
+            )
+            .statement()
+            .await?;
+            Ok(json!(null))
+        }
     }
 
     /// One local live grant authorizes the first side effect. A foreign row

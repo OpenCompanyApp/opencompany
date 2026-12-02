@@ -48,9 +48,10 @@ pub(super) trait Mount: Send + Sync {
     ) -> Result<Option<ReadChunk>, ShellError> {
         Ok(None)
     }
-    /// Apply a transactional database mutation. A preview calls this inside an
-    /// outer rollback-only transaction. Mounts with external effects must keep
-    /// those operations out of this interface.
+    /// Stage a mutation in the invocation's private view. Reads must resolve
+    /// against that view. The runner alone can publish the complete set after
+    /// the program finishes. Adapters keep storage and external side effects
+    /// out of staging.
     async fn write(
         &self,
         _: &Binding<'_>,
@@ -100,6 +101,15 @@ pub(super) enum Write {
 }
 
 impl Write {
+    /// Actual write class for audit. The runtime still applies the existing
+    /// declared class as its up-front approval floor for this invocation.
+    pub(super) fn action_class(&self) -> &'static str {
+        match self {
+            Self::Remove { .. } => "delete",
+            _ => "reversible_edit",
+        }
+    }
+
     pub(super) fn operation(&self) -> &'static str {
         match self {
             Self::Overwrite { .. } | Self::Content { .. } => "write",
@@ -251,6 +261,9 @@ pub(super) fn not_writable(path: &str) -> ShellError {
 
 /// Do not relay storage errors or authorize existence tests through a denial.
 pub(super) fn domain_error(path: &str, error: laravel::Error) -> ShellError {
+    if let Some(shell) = error.downcast_ref::<ShellError>() {
+        return shell.clone();
+    }
     match error.status().as_u16() {
         403 => ShellError::new(
             "permission_denied",

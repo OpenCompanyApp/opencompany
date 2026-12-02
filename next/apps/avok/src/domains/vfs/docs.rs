@@ -7,7 +7,7 @@ use serde_json::json;
 use vfs_shell::{Content, Entry, FileKind, ShellError};
 
 use crate::{
-    domains::docs::{Create, Documents, Edit, Format, Save, version_token},
+    domains::docs::{Create, Documents, Edit, Format, Save, overlay::View, version_token},
     models::docs::{Document, DocumentHeader},
 };
 
@@ -142,11 +142,13 @@ impl Mount for DocsMount {
             result.push(by_id);
         }
         let tokens = tokens(&rows);
+        let mut drafts = actor.drafts.lock().await;
         for (row, token) in rows
             .iter()
             .zip(tokens)
             .take(limit.saturating_sub(result.len()))
         {
+            drafts.observe_entry(Some(row));
             let name = if flat { &row.id } else { &token };
             let mut item = document_entry(
                 &format!("{path}/{name}"),
@@ -240,7 +242,7 @@ impl Mount for DocsMount {
             let token = version_token(&restored);
             return saved(
                 destination,
-                docs.edit(&old.id, edit, Some(&token))
+                docs.edit(&old.id, edit, &token)
                     .await
                     .map_err(|error| domain_error(path, error))?,
                 "restored",
@@ -375,7 +377,7 @@ impl Mount for DocsMount {
                 };
                 saved(
                     destination,
-                    docs.edit(&doc.id, edit, Some(&token))
+                    docs.edit(&doc.id, edit, &token)
                         .await
                         .map_err(|error| domain_error(path, error))?,
                     "moved",
@@ -439,23 +441,18 @@ impl Mount for DocsMount {
     }
 }
 
-async fn service(actor: &Binding<'_>, path: &str) -> Result<Documents, ShellError> {
+async fn service<'a>(actor: &'a Binding<'_>, path: &str) -> Result<View<'a>, ShellError> {
     let docs = Documents::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))?;
-    let run = actor.context.run;
-    Ok(docs.for_run(
-        run.id,
-        crate::domains::events::Causality::from_event(
-            run.causality_id.unwrap_or(run.id),
-            u32::try_from(run.causality_depth).unwrap_or_default(),
-            None,
-        ),
-    ))
+    Ok(View {
+        docs: docs.for_run(actor.context.run.id, actor.causality()),
+        drafts: &actor.drafts,
+    })
 }
 
 async fn headers(
-    docs: &Documents,
+    docs: &View<'_>,
     path: &str,
     parent: Option<&str>,
     flat: bool,
@@ -470,7 +467,7 @@ async fn headers(
 }
 
 /// Traverse only visible siblings; ambiguous names reveal only readable alternatives.
-async fn resolve(docs: &Documents, path: &str, relative: &str) -> Result<Document, ShellError> {
+async fn resolve(docs: &View<'_>, path: &str, relative: &str) -> Result<Document, ShellError> {
     let mut parts = relative.split('/');
     let mut id = None;
     if relative.starts_with("by-id/") {
@@ -574,7 +571,7 @@ fn document_entry(path: &str, id: &str, title: &str, folder: bool) -> Entry {
 /// Resolve the writable parent by its readable path before delegating the
 /// actual create or move policy to the Docs service.
 async fn target_parts(
-    docs: &Documents,
+    docs: &View<'_>,
     path: &str,
     relative: &str,
 ) -> Result<(Option<String>, String), ShellError> {
@@ -600,7 +597,7 @@ async fn target_parts(
 
 async fn create(
     actor: &Binding<'_>,
-    docs: &Documents,
+    docs: &View<'_>,
     path: &str,
     relative: &str,
     text: String,
@@ -627,7 +624,7 @@ async fn create(
 
 async fn replace(
     actor: &Binding<'_>,
-    docs: &Documents,
+    docs: &View<'_>,
     path: &str,
     doc: Document,
     text: String,
@@ -645,7 +642,7 @@ async fn replace(
     };
     saved(
         path,
-        docs.edit(&doc.id, edit, Some(version))
+        docs.edit(&doc.id, edit, version)
             .await
             .map_err(|error| domain_error(path, error))?,
         "updated",
@@ -714,7 +711,7 @@ fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellErro
 /// Apply exact anchors as one version-guarded document edit.
 async fn edit_text(
     actor: &Binding<'_>,
-    docs: &Documents,
+    docs: &View<'_>,
     path: &str,
     doc: Document,
     base: Option<&str>,
@@ -778,7 +775,7 @@ async fn edit_text(
 
 /// Canonical trash IDs remain behind the document read policy. Nested paths
 /// must follow the actual trash batch rather than jumping to another root.
-async fn trash_doc(docs: &Documents, path: &str, relative: &str) -> Result<Document, ShellError> {
+async fn trash_doc(docs: &View<'_>, path: &str, relative: &str) -> Result<Document, ShellError> {
     let tail = relative
         .strip_prefix(".trash/")
         .ok_or_else(|| not_found(path))?;

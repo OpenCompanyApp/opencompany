@@ -128,7 +128,7 @@ impl Tool for DirectTool {
         args: Value,
         call: RegistryCall<'_>,
     ) -> laravel::Result<Value> {
-        let actor = Binding::new(context, self.events).map_err(shell_abort)?;
+        let actor = Binding::new(context, self.events, false).map_err(shell_abort)?;
         let name = self.definition.name.as_str();
         let start = Instant::now();
         let mut audit = Audit::default();

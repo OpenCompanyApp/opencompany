@@ -2,10 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use laravel::http::StatusCode;
+use laravel::{http::StatusCode, validation::InvalidInput};
 use opencompany_authz::{
     Effect, Request,
-    facts::{Document as DocumentFacts, DocumentNode, Resource, ResourceKind, ShareRole},
+    facts::{
+        Actor as PolicyActor, Document as DocumentFacts, DocumentNode, Resource, ResourceKind,
+        ShareRole,
+    },
 };
 
 use super::Documents;
@@ -18,6 +21,7 @@ use crate::{
 };
 
 /// Scoped graph snapshot. Mutation callers load this after their workspace lock.
+#[derive(Clone)]
 pub(super) struct Tree {
     documents: BTreeMap<String, DocumentHeader>,
     shares: BTreeMap<String, BTreeMap<String, ShareRole>>,
@@ -47,6 +51,44 @@ impl Tree {
                 .collect(),
             shares,
         })
+    }
+
+    /// Replace the policy projection of one staged document in this invocation.
+    pub(super) fn stage(&mut self, doc: DocumentHeader) {
+        self.documents.insert(doc.id.clone(), doc);
+    }
+
+    /// Overlay the current trash state while retaining ancestry and shares.
+    pub(super) fn stage_trash(
+        &mut self,
+        id: &str,
+        at: Option<laravel::time::Timestamp>,
+        batch: Option<String>,
+        revision: &str,
+    ) {
+        if let Some(row) = self.documents.get_mut(id) {
+            row.deleted_at = at;
+            row.trash_batch_id = batch;
+            row.content_token = Some(revision.to_owned());
+        }
+    }
+
+    /// Capture the live names in a directory before a path-based mutation.
+    pub(super) fn names(
+        &self,
+        caller: &Documents,
+        parent: Option<&str>,
+    ) -> Vec<(String, String, bool)> {
+        self.documents
+            .values()
+            .filter(|doc| {
+                doc.deleted_at.is_none()
+                    && !doc.is_system
+                    && doc.parent_id.as_deref() == parent
+                    && caller.authorize(self, doc, "document.read").is_ok()
+            })
+            .map(|doc| (doc.id.clone(), doc.title.clone(), doc.is_folder))
+            .collect()
     }
 
     /// Resolve within a requested trash state, with identical failures for missing IDs.
@@ -160,6 +202,35 @@ impl Documents {
             return Ok(());
         }
         self.enforce(action, resource)
+    }
+
+    /// Recheck the whole move footprint, including inherited access on descendants.
+    pub(super) fn authorize_move(
+        &self,
+        tree: &Tree,
+        doc: &DocumentHeader,
+        parent: Option<&str>,
+    ) -> laravel::Result<()> {
+        self.authorize_destination(tree, parent)?;
+        if matches!(
+            self.facts.actors.get(&self.actor),
+            Some(PolicyActor::Agent(_))
+        ) {
+            for child in tree.descendants(doc, |row| row.deleted_at.is_none()) {
+                self.authorize(tree, child, "document.write")?;
+            }
+        }
+        if let Some(parent) = parent
+            && tree
+                .ancestry(parent)?
+                .iter()
+                .any(|entry| entry.id == doc.id)
+        {
+            return Err(InvalidInput::new()
+                .with("parent_id", "A document cannot be moved inside itself.")
+                .into());
+        }
+        Ok(())
     }
 
     pub(super) fn authorize_destination(

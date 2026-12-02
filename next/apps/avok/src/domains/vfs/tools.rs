@@ -130,14 +130,18 @@ impl Tool for ShellTool {
         call: RegistryCall<'_>,
     ) -> laravel::Result<Value> {
         let start = Instant::now();
-        let actor = Binding::new(context, self.events)
-            .map_err(|error| laravel::Error::msg(error.message))?;
         let command = args["command"].as_str().unwrap_or_default().trim();
         if command.is_empty() {
             return Ok(failure(ShellError::invalid(
                 "command is required, e.g. \"ls /\".",
             )));
         }
+        let actor = Binding::new(
+            context,
+            self.events,
+            vfs_shell::write_action(command).is_some(),
+        )
+        .map_err(|error| laravel::Error::msg(error.message))?;
         let definitions = call.discover().await?;
         let executable: Vec<_> = definitions
             .iter()
@@ -183,8 +187,6 @@ impl Tool for ShellTool {
         let mut audit = Audit::default();
         let mut budget = limits(context, &args);
         if mode == ExecutionMode::DryRun {
-            // A preview can hold the workspace's document lock until rollback.
-            // Keep it shorter than the runtime heartbeat's refresh period.
             budget.wall_time = std::time::Duration::from_secs(3);
         }
         let input = host::Invocation {
@@ -195,29 +197,16 @@ impl Tool for ShellTool {
             mode,
             commands: executable,
         };
-        let (session, result) = if mode == ExecutionMode::DryRun {
-            preview(
-                &actor,
-                &mounts,
-                self.encryption.clone(),
-                input,
-                &mut audit,
-                self.events,
-                &call,
-            )
-            .await?
-        } else {
-            host::execute(
-                &actor,
-                &mounts,
-                self.encryption.clone(),
-                input,
-                &mut audit,
-                self.events,
-                &call,
-            )
-            .await?
-        };
+        let (session, result) = host::execute(
+            &actor,
+            &mounts,
+            self.encryption.clone(),
+            input,
+            &mut audit,
+            self.events,
+            &call,
+        )
+        .await?;
         audit.record(
             &actor,
             "vfs_exec",
@@ -266,43 +255,6 @@ impl Tool for ShellTool {
             );
         }
         Ok(output)
-    }
-}
-
-/// Dry-run uses the database transaction as a disposable read-your-writes
-/// view. Mounts are transactional and skip realtime publication in previews.
-async fn preview(
-    actor: &Binding<'_>,
-    mounts: &MountRegistry,
-    encryption: Encrypter,
-    input: host::Invocation,
-    audit: &mut Audit,
-    events: EventLog,
-    call: &RegistryCall<'_>,
-) -> laravel::Result<(Session, Result<Execution, ShellError>)> {
-    #[derive(Debug)]
-    struct RollbackPreview;
-    impl std::fmt::Display for RollbackPreview {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.write_str("Discard VFS preview")
-        }
-    }
-    impl std::error::Error for RollbackPreview {}
-    let mut preview = None;
-    let result = crate::models::workspace_scope::WorkspaceScope::transaction(|| {
-        Box::pin(async {
-            preview =
-                Some(host::execute(actor, mounts, encryption, input, audit, events, call).await?);
-            Err::<(), _>(laravel::Error::new(422, RollbackPreview))
-        })
-    })
-    .await;
-    match result {
-        Err(error) if error.downcast_ref::<RollbackPreview>().is_some() => {
-            preview.ok_or_else(|| laravel::Error::msg("Missing VFS preview result."))
-        }
-        Err(error) => Err(error),
-        Ok(()) => Err(laravel::Error::msg("VFS preview unexpectedly committed.")),
     }
 }
 
@@ -409,11 +361,17 @@ fn failure(mut error: ShellError) -> Value {
     });
     let stdout = take("stdout").unwrap_or_else(|| json!(""));
     let stderr = take("stderr");
+    let receipts = take("receipts");
     let mut output = json!({"ok": false, "exit_code": exit_code, "stdout": stdout, "error": error});
     if let Some(stderr) =
         stderr.filter(|stderr| stderr.as_str().is_some_and(|text| !text.is_empty()))
     {
         output["stderr"] = stderr;
+    }
+    if let Some(receipts) =
+        receipts.filter(|items| items.as_array().is_some_and(|items| !items.is_empty()))
+    {
+        output["receipts"] = receipts;
     }
     output
 }

@@ -211,6 +211,15 @@ impl RegistryCall<'_> {
         Ok(visible)
     }
 
+    /// Shell callbacks can run immediately only when their trusted descriptor
+    /// declares a read. Mutation callbacks need a staging adapter.
+    pub(crate) fn read_only(&self, name: &str) -> bool {
+        self.registry
+            .entries
+            .get(name)
+            .is_some_and(|entry| entry.spec.action_class == ActionClass::Read)
+    }
+
     /// The adapter owns the index within the shell invocation. Multiplex it
     /// with the provider slot so replays cannot collide with sibling calls.
     pub(crate) async fn invoke(&self, index: i32, call: &ToolCall) -> laravel::Result<Invocation> {
@@ -470,6 +479,20 @@ impl ToolRegistry {
         if !call.arguments.is_object() || !entry.validator.is_valid(&call.arguments) {
             return Ok(rejected(call, "Input does not match the tool schema."));
         }
+        let composed = entry
+            .executable
+            .composed_policy(&call.arguments)
+            .map(|mut policy| {
+                policy.class = classify(
+                    policy.name,
+                    ToolMetadata {
+                        declared_class: Some(policy.class),
+                        read_only: false,
+                    },
+                    &self.install_floor,
+                );
+                policy
+            });
         // Routine runs keep their read-only mode from the routine definition (GIN-2869).
         // Checked before the serialized preflight, which owns grants, approvals and the
         // trigger provenance fact for routine runs.
@@ -492,7 +515,9 @@ impl ToolRegistry {
                 .as_ref()
                 .is_some_and(|ctx| ctx["mode"] == "read_only");
             if (originally_read_only || live.mode == "read_only")
-                && entry.spec.action_class != ActionClass::Read
+                && (entry.spec.action_class != ActionClass::Read
+                    || composed
+                        .is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read))
             {
                 return Ok(rejected(call, "Routine is read-only."));
             }
@@ -505,20 +530,6 @@ impl ToolRegistry {
             signature: &signature,
             invocation: &call.id,
         };
-        let composed = entry
-            .executable
-            .composed_policy(&call.arguments)
-            .map(|mut policy| {
-                policy.class = classify(
-                    policy.name,
-                    ToolMetadata {
-                        declared_class: Some(policy.class),
-                        read_only: false,
-                    },
-                    &self.install_floor,
-                );
-                policy
-            });
         let pin = CallPin::for_call(context, &position, entry.spec.action_class, composed);
         let policy = guard.policy.context(context, &entry.spec, call).await?;
         // Never hold the workspace lock during tool execution. Keep only the

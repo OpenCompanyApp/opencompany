@@ -12,8 +12,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{mpsc, oneshot};
 use vfs_shell::{
     ChangeDetail, Content, CursorBinding, CursorPayload, Entry, Execution, ExecutionMode,
-    ExecutionOptions, FileKind, Filesystem, IntendedChange, Limits, ListPage, Mutation,
-    MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
+    ExecutionOptions, FileKind, Filesystem, IntendedChange, ItemOutcome, Limits, ListPage,
+    Mutation, MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
 };
 
 use super::{
@@ -379,7 +379,7 @@ pub(super) async fn execute(
         previews: Vec::new(),
     };
     let deadline = tokio::time::Instant::now() + input.limits.wall_time;
-    let shell = tokio::task::spawn_blocking(move || {
+    let mut shell = tokio::task::spawn_blocking(move || {
         let mut session = input.session;
         let result = (|| {
             let tools: Vec<_> = input
@@ -417,8 +417,126 @@ pub(super) async fn execute(
         })();
         (session, result)
     });
-    let mut tool_index = 0_i32;
-    while let Some(request) = receiver.recv().await {
+    let mut run = Run {
+        actor,
+        registry,
+        audit,
+        events,
+        tools,
+        deadline,
+        mode,
+        action,
+        tool_index: 0,
+        change_set_id: laravel::str::Uuid::new_v4(),
+        mutation_count: 0,
+        mutations: Vec::new(),
+        write_failure: None,
+    };
+    Box::pin(run.dispatch(&mut receiver, &mut shell, None, false)).await
+}
+
+type ShellOutcome = (Session, Result<Execution, ShellError>);
+
+/// The private view, buffered audit and shell result all share this lifetime.
+struct Run<'a, 'binding> {
+    actor: &'a Binding<'binding>,
+    registry: &'a MountRegistry,
+    audit: &'a mut Audit,
+    events: crate::domains::events::EventLog,
+    tools: &'a RegistryCall<'a>,
+    deadline: tokio::time::Instant,
+    mode: ExecutionMode,
+    action: Option<&'static str>,
+    tool_index: i32,
+    change_set_id: laravel::str::Uuid,
+    mutation_count: usize,
+    mutations: Vec<crate::domains::events::EventEnvelope>,
+    write_failure: Option<ShellError>,
+}
+
+impl Run<'_, '_> {
+    /// Keep a private SQL view for the legacy table/list mounts from their
+    /// first write through the final result. Docs use an in-memory sparse
+    /// journal, so Docs-only scripts keep no transaction open while running.
+    async fn dispatch(
+        &mut self,
+        receiver: &mut mpsc::Receiver<Request>,
+        shell: &mut tokio::task::JoinHandle<ShellOutcome>,
+        first: Option<Request>,
+        transactional: bool,
+    ) -> laravel::Result<ShellOutcome> {
+        let mut next = first;
+        while let Some(request) = match next.take() {
+            Some(request) => Some(request),
+            None => receiver.recv().await,
+        } {
+            if !transactional
+                && matches!(&request, Request::Write(path, ..) if !path.starts_with("/docs/"))
+            {
+                return Box::pin(self.transactional(receiver, shell, request)).await;
+            }
+            Box::pin(self.request(request)).await?;
+        }
+        let (session, result) = shell
+            .await
+            .map_err(|_| laravel::Error::msg("VFS shell task failed."))?;
+        self.finish(session, result).await
+    }
+
+    /// Keep a successful dry-run response or failed script response while
+    /// rolling back the SQL view, including events and domain change records.
+    async fn transactional(
+        &mut self,
+        receiver: &mut mpsc::Receiver<Request>,
+        shell: &mut tokio::task::JoinHandle<ShellOutcome>,
+        first: Request,
+    ) -> laravel::Result<ShellOutcome> {
+        #[derive(Debug)]
+        struct Discard;
+        impl std::fmt::Display for Discard {
+            fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                formatter.write_str("Discard VFS mutation transaction")
+            }
+        }
+        impl std::error::Error for Discard {}
+
+        let scope = self.actor.scope();
+        let mut discarded = None;
+        let result = scope
+            .serialize(async || {
+                let outcome = Box::pin(self.dispatch(receiver, shell, Some(first), true)).await?;
+                if self.mode == ExecutionMode::DryRun || outcome.1.is_err() {
+                    discarded = Some(outcome);
+                    return Err(laravel::Error::new(422, Discard));
+                }
+                Ok(outcome)
+            })
+            .await;
+        match result {
+            Err(error) if error.downcast_ref::<Discard>().is_some() => {
+                discarded.ok_or_else(|| laravel::Error::msg("Missing VFS staging result."))
+            }
+            result => result,
+        }
+    }
+
+    async fn request(&mut self, request: Request) -> laravel::Result<()> {
+        let Self {
+            actor,
+            registry,
+            audit,
+            events,
+            tools,
+            deadline,
+            mode,
+            action,
+            tool_index,
+            change_set_id,
+            mutation_count,
+            mutations,
+            write_failure,
+        } = self;
+        let (deadline, mode, action) = (*deadline, *mode, *action);
         let start = Instant::now();
         let binding = actor.check();
         match request {
@@ -432,10 +550,21 @@ pub(super) async fn execute(
                     Err(ShellError::unsupported(
                         "Registered tools cannot be invoked in a preview.",
                     ))
+                } else if !tools.read_only(&call.name) {
+                    let error = ShellError::unsupported(
+                        "This registered tool has no shell staging adapter.",
+                    );
+                    write_failure.get_or_insert_with(|| error.clone());
+                    Err(error)
+                } else if action.is_some() && call.name.starts_with("vfs_") {
+                    Err(ShellError::unsupported(
+                        "Use shell reads to access the staged workspace view.",
+                    ))
                 } else {
-                    tool_index += 1;
+                    *tool_index += 1;
                     call.id = format!("vfs-{tool_index}");
-                    match tokio::time::timeout_at(deadline, tools.invoke(tool_index, &call)).await {
+                    match tokio::time::timeout_at(deadline, tools.invoke(*tool_index, &call)).await
+                    {
                         Ok(Ok(ToolInvocation::Result(result))) if !result.is_error => {
                             Ok(result.output)
                         }
@@ -462,39 +591,55 @@ pub(super) async fn execute(
             }
             Request::Write(path, operation, item_key, reply) => {
                 let op = operation.operation();
+                let operation_class = operation.action_class();
                 let result = if let Err(error) = binding {
                     Err(error)
-                } else if let Some(action) = action {
-                    if matches!(operation, Write::Remove { .. }) && action == "reversible_edit" {
+                } else if let Some(class) = action {
+                    if matches!(operation, Write::Remove { .. }) && class == "reversible_edit" {
                         Err(not_writable(&path))
                     } else {
-                        match tokio::time::timeout_at(
-                            deadline,
-                            apply_write(
-                                actor, registry, events, &path, &operation, mode, action, item_key,
-                                None,
-                            ),
-                        )
-                        .await
-                        {
-                            Ok(Ok(applied)) => Ok(applied),
-                            Ok(Err(error)) => match error.downcast_ref::<ShellError>() {
-                                Some(error) => Err(error.clone()),
-                                None => return Err(error),
-                            },
-                            Err(_) => {
-                                return Err(laravel::Error::msg(
-                                    "VFS mutation exceeded its deadline.",
-                                ));
+                        bounded(deadline, async {
+                            let input = WriteInput {
+                                path: &path,
+                                operation: &operation,
+                                mode,
+                                class: operation_class,
+                                item_key,
+                                audit_key: None,
+                                change_set_id: Some(*change_set_id),
+                            };
+                            if path.starts_with("/docs/") {
+                                let (applied, event) = prepare_write(actor, registry, input)
+                                    .await
+                                    .map_err(|error| super::mounts::domain_error(&path, error))?;
+                                mutations.extend(event);
+                                Ok(applied)
+                            } else {
+                                apply_single(actor, registry, *events, input)
+                                    .await
+                                    .map_err(|error| super::mounts::domain_error(&path, error))
                             }
-                        }
+                        })
+                        .await
                     }
                 } else {
                     Err(not_writable(&path))
                 };
-                if let Err(error) = &result {
-                    audit.failure(actor, op, &path, start, action, error)?;
-                }
+                let result = match result {
+                    Ok(applied) => {
+                        if !matches!(applied.result.status.as_str(), "unchanged" | "dry_run") {
+                            *mutation_count += 1;
+                        }
+                        Ok(applied)
+                    }
+                    Err(error) => {
+                        audit.failure(actor, op, &path, start, Some(operation_class), &error)?;
+                        // A shell conditional may handle the error for control
+                        // flow. It cannot authorize publication of a partial set.
+                        write_failure.get_or_insert_with(|| error.clone());
+                        Err(error)
+                    }
+                };
                 let _ = reply.send(result);
             }
             Request::Stat(path, reply) => {
@@ -541,10 +686,112 @@ pub(super) async fn execute(
                 let _ = reply.send(result);
             }
         }
+        Ok(())
     }
-    shell
-        .await
-        .map_err(|_| laravel::Error::msg("VFS shell task failed."))
+
+    /// Compare document bases and append the buffered mutation audit under
+    /// one workspace lock, inside the SQL view if other mounts wrote.
+    async fn finish(
+        &mut self,
+        mut session: Session,
+        mut result: Result<Execution, ShellError>,
+    ) -> laravel::Result<ShellOutcome> {
+        let actor = self.actor;
+        let mode = self.mode;
+        let action = self.action;
+        let events = self.events;
+        if mode == ExecutionMode::Apply {
+            if result.is_ok() {
+                if let Some(error) = self.write_failure.take() {
+                    result = Err(aborted(result, error));
+                } else if self.mutation_count > 0 {
+                    let change_set_id = self.change_set_id;
+                    let count = self.mutation_count;
+                    let drafts = std::mem::take(&mut *actor.drafts.lock().await);
+                    let mutations = std::mem::take(&mut self.mutations);
+                    let publication = actor
+                        .scope()
+                        .serialize(async || {
+                            if !actor.context.checkpoint().await? {
+                                return Err(laravel::Error::msg("VFS run ownership was lost."));
+                            }
+                            actor.recheck_domain_tools().await?;
+                            let docs = crate::domains::docs::Documents::for_agent(
+                                actor.scope(),
+                                actor.agent,
+                                actor.represented(),
+                            )
+                            .await?
+                            .for_run(actor.context.run.id, actor.causality());
+                            Box::pin(drafts.publish(&docs)).await?;
+                            for event in mutations {
+                                events.append_current(actor.scope(), event).await?;
+                            }
+                            events
+                                .append_current(
+                                    actor.scope(),
+                                    super::audit::change_set(actor, change_set_id, count)?,
+                                )
+                                .await?;
+                            Ok(())
+                        })
+                        .await;
+                    if let Err(error) = publication {
+                        let failure = super::mounts::domain_error("/docs", error);
+                        self.audit.failure(
+                            actor,
+                            "commit",
+                            "/docs",
+                            Instant::now(),
+                            action,
+                            &failure,
+                        )?;
+                        result = Err(aborted(result, failure));
+                    }
+                }
+            }
+            // Batch receipts created by the interpreter describe staged work. A
+            // rolled-back tool must never return a receipt eligible for resumption.
+            if let Err(error) = &mut result {
+                invalidate_receipts(error);
+                session.last_status = 1;
+            }
+        }
+        Ok((session, result))
+    }
+}
+
+/// Preserve useful shell output while attributing the result to publication.
+fn aborted(result: Result<Execution, ShellError>, mut error: ShellError) -> ShellError {
+    if !error.context.is_object() {
+        error.context = json!({});
+    }
+    if let Ok(execution) = result {
+        error.context["stdout"] = json!(execution.stdout);
+        error.context["stderr"] = json!(execution.stderr);
+        error.context["receipts"] = json!(execution.receipts);
+    }
+    error
+}
+
+/// Report any tentative item as rolled back without erasing its original error.
+fn invalidate_receipts(error: &mut ShellError) {
+    if let Some(receipts) = error
+        .context
+        .get_mut("receipts")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for receipt in receipts {
+            if receipt["status"] == json!("ok") {
+                *receipt = json!(vfs_shell::ItemReceipt {
+                    key: receipt["key"].as_str().unwrap_or_default().into(),
+                    mode: ExecutionMode::Apply,
+                    outcome: ItemOutcome::Failed,
+                    error_code: Some("change_set_aborted".into()),
+                });
+            }
+        }
+    }
 }
 
 async fn bounded<T>(
@@ -618,94 +865,171 @@ pub(super) async fn apply_write(
     item_key: Option<String>,
     audit_key: Option<String>,
 ) -> laravel::Result<Applied> {
-    use crate::models::workspace_scope::WorkspaceScope;
-    let start = Instant::now();
-    WorkspaceScope::transaction(|| {
-        Box::pin(async move {
-            let (mount, relative) = registry.resolve(path).map_err(shell_abort)?;
-            // Open a workspace-local write fence before resolving names and versions.
-            // Docs and the other area writers use the same parent workspace lock.
-            Box::pin(actor.scope().serialize(async || {
-                if mode == ExecutionMode::Apply && !actor.context.checkpoint().await? {
-                    return Err(laravel::Error::msg("VFS run ownership was lost."));
-                }
-
-                let before = mount.stat(actor, path, relative).await.ok();
-                let old = if mode == ExecutionMode::DryRun && before.as_ref().is_some_and(|entry| entry.kind == FileKind::File) {
-                    mount.read(actor, path, relative, 4096).await.ok().map(|content| content.bytes)
-                } else {
-                    None
-                };
-
-                let changed = mount
-                    .write(actor, path, relative, operation)
-                    .await
-                    .map_err(shell_abort)?;
-                let preview = if mode == ExecutionMode::DryRun && changed.status != "unchanged" {
-                    let after = if changed.entry.kind == FileKind::File && changed.status != "trashed" {
-                        let after_path = changed.entry.canonical_path.as_deref().unwrap_or(&changed.entry.path);
-                        match registry.resolve(after_path) {
-                            Ok((mount, relative)) => mount.read(actor, after_path, relative, 4096).await.ok().map(|content| content.bytes),
-                            Err(_) => None,
-                        }
-                    } else { None };
-                    let description = match (&old, &after) {
-                        (None, None) => format!("{} {}", changed.status, changed.entry.path),
-                        (old, after) => {
-                            let old = old.as_deref().unwrap_or_default();
-                            let after = after.as_deref().unwrap_or_default();
-                            match vfs_shell::LineDiff::new(old, after, Default::default()) {
-                                Ok(diff) => String::from_utf8_lossy(&diff.unified(path, &changed.entry.path, 3)).into_owned(),
-                                Err(_) => format!("{} {}", changed.status, changed.entry.path),
-                            }
-                        }
-                    };
-
-                    Some(IntendedChange {
-                        path: changed.entry.path.clone(),
-                        operation: operation.operation().into(),
-                        item_key,
-                        detail: ChangeDetail::Diff {
-                            text: description,
-                        },
-                    })
-                } else {
-                    None
-                };
-                if mode == ExecutionMode::Apply && changed.status != "dry_run" {
-                    let mut event = super::audit::mutation(
-                        actor,
-                        operation.operation(),
-                        path,
-                        class,
-                        start,
-                        before.as_ref(),
-                        &changed,
-                    )?;
-                    event.idempotency_key = audit_key;
-                    events.append_current(actor.scope(), event).await?;
-                }
-                let output = json!({
-                    "status": changed.status, "path": changed.entry.path,
-                    "canonical_path": changed.entry.canonical_path, "version": changed.entry.version,
-                });
-                let mut output = output.as_object().cloned().unwrap_or_default();
-                if let Some(detail) = changed.detail.as_object() {
-                    output.extend(detail.clone());
-                }
-                Ok(Applied {
-                    result: MutationResult {
-                        status: changed.status.into(),
-                        path: changed.entry.path,
-                    },
-                    preview,
-                    output: serde_json::Value::Object(output),
-                })
-            }))
-            .await
-        })
-    })
+    apply_single(
+        actor,
+        registry,
+        events,
+        WriteInput {
+            path,
+            operation,
+            mode,
+            class,
+            item_key,
+            audit_key,
+            change_set_id: None,
+        },
+    )
     .await
+}
+
+struct WriteInput<'a> {
+    path: &'a str,
+    operation: &'a Write,
+    mode: ExecutionMode,
+    class: &'a str,
+    item_key: Option<String>,
+    audit_key: Option<String>,
+    change_set_id: Option<laravel::str::Uuid>,
+}
+
+/// Direct calls and legacy SQL mounts keep one operation in a savepoint,
+/// nested inside the run's transaction when invoked by the shell.
+async fn apply_single(
+    actor: &Binding<'_>,
+    registry: &MountRegistry,
+    events: crate::domains::events::EventLog,
+    input: WriteInput<'_>,
+) -> laravel::Result<Applied> {
+    actor
+        .scope()
+        .serialize(async || {
+            if input.mode == ExecutionMode::Apply && !actor.context.checkpoint().await? {
+                return Err(laravel::Error::msg("VFS run ownership was lost."));
+            }
+            let (applied, event) = Box::pin(prepare_write(actor, registry, input)).await?;
+            if let Some(event) = event {
+                events.append_current(actor.scope(), event).await?;
+            }
+            Ok(applied)
+        })
+        .await
+}
+
+/// Obtain the same preview and audit evidence for either staging backend.
+async fn prepare_write(
+    actor: &Binding<'_>,
+    registry: &MountRegistry,
+    input: WriteInput<'_>,
+) -> laravel::Result<(Applied, Option<crate::domains::events::EventEnvelope>)> {
+    let WriteInput {
+        path,
+        operation,
+        mode,
+        class,
+        item_key,
+        audit_key,
+        change_set_id,
+    } = input;
+    let start = Instant::now();
+    let (mount, relative) = registry.resolve(path).map_err(shell_abort)?;
+    let before = mount.stat(actor, path, relative).await.ok();
+    let old = if mode == ExecutionMode::DryRun
+        && before
+            .as_ref()
+            .is_some_and(|entry| entry.kind == FileKind::File)
+    {
+        mount
+            .read(actor, path, relative, 4096)
+            .await
+            .ok()
+            .map(|content| content.bytes)
+    } else {
+        None
+    };
+
+    let changed = mount
+        .write(actor, path, relative, operation)
+        .await
+        .map_err(shell_abort)?;
+    let preview = if mode == ExecutionMode::DryRun && changed.status != "unchanged" {
+        let after = if changed.entry.kind == FileKind::File && changed.status != "trashed" {
+            let after_path = changed
+                .entry
+                .canonical_path
+                .as_deref()
+                .unwrap_or(&changed.entry.path);
+            match registry.resolve(after_path) {
+                Ok((mount, relative)) => mount
+                    .read(actor, after_path, relative, 4096)
+                    .await
+                    .ok()
+                    .map(|content| content.bytes),
+                Err(_) => None,
+            }
+        } else {
+            None
+        };
+        let description = match (&old, &after) {
+            (None, None) => format!("{} {}", changed.status, changed.entry.path),
+            (old, after) => {
+                let old = old.as_deref().unwrap_or_default();
+                let after = after.as_deref().unwrap_or_default();
+                match vfs_shell::LineDiff::new(old, after, Default::default()) {
+                    Ok(diff) => {
+                        String::from_utf8_lossy(&diff.unified(path, &changed.entry.path, 3))
+                            .into_owned()
+                    }
+                    Err(_) => format!("{} {}", changed.status, changed.entry.path),
+                }
+            }
+        };
+
+        Some(IntendedChange {
+            path: changed.entry.path.clone(),
+            operation: operation.operation().into(),
+            item_key,
+            detail: ChangeDetail::Diff { text: description },
+        })
+    } else {
+        None
+    };
+    let event = if mode == ExecutionMode::Apply && changed.status != "dry_run" {
+        let mut event = super::audit::mutation(
+            actor,
+            operation.operation(),
+            path,
+            class,
+            start,
+            before.as_ref(),
+            &changed,
+        )?;
+        event.idempotency_key = audit_key;
+        if let (Some(id), Some(payload)) = (change_set_id, event.payload.as_mut()) {
+            payload["change_set_id"] = json!(id);
+        }
+        Some(event)
+    } else {
+        None
+    };
+    let output = json!({
+        "status": changed.status, "path": changed.entry.path,
+        "canonical_path": changed.entry.canonical_path, "version": changed.entry.version,
+    });
+    let mut output = output.as_object().cloned().unwrap_or_default();
+    if let Some(detail) = changed.detail.as_object() {
+        output.extend(detail.clone());
+    }
+    Ok((
+        Applied {
+            result: MutationResult {
+                status: changed.status.into(),
+                path: changed.entry.path,
+            },
+            preview,
+            output: serde_json::Value::Object(output),
+        },
+        event,
+    ))
 }
 
 fn shell_abort(error: ShellError) -> laravel::Error {
