@@ -1,0 +1,171 @@
+{
+    "format": "opencompany.calendar.ics-feed/v1",
+    "description": "CalendarFeedController::feed() for a user, byte for byte. `range` is the window the controller derived from `now`.",
+    "cases": [
+        {
+            "name": "feed-names-the-calendar-and-covers-its-window",
+            "timezone": "UTC",
+            "now": "2026-06-15 12:00:00",
+            "feedName": "Rutger's calendar, work; ☕",
+            "events": [
+                {
+                    "id": "00000030-0000-4000-8000-000000000001",
+                    "title": "Too old (46 days)",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-04-30 12:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000030-0000-4000-8000-000000000002",
+                    "title": "Just inside (29 days)",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-17 13:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000030-0000-4000-8000-000000000003",
+                    "title": "Far ahead (364 days)",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2027-06-14 12:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000030-0000-4000-8000-000000000004",
+                    "title": "Too far ahead (366 days)",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2027-06-16 12:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-05-01 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-06-17 09:00:00",
+                    "id": "00000030-0000-4000-8000-000000000005",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-01 09:00:00",
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-05-01 09:00:00",
+                    "id": "00000030-0000-4000-8000-000000000006",
+                    "title": "Ended series",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-04-01 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "range": {
+                "start": "2026-05-16 12:00:00",
+                "end": "2027-06-15 12:00:00"
+            },
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Rutger's calendar\\, work\\; ☕\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260517T090000@opencompany\r\nDTSTART:20260517T090000Z\r\nDTEND:20260517T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000002@opencompany\r\nDTSTART:20260517T130000Z\r\nSUMMARY:Just inside (29 days)\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260518T090000@opencompany\r\nDTSTART:20260518T090000Z\r\nDTEND:20260518T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260519T090000@opencompany\r\nDTSTART:20260519T090000Z\r\nDTEND:20260519T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260520T090000@opencompany\r\nDTSTART:20260520T090000Z\r\nDTEND:20260520T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260521T090000@opencompany\r\nDTSTART:20260521T090000Z\r\nDTEND:20260521T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260522T090000@opencompany\r\nDTSTART:20260522T090000Z\r\nDTEND:20260522T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260523T090000@opencompany\r\nDTSTART:20260523T090000Z\r\nDTEND:20260523T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260524T090000@opencompany\r\nDTSTART:20260524T090000Z\r\nDTEND:20260524T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260525T090000@opencompany\r\nDTSTART:20260525T090000Z\r\nDTEND:20260525T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260526T090000@opencompany\r\nDTSTART:20260526T090000Z\r\nDTEND:20260526T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260527T090000@opencompany\r\nDTSTART:20260527T090000Z\r\nDTEND:20260527T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260528T090000@opencompany\r\nDTSTART:20260528T090000Z\r\nDTEND:20260528T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260529T090000@opencompany\r\nDTSTART:20260529T090000Z\r\nDTEND:20260529T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260530T090000@opencompany\r\nDTSTART:20260530T090000Z\r\nDTEND:20260530T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260531T090000@opencompany\r\nDTSTART:20260531T090000Z\r\nDTEND:20260531T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260601T090000@opencompany\r\nDTSTART:20260601T090000Z\r\nDTEND:20260601T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260602T090000@opencompany\r\nDTSTART:20260602T090000Z\r\nDTEND:20260602T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260603T090000@opencompany\r\nDTSTART:20260603T090000Z\r\nDTEND:20260603T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260604T090000@opencompany\r\nDTSTART:20260604T090000Z\r\nDTEND:20260604T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260605T090000@opencompany\r\nDTSTART:20260605T090000Z\r\nDTEND:20260605T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260606T090000@opencompany\r\nDTSTART:20260606T090000Z\r\nDTEND:20260606T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260607T090000@opencompany\r\nDTSTART:20260607T090000Z\r\nDTEND:20260607T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260608T090000@opencompany\r\nDTSTART:20260608T090000Z\r\nDTEND:20260608T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260609T090000@opencompany\r\nDTSTART:20260609T090000Z\r\nDTEND:20260609T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260610T090000@opencompany\r\nDTSTART:20260610T090000Z\r\nDTEND:20260610T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260611T090000@opencompany\r\nDTSTART:20260611T090000Z\r\nDTEND:20260611T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260612T090000@opencompany\r\nDTSTART:20260612T090000Z\r\nDTEND:20260612T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260613T090000@opencompany\r\nDTSTART:20260613T090000Z\r\nDTEND:20260613T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260614T090000@opencompany\r\nDTSTART:20260614T090000Z\r\nDTEND:20260614T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260615T090000@opencompany\r\nDTSTART:20260615T090000Z\r\nDTEND:20260615T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260616T090000@opencompany\r\nDTSTART:20260616T090000Z\r\nDTEND:20260616T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000005-20260617T090000@opencompany\r\nDTSTART:20260617T090000Z\r\nDTEND:20260617T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000030-0000-4000-8000-000000000003@opencompany\r\nDTSTART:20270614T120000Z\r\nSUMMARY:Far ahead (364 days)\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "feed-without-a-name-is-called-opencompany",
+            "timezone": "UTC",
+            "now": "2026-06-15 12:00:00",
+            "feedName": null,
+            "events": [
+                {
+                    "allDay": true,
+                    "endAt": "2026-06-21 00:00:00",
+                    "id": "00000031-0000-4000-8000-000000000001",
+                    "title": "All-day launch",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-06-20 00:00:00",
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "range": {
+                "start": "2026-05-16 12:00:00",
+                "end": "2027-06-15 12:00:00"
+            },
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:OpenCompany\r\nBEGIN:VEVENT\r\nUID:00000031-0000-4000-8000-000000000001@opencompany\r\nDTSTART;VALUE=DATE:20260620\r\nDTEND;VALUE=DATE:20260622\r\nSUMMARY:All-day launch\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "feed-around-the-amsterdam-fall-back",
+            "timezone": "Europe/Amsterdam",
+            "now": "2026-10-24 09:00:00",
+            "feedName": "",
+            "events": [
+                {
+                    "endAt": "2026-10-23 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-10-27 09:00:00",
+                    "id": "00000032-0000-4000-8000-000000000001",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-23 09:00:00",
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "30 2 * * *",
+                    "recurrenceEnd": "2026-10-27 02:30:00",
+                    "id": "00000032-0000-4000-8000-000000000002",
+                    "title": "Nightly in the gap",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-24 02:30:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "range": {
+                "start": "2026-09-24 09:00:00",
+                "end": "2027-10-24 09:00:00"
+            },
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000001-20261023T090000@opencompany\r\nDTSTART:20261023T070000Z\r\nDTEND:20261023T073000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000002-20261024T023000@opencompany\r\nDTSTART:20261024T003000Z\r\nSUMMARY:Nightly in the gap\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000001-20261024T090000@opencompany\r\nDTSTART:20261024T070000Z\r\nDTEND:20261024T073000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000002-20261025T023000@opencompany\r\nDTSTART:20261025T013000Z\r\nSUMMARY:Nightly in the gap\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000002-20261025T023000@opencompany\r\nDTSTART:20261025T013000Z\r\nSUMMARY:Nightly in the gap\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000001-20261025T090000@opencompany\r\nDTSTART:20261025T080000Z\r\nDTEND:20261025T083000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000002-20261026T023000@opencompany\r\nDTSTART:20261026T013000Z\r\nSUMMARY:Nightly in the gap\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000001-20261026T090000@opencompany\r\nDTSTART:20261026T080000Z\r\nDTEND:20261026T083000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000002-20261027T023000@opencompany\r\nDTSTART:20261027T013000Z\r\nSUMMARY:Nightly in the gap\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000032-0000-4000-8000-000000000001-20261027T090000@opencompany\r\nDTSTART:20261027T080000Z\r\nDTEND:20261027T083000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        }
+    ]
+}

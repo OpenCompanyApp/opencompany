@@ -1,0 +1,527 @@
+{
+    "format": "opencompany.calendar.ics-export/v1",
+    "description": "ManageCalendarEvents::exportIcs() for windows of events, byte for byte.",
+    "cases": [
+        {
+            "name": "single-timed-event-in-utc",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-19 10:00:00",
+                    "location": "Remote",
+                    "createdAt": "2026-05-01 08:15:30",
+                    "updatedAt": "2026-05-18 17:45:02",
+                    "id": "00000021-0000-4000-8000-000000000001",
+                    "title": "API planning",
+                    "description": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000021-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nDTEND:20260519T100000Z\r\nSUMMARY:API planning\r\nLOCATION:Remote\r\nCREATED:20260501T081530Z\r\nLAST-MODIFIED:20260518T174502Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "all-day-single-event",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "allDay": true,
+                    "endAt": "2026-05-19 00:00:00",
+                    "id": "00000022-0000-4000-8000-000000000001",
+                    "title": "Launch day",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19",
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000022-0000-4000-8000-000000000001@opencompany\r\nDTSTART;VALUE=DATE:20260519\r\nDTEND;VALUE=DATE:20260520\r\nSUMMARY:Launch day\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "multi-day-all-day-event",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "allDay": true,
+                    "endAt": "2026-05-21 00:00:00",
+                    "description": "Three days in Utrecht",
+                    "id": "00000023-0000-4000-8000-000000000001",
+                    "title": "Offsite",
+                    "location": null,
+                    "startAt": "2026-05-19 00:00:00",
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000023-0000-4000-8000-000000000001@opencompany\r\nDTSTART;VALUE=DATE:20260519\r\nDTEND;VALUE=DATE:20260522\r\nSUMMARY:Offsite\r\nDESCRIPTION:Three days in Utrecht\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "unicode-and-special-characters",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-19 10:00:00",
+                    "description": "Line one, with a comma; and a semicolon\nLine two with a \\ backslash and a tab\tkept\n日本語 עברית Ελληνικά — 🚀",
+                    "location": "Room 1, 2nd floor; Building B (Entrance #3)",
+                    "id": "00000024-0000-4000-8000-000000000001",
+                    "title": "Team sync: Q3 roadmap, part 2; Zürich ☕ (Café \"Déjà vu\") \\ backslash",
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000024-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nDTEND:20260519T100000Z\r\nSUMMARY:Team sync: Q3 roadmap\\, part 2\\; Zürich ☕ (Café \"Déjà vu\") \\\\ backslash\r\nDESCRIPTION:Line one\\, with a comma\\; and a semicolon\\nLine two with a \\\\ backslash and a tab\tkept\\n日本語 עברית Ελληνικά — 🚀\r\nLOCATION:Room 1\\, 2nd floor\\; Building B (Entrance #3)\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "newlines-and-carriage-returns",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "description": "Windows\r\nline\r\nendings\r",
+                    "location": "A\r\nB",
+                    "id": "00000025-0000-4000-8000-000000000001",
+                    "title": "Title\r\nbroken\racross\r\nlines",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000025-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nSUMMARY:Title\\nbrokenacross\\nlines\r\nDESCRIPTION:Windows\\nline\\nendings\r\nLOCATION:A\\nB\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "long-lines-are-never-folded",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "description": "This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. ",
+                    "location": "This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothin",
+                    "id": "00000026-0000-4000-8000-000000000001",
+                    "title": "This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too lon",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000026-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nSUMMARY:This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too lon\r\nDESCRIPTION:This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. \r\nLOCATION:This sentence is far too long for one line of an ICS file and is repeated to prove that nothing folds it. This sentence is far too long for one line of an ICS file and is repeated to prove that nothin\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "attendees-with-and-without-details",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "attendees": [
+                        {
+                            "name": "Alice; \"Ali\", O'Neill",
+                            "email": "alice@example.com"
+                        },
+                        {
+                            "name": "Bob \\ Builder",
+                            "email": null
+                        }
+                    ],
+                    "id": "00000027-0000-4000-8000-000000000001",
+                    "title": "Retro",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 14:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00"
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000027-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T140000Z\r\nSUMMARY:Retro\r\nATTENDEE;CN=Alice\\; \"Ali\"\\, O'Neill:mailto:alice@example.com\r\nATTENDEE;CN=Bob \\\\ Builder:mailto:noreply@opencompany\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "zero-and-empty-text-are-omitted",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "description": "0",
+                    "location": "0",
+                    "id": "00000028-0000-4000-8000-000000000001",
+                    "title": "Zero description",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "description": "",
+                    "location": "",
+                    "id": "00000028-0000-4000-8000-000000000002",
+                    "title": "Empty text",
+                    "startAt": "2026-05-19 10:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "description": "0.0",
+                    "location": "00",
+                    "id": "00000028-0000-4000-8000-000000000003",
+                    "title": "Text zero",
+                    "startAt": "2026-05-19 11:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000028-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nSUMMARY:Zero description\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000028-0000-4000-8000-000000000002@opencompany\r\nDTSTART:20260519T100000Z\r\nSUMMARY:Empty text\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000028-0000-4000-8000-000000000003@opencompany\r\nDTSTART:20260519T110000Z\r\nSUMMARY:Text zero\r\nDESCRIPTION:0.0\r\nLOCATION:00\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "event-without-an-end",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [
+                {
+                    "id": "00000029-0000-4000-8000-000000000001",
+                    "title": "No end",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "allDay": true,
+                    "id": "00000029-0000-4000-8000-000000000002",
+                    "title": "All day without an end",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": null,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:00000029-0000-4000-8000-000000000002@opencompany\r\nDTSTART;VALUE=DATE:20260519\r\nSUMMARY:All day without an end\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:00000029-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260519T090000Z\r\nSUMMARY:No end\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "recurring-series-is-one-vevent-per-occurrence",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-19 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-05-25 09:00:00",
+                    "id": "0000002a-0000-4000-8000-000000000001",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:0000002a-0000-4000-8000-000000000001-20260519T090000@opencompany\r\nDTSTART:20260519T090000Z\r\nDTEND:20260519T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260525T120000Z\r\nLAST-MODIFIED:20260525T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002a-0000-4000-8000-000000000001-20260520T090000@opencompany\r\nDTSTART:20260520T090000Z\r\nDTEND:20260520T093000Z\r\nSUMMARY:Daily standup\r\nCREATED:20260525T120000Z\r\nLAST-MODIFIED:20260525T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "all-day-recurring-series",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "allDay": true,
+                    "endAt": "2026-05-19 00:00:00",
+                    "recurrenceRule": "0 0 * * *",
+                    "id": "0000002b-0000-4000-8000-000000000001",
+                    "title": "Daily all-day",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19",
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:0000002b-0000-4000-8000-000000000001-20260519T000000@opencompany\r\nDTSTART;VALUE=DATE:20260519\r\nDTEND;VALUE=DATE:20260520\r\nSUMMARY:Daily all-day\r\nCREATED:20260525T120000Z\r\nLAST-MODIFIED:20260525T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002b-0000-4000-8000-000000000001-20260520T000000@opencompany\r\nDTSTART;VALUE=DATE:20260520\r\nDTEND;VALUE=DATE:20260521\r\nSUMMARY:Daily all-day\r\nCREATED:20260525T120000Z\r\nLAST-MODIFIED:20260525T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002b-0000-4000-8000-000000000001-20260521T000000@opencompany\r\nDTSTART;VALUE=DATE:20260521\r\nDTEND;VALUE=DATE:20260522\r\nSUMMARY:Daily all-day\r\nCREATED:20260525T120000Z\r\nLAST-MODIFIED:20260525T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "timed-events-across-the-amsterdam-transitions",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-28 00:00:00",
+                "end": "2026-10-27 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-03-28 10:00:00",
+                    "id": "0000002c-0000-4000-8000-000000000001",
+                    "title": "Before spring forward",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-28 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-03-30 09:00:00",
+                    "id": "0000002c-0000-4000-8000-000000000002",
+                    "title": "After spring forward",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-29 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-10-25 10:00:00",
+                    "id": "0000002c-0000-4000-8000-000000000003",
+                    "title": "After fall back",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-25 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-10-25 03:30:00",
+                    "id": "0000002c-0000-4000-8000-000000000004",
+                    "title": "Dawn on the repeated hour",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-25 02:30:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:0000002c-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20260328T080000Z\r\nDTEND:20260328T090000Z\r\nSUMMARY:Before spring forward\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002c-0000-4000-8000-000000000002@opencompany\r\nDTSTART:20260329T070000Z\r\nDTEND:20260330T070000Z\r\nSUMMARY:After spring forward\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002c-0000-4000-8000-000000000004@opencompany\r\nDTSTART:20261025T013000Z\r\nDTEND:20261025T023000Z\r\nSUMMARY:Dawn on the repeated hour\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002c-0000-4000-8000-000000000003@opencompany\r\nDTSTART:20261025T080000Z\r\nDTEND:20261025T090000Z\r\nSUMMARY:After fall back\r\nCREATED:20260501T060000Z\r\nLAST-MODIFIED:20260502T060000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "all-day-events-across-the-new-york-transitions",
+            "timezone": "America/New_York",
+            "range": {
+                "start": "2026-03-07 00:00:00",
+                "end": "2026-11-03 00:00:00"
+            },
+            "events": [
+                {
+                    "allDay": true,
+                    "endAt": "2026-03-09 00:00:00",
+                    "id": "0000002d-0000-4000-8000-000000000001",
+                    "title": "Over spring forward",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-07 00:00:00",
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "allDay": true,
+                    "endAt": "2026-11-01 00:00:00",
+                    "id": "0000002d-0000-4000-8000-000000000002",
+                    "title": "Over fall back",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-31 00:00:00",
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-11-01 03:30:00",
+                    "id": "0000002d-0000-4000-8000-000000000003",
+                    "title": "Night owl",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-11-01 01:30:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:0000002d-0000-4000-8000-000000000001@opencompany\r\nDTSTART;VALUE=DATE:20260307\r\nDTEND;VALUE=DATE:20260310\r\nSUMMARY:Over spring forward\r\nCREATED:20260501T120000Z\r\nLAST-MODIFIED:20260502T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002d-0000-4000-8000-000000000002@opencompany\r\nDTSTART;VALUE=DATE:20261031\r\nDTEND;VALUE=DATE:20261102\r\nSUMMARY:Over fall back\r\nCREATED:20260501T120000Z\r\nLAST-MODIFIED:20260502T120000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002d-0000-4000-8000-000000000003@opencompany\r\nDTSTART:20261101T053000Z\r\nDTEND:20261101T083000Z\r\nSUMMARY:Night owl\r\nCREATED:20260501T120000Z\r\nLAST-MODIFIED:20260502T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "without-a-window-every-single-event-is-exported",
+            "timezone": "UTC",
+            "range": null,
+            "events": [
+                {
+                    "id": "0000002e-0000-4000-8000-000000000001",
+                    "title": "Later",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2027-01-01 10:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "0000002e-0000-4000-8000-000000000002",
+                    "title": "Earlier",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2020-01-01 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "0000002e-0000-4000-8000-000000000003",
+                    "title": "Recurring, so not exported",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:0000002e-0000-4000-8000-000000000002@opencompany\r\nDTSTART:20200101T090000Z\r\nSUMMARY:Earlier\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:0000002e-0000-4000-8000-000000000001@opencompany\r\nDTSTART:20270101T100000Z\r\nSUMMARY:Later\r\nCREATED:20260501T080000Z\r\nLAST-MODIFIED:20260502T080000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        },
+        {
+            "name": "empty-calendar",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-20 00:00:00"
+            },
+            "events": [],
+            "now": "2026-05-25 12:00:00",
+            "expected": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OpenCompany//Calendar//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nEND:VCALENDAR\r\n"
+        }
+    ]
+}

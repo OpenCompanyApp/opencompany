@@ -1,0 +1,4318 @@
+{
+    "format": "opencompany.calendar.expansion/v1",
+    "description": "ManageCalendarEvents::list() over windows: which occurrences, in which order.",
+    "cases": [
+        {
+            "name": "singles-only-without-a-window",
+            "timezone": "UTC",
+            "range": null,
+            "events": [
+                {
+                    "endAt": "2026-05-21 11:00:00",
+                    "id": "00000001-0000-4000-8000-000000000001",
+                    "title": "Later event",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-21 10:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-05-19 09:30:00",
+                    "id": "00000001-0000-4000-8000-000000000002",
+                    "title": "Earlier event",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-05-19 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000001-0000-4000-8000-000000000003",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000001-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": "2026-05-19 09:30:00",
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                },
+                {
+                    "id": "00000001-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-21 10:00:00",
+                    "endAt": "2026-05-21 11:00:00",
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "only-a-start-bound-filters-singles-and-never-expands",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-20 00:00:00",
+                "end": null
+            },
+            "events": [
+                {
+                    "id": "00000002-0000-4000-8000-000000000001",
+                    "title": "Before",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 23:59:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000002-0000-4000-8000-000000000002",
+                    "title": "After",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-20 00:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000002-0000-4000-8000-000000000003",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000002-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-20 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "only-an-end-bound-filters-singles",
+            "timezone": "UTC",
+            "range": {
+                "start": null,
+                "end": "2026-05-19 09:00:00"
+            },
+            "events": [
+                {
+                    "id": "00000003-0000-4000-8000-000000000001",
+                    "title": "Kept",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000003-0000-4000-8000-000000000002",
+                    "title": "Dropped",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:01",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000003-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "daily-standup-over-three-days",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-19 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000004-0000-4000-8000-000000000001",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000004-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": "2026-05-19 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000004-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000004-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": "2026-05-20 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000004-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "window-starts-before-the-series",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-01 00:00:00",
+                "end": "2026-05-26 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 * * 1",
+                    "id": "00000005-0000-4000-8000-000000000001",
+                    "title": "Mondays from the 19th",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000005-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-25 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000005-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "recurrence-end-includes-an-occurrence-starting-on-it",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-23 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-05-20 09:00:00",
+                    "id": "00000006-0000-4000-8000-000000000001",
+                    "title": "Daily until the 20th",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000006-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000006-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000006-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000006-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "recurrence-end-before-the-window-hides-the-series",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-23 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "recurrenceEnd": "2026-05-12 09:00:00",
+                    "id": "00000007-0000-4000-8000-000000000001",
+                    "title": "Ended last week",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-11 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": []
+        },
+        {
+            "name": "invalid-rule-is-dropped-silently",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-23 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "every day",
+                    "id": "00000008-0000-4000-8000-000000000001",
+                    "title": "Nonsense rule",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "",
+                    "id": "00000008-0000-4000-8000-000000000002",
+                    "title": "Empty rule",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 10:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000008-0000-4000-8000-000000000003",
+                    "title": "Kept single",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 11:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000008-0000-4000-8000-000000000003",
+                    "startAt": "2026-05-19 11:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "every-minute-rule-skips-every-other-minute",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 09:00:00",
+                "end": "2026-05-19 09:10:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "* * * * *",
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "title": "Every minute",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000009-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000009-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "impossible-rule-yields-nothing",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-01-01 00:00:00",
+                "end": "2027-01-01 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 0 31 2 *",
+                    "id": "0000000a-0000-4000-8000-000000000001",
+                    "title": "February 31st",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-01-01 00:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": []
+        },
+        {
+            "name": "a-series-yields-at-most-366-occurrences",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-01-01 00:00:00",
+                "end": "2027-01-01 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "* * * * *",
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "title": "Every other minute for a year",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-01-01 00:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 00:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 01:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 02:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 03:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 04:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 05:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 06:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 07:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 08:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 09:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 10:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:12:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:14:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:16:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:18:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:20:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:22:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:24:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:26:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:28:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:32:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:34:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:36:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:38:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:40:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:42:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:44:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:46:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:48:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:50:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:52:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:54:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:56:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 11:58:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:02:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:04:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:06:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:08:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000b-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-01 12:10:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000b-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "all-day-recurring-midnight-rule-without-an-end",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-22 00:00:00"
+            },
+            "events": [
+                {
+                    "allDay": true,
+                    "recurrenceRule": "0 0 * * *",
+                    "id": "0000000c-0000-4000-8000-000000000001",
+                    "title": "Every day, all day",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000000c-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000c-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000c-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-20 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000c-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000c-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-21 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000c-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000c-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-22 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000c-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "duration-is-kept-in-real-seconds",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-19 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-19 10:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "0000000d-0000-4000-8000-000000000001",
+                    "title": "Long standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000000d-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": "2026-05-19 10:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000d-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000000d-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": "2026-05-20 10:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000d-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "single-comes-before-an-occurrence-at-the-same-instant",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-20 00:00:00",
+                "end": "2026-05-21 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "0000000e-0000-4000-8000-000000000001",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "0000000e-0000-4000-8000-000000000002",
+                    "title": "One-off at the same minute",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000000e-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                },
+                {
+                    "id": "0000000e-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000000e-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "a-running-event-that-started-before-the-window-is-not-listed",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-20 00:00:00",
+                "end": "2026-05-22 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-05-20 12:00:00",
+                    "id": "0000000f-0000-4000-8000-000000000001",
+                    "title": "Started yesterday",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 12:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "endAt": "2026-05-21 08:00:00",
+                    "id": "0000000f-0000-4000-8000-000000000002",
+                    "title": "Started today",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-20 08:00:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000000f-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-20 08:00:00",
+                    "endAt": "2026-05-21 08:00:00",
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "reversed-window-yields-nothing",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-21 00:00:00",
+                "end": "2026-05-19 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000010-0000-4000-8000-000000000001",
+                    "title": "Daily standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-19 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000010-0000-4000-8000-000000000002",
+                    "title": "Single",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-20 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": []
+        },
+        {
+            "name": "amsterdam-daily-across-spring-forward",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-27 00:00:00",
+                "end": "2026-03-31 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-03-27 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000011-0000-4000-8000-000000000001",
+                    "title": "Morning standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-27 09:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000011-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-27 09:00:00",
+                    "endAt": "2026-03-27 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000011-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000011-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-28 09:00:00",
+                    "endAt": "2026-03-28 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000011-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000011-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 09:00:00",
+                    "endAt": "2026-03-29 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000011-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000011-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-30 09:00:00",
+                    "endAt": "2026-03-30 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000011-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-daily-across-fall-back",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-10-23 00:00:00",
+                "end": "2026-10-27 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-10-23 09:30:00",
+                    "recurrenceRule": "0 9 * * *",
+                    "id": "00000012-0000-4000-8000-000000000001",
+                    "title": "Morning standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-23 09:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000012-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-23 09:00:00",
+                    "endAt": "2026-10-23 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000012-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000012-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-24 09:00:00",
+                    "endAt": "2026-10-24 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000012-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000012-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-25 09:00:00",
+                    "endAt": "2026-10-25 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000012-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000012-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-26 09:00:00",
+                    "endAt": "2026-10-26 09:30:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000012-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-hourly-through-the-spring-gap",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-29 00:00:00",
+                "end": "2026-03-30 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 * * * *",
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "title": "Hourly",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-28 23:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 01:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 03:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 04:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 05:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 06:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 07:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 10:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 11:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 12:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 13:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 14:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 15:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 16:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 17:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 18:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 19:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 20:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 21:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 22:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 23:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000013-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-30 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000013-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-nightly-at-0230-inside-the-spring-gap",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-28 00:00:00",
+                "end": "2026-03-31 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "30 2 * * *",
+                    "id": "00000014-0000-4000-8000-000000000001",
+                    "title": "Does not exist that night",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-27 02:30:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000014-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-28 02:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000014-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000014-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 03:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000014-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000014-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-30 02:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000014-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-nightly-at-0130-on-the-repeated-hour",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-10-24 00:00:00",
+                "end": "2026-10-27 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "30 1 * * *",
+                    "id": "00000015-0000-4000-8000-000000000001",
+                    "title": "Repeated hour",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-23 01:30:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000015-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-24 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000015-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000015-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-25 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000015-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000015-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-26 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000015-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-24h-event-over-spring-forward-keeps-its-real-duration",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-28 00:00:00",
+                "end": "2026-03-30 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-03-29 12:00:00",
+                    "recurrenceRule": "0 12 * * *",
+                    "id": "00000016-0000-4000-8000-000000000001",
+                    "title": "Noon to noon",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-28 12:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000016-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-28 12:00:00",
+                    "endAt": "2026-03-29 12:00:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000016-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000016-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 12:00:00",
+                    "endAt": "2026-03-30 11:00:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000016-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-24h-event-over-fall-back-keeps-its-real-duration",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-10-24 00:00:00",
+                "end": "2026-10-26 12:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-10-25 12:00:00",
+                    "recurrenceRule": "0 12 * * *",
+                    "id": "00000017-0000-4000-8000-000000000001",
+                    "title": "Noon to noon",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-24 12:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000017-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-24 12:00:00",
+                    "endAt": "2026-10-25 12:00:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000017-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000017-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-25 12:00:00",
+                    "endAt": "2026-10-26 13:00:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000017-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000017-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-26 12:00:00",
+                    "endAt": "2026-10-27 13:00:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000017-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "amsterdam-wall-clock-start-inside-the-spring-gap",
+            "timezone": "Europe/Amsterdam",
+            "range": {
+                "start": "2026-03-28 00:00:00",
+                "end": "2026-03-30 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-03-29 03:30:00",
+                    "id": "00000018-0000-4000-8000-000000000001",
+                    "title": "Stored in the gap",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-29 02:30:00",
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "id": "00000018-0000-4000-8000-000000000002",
+                    "title": "Stored on the repeated hour",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-25 02:30:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceRule": null,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000018-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-29 03:30:00",
+                    "endAt": "2026-03-29 03:30:00",
+                    "isRecurrenceInstance": false,
+                    "originalEventId": null
+                }
+            ]
+        },
+        {
+            "name": "new-york-weekdays-across-spring-forward",
+            "timezone": "America/New_York",
+            "range": {
+                "start": "2026-03-05 00:00:00",
+                "end": "2026-03-12 00:00:00"
+            },
+            "events": [
+                {
+                    "endAt": "2026-03-05 10:15:00",
+                    "recurrenceRule": "0 10 * * 1-5",
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "title": "Weekday standup",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-03-05 10:00:00",
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-05 10:00:00",
+                    "endAt": "2026-03-05 10:15:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000019-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-06 10:00:00",
+                    "endAt": "2026-03-06 10:15:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000019-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-09 10:00:00",
+                    "endAt": "2026-03-09 10:15:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000019-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-10 10:00:00",
+                    "endAt": "2026-03-10 10:15:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000019-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000019-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-11 10:00:00",
+                    "endAt": "2026-03-11 10:15:00",
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000019-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "new-york-nightly-across-fall-back",
+            "timezone": "America/New_York",
+            "range": {
+                "start": "2026-10-31 00:00:00",
+                "end": "2026-11-02 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "30 1 * * *",
+                    "id": "0000001a-0000-4000-8000-000000000001",
+                    "title": "Late call",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-10-31 01:30:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001a-0000-4000-8000-000000000001",
+                    "startAt": "2026-10-31 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001a-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001a-0000-4000-8000-000000000001",
+                    "startAt": "2026-11-01 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001a-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001a-0000-4000-8000-000000000001",
+                    "startAt": "2026-11-01 01:30:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001a-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "first-of-month-or-monday-union",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-04-28 00:00:00",
+                "end": "2026-06-02 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 8 1 * 1",
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "title": "First of month and Mondays",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-04-28 08:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-01 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-04 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-11 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-18 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-25 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001b-0000-4000-8000-000000000001",
+                    "startAt": "2026-06-01 08:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001b-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "last-day-of-month",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-01-15 00:00:00",
+                "end": "2026-04-15 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 17 L * *",
+                    "id": "0000001c-0000-4000-8000-000000000001",
+                    "title": "Month-end close",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-01-15 17:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001c-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-31 17:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001c-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001c-0000-4000-8000-000000000001",
+                    "startAt": "2026-02-28 17:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001c-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001c-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-31 17:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001c-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "nearest-weekday-to-the-15th",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-01-15 00:00:00",
+                "end": "2026-04-15 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 15W * *",
+                    "id": "0000001d-0000-4000-8000-000000000001",
+                    "title": "Payday",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-01-15 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001d-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-15 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001d-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001d-0000-4000-8000-000000000001",
+                    "startAt": "2026-02-16 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001d-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001d-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-16 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001d-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "nearest-weekday-in-a-month-without-that-day",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-01-15 00:00:00",
+                "end": "2026-04-15 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 9 30W * *",
+                    "id": "0000001e-0000-4000-8000-000000000001",
+                    "title": "No 30th in February",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-01-30 09:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001e-0000-4000-8000-000000000001",
+                    "startAt": "2026-01-30 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001e-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001e-0000-4000-8000-000000000001",
+                    "startAt": "2026-02-02 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001e-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001e-0000-4000-8000-000000000001",
+                    "startAt": "2026-03-30 09:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001e-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "last-friday-and-third-friday",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-04-01 00:00:00",
+                "end": "2026-06-01 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "0 16 * * 5L",
+                    "id": "0000001f-0000-4000-8000-000000000001",
+                    "title": "Last Friday",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-04-01 16:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 12 * * FRI#3",
+                    "id": "0000001f-0000-4000-8000-000000000002",
+                    "title": "Third Friday",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-04-01 12:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "0000001f-0000-4000-8000-000000000002",
+                    "startAt": "2026-04-17 12:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001f-0000-4000-8000-000000000002"
+                },
+                {
+                    "id": "0000001f-0000-4000-8000-000000000001",
+                    "startAt": "2026-04-24 16:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001f-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "0000001f-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-15 12:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001f-0000-4000-8000-000000000002"
+                },
+                {
+                    "id": "0000001f-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-29 16:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "0000001f-0000-4000-8000-000000000001"
+                }
+            ]
+        },
+        {
+            "name": "alias-and-legacy-notation",
+            "timezone": "UTC",
+            "range": {
+                "start": "2026-05-17 00:00:00",
+                "end": "2026-06-01 00:00:00"
+            },
+            "events": [
+                {
+                    "recurrenceRule": "@WEEKLY",
+                    "id": "00000020-0000-4000-8000-000000000001",
+                    "title": "Weekly alias",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-17 10:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 18 * * 7",
+                    "id": "00000020-0000-4000-8000-000000000002",
+                    "title": "Sunday as 7",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-17 18:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                },
+                {
+                    "recurrenceRule": "0 20 * * 0",
+                    "id": "00000020-0000-4000-8000-000000000003",
+                    "title": "Sunday as 0",
+                    "description": null,
+                    "location": null,
+                    "startAt": "2026-05-17 20:00:00",
+                    "endAt": null,
+                    "allDay": false,
+                    "recurrenceEnd": null,
+                    "createdAt": "2026-05-01 08:00:00",
+                    "updatedAt": "2026-05-02 08:00:00",
+                    "attendees": []
+                }
+            ],
+            "expected": [
+                {
+                    "id": "00000020-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-17 18:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000002"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000003",
+                    "startAt": "2026-05-17 20:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000003"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-24 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-24 18:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000002"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000003",
+                    "startAt": "2026-05-24 20:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000003"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000001",
+                    "startAt": "2026-05-31 00:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000001"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000002",
+                    "startAt": "2026-05-31 18:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000002"
+                },
+                {
+                    "id": "00000020-0000-4000-8000-000000000003",
+                    "startAt": "2026-05-31 20:00:00",
+                    "endAt": null,
+                    "isRecurrenceInstance": true,
+                    "originalEventId": "00000020-0000-4000-8000-000000000003"
+                }
+            ]
+        }
+    ]
+}
