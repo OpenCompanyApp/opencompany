@@ -1,0 +1,317 @@
+{
+  "$defs": {
+    "Cursor": {
+      "description": "Opaque position in a workspace log generation.",
+      "maxLength": 52,
+      "minLength": 52,
+      "pattern": "^v1\\.[0-9a-f]{32}\\.[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "EventType": {
+      "description": "Exact namespaced event type in the workspace log.",
+      "maxLength": 128,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "type": "string"
+    },
+    "Id": {
+      "description": "Case-sensitive, opaque identifier used in routing and correlation.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "type": "string"
+    },
+    "Topic": {
+      "description": "A subscription selector or a concrete routing key supplied by a trusted producer.\n\nWorkspace scope is bound at connection time. Topic identifiers never grant object\naccess. The gateway derives concrete keys from trusted domain metadata.",
+      "oneOf": [
+        {
+          "description": "Durable message creation in a channel.",
+          "properties": {
+            "channel_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "const": "chat.message.created",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "channel_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Best-effort agent reply previews in a channel.",
+          "properties": {
+            "channel_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "const": "chat.reply.stream",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "channel_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Best-effort typing states in a channel.",
+          "properties": {
+            "channel_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "const": "chat.typing",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "channel_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Workspace presence, including initial roster and subsequent changes.",
+          "properties": {
+            "name": {
+              "const": "workspace.presence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable task lifecycle. Absent task ID selects the authorized workspace task feed.",
+          "properties": {
+            "name": {
+              "const": "task.updated",
+              "type": "string"
+            },
+            "task_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable agent status transitions.",
+          "properties": {
+            "name": {
+              "const": "agent.status.updated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable approval creation and resolution. A missing ID selects the workspace feed.",
+          "properties": {
+            "approval_id": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "const": "approval.updated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable notifications for the current identity in this workspace.",
+          "properties": {
+            "name": {
+              "const": "notification.created",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable object invalidations, including VFS writes and change-set items.",
+          "properties": {
+            "name": {
+              "const": "object.changed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable run activity and final state for a waitable run or ask.",
+          "properties": {
+            "name": {
+              "const": "run.updated",
+              "type": "string"
+            },
+            "run_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "name",
+            "run_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Durable lifecycle for a waitable change set.",
+          "properties": {
+            "change_set_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "const": "change_set.updated",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "change_set_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Best-effort signals for an approved computer session.",
+          "properties": {
+            "computer_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "name": {
+              "const": "computer.frame",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "computer_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Authorized durable events of one exact log type.",
+          "properties": {
+            "event_type": {
+              "$ref": "#/$defs/EventType"
+            },
+            "name": {
+              "const": "workspace.event",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "event_type"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Client commands. For SSE, send these same JSON objects via the control POST.",
+  "oneOf": [
+    {
+      "description": "Register a topic under a connection-local subscription ID.",
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "topic": {
+          "$ref": "#/$defs/Topic"
+        },
+        "type": {
+          "const": "subscribe",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id",
+        "topic"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Remove a subscription by its connection-local ID.",
+      "properties": {
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "unsubscribe",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Return the outstanding application heartbeat nonce.",
+      "properties": {
+        "nonce": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "pong",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "nonce"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "ClientFrame"
+}

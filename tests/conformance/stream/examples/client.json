@@ -1,0 +1,133 @@
+[
+  {
+    "type": "subscribe",
+    "subscription_id": "messages",
+    "topic": {
+      "name": "chat.message.created",
+      "channel_id": "general"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "messages",
+    "topic": {
+      "name": "chat.message.created",
+      "channel_id": "general"
+    },
+    "after": "v1.12121212121212121212121212121212.0000000000000010"
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "reply",
+    "topic": {
+      "name": "chat.reply.stream",
+      "channel_id": "general"
+    }
+  },
+  {
+    "type": "unsubscribe",
+    "subscription_id": "reply"
+  },
+  {
+    "type": "pong",
+    "nonce": "ping-1"
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "typing",
+    "topic": {
+      "name": "chat.typing",
+      "channel_id": "general"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "presence",
+    "topic": {
+      "name": "workspace.presence"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "tasks",
+    "topic": {
+      "name": "task.updated"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "task",
+    "topic": {
+      "name": "task.updated",
+      "task_id": "task-1"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "agents",
+    "topic": {
+      "name": "agent.status.updated"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "approvals",
+    "topic": {
+      "name": "approval.updated"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "approval",
+    "topic": {
+      "name": "approval.updated",
+      "approval_id": "approval-1"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "notifications",
+    "topic": {
+      "name": "notification.created"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "objects",
+    "topic": {
+      "name": "object.changed"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "run",
+    "topic": {
+      "name": "run.updated",
+      "run_id": "run-4"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "changes",
+    "topic": {
+      "name": "change_set.updated",
+      "change_set_id": "change-1"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "computer",
+    "topic": {
+      "name": "computer.frame",
+      "computer_id": "computer-1"
+    }
+  },
+  {
+    "type": "subscribe",
+    "subscription_id": "drive",
+    "topic": {
+      "name": "workspace.event",
+      "event_type": "drive.file.changed"
+    }
+  }
+]

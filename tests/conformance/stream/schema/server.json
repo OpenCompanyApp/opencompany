@@ -1,0 +1,659 @@
+{
+  "$defs": {
+    "Actor": {
+      "description": "Public projection of the event actor, with identity where disclosure is allowed.",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/ActorType"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ActorType": {
+      "description": "Authenticated or system-stamped kind of principal that caused an event.",
+      "enum": [
+        "human",
+        "agent",
+        "connection",
+        "system",
+        "form_visitor",
+        "host"
+      ],
+      "type": "string"
+    },
+    "Cursor": {
+      "description": "Opaque position in a workspace log generation.",
+      "maxLength": 52,
+      "minLength": 52,
+      "pattern": "^v1\\.[0-9a-f]{32}\\.[0-9a-f]{16}$",
+      "type": "string"
+    },
+    "Ephemeral": {
+      "description": "A single ephemeral update. These values never participate in log replay.",
+      "oneOf": [
+        {
+          "description": "Start a temporary agent reply identified by its run.",
+          "properties": {
+            "agent_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "kind": {
+              "const": "stream_start",
+              "type": "string"
+            },
+            "run_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "run_id",
+            "agent_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Open a display segment in the reply.",
+          "properties": {
+            "kind": {
+              "const": "text_start",
+              "type": "string"
+            },
+            "segment_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "segment_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Append UTF-8 text to an open display segment.",
+          "properties": {
+            "delta": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "text_delta",
+              "type": "string"
+            },
+            "segment_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "segment_id",
+            "delta"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Close a display segment.",
+          "properties": {
+            "kind": {
+              "const": "text_end",
+              "type": "string"
+            },
+            "segment_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "segment_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Append a display-safe reasoning summary to a segment.",
+          "properties": {
+            "delta": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "reasoning_delta",
+              "type": "string"
+            },
+            "segment_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "segment_id",
+            "delta"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Close a successful reply preview. The durable message remains authoritative.",
+          "properties": {
+            "kind": {
+              "const": "stream_end",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Close a failed reply preview. The durable run supplies committed failure details.",
+          "properties": {
+            "kind": {
+              "const": "stream_failed",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Replace the current typing indicator for this user.",
+          "properties": {
+            "is_typing": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "typing",
+              "type": "string"
+            },
+            "user_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "user_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "user_id",
+            "user_name",
+            "is_typing"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A page of the replacement presence roster on subscription.",
+          "properties": {
+            "complete": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "presence_snapshot",
+              "type": "string"
+            },
+            "members": {
+              "items": {
+                "$ref": "#/$defs/PresenceMember"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "members",
+            "complete"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Add or replace the visible presence entry for a member.",
+          "properties": {
+            "kind": {
+              "const": "presence_upsert",
+              "type": "string"
+            },
+            "member": {
+              "$ref": "#/$defs/PresenceMember"
+            }
+          },
+          "required": [
+            "kind",
+            "member"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Remove a member from the presence roster.",
+          "properties": {
+            "kind": {
+              "const": "presence_remove",
+              "type": "string"
+            },
+            "user_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "user_id"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A frame is available through the authorized computer session API.",
+          "properties": {
+            "frame_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "kind": {
+              "const": "frame_ready",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "frame_id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ErrorCode": {
+      "description": "Stable error codes. Human-readable messages carry no raw input or private metadata.",
+      "enum": [
+        "unsupported_version",
+        "invalid_frame",
+        "frame_too_large",
+        "unauthorized",
+        "forbidden",
+        "invalid_cursor",
+        "cursor_expired",
+        "duplicate_subscription",
+        "unknown_subscription",
+        "subscription_limit",
+        "rate_limited",
+        "slow_consumer",
+        "gap",
+        "heartbeat_timeout",
+        "unavailable"
+      ],
+      "type": "string"
+    },
+    "EventEnvelope": {
+      "description": "The workspace log envelope as delivered after authorization and field projection.\n\nPayload is untrusted JSON. Topic routing, actor identity and causality are stamped by\nthe app. A projected event may omit references or payload that the subscriber cannot see.",
+      "properties": {
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "causality_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "depth": {
+          "format": "uint32",
+          "maximum": 4294967295.0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "idempotency_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "occurred_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "parent_event_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "payload": true,
+        "recorded_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "run_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "subject": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "type": {
+          "$ref": "#/$defs/EventType"
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "workspace_id",
+        "type",
+        "source",
+        "actor",
+        "occurred_at",
+        "recorded_at",
+        "causality_id",
+        "depth"
+      ],
+      "type": "object"
+    },
+    "EventType": {
+      "description": "Exact namespaced event type in the workspace log.",
+      "maxLength": 128,
+      "minLength": 3,
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
+      "type": "string"
+    },
+    "Id": {
+      "description": "Case-sensitive, opaque identifier used in routing and correlation.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+      "type": "string"
+    },
+    "PresenceMember": {
+      "description": "A member visible in an authorized presence projection.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "presence": {
+          "$ref": "#/$defs/Id"
+        },
+        "user_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "user_id",
+        "name",
+        "presence"
+      ],
+      "type": "object"
+    },
+    "Protocol": {
+      "description": "Advertised stream version.",
+      "enum": [
+        "opencompany.stream/v1"
+      ],
+      "type": "string"
+    },
+    "RecoveryAction": {
+      "description": "Machine-readable recovery action accompanying a protocol error.",
+      "enum": [
+        "none",
+        "refresh_credentials",
+        "reconnect",
+        "resnapshot",
+        "upgrade_client"
+      ],
+      "type": "string"
+    },
+    "Timestamp": {
+      "description": "A UTC RFC 3339 timestamp sent by the event log.",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Frames sent by the gateway. The subscription ID correlates independent delivery lanes.",
+  "oneOf": [
+    {
+      "description": "Announces the selected protocol, authenticated workspace, and live connection ID.",
+      "properties": {
+        "connection_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "heartbeat_interval_ms": {
+          "format": "uint32",
+          "maximum": 4294967295.0,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "heartbeat_timeout_ms": {
+          "format": "uint32",
+          "maximum": 4294967295.0,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "protocol": {
+          "$ref": "#/$defs/Protocol"
+        },
+        "type": {
+          "const": "hello",
+          "type": "string"
+        },
+        "workspace_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "type",
+        "protocol",
+        "workspace_id",
+        "connection_id",
+        "heartbeat_interval_ms",
+        "heartbeat_timeout_ms"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Confirms a subscription. Durable subscriptions always carry a fence.",
+      "properties": {
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "through": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "subscribed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Confirms the lane has been removed.",
+      "properties": {
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "unsubscribed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "One readable event assigned to a durable subscription.",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "event": {
+          "$ref": "#/$defs/EventEnvelope"
+        },
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "event",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id",
+        "cursor",
+        "event"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "The durable lane has delivered all readable matches through this position.",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "checkpoint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id",
+        "cursor"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "A best-effort update from a single ephemeral stream. Sequences start at one.",
+      "properties": {
+        "seq": {
+          "format": "uint32",
+          "maximum": 4294967295.0,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "stream_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "subscription_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "ephemeral",
+          "type": "string"
+        },
+        "update": {
+          "$ref": "#/$defs/Ephemeral"
+        }
+      },
+      "required": [
+        "type",
+        "subscription_id",
+        "stream_id",
+        "seq",
+        "update"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Application-level heartbeat, identical across WebSocket and SSE.",
+      "properties": {
+        "nonce": {
+          "$ref": "#/$defs/Id"
+        },
+        "type": {
+          "const": "ping",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "nonce"
+      ],
+      "type": "object"
+    },
+    {
+      "description": "Terminal or recoverable error. A subscription ID scopes the error to a lane.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RecoveryAction"
+        },
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "subscription_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "const": "error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message",
+        "action"
+      ],
+      "type": "object"
+    }
+  ],
+  "title": "ServerFrame"
+}
