@@ -751,7 +751,7 @@ components:
         parent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
         color: {type: [string, 'null'], maxLength: 255}
         icon: {type: [string, 'null'], maxLength: 255}
-        is_folder: {type: boolean, default: false}
+        is_folder: {type: boolean, description: Defaults to false when omitted.}
         viewer_ids: {type: array, items: {$ref: '#/components/schemas/DocumentInputId'}, maxItems: 100, uniqueItems: true}
         editor_ids: {type: array, items: {$ref: '#/components/schemas/DocumentInputId'}, maxItems: 100, uniqueItems: true}
     UpdateDocumentInput:
@@ -764,7 +764,7 @@ components:
         parent_id: {type: [string, 'null'], minLength: 1, maxLength: 255}
         color: {type: [string, 'null'], maxLength: 255}
         icon: {type: [string, 'null'], maxLength: 255}
-        save_version: {type: boolean, default: false}
+        save_version: {type: boolean, description: Defaults to false when omitted.}
         change_description: {type: [string, 'null'], maxLength: 2000}
     CreateDocumentCommentInput:
       type: object

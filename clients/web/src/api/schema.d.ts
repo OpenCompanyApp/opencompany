@@ -774,6 +774,328 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List readable documents and folders
+         * @description Omit parent_id for the entire workspace tree. state=trashed lists readable items in trash, including descendants.
+         */
+        get: operations["listDocuments"];
+        put?: never;
+        /** Create a document or folder */
+        post: operations["createDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Search readable documents by title and content
+         * @description The semantic index ranks up to 20 results. If the index is unavailable or finds no matches, text search returns up to 10 readable results.
+         */
+        get: operations["searchDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /** Read an active document */
+        get: operations["getDocument"];
+        put?: never;
+        post?: never;
+        /** Move a document and its live subtree to trash */
+        delete: operations["trashDocument"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a document
+         * @description Send If-Match when replacing content or changing its format. A stale token returns the current authorized document. Set save_version to capture the previous non-empty content.
+         */
+        patch: operations["updateDocument"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a trashed document and its batch in place
+         * @description The original parent must be active and writable. Restore the parent first if it is in trash.
+         */
+        post: operations["restoreDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /** List document comments and replies */
+        get: operations["listDocumentComments"];
+        put?: never;
+        /** Add a comment or reply */
+        post: operations["createDocumentComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/comments/{comment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                comment: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        /** Read one comment or reply */
+        get: operations["getDocumentComment"];
+        put?: never;
+        post?: never;
+        /** Delete a comment */
+        delete: operations["deleteDocumentComment"];
+        options?: never;
+        head?: never;
+        /** Edit or resolve a comment */
+        patch: operations["updateDocumentComment"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /** List saved document versions newest first */
+        get: operations["listDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                version: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        /** Read a saved document version */
+        get: operations["getDocumentVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                version: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore saved content and snapshot the replaced content */
+        post: operations["restoreDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /** List attachment metadata */
+        get: operations["listDocumentAttachments"];
+        put?: never;
+        /** Upload one attachment */
+        post: operations["uploadDocumentAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        /** Read attachment metadata */
+        get: operations["getDocumentAttachment"];
+        put?: never;
+        post?: never;
+        /** Delete a document attachment */
+        delete: operations["deleteDocumentAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        /** Download an attachment with an authorized session */
+        get: operations["downloadDocumentAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/documents/{document}/attachments/{attachment}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a download URL that expires in five minutes */
+        post: operations["createDocumentAttachmentDownloadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-attachment-downloads/{workspace}/{document}/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Redeem an attachment download URL
+         * @description Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl.
+         */
+        get: operations["redeemDocumentAttachmentDownloadUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/files": {
         parameters: {
             query?: never;
@@ -3378,6 +3700,149 @@ export interface components {
                 max_file_size_bytes: number;
             };
         };
+        DocumentInputId: string;
+        DocumentAuthor: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "human" | "agent";
+            name: string;
+            avatar_url: string | null;
+        };
+        NullableDocumentAuthor: components["schemas"]["DocumentAuthor"] | null;
+        NullableDocumentTimestamp: components["schemas"]["Timestamp"] | null;
+        DocumentSummary: {
+            id: components["schemas"]["Id"];
+            title: string;
+            parent_id: string | null;
+            is_folder: boolean;
+            is_system: boolean;
+            color: string | null;
+            icon: string | null;
+            author: components["schemas"]["NullableDocumentAuthor"];
+            created_at: components["schemas"]["NullableDocumentTimestamp"];
+            updated_at: components["schemas"]["NullableDocumentTimestamp"];
+            deleted_at: components["schemas"]["NullableDocumentTimestamp"];
+        };
+        DocumentPage: {
+            data: components["schemas"]["DocumentSummary"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        /** @enum {string} */
+        DocumentContentFormat: "markdown" | "html";
+        CreateDocumentInput: {
+            title: string;
+            content?: string | null;
+            content_format?: components["schemas"]["DocumentContentFormat"];
+            parent_id?: string | null;
+            color?: string | null;
+            icon?: string | null;
+            /** @description Defaults to false when omitted. */
+            is_folder?: boolean;
+            viewer_ids?: components["schemas"]["DocumentInputId"][];
+            editor_ids?: components["schemas"]["DocumentInputId"][];
+        };
+        DocumentEntityTag: string;
+        /** @description Opaque token for the stored content version. */
+        DocumentVersionToken: string;
+        Document: {
+            id: components["schemas"]["Id"];
+            title: string;
+            parent_id: string | null;
+            is_folder: boolean;
+            is_system: boolean;
+            color: string | null;
+            icon: string | null;
+            author: components["schemas"]["NullableDocumentAuthor"];
+            created_at: components["schemas"]["NullableDocumentTimestamp"];
+            updated_at: components["schemas"]["NullableDocumentTimestamp"];
+            deleted_at: components["schemas"]["NullableDocumentTimestamp"];
+            content: string;
+            content_format: components["schemas"]["DocumentContentFormat"];
+            version: components["schemas"]["DocumentVersionToken"];
+        };
+        UpdateDocumentInput: {
+            title?: string;
+            content?: string | null;
+            content_format?: components["schemas"]["DocumentContentFormat"];
+            parent_id?: string | null;
+            color?: string | null;
+            icon?: string | null;
+            /** @description Defaults to false when omitted. */
+            save_version?: boolean;
+            change_description?: string | null;
+        };
+        DocumentPreconditionProblem: {
+            message: string;
+            /** @enum {string} */
+            code: "precondition_failed" | "precondition_required";
+            document: components["schemas"]["Document"];
+        };
+        DocumentComment: {
+            id: components["schemas"]["Id"];
+            document_id: components["schemas"]["Id"];
+            parent_id: string | null;
+            content: string;
+            author: components["schemas"]["NullableDocumentAuthor"];
+            resolved: boolean;
+            resolved_by: components["schemas"]["NullableDocumentAuthor"];
+            resolved_at: components["schemas"]["NullableDocumentTimestamp"];
+            created_at: components["schemas"]["NullableDocumentTimestamp"];
+            updated_at: components["schemas"]["NullableDocumentTimestamp"];
+        };
+        DocumentCommentPage: {
+            data: components["schemas"]["DocumentComment"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        CreateDocumentCommentInput: {
+            content: string;
+            parent_id?: string | null;
+        };
+        UpdateDocumentCommentInput: {
+            content?: string;
+            resolved?: boolean;
+        };
+        DocumentVersion: {
+            id: components["schemas"]["Id"];
+            document_id: components["schemas"]["Id"];
+            title: string;
+            content: string;
+            content_format: components["schemas"]["DocumentContentFormat"];
+            version_number: number;
+            change_description: string | null;
+            author: components["schemas"]["NullableDocumentAuthor"];
+            created_at: components["schemas"]["NullableDocumentTimestamp"];
+        };
+        DocumentVersionPage: {
+            data: components["schemas"]["DocumentVersion"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        DocumentAttachment: {
+            id: components["schemas"]["Id"];
+            document_id: components["schemas"]["Id"];
+            name: string;
+            mime_type: string;
+            size_bytes: number;
+            /** Format: uri-reference */
+            download_url: string;
+            uploaded_by: components["schemas"]["NullableDocumentAuthor"];
+            created_at: components["schemas"]["NullableDocumentTimestamp"];
+        };
+        DocumentAttachmentPage: {
+            data: components["schemas"]["DocumentAttachment"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        UploadDocumentAttachmentInput: {
+            /**
+             * Format: binary
+             * @description One file bounded by client-config uploads.max_file_size_bytes.
+             */
+            file: string;
+        };
+        AttachmentDownloadGrant: {
+            /** Format: uri */
+            url: string;
+            expires_at: components["schemas"]["Timestamp"];
+        };
         FileCalendarPerson: {
             id: components["schemas"]["Id"];
             name: string;
@@ -4689,6 +5154,40 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description The supplied version is stale. No changes were saved. */
+        DocumentPreconditionFailed: {
+            headers: {
+                ETag: components["headers"]["DocumentETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["DocumentPreconditionProblem"];
+            };
+        };
+        /** @description An If-Match header is required for this content write. */
+        DocumentPreconditionRequired: {
+            headers: {
+                ETag: components["headers"]["DocumentETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["DocumentPreconditionProblem"];
+            };
+        };
+        /** @description Attachment bytes served with the stored MIME type. */
+        AttachmentBytes: {
+            headers: {
+                /** @description Attachment disposition with the original filename. */
+                "Content-Disposition": string;
+                /** @description Private response which must not be stored. */
+                "Cache-Control": string;
+                "X-Content-Type-Options": "nosniff";
+                [name: string]: unknown;
+            };
+            content: {
+                "*/*": string;
+            };
+        };
     };
     parameters: {
         /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
@@ -4700,6 +5199,21 @@ export interface components {
         /** @description Opaque cursor issued by this list and reused with the same filters and order. */
         Cursor: string;
         Limit: number;
+        /** @description Return only immediate children of this document ID. */
+        DocumentParentFilter: components["schemas"]["DocumentInputId"];
+        DocumentStateFilter: "active" | "trashed";
+        DocumentSearchQuery: string;
+        DocumentId: components["schemas"]["Id"];
+        /** @description Required on content or content format changes. Send the document's strong ETag. */
+        DocumentIfMatch: components["schemas"]["DocumentEntityTag"];
+        CommentId: components["schemas"]["Id"];
+        VersionId: components["schemas"]["Id"];
+        /** @description The current document's strong ETag. */
+        DocumentRestoreIfMatch: components["schemas"]["DocumentEntityTag"];
+        AttachmentId: components["schemas"]["Id"];
+        AttachmentGrantActor: components["schemas"]["Id"];
+        AttachmentGrantExpires: number;
+        AttachmentGrantSignature: string;
     };
     requestBodies: never;
     headers: {
@@ -4707,6 +5221,8 @@ export interface components {
         SessionCookies: string;
         /** @description Seconds before the caller can retry. */
         RetryAfter: number;
+        /** @description Strong entity tag for an optimistic content write or version restore. */
+        DocumentETag: components["schemas"]["DocumentEntityTag"];
     };
     pathItems: never;
 }
@@ -6184,6 +6700,745 @@ export interface operations {
                     "application/json": components["schemas"]["ClientConfig"];
                 };
             };
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocuments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Return only immediate children of this document ID. */
+                parent_id?: components["parameters"]["DocumentParentFilter"];
+                state?: components["parameters"]["DocumentStateFilter"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Document operation succeeded. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["DocumentETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    searchDocuments: {
+        parameters: {
+            query: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                query: components["parameters"]["DocumentSearchQuery"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["DocumentETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    trashDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Required on content or content format changes. Send the document's strong ETag. */
+                "If-Match"?: components["parameters"]["DocumentIfMatch"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["DocumentETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            412: components["responses"]["DocumentPreconditionFailed"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            428: components["responses"]["DocumentPreconditionRequired"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["DocumentETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocumentComments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCommentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createDocumentComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDocumentCommentInput"];
+            };
+        };
+        responses: {
+            /** @description Document operation succeeded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDocumentComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                comment: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested comment or reply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDocumentComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                comment: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDocumentComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                comment: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDocumentCommentInput"];
+            };
+        };
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocumentVersions: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDocumentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                version: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersion"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreDocumentVersion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description The current document's strong ETag. */
+                "If-Match": components["parameters"]["DocumentRestoreIfMatch"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                version: components["parameters"]["VersionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["DocumentETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            412: components["responses"]["DocumentPreconditionFailed"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            428: components["responses"]["DocumentPreconditionRequired"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocumentAttachments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentAttachmentPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadDocumentAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadDocumentAttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description Document operation succeeded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentAttachment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDocumentAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentAttachment"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDocumentAttachment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadDocumentAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AttachmentBytes"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    createDocumentAttachmentDownloadUrl: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document operation succeeded. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownloadGrant"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    redeemDocumentAttachmentDownloadUrl: {
+        parameters: {
+            query: {
+                actor: components["parameters"]["AttachmentGrantActor"];
+                expires: components["parameters"]["AttachmentGrantExpires"];
+                signature: components["parameters"]["AttachmentGrantSignature"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                document: components["parameters"]["DocumentId"];
+                attachment: components["parameters"]["AttachmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AttachmentBytes"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

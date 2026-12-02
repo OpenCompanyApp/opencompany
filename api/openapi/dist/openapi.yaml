@@ -9547,7 +9547,7 @@ components:
           maxLength: 255
         is_folder:
           type: boolean
-          default: false
+          description: Defaults to false when omitted.
         viewer_ids:
           type: array
           items:
@@ -9653,7 +9653,7 @@ components:
           maxLength: 255
         save_version:
           type: boolean
-          default: false
+          description: Defaults to false when omitted.
         change_description:
           type:
             - string
