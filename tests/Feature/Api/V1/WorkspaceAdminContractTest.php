@@ -75,20 +75,6 @@ class WorkspaceAdminContractTest extends TestCase
         ];
     }
 
-    public function test_legacy_settings_redirect_preserves_query_bytes_and_checks_admin_access(): void
-    {
-        config(['app.spa_base_path' => '/next']);
-        $path = '/w/'.$this->workspace->slug.'/settings?section=storage&tag=a&tag=b';
-
-        $this->signInAs('member');
-        $this->get($path)->assertForbidden();
-
-        $this->actingAsOwner();
-        $this->get($path)->assertRedirect('/next'.$path);
-        $this->get($path, ['X-Inertia' => 'true', 'X-Inertia-Version' => 'stale-asset-version'])->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', '/next'.$path);
-    }
-
     public function test_settings_merge_partial_patches_and_round_trip_legacy_policy_values(): void
     {
         $this->signInAs('member');

@@ -5,7 +5,7 @@ namespace App\Listeners;
 use App\Events\TaskUpdated;
 use App\Events\WorkTaskChanged;
 
-/** Translates runtime and legacy task notifications into the public topic. */
+/** Publishes runtime task changes on the authorized Work topics. */
 class BroadcastWorkTaskChange
 {
     public function handle(TaskUpdated $event): void

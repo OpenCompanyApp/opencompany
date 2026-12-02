@@ -35,7 +35,7 @@ class ResumeWaitingAgents extends Command
                 'status' => 'idle',
             ]);
 
-            broadcast(new AgentStatusUpdated($agent));
+            event(new AgentStatusUpdated($agent));
 
             Log::info('Agent resumed from sleep by scheduler', [
                 'agent' => $agent->name,

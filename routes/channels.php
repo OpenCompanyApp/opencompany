@@ -21,6 +21,7 @@ $isWorkspaceParticipant = function ($user, string $workspaceId): bool {
     return Str::isUuid($workspaceId) && $user->workspaces()->where('workspaces.id', $workspaceId)->exists();
 };
 
+// Framework notification subscriptions authenticate the exact user ID.
 Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (string) $user->id === (string) $id;
 });
@@ -66,13 +67,6 @@ Broadcast::channel('workspace.{workspaceId}.approvals', function ($user, $worksp
 // User notifications - only the owner
 Broadcast::channel('notifications.{userId}', function ($user, $userId) {
     return $user->id === $userId;
-});
-
-// Workspace-scoped VFS object change signals (App\Events\VfsObjectChanged).
-// The payload is a refresh trigger with ids only; panels refetch through the
-// permission-checked API, so workspace membership is sufficient here.
-Broadcast::channel('workspace.{workspaceId}.vfs', function ($user, $workspaceId) use ($isWorkspaceParticipant) {
-    return $isWorkspaceParticipant($user, (string) $workspaceId);
 });
 
 // A task topic is itself an identifier. Apply Work visibility before signing it.

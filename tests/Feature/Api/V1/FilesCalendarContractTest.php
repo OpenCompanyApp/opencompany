@@ -3,13 +3,11 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Calendar\Application\FetchCalendarIcs;
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -361,20 +359,6 @@ class FilesCalendarContractTest extends TestCase
         $this->contract('GET', '/calendar/events/{event}', 404, actual: "/calendar/events/{$foreignEvent}");
         $this->contract('GET', '/calendar/events/{event}/attendees', 404, actual: "/calendar/events/{$foreignEvent}/attendees");
         $this->contract('GET', '/calendar/feeds/{feed}', 404, actual: "/calendar/feeds/{$foreignFeed}");
-    }
-
-    public function test_legacy_pages_preserve_query_strings_when_switching_to_the_spa(): void
-    {
-        $this->actAsOwner();
-        config(['app.spa_base_path' => '/next']);
-        $version = app(HandleInertiaRequests::class)->version(Request::create('/'));
-
-        foreach (['files', 'calendar'] as $area) {
-            $legacy = "/w/{$this->workspace->slug}/{$area}?view=first&view=second&label=hello%20world";
-            $this->get($legacy)->assertStatus(302)->assertRedirect('/next'.$legacy);
-            $this->get($legacy, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''])
-                ->assertStatus(409)->assertHeader('X-Inertia-Location', '/next'.$legacy);
-        }
     }
 
     private function actAsOwner(): User

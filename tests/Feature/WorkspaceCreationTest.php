@@ -16,13 +16,13 @@ class WorkspaceCreationTest extends TestCase
 
     public function test_workspace_api_requires_an_authenticated_verified_user(): void
     {
-        $this->postJson('/api/workspaces', [
+        $this->postJson('/api/v1/workspaces', [
             'name' => 'Unauthorized Workspace',
             'slug' => 'unauthorized-workspace',
         ])->assertUnauthorized();
 
         $unverified = User::factory()->unverified()->create();
-        $this->actingAs($unverified)->postJson('/api/workspaces', [
+        $this->actingAs($unverified)->postJson('/api/v1/workspaces', [
             'name' => 'Unverified Workspace',
             'slug' => 'unverified-workspace',
         ])->assertForbidden();
@@ -35,7 +35,7 @@ class WorkspaceCreationTest extends TestCase
     {
         $owner = User::factory()->create();
 
-        $response = $this->actingAs($owner)->postJson('/api/workspaces', [
+        $response = $this->actingAs($owner)->postJson('/api/v1/workspaces', [
             'name' => 'Operations',
             'slug' => 'operations',
             'icon' => 'ph:briefcase',
@@ -96,9 +96,10 @@ class WorkspaceCreationTest extends TestCase
         });
 
         $this->withoutExceptionHandling();
+        config(['sanctum.stateful' => ['localhost']]);
 
         try {
-            $this->post('/setup', [
+            $this->withHeader('Origin', 'http://localhost')->postJson('/api/v1/setup', [
                 'name' => 'Initial Owner',
                 'email' => 'owner@example.com',
                 'password' => 'password',

@@ -232,24 +232,6 @@ class AgentsPeopleContractTest extends TestCase
         });
     }
 
-    public function test_legacy_directory_links_keep_their_queries_at_the_configured_spa_mount(): void
-    {
-        $this->actingAs($this->admin);
-        config(['app.spa_base_path' => '/client']);
-        $slug = $this->workspace->slug;
-        $query = '?source=sidebar&value=%2B';
-        foreach ([
-            'org' => 'org',
-            'agent/'.$this->agent->id => 'agent/'.$this->agent->id,
-            'profile/'.$this->agent->id => 'agent/'.$this->agent->id,
-            'profile/'.$this->member->id => 'profile/'.$this->member->id,
-        ] as $legacy => $destination) {
-            $this->get("/w/{$slug}/{$legacy}{$query}")
-                ->assertStatus(302)
-                ->assertRedirect("/client/w/{$slug}/{$destination}{$query}");
-        }
-    }
-
     private function human(string $role, string $name): User
     {
         $person = User::factory()->create(['name' => $name]);

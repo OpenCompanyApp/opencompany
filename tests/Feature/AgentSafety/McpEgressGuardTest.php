@@ -96,7 +96,7 @@ class McpEgressGuardTest extends TestCase
         $user = User::factory()->create();
         Http::fake();
 
-        $this->actingAs($user)->postJson('/api/mcp-servers', [
+        $this->actingAs($user)->postJson('/api/v1/workspaces/'.$this->workspace->id.'/mcp-servers', [
             'name' => 'Internal',
             'url' => 'http://127.0.0.1:9000/mcp',
         ])->assertStatus(422)->assertJsonValidationErrors('url');
@@ -112,7 +112,7 @@ class McpEgressGuardTest extends TestCase
             'timeout' => 30,
         ]);
 
-        $this->actingAs($user)->patchJson("/api/mcp-servers/{$server->id}", [
+        $this->actingAs($user)->patchJson("/api/v1/workspaces/{$this->workspace->id}/mcp-servers/{$server->id}", [
             'url' => 'http://169.254.169.254/latest',
         ])->assertStatus(422)->assertJsonValidationErrors('url');
 

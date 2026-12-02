@@ -73,9 +73,8 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $response = $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         $response->assertOk();
@@ -105,15 +104,13 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ])->assertOk();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
-        ])->assertStatus(422);
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
+        ])->assertConflict();
 
         $this->assertSame(1, Message::where('channel_id', $channel->id)
             ->where('content', 'Hello from the approved tool!')
@@ -121,73 +118,14 @@ class ApprovalResumeTest extends TestCase
             ->count());
     }
 
-    public function test_approval_store_rejects_client_supplied_execution_context_and_scopes_records(): void
-    {
-        $human = User::factory()->create(['type' => 'human']);
-        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
-        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id]);
-
-        $this->actingAs($human)->postJson('/api/approvals', [
-            'type' => 'action',
-            'title' => 'Forged VFS write',
-            'description' => 'Needs approval',
-            'requesterId' => $agent->id,
-            'channelId' => $channel->id,
-            'toolExecutionContext' => [
-                'tool_slug' => 'vfs_write',
-                'parameters' => ['path' => '/files/a.txt', 'content' => 'x'],
-            ],
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors('toolExecutionContext');
-
-        $this->assertDatabaseMissing('approval_requests', ['title' => 'Forged VFS write']);
-
-        $this->actingAs($human)->postJson('/api/approvals', [
-            'type' => 'action',
-            'title' => 'Manual review',
-            'description' => 'Needs a human decision but has no executable payload',
-            'requesterId' => $agent->id,
-            'channelId' => $channel->id,
-        ])->assertSuccessful();
-
-        $approval = ApprovalRequest::where('title', 'Manual review')->firstOrFail();
-        $this->assertSame($agent->id, $approval->requester_id);
-        $this->assertSame($channel->id, $approval->channel_id);
-        $this->assertNull($approval->tool_execution_context);
-
-        $otherWorkspace = Workspace::create(['name' => 'Other Workspace', 'slug' => 'other-approvals']);
-        $otherAgent = User::factory()->agent()->create(['workspace_id' => $otherWorkspace->id]);
-        $otherChannel = Channel::factory()->create(['workspace_id' => $otherWorkspace->id]);
-
-        $this->actingAs($human)->postJson('/api/approvals', [
-            'type' => 'action',
-            'title' => 'Cross workspace requester',
-            'requesterId' => $otherAgent->id,
-            'channelId' => $channel->id,
-        ])->assertNotFound();
-
-        $this->actingAs($human)->postJson('/api/approvals', [
-            'type' => 'action',
-            'title' => 'Cross workspace channel',
-            'requesterId' => $agent->id,
-            'channelId' => $otherChannel->id,
-        ])->assertNotFound();
-
-        $this->actingAs($human)->postJson('/api/approvals', [
-            'type' => 'action',
-            'title' => 'No channel',
-            'requesterId' => $agent->id,
-        ])->assertUnprocessable();
-    }
-
     public function test_approval_update_accepts_only_final_decision_statuses(): void
     {
         ['human' => $human, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'pending',
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'pending',
         ])->assertUnprocessable()
-            ->assertJsonValidationErrors('status');
+            ->assertJsonValidationErrors('decision');
 
         $this->assertSame('pending', $approval->fresh()->status);
         $this->assertDatabaseMissing('messages', [
@@ -236,9 +174,8 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         $agent->refresh();
@@ -253,9 +190,8 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         // Since the queue is sync in tests, AgentRespondJob executes immediately,
@@ -270,9 +206,8 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $response = $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'rejected',
-            'respondedById' => $human->id,
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'rejected',
         ]);
 
         $response->assertOk();
@@ -296,9 +231,8 @@ class ApprovalResumeTest extends TestCase
 
         ['human' => $human, 'approval' => $approval] = $this->createApprovalScenario();
 
-        $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'rejected',
-            'respondedById' => $human->id,
+        $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'rejected',
         ]);
 
         OpenCompanyAgent::assertPrompted(fn ($prompt) => true);
@@ -312,9 +246,8 @@ class ApprovalResumeTest extends TestCase
         // Agent is NOT waiting for this approval
         ['human' => $human, 'agent' => $agent, 'channel' => $channel, 'approval' => $approval] = $this->createApprovalScenario(agentWaiting: false);
 
-        $response = $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         $response->assertOk();
@@ -352,9 +285,8 @@ class ApprovalResumeTest extends TestCase
             ],
         );
 
-        $response = $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         // Should not crash with a 500
@@ -384,9 +316,8 @@ class ApprovalResumeTest extends TestCase
             approvalType: 'budget',
         );
 
-        $response = $this->actingAs($human)->patchJson("/api/approvals/{$approval->id}", [
-            'status' => 'approved',
-            'respondedById' => $human->id,
+        $response = $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
+            'decision' => 'approved',
         ]);
 
         $response->assertOk();

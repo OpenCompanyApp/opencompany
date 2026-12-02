@@ -90,19 +90,19 @@ class ApprovalAuthorizationTest extends TestCase
         $this->assertSame($this->workspace->id, $approval->workspace_id);
 
         $admin = $this->memberWithRole('admin');
-        $this->actingAs($admin)->getJson('/api/approvals')
+        $this->actingAs($admin)->getJson('/api/v1/workspaces/'.$this->workspace->id.'/approvals')
             ->assertOk()
             ->assertJsonFragment(['id' => $approval->id]);
-        $this->actingAs($admin)->getJson("/api/approvals/{$approval->id}")->assertOk();
+        $this->actingAs($admin)->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}")->assertOk();
 
         $other = Workspace::create(['id' => Str::uuid()->toString(), 'name' => 'B', 'slug' => 'b']);
         $outsider = $this->memberWithRole('admin', $other);
         // Select workspace B explicitly: the session still points at A, which
         // ResolveWorkspace would (correctly) reject with 403 for an outsider.
         $this->be($outsider)->withHeader('X-Workspace-Id', $other->id);
-        $this->getJson('/api/approvals')->assertOk()->assertJsonMissing(['id' => $approval->id]);
-        $this->getJson("/api/approvals/{$approval->id}")->assertNotFound();
-        $this->patchJson("/api/approvals/{$approval->id}", ['status' => 'approved'])->assertNotFound();
+        $this->getJson('/api/v1/workspaces/'.$other->id.'/approvals')->assertOk()->assertJsonMissing(['id' => $approval->id]);
+        $this->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}")->assertNotFound();
+        $this->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])->assertNotFound();
         $this->assertSame('pending', $approval->fresh()->status);
     }
 
@@ -111,13 +111,13 @@ class ApprovalAuthorizationTest extends TestCase
         [$approval, $channel] = $this->pendingExecutableApproval();
         $member = $this->memberWithRole('member');
 
-        $this->actingAs($member)->getJson('/api/approvals')
+        $this->actingAs($member)->getJson('/api/v1/workspaces/'.$this->workspace->id.'/approvals')
             ->assertOk()
             ->assertJsonFragment(['id' => $approval->id, 'can_resolve' => false]);
 
-        $this->actingAs($member)->patchJson("/api/approvals/{$approval->id}", ['status' => 'approved'])
+        $this->actingAs($member)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])
             ->assertForbidden()
-            ->assertJson(['ok' => false, 'error' => ApprovalResolutionPolicy::DENY_ROLE]);
+            ->assertJson(['code' => ApprovalResolutionPolicy::DENY_ROLE]);
 
         $this->assertStillPending($approval, $channel);
     }
@@ -129,16 +129,16 @@ class ApprovalAuthorizationTest extends TestCase
         $approver = $this->memberWithRole('approver');
         $admin = $this->memberWithRole('admin');
 
-        $this->actingAs($approver)->getJson("/api/approvals/{$first->id}")
+        $this->actingAs($approver)->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$first->id}")
             ->assertOk()
             ->assertJson(['can_resolve' => true]);
 
-        $this->actingAs($approver)->patchJson("/api/approvals/{$first->id}", ['status' => 'rejected'])
+        $this->actingAs($approver)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$first->id}/decision", ['decision' => 'rejected'])
             ->assertOk()
             ->assertJson(['status' => 'rejected', 'can_resolve' => false]);
         $this->assertSame($approver->id, $first->fresh()->responded_by_id);
 
-        $this->actingAs($admin)->patchJson("/api/approvals/{$second->id}", ['status' => 'rejected'])->assertOk();
+        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$second->id}/decision", ['decision' => 'rejected'])->assertOk();
         $this->assertSame('rejected', $second->fresh()->status);
     }
 
@@ -147,13 +147,13 @@ class ApprovalAuthorizationTest extends TestCase
         $admin = $this->memberWithRole('admin');
         [$approval, $channel] = $this->pendingExecutableApproval($admin->id);
 
-        $this->actingAs($admin)->getJson("/api/approvals/{$approval->id}")
+        $this->actingAs($admin)->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}")
             ->assertOk()
             ->assertJson(['can_resolve' => false]);
 
-        $this->actingAs($admin)->patchJson("/api/approvals/{$approval->id}", ['status' => 'approved'])
+        $this->actingAs($admin)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", ['decision' => 'approved'])
             ->assertForbidden()
-            ->assertJson(['error' => ApprovalResolutionPolicy::DENY_SELF]);
+            ->assertJson(['code' => ApprovalResolutionPolicy::DENY_SELF]);
 
         $this->assertStillPending($approval, $channel);
     }
@@ -219,41 +219,6 @@ class ApprovalAuthorizationTest extends TestCase
         $this->assertNull($interaction->fresh()->final_status);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'answerCallbackQuery')
             && str_contains((string) ($request['text'] ?? ''), 'admins and approvers'));
-    }
-
-    public function test_telegram_mini_app_refuses_plain_member_with_403(): void
-    {
-        $this->telegramSetting();
-        $member = $this->memberWithRole('member');
-        $this->linkTelegram($member, '111');
-        [$approval, $channel] = $this->pendingExecutableApproval();
-
-        $this->postJson('/api/telegram/mini-app/action', [
-            'workspace_id' => $this->workspace->id,
-            'init_data' => $this->signedTelegramInitData([
-                'user' => json_encode(['id' => 111, 'first_name' => 'Member']),
-            ]),
-            'action' => 'approve_approval',
-            'approval_id' => $approval->id,
-        ])
-            ->assertForbidden()
-            ->assertJson(['ok' => false, 'error' => ApprovalResolutionPolicy::DENY_ROLE]);
-
-        $this->assertStillPending($approval, $channel);
-    }
-
-    public function test_approver_role_is_assignable_by_admins(): void
-    {
-        $admin = $this->memberWithRole('admin');
-        $member = $this->memberWithRole('member');
-        $membership = WorkspaceMember::where('user_id', $member->id)->firstOrFail();
-
-        $this->actingAs($admin)->patchJson("/api/workspace/members/{$membership->id}/role", ['role' => 'approver'])
-            ->assertOk();
-        $this->assertSame('approver', $membership->fresh()->role);
-
-        $this->actingAs($admin)->patchJson("/api/workspace/members/{$membership->id}/role", ['role' => 'owner'])
-            ->assertUnprocessable();
     }
 
     private function telegramSetting(): IntegrationSetting

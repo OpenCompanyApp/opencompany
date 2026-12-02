@@ -15,7 +15,8 @@ export function useAuthActions() {
         const target = safeRedirect(route.query.redirect)
         // These paths are signed HTTP endpoints. Vue Router would consume the
         // navigation without issuing the request or validating the signature.
-        if (!workspace && target && /^\/(?:email\/verify|verify-email|telegram\/link)\//.test(target)) {
+        if (!workspace && target && (/^\/(?:email\/verify|verify-email|telegram\/link)\//.test(target)
+            || /^\/api\/files\/[^/]+\/download(?:\?|$)/.test(target))) {
             window.location.replace(target)
             return
         }

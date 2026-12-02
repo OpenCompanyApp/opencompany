@@ -26,10 +26,12 @@ class SpaCutoverTest extends TestCase
                 $this->get($path)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
             }
 
-            foreach (['/api/example', '/app-assets/missing.js', '/storage/missing',
+            foreach (['/api/example', '/app-assets/missing.js',
                 '/broadcasting/missing', '/email/verify/missing', '/sanctum/missing'] as $path) {
                 $this->get($path)->assertNotFound();
             }
+            $this->get('/storage/missing')->assertForbidden();
+            $this->head('/w/example/chat')->assertOk();
             $this->post('/login')->assertMethodNotAllowed();
         } finally {
             unlink($public.'/spa.html');
@@ -39,7 +41,7 @@ class SpaCutoverTest extends TestCase
 
     public function test_retired_mount_permanently_redirects_and_preserves_wire_query(): void
     {
-        $this->get('/next')->assertStatus(301)->assertRedirect('/');
+        $this->get('/next')->assertStatus(301)->assertHeader('Location', rtrim(url('/'), '/').'/');
         $this->get('/next/w/test/docs?tag=a%2Bb&tag=a%20b')
             ->assertStatus(301)
             ->assertHeader('Location', url('/w/test/docs').'?tag=a%2Bb&tag=a%20b');
@@ -50,10 +52,10 @@ class SpaCutoverTest extends TestCase
         $user = User::factory()->unverified()->create();
         $url = SpaLinks::emailVerification($user);
 
-        parse_str((string) parse_url($url, PHP_URL_QUERY), $signature);
+        $signature = (string) parse_url($url, PHP_URL_QUERY);
         $path = (string) parse_url($url, PHP_URL_PATH);
         $this->assertStringStartsWith('/email/verify/', $path);
-        $this->get($url)->assertRedirect('/login?redirect='.rawurlencode($path.'?'.http_build_query($signature)));
+        $this->get($url)->assertRedirect('/login?redirect='.rawurlencode($path.'?'.$signature));
         $this->actingAs($user)->get($url)->assertRedirect('/?verified=1');
         $this->assertNotNull($user->fresh()->email_verified_at);
         $this->get($path)->assertForbidden();

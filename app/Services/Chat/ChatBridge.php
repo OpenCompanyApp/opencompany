@@ -117,7 +117,7 @@ class ChatBridge
             'external_message_id' => $chatMessage->id ?: null,
         ]);
 
-        broadcast(new MessageSent($internalMessage));
+        event(new MessageSent($internalMessage));
         $channel->update(['last_message_at' => now()]);
 
         // Subscribing makes subsequent non-mention messages eligible for the

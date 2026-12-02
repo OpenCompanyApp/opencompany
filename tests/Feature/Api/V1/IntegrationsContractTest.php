@@ -344,14 +344,6 @@ class IntegrationsContractTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.request_payload');
     }
 
-    public function test_legacy_integration_bookmarks_keep_their_query_string(): void
-    {
-        config(['app.spa_base_path' => '/next']);
-        $this->actingAs(User::factory()->create())
-            ->get('/w/'.$this->workspace->slug.'/integrations?q=web+search&category=web-providers')
-            ->assertRedirect('/next/w/'.$this->workspace->slug.'/integrations?q=web+search&category=web-providers');
-    }
-
     private function requestContract(string $method, string $path, int $status, array $body = [], ?string $template = null): TestResponse
     {
         return $this->assertOpenApi(

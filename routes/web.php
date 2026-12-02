@@ -2,6 +2,7 @@
 
 use App\Domain\Accounts\Application\SpaLinks;
 use App\Http\Controllers\Api\CalendarFeedController;
+use App\Http\Controllers\TelegramFileDownloadController;
 use App\Http\Controllers\TelegramLinkController;
 use App\Http\Controllers\VerifyEmailController;
 use Illuminate\Http\Request;
@@ -11,6 +12,11 @@ use Illuminate\Support\Facades\Route;
 // Server entry points keep their own middleware and take precedence over the SPA.
 Broadcast::routes(['middleware' => ['web', 'auth']]);
 Route::get('/cal/{token}.ics', [CalendarFeedController::class, 'feed']);
+
+// Telegram messages can outlive the version of the app that published them.
+Route::get('/api/files/{file}/download', TelegramFileDownloadController::class)
+    ->middleware(['auth', 'throttle:api'])
+    ->name('telegram.file.download');
 
 Route::get('/telegram/link/{token}', TelegramLinkController::class)
     ->middleware(['auth', 'signed', 'throttle:6,1'])
@@ -36,7 +42,7 @@ Route::get($miniAppPath, function () {
     $entry = public_path(ltrim(SpaLinks::path('telegram.html'), '/'));
     abort_unless(is_file($entry), 404);
 
-    return response()->file($entry, ['Cache-Control' => 'no-cache']);
+    return response()->file($entry, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=utf-8']);
 })->withoutMiddleware('web');
 
 Route::get('/next/{path?}', function (Request $request) {
@@ -50,7 +56,7 @@ Route::get('/next/{path?}', function (Request $request) {
     return redirect()->away($request->getSchemeAndHttpHost().$target, 301);
 })->where('path', '.*')->withoutMiddleware('web');
 
-Route::fallback(function (Request $request) {
+Route::match(['GET', 'HEAD'], '{spaPath?}', function (Request $request) {
     // A missing API, webhook or static resource must retain its HTTP 404. Only
     // document navigations reach the client router, including its own 404 page.
     abort_if($request->is('api', 'api/*', 'ai-gateway', 'ai-gateway/*',
@@ -63,5 +69,5 @@ Route::fallback(function (Request $request) {
     $entry = public_path(ltrim(SpaLinks::path('spa.html'), '/'));
     abort_unless(is_file($entry), 404);
 
-    return response()->file($entry, ['Cache-Control' => 'no-cache']);
-})->withoutMiddleware('web');
+    return response()->file($entry, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=utf-8']);
+})->where('spaPath', '.*')->fallback()->withoutMiddleware('web');

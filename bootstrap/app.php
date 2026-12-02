@@ -2,9 +2,7 @@
 
 use App\Domain\Accounts\Application\SpaLinks;
 use App\Http\Api\V1\ApiErrors;
-use App\Http\Middleware\EnsureWorkspaceAdmin;
 use App\Http\Middleware\EnsureWorkspaceWriteAccess;
-use App\Http\Middleware\ResolveWorkspace;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -34,8 +32,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         $middleware->alias([
-            'resolve.workspace' => ResolveWorkspace::class,
-            'workspace.admin' => EnsureWorkspaceAdmin::class,
             'workspace.writer' => EnsureWorkspaceWriteAccess::class,
         ]);
 
@@ -44,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // query strings are part of the signature and must survive login.
             $login = SpaLinks::path('login');
 
-            return $request->routeIs('telegram.link.claim', 'spa.verification.verify', 'verification.verify')
+            return $request->routeIs('telegram.link.claim', 'spa.verification.verify', 'verification.verify', 'telegram.file.download')
                 ? $login.'?redirect='.rawurlencode($request->getRequestUri())
                 : $login;
         });

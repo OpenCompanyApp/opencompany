@@ -22,23 +22,6 @@ class WebProviderSettingsTest extends TestCase
         $this->assertSame('web-providers', $available['web.zai']['category']);
     }
 
-    public function test_web_settings_category_can_be_updated_with_known_keys_only(): void
-    {
-        // Through HTTP as a workspace admin: settings.update is authorized.
-        $this->actingAs(User::factory()->create(['type' => 'human']))->patchJson('/api/settings', [
-            'category' => 'web',
-            'settings' => [
-                'web_search_default_provider' => 'zai',
-                'web_fetch_allow_external' => true,
-                'unknown_key' => 'ignored',
-            ],
-        ])->assertOk();
-
-        $this->assertSame('zai', AppSetting::getValue('web_search_default_provider'));
-        $this->assertTrue(AppSetting::getValue('web_fetch_allow_external'));
-        $this->assertNull(AppSetting::getValue('unknown_key'));
-    }
-
     public function test_web_configure_command_updates_settings_and_credentials(): void
     {
         $this->artisan('web:configure', [

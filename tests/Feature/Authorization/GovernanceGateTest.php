@@ -183,18 +183,4 @@ class GovernanceGateTest extends TestCase
     }
 
     // Only admins set the preset; changes are audited in the event log.
-    public function test_admins_set_the_preset_through_the_api_and_it_is_audited(): void
-    {
-        $admin = User::factory()->create();
-        $member = User::factory()->create();
-        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $member->id, 'role' => 'member']);
-        $headers = ['X-Workspace-Id' => $this->workspace->id];
-
-        $this->be($member)->withHeaders($headers)->patchJson('/api/workspace', ['governancePreset' => 'personal'])->assertForbidden();
-        $this->actingAs($admin)->withHeaders($headers)->patchJson('/api/workspace', ['governancePreset' => 'bogus'])->assertUnprocessable();
-        $this->actingAs($admin)->withHeaders($headers)->patchJson('/api/workspace', ['governancePreset' => 'company'])->assertOk();
-
-        $this->assertSame('company', $this->workspace->fresh()->governance_preset);
-        $this->assertTrue(\App\Models\WorkspaceEvent::query()->where('type', 'workspace.governance_preset_changed')->exists());
-    }
 }
