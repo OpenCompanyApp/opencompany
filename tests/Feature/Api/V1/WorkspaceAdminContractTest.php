@@ -126,11 +126,17 @@ class WorkspaceAdminContractTest extends TestCase
 
     public function test_diagnostics_and_commands_respect_the_owner_boundary_and_audit_execution(): void
     {
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id, 'status' => 'idle']);
+        $foreign = User::factory()->agent()->create(['workspace_id' => $this->foreign->id, 'status' => 'idle']);
         $this->signInAs('admin');
         $this->callAdmin('GET', '/settings/diagnostics', 200)->assertJsonPath('logs_scope', 'hidden')->assertJsonPath('logs', []);
         $command = '/settings/commands/{command}';
         $this->callAdmin('POST', $command, 403, parameters: ['command' => 'clear-conversation-summaries']);
         $this->callAdmin('POST', $command, 200, parameters: ['command' => 'pause-agents']);
+        $this->assertSame('paused', $agent->fresh()->status);
+        $this->assertSame('idle', $foreign->fresh()->status);
+        $this->callAdmin('POST', $command, 200, parameters: ['command' => 'resume-agents']);
+        $this->assertSame('idle', $agent->fresh()->status);
         $this->mock(TelegramService::class, function (MockInterface $telegram): void {
             $telegram->shouldReceive('isConfigured')->once()->andReturn(true);
             $telegram->shouldReceive('getMe')->once()->andThrow(new \RuntimeException('Fixture credential in a request URL'));
