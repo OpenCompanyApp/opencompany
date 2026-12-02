@@ -64,6 +64,7 @@ pub struct ToolContext<'a> {
     pub approval: &'a dyn ApprovalHook,
     lease: Lease,
     approved: bool,
+    authorized_class: ActionClass,
 }
 
 impl<'a> ToolContext<'a> {
@@ -83,6 +84,7 @@ impl<'a> ToolContext<'a> {
             approval,
             on_behalf_of: run.on_behalf_of_user_id.as_deref(),
             approved: false,
+            authorized_class: ActionClass::Unknown,
         }
     }
 
@@ -93,6 +95,11 @@ impl<'a> ToolContext<'a> {
     /// The guard resolved a human decision for this exact invocation.
     pub(crate) fn human_approved(&self) -> bool {
         self.approved
+    }
+
+    /// Action class evaluated by the guard for this exact invocation.
+    pub(crate) fn authorized_class(&self) -> ActionClass {
+        self.authorized_class
     }
 
     /// Compute the child lineage before a delegation tool creates a task.
@@ -154,6 +161,19 @@ pub enum GateNotice {
     Pending(Uuid),
 }
 
+/// Trusted shell outcome for a single command that requested approval
+/// before claiming side effects. The outer tool may safely retry its slot.
+#[derive(Debug)]
+pub(crate) struct ParkedShell(pub Uuid);
+
+impl std::fmt::Display for ParkedShell {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("The shell command is waiting for approval.")
+    }
+}
+
+impl std::error::Error for ParkedShell {}
+
 /// Authority to discover and invoke other registered tools under the current
 /// run. Nested calls still traverse the registry's normal guard.
 pub struct RegistryCall<'a> {
@@ -213,7 +233,12 @@ impl RegistryCall<'_> {
 
     /// The adapter owns the index within the shell invocation. Multiplex it
     /// with the provider slot so replays cannot collide with sibling calls.
-    pub(crate) async fn invoke(&self, index: i32, call: &ToolCall) -> laravel::Result<Invocation> {
+    pub(crate) async fn invoke(
+        &self,
+        index: i32,
+        call: &ToolCall,
+        can_park: bool,
+    ) -> laravel::Result<Invocation> {
         const SLOTS: i32 = 4096;
         if self.parent.surface.as_str() != Surface::Provider.as_str()
             || !(1..SLOTS).contains(&index)
@@ -230,13 +255,14 @@ impl RegistryCall<'_> {
             .checked_mul(SLOTS)
             .and_then(|base| base.checked_add(index))
             .ok_or_else(|| laravel::Error::msg("VFS tool sequence exceeded its limit."))?;
-        Box::pin(self.registry.invoke(
+        Box::pin(self.registry.invoke_inner(
             self.guard,
             CallSlot {
                 surface: Surface::Vfs,
                 sequence,
             },
             call,
+            can_park,
         ))
         .await
     }
@@ -343,8 +369,19 @@ impl CallPin {
 }
 
 enum Preflight {
-    Claim { claim: Claim, human_approved: bool },
+    Claim {
+        claim: Claim,
+        human_approved: bool,
+        authorized_class: ActionClass,
+    },
     Return(Invocation),
+}
+
+struct PreflightPolicy<'a> {
+    executable: &'a dyn Tool,
+    tool: PolicyContext,
+    composed: Option<ComposedPolicy>,
+    can_park: bool,
 }
 
 struct Entry {
@@ -447,6 +484,16 @@ impl ToolRegistry {
         slot: CallSlot,
         call: &ToolCall,
     ) -> laravel::Result<Invocation> {
+        self.invoke_inner(guard, slot, call, false).await
+    }
+
+    async fn invoke_inner(
+        &self,
+        guard: &ToolGuard<'_>,
+        slot: CallSlot,
+        call: &ToolCall,
+        can_park: bool,
+    ) -> laravel::Result<Invocation> {
         let context = guard.context;
         if context.run.workspace_id != context.scope.id()
             || self.scope != *context.scope
@@ -528,21 +575,25 @@ impl ToolRegistry {
             .serialize(async || {
                 Self::preflight(
                     guard,
-                    entry.executable.as_ref(),
                     call,
                     &position,
                     &pin,
-                    policy,
-                    composed,
+                    PreflightPolicy {
+                        executable: entry.executable.as_ref(),
+                        tool: policy,
+                        composed,
+                        can_park,
+                    },
                 )
                 .await
             })
             .await?;
-        let (claim, human_approved) = match outcome {
+        let (claim, human_approved, authorized_class) = match outcome {
             Preflight::Claim {
                 claim,
                 human_approved,
-            } => (claim, human_approved),
+                authorized_class,
+            } => (claim, human_approved, authorized_class),
             Preflight::Return(invocation) => return Ok(invocation),
         };
         match claim {
@@ -562,6 +613,7 @@ impl ToolRegistry {
             Claim::Fresh(id) => {
                 let active = ToolContext {
                     approved: human_approved,
+                    authorized_class,
                     ..*context
                 };
                 let active_guard = ToolGuard {
@@ -574,6 +626,22 @@ impl ToolRegistry {
                 else {
                     return Ok(Invocation::Inactive);
                 };
+                if slot.surface.as_str() == Surface::Provider.as_str()
+                    && call.name == "vfs_exec"
+                    && let Err(error) = &result
+                    && let Some(ParkedShell(approval)) = error.downcast_ref::<ParkedShell>()
+                {
+                    if !Box::pin(runtime::release_parked_shell(
+                        context.scope,
+                        guard.lease,
+                        id,
+                    ))
+                    .await?
+                    {
+                        return Ok(Invocation::Inactive);
+                    }
+                    return Ok(Invocation::Parked(*approval));
+                }
                 let Ok(output) = result else {
                     Box::pin(runtime::finish_tool(context.scope, guard.lease, id, None)).await?;
                     return Err(laravel::Error::msg(
@@ -605,13 +673,17 @@ impl ToolRegistry {
     /// The caller holds the workspace transition lock until the claim commits.
     async fn preflight(
         guard: &ToolGuard<'_>,
-        executable: &dyn Tool,
         call: &ToolCall,
         position: &ToolPosition<'_>,
         pin: &CallPin,
-        mut tool: PolicyContext,
-        composed: Option<ComposedPolicy>,
+        policy: PreflightPolicy<'_>,
     ) -> laravel::Result<Preflight> {
+        let PreflightPolicy {
+            executable,
+            mut tool,
+            composed,
+            can_park,
+        } = policy;
         let context = guard.context;
         let Some((run, task)) =
             runtime::live_task(context.scope, guard.lease, Timestamp::now()).await?
@@ -659,6 +731,7 @@ impl ToolRegistry {
             || task.source.as_deref() == Some("routine");
         facts.context = Context::Tool(tool.clone());
 
+        let mut authorized_class = pin.action_class;
         let mut decision = opencompany_authz::decide(&request, &facts);
         if decision.effect != Effect::Deny
             && let Some(additional) = composed
@@ -666,6 +739,7 @@ impl ToolRegistry {
             // A grant for the outer call cannot waive the backing operation.
             tool.grant = Default::default();
             tool.action_class = additional.class;
+            authorized_class = additional.class;
             tool.explicit_permission = Box::pin(runtime::tool_permission(
                 context.scope,
                 agent,
@@ -692,18 +766,21 @@ impl ToolRegistry {
             return Ok(Preflight::Claim {
                 claim: prior,
                 human_approved: false,
+                authorized_class,
             });
         }
-        // VFS cannot ask for a new approval here. A matching live grant can
-        // still allow the call after the composed operation passes its gate.
-        if decision.effect == Effect::ApprovalRequired && position.surface == Surface::Vfs.as_str()
+        // Only a standalone VFS command can park its outer shell safely.
+        // A live grant can still authorize a command whose backing gate allows it.
+        if decision.effect == Effect::ApprovalRequired
+            && position.surface == Surface::Vfs.as_str()
+            && !can_park
         {
             executable
                 .gate_audit(context, call, GateNotice::Denied("approval_required"))
                 .await?;
             return Ok(Preflight::Return(rejected(
                 call,
-                "Approval required. Invoke this tool directly.",
+                "Approval required. Run this command by itself without redirections.",
             )));
         }
         // A later grant cannot silently override an existing rejection or
@@ -748,6 +825,7 @@ impl ToolRegistry {
         Ok(Preflight::Claim {
             claim,
             human_approved,
+            authorized_class,
         })
     }
 

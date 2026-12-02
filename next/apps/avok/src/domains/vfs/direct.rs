@@ -94,6 +94,20 @@ impl Tool for DirectTool {
     }
 
     fn composed_policy(&self, arguments: &Value) -> Option<ComposedPolicy> {
+        if matches!(self.definition.name.as_str(), "vfs_patch" | "vfs_edit")
+            && let Ok(path) = path_arg(arguments, "path", false)
+            && let Some(area) = super::agents::profile_path(&path)
+        {
+            return Some(ComposedPolicy {
+                name: if area == "identity" {
+                    "update_agent_identity_file"
+                } else {
+                    "vfs_write"
+                },
+                class: ActionClass::Governance,
+                preview: false,
+            });
+        }
         let class = self.spec().action_class;
         (class != ActionClass::Read && self.definition.name != "vfs_write").then_some(
             ComposedPolicy {
@@ -286,14 +300,16 @@ impl DirectTool {
                 .ok_or_else(|| not_readable(path))?;
             let text = std::str::from_utf8(&page.bytes)
                 .map_err(|_| ShellError::invalid("Expected UTF-8 collection content."))?;
+            let truncated = page.next.is_some();
             let next = page
                 .next
+                .or(page.poll)
                 .map(|next| tokens.seal(next, seen + page.returned))
                 .transpose()?;
             return Ok(json!({
                 "content": text, "bytes": page.bytes.len(), "version": stat.version,
                 "paged_collection": true, "returned": page.returned, "seen_before": seen,
-                "truncated": next.is_some(), "next_cursor": next,
+                "truncated": truncated, "next_cursor": next,
             }));
         }
         if cursor.is_some() {
@@ -446,7 +462,7 @@ impl DirectTool {
     ) -> laravel::Result<Value> {
         let start = Instant::now();
         let (path, operation) = operation(&self.definition.name, args).map_err(shell_abort)?;
-        let class = self.spec().action_class.as_str();
+        let class = actor.context.authorized_class().as_str();
         let mode = if args["dry_run"].as_bool() == Some(true) {
             ExecutionMode::DryRun
         } else {

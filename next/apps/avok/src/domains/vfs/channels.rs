@@ -205,6 +205,7 @@ impl Mount for ChannelsMount {
             last = Some(json!({"timestamp": row.timestamp, "id": row.id}));
         }
         Ok(Some(ReadChunk {
+            poll: None,
             bytes,
             returned,
             next: if returned < rows.len() { last } else { None },

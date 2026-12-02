@@ -677,7 +677,7 @@ fn changed(path: &str, doc: Document, status: &'static str) -> Changed {
     }
 }
 
-fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellError> {
+pub(super) fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Patch {
@@ -721,12 +721,36 @@ async fn edit_text(
     edits: &[Anchor],
     preview: bool,
 ) -> Result<Changed, ShellError> {
+    let version = version_token(&doc);
+    let (text, mut summary) = plan_anchors(path, &doc.content, &version, base, edits)?;
+    let mut result = if preview {
+        actor.require_domain_tool("update_document", path).await?;
+        let diff =
+            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
+        summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
+        changed(path, doc, "dry_run")
+    } else if text == doc.content {
+        changed(path, doc, "unchanged")
+    } else {
+        replace(actor, docs, path, doc, text, Some(&version)).await?
+    };
+    result.detail = summary;
+    Ok(result)
+}
+
+/// Resolve ordered exact anchors against the currently authorized bytes.
+pub(super) fn plan_anchors(
+    path: &str,
+    text: &str,
+    version: &str,
+    base: Option<&str>,
+    edits: &[Anchor],
+) -> Result<(String, serde_json::Value), ShellError> {
     if edits.is_empty() || edits.len() > 100 {
         return Err(ShellError::invalid("Supply between 1 and 100 edits."));
     }
-    let version = version_token(&doc);
     let stale = base.is_some_and(|base| base != version);
-    let mut text = doc.content.clone();
+    let mut text = text.to_owned();
     let mut replacements = 0;
     for edit in edits {
         if edit.old_text.is_empty() {
@@ -761,19 +785,7 @@ async fn edit_text(
     if stale {
         summary["stale_base"] = json!(true);
     }
-    let mut result = if preview {
-        actor.require_domain_tool("update_document", path).await?;
-        let diff =
-            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
-        summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
-        changed(path, doc, "dry_run")
-    } else if text == doc.content {
-        changed(path, doc, "unchanged")
-    } else {
-        replace(actor, docs, path, doc, text, Some(&version)).await?
-    };
-    result.detail = summary;
-    Ok(result)
+    Ok((text, summary))
 }
 
 /// Canonical trash IDs remain behind the document read policy. Nested paths

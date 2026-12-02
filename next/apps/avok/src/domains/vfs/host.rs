@@ -4,7 +4,7 @@
 
 use std::time::Instant;
 
-use crate::domains::runtime::tools::{Invocation as ToolInvocation, RegistryCall};
+use crate::domains::runtime::tools::{Invocation as ToolInvocation, ParkedShell, RegistryCall};
 use laravel::crypt::Encrypter;
 use opencompany_ai::{ToolCall, ToolDefinition};
 use serde_json::json;
@@ -368,6 +368,7 @@ pub(super) async fn execute(
     ));
     let mode = input.mode;
     let action = vfs_shell::write_action(&input.command);
+    let standalone = standalone_command(&input.command);
     let mut bridge = Bridge {
         requests,
         encrypter: encryption,
@@ -435,7 +436,16 @@ pub(super) async fn execute(
                 } else {
                     tool_index += 1;
                     call.id = format!("vfs-{tool_index}");
-                    match tokio::time::timeout_at(deadline, tools.invoke(tool_index, &call)).await {
+                    match tokio::time::timeout_at(
+                        deadline,
+                        tools.invoke(
+                            tool_index,
+                            &call,
+                            standalone.as_deref() == Some(call.name.as_str()),
+                        ),
+                    )
+                    .await
+                    {
                         Ok(Ok(ToolInvocation::Result(result))) if !result.is_error => {
                             Ok(result.output)
                         }
@@ -444,9 +454,9 @@ pub(super) async fn execute(
                             "The registered tool rejected the call.",
                             json!({"tool": call.name}),
                         )),
-                        Ok(Ok(ToolInvocation::Parked(_))) => Err(ShellError::invalid(
-                            "The registered tool requires approval.",
-                        )),
+                        Ok(Ok(ToolInvocation::Parked(id))) => {
+                            return Err(laravel::Error::new(422, ParkedShell(id)));
+                        }
                         Ok(Ok(ToolInvocation::Inactive)) => {
                             return Err(laravel::Error::msg("VFS run ownership was lost."));
                         }
@@ -794,4 +804,43 @@ fn bin_arguments(
         return Err(ShellError::invalid("A tool flag has no value."));
     }
     Ok(serde_json::Value::Object(values))
+}
+
+/// Resuming the parent repeats its shell source. Allow a nested approval
+/// pause only for one literal command with no other executable effects.
+fn standalone_command(source: &str) -> Option<String> {
+    let script = vfs_shell::parse_script(source).ok()?;
+    let [pipeline] = script.pipelines.as_slice() else {
+        return None;
+    };
+    let [vfs_shell::Stage::Simple(command)] = pipeline.stages.as_slice() else {
+        return None;
+    };
+    let name = command.words.first()?;
+    if pipeline.operator.is_some() || !command.redirections.is_empty() {
+        return None;
+    }
+    Some(name.strip_prefix("/bin/").unwrap_or(name).to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::standalone_command;
+
+    #[test]
+    fn only_a_single_effect_free_prefix_can_pause() {
+        assert_eq!(
+            standalone_command("/bin/tool --json -").as_deref(),
+            Some("tool")
+        );
+        for compound in [
+            "tool | cat",
+            "cd /docs && tool",
+            "tool > /docs/out",
+            "tool; pwd",
+        ] {
+            assert!(standalone_command(compound).is_none());
+        }
+        assert_ne!(standalone_command("xargs tool").as_deref(), Some("tool"));
+    }
 }

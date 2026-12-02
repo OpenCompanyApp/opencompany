@@ -1,7 +1,7 @@
 //! Workspace-scoped persistence for the agent runtime and its control evidence.
 
 mod executions;
-pub(crate) use executions::{existing_tool, live_task};
+pub(crate) use executions::{existing_tool, live_task, release_parked_shell};
 
 pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, response_steps};
 mod runs;

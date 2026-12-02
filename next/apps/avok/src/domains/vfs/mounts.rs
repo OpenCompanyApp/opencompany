@@ -142,6 +142,7 @@ pub(super) struct ReadChunk {
     pub bytes: Vec<u8>,
     pub returned: usize,
     pub next: Option<Value>,
+    pub poll: Option<Value>,
 }
 
 /// Per-run routing table. Prefixes end on a component boundary and duplicates

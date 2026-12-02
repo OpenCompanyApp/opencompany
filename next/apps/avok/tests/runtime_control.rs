@@ -349,6 +349,7 @@ mod loop_tests {
 
     struct FakeProvider {
         calls: AtomicUsize,
+        nested: bool,
     }
 
     #[async_trait]
@@ -378,7 +379,17 @@ mod loop_tests {
             let mut events = Vec::new();
             if let Some(Message::Tool { results }) = request.messages.last() {
                 assert_eq!(results.len(), 2);
-                assert_eq!(results[0].name, "needs_approval");
+                assert_eq!(
+                    results[0].name,
+                    if self.nested {
+                        "vfs_exec"
+                    } else {
+                        "needs_approval"
+                    }
+                );
+                if self.nested {
+                    assert_eq!(results[0].output["data"]["stdout"], "\"tool content\"\n");
+                }
                 assert_eq!(results[1].name, "read_only");
                 assert_eq!(results[0].output["trust"], "untrusted");
                 assert_eq!(results[1].output["data"], "tool content");
@@ -408,13 +419,22 @@ mod loop_tests {
                         )),
                     },
                 });
-                for (index, name) in ["needs_approval", "read_only"].into_iter().enumerate() {
+                let first = if self.nested {
+                    "vfs_exec"
+                } else {
+                    "needs_approval"
+                };
+                for (index, name) in [first, "read_only"].into_iter().enumerate() {
                     events.push(Event::ToolCallEnd {
                         index: index + 1,
                         call: ToolCall {
                             id: format!("call_{index}"),
                             name: name.into(),
-                            arguments: json!({}),
+                            arguments: if name == "vfs_exec" {
+                                json!({"command": "/bin/needs_approval"})
+                            } else {
+                                json!({})
+                            },
                             signature: None,
                         },
                     });
@@ -654,6 +674,29 @@ mod loop_tests {
                         answers.expect("preview left no document")["error"]["code"],
                         "not_found"
                     );
+                    tool = "vfs_write";
+                    json!({"path": "/me/notes/private-plan.md", "content": "My working note"})
+                }
+                15 => {
+                    let result = answers.expect("working note creation");
+                    assert_eq!(result["status"], "created", "{result}");
+                    json!({"command": "cat /agents/by-id/runtime-agent/notes/private-plan.md"})
+                }
+                16 => {
+                    assert_eq!(
+                        answers.expect("working note alias")["stdout"],
+                        "My working note"
+                    );
+                    tool = "vfs_read";
+                    json!({"path": "/workspace/changes.ndjson"})
+                }
+                17 => {
+                    let result = answers.expect("committed workspace changes");
+                    let text = result["content"].as_str().expect("change feed NDJSON");
+                    assert!(text.contains("vfs.file.created"), "{result}");
+                    assert!(!text.contains("private-plan.md"));
+                    assert!(result["next_cursor"].is_string());
+                    assert_eq!(result["truncated"], false);
                     return Ok(ProviderTurn::Streaming(Box::pin(
                         futures_util::stream::iter([
                             Ok(Event::TextDelta {
@@ -792,7 +835,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 18,
+                max_steps: 22,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -811,7 +854,7 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 14);
+        assert_eq!(audit, 17);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
@@ -863,6 +906,7 @@ mod loop_tests {
         let runner = TurnLoop {
             provider: &FakeProvider {
                 calls: AtomicUsize::new(0),
+                nested: false,
             },
             tools: &registry,
             policy: &FakeGovernance,
@@ -914,6 +958,17 @@ mod loop_tests {
     async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(
         _app: Application,
     ) -> laravel::Result<()> {
+        approval_roundtrip(false).await
+    }
+
+    #[laravel::test]
+    async fn standalone_bin_tool_parks_and_resumes_the_original_shell_slot(
+        _app: Application,
+    ) -> laravel::Result<()> {
+        approval_roundtrip(true).await
+    }
+
+    async fn approval_roundtrip(nested: bool) -> laravel::Result<()> {
         let (scope, foreign, task, _) = fixtures().await?;
         let id = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
         let Admission::Acquired(first) = runtime::admit(&scope, id).await? else {
@@ -943,6 +998,7 @@ mod loop_tests {
         .await?;
         let provider = FakeProvider {
             calls: AtomicUsize::new(0),
+            nested,
         };
         let gated = Arc::new(FakeTool {
             name: "needs_approval",
@@ -963,6 +1019,13 @@ mod loop_tests {
             key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
             ..App::default()
         })?;
+        if nested {
+            app::domains::vfs::register_tools(
+                &mut registry,
+                app::domains::events::EventLog::default(),
+                key.clone(),
+            )?;
+        }
         let deltas = CaptureDeltas::default();
         let runner = TurnLoop {
             provider: &provider,
