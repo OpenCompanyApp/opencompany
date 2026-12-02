@@ -1,5 +1,5 @@
 //! Opt-in DM run with the actual Laravel queue worker, scoped runtime state,
-//! and live Z.ai transport. Messenger and policy facts use scratch fixtures.
+//! and live Z.ai transport. Messenger reads and writes use scratch fixtures.
 
 mod support;
 
@@ -15,6 +15,7 @@ use std::{
 use app::{
     domains::runtime::{
         chat_tools::{ChatToolAccess, register_chat_tools},
+        prompt::{FrameBudget, FrameInput},
         providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
         tools::{
             Approval, ApprovalHook, CallSlot, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
@@ -37,11 +38,8 @@ use laravel::{
     time::Timestamp,
 };
 use net::{NetPolicy, SafeClient};
-use opencompany_ai::{Catalog, ChatRequest, Credentials, Message, Thinking, ToolCall};
-use opencompany_authz::{
-    Decision, Facts, Request,
-    facts::{Actor, Agent, Context, Human, MemberRole, ToolContext as PolicyContext, Workspace},
-};
+use opencompany_ai::{Catalog, Credentials, Thinking, ToolCall};
+use opencompany_authz::{Decision, facts::ToolContext as PolicyContext};
 use serde_json::{Value, json};
 
 const MODEL_PROVIDER: &str = "z";
@@ -110,46 +108,13 @@ impl DeltaSink for LiveHost {
 
 #[async_trait]
 impl ToolPolicy for LiveHost {
-    async fn facts(
+    async fn context(
         &self,
-        context: &ToolContext<'_>,
+        _: &ToolContext<'_>,
         _: &ToolSpec,
         _: &ToolCall,
-    ) -> laravel::Result<Facts> {
-        let workspace_id = context.scope.id().to_string();
-        Ok(Facts {
-            now: None,
-            workspace: Workspace {
-                id: workspace_id.clone(),
-                ..Workspace::default()
-            },
-            actors: [
-                (
-                    "glm-agent".into(),
-                    Actor::Agent(Agent {
-                        name: None,
-                        workspace_id: Some(workspace_id),
-                        manager_id: None,
-                        channel_grants: None,
-                        contact_rules: Default::default(),
-                    }),
-                ),
-                (
-                    "glm-human".into(),
-                    Actor::Human(Human {
-                        workspace_role: Some(MemberRole::Member),
-                        ..Human::default()
-                    }),
-                ),
-            ]
-            .into(),
-            resource: None,
-            context: Context::Tool(PolicyContext::default()),
-        })
-    }
-
-    async fn record(&self, _: &ToolContext<'_>, _: &Request, _: &Decision) -> laravel::Result<()> {
-        Ok(())
+    ) -> laravel::Result<PolicyContext> {
+        Ok(PolicyContext::default())
     }
 }
 
@@ -191,7 +156,21 @@ impl RuntimeHost for LiveHost {
              WHERE channels.workspace_id = {workspace} AND channels.id = {channel} AND messages.id = {trigger}"
         ).select_one().await?.ok_or_else(|| laravel::Error::msg("DM prompt fixture missing."))?;
         let prompt: String = row.try_get("content")?;
-        let mut frame = ChatRequest::new(&provider.model, vec![Message::user(prompt)]);
+        let mut frame = FrameInput {
+            identity: Vec::new(),
+            current_context: Vec::new(),
+            conversation: Vec::new(),
+            instruction: prompt,
+        }
+        .assemble(
+            &provider.model,
+            Vec::new(),
+            FrameBudget {
+                max_input_bytes: 4096,
+                max_memory_bytes: 0,
+                max_output_tokens: 512,
+            },
+        )?;
         frame.options.thinking = Some(Thinking::Disabled);
         frame.options.temperature = Some(0.0);
         let mut registry = ToolRegistry::new(*scope);

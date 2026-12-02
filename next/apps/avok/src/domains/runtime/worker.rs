@@ -13,12 +13,16 @@ use laravel::{
 };
 use opencompany_ai::{ChatRequest, Message};
 
-use crate::models::{
-    runtime::{self, Admission, AgentRun, ChatTrigger, RunKind, RunState},
-    workspace_scope::WorkspaceScope,
+use crate::{
+    domains::events::Gateway,
+    models::{
+        runtime::{self, Admission, AgentRun, ChatTrigger, RunKind, RunState},
+        workspace_scope::WorkspaceScope,
+    },
 };
 
 use super::{
+    realtime::ReplyStream,
     tools::{ApprovalHook, RunBudgets, ToolPolicy, ToolRegistry},
     turns::{DeltaSink, TurnFailure, TurnLoop, TurnOutcome, TurnProvider},
 };
@@ -187,12 +191,14 @@ impl ProcessAgentRun {
                 return Ok(());
             }
         };
+        let gateway = laravel::resolve::<Gateway>().await?;
+        let reply = ReplyStream::new(&gateway, &scope, &run, host);
         let runner = TurnLoop {
             provider: prepared.provider.as_ref(),
             tools: &prepared.registry,
             policy: host,
             approvals: host,
-            deltas: host,
+            deltas: &reply,
             encrypter: &worker.encrypter,
             budgets: prepared.budgets,
         };
@@ -206,7 +212,7 @@ impl ProcessAgentRun {
                 })
                 .await
                 {
-                    Ok(true) => {}
+                    Ok(true) => reply.close(true),
                     Ok(false) => {
                         runtime::settle(&scope, lease, RunState::Waiting, None).await?;
                     }

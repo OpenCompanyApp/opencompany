@@ -250,13 +250,7 @@ mod loop_tests {
         AiError, AssistantPart, ChatRequest, Event, Message, ReasoningBlock, ReasoningReplay,
         StopReason, ToolCall, ToolDefinition, Usage,
     };
-    use opencompany_authz::{
-        Decision, Facts, Request,
-        facts::{
-            Actor, Agent, Context, Human, MemberRole, ToolContext as PolicyContext, Workspace,
-        },
-        policy::ActionClass,
-    };
+    use opencompany_authz::{facts::ToolContext as PolicyContext, policy::ActionClass};
     use serde_json::{Value, json};
 
     use super::{Admission, RunKind, RunState, fixtures, runtime};
@@ -381,51 +375,13 @@ mod loop_tests {
 
     #[async_trait]
     impl ToolPolicy for FakeGovernance {
-        async fn facts(
-            &self,
-            context: &ToolContext<'_>,
-            _: &ToolSpec,
-            _: &ToolCall,
-        ) -> laravel::Result<Facts> {
-            let workspace_id = context.scope.id().to_string();
-            Ok(Facts {
-                now: None,
-                workspace: Workspace {
-                    id: workspace_id.clone(),
-                    ..Workspace::default()
-                },
-                actors: [
-                    (
-                        "runtime-agent".into(),
-                        Actor::Agent(Agent {
-                            name: None,
-                            workspace_id: Some(workspace_id),
-                            manager_id: None,
-                            channel_grants: None,
-                            contact_rules: Default::default(),
-                        }),
-                    ),
-                    (
-                        "runtime-human".into(),
-                        Actor::Human(Human {
-                            workspace_role: Some(MemberRole::Member),
-                            ..Human::default()
-                        }),
-                    ),
-                ]
-                .into(),
-                resource: None,
-                context: Context::Tool(PolicyContext::default()),
-            })
-        }
-
-        async fn record(
+        async fn context(
             &self,
             _: &ToolContext<'_>,
-            _: &Request,
-            _: &Decision,
-        ) -> laravel::Result<()> {
-            Ok(())
+            _: &ToolSpec,
+            _: &ToolCall,
+        ) -> laravel::Result<PolicyContext> {
+            Ok(PolicyContext::default())
         }
     }
 
@@ -460,12 +416,34 @@ mod loop_tests {
         let Admission::Acquired(first) = runtime::admit(&scope, id).await? else {
             panic!("initial admission");
         };
+        // Approval comes from an exact persisted tool rule rather than the
+        // workspace default for this reversible action.
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+             VALUES ('runtime-tool-rule', 'runtime-agent', 'tool', 'needs_approval', 'allow', true)"
+        )
+        .statement()
+        .await?;
+        // A deny on a different workspace's agent must leave this read alone.
+        let outside = foreign.id();
+        laravel::db::query!(
+            "INSERT INTO users (id, name, type, status, workspace_id)
+             VALUES ('runtime-outside', 'Foreign agent', 'agent', 'idle', {outside})"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission)
+             VALUES ('runtime-outside-rule', 'runtime-outside', 'tool', 'read_only', 'deny')"
+        )
+        .statement()
+        .await?;
         let provider = FakeProvider {
             calls: AtomicUsize::new(0),
         };
-        let external = Arc::new(FakeTool {
+        let gated = Arc::new(FakeTool {
             name: "needs_approval",
-            class: ActionClass::ExternalSend,
+            class: ActionClass::ReversibleEdit,
             calls: AtomicUsize::new(0),
         });
         let read = Arc::new(FakeTool {
@@ -474,7 +452,7 @@ mod loop_tests {
             calls: AtomicUsize::new(0),
         });
         let mut registry = ToolRegistry::new(scope);
-        registry.register(external.clone())?;
+        registry.register(gated.clone())?;
         registry.register(read.clone())?;
         assert!(registry.register(read.clone()).is_err());
         let governance = FakeGovernance;
@@ -514,7 +492,7 @@ mod loop_tests {
                 .await?
                 .is_none()
         );
-        assert_eq!(external.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 0);
         assert_eq!(read.calls.load(Ordering::SeqCst), 1);
         let ciphertext = runtime::find_run(&scope, id)
             .await?
@@ -554,7 +532,7 @@ mod loop_tests {
             runner.execute(&scope, resumed, frame).await.map_err(failure)?,
             TurnOutcome::Ready(text) if text == "Done."
         ));
-        assert_eq!(external.calls.load(Ordering::SeqCst), 1);
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
         assert_eq!(read.calls.load(Ordering::SeqCst), 1);
         assert_eq!(provider.calls.load(Ordering::SeqCst), 2);
         assert_eq!(deltas.reasoning.load(Ordering::SeqCst), 1);

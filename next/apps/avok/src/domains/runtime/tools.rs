@@ -8,16 +8,19 @@ use async_trait::async_trait;
 use laravel::{crypt::Encrypter, str::Uuid};
 use opencompany_ai::{ToolCall, ToolDefinition, ToolResult};
 use opencompany_authz::{
-    Decision, Effect, Facts, Request,
-    facts::Context,
+    Decision, Effect, Request,
+    facts::{Context, ToolContext as PolicyContext},
     policy::{ActionClass, ToolMetadata, classify},
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::models::{
-    runtime::{self, AgentRun, Claim, Lease, ToolPosition},
-    workspace_scope::WorkspaceScope,
+use crate::{
+    http::auth::runtime_facts,
+    models::{
+        runtime::{self, AgentRun, Claim, Lease, ToolPosition},
+        workspace_scope::WorkspaceScope,
+    },
 };
 
 /// Run-level limits passed to tools and enforced by the caller.
@@ -106,24 +109,17 @@ pub trait Tool: Send + Sync {
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value>;
 }
 
-/// Hydrate workspace-scoped facts for the exact call and persist the policy
-/// decision with the shared authorization ledger. Implementations resolve
-/// resource access for both the agent and its on-behalf-of principal.
+/// Supply tool-specific context such as exact grants and trigger provenance.
+/// The registry independently resolves the workspace, principals and stored
+/// tool rule. Tool implementations also enforce access to affected resources.
 #[async_trait]
 pub trait ToolPolicy: Send + Sync {
-    async fn facts(
+    async fn context(
         &self,
         context: &ToolContext<'_>,
         spec: &ToolSpec,
         call: &ToolCall,
-    ) -> laravel::Result<Facts>;
-
-    async fn record(
-        &self,
-        context: &ToolContext<'_>,
-        request: &Request,
-        decision: &Decision,
-    ) -> laravel::Result<()>;
+    ) -> laravel::Result<PolicyContext>;
 }
 
 /// Outcome of consulting the human-approval service for one exact step.
@@ -309,22 +305,20 @@ impl ToolRegistry {
             on_behalf_of: context.on_behalf_of.map(str::to_owned),
             action: "tool.invoke".into(),
         };
-        let mut facts = guard.policy.facts(context, &entry.spec, call).await?;
-        let Context::Tool(tool) = &mut facts.context else {
-            return Err(laravel::Error::msg(
-                "Runtime tool policy facts are unavailable.",
-            ));
-        };
-        // The registered definition owns the action class. A facts adapter
-        // cannot accidentally exempt a tool from the floor or trigger gates.
+        let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
+        let mut tool = guard.policy.context(context, &entry.spec, call).await?;
+        // The definition and scoped database rule own the gate. The host can
+        // report applicable grants and trigger provenance from other domains.
         tool.action_class = entry.spec.action_class;
+        tool.explicit_permission =
+            Box::pin(runtime::tool_permission(context.scope, agent, &call.name)).await?;
         tool.approval_exempt = false;
         tool.trigger_started |= matches!(
             context.run.kind.as_str(),
             "routine_agent" | "routine_script"
         );
+        facts.context = Context::Tool(tool);
         let decision = opencompany_authz::decide(&request, &facts);
-        guard.policy.record(context, &request, &decision).await?;
         let signature = signature(&entry.spec, &call.arguments)?;
         match decision.effect {
             Effect::Deny => return Ok(rejected(call, decision.reason_code)),

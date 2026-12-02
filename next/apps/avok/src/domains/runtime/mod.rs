@@ -20,6 +20,7 @@ pub mod providers;
 
 pub mod turns;
 
+mod realtime;
 pub mod worker;
 
 pub mod chat_tools;

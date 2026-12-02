@@ -26,6 +26,9 @@ pub(crate) async fn running_scopes()
 mod providers;
 pub(crate) use providers::provider_settings;
 
+mod permissions;
+pub(crate) use permissions::tool_permission;
+
 mod journal;
 pub use journal::{TurnUsage, save_journal};
 

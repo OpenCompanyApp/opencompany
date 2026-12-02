@@ -26,6 +26,7 @@ ipnet = "2"
 jsonschema = { version = "0.46", default-features = false }
 laravel-core.workspace = true
 laravel-rust = { workspace = true, features = ["database-postgres"] }
+memory-core = { path = "../../crates/memory-core" }
 net = { path = "../../crates/net" }
 opencompany-ai = { path = "../../crates/ai" }
 opencompany-authz = { path = "../../crates/authz" }
