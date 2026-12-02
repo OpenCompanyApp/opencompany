@@ -98,7 +98,8 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
 }
 
 fn is_navigation(path: &str, accept: Option<&str>) -> bool {
-    !path.starts_with("/assets/")
+    path != "/assets"
+        && !path.starts_with("/assets/")
         && !path
             .trim_end_matches('/')
             .rsplit('/')

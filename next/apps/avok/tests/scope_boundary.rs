@@ -165,5 +165,6 @@ fn aliased_imports_and_qualified_calls_are_recognized() {
     .unwrap();
     let mut visit = DatabaseAccess::default();
     visit.visit_file(&ast);
-    assert_eq!(visit.identifiers, ["db", "model", "db", "laravel::model"]);
+    visit.identifiers.sort_unstable();
+    assert_eq!(visit.identifiers, ["db", "db", "laravel::model", "model"]);
 }

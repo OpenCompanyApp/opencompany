@@ -112,8 +112,9 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
     // asset fixtures. Nothing should serve the SPA shell for missing API or asset paths.
     let mut env = app::testing::environment();
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
+    // Laravel skips host checks in local and testing environments.
     env.set(vec![
-        ("APP_ENV".into(), "testing".into()),
+        ("APP_ENV".into(), "staging".into()),
         ("APP_URL".into(), "http://localhost".into()),
         ("SPA_BASE_PATH".into(), "/next".into()),
         (
