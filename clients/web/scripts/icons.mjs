@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { apiIconNames } from './api-icon-names.mjs'
 
 const require = createRequire(import.meta.url)
 const sourceRoot = new URL('../src/', import.meta.url)
@@ -14,7 +15,7 @@ export default `
 
 /** Keep the same inventory for regeneration and CI so a new area needs no separate registration. */
 function usedNames() {
-    const names = new Set()
+    const names = new Set(apiIconNames)
     for (const entry of readdirSync(sourceRoot, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile() || !/\.(vue|ts)$/.test(entry.name) || /\.(d|test|generated)\.ts$/.test(entry.name)) continue
 

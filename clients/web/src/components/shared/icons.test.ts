@@ -1,12 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import Icon from './Icon.vue'
 
 it('bundles every icon used by the SPA', () => {
-    const generator = fileURLToPath(new URL('../../../scripts/icons.mjs', import.meta.url))
-    execFileSync(process.execPath, [generator, '--check'], { stdio: 'pipe' })
+    execFileSync(process.execPath, ['scripts/icons.mjs', '--check'], { stdio: 'pipe' })
 })
 
 it('leaves an unknown icon blank without requesting it from a provider', async () => {

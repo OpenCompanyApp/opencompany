@@ -67,7 +67,9 @@ Use the shared `Icon` with a full name such as `ph:check`. Keep full names
 in nav and status maps so the generator can find dynamic choices. From
 `clients/web`, run `npm run icons:generate` and commit `icons.generated.ts`.
 The generator reads the installed `@iconify-json/*` packages and includes
-the glyphs referenced in the SPA. Vitest checks that the subset is current.
+the glyphs referenced in the SPA. For built-in glyph names supplied through
+API responses, update `scripts/api-icon-names.mjs`. Vitest checks that the
+subset is current.
 
 The shared component uses Iconify's offline entry point. The API provider is
 disabled, and a name outside the bundle renders empty.
