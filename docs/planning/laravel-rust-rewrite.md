@@ -1,14 +1,29 @@
 # OpenCompany on Laravel for Rust: rewrite plan
 
-Status: **Proposal for the owner to read.** Investigation only, 2026-12-02. No port code exists.
-Linear: GIN-2747 (this investigation), updating GIN-2057 (target stack, 2026-11-09).
-Decision being planned: the owner decided on 2026-12-02 to rewrite all of OpenCompany from Laravel
-(PHP) to [Laravel for Rust](https://laravel.com/rust/docs).
+Status: **Accepted by the owner, 2026-12-02, with the changes in [Owner decisions](#owner-decisions-2026-12-02).**
+Execution has started. Linear: GIN-2747 (this plan), the epic below, updating GIN-2057 (target
+stack, 2026-11-09).
 
-This page records what OpenCompany is today, how each part maps to Laravel for Rust, how to do the
-rewrite, in what order, with what effort, and what can go wrong. It does not change the
-[Product Direction](../PRODUCT_DIRECTION.md); the doc edits that would follow an approval are listed
-in [Docs to change after approval](#docs-to-change-after-approval).
+This page records what OpenCompany is today, how each part maps to
+[Laravel for Rust](https://laravel.com/rust/docs), how the rewrite is done, in what order, with what
+effort, and what can go wrong. The direction-doc edits that follow from it are listed in
+[Docs to change](#docs-to-change-after-approval).
+
+## Owner decisions (2026-12-02)
+
+Rutger read the proposal and decided:
+
+| # | Decision | Effect on this plan |
+|---|---|---|
+| 1 | **Big bang: rewrite everything at once; all PHP goes.** | No milestone waits on another app's production window, and nothing is kept in PHP. R0–R7 run now, as parallel as their dependencies allow. The cutover deletes every PHP file, Composer and the PHP CI |
+| 2 | **"A perfect rewrite, taking the future into account."** | Port behaviour exactly where it is right; where the [Product Direction](../PRODUCT_DIRECTION.md) already decided a new shape (Spaces, Issues instead of Lists, change sets, one Files store, the event log, routines), build the new shape directly instead of porting the old one |
+| 3 | **CI on GitHub-hosted runners, not Jog.** The repository is public, so GitHub Actions minutes are free | All workflows use `ubuntu-24.04`, with actions pinned by SHA and `Swatinem/rust-cache` |
+| 4 | **Test a lot, including visual checks and live runs with the GLM key** | Playwright visual checks of the SPA against the Rust backend; live provider tests with the existing GLM (Z.ai) key, opt-in in CI through an env var, always run before merging AI-runtime work |
+| 5 | **Chat adapters (Slack, Teams, Discord, Google Chat and others) are built by us, in a modular system** | Replaces "Chatogrator adapters not ported": a framework-free `crates/channels` with one adapter trait, Telegram as the first adapter and the others as separate modules (see [Channel adapters](#channel-adapters)) |
+| 6 | **Workers:** Codex `gpt-6.2-sol`, plus `omp` with GLM 5.4, checked for quality | See [Execution](#execution) |
+
+The rest of this page has been updated to match. Where it still says "pause" or "wait", the
+decision above wins.
 
 ## Summary
 
@@ -36,9 +51,8 @@ in production.**
 - **Top risks:** a framework that is three days old (0.x, pinned to `=0.1.4`); the AI runtime has no
   Rust equivalent of `laravel/ai`, so we write our own (about 10k lines); the VFS shell (awk, sed and
   jq interpreters) must match byte for byte; momentum on the product while the port runs.
-- **Go now** for milestones R0 to R6; **wait** with the cutover (R7) until the SPA covers daily use,
-  the parity gates are green, and Laravel for Rust has run in production at Ginger for a full rollback
-  window.
+- **Go now** for everything (owner decision 1). The cutover (R7) happens when the parity gates are
+  green and the SPA covers daily use.
 
 ## What OpenCompany is today
 
@@ -163,7 +177,7 @@ Legend: **Native** = a Laravel for Rust module does it. **Crate** = an external 
 | Code Mode (mruby) | None | Crate (our engine) | See [mruby](#mruby) |
 | MCP client (rebuild) | None | Crate (`rmcp`) | See [MCP](#mcp) |
 | Telegram and Mini App | HTTP client | Hand | See [Telegram](#telegram) |
-| Chatogrator adapters (Slack, Discord, Teams, Google Chat, GitHub, Linear) | None | **Not ported** | The direction adds other channels only when live-hardened; they return later as connections |
+| Chatogrator adapters (Slack, Discord, Teams, Google Chat, GitHub, Linear) | None | Hand, our own modules | Owner decision 5: rebuilt as adapters in `crates/channels` (see [Channel adapters](#channel-adapters)); the vendored package goes |
 | Web search and fetch | HTTP client | Hand | Small adapters; the SSRF guard becomes one shared Rust client (see MCP) |
 | Codex OAuth | None | Hand | See [Codex OAuth](#codex-oauth) |
 | AI Gateway (OpenAI-compatible server) | Routing | Hand | Reuses the AI crate's wire types; adds streaming, which PHP lacks |
@@ -366,6 +380,28 @@ port; its behaviour is pinned first by recorded webhook fixtures (update JSON in
 calls out) that the PHP app produces. Mini App `initData` verification is an HMAC-SHA256 check
 (`hmac`, `sha2`).
 
+### Channel adapters
+
+Owner decision 5. Today Telegram is app-owned PHP and the other platforms come through the vendored
+Chatogrator package (12.4k lines). The rewrite replaces both with one modular system:
+
+- **`crates/channels` (framework-free):** an `Adapter` trait with three parts.
+  - Inbound: verify the request (signature, secret token or JWT, per platform), parse it into
+    normalised events (message, edit, reaction, command, button action, member change), and give an
+    idempotency key.
+  - Outbound: send, edit and delete messages, typing indicators, files, and **approval cards** with
+    buttons, rendered from one platform-neutral card model with graceful fallback to text.
+  - Capabilities: what the platform supports (threads, edits, buttons, streaming drafts, files),
+    so the core never branches on platform names.
+- **Adapters as modules,** each behind a Cargo feature: Telegram first (with the Mini App), then Slack,
+  Discord, Microsoft Teams and Google Chat; GitHub and Linear as event sources. Each adapter has
+  recorded webhook fixtures and request snapshots, and a live test behind an env var.
+- **The app side** owns what the platform must not: linking platform users to workspace members,
+  routing to agents and threads, untrusted-content labels for non-members, delivery receipts and
+  retries through the queue, and approval answers through the same policy engine as the web.
+- External channels become **connections** that produce **events** (pillar 9), so routines can
+  trigger on them.
+
 ### VFS
 
 32k lines and the most behaviour-sensitive part: agents and evals depend on exact output.
@@ -501,8 +537,7 @@ factor of about 1.5 either way.
 ### What is deliberately left out
 
 - Inertia pages, Breeze screens, Telescope, Wayfinder: replaced or dropped.
-- Chatogrator's Slack, Discord, Teams, Google Chat, GitHub and Linear adapters: return later as
-  connections.
+- The vendored Chatogrator package: replaced by our own adapters in `crates/channels`.
 - SQLite support: PostgreSQL only.
 - Legacy compatibility code, as the nuclear decisions already allow.
 
@@ -560,10 +595,10 @@ views. Memory and start-up time drop sharply; that is a side benefit, not the re
 
 ## CI on Jog
 
-Today's CI runs on `ubuntu-24.04` with tag-pinned actions, which breaks the ginger-dev CI rules. The
-Rust CI follows them from the start:
+Owner decision 3: the repository is public, so CI uses **GitHub-hosted runners** (free for public
+repositories), not Jog. This is a deliberate exception to the ginger-dev default for this repository.
 
-- `jog-4vcpu` for checks, `jog-8vcpu` for the release build; actions pinned by SHA;
+- `ubuntu-24.04` for every job; actions pinned by SHA with a version comment;
   `Swatinem/rust-cache` keyed on `Cargo.lock`.
 - Jobs: `fmt` and `clippy -D warnings`; `cargo test` with a `pgvector/pgvector` service; the
   vectors and golden cases; contract tests against the built binary; the SPA build; a copy-only
@@ -572,7 +607,10 @@ Rust CI follows them from the start:
 - Expected times for a workspace this size: about 4 to 7 minutes warm, 12 to 18 minutes cold. Today
   it is about 3 minutes. Cost per run rises severalfold, still small in absolute terms.
 - Keep the PHP CI green but minimal until cutover (it guards the frozen app and produces the
-  fixtures), and move it to Jog runners in R0 as well.
+  fixtures). It is deleted with the PHP code.
+- Live provider tests (GLM through Z.ai) and Playwright visual checks run in a separate workflow:
+  on demand, nightly, and required before merging AI-runtime or UI-affecting work. Secrets reach it
+  only on `main` and on manual dispatch, never on pull requests from forks.
 
 ## ROADMAP impact
 
@@ -593,15 +631,15 @@ moves out by about the length of the rewrite.
 
 ## Cutover
 
-Gates, all required:
+Gates, all required (the earlier gate "another Ginger app has finished its production rollback
+window" was dropped by owner decision 1):
 
 1. Contract suite, vectors, golden cases and fixtures green on Rust.
 2. Code Mode and VFS evals at least as good as PHP's last run.
 3. The SPA covers daily use (chat, Home, approvals, runs, the objects that exist today).
 4. Takeover rehearsed on a copy of every existing database (owner's dev and demo workspaces):
    Rust takes over, real use for a day, then the PHP image runs on the same copy unchanged.
-5. Laravel for Rust has run in production at Ginger for a full rollback window without a rollback.
-6. At least one framework pin raise has been done in `next/` (so we know the upgrade path works).
+5. At least one framework pin raise has been done in `next/` (so we know the upgrade path works).
 
 Rollback during the window: redeploy the PHP image; the database is unchanged except for new tables
 PHP ignores. After the window, a reviewed PR drops the PHP-only tables.
@@ -627,8 +665,8 @@ PHP ignores. After the window, a reviewed PR drops the PHP-only tables.
 |---|---|---|
 | R0 Contract and skeleton | **Go now** | No production impact; the spec is needed by the SPA and `oc` anyway |
 | `crates/authz` | **Go now** | Framework-free, fully specified by the vectors |
-| R1 to R6 | **Go**, in order, after R0 merges | Everything needed is in 0.1.4 or small and known; churn is contained by the pin |
-| R7 Cutover | **Wait** | Until the six gates above are green; mainly the SPA's parity and Ginger's first production Laravel for Rust app completing its rollback window |
+| R1 to R6 | **Go now**, as parallel as dependencies allow | Everything needed is in 0.1.4 or small and known; churn is contained by the pin |
+| R7 Cutover | **Go when the gates are green** | The five gates above; mainly the SPA's parity |
 
 If the framework stalls (no release in three months, or a breaking change we can't absorb), the
 same plan works on plain Axum: the framework-free crates, the contract and the fixtures carry over,
@@ -664,9 +702,40 @@ one `sqlx` (0.9) in the tree.** That rules out crates still on reqwest 0.12 or s
 | Documents (later connectors) | `pdf-extract`, `docx-rs`, `calamine`, `htmd` | | Use when needed |
 | Queue fallback | `apalis` with `apalis-postgres` | 1.3 | Only if the framework queue falls short |
 
+## Execution
+
+How the rewrite runs (owner decisions 1 and 6):
+
+- **One orchestrator session** owns the order, reviews and merges every pull request once it is
+  green, and keeps Linear current. Each work package is one Linear issue under the epic, one worker,
+  one worktree and one pull request.
+- **Workers:** Codex `gpt-6.2-sol` for most packages (high or xhigh reasoning for the runtime, VFS
+  and authorization). `omp` with GLM 5.4 takes well-bounded packages first; its pull requests get the
+  same review, and it gets more work only if its quality holds up.
+- **Shared rules for every worker** live in the worker preamble (kept outside the repository with
+  the other orchestration briefs) and in `next/AGENTS.md` once R0 lands: the pin, the layout, the
+  workspace-scope rule, comment style from `AGENTS.md`, tests first, no PHP changes except fixture
+  recording.
+- **Waves:**
+  1. Framework-free crates and the skeleton, in parallel: `next/` app skeleton and CI, `crates/authz`,
+     `crates/ai`, `crates/vfs-shell` with its golden cases, `crates/net` (SSRF-safe client),
+     `crates/calendar`, and a library target in the mruby engine.
+  2. Once the skeleton is on `main`: auth and workspaces, the realtime stream, messenger core, run
+     control plane and tool loop, memory, `crates/channels` with Telegram, MCP, Codex and the AI
+     Gateway.
+  3. VFS mounts and the 153 tools by family, work objects, routines, the other channel adapters,
+     every `/api/v1` area of the SPA spec.
+  4. Parity: the SPA's backend-neutral conformance suite and Playwright checks against Rust, live
+     evals, the self-host image, then the cutover that deletes PHP.
+- **Relationship with the SPA port (GIN-1757):** its `/api/v1` OpenAPI files in `api/openapi/` are the
+  contract both backends implement. Its PHP v1 controllers serve as the reference implementation until
+  cutover, and its backend-neutral conformance suite runs against Rust too. Realtime: the SPA's
+  transport adapter gains the OpenCompany stream (GIN-1755), which the Rust backend serves; the Pusher
+  path is not ported.
+
 ## Docs to change after approval
 
-Not changed in this pull request, because the direction is locked and the owner decides first:
+Approved on 2026-12-02; these edits follow in their own pull request:
 
 - `docs/PRODUCT_DIRECTION.md`, pillar 4: "Later, a Rust backend gradually replaces PHP … no
   big-bang rewrite" becomes the contract-first rewrite on Laravel for Rust.
