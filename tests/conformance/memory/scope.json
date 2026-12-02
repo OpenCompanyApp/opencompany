@@ -1,0 +1,236 @@
+{
+    "format": "opencompany.memory.scope/v1",
+    "description": "MemoryScopeGuard::canUseMemoryTools for every scope mode and channel type, and its denial messages.",
+    "cases": [
+        {
+            "name": "dm_only / public",
+            "scope": "dm_only",
+            "channel_type": "public",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "dm_only / private",
+            "scope": "dm_only",
+            "channel_type": "private",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "dm_only / dm",
+            "scope": "dm_only",
+            "channel_type": "dm",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "dm_only / external",
+            "scope": "dm_only",
+            "channel_type": "external",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "dm_only / missing",
+            "scope": "dm_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "dm_only / null",
+            "scope": "dm_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "dm_only / empty id",
+            "scope": "dm_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "all / public",
+            "scope": "all",
+            "channel_type": "public",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / private",
+            "scope": "all",
+            "channel_type": "private",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / dm",
+            "scope": "all",
+            "channel_type": "dm",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / external",
+            "scope": "all",
+            "channel_type": "external",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / missing",
+            "scope": "all",
+            "channel_type": null,
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / null",
+            "scope": "all",
+            "channel_type": null,
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "all / empty id",
+            "scope": "all",
+            "channel_type": null,
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "none / public",
+            "scope": "none",
+            "channel_type": "public",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / private",
+            "scope": "none",
+            "channel_type": "private",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / dm",
+            "scope": "none",
+            "channel_type": "dm",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / external",
+            "scope": "none",
+            "channel_type": "external",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / missing",
+            "scope": "none",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / null",
+            "scope": "none",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "none / empty id",
+            "scope": "none",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "team_only / public",
+            "scope": "team_only",
+            "channel_type": "public",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "team_only / private",
+            "scope": "team_only",
+            "channel_type": "private",
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "team_only / dm",
+            "scope": "team_only",
+            "channel_type": "dm",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "team_only / external",
+            "scope": "team_only",
+            "channel_type": "external",
+            "expect": {
+                "allowed": true
+            }
+        },
+        {
+            "name": "team_only / missing",
+            "scope": "team_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "team_only / null",
+            "scope": "team_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        },
+        {
+            "name": "team_only / empty id",
+            "scope": "team_only",
+            "channel_type": null,
+            "expect": {
+                "allowed": false
+            }
+        }
+    ],
+    "denials": {
+        "save_memory": "Memory tools are not available in group channels. Use save_memory in a private (DM) channel instead.",
+        "recall_memory": "Memory tools are not available in group channels. Use recall_memory in a private (DM) channel instead.",
+        "edit_memory": "Memory tools are not available in group channels. Use edit_memory in a private (DM) channel instead.",
+        "forget_memory": "Memory tools are not available in group channels. Use forget_memory in a private (DM) channel instead."
+    }
+}

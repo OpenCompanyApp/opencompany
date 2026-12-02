@@ -1,0 +1,1696 @@
+{
+    "format": "opencompany.memory.rerank/v1",
+    "description": "RerankingService pointwise reranking, ordering and degradation to hybrid order.",
+    "cases": [
+        {
+            "name": "yes and no judgements",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "yes",
+                "no",
+                "no",
+                "Yes, it does",
+                "YES"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 1
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: France has a president"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Seine flows through Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "answers re-sort by score",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "no",
+                "maybe",
+                "yes",
+                "yes",
+                "no"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 1
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0.5
+                    },
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 0
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: France has a president"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Seine flows through Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "errors score one half",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "yes",
+                null,
+                "no",
+                null,
+                "unknown"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0.5
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 0.5
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0.5
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: France has a president"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Seine flows through Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "all irrelevant",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "no",
+                "no",
+                "no",
+                "no",
+                "no"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 0
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 0
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 0
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: France has a president"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Seine flows through Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "answers with whitespace and casing",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                " yes.",
+                "No!",
+                "YES!",
+                "Yes",
+                " no "
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 1
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: France has a president"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Seine flows through Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "reranker unavailable degrades to hybrid order",
+            "enabled": null,
+            "probe": "down",
+            "answers": [],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0.99
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 0.98
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 0.97
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0.96
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    }
+                ]
+            }
+        },
+        {
+            "name": "disabled degrades to hybrid order",
+            "enabled": false,
+            "probe": "ok",
+            "answers": [],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow",
+                "France has a president",
+                "The Seine flows through Paris"
+            ],
+            "top_k": 2,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 0.99
+                    },
+                    {
+                        "index": 2,
+                        "document": "Bananas are yellow",
+                        "score": 0.98
+                    },
+                    {
+                        "index": 3,
+                        "document": "France has a president",
+                        "score": 0.97
+                    },
+                    {
+                        "index": 4,
+                        "document": "The Seine flows through Paris",
+                        "score": 0.96
+                    }
+                ],
+                "requests": []
+            }
+        },
+        {
+            "name": "empty document list",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [],
+            "query": "capital of France",
+            "documents": [],
+            "top_k": null,
+            "expect": {
+                "results": [],
+                "requests": []
+            }
+        },
+        {
+            "name": "empty document list with the reranker down",
+            "enabled": null,
+            "probe": "down",
+            "answers": [],
+            "query": "anything",
+            "documents": [],
+            "top_k": null,
+            "expect": {
+                "results": [],
+                "requests": []
+            }
+        },
+        {
+            "name": "single document",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "no"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "Bananas are yellow"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "Bananas are yellow",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "unicode documents",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "yes",
+                "no",
+                "yes"
+            ],
+            "query": "首都",
+            "documents": [
+                "巴黎是法国的首都",
+                "香蕉是黄色的",
+                "東京は日本の首都"
+            ],
+            "top_k": null,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "巴黎是法国的首都",
+                        "score": 1
+                    },
+                    {
+                        "index": 2,
+                        "document": "東京は日本の首都",
+                        "score": 1
+                    },
+                    {
+                        "index": 1,
+                        "document": "香蕉是黄色的",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: 首都\n<Document>: 巴黎是法国的首都"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: 首都\n<Document>: 香蕉是黄色的"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: 首都\n<Document>: 東京は日本の首都"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "longer list",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "no",
+                "perhaps",
+                "yes",
+                "no",
+                "perhaps",
+                "yes",
+                "no",
+                "perhaps",
+                "yes",
+                "no",
+                "perhaps",
+                "yes"
+            ],
+            "query": "status",
+            "documents": [
+                "Document number 1",
+                "Document number 2",
+                "Document number 3",
+                "Document number 4",
+                "Document number 5",
+                "Document number 6",
+                "Document number 7",
+                "Document number 8",
+                "Document number 9",
+                "Document number 10",
+                "Document number 11",
+                "Document number 12"
+            ],
+            "top_k": 3,
+            "expect": {
+                "results": [
+                    {
+                        "index": 2,
+                        "document": "Document number 3",
+                        "score": 1
+                    },
+                    {
+                        "index": 5,
+                        "document": "Document number 6",
+                        "score": 1
+                    },
+                    {
+                        "index": 8,
+                        "document": "Document number 9",
+                        "score": 1
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 1"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 2"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 3"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 4"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 5"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 6"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 7"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 8"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 9"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 10"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 11"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: status\n<Document>: Document number 12"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "top k above the document count",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "no",
+                "yes"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France"
+            ],
+            "top_k": 50,
+            "expect": {
+                "results": [
+                    {
+                        "index": 1,
+                        "document": "Paris is the capital of France",
+                        "score": 1
+                    },
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 0
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "top k of zero",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "yes",
+                "no"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France"
+            ],
+            "top_k": 0,
+            "expect": {
+                "results": [],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "name": "top k of one",
+            "enabled": null,
+            "probe": "ok",
+            "answers": [
+                "yes",
+                "no",
+                "maybe"
+            ],
+            "query": "capital of France",
+            "documents": [
+                "The Eiffel Tower is in Paris",
+                "Paris is the capital of France",
+                "Bananas are yellow"
+            ],
+            "top_k": 1,
+            "expect": {
+                "results": [
+                    {
+                        "index": 0,
+                        "document": "The Eiffel Tower is in Paris",
+                        "score": 1
+                    }
+                ],
+                "requests": [
+                    {
+                        "method": "GET",
+                        "path": "/api/tags",
+                        "body": null
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: The Eiffel Tower is in Paris"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Paris is the capital of France"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    },
+                    {
+                        "method": "POST",
+                        "path": "/api/chat",
+                        "body": {
+                            "model": "unit-reranker",
+                            "messages": [
+                                {
+                                    "role": "system",
+                                    "content": "Judge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
+                                },
+                                {
+                                    "role": "user",
+                                    "content": "<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: capital of France\n<Document>: Bananas are yellow"
+                                }
+                            ],
+                            "stream": false,
+                            "options": {
+                                "temperature": 0,
+                                "num_predict": 2
+                            }
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

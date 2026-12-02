@@ -1,0 +1,2203 @@
+{
+    "format": "opencompany.memory.deduplication/v1",
+    "description": "ToolResultDeduplicator::deduplicate over synthetic transcripts.",
+    "cases": [
+        {
+            "name": "identical reads keep the latest",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "hello world",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "hello world",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "hello world",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "different arguments are different calls",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "same",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/b"
+                            },
+                            "result": "same",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "same",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/b"
+                                },
+                                "result": "same",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "argument key order does not matter",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "search",
+                            "arguments": {
+                                "query": "x",
+                                "limit": 5
+                            },
+                            "result": "rows",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "search",
+                            "arguments": {
+                                "limit": 5,
+                                "query": "x"
+                            },
+                            "result": "rows",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "search",
+                                "arguments": {
+                                    "query": "x",
+                                    "limit": 5
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "search",
+                                "arguments": {
+                                    "limit": 5,
+                                    "query": "x"
+                                },
+                                "result": "rows",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "numeric argument keys sort numerically",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "grid",
+                            "arguments": {
+                                "10": "j",
+                                "9": "i",
+                                "2": "b"
+                            },
+                            "result": "ok",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "grid",
+                            "arguments": {
+                                "2": "b",
+                                "9": "i",
+                                "10": "j"
+                            },
+                            "result": "ok",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "grid",
+                                "arguments": {
+                                    "10": "j",
+                                    "9": "i",
+                                    "2": "b"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "grid",
+                                "arguments": {
+                                    "2": "b",
+                                    "9": "i",
+                                    "10": "j"
+                                },
+                                "result": "ok",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "numeric-looking argument keys compare numerically",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "grid",
+                            "arguments": {
+                                "08": "j",
+                                "9": "i"
+                            },
+                            "result": "ok",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "grid",
+                            "arguments": {
+                                "9": "i",
+                                "08": "j"
+                            },
+                            "result": "ok",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "grid",
+                            "arguments": {
+                                "08": "j",
+                                "9": "i"
+                            },
+                            "result": "other",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "grid",
+                                "arguments": {
+                                    "08": "j",
+                                    "9": "i"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "grid",
+                                "arguments": {
+                                    "9": "i",
+                                    "08": "j"
+                                },
+                                "result": "ok",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "grid",
+                                "arguments": {
+                                    "08": "j",
+                                    "9": "i"
+                                },
+                                "result": "other",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "different results are kept",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "first",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "second",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "first",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "second",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "write results are never superseded",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "send_message",
+                            "arguments": {
+                                "channelId": "c",
+                                "message": "hi"
+                            },
+                            "result": "Message sent successfully.",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "send_message",
+                            "arguments": {
+                                "channelId": "c",
+                                "message": "hi"
+                            },
+                            "result": "Message sent successfully.",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "send_message",
+                                "arguments": {
+                                    "channelId": "c",
+                                    "message": "hi"
+                                },
+                                "result": "Message sent successfully.",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "send_message",
+                                "arguments": {
+                                    "channelId": "c",
+                                    "message": "hi"
+                                },
+                                "result": "Message sent successfully.",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "unknown tools are never superseded",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "mcp_tool",
+                            "arguments": {
+                                "a": 1
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "mcp_tool",
+                            "arguments": {
+                                "a": 1
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "mcp_tool",
+                                "arguments": {
+                                    "a": 1
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "mcp_tool",
+                                "arguments": {
+                                    "a": 1
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "three identical reads keep only the last",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "dup",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "other": {
+                        "role": "assistant",
+                        "content": "hm"
+                    }
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "dup",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "dup",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "other": {
+                            "role": "assistant",
+                            "content": "hm"
+                        }
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "dup",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 2
+            }
+        },
+        {
+            "name": "duplicates inside one message",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "other": {
+                        "role": "assistant",
+                        "content": "first"
+                    }
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "r1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        },
+                        {
+                            "id": "r2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "other": {
+                            "role": "assistant",
+                            "content": "first"
+                        }
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "r1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            },
+                            {
+                                "id": "r2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "array results compare by their encoded form",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": {
+                                "a": 1,
+                                "b": [
+                                    1,
+                                    2
+                                ]
+                            },
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": {
+                                "a": 1,
+                                "b": [
+                                    1,
+                                    2
+                                ]
+                            },
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": {
+                                    "a": 1,
+                                    "b": [
+                                        1,
+                                        2
+                                    ]
+                                },
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "array results with another key order are different",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": {
+                                "a": 1,
+                                "b": 2
+                            },
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": {
+                                "b": 2,
+                                "a": 1
+                            },
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": {
+                                    "a": 1,
+                                    "b": 2
+                                },
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": {
+                                    "b": 2,
+                                    "a": 1
+                                },
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "already superseded results are left alone",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "[Superseded - identical result returned by later call]",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "fresh",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "fresh",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "fresh",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "a different tool name is a different signature",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "other_read",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "other_read",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "the result id is not part of the signature",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": "res-1"
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": "res-2"
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": "res-1"
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": "res-2"
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "unicode and slashes in arguments",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "search",
+                            "arguments": {
+                                "q": "日本/cé"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "search",
+                            "arguments": {
+                                "q": "日本/cé"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "search",
+                            "arguments": {
+                                "q": "日本/ce"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "search",
+                                "arguments": {
+                                    "q": "日本/cé"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "search",
+                                "arguments": {
+                                    "q": "日本/cé"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "search",
+                                "arguments": {
+                                    "q": "日本/ce"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "empty arguments",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "list_files",
+                            "arguments": [],
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "list_files",
+                            "arguments": [],
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "list_files",
+                                "arguments": [],
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "list_files",
+                                "arguments": [],
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "float and string results",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "count",
+                            "arguments": [],
+                            "result": 1.5,
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "count",
+                            "arguments": [],
+                            "result": 1.5,
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "count",
+                            "arguments": [],
+                            "result": "1.5",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "count",
+                                "arguments": [],
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "count",
+                                "arguments": [],
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "count",
+                                "arguments": [],
+                                "result": "1.5",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 2
+            }
+        },
+        {
+            "name": "boolean results",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "exists",
+                            "arguments": [],
+                            "result": true,
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "exists",
+                            "arguments": [],
+                            "result": true,
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "exists",
+                            "arguments": [],
+                            "result": false,
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "exists",
+                                "arguments": [],
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "exists",
+                                "arguments": [],
+                                "result": true,
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "exists",
+                                "arguments": [],
+                                "result": false,
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "nested argument objects keep their order",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "filter",
+                            "arguments": {
+                                "options": {
+                                    "b": 1,
+                                    "a": 2
+                                }
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "filter",
+                            "arguments": {
+                                "options": {
+                                    "b": 1,
+                                    "a": 2
+                                }
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "filter",
+                            "arguments": {
+                                "options": {
+                                    "a": 2,
+                                    "b": 1
+                                }
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "filter",
+                                "arguments": {
+                                    "options": {
+                                        "b": 1,
+                                        "a": 2
+                                    }
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "filter",
+                                "arguments": {
+                                    "options": {
+                                        "b": 1,
+                                        "a": 2
+                                    }
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "filter",
+                                "arguments": {
+                                    "options": {
+                                        "a": 2,
+                                        "b": 1
+                                    }
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "nested numeric keys",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "filter",
+                            "arguments": {
+                                "options": {
+                                    "1": "b",
+                                    "0": "a"
+                                }
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "filter",
+                            "arguments": {
+                                "options": [
+                                    "a",
+                                    "b"
+                                ]
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "filter",
+                                "arguments": {
+                                    "options": {
+                                        "1": "b",
+                                        "0": "a"
+                                    }
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "filter",
+                                "arguments": {
+                                    "options": [
+                                        "a",
+                                        "b"
+                                    ]
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "single message is returned untouched",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "r1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        },
+                        {
+                            "id": "r2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/a"
+                            },
+                            "result": "x",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "r1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            },
+                            {
+                                "id": "r2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/a"
+                                },
+                                "result": "x",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "empty transcript",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [],
+            "expect": {
+                "messages": [],
+                "deduplicated": 0
+            }
+        },
+        {
+            "name": "empty string results",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 1
+            }
+        },
+        {
+            "name": "longer conversation with repeats",
+            "tool_types": {
+                "read_file": "read",
+                "search": "read",
+                "list_files": "read",
+                "grid": "read",
+                "filter": "read",
+                "count": "read",
+                "exists": "read",
+                "write_file": "write",
+                "send_message": "write"
+            },
+            "messages": [
+                {
+                    "tool_results": [
+                        {
+                            "id": "c1",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "a",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c2",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "b",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c3",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "c",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "other": {
+                        "role": "assistant",
+                        "content": "go on"
+                    }
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c4",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "a",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c5",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "d",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "r6",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "b",
+                            "result_id": null
+                        },
+                        {
+                            "id": "r7",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/x"
+                            },
+                            "result": "e",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c8",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "e",
+                            "result_id": null
+                        }
+                    ]
+                },
+                {
+                    "tool_results": [
+                        {
+                            "id": "c9",
+                            "name": "read_file",
+                            "arguments": {
+                                "path": "/tmp/example.txt"
+                            },
+                            "result": "a",
+                            "result_id": null
+                        }
+                    ]
+                }
+            ],
+            "expect": {
+                "messages": [
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c1",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c2",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c3",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "c",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "other": {
+                            "role": "assistant",
+                            "content": "go on"
+                        }
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c4",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "[Superseded - identical result returned by later call]",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c5",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "d",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "r6",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "b",
+                                "result_id": null
+                            },
+                            {
+                                "id": "r7",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/x"
+                                },
+                                "result": "e",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c8",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "e",
+                                "result_id": null
+                            }
+                        ]
+                    },
+                    {
+                        "tool_results": [
+                            {
+                                "id": "c9",
+                                "name": "read_file",
+                                "arguments": {
+                                    "path": "/tmp/example.txt"
+                                },
+                                "result": "a",
+                                "result_id": null
+                            }
+                        ]
+                    }
+                ],
+                "deduplicated": 3
+            }
+        }
+    ]
+}

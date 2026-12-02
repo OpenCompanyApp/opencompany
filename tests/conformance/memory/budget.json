@@ -1,0 +1,754 @@
+{
+    "format": "opencompany.memory.budget/v1",
+    "description": "ContextBudget::snapshot thresholds for synthetic conversations.",
+    "catalog": {
+        "providers": [
+            {
+                "id": "north",
+                "aliases": [
+                    "NORTH",
+                    "north-ai"
+                ],
+                "default_context_window": 64000,
+                "models": {
+                    "north-1": {
+                        "context_window": 128000
+                    },
+                    "north-1-mini": {
+                        "context_window": 64000
+                    },
+                    "north-2-pro": {
+                        "context_window": 200000
+                    }
+                }
+            },
+            {
+                "id": "south",
+                "aliases": [],
+                "default_context_window": 32000,
+                "models": {
+                    "north-1": {
+                        "context_window": 11111
+                    },
+                    "south-small": {
+                        "context_window": 8000
+                    },
+                    "south-large": {
+                        "context_window": 32000
+                    }
+                }
+            },
+            {
+                "id": "tiny",
+                "aliases": [
+                    "t"
+                ],
+                "default_context_window": 4096,
+                "models": {
+                    "beta-x": {
+                        "context_window": 1000
+                    },
+                    "beta-y": {
+                        "context_window": 2000
+                    }
+                }
+            }
+        ]
+    },
+    "cases": [
+        {
+            "name": "empty conversation",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 0,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 0,
+                "adjusted_message_tokens": 0,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 100,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "small conversation",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 1000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 1000,
+                "adjusted_message_tokens": 1200,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 99,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "short system prompt",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 1000,
+            "system_prompt": "Be helpful.",
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 3,
+                "output_reserve": 4096,
+                "effective_window": 123901,
+                "raw_message_tokens": 1000,
+                "adjusted_message_tokens": 1200,
+                "safety_margin": 1.2,
+                "warning_threshold": 80535,
+                "flush_threshold": 88925,
+                "compaction_threshold": 92925,
+                "blocking_threshold": 122877,
+                "percent_left": 99,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "zero-token system prompt",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 1000,
+            "system_prompt": "0",
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 0,
+                "output_reserve": 4096,
+                "effective_window": 123904,
+                "raw_message_tokens": 1000,
+                "adjusted_message_tokens": 1200,
+                "safety_margin": 1.2,
+                "warning_threshold": 80537,
+                "flush_threshold": 88928,
+                "compaction_threshold": 92928,
+                "blocking_threshold": 122880,
+                "percent_left": 99,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "long system prompt",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 1000,
+            "system_prompt": "system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction system instruction ",
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 1560,
+                "output_reserve": 4096,
+                "effective_window": 122344,
+                "raw_message_tokens": 1000,
+                "adjusted_message_tokens": 1200,
+                "safety_margin": 1.2,
+                "warning_threshold": 79523,
+                "flush_threshold": 87758,
+                "compaction_threshold": 91758,
+                "blocking_threshold": 121320,
+                "percent_left": 99,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "CJK-heavy system prompt",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 1000,
+            "system_prompt": "系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令系统指令",
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 480,
+                "output_reserve": 4096,
+                "effective_window": 123424,
+                "raw_message_tokens": 1000,
+                "adjusted_message_tokens": 1200,
+                "safety_margin": 1.2,
+                "warning_threshold": 80225,
+                "flush_threshold": 88568,
+                "compaction_threshold": 92568,
+                "blocking_threshold": 122400,
+                "percent_left": 99,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "below the flush threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 7000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 7000,
+                "adjusted_message_tokens": 8400,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 93,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "just above the flush threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 7900,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 7900,
+                "adjusted_message_tokens": 9480,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 92,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "just below the compaction threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 11180,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 11180,
+                "adjusted_message_tokens": 13416,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 88,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "just above the compaction threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 11190,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 11190,
+                "adjusted_message_tokens": 13428,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 88,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "above the blocking threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 14100,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 14100,
+                "adjusted_message_tokens": 16920,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 85,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "beyond the window",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 90000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 90000,
+                "adjusted_message_tokens": 108000,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 5,
+                "is_above_warning": true,
+                "is_above_flush": true,
+                "is_above_compaction": true,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "large window model",
+            "provider": "north",
+            "model": "north-2-pro",
+            "overrides": {},
+            "message_tokens": 150000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-2-pro",
+                "context_window": 200000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 185904,
+                "raw_message_tokens": 150000,
+                "adjusted_message_tokens": 180000,
+                "safety_margin": 1.2,
+                "warning_threshold": 120837,
+                "flush_threshold": 135428,
+                "compaction_threshold": 139428,
+                "blocking_threshold": 184880,
+                "percent_left": 3,
+                "is_above_warning": true,
+                "is_above_flush": true,
+                "is_above_compaction": true,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "small provider default",
+            "provider": "tiny",
+            "model": "unknown-model",
+            "overrides": {},
+            "message_tokens": 500,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "tiny",
+                "model": "unknown-model",
+                "context_window": 4096,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 1,
+                "raw_message_tokens": 500,
+                "adjusted_message_tokens": 600,
+                "safety_margin": 1.2,
+                "warning_threshold": 0,
+                "flush_threshold": 1,
+                "compaction_threshold": 0,
+                "blocking_threshold": 0,
+                "percent_left": 0,
+                "is_above_warning": true,
+                "is_above_flush": true,
+                "is_above_compaction": true,
+                "is_at_blocking_limit": true
+            }
+        },
+        {
+            "name": "window smaller than the reserves",
+            "provider": "tiny",
+            "model": "beta-x",
+            "overrides": {},
+            "message_tokens": 500,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "tiny",
+                "model": "beta-x",
+                "context_window": 1000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 1,
+                "raw_message_tokens": 500,
+                "adjusted_message_tokens": 600,
+                "safety_margin": 1.2,
+                "warning_threshold": 0,
+                "flush_threshold": 1,
+                "compaction_threshold": 0,
+                "blocking_threshold": 0,
+                "percent_left": 0,
+                "is_above_warning": true,
+                "is_above_flush": true,
+                "is_above_compaction": true,
+                "is_at_blocking_limit": true
+            }
+        },
+        {
+            "name": "override below the reserves",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {
+                "north-1": 5000
+            },
+            "message_tokens": 500,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 5000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 1,
+                "raw_message_tokens": 500,
+                "adjusted_message_tokens": 600,
+                "safety_margin": 1.2,
+                "warning_threshold": 0,
+                "flush_threshold": 1,
+                "compaction_threshold": 0,
+                "blocking_threshold": 0,
+                "percent_left": 0,
+                "is_above_warning": true,
+                "is_above_flush": true,
+                "is_above_compaction": true,
+                "is_at_blocking_limit": true
+            }
+        },
+        {
+            "name": "override above the catalog",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {
+                "north-1": 60000
+            },
+            "message_tokens": 5000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 60000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 45904,
+                "raw_message_tokens": 5000,
+                "adjusted_message_tokens": 6000,
+                "safety_margin": 1.2,
+                "warning_threshold": 29837,
+                "flush_threshold": 30428,
+                "compaction_threshold": 34428,
+                "blocking_threshold": 44880,
+                "percent_left": 87,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "custom ratios",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {
+                "budget": {
+                    "warning_ratio": 0.5,
+                    "blocking_margin_tokens": 500
+                }
+            },
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 9600,
+                "safety_margin": 1.2,
+                "warning_threshold": 56952,
+                "flush_threshold": 81428,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 113404,
+                "percent_left": 92,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "custom margin and reserve",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {
+                "compaction": {
+                    "safety_margin": 1.5,
+                    "output_reserve": 1000,
+                    "threshold_ratio": 0.6
+                }
+            },
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 1000,
+                "effective_window": 117000,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 12000,
+                "safety_margin": 1.5,
+                "warning_threshold": 76050,
+                "flush_threshold": 66200,
+                "compaction_threshold": 70200,
+                "blocking_threshold": 115976,
+                "percent_left": 90,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "custom fallback reserve",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {
+                "compaction": {
+                    "system_prompt_fallback_reserve": 100
+                }
+            },
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 100,
+                "output_reserve": 4096,
+                "effective_window": 123804,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 9600,
+                "safety_margin": 1.2,
+                "warning_threshold": 80472,
+                "flush_threshold": 88853,
+                "compaction_threshold": 92853,
+                "blocking_threshold": 122780,
+                "percent_left": 92,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "custom soft threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {
+                "memory_flush": {
+                    "soft_threshold_tokens": 100
+                }
+            },
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 9600,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 85328,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 92,
+                "is_above_warning": false,
+                "is_above_flush": false,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "large soft threshold",
+            "provider": "north",
+            "model": "north-1",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {
+                "memory_flush": {
+                    "soft_threshold_tokens": 100000
+                }
+            },
+            "expect": {
+                "provider": "north",
+                "model": "north-1",
+                "context_window": 128000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 113904,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 9600,
+                "safety_margin": 1.2,
+                "warning_threshold": 74037,
+                "flush_threshold": 1,
+                "compaction_threshold": 85428,
+                "blocking_threshold": 112880,
+                "percent_left": 92,
+                "is_above_warning": false,
+                "is_above_flush": true,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        },
+        {
+            "name": "default window model",
+            "provider": "ghost",
+            "model": "no-such-model",
+            "overrides": {},
+            "message_tokens": 8000,
+            "system_prompt": null,
+            "config": {},
+            "expect": {
+                "provider": "ghost",
+                "model": "no-such-model",
+                "context_window": 32000,
+                "system_tokens": 10000,
+                "output_reserve": 4096,
+                "effective_window": 17904,
+                "raw_message_tokens": 8000,
+                "adjusted_message_tokens": 9600,
+                "safety_margin": 1.2,
+                "warning_threshold": 11637,
+                "flush_threshold": 9428,
+                "compaction_threshold": 13428,
+                "blocking_threshold": 16880,
+                "percent_left": 46,
+                "is_above_warning": false,
+                "is_above_flush": true,
+                "is_above_compaction": false,
+                "is_at_blocking_limit": false
+            }
+        }
+    ]
+}
