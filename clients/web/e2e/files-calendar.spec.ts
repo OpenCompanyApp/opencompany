@@ -44,7 +44,7 @@ test('opens a folder, uploads and previews a file, and edits and exports the cal
   await expect(renamed).toBeVisible()
   await renamed.click()
   await page.keyboard.press('Delete')
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
   await expect(main.getByText('This folder is empty', { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Calendar', exact: true }).click()
