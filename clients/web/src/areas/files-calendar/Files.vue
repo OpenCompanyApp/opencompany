@@ -50,7 +50,7 @@
             v-model="newFolderName"
             type="text"
             placeholder="Folder name"
-            class="flex-1 px-2 py-1 rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-neutral-400"
+            class="flex-1 px-2 py-1 rounded border border-neutral-300 dark:border-neutral-600 bg-olympus-elevated text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-neutral-400"
             @keydown.enter="handleCreateFolder"
             @keydown.escape="showNewFolderInput = false"
           />
@@ -108,7 +108,7 @@
                   v-else
                   :mime-type="file.mime_type ?? undefined"
                   :is-folder="file.kind === 'folder'"
-                  :class="['w-12 h-12', file.kind === 'folder' ? 'text-amber-500' : 'text-neutral-400 dark:text-neutral-500']"
+                  :class="['w-12 h-12', file.kind === 'folder' ? 'text-amber-500' : 'text-olympus-text-subtle']"
                 />
                 <FileInlineRename
                   v-model="renameValue"
@@ -211,6 +211,7 @@
 
     <!-- Preview Slideover -->
     <FilePreview
+      :workspace-id="workspaceId"
       :file="previewFile"
       :path="previewPath"
       :writable="writable"
@@ -258,7 +259,7 @@ import { useFileManager } from './useFileManager'
 
 const {
   // Core state
-  currentFolderId, filesLoading, folderTree, treeLoading, searchQuery, previewFile, previewPath, writable, filesError, retryFiles, sidebarError,
+  workspaceId, currentFolderId, filesLoading, folderTree, treeLoading, searchQuery, previewFile, previewPath, writable, filesError, retryFiles, sidebarError,
   // Disks
   disks, activeDiskId, switchDisk,
   // View

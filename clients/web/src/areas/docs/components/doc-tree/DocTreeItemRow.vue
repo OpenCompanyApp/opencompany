@@ -93,15 +93,15 @@
         <Transition name="status-badge">
           <div
             v-if="isLocked"
-            class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-white dark:bg-neutral-900 flex items-center justify-center"
+            class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-olympus-surface flex items-center justify-center"
           >
-            <Icon name="ph:lock-fill" class="w-2 h-2 text-neutral-500 dark:text-neutral-400" />
+            <Icon name="ph:lock-fill" class="w-2 h-2 text-olympus-text-muted" />
           </div>
           <div
             v-else-if="isShared"
-            class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-white dark:bg-neutral-900 flex items-center justify-center"
+            class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-olympus-surface flex items-center justify-center"
           >
-            <Icon name="ph:users-fill" class="w-2 h-2 text-neutral-500 dark:text-neutral-400" />
+            <Icon name="ph:users-fill" class="w-2 h-2 text-olympus-text-muted" />
           </div>
         </Transition>
       </div>
@@ -125,7 +125,7 @@
             ref="renameInputRef"
             v-model="renameValue"
             :class="[
-              'bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-500 dark:focus:border-neutral-400 w-full',
+              'bg-olympus-elevated border border-olympus-border rounded px-1.5 py-0.5 outline-none focus:border-neutral-500 dark:focus:border-neutral-400 w-full',
               config.titleSize,
             ]"
             @keydown.enter.stop="submitRename"
@@ -144,7 +144,7 @@
               <template v-for="(part, index) in highlightedTitle" :key="index">
                 <mark
                   v-if="part.highlight"
-                  class="bg-yellow-100 dark:bg-yellow-900/50 text-neutral-900 dark:text-white rounded px-0.5"
+                  class="bg-yellow-100 dark:bg-yellow-900/50 text-olympus-text rounded px-0.5"
                 >{{ part.text }}</mark>
                 <span v-else>{{ part.text }}</span>
               </template>
@@ -185,7 +185,7 @@
               <span
                 v-for="tag in displayTags"
                 :key="tag"
-                class="px-1.5 py-0.5 rounded-md text-[10px] bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400"
+                class="px-1.5 py-0.5 rounded-md text-[10px] bg-olympus-sidebar text-olympus-text-muted"
               >
                 {{ tag }}
               </span>
@@ -471,8 +471,8 @@ const rowClasses = computed(() => [
   'focus-visible:ring-2 focus-visible:ring-neutral-900/50 dark:focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-neutral-900',
   config.value.gap,
   props.selected
-    ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white border-l-2 border-neutral-900 dark:border-white'
-    : 'hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-900 dark:text-white',
+    ? 'bg-olympus-sidebar text-olympus-text border-l-2 border-neutral-900 dark:border-white'
+    : 'hover:bg-olympus-glass-hover text-olympus-text',
   props.disabled && 'opacity-50 cursor-not-allowed',
   props.isDragging && 'opacity-60 shadow-lg ring-2 ring-neutral-300 dark:ring-neutral-600',
   props.isLocked && !props.selected && 'bg-neutral-50 dark:bg-neutral-800/50',
@@ -490,19 +490,19 @@ const checkboxClasses = computed(() => [
   'transition-colors duration-150 ease-out',
   config.value.toggleSize,
   props.isSelected
-    ? 'bg-neutral-900 dark:bg-white border-neutral-900 dark:border-white'
-    : 'border-neutral-200 dark:border-neutral-600 hover:border-neutral-400 dark:hover:border-neutral-500',
+    ? 'bg-olympus-text border-neutral-900 dark:border-white'
+    : 'border-olympus-border hover:border-neutral-400 dark:hover:border-neutral-500',
 ])
 
 const checkIconClasses = computed(() => [
-  'text-white dark:text-neutral-900',
+  'text-olympus-surface',
   props.size === 'sm' ? 'w-2.5 h-2.5' : props.size === 'lg' ? 'w-3.5 h-3.5' : 'w-3 h-3',
 ])
 
 const toggleButtonClasses = computed(() => [
   'flex items-center justify-center shrink-0 -ml-1 rounded',
   'transition-colors duration-150 ease-out',
-  'hover:bg-neutral-100 dark:hover:bg-neutral-700',
+  'hover:bg-olympus-glass-hover',
   config.value.toggleSize,
 ])
 
@@ -514,7 +514,7 @@ const togglePlaceholderClasses = computed(() => [
 const toggleIconClasses = computed(() => [
   'transition-transform duration-150 ease-out',
   props.expanded ? 'rotate-90' : '',
-  props.selected ? 'text-neutral-900 dark:text-white' : 'text-neutral-500 dark:text-neutral-400',
+  props.selected ? 'text-olympus-text' : 'text-olympus-text-muted',
   props.size === 'sm' ? 'w-2.5 h-2.5' : props.size === 'lg' ? 'w-3.5 h-3.5' : 'w-3 h-3',
 ])
 
@@ -548,7 +548,7 @@ const iconContainerClasses = computed(() => {
     config.value.iconContainer,
     props.selected
       ? (color?.bgSelected ?? 'bg-neutral-200 dark:bg-neutral-700')
-      : (color?.bg ?? 'bg-neutral-100 dark:bg-neutral-800'),
+      : (color?.bg ?? 'bg-olympus-sidebar'),
   ]
 })
 
@@ -558,9 +558,9 @@ const iconSizeStyle = computed(() => {
 })
 
 const iconColorClasses = computed(() => {
-  if (props.selected) return 'text-neutral-700 dark:text-neutral-300'
+  if (props.selected) return 'text-olympus-text'
   if (props.customColor && colorIconMap[props.customColor]) return colorIconMap[props.customColor]
-  return documentTypeColors[effectiveDocType.value] || 'text-neutral-500 dark:text-neutral-400'
+  return documentTypeColors[effectiveDocType.value] || 'text-olympus-text-muted'
 })
 
 const documentIconClasses = computed(() => [
@@ -587,7 +587,7 @@ const metaTextClasses = computed(() => [
 const actionButtonClasses = computed(() => [
   'flex items-center justify-center rounded-md',
   'transition-colors duration-150 ease-out',
-  'hover:bg-neutral-100 dark:hover:bg-neutral-700',
+  'hover:bg-olympus-glass-hover',
   'focus-visible:ring-2 focus-visible:ring-neutral-900/50 dark:focus-visible:ring-white/50 focus-visible:ring-offset-1 focus-visible:ring-offset-white dark:focus-visible:ring-offset-neutral-900',
   config.value.actionSize,
 ])

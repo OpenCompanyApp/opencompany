@@ -14,7 +14,7 @@
               :class="agentSettings.auto_spawn ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-200 dark:bg-neutral-700'"
             >
               <div
-                class="absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-neutral-900 rounded-full transition-transform"
+                class="absolute top-0.5 left-0.5 w-5 h-5 bg-olympus-surface rounded-full transition-transform"
                 :class="{ 'translate-x-5': agentSettings.auto_spawn }"
               />
             </div>

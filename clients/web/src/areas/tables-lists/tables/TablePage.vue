@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
+  <div class="h-full flex flex-col bg-olympus-surface">
     <!-- Header -->
     <TableHeader
       v-if="table"

@@ -36,7 +36,7 @@
 
     <PopoverPortal>
       <PopoverContent
-        class="z-50 w-80 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl outline-none animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 dark:border-neutral-700 dark:bg-neutral-900"
+        class="z-50 w-80 rounded-xl border border-neutral-200 bg-olympus-surface p-1.5 shadow-xl outline-none animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 dark:border-neutral-700"
         :side="side"
         :align="align"
         :side-offset="8"
@@ -129,7 +129,7 @@ const triggerClasses = computed(() => props.compact
       'inline-flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-900 text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200',
     ]
   : [
-      'inline-flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-xl border border-neutral-200 bg-white px-2.5 text-left transition-colors hover:border-neutral-300 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800',
+      'inline-flex h-10 min-w-0 max-w-56 items-center gap-2 rounded-xl border border-neutral-200 bg-olympus-surface px-2.5 text-left transition-colors hover:border-neutral-300 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:hover:border-neutral-600 dark:hover:bg-neutral-800',
     ])
 
 const optionClasses = (selected: boolean) => [

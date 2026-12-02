@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <!-- Header -->
-    <header class="shrink-0 px-6 py-4 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+    <header class="shrink-0 px-6 py-4 border-b border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-1">
           <RouterLink
@@ -57,7 +57,7 @@
       <template v-else-if="data">
         <!-- Summary Cards -->
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
-          <div class="p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <div class="flex items-center gap-3">
               <div class="p-2 rounded-lg bg-neutral-100 dark:bg-neutral-700">
                 <Icon name="ph:coins" class="w-5 h-5 text-neutral-600 dark:text-neutral-300" />
@@ -69,7 +69,7 @@
             </div>
           </div>
 
-          <div class="p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <div class="flex items-center gap-3">
               <div class="p-2 rounded-lg bg-green-50 dark:bg-green-900/30">
                 <Icon name="ph:currency-dollar" class="w-5 h-5 text-green-600 dark:text-green-400" />
@@ -81,7 +81,7 @@
             </div>
           </div>
 
-          <div class="p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <div class="flex items-center gap-3">
               <div class="p-2 rounded-lg bg-yellow-50 dark:bg-yellow-900/30">
                 <Icon name="ph:lightning" class="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
@@ -93,7 +93,7 @@
             </div>
           </div>
 
-          <div class="p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <div class="flex items-center gap-3">
               <div class="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30">
                 <Icon name="ph:briefcase" class="w-5 h-5 text-blue-600 dark:text-blue-400" />
@@ -105,7 +105,7 @@
             </div>
           </div>
 
-          <div class="p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <div class="flex items-center gap-3">
               <div class="p-2 rounded-lg bg-purple-50 dark:bg-purple-900/30">
                 <Icon name="ph:database" class="w-5 h-5 text-purple-600 dark:text-purple-400" />
@@ -119,7 +119,7 @@
         </div>
 
         <!-- Token Usage Over Time -->
-        <div v-if="data.daily.length > 0" class="mb-8 p-5 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+        <div v-if="data.daily.length > 0" class="mb-8 p-5 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
           <h3 class="text-sm font-semibold text-neutral-900 dark:text-white mb-4">Token Usage Over Time</h3>
           <div ref="chartContainer" class="relative h-48">
             <svg :width="chartWidth" height="192" class="w-full">
@@ -186,7 +186,7 @@
         <!-- Two-column grid: By Agent + By Model -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           <!-- By Agent -->
-          <div class="p-5 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-5 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <h3 class="text-sm font-semibold text-neutral-900 dark:text-white mb-4">By Agent</h3>
             <div v-if="data.agents.length === 0" class="text-sm text-neutral-400 py-4 text-center">No data</div>
             <div v-else class="space-y-3">
@@ -216,7 +216,7 @@
           </div>
 
           <!-- By Model -->
-          <div class="p-5 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-5 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <h3 class="text-sm font-semibold text-neutral-900 dark:text-white mb-4">By Model</h3>
             <div v-if="data.models.length === 0" class="text-sm text-neutral-400 py-4 text-center">No data</div>
             <div v-else class="space-y-3">
@@ -248,7 +248,7 @@
         <!-- Bottom row: By Source + Performance -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <!-- By Source -->
-          <div class="p-5 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-5 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <h3 class="text-sm font-semibold text-neutral-900 dark:text-white mb-4">By Source</h3>
             <div v-if="data.sources.length === 0" class="text-sm text-neutral-400 py-4 text-center">No data</div>
             <div v-else class="space-y-3">
@@ -274,7 +274,7 @@
           </div>
 
           <!-- Performance by Model -->
-          <div class="p-5 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700">
+          <div class="p-5 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700">
             <h3 class="text-sm font-semibold text-neutral-900 dark:text-white mb-4">Performance</h3>
             <div v-if="data.models.length === 0" class="text-sm text-neutral-400 py-4 text-center">No data</div>
             <table v-else class="w-full text-sm">

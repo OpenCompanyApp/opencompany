@@ -16,19 +16,19 @@
             <span class="text-sm font-medium">Connected</span>
           </div>
           <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-            <span class="text-neutral-500 dark:text-neutral-400">Email</span>
-            <span class="text-neutral-900 dark:text-white font-mono">{{ authStatus.email || 'N/A' }}</span>
-            <span class="text-neutral-500 dark:text-neutral-400">Account</span>
-            <span class="text-neutral-900 dark:text-white font-mono truncate" :title="authStatus.account_id ?? undefined">{{ truncateId(authStatus.account_id) }}</span>
-            <span class="text-neutral-500 dark:text-neutral-400">Token Expires</span>
-            <span class="text-neutral-900 dark:text-white">{{ formatDate(authStatus.expires_at) }}</span>
+            <span class="text-olympus-text-muted">Email</span>
+            <span class="text-olympus-text font-mono">{{ authStatus.email || 'N/A' }}</span>
+            <span class="text-olympus-text-muted">Account</span>
+            <span class="text-olympus-text font-mono truncate" :title="authStatus.account_id ?? undefined">{{ truncateId(authStatus.account_id) }}</span>
+            <span class="text-olympus-text-muted">Token Expires</span>
+            <span class="text-olympus-text">{{ formatDate(authStatus.expires_at) }}</span>
           </div>
         </div>
 
         <!-- Default Model -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+            <label class="block text-sm font-medium text-olympus-text">
               Default Model
             </label>
             <button
@@ -44,13 +44,13 @@
           <select
             v-if="authStatus.models && Object.keys(authStatus.models).length > 0"
             v-model="selectedModel"
-            class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+            class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
           >
             <option v-for="(name, id) in authStatus.models" :key="id" :value="id">
               {{ name }}
             </option>
           </select>
-          <p v-else class="text-xs text-neutral-500 dark:text-neutral-400 italic">
+          <p v-else class="text-xs text-olympus-text-muted italic">
             No models loaded yet. Click "Refresh Models" to fetch from Codex API.
           </p>
           <p v-if="fetchResult" :class="['text-xs', fetchResult.success ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400']">
@@ -91,8 +91,8 @@
         <!-- Disconnect -->
         <div class="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/10 rounded-lg">
           <div>
-            <p class="font-medium text-neutral-900 dark:text-white text-sm">Disconnect</p>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            <p class="font-medium text-olympus-text text-sm">Disconnect</p>
+            <p class="text-xs text-olympus-text-muted mt-0.5">
               Remove stored OAuth tokens
             </p>
           </div>
@@ -110,8 +110,8 @@
 
       <!-- Not Authenticated State -->
       <template v-else>
-        <div class="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
-          <p class="text-sm text-neutral-600 dark:text-neutral-300">
+        <div class="p-4 bg-olympus-bg rounded-lg">
+          <p class="text-sm text-olympus-text-muted">
             Connect your ChatGPT Pro or Plus subscription to use OpenAI Codex models at no additional token cost. Click below to get a login code, then enter it at OpenAI to connect your account.
           </p>
         </div>
@@ -132,8 +132,8 @@
 
           <template v-else>
             <!-- Device Code Display -->
-            <div class="p-4 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-center space-y-3">
-              <p class="text-xs text-neutral-500 dark:text-neutral-400">Enter this code at:</p>
+            <div class="p-4 bg-olympus-sidebar rounded-lg text-center space-y-3">
+              <p class="text-xs text-olympus-text-muted">Enter this code at:</p>
               <a
                 :href="deviceFlow.verificationUrl"
                 target="_blank"
@@ -142,18 +142,18 @@
                 {{ deviceFlow.verificationUrl }}
               </a>
               <div class="py-2 flex items-center justify-center gap-2">
-                <code class="text-2xl font-mono font-bold tracking-widest text-neutral-900 dark:text-white select-all">
+                <code class="text-2xl font-mono font-bold tracking-widest text-olympus-text select-all">
                   {{ deviceFlow.userCode }}
                 </code>
                 <button
                   type="button"
-                  class="p-1.5 rounded-md text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+                  class="p-1.5 rounded-md text-neutral-400 hover:text-olympus-text-muted hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
                   @click="copyCode"
                 >
                   <Icon :name="copied ? 'ph:check' : 'ph:copy'" class="w-4 h-4" />
                 </button>
               </div>
-              <div class="flex items-center justify-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+              <div class="flex items-center justify-center gap-2 text-xs text-olympus-text-muted">
                 <Icon v-if="deviceFlow.polling" name="ph:spinner" class="w-3.5 h-3.5 animate-spin" />
                 <span>{{ deviceFlow.polling ? 'Waiting for authorization...' : 'Enter the code above' }}</span>
               </div>

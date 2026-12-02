@@ -4,7 +4,7 @@
       <DialogOverlay class="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
       <DialogContent
         :class="[
-          'fixed z-50 bg-white dark:bg-neutral-800 shadow-lg',
+          'fixed z-50 bg-olympus-elevated shadow-lg',
           'border-l border-neutral-200 dark:border-neutral-700',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:duration-300 data-[state=open]:duration-300',

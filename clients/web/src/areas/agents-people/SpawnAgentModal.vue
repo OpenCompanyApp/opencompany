@@ -8,7 +8,7 @@
   >
     <form class="space-y-6 max-h-[60vh] overflow-y-auto pr-1" @submit.prevent="handleSpawn">
       <!-- Step Indicators -->
-      <div class="flex items-center justify-center gap-2 mb-6 sticky top-0 bg-white dark:bg-neutral-900 py-2 -mt-2 z-10">
+      <div class="flex items-center justify-center gap-2 mb-6 sticky top-0 bg-olympus-surface py-2 -mt-2 z-10">
         <button
           v-for="(stepInfo, index) in steps"
           :key="stepInfo.id"
@@ -27,7 +27,7 @@
             :class="[
               'w-5 h-5 rounded-full flex items-center justify-center text-xs',
               currentStep === index
-                ? 'bg-white/20 dark:bg-neutral-900/20'
+                ? 'bg-olympus-surface/20'
                 : index < currentStep
                   ? 'bg-green-100 dark:bg-green-900/30'
                   : 'bg-neutral-100 dark:bg-neutral-800',
@@ -101,7 +101,7 @@
           >
             <span
               :class="[
-                'absolute top-0.5 left-0.5 w-5 h-5 bg-white dark:bg-neutral-900 rounded-full transition-transform shadow-sm',
+                'absolute top-0.5 left-0.5 w-5 h-5 bg-olympus-surface rounded-full transition-transform shadow-sm',
                 isEphemeral && 'translate-x-5',
               ]"
             />

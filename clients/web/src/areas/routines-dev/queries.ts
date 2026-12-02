@@ -1,3 +1,4 @@
+import { collectPages } from '@/api/pagination'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
@@ -13,29 +14,12 @@ type Scope = MaybeRefOrGetter<string | undefined>
 export const routinesKey = (workspace: string) => [...workspaceKey(workspace), 'routines'] as const
 const routineKey = (workspace: string, routine: string) => [...routinesKey(workspace), routine] as const
 
-/**
- * The overview's search, status totals and select-all operate on the full
- * inventory. Follow the cursor in one cancellable query before showing them.
- */
-export async function collectPages<T>(
-    load: (cursor: string | undefined) => Promise<{ data: T[]; meta: { next_cursor: string | null } }>,
-): Promise<T[]> {
-    const rows: T[] = []
-    let cursor: string | undefined
-    do {
-        const page = await load(cursor)
-        rows.push(...page.data)
-        cursor = page.meta.next_cursor ?? undefined
-    } while (cursor)
-    return rows
-}
-
 export function useRoutines(workspace: Scope) {
     const { api } = useRuntime()
     return useQuery({
         queryKey: computed(() => routinesKey(toValue(workspace) ?? '')),
         enabled: computed(() => !!toValue(workspace)),
-        queryFn: ({ queryKey: [, workspace], signal }) => collectPages(async cursor => requireData(
+        queryFn: ({ queryKey: [, workspace], signal }) => collectPages(signal, async cursor => requireData(
             await api.GET('/workspaces/{workspace}/routines', {
                 params: { path: { workspace }, query: { cursor } }, signal,
             }),
@@ -53,19 +37,6 @@ export function useRoutine(workspace: Scope, routine: Scope) {
                 params: { path: { workspace, routine } }, signal,
             }),
         ),
-    })
-}
-
-export function useRoutineAgents(workspace: Scope) {
-    const { api } = useRuntime()
-    return useQuery({
-        queryKey: computed(() => [...workspaceKey(toValue(workspace) ?? ''), 'agents', 'routine-assignees'] as const),
-        enabled: computed(() => !!toValue(workspace)),
-        queryFn: ({ queryKey: [, workspace], signal }) => collectPages(async cursor => requireData(
-            await api.GET('/workspaces/{workspace}/agents', {
-                params: { path: { workspace }, query: { cursor } }, signal,
-            }),
-        )),
     })
 }
 

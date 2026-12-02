@@ -75,25 +75,25 @@
 
         <!-- Summary Stats Bar: Script routine -->
         <div v-if="isScriptRun" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Duration</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ formattedDuration }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Execution</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ result?.execution_time_ms != null ? result.execution_time_ms + 'ms' : '---' }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Memory</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ result?.memory_usage ?? '---' }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">API Calls</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ result?.tool_calls_count ?? result?.bridge_calls?.length ?? 0 }}
@@ -103,13 +103,13 @@
 
         <!-- Summary Stats Bar: LLM tasks -->
         <div v-else class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Duration</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ formattedDuration }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Input Tokens</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ (result?.total_prompt_tokens ?? result?.prompt_tokens)?.toLocaleString() ?? '---' }}
@@ -118,19 +118,19 @@
               {{ result.cache_read_tokens.toLocaleString() }} cached
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Output Tokens</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ (result?.total_completion_tokens ?? result?.completion_tokens)?.toLocaleString() ?? '---' }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Tokens/sec</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ tokensPerSecond ?? '---' }}
             </div>
           </div>
-          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div class="p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="text-xs text-neutral-500 dark:text-neutral-400 mb-1">Tool Calls</div>
             <div class="text-lg font-semibold text-neutral-900 dark:text-white tabular-nums font-mono">
               {{ result?.tool_calls_count || toolSteps.length }}
@@ -413,7 +413,7 @@
             LLM Context
           </h3>
           <!-- Token Breakdown Bar -->
-          <div v-if="tb" class="mb-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+          <div v-if="tb" class="mb-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
             <div class="flex items-center justify-between mb-2">
               <span class="text-xs font-medium text-neutral-500 dark:text-neutral-400">
                 {{ ctx.model }} <span class="text-neutral-300 dark:text-neutral-600 mx-1">&middot;</span> {{ formatTokens(tb.context_window) }} context
@@ -513,7 +513,7 @@
                   </div>
                 </div>
                 <pre v-if="systemPromptViewMode === 'raw'" class="text-xs rounded-md p-3 overflow-x-auto border max-h-96 overflow-y-auto bg-white text-neutral-900 border-neutral-200 dark:bg-neutral-950 dark:text-neutral-100 dark:border-neutral-800"><code class="hljs oc-syntax whitespace-pre-wrap break-words" v-html="highlight(ctx.system_prompt!, 'markdown')" /></pre>
-                <div v-else class="bg-white dark:bg-neutral-900 rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-96 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(ctx.system_prompt!)" />
+                <div v-else class="bg-olympus-surface rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-96 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(ctx.system_prompt!)" />
               </div>
             </div>
 
@@ -565,7 +565,7 @@
                   <span
                     v-for="tool in ctx.tools"
                     :key="tool"
-                    class="inline-flex items-center px-2 py-1 text-xs font-mono bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-md text-neutral-700 dark:text-neutral-300"
+                    class="inline-flex items-center px-2 py-1 text-xs font-mono bg-olympus-surface border border-neutral-200 dark:border-neutral-700 rounded-md text-neutral-700 dark:text-neutral-300"
                   >
                     {{ tool }}
                   </span>

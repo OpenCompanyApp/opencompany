@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <!-- Header -->
-    <header class="shrink-0 px-6 py-4 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+    <header class="shrink-0 px-6 py-4 border-b border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
       <div class="flex items-center justify-between">
         <div>
           <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Tables</h1>
@@ -57,7 +57,7 @@
         <div
           v-for="table in tables"
           :key="table.id"
-          class="group relative p-4 bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
+          class="group relative p-4 bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
         >
           <!-- Menu button -->
           <div class="absolute top-3 right-3 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">

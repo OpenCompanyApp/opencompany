@@ -266,7 +266,7 @@
             <div
               v-for="task in agentTasks"
               :key="task.id"
-              class="p-4 bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
+              class="p-4 bg-olympus-elevated rounded-lg border border-neutral-200 dark:border-neutral-700 cursor-pointer hover:border-neutral-300 dark:hover:border-neutral-600 transition-colors"
               @click="openTaskDetail(task.id)"
             >
               <div class="flex items-start justify-between gap-4">

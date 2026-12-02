@@ -158,7 +158,7 @@ const iconSizeClasses: Record<ButtonSize, string> = {
 // Variant classes
 const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100',
-  secondary: 'border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700',
+  secondary: 'border border-neutral-300 bg-olympus-elevated text-neutral-700 hover:bg-neutral-50 dark:border-neutral-600 dark:text-neutral-200 dark:hover:bg-neutral-700',
   ghost: 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800',
   danger: 'bg-red-600 text-white hover:bg-red-500 dark:bg-red-600 dark:hover:bg-red-500',
   link: 'text-neutral-900 underline-offset-4 hover:underline dark:text-white p-0 h-auto',

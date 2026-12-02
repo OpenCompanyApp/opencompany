@@ -6,7 +6,7 @@
           <div
             v-for="(status, index) in localStatuses"
             :key="status.id"
-            class="flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 group"
+            class="flex items-center gap-2 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated group"
           >
             <!-- Reorder Buttons -->
             <div class="flex flex-col gap-0.5 shrink-0">
@@ -169,7 +169,7 @@
           </p>
           <select
             v-model="deleteReplacementSlug"
-            class="w-full px-2 py-1.5 text-sm bg-white dark:bg-neutral-800 border border-red-200 dark:border-red-800 rounded text-neutral-700 dark:text-neutral-200 mb-2"
+            class="w-full px-2 py-1.5 text-sm bg-olympus-elevated border border-red-200 dark:border-red-800 rounded text-neutral-700 dark:text-neutral-200 mb-2"
           >
             <option
               v-for="s in localStatuses.filter(s => s.id !== deletingStatus?.id)"

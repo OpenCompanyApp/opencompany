@@ -34,7 +34,7 @@
         <input
           v-model="search"
           type="search"
-          class="h-10 w-full rounded-lg border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-300 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:focus:border-neutral-500"
+          class="h-10 w-full rounded-lg border border-neutral-200 bg-olympus-surface pl-9 pr-3 text-sm text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-300 dark:border-neutral-700 dark:text-white dark:focus:border-neutral-500"
           placeholder="Search conversations..."
         >
       </div>
@@ -84,7 +84,7 @@
       </div>
 
       <div v-else-if="!collapsed" class="flex h-full flex-col items-center justify-center px-6 text-center">
-        <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-white text-neutral-400 dark:bg-neutral-900">
+        <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-olympus-surface text-neutral-400">
           <Icon name="ph:chat-circle-dots" class="h-6 w-6" />
         </div>
         <p class="text-sm font-medium text-neutral-900 dark:text-white">No conversations</p>
@@ -209,14 +209,14 @@ const ghostIconButtonClasses = [
 ]
 
 const secondaryButtonClasses = [
-  'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-300 hover:text-neutral-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:text-white',
+  'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-olympus-surface px-3 text-sm font-medium text-neutral-700 transition-colors hover:border-neutral-300 hover:text-neutral-950 dark:border-neutral-700 dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:text-white',
 ]
 
 const conversationClasses = (selected: boolean) => [
   'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors',
   props.collapsed && 'justify-center px-2',
   selected
-    ? 'bg-white text-neutral-950 shadow-sm ring-1 ring-neutral-200 dark:bg-neutral-900 dark:text-white dark:ring-neutral-700'
+    ? 'bg-olympus-surface text-neutral-950 shadow-sm ring-1 ring-neutral-200 dark:text-white dark:ring-neutral-700'
     : 'text-neutral-600 hover:bg-white hover:text-neutral-950 dark:text-neutral-300 dark:hover:bg-neutral-900 dark:hover:text-white',
 ]
 
@@ -224,7 +224,7 @@ const avatarFrameClasses = (kind: ConversationKind) => [
   'flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg',
   kind === 'agent' && 'bg-transparent',
   kind === 'dm' && 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200',
-  kind === 'channel' && 'bg-white text-neutral-500 ring-1 ring-neutral-200 dark:bg-neutral-900 dark:text-neutral-300 dark:ring-neutral-700',
+  kind === 'channel' && 'bg-olympus-surface text-neutral-500 ring-1 ring-neutral-200 dark:text-neutral-300 dark:ring-neutral-700',
 ]
 
 const previewFor = (kind: ConversationKind) => {

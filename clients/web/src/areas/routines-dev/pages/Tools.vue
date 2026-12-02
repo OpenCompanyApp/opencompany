@@ -25,7 +25,7 @@
               v-model="searchQuery"
               type="text"
               placeholder="Search tools..."
-              class="w-64 pl-8 pr-8 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
+              class="w-64 pl-8 pr-8 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
             />
             <button
               v-if="searchQuery"
@@ -45,7 +45,7 @@
             v-model="searchQuery"
             type="text"
             placeholder="Search tools..."
-            class="w-full pl-8 pr-8 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
+            class="w-full pl-8 pr-8 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
           />
           <button
             v-if="searchQuery"
@@ -227,7 +227,7 @@
               <div
                 v-for="tool in filteredTools"
                 :key="tool.slug"
-                class="bg-white dark:bg-neutral-800/50 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden"
+                class="bg-olympus-elevated dark:bg-olympus-elevated/50 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden"
               >
                 <div class="px-4 py-3">
                   <!-- Slug + type badge -->

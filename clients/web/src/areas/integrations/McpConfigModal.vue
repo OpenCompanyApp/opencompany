@@ -6,40 +6,40 @@
     icon="ph:plugs-connected"
     size="lg"
   >
-    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading server…</p>
+    <p v-if="loading" role="status" class="mb-3 text-sm text-olympus-text-muted">Loading server…</p>
     <form class="space-y-5" @submit.prevent="handleSave">
       <fieldset :disabled="loading" class="space-y-5">
       <!-- Name -->
       <div class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">Name</label>
+        <label class="block text-sm font-medium text-olympus-text">Name</label>
         <input
           v-model="form.name"
           type="text"
           placeholder="e.g., Brave Search"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         />
       </div>
 
       <!-- URL -->
       <div class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">Server URL</label>
+        <label class="block text-sm font-medium text-olympus-text">Server URL</label>
         <input
           v-model="form.url"
           type="url"
           :placeholder="storedUrl ? 'Private URL saved' : 'https://mcp.example.com/sse'"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
         />
-        <p class="text-xs text-neutral-500 dark:text-neutral-400">
+        <p class="text-xs text-olympus-text-muted">
           The MCP server endpoint (Streamable HTTP transport)
         </p>
       </div>
 
       <!-- Auth Type -->
       <div class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">Authentication</label>
+        <label class="block text-sm font-medium text-olympus-text">Authentication</label>
         <select
           v-model="form.auth_type"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         >
           <option value="none">None</option>
           <option value="bearer">Bearer Token</option>
@@ -49,17 +49,17 @@
 
       <!-- Bearer Token -->
       <div v-if="form.auth_type === 'bearer'" class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">Bearer Token</label>
+        <label class="block text-sm font-medium text-olympus-text">Bearer Token</label>
         <div class="relative">
           <input
             v-model="form.auth_token"
             :type="showToken ? 'text' : 'password'"
             :placeholder="storedCredential ? 'Credential saved' : 'Enter token...'"
-            class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
+            class="w-full px-4 py-2.5 pr-10 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
             type="button"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
             @click="showToken = !showToken"
           >
             <Icon :name="showToken ? 'ph:eye-slash' : 'ph:eye'" class="w-4 h-4" />
@@ -70,26 +70,26 @@
       <!-- Custom Header -->
       <template v-if="form.auth_type === 'header'">
         <div class="space-y-2">
-          <label class="block text-sm font-medium text-neutral-900 dark:text-white">Header Name</label>
+          <label class="block text-sm font-medium text-olympus-text">Header Name</label>
           <input
             v-model="form.header_name"
             type="text"
             placeholder="X-API-Key"
-            class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
+            class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
           />
         </div>
         <div class="space-y-2">
-          <label class="block text-sm font-medium text-neutral-900 dark:text-white">Header Value</label>
+          <label class="block text-sm font-medium text-olympus-text">Header Value</label>
           <div class="relative">
             <input
               v-model="form.header_value"
               :type="showToken ? 'text' : 'password'"
               placeholder="Enter value..."
-              class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
+              class="w-full px-4 py-2.5 pr-10 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
             />
             <button
               type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
               @click="showToken = !showToken"
             >
               <Icon :name="showToken ? 'ph:eye-slash' : 'ph:eye'" class="w-4 h-4" />
@@ -100,50 +100,50 @@
 
       <!-- Advanced Section -->
       <details class="group">
-        <summary class="flex items-center gap-2 cursor-pointer text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors">
+        <summary class="flex items-center gap-2 cursor-pointer text-sm font-medium text-olympus-text-muted hover:text-olympus-text transition-colors">
           <Icon name="ph:caret-right" class="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
           Advanced
         </summary>
         <div class="mt-3 space-y-4 pl-5.5">
           <!-- Timeout -->
           <div class="space-y-2">
-            <label class="block text-sm font-medium text-neutral-900 dark:text-white">Timeout (seconds)</label>
+            <label class="block text-sm font-medium text-olympus-text">Timeout (seconds)</label>
             <input
               v-model.number="form.timeout"
               type="number"
               min="5"
               max="300"
-              class="w-32 px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+              class="w-32 px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
             />
           </div>
 
           <!-- Icon -->
           <div class="space-y-2">
-            <label class="block text-sm font-medium text-neutral-900 dark:text-white">Icon</label>
+            <label class="block text-sm font-medium text-olympus-text">Icon</label>
             <div class="flex items-center gap-3">
               <input
                 v-model="form.icon"
                 type="text"
                 placeholder="ph:plug"
-                class="flex-1 px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
+                class="flex-1 px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
               />
               <div class="w-10 h-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center shrink-0">
                 <Icon :name="form.icon || 'ph:plug'" class="w-5 h-5 text-purple-600 dark:text-purple-400" />
               </div>
             </div>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">
+            <p class="text-xs text-olympus-text-muted">
               Use Phosphor icons with ph: prefix
             </p>
           </div>
 
           <!-- Description -->
           <div class="space-y-2">
-            <label class="block text-sm font-medium text-neutral-900 dark:text-white">Description</label>
+            <label class="block text-sm font-medium text-olympus-text">Description</label>
             <textarea
               v-model="form.description"
               rows="2"
               placeholder="What does this MCP server do?"
-              class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm resize-none"
+              class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm resize-none"
             />
           </div>
         </div>
@@ -194,14 +194,14 @@
       <!-- Discovered Tools -->
       <div v-if="discoveredTools.length > 0" class="space-y-2">
         <div class="flex items-center justify-between">
-          <p class="text-sm font-medium text-neutral-900 dark:text-white">
+          <p class="text-sm font-medium text-olympus-text">
             Discovered Tools
           </p>
-          <span class="text-xs text-neutral-500 dark:text-neutral-400">
+          <span class="text-xs text-olympus-text-muted">
             {{ discoveredTools.length }} tool{{ discoveredTools.length === 1 ? '' : 's' }}
           </span>
         </div>
-        <div class="rounded-lg border border-neutral-200 dark:border-neutral-700 divide-y divide-neutral-100 dark:divide-neutral-800 max-h-48 overflow-y-auto">
+        <div class="rounded-lg border border-olympus-border divide-y divide-olympus-border-subtle max-h-48 overflow-y-auto">
           <div
             v-for="tool in discoveredTools"
             :key="tool.name"
@@ -209,10 +209,10 @@
           >
             <Icon name="ph:wrench" class="w-3.5 h-3.5 text-purple-500 mt-0.5 shrink-0" />
             <div class="min-w-0">
-              <p class="text-xs font-medium text-neutral-900 dark:text-white font-mono truncate">
+              <p class="text-xs font-medium text-olympus-text font-mono truncate">
                 {{ tool.name }}
               </p>
-              <p v-if="tool.description" class="text-xs text-neutral-500 dark:text-neutral-400 line-clamp-1">
+              <p v-if="tool.description" class="text-xs text-olympus-text-muted line-clamp-1">
                 {{ tool.description }}
               </p>
             </div>
@@ -221,10 +221,10 @@
       </div>
 
       <!-- Enable Toggle -->
-      <div v-if="isEditing" class="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
+      <div v-if="isEditing" class="flex items-center justify-between p-4 bg-olympus-bg rounded-lg">
         <div>
-          <p class="font-medium text-neutral-900 dark:text-white">Enable Server</p>
-          <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p class="font-medium text-olympus-text">Enable Server</p>
+          <p class="text-xs text-olympus-text-muted mt-0.5">
             Allow agents to use tools from this server
           </p>
         </div>

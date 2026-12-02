@@ -1,7 +1,7 @@
 <template>
   <!-- Section shell for settings pages; danger variant changes accenting without changing slot layout. -->
   <section
-    class="group/section bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden transition-colors duration-150 hover:border-neutral-300"
+    class="group/section bg-olympus-surface rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden transition-colors duration-150 hover:border-neutral-300"
     :class="variant === 'danger' && 'hover:border-red-300'"
   >
     <header

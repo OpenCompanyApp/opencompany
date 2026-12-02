@@ -76,19 +76,49 @@ test('resolves a comment, downloads an attachment, and trashes a document', asyn
   await openDocs(page)
   const { writeHeaders, collection } = await docsApi(page)
   const title = `Docs Review ${randomUUID().slice(0, 8)}`
-  const created = await page.request.post(collection, { headers: { ...writeHeaders, 'Idempotency-Key': randomUUID() }, data: { title } })
+  const created = await page.request.post(collection, {
+    headers: { ...writeHeaders, 'Idempotency-Key': randomUUID() },
+    data: { title, content: '<p><a href="https://example.test/">Review link</a></p>', content_format: 'html' },
+  })
   expect(created.status()).toBe(201)
   const { id } = await created.json()
   await openDocumentAfterReload(page, title)
-  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  const viewer = page.locator(`[data-document-id="${id}"]`)
+  await expect(viewer.getByRole('heading', { name: title, exact: true })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Comments', exact: true }).last().click()
+  // Retheming the shared tokens must also retheme this copied surface and
+  // editor-rendered links. CI runs the same check in both color modes.
+  await viewer.evaluate(element => {
+    element.style.setProperty('--color-olympus-surface', 'rgb(12, 34, 56)')
+    element.style.setProperty('--color-olympus-primary', 'rgb(78, 90, 123)')
+  })
+  await expect(viewer).toHaveCSS('background-color', 'rgb(12, 34, 56)')
+  await expect(viewer.getByRole('link', { name: 'Review link' })).toHaveCSS('color', 'rgb(78, 90, 123)')
+  await viewer.evaluate(element => {
+    element.style.removeProperty('--color-olympus-surface')
+    element.style.removeProperty('--color-olympus-primary')
+  })
+
+  const toggle = viewer.getByRole('button', { name: 'Toggle comments' })
+  const sidebar = page.getByRole('complementary', { name: 'Document comments' })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(sidebar).toBeVisible()
   await page.getByPlaceholder('Add a comment...').fill('Review this draft')
   await page.getByRole('button', { name: 'Add Comment', exact: true }).click()
   await expect(page.getByText('Review this draft', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Resolve', exact: true }).click()
   await expect(page.getByText('Resolved by Test Owner')).toBeVisible()
-  await page.getByRole('button', { name: 'Close comments' }).click()
+  await sidebar.getByRole('button', { name: 'Close comments' }).click()
+  await expect(sidebar).toHaveCount(0)
+
+  // The viewer's comment count opens the same editable panel.
+  await viewer.getByRole('button', { name: '1 comment', exact: true }).click()
+  await expect(sidebar.getByPlaceholder('Add a comment...')).toBeVisible()
+  await expect(page.getByText('Review this draft', { exact: true })).toHaveCount(1)
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await toggle.click()
+  await expect(sidebar).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Attachments', exact: true }).click()
   const uploaded = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/documents/${id}/attachments`)

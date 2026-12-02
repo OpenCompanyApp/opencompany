@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto w-full max-w-3xl px-4 pb-3">
-    <div class="rounded-2xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-700 dark:bg-neutral-900">
+    <div class="rounded-2xl border border-neutral-200 bg-olympus-surface shadow-sm dark:border-neutral-700">
       <div class="flex items-start justify-between gap-3 border-b border-neutral-100 px-4 py-3 dark:border-neutral-800">
         <div class="min-w-0">
           <div class="flex items-center gap-2">

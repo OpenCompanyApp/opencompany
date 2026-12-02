@@ -25,7 +25,7 @@
           :key="day.key"
           :class="[
             'min-h-[60px] md:min-h-[100px] border-r border-b border-neutral-200 dark:border-neutral-700 p-0.5 md:p-1 cursor-pointer transition-colors',
-            day.isCurrentMonth ? 'bg-white dark:bg-neutral-900' : 'bg-neutral-50 dark:bg-neutral-900/50',
+            day.isCurrentMonth ? 'bg-olympus-surface' : 'bg-neutral-50 dark:bg-neutral-900/50',
             'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
           ]"
           @click="handleSlotClick(day.date)"
@@ -71,7 +71,7 @@
         />
         <div
           v-if="morePopover"
-          class="fixed z-50 bg-white dark:bg-neutral-800 rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 p-2 w-56"
+          class="fixed z-50 bg-olympus-elevated rounded-lg shadow-lg border border-neutral-200 dark:border-neutral-700 p-2 w-56"
           :style="{ top: `${morePopover.y}px`, left: `${morePopover.x}px` }"
         >
           <div class="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1.5 px-1">
@@ -296,7 +296,7 @@
             <div
               v-for="event in group.events"
               :key="`${event.id}:${event.start_at}`"
-              class="flex items-start gap-3 p-2.5 md:p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors"
+              class="flex items-start gap-3 p-2.5 md:p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated dark:bg-olympus-elevated/50 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors"
               @click="handleEventClick(event)"
             >
               <div

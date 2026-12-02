@@ -16,7 +16,7 @@
             class="flex flex-col items-center gap-2 rounded-lg border p-3 transition-colors"
             :class="channelType === type.value
               ? 'border-neutral-900 bg-neutral-100 text-neutral-950 dark:border-neutral-100 dark:bg-neutral-800 dark:text-white'
-              : 'border-neutral-200 bg-white text-neutral-600 hover:border-neutral-300 hover:text-neutral-950 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white'"
+              : 'border-neutral-200 bg-olympus-surface text-neutral-600 hover:border-neutral-300 hover:text-neutral-950 dark:border-neutral-700 dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:text-white'"
             @click="channelType = type.value"
           >
             <Icon :name="type.icon" class="h-5 w-5" />
@@ -39,7 +39,7 @@
             v-model="channelName"
             type="text"
             placeholder="e.g. marketing, engineering"
-            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+            class="w-full rounded-lg border border-neutral-200 bg-olympus-surface py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
             :class="{ 'border-red-500 focus:ring-red-500': nameError }"
           >
         </div>
@@ -58,7 +58,7 @@
           v-model="description"
           rows="3"
           placeholder="What's this channel about?"
-          class="w-full resize-none rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+          class="w-full resize-none rounded-lg border border-neutral-200 bg-olympus-surface px-4 py-2 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
         />
       </div>
 
@@ -73,7 +73,7 @@
             v-model="memberSearch"
             type="text"
             placeholder="Search users to add..."
-            class="w-full rounded-lg border border-neutral-200 bg-white py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:bg-neutral-900 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
+            class="w-full rounded-lg border border-neutral-200 bg-olympus-surface py-2 pl-9 pr-4 text-sm text-neutral-950 outline-none placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 dark:border-neutral-700 dark:text-white dark:placeholder:text-neutral-400 dark:focus:border-neutral-500 dark:focus:ring-neutral-100/10"
           >
         </div>
 

@@ -42,7 +42,7 @@
             :key="attachment.id"
             :href="attachment.download_url"
             target="_blank"
-            class="group flex min-w-0 items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3 transition-colors hover:border-neutral-300 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600"
+            class="group flex min-w-0 items-center gap-3 rounded-xl border border-neutral-200 bg-olympus-surface p-3 transition-colors hover:border-neutral-300 dark:border-neutral-700 dark:hover:border-neutral-600"
           >
             <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-300">
               <Icon :name="attachmentIcon(attachment.mime_type)" class="h-5 w-5" />

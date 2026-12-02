@@ -1,11 +1,11 @@
 <template>
-  <div :class="['p-3 rounded-lg border', comment.resolved ? 'bg-neutral-50 dark:bg-neutral-800 border-neutral-100 dark:border-neutral-700' : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700']">
+  <div :class="['p-3 rounded-lg border', comment.resolved ? 'bg-olympus-bg border-olympus-border-subtle' : 'bg-olympus-surface border-olympus-border']">
     <!-- Comment Header -->
     <div class="flex items-start gap-2 mb-2">
       <AgentAvatar v-if="comment.author" :user="comment.author" size="sm" />
       <div class="flex-1 min-w-0">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-neutral-700 dark:text-neutral-200">
+          <span class="text-sm font-medium text-olympus-text">
             {{ comment.author?.name ?? 'Unknown' }}
           </span>
           <span class="text-xs text-neutral-500">
@@ -16,7 +16,7 @@
     </div>
 
     <!-- Comment Content -->
-    <p :class="['text-sm mb-3', comment.resolved ? 'text-neutral-500 line-through' : 'text-neutral-700 dark:text-neutral-200']">
+    <p :class="['text-sm mb-3', comment.resolved ? 'text-neutral-500 line-through' : 'text-olympus-text']">
       {{ comment.content }}
     </p>
 
@@ -30,14 +30,14 @@
     <div v-if="!readOnly" class="flex items-center gap-2">
       <button
         v-if="!comment.resolved"
-        class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-200 transition-colors"
+        class="text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
         @click="showReplyForm = !showReplyForm"
       >
         <Icon name="ph:arrow-bend-up-left" class="w-3.5 h-3.5 inline mr-1" />
         Reply
       </button>
       <button
-        class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-200 transition-colors"
+        class="text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
         @click="emit('resolve', comment.id, !comment.resolved)"
       >
         <Icon :name="comment.resolved ? 'ph:arrow-counter-clockwise' : 'ph:check'" class="w-3.5 h-3.5 inline mr-1" />
@@ -54,22 +54,22 @@
 
     <!-- Reply Form -->
     <Transition name="slide-down">
-      <div v-if="showReplyForm" class="mt-3 pt-3 border-t border-neutral-200 dark:border-neutral-700">
+      <div v-if="showReplyForm" class="mt-3 pt-3 border-t border-olympus-border">
         <textarea
           v-model="replyContent"
           placeholder="Write a reply..."
-          class="w-full bg-white dark:bg-neutral-800 rounded-lg p-2 text-sm dark:text-white resize-none outline-none border border-neutral-200 focus:border-neutral-300"
+          class="w-full bg-olympus-elevated rounded-lg p-2 text-sm dark:text-white resize-none outline-none border border-neutral-200 focus:border-neutral-300"
           rows="2"
         />
         <div class="flex items-center justify-end gap-2 mt-2">
           <button
-            class="px-3 py-1.5 text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-200 transition-colors"
+            class="px-3 py-1.5 text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
             @click="showReplyForm = false; replyContent = ''"
           >
             Cancel
           </button>
           <button
-            class="px-3 py-1.5 text-xs bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 transition-colors disabled:opacity-50"
+            class="px-3 py-1.5 text-xs bg-olympus-text text-olympus-surface rounded-lg hover:bg-olympus-text/85 transition-colors disabled:opacity-50"
             :disabled="!replyContent.trim()"
             @click="handleReply"
           >

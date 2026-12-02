@@ -1,14 +1,14 @@
 <template>
-  <div class="flex flex-col h-full bg-white dark:bg-neutral-900">
+  <div class="flex flex-col h-full bg-olympus-surface">
     <!-- Header -->
-    <div class="p-3 border-b border-neutral-200 dark:border-neutral-700">
+    <div class="p-3 border-b border-olympus-border">
       <!-- Title Row -->
       <div class="flex items-center justify-between mb-3 pr-10 md:pr-0">
         <div>
-          <h2 class="text-sm font-semibold text-neutral-900 dark:text-white">{{ title }}</h2>
-          <p v-if="!loading" class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <h2 class="text-sm font-semibold text-olympus-text">{{ title }}</h2>
+          <p v-if="!loading" class="text-xs text-olympus-text-muted mt-0.5">
             {{ documentCount }} {{ documentCount === 1 ? 'document' : 'documents' }}
-            <span v-if="folderCount > 0" class="text-neutral-400 dark:text-neutral-500">
+            <span v-if="folderCount > 0" class="text-olympus-text-subtle">
               · {{ folderCount }} {{ folderCount === 1 ? 'folder' : 'folders' }}
             </span>
           </p>
@@ -20,7 +20,7 @@
             <button
               type="button"
               aria-label="Create document or folder"
-              class="p-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+              class="p-1.5 rounded-lg bg-olympus-text text-olympus-surface hover:bg-olympus-text/85 transition-colors"
             >
               <Icon name="ph:plus" class="w-4 h-4" />
             </button>
@@ -32,25 +32,25 @@
       <div class="relative">
         <Icon
           name="ph:magnifying-glass"
-          class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 dark:text-neutral-500 pointer-events-none"
+          class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-olympus-text-subtle pointer-events-none"
         />
         <input
           v-model="searchQuery"
           type="text"
           placeholder="Search documents..."
-          class="w-full pl-9 pr-3 py-2 text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 text-neutral-900 dark:text-white focus:border-neutral-300 dark:focus:border-neutral-600 focus:ring-1 focus:ring-neutral-300 dark:focus:ring-neutral-600 transition-all"
+          class="w-full pl-9 pr-3 py-2 text-sm bg-olympus-bg border border-olympus-border rounded-lg outline-none placeholder:text-olympus-text-subtle text-olympus-text focus:border-olympus-border focus:ring-1 focus:ring-olympus-primary/40 transition-all"
         />
         <button
           v-if="searchQuery"
           type="button"
-          class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors"
+          class="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-olympus-glass-hover transition-colors"
           aria-label="Clear search"
           @click="searchQuery = ''"
         >
           <Icon name="ph:x" class="w-3 h-3 text-neutral-400" />
         </button>
       </div>
-      <p v-if="searching" class="text-[11px] text-neutral-400 dark:text-neutral-500 mt-1.5 flex items-center gap-1">
+      <p v-if="searching" class="text-[11px] text-olympus-text-subtle mt-1.5 flex items-center gap-1">
         <Icon name="ph:circle-notch" class="w-3 h-3 animate-spin" />
         Searching content...
       </p>
@@ -98,16 +98,16 @@
 
       <!-- Search Empty State -->
       <div v-else-if="searchQuery && !searching" class="flex flex-col items-center justify-center py-12 px-4">
-        <div class="w-10 h-10 rounded-full bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mb-3">
-          <Icon name="ph:magnifying-glass" class="w-5 h-5 text-neutral-400 dark:text-neutral-500" />
+        <div class="w-10 h-10 rounded-full bg-olympus-sidebar flex items-center justify-center mb-3">
+          <Icon name="ph:magnifying-glass" class="w-5 h-5 text-olympus-text-subtle" />
         </div>
-        <p class="text-sm font-medium text-neutral-900 dark:text-white mb-1">No results</p>
-        <p class="text-xs text-neutral-500 dark:text-neutral-400 text-center">
+        <p class="text-sm font-medium text-olympus-text mb-1">No results</p>
+        <p class="text-xs text-olympus-text-muted text-center">
           No documents match "{{ searchQuery }}"
         </p>
         <button
           type="button"
-          class="mt-3 text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+          class="mt-3 text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
           @click="searchQuery = ''"
         >
           Clear search
@@ -116,17 +116,17 @@
 
       <!-- Empty State -->
       <div v-else-if="!searchQuery" class="flex flex-col items-center justify-center py-12 px-4">
-        <div class="w-12 h-12 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mb-3">
-          <Icon name="ph:folder-dashed" class="w-6 h-6 text-neutral-400 dark:text-neutral-500" />
+        <div class="w-12 h-12 rounded-xl bg-olympus-sidebar flex items-center justify-center mb-3">
+          <Icon name="ph:folder-dashed" class="w-6 h-6 text-olympus-text-subtle" />
         </div>
-        <p class="text-sm font-medium text-neutral-900 dark:text-white mb-1">{{ emptyTitle }}</p>
-        <p class="text-xs text-neutral-500 dark:text-neutral-400 text-center mb-4">
+        <p class="text-sm font-medium text-olympus-text mb-1">{{ emptyTitle }}</p>
+        <p class="text-xs text-olympus-text-muted text-center mb-4">
           {{ readOnly ? "Documents will appear here when someone creates one" : emptyDescription }}
         </p>
         <button
           type="button"
           v-if="!readOnly"
-          class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+          class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-olympus-text text-olympus-surface rounded-lg hover:bg-olympus-text/85 transition-colors"
           @click="emit('create')"
         >
           <Icon name="ph:plus" class="w-3.5 h-3.5" />

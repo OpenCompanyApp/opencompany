@@ -54,7 +54,7 @@
           </label>
           <select
             v-model="recurrencePreset"
-            class="w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            class="w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-olympus-elevated px-3 py-2 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="none">No repeat</option>
             <option value="daily">Daily</option>
@@ -95,7 +95,7 @@
           <textarea
             v-model="form.description"
             rows="3"
-            class="w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            class="w-full rounded-lg border border-neutral-300 dark:border-neutral-600 bg-olympus-elevated px-3 py-2 text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
             placeholder="Add a description..."
           />
         </div>

@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
+  <div class="h-full flex flex-col bg-olympus-surface">
     <!-- Header -->
-    <header class="min-h-14 flex-wrap gap-y-2 py-2 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-4 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="min-h-14 flex-wrap gap-y-2 py-2 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-4 bg-olympus-surface shrink-0">
       <span class="text-lg font-semibold text-neutral-900 dark:text-white">Organization</span>
 
       <span v-if="!loading" class="hidden md:inline-flex items-center gap-2.5 text-xs shrink-0">

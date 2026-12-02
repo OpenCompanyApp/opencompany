@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
+  <div class="h-full flex flex-col bg-olympus-surface">
     <!-- Header -->
-    <header class="h-14 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-3 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="h-14 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-3 bg-olympus-surface shrink-0">
       <button
         class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
         @click="goBack"

@@ -3,7 +3,7 @@
     <SelectTrigger
       :class="[
         'inline-flex items-center justify-between gap-2',
-        'bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg',
+        'bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg',
         'text-neutral-700 dark:text-neutral-200 placeholder:text-neutral-400 dark:placeholder:text-neutral-500',
         'transition-colors duration-150',
         'hover:border-neutral-300 dark:hover:border-neutral-600',
@@ -23,7 +23,7 @@
       <SelectContent
         :class="[
           'z-50 min-w-[8rem] overflow-hidden',
-          'bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-lg',
+          'bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-lg',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',
           'data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',

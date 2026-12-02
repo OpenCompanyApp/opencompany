@@ -34,7 +34,7 @@ const colorMap = {
       v-for="toast in toasts"
       :key="toast.id"
       :duration="toast.duration"
-      class="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg p-4 flex items-start gap-3 w-[360px] data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:fade-out data-[swipe=move]:translate-x-[var(--reka-toast-swipe-move-x)] data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--reka-toast-swipe-end-x)]"
+      class="bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg p-4 flex items-start gap-3 w-[360px] data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=closed]:animate-out data-[state=closed]:fade-out data-[swipe=move]:translate-x-[var(--reka-toast-swipe-move-x)] data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--reka-toast-swipe-end-x)]"
       @update:open="(open: boolean) => { if (!open) dismiss(toast.id) }"
     >
       <Icon :name="iconMap[toast.type]" :class="['w-5 h-5 shrink-0 mt-0.5', colorMap[toast.type]]" />

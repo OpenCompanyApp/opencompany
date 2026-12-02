@@ -61,7 +61,7 @@
               'px-3 py-1.5 text-xs font-medium rounded-lg border transition-all',
               isPresetActive(preset)
                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 border-transparent'
-                : 'bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600',
+                : 'bg-olympus-elevated text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600',
             ]"
             @click="applyPreset(preset)"
           >

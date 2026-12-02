@@ -24,7 +24,7 @@ watch(agent.data, value => {
 </script>
 
 <template>
-  <div class="min-h-full bg-white p-4 dark:bg-neutral-900 sm:p-6">
+  <div class="min-h-full bg-olympus-surface p-4 sm:p-6">
     <div class="mx-auto max-w-4xl">
       <button
         type="button"

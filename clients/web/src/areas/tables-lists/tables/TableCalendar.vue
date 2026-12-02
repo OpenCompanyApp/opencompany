@@ -56,7 +56,7 @@
             :class="[
               'min-h-0 border-r border-b border-neutral-200 dark:border-neutral-700 p-1 overflow-hidden',
               day.isCurrentMonth
-                ? 'bg-white dark:bg-neutral-900'
+                ? 'bg-olympus-surface'
                 : 'bg-neutral-50 dark:bg-neutral-900/50',
             ]"
           >

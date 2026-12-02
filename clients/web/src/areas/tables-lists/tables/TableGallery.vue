@@ -12,7 +12,7 @@
       <div
         v-for="row in rows"
         :key="row.id"
-        class="group bg-white dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 hover:shadow-sm transition-all overflow-hidden"
+        class="group bg-olympus-elevated rounded-xl border border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 hover:shadow-sm transition-all overflow-hidden"
       >
         <div class="p-4">
           <!-- Title -->

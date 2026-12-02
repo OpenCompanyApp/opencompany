@@ -6,16 +6,16 @@
     :icon="meta?.icon || 'ph:gear'"
     size="md"
   >
-    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading configuration…</p>
+    <p v-if="loading" role="status" class="mb-3 text-sm text-olympus-text-muted">Loading configuration…</p>
     <form class="space-y-5" data-test="dynamic-config-form" @submit.prevent="handleSave">
       <fieldset :disabled="loading" class="space-y-5">
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+            <label class="block text-sm font-medium text-olympus-text">
               Integration Account
             </label>
-            <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+            <p class="text-xs text-olympus-text-muted mt-0.5">
               Add named accounts when one integration needs more than one inbox, API key, or external workspace.
             </p>
           </div>
@@ -30,7 +30,7 @@
           <select
             v-model="selectedAccount"
             data-test="integration-account-select"
-            class="flex-1 min-w-0 px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+            class="flex-1 min-w-0 px-3 py-2 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
             @change="loadConfig"
           >
             <option value="">Default account</option>
@@ -54,7 +54,7 @@
             data-test="integration-new-account"
             type="text"
             placeholder="Account name"
-            class="flex-1 min-w-0 px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+            class="flex-1 min-w-0 px-3 py-2 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
             @keydown.enter.prevent="createAccount"
           />
           <Button
@@ -67,14 +67,14 @@
             Add
           </Button>
         </div>
-        <p v-if="!newAccountAlias.trim()" class="text-[11px] text-neutral-400 dark:text-neutral-500">
+        <p v-if="!newAccountAlias.trim()" class="text-[11px] text-olympus-text-subtle">
           Enter a short label to add another account; the existing default account remains unchanged.
         </p>
       </div>
 
       <!-- Static config fields (config/integrations.php, config/chat_integrations.php) -->
       <div v-for="field in schema" :key="field.key" class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+        <label class="block text-sm font-medium text-olympus-text">
           {{ field.label }}
         </label>
 
@@ -86,11 +86,11 @@
             :name="field.key"
             :type="showSecrets[field.key] ? 'text' : 'password'"
             :placeholder="savedCredentials[field.key] ? 'Credential saved' : field.placeholder || ''"
-            class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
+            class="w-full px-4 py-2.5 pr-10 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
             type="button"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
             @click="showSecrets[field.key] = !showSecrets[field.key]"
           >
             <Icon :name="showSecrets[field.key] ? 'ph:eye-slash' : 'ph:eye'" class="w-4 h-4" />
@@ -105,7 +105,7 @@
           :name="field.key"
           type="text"
           :placeholder="field.placeholder || ''"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         />
 
         <!-- Text field -->
@@ -116,7 +116,7 @@
           :name="field.key"
           type="text"
           :placeholder="field.placeholder || ''"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         />
 
         <!-- String list field -->
@@ -125,10 +125,10 @@
             <div
               v-for="(item, index) in formValues[field.key]"
               :key="item"
-              class="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg"
+              class="flex items-center gap-2 px-3 py-1.5 bg-olympus-bg border border-olympus-border rounded-lg"
             >
               <Icon name="ph:dot" class="w-3.5 h-3.5 text-neutral-400" />
-              <span class="font-mono text-sm text-neutral-900 dark:text-white flex-1">{{ item }}</span>
+              <span class="font-mono text-sm text-olympus-text flex-1">{{ item }}</span>
               <button
                 type="button"
                 class="text-neutral-400 hover:text-red-500 transition-colors"
@@ -145,7 +145,7 @@
               :name="field.key"
               type="text"
               :placeholder="field.placeholder || 'Add item...'"
-              class="flex-1 px-4 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
+              class="flex-1 px-4 py-2 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
               @keydown.enter.prevent="addListItem(field.key)"
             />
             <Button
@@ -161,7 +161,7 @@
         </div>
 
         <!-- Hint text -->
-        <p v-if="field.hint" class="text-xs text-neutral-500 dark:text-neutral-400" v-html="field.hint" />
+        <p v-if="field.hint" class="text-xs text-olympus-text-muted" v-html="field.hint" />
       </div>
 
       <!-- Action Buttons -->

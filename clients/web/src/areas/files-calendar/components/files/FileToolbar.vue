@@ -49,7 +49,7 @@
           :value="searchQuery"
           type="text"
           placeholder="Search"
-          class="pl-8 pr-3 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-sm text-neutral-900 dark:text-white placeholder-neutral-400 w-36 focus:w-52 focus:outline-none focus:ring-1 focus:ring-neutral-400 transition-all"
+          class="pl-8 pr-3 py-1 rounded-md border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-sm text-neutral-900 dark:text-white placeholder-neutral-400 w-36 focus:w-52 focus:outline-none focus:ring-1 focus:ring-neutral-400 transition-all"
           @input="$emit('update:searchQuery', ($event.target as HTMLInputElement).value)"
           @keydown.enter="$emit('search', ($event.target as HTMLInputElement).value)"
         />

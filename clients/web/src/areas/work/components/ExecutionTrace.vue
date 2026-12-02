@@ -85,7 +85,7 @@
               <label class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1.5 block">Arguments</label>
               <dl
                 v-if="friendlyToolFields(step).length"
-                class="mb-2 grid gap-2 rounded-md border border-neutral-200 bg-white p-3 text-xs dark:border-neutral-700 dark:bg-neutral-900"
+                class="mb-2 grid gap-2 rounded-md border border-neutral-200 bg-olympus-surface p-3 text-xs dark:border-neutral-700"
               >
                 <div v-for="field in friendlyToolFields(step)" :key="field.label" class="grid gap-1 sm:grid-cols-[8rem_1fr]">
                   <dt class="font-medium text-neutral-500 dark:text-neutral-400">{{ field.label }}</dt>
@@ -120,7 +120,7 @@
                   </div>
                 </div>
                 <pre v-if="resultViewModes[step.id] !== 'preview'" class="text-xs rounded-md p-3 overflow-x-auto border max-h-64 overflow-y-auto bg-white text-neutral-900 border-neutral-200 dark:bg-neutral-950 dark:text-neutral-100 dark:border-neutral-800"><code class="hljs oc-syntax whitespace-pre-wrap break-words" v-html="highlight(String(step.metadata.result), 'markdown')" /></pre>
-                <div v-else class="text-xs bg-white dark:bg-neutral-900 rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(String(step.metadata.result))" />
+                <div v-else class="text-xs bg-olympus-surface rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(String(step.metadata.result))" />
               </template>
             </div>
           </template>

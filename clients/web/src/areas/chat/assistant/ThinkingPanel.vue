@@ -1,6 +1,6 @@
 <template>
   <div v-if="task" class="mx-auto w-full max-w-3xl px-4 py-3">
-    <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
+    <div class="overflow-hidden rounded-2xl border border-neutral-200 bg-olympus-surface dark:border-neutral-700">
       <div class="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-800/70">
         <button
           type="button"
@@ -43,7 +43,7 @@
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <p class="text-sm font-medium text-neutral-900 dark:text-white">{{ stepDescription(step) }}</p>
-                  <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium capitalize text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">
+                  <span class="rounded-full bg-olympus-surface px-2 py-0.5 text-[11px] font-medium capitalize text-neutral-500 dark:text-neutral-400">
                     {{ step.status.replace('_', ' ') }}
                   </span>
                 </div>

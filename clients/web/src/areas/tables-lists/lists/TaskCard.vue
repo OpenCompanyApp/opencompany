@@ -35,7 +35,7 @@
             'flex items-center justify-center rounded-md border-2 transition-all duration-150',
             selected
               ? 'bg-neutral-900 dark:bg-white border-neutral-900 dark:border-white'
-              : 'bg-white dark:bg-neutral-800 border-neutral-300 dark:border-neutral-600 hover:border-neutral-900 dark:hover:border-white'
+              : 'bg-olympus-elevated border-neutral-300 dark:border-neutral-600 hover:border-neutral-900 dark:hover:border-white'
           ]"
           @click.stop="$emit('select')"
         >
@@ -256,7 +256,7 @@ const emit = defineEmits<{
 // Size configuration
 const sizeConfig: Record<CardSize, SizeConfig> = {
   sm: {
-    container: 'bg-white dark:bg-neutral-800 rounded-lg p-3 border border-neutral-200 dark:border-neutral-700',
+    container: 'bg-olympus-elevated rounded-lg p-3 border border-neutral-200 dark:border-neutral-700',
     checkbox: 'top-2 left-2 w-4 h-4',
     checkIcon: 'w-2.5 h-2.5',
     header: 'gap-2 mb-2',
@@ -275,7 +275,7 @@ const sizeConfig: Record<CardSize, SizeConfig> = {
     completionText: 'text-[10px]',
   },
   md: {
-    container: 'bg-white dark:bg-neutral-800 rounded-lg p-4 border border-neutral-200 dark:border-neutral-700',
+    container: 'bg-olympus-elevated rounded-lg p-4 border border-neutral-200 dark:border-neutral-700',
     checkbox: 'top-3 left-3 w-5 h-5',
     checkIcon: 'w-3 h-3',
     header: 'gap-2 mb-3',
@@ -294,7 +294,7 @@ const sizeConfig: Record<CardSize, SizeConfig> = {
     completionText: 'text-xs',
   },
   lg: {
-    container: 'bg-white dark:bg-neutral-800 rounded-lg p-5 border border-neutral-200 dark:border-neutral-700',
+    container: 'bg-olympus-elevated rounded-lg p-5 border border-neutral-200 dark:border-neutral-700',
     checkbox: 'top-4 left-4 w-6 h-6',
     checkIcon: 'w-4 h-4',
     header: 'gap-3 mb-4',

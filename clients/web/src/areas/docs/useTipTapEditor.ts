@@ -66,7 +66,7 @@ export function useTipTapEditor(options: TipTapEditorOptions): {
       Link.configure({
         openOnClick: false,
         HTMLAttributes: {
-          class: 'text-blue-600 dark:text-blue-400 underline cursor-pointer',
+          class: 'text-olympus-primary underline cursor-pointer',
         },
       }),
       Image.configure({

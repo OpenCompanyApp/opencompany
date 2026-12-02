@@ -9,23 +9,23 @@
     <div class="space-y-6">
       <!-- Enable/Disable Toggle -->
       <section>
-        <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Status</h3>
-        <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4">
+        <h3 class="text-sm font-medium text-olympus-text mb-3">Status</h3>
+        <div class="bg-olympus-bg rounded-xl border border-olympus-border p-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div :class="[
                 'w-8 h-8 rounded-lg flex items-center justify-center transition-colors',
                 config.enabled
                   ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
-                  : 'bg-neutral-100 dark:bg-neutral-700 text-neutral-400 dark:text-neutral-500',
+                  : 'bg-olympus-sidebar text-olympus-text-subtle',
               ]">
                 <Icon :name="config.enabled ? 'ph:broadcast' : 'ph:broadcast-fill'" class="w-4 h-4" />
               </div>
               <div>
-                <p class="text-sm font-medium text-neutral-900 dark:text-white">
+                <p class="text-sm font-medium text-olympus-text">
                   {{ loadingConfig ? 'Loading gateway status...' : config.enabled ? 'Gateway Active' : 'Gateway Disabled' }}
                 </p>
-                <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                <p class="text-xs text-olympus-text-muted mt-0.5">
                   <code class="text-[11px]">/api/ai-gateway/v1</code>
                 </p>
               </div>
@@ -57,38 +57,38 @@
       <!-- Model Selection -->
       <section>
         <div class="flex items-center gap-2 mb-3">
-          <h3 class="text-sm font-medium text-neutral-900 dark:text-white">Models</h3>
-          <span v-if="config.enabled_models.length > 0" class="text-xs text-neutral-400 dark:text-neutral-500">
+          <h3 class="text-sm font-medium text-olympus-text">Models</h3>
+          <span v-if="config.enabled_models.length > 0" class="text-xs text-olympus-text-subtle">
             {{ config.enabled_models.length }} selected
           </span>
         </div>
 
-        <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 space-y-2">
-          <div v-if="loadingModels" class="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+        <div class="bg-olympus-bg rounded-xl border border-olympus-border p-4 space-y-2">
+          <div v-if="loadingModels" class="flex items-center gap-2 text-sm text-olympus-text-muted">
             <Icon name="ph:spinner" class="w-4 h-4 animate-spin" />
             Loading available models...
           </div>
 
-          <div v-else-if="groupedModels.length === 0" class="text-sm text-neutral-500 dark:text-neutral-400">
+          <div v-else-if="groupedModels.length === 0" class="text-sm text-olympus-text-muted">
             <p>No AI models configured.</p>
-            <RouterLink :to="{ name: 'integrations', query: { category: 'ai-models' } }" class="text-neutral-900 dark:text-white underline hover:no-underline mt-1 inline-block">
+            <RouterLink :to="{ name: 'integrations', query: { category: 'ai-models' } }" class="text-olympus-text underline hover:no-underline mt-1 inline-block">
               Configure integrations
             </RouterLink>
           </div>
 
           <template v-else>
-            <div v-for="group in groupedModels" :key="group.provider" class="rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden">
+            <div v-for="group in groupedModels" :key="group.provider" class="rounded-lg border border-olympus-border overflow-hidden">
               <!-- Provider Header -->
               <button
                 type="button"
                 class="w-full px-3 py-2.5 flex items-center gap-2.5 hover:bg-neutral-100 dark:hover:bg-neutral-700/50 transition-colors"
                 @click="toggleProvider(group.provider)"
               >
-                <div class="w-7 h-7 rounded-md flex items-center justify-center bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 shrink-0">
+                <div class="w-7 h-7 rounded-md flex items-center justify-center bg-olympus-sidebar text-olympus-text-muted shrink-0">
                   <Icon :name="group.icon" class="w-3.5 h-3.5" />
                 </div>
-                <span class="text-sm font-medium text-neutral-900 dark:text-white flex-1 text-left">{{ group.providerName }}</span>
-                <span class="text-xs text-neutral-400 dark:text-neutral-500">
+                <span class="text-sm font-medium text-olympus-text flex-1 text-left">{{ group.providerName }}</span>
+                <span class="text-xs text-olympus-text-subtle">
                   {{ selectedCountForProvider(group.provider) }}/{{ group.models.length }}
                 </span>
                 <Icon
@@ -101,7 +101,7 @@
               </button>
 
               <!-- Models List -->
-              <div v-if="expandedProviders.has(group.provider)" class="border-t border-neutral-200 dark:border-neutral-700 px-2 py-1.5 space-y-1">
+              <div v-if="expandedProviders.has(group.provider)" class="border-t border-olympus-border px-2 py-1.5 space-y-1">
                 <button
                   v-for="model in group.models"
                   :key="model.id"
@@ -118,10 +118,10 @@
                     :name="config.enabled_models.includes(model.id) ? 'ph:check-square-fill' : 'ph:square'"
                     :class="[
                       'w-4 h-4 shrink-0',
-                      config.enabled_models.includes(model.id) ? 'text-green-500' : 'text-neutral-400 dark:text-neutral-500',
+                      config.enabled_models.includes(model.id) ? 'text-green-500' : 'text-olympus-text-subtle',
                     ]"
                   />
-                  <span class="flex-1 text-sm text-neutral-700 dark:text-neutral-300">{{ model.name }}</span>
+                  <span class="flex-1 text-sm text-olympus-text">{{ model.name }}</span>
                 </button>
               </div>
             </div>
@@ -132,10 +132,10 @@
       <!-- API Keys -->
       <section>
         <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-medium text-neutral-900 dark:text-white">API Keys</h3>
+          <h3 class="text-sm font-medium text-olympus-text">API Keys</h3>
           <button
             type="button"
-            class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+            class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md text-olympus-text-muted hover:bg-olympus-glass-hover transition-colors"
             @click="showCreateKey = !showCreateKey"
           >
             <Icon name="ph:plus" class="w-3.5 h-3.5" />
@@ -143,14 +143,14 @@
           </button>
         </div>
 
-        <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 space-y-3">
+        <div class="bg-olympus-bg rounded-xl border border-olympus-border p-4 space-y-3">
           <!-- Create Key Form -->
-          <div v-if="showCreateKey" class="p-3 bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-700 space-y-2">
+          <div v-if="showCreateKey" class="p-3 bg-olympus-surface rounded-lg border border-olympus-border space-y-2">
             <input
               v-model="newKeyName"
               type="text"
               placeholder="Key name (e.g., Production)"
-              class="w-full px-3 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400"
+              class="w-full px-3 py-2 text-sm rounded-md border border-olympus-border bg-olympus-bg text-olympus-text placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400"
               @keydown.enter="createKey"
             />
             <div class="flex gap-2">
@@ -182,7 +182,7 @@
                   This key won't be shown again.
                 </p>
                 <div class="mt-2 flex items-center gap-2">
-                  <code class="text-xs font-mono bg-white dark:bg-neutral-800 px-2 py-1 rounded border border-amber-200 dark:border-amber-700 text-neutral-900 dark:text-white select-all break-all flex-1">
+                  <code class="text-xs font-mono bg-olympus-elevated px-2 py-1 rounded border border-amber-200 dark:border-amber-700 text-olympus-text select-all break-all flex-1">
                     {{ newlyCreatedKey }}
                   </code>
                   <button
@@ -199,21 +199,21 @@
 
           <!-- Key List -->
           <template v-if="apiKeys.length > 0">
-            <div class="rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden divide-y divide-neutral-100 dark:divide-neutral-700">
+            <div class="rounded-lg border border-olympus-border overflow-hidden divide-y divide-olympus-border-subtle">
               <div
                 v-for="key in apiKeys"
                 :key="key.id"
-                class="px-3 py-2.5 flex items-center gap-3 bg-white dark:bg-neutral-900"
+                class="px-3 py-2.5 flex items-center gap-3 bg-olympus-surface"
               >
-                <div class="w-7 h-7 rounded-md flex items-center justify-center bg-neutral-100 dark:bg-neutral-700 text-neutral-400 shrink-0">
+                <div class="w-7 h-7 rounded-md flex items-center justify-center bg-olympus-sidebar text-neutral-400 shrink-0">
                   <Icon name="ph:key" class="w-3.5 h-3.5" />
                 </div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-sm font-medium text-neutral-900 dark:text-white">{{ key.name }}</p>
-                  <p class="text-xs text-neutral-400 dark:text-neutral-500 font-mono mt-0.5">{{ key.masked_key }}</p>
+                  <p class="text-sm font-medium text-olympus-text">{{ key.name }}</p>
+                  <p class="text-xs text-olympus-text-subtle font-mono mt-0.5">{{ key.masked_key }}</p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span v-if="key.last_used_at" class="text-[10px] text-neutral-400 dark:text-neutral-500 hidden sm:inline">
+                  <span v-if="key.last_used_at" class="text-[10px] text-olympus-text-subtle hidden sm:inline">
                     {{ formatDate(key.last_used_at) }}
                   </span>
                   <button
@@ -230,20 +230,20 @@
 
           <div v-else-if="!showCreateKey && !newlyCreatedKey" class="text-center py-4">
             <Icon name="ph:key" class="w-6 h-6 text-neutral-300 dark:text-neutral-600 mx-auto mb-1.5" />
-            <p class="text-xs text-neutral-500 dark:text-neutral-400">No API keys yet</p>
+            <p class="text-xs text-olympus-text-muted">No API keys yet</p>
           </div>
         </div>
       </section>
 
       <!-- Endpoint Info -->
       <section>
-        <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Endpoint</h3>
-        <div class="bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 p-4 space-y-3">
+        <h3 class="text-sm font-medium text-olympus-text mb-3">Endpoint</h3>
+        <div class="bg-olympus-bg rounded-xl border border-olympus-border p-4 space-y-3">
           <div class="flex items-center gap-2.5">
-            <div class="w-7 h-7 rounded-md flex items-center justify-center bg-neutral-100 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400 shrink-0">
+            <div class="w-7 h-7 rounded-md flex items-center justify-center bg-olympus-sidebar text-olympus-text-muted shrink-0">
               <Icon name="ph:link" class="w-3.5 h-3.5" />
             </div>
-            <code class="text-sm font-mono text-neutral-900 dark:text-white select-all">{{ baseUrl }}</code>
+            <code class="text-sm font-mono text-olympus-text select-all">{{ baseUrl }}</code>
           </div>
           <div class="rounded-lg overflow-hidden">
             <code class="block text-[11px] font-mono bg-neutral-900 dark:bg-neutral-950 text-green-400 p-3 overflow-x-auto whitespace-pre">curl {{ baseUrl }}/models \

@@ -9,7 +9,7 @@
     <form class="space-y-5" @submit.prevent="handleSave">
       <!-- API Key -->
       <div v-if="providerMeta.apiFormat !== 'ollama'" class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+        <label class="block text-sm font-medium text-olympus-text">
           API Key
         </label>
         <div class="relative">
@@ -17,19 +17,19 @@
             v-model="apiKey"
             :placeholder="hasStoredKey ? 'Credential saved' : 'Enter API key'"
             :type="showApiKey ? 'text' : 'password'"
-            class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
+            class="w-full px-4 py-2.5 pr-10 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
             type="button"
-            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
             @click="showApiKey = !showApiKey"
           >
             <Icon :name="showApiKey ? 'ph:eye-slash' : 'ph:eye'" class="w-4 h-4" />
           </button>
         </div>
-        <p v-if="providerMeta.apiKeyUrl" class="text-xs text-neutral-500 dark:text-neutral-400">
+        <p v-if="providerMeta.apiKeyUrl" class="text-xs text-olympus-text-muted">
           Get your API key from
-          <a :href="providerMeta.apiKeyUrl" target="_blank" class="underline hover:text-neutral-700 dark:hover:text-neutral-300">
+          <a :href="providerMeta.apiKeyUrl" target="_blank" class="underline hover:text-olympus-text">
             {{ providerMeta.name }}
           </a>
         </p>
@@ -37,16 +37,16 @@
 
       <!-- API URL -->
       <div v-if="showUrlField" class="space-y-2">
-        <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+        <label class="block text-sm font-medium text-olympus-text">
           API URL
         </label>
         <input
           v-model="apiUrl"
           type="url"
           :placeholder="providerMeta.defaultUrl"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         />
-        <p class="text-xs text-neutral-500 dark:text-neutral-400">
+        <p class="text-xs text-olympus-text-muted">
           Leave default unless using a custom endpoint or proxy
         </p>
       </div>
@@ -54,7 +54,7 @@
       <!-- Default Model -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <label class="block text-sm font-medium text-neutral-900 dark:text-white">
+          <label class="block text-sm font-medium text-olympus-text">
             Default Model
           </label>
           <button
@@ -70,13 +70,13 @@
         <select
           v-if="availableModels && Object.keys(availableModels).length > 0"
           v-model="defaultModel"
-          class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
+          class="w-full px-4 py-2.5 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm"
         >
           <option v-for="(name, id) in availableModels" :key="id" :value="id">
             {{ name }}
           </option>
         </select>
-        <p v-else class="text-xs text-neutral-500 dark:text-neutral-400 italic">
+        <p v-else class="text-xs text-olympus-text-muted italic">
           {{ providerMeta.apiFormat === 'ollama'
             ? 'No models found. Make sure Ollama is running, then click "Refresh Models".'
             : 'No models loaded yet. Save your API key, then click "Refresh Models".' }}
@@ -118,10 +118,10 @@
       </div>
 
       <!-- Enable/Disable Toggle -->
-      <div class="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
+      <div class="flex items-center justify-between p-4 bg-olympus-bg rounded-lg">
         <div>
-          <p class="font-medium text-neutral-900 dark:text-white">Enable Integration</p>
-          <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+          <p class="font-medium text-olympus-text">Enable Integration</p>
+          <p class="text-xs text-olympus-text-muted mt-0.5">
             Allow agents to use {{ providerMeta.name }} models
           </p>
         </div>

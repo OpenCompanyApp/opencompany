@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto w-full max-w-3xl px-4 pb-4 md:pb-6">
-    <div class="rounded-2xl border border-neutral-200 bg-white shadow-sm transition-colors dark:border-neutral-700 dark:bg-neutral-900">
+    <div class="rounded-2xl border border-neutral-200 bg-olympus-surface shadow-sm transition-colors dark:border-neutral-700">
       <div v-if="attachments.length" class="flex gap-2 overflow-x-auto border-b border-neutral-100 px-3 py-3 dark:border-neutral-800">
         <div
           v-for="attachment in attachments"
