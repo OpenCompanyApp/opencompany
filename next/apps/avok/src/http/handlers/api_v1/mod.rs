@@ -21,7 +21,6 @@ pub mod auth;
 pub mod invitations;
 pub mod me;
 pub mod realtime;
-pub(crate) mod replay;
 pub(crate) mod routines_dev;
 pub mod setup;
 pub(crate) mod tables_lists;
