@@ -120,7 +120,7 @@ class ProviderConfigResolver
         if ($workspaceId !== null) {
             $query->where('workspace_id', $workspaceId);
         } elseif (app()->bound('currentWorkspace')) {
-            // HTTP requests usually rely on ResolveWorkspace. CLI/live-test
+            // HTTP requests usually rely on ResolveV1Workspace. CLI/live-test
             // callers can pass an explicit workspace ID instead.
             $query->forWorkspace();
         }

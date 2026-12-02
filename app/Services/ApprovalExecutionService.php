@@ -180,7 +180,7 @@ class ApprovalExecutionService
             return;
         }
 
-        // Queue and webhook callbacks may not have ResolveWorkspace middleware.
+        // Queue and webhook callbacks may not have ResolveV1Workspace middleware.
         // Bind from the requesting agent before instantiating tools that rely on
         // workspace() or forWorkspace().
         $this->bindWorkspaceContext($agent);

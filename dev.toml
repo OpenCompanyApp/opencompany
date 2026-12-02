@@ -16,6 +16,9 @@ extensions = ["vector"]
 
 [env]                                    # .env keys dev manages ($URL $PORT $DB_* $MAIL_*)
 APP_URL = "$URL"
+# Advertise this worktree origin to the browser. The PHP sender keeps its
+# separate loopback connection to the local Reverb listener.
+REVERB_HOST = ""
 DB_CONNECTION = "pgsql"
 DB_HOST = "$DB_HOST"
 DB_PORT = "$DB_PORT"

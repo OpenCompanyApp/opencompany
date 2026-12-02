@@ -97,8 +97,8 @@ class ApprovalAuthorizationTest extends TestCase
 
         $other = Workspace::create(['id' => Str::uuid()->toString(), 'name' => 'B', 'slug' => 'b']);
         $outsider = $this->memberWithRole('admin', $other);
-        // Select workspace B explicitly: the session still points at A, which
-        // ResolveWorkspace would (correctly) reject with 403 for an outsider.
+        // The tenant comes from the path. Membership in workspace B grants
+        // no access to the channel-less approval in workspace A.
         $this->be($outsider)->withHeader('X-Workspace-Id', $other->id);
         $this->getJson('/api/v1/workspaces/'.$other->id.'/approvals')->assertOk()->assertJsonMissing(['id' => $approval->id]);
         $this->getJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}")->assertNotFound();

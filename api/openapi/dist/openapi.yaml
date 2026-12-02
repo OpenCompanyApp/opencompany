@@ -23245,7 +23245,7 @@ x-realtime:
   transport: pusher
   authorization: POST /api/v1/realtime/auth
   description: |
-    Reverb frames used during the SPA port. Topic templates omit the private- or presence- prefix, which the Pusher client supplies on the wire. Event names are exact wire names. The SPA adapter maps them to typed topics.
+    Reverb frames used by the SPA. Topic templates omit the private- or presence- prefix, which the Pusher client supplies on the wire. Event names are exact wire names. The SPA adapter maps them to typed topics.
   channels:
     chat.{id}:
       kind: private
@@ -23319,60 +23319,6 @@ x-realtime:
             - 'channel_id: string'
             - 'agent_id: string'
           description: Terminal failure. A durable error message may follow.
-        MessageSent:
-          fields:
-            - 'message: legacy message with relations and optional truncated flag'
-        typing:
-          fields:
-            - 'userId: string'
-            - 'userName: string'
-            - 'isTyping: boolean'
-        stream_start:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - provider
-            - model
-            - timestamp
-            - metadata
-        text_start:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - message_id
-            - timestamp
-        text_delta:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - message_id
-            - delta
-            - timestamp
-        text_end:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - message_id
-            - timestamp
-        stream_end:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - reason
-            - usage
-            - timestamp
-        stream_failed:
-          fields:
-            - id
-            - invocation_id
-            - type
-            - timestamp
-          description: Terminal failure frame. Clients may receive a durable error message separately.
     workspace.{id}.agents:
       kind: private
       access: Workspace participant
@@ -23387,19 +23333,10 @@ x-realtime:
           fields:
             - 'id: string'
           description: Invalidate the affected agent and its workspace roster. The record may have been deleted.
-        AgentStatusUpdated:
-          fields:
-            - 'id: string'
-            - 'status: string or null'
-            - 'currentTask: string or null'
-          description: Patch the matching agent in the workspace roster. Refetch the list on reconnect.
     workspace.{id}.tasks:
       kind: private
       access: Workspace participant
       events:
-        TaskUpdated:
-          fields:
-            - 'refresh: true'
         task.updated:
           description: Invalidate task queries and refetch through the caller-scoped API.
           fields:
@@ -23412,20 +23349,6 @@ x-realtime:
           description: Invalidate approval queries and refetch through the caller-scoped API.
           fields:
             - 'refresh: true'
-    workspace.{id}.vfs:
-      kind: private
-      access: Workspace participant
-      events:
-        VfsObjectChanged:
-          fields:
-            - type
-            - operation
-            - canonicalPath
-            - backendType
-            - backendId
-            - version
-            - actorId
-            - occurredAt
     workspace.{id}.online:
       kind: presence
       access: Workspace participant
@@ -23444,9 +23367,6 @@ x-realtime:
           fields:
             - 'user: {id, name, presence}'
           description: The signed-in person changed their presence state.
-        App\Events\UserPresenceUpdated:
-          fields:
-            - 'user: {id, name, presence}'
     notifications.{userId}:
       kind: private
       access: The user with the exact ID
@@ -23458,9 +23378,6 @@ x-realtime:
       kind: private
       access: Participant in the task workspace who can see the task, including channel.read for channel-bound work
       events:
-        TaskUpdated:
-          fields:
-            - 'refresh: true'
         task.updated:
           description: Invalidate task queries and refetch through the caller-scoped API.
           fields:
