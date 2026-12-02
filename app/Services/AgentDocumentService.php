@@ -158,7 +158,7 @@ class AgentDocumentService
             return;
         }
 
-        $agentFolder = Document::find($agent->docs_folder_id);
+        $agentFolder = Document::query()->where('workspace_id', $agent->workspace_id)->find($agent->docs_folder_id);
         if (! $agentFolder) {
             return;
         }
@@ -713,7 +713,7 @@ class AgentDocumentService
     private function getAgentFolder(User $agent): ?Document
     {
         if ($agent->docs_folder_id) {
-            $folder = Document::find($agent->docs_folder_id);
+            $folder = Document::query()->where('workspace_id', $agent->workspace_id)->find($agent->docs_folder_id);
             if ($folder) {
                 return $folder;
             }
@@ -883,7 +883,7 @@ class AgentDocumentService
     private function findOrCreateIdentityFolder(User $agent): ?Document
     {
         if ($agent->docs_folder_id) {
-            $agentFolder = Document::find($agent->docs_folder_id);
+            $agentFolder = Document::query()->where('workspace_id', $agent->workspace_id)->find($agent->docs_folder_id);
             if ($agentFolder) {
                 return Document::firstOrCreate(
                     ['parent_id' => $agentFolder->id, 'title' => 'identity', 'is_folder' => true, 'workspace_id' => $agent->workspace_id],

@@ -15,6 +15,10 @@ class ClientConfigResource extends V1Resource
         /** @var HumanAccounts $accounts */
         $accounts = $this->resource;
         $key = config('broadcasting.connections.reverb.key');
+        // Keep the published browser endpoint distinct from the server-side
+        // broadcast driver, which connects to Reverb on the local network.
+        $reverb = config('reverb.apps.apps.0.options', []);
+        $reverbHost = $reverb['host'] ?? null;
 
         return [
             'app_name' => (string) config('app.name'),
@@ -29,9 +33,9 @@ class ClientConfigResource extends V1Resource
             'realtime' => config('broadcasting.default') === 'reverb' && $key ? [
                 'driver' => 'reverb',
                 'key' => (string) $key,
-                'host' => $request->getHost(),
-                'port' => $request->getPort(),
-                'scheme' => $request->getScheme(),
+                'host' => $reverbHost ?: $request->getHost(),
+                'port' => $reverbHost ? (int) $reverb['port'] : $request->getPort(),
+                'scheme' => $reverbHost ? $reverb['scheme'] : $request->getScheme(),
                 'auth_endpoint' => route('api.v1.realtime.auth', absolute: false),
             ] : null,
             'uploads' => ['max_file_size_bytes' => (int) config('api_v1.max_file_size_bytes')],

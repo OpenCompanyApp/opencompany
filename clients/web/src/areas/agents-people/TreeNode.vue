@@ -29,7 +29,7 @@
         <!-- Avatar -->
         <AgentAvatar
           :user="nodeAsUser"
-          :src="node.avatar || undefined"
+          :src="node.avatar_url || undefined"
           :size="depth === 0 ? 'lg' : 'md'"
           :show-status="node.type === 'agent'"
           :show-tooltip="false"
@@ -47,8 +47,8 @@
               ]"
             />
 
-            <Link
-              :href="memberUrl(node)"
+            <RouterLink
+              :to="memberUrl(node)"
               :class="[
                 'font-medium truncate hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors duration-150',
                 depth === 0
@@ -58,17 +58,17 @@
               @click.stop
             >
               {{ node.name }}
-            </Link>
+            </RouterLink>
 
             <!-- Agent type badge -->
             <span
-              v-if="node.type === 'agent' && node.agentType"
+              v-if="node.type === 'agent' && node.agent_type"
               :class="[
                 'shrink-0 px-1.5 py-0.5 rounded text-[10px] font-medium',
-                agentTypeColor(node.agentType),
+                agentTypeColor(node.agent_type),
               ]"
             >
-              {{ formatAgentType(node.agentType) }}
+              {{ formatAgentType(node.agent_type) }}
             </span>
 
             <!-- Human badge -->
@@ -82,10 +82,10 @@
 
           <!-- Secondary info -->
           <p
-            v-if="node.currentTask"
+            v-if="node.current_task"
             class="text-xs text-neutral-500 dark:text-neutral-400 truncate mt-0.5"
           >
-            {{ node.currentTask }}
+            {{ node.current_task }}
           </p>
           <p
             v-else-if="node.type === 'human' && node.email"
@@ -139,28 +139,14 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import { useWorkspace } from '@/composables/useWorkspace'
-import Icon from '@/Components/shared/Icon.vue'
-import AgentAvatar from '@/Components/shared/AgentAvatar.vue'
+import { useAreaLinks } from './navigation'
+import type { OrgNode } from './hierarchy'
+import Icon from '@/components/shared/Icon.vue'
+import AgentAvatar from '@/components/shared/AgentAvatar.vue'
 
 defineOptions({ name: 'TreeNode' })
 
-const { memberUrl } = useWorkspace()
-
-interface OrgNode {
-  id: string
-  name: string
-  avatar: string | null
-  type: 'human' | 'agent'
-  agentType: string | null
-  status: string | null
-  currentTask: string | null
-  email: string | null
-  isEphemeral: boolean | null
-  managerId: string | null
-  children: OrgNode[]
-}
+const { memberUrl } = useAreaLinks()
 
 const props = defineProps<{
   node: OrgNode
@@ -180,9 +166,10 @@ const nodeAsUser = computed(() => ({
   id: props.node.id,
   name: props.node.name,
   type: props.node.type,
-  agentType: props.node.agentType,
-  status: props.node.status,
-  currentTask: props.node.currentTask,
+  avatar: props.node.avatar_url ?? undefined,
+  agentType: props.node.agent_type ?? undefined,
+  status: props.node.status ?? undefined,
+  currentTask: props.node.current_task ?? undefined,
 }))
 
 const agentTypeColor = (type: string | null): string => {

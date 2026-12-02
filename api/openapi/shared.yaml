@@ -41,6 +41,14 @@ components:
       schema:
         type: string
       description: URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
+      description: >
+        Retry the same payload with this key within 24 hours to replay the committed 201 response.
+        A different payload or concurrent creation with the same key returns 409 conflict.
     WorkspaceId:
       name: workspace
       in: path

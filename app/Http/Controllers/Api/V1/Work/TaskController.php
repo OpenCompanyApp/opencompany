@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Work;
 
 use App\Domain\Work\Application\ManageTasks;
 use App\Domain\Work\Application\UnknownTaskReference;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Work\TaskListRequest;
 use App\Http\Requests\V1\Work\TaskTransitionRequest;
@@ -64,7 +65,7 @@ class TaskController
         );
     }
 
-    public function store(TaskWriteRequest $request, ReplayWorkCreation $replay): JsonResponse
+    public function store(TaskWriteRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $data = $this->taskInput($request->validated());
         $data['requesterId'] = (string) $request->actor()->id;

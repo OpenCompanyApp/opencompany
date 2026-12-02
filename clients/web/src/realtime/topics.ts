@@ -3,7 +3,7 @@ import type { PresenceStatus } from '@/types'
 export interface PresenceMember {
     id: string
     name?: string
-    presence?: PresenceStatus
+    presence?: PresenceStatus | null
 }
 
 export type PresenceEvent =
@@ -14,8 +14,7 @@ export type PresenceEvent =
 export interface AgentStatusEvent {
     id: string
     status: string | null
-    /** Legacy Reverb payload key, documented in the realtime appendix. */
-    currentTask: string | null
+    current_task: string | null
 }
 
 interface TaskEvent {
@@ -33,8 +32,11 @@ function privateTopic<Params, Event>(channel: (params: Params) => string, event:
 }
 
 export const topics = {
+    'workspace.agent.updated': privateTopic<{ workspaceId: string }, { id: string }>(
+        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.updated',
+    ),
     'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.AgentStatusUpdated',
+        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.status.updated',
     ),
     'workspace.task.updated': privateTopic<{ workspaceId: string }, TaskEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.task.updated',
@@ -48,7 +50,7 @@ export const topics = {
     'workspace.presence': {
         kind: 'presence' as const,
         channel: ({ workspaceId }: { workspaceId: string }) => `workspace.${workspaceId}.online`,
-        event: 'App\\Events\\UserPresenceUpdated',
+        event: 'person.presence_updated',
         payload: undefined as PresenceEvent | undefined,
     },
 }

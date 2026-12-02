@@ -129,6 +129,8 @@
         :agents="agents"
         :loading="loading"
         :load-error="loadError"
+        :can-spawn="canSpawn"
+        @spawn-agent="$emit('spawnAgent')"
       />
     </slot>
 
@@ -177,7 +179,9 @@ defineProps<{
   loading: boolean
   loadError: boolean
   userStatus: PresenceStatus
+  canSpawn: boolean
 }>()
+defineEmits<{ spawnAgent: [] }>()
 const collapsed = defineModel<boolean>('collapsed', { default: false })
 const { isAdmin, workspaces } = useCurrentWorkspace()
 const { data: session } = useSession()

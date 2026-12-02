@@ -34,6 +34,7 @@
                 ? 'bg-amber-500'
                 : 'bg-neutral-300 dark:bg-neutral-600'
             ]"
+            :disabled="!canManage || saving"
             @click="handleMustWaitChange"
           >
             <span
@@ -55,7 +56,7 @@
         <template v-for="(group, idx) in groupedTools" :key="group.name">
           <!-- Separator between integration and built-in tools -->
           <div
-            v-if="!group.isIntegration && idx > 0 && groupedTools[idx - 1].isIntegration"
+            v-if="!group.is_integration && idx > 0 && groupedTools[idx - 1].is_integration"
             class="flex items-center gap-3 pt-2 pb-1"
           >
             <div class="flex-1 border-t border-neutral-200 dark:border-neutral-700" />
@@ -66,7 +67,7 @@
           <div
             :class="[
               'bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden',
-              group.isIntegration && !isIntegrationEnabled(group.name) ? 'opacity-50' : ''
+              group.is_integration && !isIntegrationEnabled(group.name) ? 'opacity-50' : ''
             ]"
           >
           <!-- Group header -->
@@ -74,13 +75,13 @@
             <button
               type="button"
               class="flex-1 px-4 py-3 flex items-center gap-3 hover:bg-neutral-100 dark:hover:bg-neutral-700/50 transition-colors"
-              @click="group.isIntegration && !isIntegrationEnabled(group.name) ? undefined : toggleGroup(group.name)"
+              @click="group.is_integration && !isIntegrationEnabled(group.name) ? undefined : toggleGroup(group.name)"
             >
               <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-neutral-200 dark:bg-neutral-700/50">
                 <Icon
-                  :name="group.logo || group.icon"
+                  :name="group.logo_url || group.icon"
                   :class="[
-                    group.logo ? 'w-5 h-5' : 'w-4 h-4 text-neutral-600 dark:text-neutral-300'
+                    group.logo_url ? 'w-5 h-5' : 'w-4 h-4 text-neutral-600 dark:text-neutral-300'
                   ]"
                 />
               </div>
@@ -97,7 +98,7 @@
                   {{ group.tools.filter(t => t.enabled).length }}/{{ group.tools.length }}
                 </span>
                 <Icon
-                  v-if="!group.isIntegration || isIntegrationEnabled(group.name)"
+                  v-if="!group.is_integration || isIntegrationEnabled(group.name)"
                   name="ph:caret-right"
                   :class="[
                     'w-4 h-4 text-neutral-400 dark:text-neutral-500 transition-transform',
@@ -109,7 +110,7 @@
 
             <!-- Integration master toggle -->
             <button
-              v-if="group.isIntegration"
+              v-if="group.is_integration"
               type="button"
               role="switch"
               :aria-checked="isIntegrationEnabled(group.name)"
@@ -119,6 +120,7 @@
                   ? 'bg-green-500'
                   : 'bg-neutral-300 dark:bg-neutral-600'
               ]"
+              :disabled="!editable || saving"
               @click.stop="toggleIntegration(group.name)"
             >
               <span
@@ -131,7 +133,7 @@
           </div>
 
           <!-- Group tools (collapsible) -->
-          <div v-if="expandedGroups[group.name] && (!group.isIntegration || isIntegrationEnabled(group.name))" class="divide-y divide-neutral-200 dark:divide-neutral-700 border-t border-neutral-200 dark:border-neutral-700">
+          <div v-if="expandedGroups[group.name] && (!group.is_integration || isIntegrationEnabled(group.name))" class="divide-y divide-neutral-200 dark:divide-neutral-700 border-t border-neutral-200 dark:border-neutral-700">
             <div
               v-for="tool in group.tools"
               :key="tool.id"
@@ -172,7 +174,7 @@
                     {{ tool.type }}
                   </span>
                   <span
-                    v-if="tool.enabled && tool.requiresApproval"
+                    v-if="tool.enabled && tool.requires_approval"
                     class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
                   >
                     Approval required
@@ -194,19 +196,22 @@
                   <button
                     type="button"
                     role="switch"
-                    :aria-checked="tool.requiresApproval"
+                    :aria-checked="tool.requires_approval"
                     :class="[
                       'relative inline-flex h-5 w-9 items-center rounded-full transition-colors',
-                      tool.requiresApproval
+                      tool.requires_approval
                         ? 'bg-amber-500'
                         : 'bg-neutral-300 dark:bg-neutral-600'
                     ]"
-                    @click="toggleApproval(tool)"
+
+          :disabled="!editable || saving"
+
+          @click="toggleApproval(tool)"
                   >
                     <span
                       :class="[
                         'inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform',
-                        tool.requiresApproval ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                        tool.requires_approval ? 'translate-x-[18px]' : 'translate-x-[3px]'
                       ]"
                     />
                   </button>
@@ -223,7 +228,10 @@
                       ? 'bg-green-500'
                       : 'bg-neutral-300 dark:bg-neutral-600'
                   ]"
-                  @click="toggleTool(tool)"
+
+          :disabled="!editable || saving"
+
+          @click="toggleTool(tool)"
                 >
                   <span
                     :class="[
@@ -249,6 +257,7 @@
         <button
           type="button"
           class="px-3 py-1.5 text-xs font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+          :disabled="!editable || saving"
           @click="saveToolPermissions"
         >
           Save tool permissions
@@ -263,12 +272,12 @@
         <span
           :class="[
             'text-[11px] font-medium px-2 py-0.5 rounded',
-            vfsPolicy?.interfaceEnabled
+            vfsPolicy?.interface_enabled
               ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
               : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
           ]"
         >
-          {{ vfsPolicy?.interfaceEnabled ? 'Enabled' : 'Disabled' }}
+          {{ vfsPolicy?.interface_enabled ? 'Enabled' : 'Disabled' }}
         </span>
       </div>
       <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-3">
@@ -346,6 +355,7 @@
           <button
             type="button"
             class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+            :disabled="!editable || saving"
             @click="selectAllChannels"
           >
             Select all
@@ -354,6 +364,7 @@
           <button
             type="button"
             class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+            :disabled="!editable || saving"
             @click="clearChannels"
           >
             Clear (unrestricted)
@@ -369,6 +380,7 @@
               type="checkbox"
               :checked="localChannelIds.includes(ch.id)"
               class="rounded border-neutral-300 dark:border-neutral-600 text-neutral-900 dark:text-white"
+              :disabled="!editable || saving"
               @change="toggleChannel(ch.id)"
             />
             <span class="text-sm text-neutral-700 dark:text-neutral-300">
@@ -383,6 +395,7 @@
           <button
             type="button"
             class="px-3 py-1.5 text-xs font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+            :disabled="!editable || saving"
             @click="saveChannelPermissions"
           >
             Save channel access
@@ -414,6 +427,7 @@
           <button
             type="button"
             class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+            :disabled="!editable || saving"
             @click="selectAllFolders"
           >
             Select all
@@ -422,6 +436,7 @@
           <button
             type="button"
             class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+            :disabled="!editable || saving"
             @click="clearFolders"
           >
             Clear (unrestricted)
@@ -437,6 +452,7 @@
               type="checkbox"
               :checked="localFolderIds.includes(folder.id)"
               class="rounded border-neutral-300 dark:border-neutral-600 text-neutral-900 dark:text-white"
+              :disabled="!editable || saving"
               @change="toggleFolder(folder.id)"
             />
             <Icon name="ph:folder" class="w-4 h-4 text-neutral-400 dark:text-neutral-500" />
@@ -450,6 +466,7 @@
           <button
             type="button"
             class="px-3 py-1.5 text-xs font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+            :disabled="!editable || saving"
             @click="saveFolderPermissions"
           >
             Save folder access
@@ -495,7 +512,10 @@
                 ? 'bg-green-500'
                 : 'bg-neutral-300 dark:bg-neutral-600'
             ]"
-            @click="toggleFileFolderUnrestricted"
+
+          :disabled="!editable || saving"
+
+          @click="toggleFileFolderUnrestricted"
           >
             <span
               :class="[
@@ -512,6 +532,7 @@
             <button
               type="button"
               class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+              :disabled="!editable || saving"
               @click="selectAllFileFolders"
             >
               Select all
@@ -520,6 +541,7 @@
             <button
               type="button"
               class="text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200"
+              :disabled="!editable || saving"
               @click="clearFileFolders"
             >
               Clear (home folder only)
@@ -536,6 +558,7 @@
                 type="checkbox"
                 :checked="localFileFolderIds.includes(folder.id)"
                 class="rounded border-neutral-300 dark:border-neutral-600 text-neutral-900 dark:text-white"
+                :disabled="!editable || saving"
                 @change="toggleFileFolder(folder.id)"
               />
               <Icon name="ph:folder" class="w-4 h-4 text-neutral-400 dark:text-neutral-500" />
@@ -551,6 +574,7 @@
           <button
             type="button"
             class="px-3 py-1.5 text-xs font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
+            :disabled="!editable || saving"
             @click="saveFileFolderPermissions"
           >
             Save file access
@@ -564,81 +588,39 @@
 
 <script setup lang="ts">
 import { ref, computed, reactive, watch } from 'vue'
-import Icon from '@/Components/shared/Icon.vue'
-import type { AgentCapability } from '@/types'
+import Icon from '@/components/shared/Icon.vue'
+import type { AgentOverview } from './queries'
+import type { components } from '@/api/schema'
 
-interface ChannelInfo {
-  id: string
-  name: string
-  type: string
-}
+type AgentCapability = components['schemas']['AgentToolDecision']
 
-interface FolderInfo {
-  id: string
-  title: string
-}
-
-interface FileFolderNode {
-  id: string
-  name: string
-  parentId: string | null
-  children: FileFolderNode[]
-}
-
-interface FlatFileFolder {
-  id: string
-  name: string
-  depth: number
-}
-
-interface AppGroupInfo {
-  name: string
-  description: string
-  icon: string
-  logo?: string
-  isIntegration?: boolean
-}
-
-interface VfsPolicyRow {
-  mount: string
-  path: string
-  scope: string
-  actions: string[]
-  approval: string
-  status: 'enabled' | 'limited' | 'blocked'
-  reason?: string | null
-}
-
-interface VfsPolicy {
-  interfaceEnabled: boolean
-  summary: string[]
-  rows: VfsPolicyRow[]
-}
+type FileFolderNode = components['schemas']['AgentFileFolder']
+type FlatFileFolder = { id: string; name: string; depth: number }
 
 const props = defineProps<{
+  editable: boolean
+  canManage: boolean
   capabilities: AgentCapability[]
-  appGroups: AppGroupInfo[]
-  vfsPolicy?: VfsPolicy | null
+  appGroups: AgentOverview['tool_groups']
+  vfsPolicy?: AgentOverview['vfs_policy'] | null
   enabledIntegrations: string[]
   mustWaitForApproval: boolean
   channelPermissions: string[]
   folderPermissions: string[]
   fileFolderPermissions: string[]
-  agentChannels: ChannelInfo[]
-  documentFolders: FolderInfo[]
+  agentChannels: AgentOverview['channels']
+  documentFolders: AgentOverview['document_folders']
   fileFolders: FileFolderNode[]
-}>()
-
-const emit = defineEmits<{
-  updateMustWaitForApproval: [value: boolean]
-  updateIntegrations: [integrations: string[]]
-  updateToolPermissions: [tools: { scopeKey: string; permission: string; requiresApproval: boolean }[]]
-  updateChannelPermissions: [channels: string[]]
-  updateFolderPermissions: [folders: string[]]
-  updateFileFolderPermissions: [folders: string[]]
+  onApprovalChange: (value: boolean) => Promise<unknown>
+  onIntegrationsChange: (keys: string[]) => Promise<unknown>
+  onToolGrantsChange: (grants: components['schemas']['AgentToolGrantSet']['grants']) => Promise<unknown>
+  onChannelsChange: (keys: string[]) => Promise<unknown>
+  onFoldersChange: (keys: string[]) => Promise<unknown>
+  onFileFoldersChange: (keys: string[]) => Promise<unknown>
 }>()
 
 // Local state
+const saving = ref(false)
 const localMustWait = ref(props.mustWaitForApproval)
 const localTools = ref<AgentCapability[]>(props.capabilities.map(c => ({ ...c })))
 const localChannelIds = ref<string[]>([...props.channelPermissions])
@@ -679,8 +661,8 @@ interface ToolGroup {
   name: string
   description: string
   icon: string
-  logo?: string
-  isIntegration: boolean
+  logo_url?: string | null
+  is_integration: boolean
   tools: AgentCapability[]
 }
 
@@ -697,11 +679,11 @@ const groupedTools = computed<ToolGroup[]>(() => {
         name: appGroup.name,
         description: appGroup.description,
         icon: appGroup.icon,
-        logo: appGroup.logo,
-        isIntegration: !!appGroup.isIntegration,
+        logo_url: appGroup.logo_url,
+        is_integration: !!appGroup.is_integration,
         tools,
       }
-      if (appGroup.isIntegration) {
+      if (appGroup.is_integration) {
         integrations.push(group)
       } else {
         builtIn.push(group)
@@ -717,7 +699,7 @@ const groupedTools = computed<ToolGroup[]>(() => {
       name: 'other',
       description: 'Other tools',
       icon: 'ph:puzzle-piece',
-      isIntegration: false,
+      is_integration: false,
       tools: ungrouped,
     })
   }
@@ -735,21 +717,33 @@ const toggleGroup = (name: string) => {
   expandedGroups[name] = !expandedGroups[name]
 }
 
-const toggleIntegration = (name: string) => {
-  const idx = localIntegrations.value.indexOf(name)
-  if (idx >= 0) {
-    localIntegrations.value.splice(idx, 1)
-    expandedGroups[name] = false
-  } else {
-    localIntegrations.value.push(name)
+// Keep draft state until the server confirms the replacement. Parent owns errors.
+async function saveChange(action: () => Promise<unknown>, settled: () => void = () => {}) {
+  if (saving.value) return
+  saving.value = true
+  try {
+    await action()
+    settled()
+  } catch {
+    // The failed draft remains available for retry.
+  } finally {
+    saving.value = false
   }
-  emit('updateIntegrations', [...localIntegrations.value])
+}
+
+const toggleIntegration = (name: string) => {
+  const keys = localIntegrations.value.includes(name)
+    ? localIntegrations.value.filter(key => key !== name)
+    : [...localIntegrations.value, name]
+  void saveChange(() => props.onIntegrationsChange(keys), () => {
+    localIntegrations.value = keys
+    if (!keys.includes(name)) expandedGroups[name] = false
+  })
 }
 
 // Watch for prop changes
 watch(() => props.capabilities, (newCaps) => {
-  localTools.value = newCaps.map(c => ({ ...c }))
-  toolsDirty.value = false
+  if (!toolsDirty.value) localTools.value = newCaps.map(c => ({ ...c }))
 }, { deep: true })
 
 watch(() => props.enabledIntegrations, (newIntegrations) => {
@@ -757,18 +751,15 @@ watch(() => props.enabledIntegrations, (newIntegrations) => {
 })
 
 watch(() => props.channelPermissions, (newIds) => {
-  localChannelIds.value = [...newIds]
-  channelsDirty.value = false
+  if (!channelsDirty.value) localChannelIds.value = [...newIds]
 })
 
 watch(() => props.folderPermissions, (newIds) => {
-  localFolderIds.value = [...newIds]
-  foldersDirty.value = false
+  if (!foldersDirty.value) localFolderIds.value = [...newIds]
 })
 
 watch(() => props.fileFolderPermissions, (newIds) => {
-  localFileFolderIds.value = [...newIds]
-  fileFoldersDirty.value = false
+  if (!fileFoldersDirty.value) localFileFolderIds.value = [...newIds]
 })
 
 watch(() => props.mustWaitForApproval, (newVal) => {
@@ -779,23 +770,25 @@ watch(() => props.mustWaitForApproval, (newVal) => {
 // Tool toggles
 const toggleTool = (tool: AgentCapability) => {
   tool.enabled = !tool.enabled
-  if (!tool.enabled) tool.requiresApproval = false
+  if (!tool.enabled) tool.requires_approval = false
   toolsDirty.value = true
 }
 
 const toggleApproval = (tool: AgentCapability) => {
-  tool.requiresApproval = !tool.requiresApproval
+  tool.requires_approval = !tool.requires_approval
   toolsDirty.value = true
 }
 
 const saveToolPermissions = () => {
   const tools = localTools.value.map(t => ({
-    scopeKey: t.id,
-    permission: t.enabled ? 'allow' : 'deny',
-    requiresApproval: t.requiresApproval,
+    scope_key: t.id,
+    permission: t.enabled ? 'allow' as const : 'deny' as const,
+    requires_approval: t.requires_approval,
   }))
-  emit('updateToolPermissions', tools)
-  toolsDirty.value = false
+  void saveChange(() => props.onToolGrantsChange(tools), () => {
+    toolsDirty.value = false
+    localTools.value = props.capabilities.map(tool => ({ ...tool }))
+  })
 }
 
 // Channel toggles
@@ -820,8 +813,7 @@ const clearChannels = () => {
 }
 
 const saveChannelPermissions = () => {
-  emit('updateChannelPermissions', [...localChannelIds.value])
-  channelsDirty.value = false
+  void saveChange(() => props.onChannelsChange([...localChannelIds.value]), () => { channelsDirty.value = false })
 }
 
 // Folder toggles
@@ -846,8 +838,7 @@ const clearFolders = () => {
 }
 
 const saveFolderPermissions = () => {
-  emit('updateFolderPermissions', [...localFolderIds.value])
-  foldersDirty.value = false
+  void saveChange(() => props.onFoldersChange([...localFolderIds.value]), () => { foldersDirty.value = false })
 }
 
 // File folder toggles
@@ -884,12 +875,11 @@ const clearFileFolders = () => {
 }
 
 const saveFileFolderPermissions = () => {
-  emit('updateFileFolderPermissions', [...localFileFolderIds.value])
-  fileFoldersDirty.value = false
+  void saveChange(() => props.onFileFoldersChange([...localFileFolderIds.value]), () => { fileFoldersDirty.value = false })
 }
 
 const handleMustWaitChange = () => {
-  localMustWait.value = !localMustWait.value
-  emit('updateMustWaitForApproval', localMustWait.value)
+  const next = !localMustWait.value
+  void saveChange(() => props.onApprovalChange(next), () => { localMustWait.value = next })
 }
 </script>

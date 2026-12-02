@@ -64,6 +64,7 @@ class Workspace extends Model
         return $this->members()->count() <= 1 ? 'personal' : 'team';
     }
 
+    /** @return HasMany<User, $this> */
     public function agents(): HasMany
     {
         return $this->hasMany(User::class, 'workspace_id')

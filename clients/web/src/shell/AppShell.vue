@@ -13,10 +13,11 @@ import { useWorkspaceRealtime } from '@/realtime/useWorkspaceRealtime'
 import { useAgentRoster } from './useAgentRoster'
 import { navigateToArea } from './nav'
 import { useWorkRealtime } from '@/areas/work/useWorkRealtime'
+import { SpawnAgentModal } from '@/areas/agents-people'
 
 const route = useRoute()
 const router = useRouter()
-const { workspace, id } = useCurrentWorkspace()
+const { workspace, id, role } = useCurrentWorkspace()
 const { realtime, currentPresence } = useWorkspaceRealtime(id)
 useWorkRealtime(id, realtime)
 const { agents, loading, loadError } = useAgentRoster(id, realtime)
@@ -24,16 +25,28 @@ const { commandPaletteOpen } = useKeyboardShortcuts()
 
 const sidebarCollapsed = ref(false)
 const mobileMenuOpen = ref(false)
+const spawnOpen = ref(false)
+const canSpawn = computed(() => !!role.value && role.value !== 'viewer')
+watch(id, () => { spawnOpen.value = false })
+function openSpawn() {
+    if (!canSpawn.value) return
+    mobileMenuOpen.value = false
+    spawnOpen.value = true
+}
 watch(() => route.fullPath, () => { mobileMenuOpen.value = false })
 const paletteAgents = computed(() => agents.value.map(agent => ({
     id: agent.id, name: agent.name, role: agent.agentType, status: agent.status,
 })))
 
+function openCreatedAgent(agent: { id: string }) {
+    if (workspace.value) void router.push({ name: 'agent', params: { ws: workspace.value.slug, id: agent.id } })
+}
+
 function handlePaletteAction(action: string) {
     if (!workspace.value) return
     const slug = workspace.value.slug
     switch (action) {
-        case 'spawn-agent': return navigateToArea(router, 'org', slug)
+        case 'spawn-agent': return openSpawn()
         case 'new-channel': return navigateToArea(router, 'chat', slug, { action: 'new-channel' })
         case 'new-document': return navigateToArea(router, 'docs', slug, { action: 'new' })
     }
@@ -67,6 +80,8 @@ function handlePaletteAction(action: string) {
         :loading="loading"
         :load-error="loadError"
         :user-status="currentPresence"
+        :can-spawn="canSpawn"
+        @spawn-agent="openSpawn"
       />
       <Slideover v-model:open="mobileMenuOpen" title="Workspace navigation" side="left" size="sm">
         <template #body>
@@ -77,6 +92,8 @@ function handlePaletteAction(action: string) {
             :loading="loading"
             :load-error="loadError"
             :user-status="currentPresence"
+        :can-spawn="canSpawn"
+        @spawn-agent="openSpawn"
           />
         </template>
       </Slideover>
@@ -94,9 +111,16 @@ function handlePaletteAction(action: string) {
     <CommandPalette
       v-model="commandPaletteOpen"
       :agents="paletteAgents"
+      :can-spawn="canSpawn"
       :show-mode-tabs="false"
       placeholder="Search commands and agents…"
       @action="handlePaletteAction"
+    />
+    <SpawnAgentModal
+      v-if="spawnOpen"
+      :key="id"
+      v-model:open="spawnOpen"
+      @spawn="openCreatedAgent"
     />
   </div>
 </template>

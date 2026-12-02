@@ -1,0 +1,98 @@
+tags:
+  - name: People
+    description: Human workspace members and self-reported presence.
+paths:
+  /workspaces/{workspace}/people:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: listWorkspacePeople
+      summary: List human workspace members ordered by name and ID
+      tags: [People]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Cursor'}
+        - {$ref: '../shared.yaml#/components/parameters/Limit'}
+      responses:
+        '200':
+          description: List human workspace members ordered by name and ID.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonPage'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/people/{person}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: person
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    get:
+      operationId: getWorkspacePerson
+      summary: Read a human workspace member
+      tags: [People]
+      responses:
+        '200':
+          description: Read a human workspace member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Person'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/people/me/presence:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    put:
+      operationId: updateMyPresence
+      summary: Record presence and refresh the member heartbeat
+      tags: [People]
+      parameters:
+        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PresenceUpdate'}
+      responses:
+        '204':
+          description: No content.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+components:
+  schemas:
+    PersonPage:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: {type: array, items: {$ref: '#/components/schemas/Person'}}
+        meta: {$ref: '../shared.yaml#/components/schemas/CursorMeta'}
+    Person:
+      type: object
+      additionalProperties: false
+      required: [id, name, email, avatar_url, presence, last_seen_at, created_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        email: {type: [string, 'null']}
+        avatar_url: {type: [string, 'null']}
+        presence: {type: [string, 'null']}
+        last_seen_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+    PresenceUpdate:
+      type: object
+      required: [presence]
+      properties:
+        presence: {type: string, enum: [online, away, busy, offline]}

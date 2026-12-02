@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\People\Application\UpdatePresence;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -77,20 +78,14 @@ class UserController extends Controller
         return $user;
     }
 
-    public function updatePresence(Request $request, string $id): User
+    public function updatePresence(Request $request, string $id, UpdatePresence $presence): User
     {
         // Only allow updating own presence
         if (auth()->id() !== $id) {
             abort(403);
         }
 
-        $user = $this->findWorkspaceUser($id);
-        $user->update([
-            'presence' => $request->input('presence'),
-            'last_active_at' => now(),
-        ]);
-
-        return $user;
+        return $presence->handle($this->findWorkspaceUser($id), $request->input('presence'));
     }
 
     public function activity(string $id): JsonResponse

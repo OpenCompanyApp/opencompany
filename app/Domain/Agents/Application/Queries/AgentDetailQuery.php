@@ -5,6 +5,8 @@ namespace App\Domain\Agents\Application\Queries;
 use App\Agents\Tools\ToolRegistry;
 use App\Domain\Knowledge\Application\ReadAgentPromptDocuments;
 use App\Models\Document;
+use App\Models\Channel;
+use App\Domain\Authorization\Application\AuthorizationService;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
@@ -26,12 +28,13 @@ class AgentDetailQuery
         private ToolRegistry $toolRegistry,
         private AgentPermissionService $permissions,
         private FileSystemService $files,
+        private AuthorizationService $authorization,
     ) {}
 
     /**
      * @return array<string, mixed>
      */
-    public function handle(Workspace $workspace, string $agentId): array
+    public function handle(Workspace $workspace, string $agentId, ?User $viewer = null): array
     {
         $agent = User::query()
             ->where('type', 'agent')
@@ -44,16 +47,25 @@ class AgentDetailQuery
             $agent
         );
 
+        $tasks = Task::where('workspace_id', $workspace->id)->where('agent_id', $agent->id);
+        $readable = null;
+        if ($viewer !== null) {
+            // Task previews can contain private conversation content.
+            $channels = Channel::where('workspace_id', $workspace->id)->get();
+            $readable = $channels->filter(fn (Channel $channel) => $this->authorization
+                ->decide($viewer, 'channel.read', $channel, workspace: $workspace, record: false)->allowed())
+                ->modelKeys();
+            $tasks->where(fn ($query) => $query->whereNull('channel_id')->orWhereIn('channel_id', $readable));
+        }
+
         /** @var object{total: int, completed: int}|null $taskStats */
-        $taskStats = Task::where('agent_id', $agent->id)
+        $taskStats = (clone $tasks)
             ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed")
             ->first();
 
-        $recentTasks = Task::where('agent_id', $agent->id)
-            ->with(['requester', 'steps'])
-            ->orderBy('created_at', 'desc')
-            ->limit(10)
-            ->get();
+        $recentTasks = $tasks->with(['requester', 'steps'])
+            ->orderByDesc('created_at')->orderByDesc('id')
+            ->limit(10)->get();
 
         $channelPermissions = $agent->channelPermissions()->where('permission', 'allow')->pluck('scope_key')->values();
         $folderPermissions = $agent->folderPermissions()->where('permission', 'allow')->pluck('scope_key')->values();
@@ -84,7 +96,10 @@ class AgentDetailQuery
             'mustWaitForApproval' => $agent->must_wait_for_approval ?? false,
             'awaitingApprovalId' => $agent->awaiting_approval_id,
             'managerId' => $agent->manager_id,
-            'manager' => $agent->manager ? [
+            'manager' => $agent->manager && (
+                $agent->manager->workspace_id === $workspace->id
+                || $workspace->members()->where('users.id', $agent->manager_id)->exists()
+            ) ? [
                 'id' => $agent->manager->id,
                 'name' => $agent->manager->name,
                 'type' => $agent->manager->type,
@@ -92,6 +107,7 @@ class AgentDetailQuery
                 'avatar' => $agent->manager->avatar,
             ] : null,
             'directReports' => $agent->directReports()
+                ->where('workspace_id', $workspace->id)
                 ->select('id', 'name', 'type', 'agent_type', 'status', 'avatar')
                 ->get(),
             'sleepingUntil' => $agent->sleeping_until,
@@ -111,7 +127,9 @@ class AgentDetailQuery
             'channelPermissions' => $channelPermissions,
             'folderPermissions' => $folderPermissions,
             'fileFolderPermissions' => $fileFolderPermissions,
-            'agentChannels' => $agent->channels()->get(['channels.id', 'channels.name', 'channels.type']),
+            'agentChannels' => $agent->channels()->where('channels.workspace_id', $workspace->id)
+                ->when($readable !== null, fn ($query) => $query->whereIn('channels.id', $readable ?? []))
+                ->get(['channels.id', 'channels.name', 'channels.type']),
             'documentFolders' => $documentFolders,
             'fileFolders' => $this->files->getFolderTree($workspace->id),
             'stats' => [

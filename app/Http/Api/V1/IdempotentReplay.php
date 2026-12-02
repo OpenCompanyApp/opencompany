@@ -1,20 +1,24 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1\Work;
+namespace App\Http\Api\V1;
 
-use App\Http\Api\V1\ApiProblem;
 use App\Http\Requests\V1\V1Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * HTTP idempotency for work creation. The record and its committed response
+ * HTTP idempotency for v1 creation. The resource and its replay receipt
  * share a transaction; a lost response can be replayed for 24 hours.
  */
-class ReplayWorkCreation
+class IdempotentReplay
 {
-    /** @param callable(): JsonResponse $create */
+    /**
+     * Call after the operation's authorization and workspace target checks,
+     * including on requests that may return an existing receipt.
+     *
+     * @param  callable(): JsonResponse  $create
+     */
     public function run(V1Request $request, callable $create): JsonResponse
     {
         $key = $request->header('Idempotency-Key');
@@ -25,11 +29,7 @@ class ReplayWorkCreation
         $scope = hash('sha256', json_encode([
             (string) $request->actor()->id, workspace()->id, $request->method(), $request->path(), $key,
         ], JSON_THROW_ON_ERROR));
-        // These create operations accept only scalar fields. Sorting makes
-        // repeated JSON requests independent of property ordering.
-        $payload = $request->validated();
-        ksort($payload);
-        $hash = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
+        $hash = hash('sha256', json_encode($this->canonicalize($request->validated()), JSON_THROW_ON_ERROR));
 
         return DB::transaction(function () use ($scope, $hash, $create): JsonResponse {
             if (DB::getDriverName() === 'pgsql'
@@ -37,6 +37,7 @@ class ReplayWorkCreation
                 throw new ApiProblem(409, 'conflict', 'A request with this idempotency key is in progress.');
             }
 
+            // Keep the existing table and hash format so deployed Work receipts survive the move.
             $records = DB::table('work_request_replays');
             $existing = (clone $records)->where('scope_hash', $scope)->where('expires_at', '>', now())->first();
             if ($existing) {
@@ -58,5 +59,20 @@ class ReplayWorkCreation
 
             return $response;
         });
+    }
+
+    /**
+     * Sort object fields recursively while preserving the order of lists.
+     *
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private function canonicalize(array $value): array
+    {
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return array_map(fn ($item) => is_array($item) ? $this->canonicalize($item) : $item, $value);
     }
 }

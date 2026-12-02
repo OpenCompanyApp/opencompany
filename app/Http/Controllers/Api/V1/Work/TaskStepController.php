@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Work;
 
 use App\Domain\Work\Application\ManageTasks;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Work\StepWriteRequest;
 use App\Http\Requests\V1\Work\WorkCursorRequest;
@@ -31,7 +32,7 @@ class TaskStepController
         return new TaskStepResource(Task::forWorkspace()->findOrFail($task)->steps()->findOrFail($step));
     }
 
-    public function store(StepWriteRequest $request, string $workspace, string $task, ReplayWorkCreation $replay): JsonResponse
+    public function store(StepWriteRequest $request, string $workspace, string $task, IdempotentReplay $replay): JsonResponse
     {
         Task::forWorkspace()->findOrFail($task);
 

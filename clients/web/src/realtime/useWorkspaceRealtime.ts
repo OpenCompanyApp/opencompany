@@ -1,13 +1,20 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
-import { useClientConfig, useSession } from '@/session/runtime'
+import { useClientConfig, useRuntime, useSession } from '@/session/runtime'
 import { connectRealtime } from '.'
 import type { createRealtime } from './adapter'
 import { useToast } from '@/composables/useToast'
 import { applyPresence } from './adapter'
 import type { PresenceMember } from './topics'
+import { personKey } from '@/areas/agents-people/queries'
+import { usePresence } from '@/areas/agents-people/usePresence'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 
 /** Owns the socket for a mounted session and releases workspace listeners on switches. */
 export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
+    const { queries } = useRuntime()
+    const { role } = useCurrentWorkspace()
+    const canPublish = computed(() => !!role.value && role.value !== 'viewer')
+    const localPresence = usePresence(workspaceId, canPublish)
     const { data: config } = useClientConfig()
     const { data: session, refetch } = useSession()
     const userId = computed(() => session.value?.user.id)
@@ -40,12 +47,12 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
         if (!connection || !id) return
         cleanup(connection.subscribe('workspace.presence', { workspaceId: id }, event => {
             onlineUsers.value = applyPresence(onlineUsers.value, event)
+            if (event.type === 'updated') void queries.invalidateQueries({ queryKey: personKey(id) })
         }))
+        cleanup(connection.onReconnect(() => { void queries.invalidateQueries({ queryKey: personKey(id) }) }))
     }, { immediate: true })
-
-    // TODO (agents/people area): add the versioned presence write endpoint and
-    // restore activity-driven away state and heartbeat. Reverb owns the roster today.
     const currentPresence = computed(() => {
+        if (canPublish.value) return localPresence.value
         const self = userId.value ? onlineUsers.value.get(userId.value) : undefined
         return self?.presence === 'away' || self?.presence === 'busy' ? self.presence : self ? 'online' : 'offline'
     })

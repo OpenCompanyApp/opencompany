@@ -1,47 +1,31 @@
 import { computed, watch, type Ref } from 'vue'
-import { useQuery } from '@tanstack/vue-query'
-import type { components } from '@/api/schema'
-import { requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
-import { workspaceKey } from '@/session/queries'
-import { invalidateResource, patchRecord } from '@/realtime/cache'
+import { agentKey, agentDetailKey, useAgentDirectory, type Agent } from '@/areas/agents-people/queries'
 import type { createRealtime } from '@/realtime/adapter'
 import type { User } from '@/types'
-
-type Agent = components['schemas']['Agent']
-export const agentRosterKey = (id: string) => [...workspaceKey(id), 'agents', 'rail'] as const
+import { patchRecord } from '@/realtime/cache'
 
 export function useAgentRoster(workspaceId: Ref<string | undefined>, realtime: Ref<ReturnType<typeof createRealtime> | undefined>) {
-    const { api, queries } = useRuntime()
-    const roster = useQuery({
-        queryKey: computed(() => agentRosterKey(workspaceId.value ?? '')),
-        enabled: computed(() => !!workspaceId.value),
-        queryFn: async ({ queryKey: [, workspace], signal }) => {
-            const agents: Agent[] = []
-            let cursor: string | undefined
-            do {
-                const page = requireData(await api.GET('/workspaces/{workspace}/agents', {
-                    params: { path: { workspace }, query: { cursor } },
-                    signal,
-                }))
-                agents.push(...page.data)
-                cursor = page.meta.next_cursor ?? undefined
-            } while (cursor)
-            return agents
-        },
-    })
-
+    const { queries } = useRuntime()
+    const roster = useAgentDirectory(workspaceId)
     watch([workspaceId, realtime], ([id, connection], _, cleanup) => {
         if (!id || !connection) return
-        const key = agentRosterKey(id)
+        const prefix = agentKey(id)
+        const rosterKey = [...prefix, 'rail'] as const
         cleanup(connection.subscribe('workspace.agent.status', { workspaceId: id }, event => {
-            const items = patchRecord<Agent>(queries, key, event.id, { status: event.status, current_task: event.currentTask })
-            // A previously unloaded agent signals a roster change rather than a partial record.
-            if (!items?.some(agent => agent.id === event.id) || queries.isFetching({ queryKey: key })) {
-                void invalidateResource(queries, key)
+            const { id: agent, status, current_task } = event
+            const fields = { status, current_task }
+            const patched = patchRecord<Agent>(queries, rosterKey, agent, fields)
+            queries.setQueryData<Agent>(agentDetailKey(id, agent), old => old ? { ...old, ...fields } : undefined)
+            if (!patched?.some(record => record.id === agent) || queries.isFetching({ queryKey: rosterKey })) {
+                void queries.invalidateQueries({ queryKey: rosterKey, exact: true })
             }
         }))
-        cleanup(connection.onReconnect(() => { void invalidateResource(queries, key) }))
+        cleanup(connection.subscribe('workspace.agent.updated', { workspaceId: id }, event => {
+            void queries.invalidateQueries({ queryKey: rosterKey, exact: true })
+            void queries.invalidateQueries({ queryKey: agentDetailKey(id, event.id) })
+        }))
+        cleanup(connection.onReconnect(() => { void queries.invalidateQueries({ queryKey: prefix }) }))
     }, { immediate: true })
 
     const agents = computed<User[]>(() => (roster.data.value ?? [])

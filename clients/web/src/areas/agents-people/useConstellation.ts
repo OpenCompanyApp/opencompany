@@ -7,25 +7,13 @@ import {
   EDGE, PARTICLE, STARFIELD, LABEL, FORCE, getTheme,
   shortenBrain, AGENT_TYPE_ICONS,
   type ConstellationTheme,
-} from '@/Components/org/constellation.config'
+} from './constellation.config'
 import type { AgentStatus } from '@/types'
 
 // ---- Types ----
 
-export interface ConstellationNode {
-  id: string
-  name: string
-  avatar: string | null
-  type: 'human' | 'agent'
-  agentType: string | null
-  brain?: string | null
-  status: string | null
-  currentTask: string | null
-  email: string | null
-  isEphemeral: boolean | null
-  managerId: string | null
-  children: ConstellationNode[]
-}
+import type { OrgNode as ConstellationNode } from './hierarchy'
+export type { OrgNode as ConstellationNode } from './hierarchy'
 
 interface SimNode extends SimulationNodeDatum {
   id: string
@@ -64,9 +52,10 @@ export function useConstellation(
   canvasContainer: Ref<HTMLElement | null>,
   nodes: Ref<ConstellationNode[]>,
   isDark: Ref<boolean>,
-  onNodeClick: (id: string) => void,
+  onNodeClick: (node: ConstellationNode) => void,
   onNodeHover: (node: ConstellationNode | null, x: number, y: number) => void,
 ) {
+  let disposed = false
   let app: Application | null = null
   let simulation: ReturnType<typeof forceSimulation<SimNode>> | null = null
   let animationFrame: number | null = null
@@ -105,8 +94,8 @@ export function useConstellation(
     const height = el.clientHeight
     theme = getTheme(isDark.value)
 
-    app = new Application()
-    await app.init({
+    const renderer = new Application()
+    await renderer.init({
       width,
       height,
       backgroundColor: theme.bg,
@@ -115,6 +104,12 @@ export function useConstellation(
       autoDensity: true,
     })
 
+    if (disposed) {
+      renderer.destroy(true, { children: true })
+      return
+    }
+
+    app = renderer
     el.appendChild(app.canvas as HTMLCanvasElement)
 
     worldContainer = new Container()
@@ -137,6 +132,7 @@ export function useConstellation(
     edgeLayer.addChild(edgeGraphics)
 
     await createNodeVisuals()
+    if (disposed) return
     // Initial draw of all node graphics
     for (const simNode of simNodes) {
       const visual = nodeVisuals.get(simNode.id)
@@ -198,13 +194,13 @@ export function useConstellation(
       for (const node of list) {
         const radius = node.type === 'human'
           ? NODE_RADIUS.human
-          : node.agentType === 'manager'
+          : node.agent_type === 'manager'
             ? NODE_RADIUS.manager
             : NODE_RADIUS.default
 
         const colorKey = node.type === 'human'
           ? 'human'
-          : (node.agentType || 'default')
+          : (node.agent_type || 'default')
 
         simNodes.push({
           id: node.id,
@@ -221,8 +217,8 @@ export function useConstellation(
 
     const nodeMap = new Map(simNodes.map(n => [n.id, n]))
     for (const node of simNodes) {
-      if (node.orgNode.managerId) {
-        const parent = nodeMap.get(node.orgNode.managerId)
+      if (node.orgNode.manager_id) {
+        const parent = nodeMap.get(node.orgNode.manager_id)
         if (parent) {
           simLinks.push({ source: parent, target: node })
         }
@@ -267,7 +263,7 @@ export function useConstellation(
       // Try to load avatar
       let avatarSprite: Sprite | null = null
       let avatarMask: Graphics | null = null
-      const avatarUrl = simNode.orgNode.avatar
+      const avatarUrl = simNode.orgNode.avatar_url
       if (avatarUrl) {
         try {
           const texture = await Assets.load(avatarUrl)
@@ -292,7 +288,12 @@ export function useConstellation(
       // Icon fallback (hidden if avatar loaded)
       const iconChar = simNode.orgNode.type === 'human'
         ? AGENT_TYPE_ICONS.human
-        : AGENT_TYPE_ICONS[simNode.orgNode.agentType || ''] || '?'
+        : AGENT_TYPE_ICONS[simNode.orgNode.agent_type || ''] || '?'
+
+      if (disposed) {
+        container.destroy({ children: true })
+        return
+      }
 
       const iconText = new Text({
         text: iconChar,
@@ -324,9 +325,9 @@ export function useConstellation(
       // Role label (e.g., "Manager", "Writer", "Owner")
       let roleText: Text | null = null
       const roleLabel = simNode.orgNode.type === 'human'
-        ? 'Owner'
-        : simNode.orgNode.agentType
-          ? simNode.orgNode.agentType.charAt(0).toUpperCase() + simNode.orgNode.agentType.slice(1)
+        ? 'Human'
+        : simNode.orgNode.agent_type
+          ? simNode.orgNode.agent_type.charAt(0).toUpperCase() + simNode.orgNode.agent_type.slice(1)
           : null
 
       if (roleLabel) {
@@ -647,7 +648,7 @@ export function useConstellation(
 
       visual.container.on('pointertap', (e) => {
         e.stopPropagation()
-        onNodeClick(simNode.orgNode.id)
+        onNodeClick(simNode.orgNode)
       })
     }
   }
@@ -690,6 +691,7 @@ export function useConstellation(
   // ---- Cleanup ----
 
   function destroy() {
+    disposed = true
     if (animationFrame != null) cancelAnimationFrame(animationFrame)
     simulation?.stop()
     resizeObserver?.disconnect()
