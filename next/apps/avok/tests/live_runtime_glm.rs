@@ -1,5 +1,5 @@
-//! Opt-in DM run with the actual Laravel queue worker, scoped runtime state,
-//! and live Z.ai transport. Messenger reads and writes use scratch fixtures.
+//! Exercise the database queue and DM tool loop with a deterministic provider
+//! in CI and, on demand, the actual Z.ai transport.
 
 mod support;
 
@@ -21,7 +21,7 @@ use app::{
             Approval, ApprovalHook, CallSlot, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
             ToolSpec,
         },
-        turns::{DeltaKind, DeltaSink},
+        turns::{DeltaKind, DeltaSink, ProviderTurn, TurnIdentity, TurnProvider},
         worker::{PreparedRun, ProcessAgentRun, RuntimeHost, RuntimeWorker},
     },
     models::{
@@ -38,7 +38,10 @@ use laravel::{
     time::Timestamp,
 };
 use net::{NetPolicy, SafeClient};
-use opencompany_ai::{Catalog, Credentials, Thinking, ToolCall};
+use opencompany_ai::{
+    AiError, Catalog, ChatRequest, Credentials, Event, Message, StopReason, Thinking, ToolCall,
+    Usage,
+};
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext};
 use serde_json::{Value, json};
 
@@ -54,6 +57,74 @@ struct LiveHost {
     network: SafeClient,
     encrypter: Encrypter,
     deltas: Arc<AtomicUsize>,
+    live: bool,
+}
+
+struct FakeProvider;
+
+#[async_trait]
+impl TurnProvider for FakeProvider {
+    fn identity(&self) -> TurnIdentity<'_> {
+        TurnIdentity {
+            requested_provider: "fixture",
+            requested_model: "fixture",
+            resolved_provider: "fixture",
+            resolved_model: "fixture",
+        }
+    }
+
+    fn output_limit(&self) -> u32 {
+        512
+    }
+
+    fn supports_tools(&self) -> bool {
+        true
+    }
+
+    fn estimate(&self, _: Usage) -> Option<f64> {
+        None
+    }
+
+    async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+        let (output, stop) = if let Some(Message::Tool { results }) = request.messages.last() {
+            assert_eq!(results.len(), 1);
+            assert_eq!(results[0].name, "read_channel");
+            let code = results[0].output["data"][0].as_str().expect("DM tool code");
+            (
+                Event::TextDelta {
+                    index: 0,
+                    delta: code.to_owned(),
+                },
+                StopReason::Stop,
+            )
+        } else {
+            (
+                Event::ToolCallEnd {
+                    index: 0,
+                    call: ToolCall {
+                        id: "fixture-read".into(),
+                        name: "read_channel".into(),
+                        arguments: json!({}),
+                        signature: None,
+                    },
+                },
+                StopReason::ToolCalls,
+            )
+        };
+        Ok(ProviderTurn::Streaming(Box::pin(
+            futures_util::stream::iter([
+                Ok(output),
+                Ok(Event::Usage {
+                    usage: Usage {
+                        input: 5,
+                        output: 2,
+                        ..Usage::default()
+                    },
+                }),
+                Ok(Event::Stop { reason: stop }),
+            ]),
+        )))
+    }
 }
 
 struct LiveChat;
@@ -146,7 +217,11 @@ impl RuntimeHost for LiveHost {
             network: &self.network,
             codex: self,
         };
-        let provider = resolver.resolve(scope, Some(MODEL_PROVIDER)).await?;
+        let provider: Box<dyn TurnProvider> = if self.live {
+            Box::new(resolver.resolve(scope, Some(MODEL_PROVIDER)).await?)
+        } else {
+            Box::new(FakeProvider)
+        };
         let workspace = scope.id();
         let channel = run.channel_id.as_deref().unwrap_or_default();
         let trigger = run.trigger_message_id.as_deref().unwrap_or_default();
@@ -163,7 +238,7 @@ impl RuntimeHost for LiveHost {
             instruction: prompt,
         }
         .assemble(
-            &provider.model,
+            provider.identity().resolved_model,
             Vec::new(),
             FrameBudget {
                 max_input_bytes: 4096,
@@ -176,7 +251,7 @@ impl RuntimeHost for LiveHost {
         let mut registry = ToolRegistry::new(*scope);
         register_chat_tools(&mut registry, Arc::new(LiveChat))?;
         Ok(PreparedRun {
-            provider: Box::new(provider),
+            provider,
             registry,
             frame,
             budgets: RunBudgets {
@@ -246,11 +321,24 @@ async fn streamed_dm_tool_call_through_database_worker() {
         "GLM_URL differs from the coding endpoint"
     );
 
+    verify_queued_dm(catalog, Some((key, url))).await;
+}
+
+#[tokio::test]
+async fn fake_streamed_dm_tool_call_through_database_worker() {
+    verify_queued_dm(Catalog::bundled().unwrap(), None).await;
+}
+
+/// Both providers enter through the same physical queue and chat trigger.
+async fn verify_queued_dm(catalog: Catalog, credentials: Option<(String, String)>) {
     support::ScratchDatabase::run(move |db| async move {
         assert!(db.migrate().status.success(), "Scratch database migrations failed");
         let key_material = Encrypter::generate_key(Cipher::Aes256Cbc);
         let encrypter = Encrypter::from_config(&App { key: Some(key_material.clone()), ..App::default() }).unwrap();
-        let credentials = encrypter.encrypt_string(&json!({"api_key": key, "url": url}).to_string()).unwrap();
+        let live = credentials.is_some();
+        let credentials = credentials.map(|(key, url)| {
+            encrypter.encrypt_string(&json!({"api_key": key, "url": url}).to_string()).unwrap()
+        });
         let workspace = Uuid::new_v4();
         sql_seed(&db, workspace, credentials).await;
         let delta_count = Arc::new(AtomicUsize::new(0));
@@ -259,7 +347,7 @@ async fn streamed_dm_tool_call_through_database_worker() {
             ("APP_URL", "http://localhost"),
             ("APP_KEY", key_material.as_str()),
             ("CACHE_STORE", "memory"),
-            ("DATABASE_URL", db.database_url()),
+            ("DATABASE_URL", db.url()),
             ("QUEUE_CONNECTION", "database"),
         ]);
         let worker = RuntimeWorker {
@@ -269,6 +357,7 @@ async fn streamed_dm_tool_call_through_database_worker() {
                 network: SafeClient::new(NetPolicy::new()).unwrap(),
                 encrypter: encrypter.clone(),
                 deltas: Arc::clone(&delta_count),
+                live,
             }),
             encrypter,
         };
@@ -311,7 +400,7 @@ async fn streamed_dm_tool_call_through_database_worker() {
 }
 
 /// Seed an isolated, existing-schema DM with a trigger and an earlier message.
-async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: String) {
+async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: Option<String>) {
     use laravel::db::sqlx;
     sqlx::query(
         "INSERT INTO workspaces (id, name, slug) VALUES ($1, 'Runtime live', 'runtime-live')",
@@ -355,14 +444,16 @@ async fn sql_seed(db: &support::ScratchDatabase, workspace: Uuid, credentials: S
     .execute(&db.pool)
     .await
     .unwrap();
-    sqlx::query(
-        "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
-        VALUES ('glm-provider', $1, $2, $3, true)",
-    )
-    .bind(workspace)
-    .bind(MODEL_PROVIDER)
-    .bind(credentials)
-    .execute(&db.pool)
-    .await
-    .unwrap();
+    if let Some(credentials) = credentials {
+        sqlx::query(
+            "INSERT INTO integration_settings (id, workspace_id, integration_id, config, enabled)
+            VALUES ('glm-provider', $1, $2, $3, true)",
+        )
+        .bind(workspace)
+        .bind(MODEL_PROVIDER)
+        .bind(credentials)
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    }
 }

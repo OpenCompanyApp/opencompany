@@ -80,9 +80,9 @@ impl<'a> ReplyStream<'a> {
         );
     }
 
-    /// Close a preview that was opened by a visible delta, including on early
-    /// return, pause or failure. Success requires committed response delivery.
-    pub(super) fn close(&self, delivered: bool) {
+    /// Close a preview that was opened by a visible delta. A normal stop can
+    /// deliver a response or yield control to the durable run state.
+    pub(super) fn close(&self, normal_stop: bool) {
         let (Some(route), Ok(mut preview)) = (&self.route, self.preview.lock()) else {
             return;
         };
@@ -94,7 +94,7 @@ impl<'a> ReplyStream<'a> {
         }
         self.send(
             route,
-            if delivered {
+            if normal_stop {
                 Ephemeral::StreamEnd
             } else {
                 Ephemeral::StreamFailed

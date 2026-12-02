@@ -215,6 +215,7 @@ impl ProcessAgentRun {
                     Ok(true) => reply.close(true),
                     Ok(false) => {
                         runtime::settle(&scope, lease, RunState::Waiting, None).await?;
+                        reply.close(true);
                     }
                     Err(_) => {
                         let state = if lease.attempt() < run.max_attempts {
@@ -239,9 +240,11 @@ impl ProcessAgentRun {
             Ok(TurnOutcome::Parked(_)) => {
                 runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
                     .await?;
+                reply.close(true);
             }
             Ok(TurnOutcome::Fenced) => {
                 runtime::settle(&scope, lease, RunState::Waiting, None).await?;
+                reply.close(true);
             }
             Err(TurnFailure::Provider(error)) => {
                 let retry = error.is_retryable() && lease.attempt() < run.max_attempts;
