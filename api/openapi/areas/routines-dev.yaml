@@ -377,8 +377,12 @@ components:
             const: "script"
         required: ["kind"]
       then:
+        properties:
+          script: {}
         required: ["script"]
       else:
+        properties:
+          instructions: {}
         required: ["instructions"]
     UpdateRoutineInput:
       type: "object"
@@ -403,6 +407,8 @@ components:
                 const: "script"
             required: ["kind"]
           then:
+            properties:
+              script: {}
             required: ["script"]
         - if:
             properties:
@@ -410,6 +416,8 @@ components:
                 const: "agent"
             required: ["kind"]
           then:
+            properties:
+              instructions: {}
             required: ["instructions"]
     RoutineAgent:
       type: "object"

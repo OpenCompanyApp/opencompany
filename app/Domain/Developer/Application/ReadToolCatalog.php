@@ -8,9 +8,9 @@ use App\Models\User;
 use App\Services\CodeApiDocGenerator;
 
 /**
- * Read-only catalog endpoint for agent tools and Code Mode documentation.
+ * Workspace inventory of agent tools and Code Mode documentation.
  *
- * This endpoint is for developer UI/documentation. Tool execution still flows
+ * The inventory is for reference and editor completion. Tool execution still flows
  * through ToolRegistry/IntegrationRuntime so displaying a tool here does not
  * grant permission to call it.
  */
@@ -18,7 +18,7 @@ final class ReadToolCatalog
 {
     public function __construct(private ToolRegistry $toolRegistry, private CodeApiDocGenerator $docGenerator) {}
 
-    /** @return array{groups: list<array<string, mixed>>, staticDocs: list<array<string, mixed>>} */
+    /** @return array{groups: array<int, array<string, mixed>>, staticDocs: array<int, array<string, mixed>>} */
     public function read(): array
     {
         // Use any workspace agent for schema extraction. Tool schemas are static

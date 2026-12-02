@@ -8,11 +8,13 @@ use Cron\CronExpression;
 /** Inputs for a read-only cron calculation, evaluated in the requested timezone. */
 final class SchedulePreviewRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function validationData(): array
     {
         return $this->query();
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [

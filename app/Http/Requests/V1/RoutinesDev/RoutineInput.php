@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 /** Validates the writable definition. Assignment is resolved in the tenant separately. */
 final class RoutineInput extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         $create = $this->isMethod('POST');

@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 /** Immutable source history. The detail projection adds source to the list metadata. */
 final class ScriptRevisionResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

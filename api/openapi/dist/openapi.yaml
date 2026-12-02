@@ -7688,9 +7688,13 @@ components:
         required:
           - kind
       then:
+        properties:
+          script: {}
         required:
           - script
       else:
+        properties:
+          instructions: {}
         required:
           - instructions
     UpdateRoutineInput:
@@ -7754,6 +7758,8 @@ components:
             required:
               - kind
           then:
+            properties:
+              script: {}
             required:
               - script
         - if:
@@ -7763,6 +7769,8 @@ components:
             required:
               - kind
           then:
+            properties:
+              instructions: {}
             required:
               - instructions
     RoutineRunResult:

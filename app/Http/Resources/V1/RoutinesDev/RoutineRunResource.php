@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
  */
 final class RoutineRunResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $error = $this->result['error'] ?? null;

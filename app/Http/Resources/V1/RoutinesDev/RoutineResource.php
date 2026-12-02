@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
  */
 final class RoutineResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         // Older rows can contain assignments from before reference validation.

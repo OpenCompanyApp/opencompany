@@ -151,6 +151,7 @@ class RoutinesDevContractTest extends TestCase
         $human = User::factory()->create();
         $agent = User::factory()->agent()->create();
         $active = $this->routine($agent, 'active');
+        $batch = $this->routine($agent, 'batch-active');
         $paused = $this->routine($agent, 'paused', ['is_active' => false]);
         $builtin = $this->routine($agent, 'builtin', ['kind' => 'builtin']);
         $this->actingAs($human);
@@ -158,7 +159,7 @@ class RoutinesDevContractTest extends TestCase
         $template = '/routines/{routine}/runs';
         $this->contract('POST', $template, $path, 202);
         $this->contract('POST', '/routine-runs', '/routine-runs', 202, [
-            'routine_ids' => [$active->id, $paused->id],
+            'routine_ids' => [$batch->id, $paused->id],
         ])->assertExactJson(['triggered' => 1, 'skipped' => 1]);
         Bus::assertDispatchedTimes(RunRoutineJob::class, 2);
 

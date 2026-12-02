@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
  */
 final class ToolCatalogResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
@@ -19,6 +20,10 @@ final class ToolCatalogResource extends V1Resource
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $group
+     * @return array<string, mixed>
+     */
     private function group(array $group): array
     {
         return [
@@ -34,6 +39,10 @@ final class ToolCatalogResource extends V1Resource
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $tool
+     * @return array<string, mixed>
+     */
     private function tool(array $tool): array
     {
         return [
@@ -49,6 +58,10 @@ final class ToolCatalogResource extends V1Resource
         ];
     }
 
+    /**
+     * @param  array<string, mixed>  $parameter
+     * @return array<string, mixed>
+     */
     private function parameter(array $parameter): array
     {
         return [

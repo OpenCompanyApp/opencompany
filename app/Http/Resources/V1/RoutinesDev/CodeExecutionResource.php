@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Sandbox outcome. A compile or runtime diagnostic is a successful HTTP response. */
 final class CodeExecutionResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var CodeExecutionResult $result */
