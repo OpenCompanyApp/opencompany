@@ -2934,11 +2934,14 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     delete:
-      operationId: purgeWorkspaceFile
-      summary: Permanently remove a file or folder
+      operationId: trashWorkspaceFile
+      summary: Move a file or folder to trash
       tags:
         - Files
-      description: Purges bytes and metadata, including descendants of a folder.
+      x-error-codes:
+        - approval_required
+        - role_read_only
+      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
       parameters:
         - $ref: '#/components/parameters/Csrf'
       responses:
@@ -2949,6 +2952,105 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/files/trash:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkspaceFilesTrash
+      summary: List file trash
+      tags:
+        - Files
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/files/{file}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: restoreWorkspaceFile
+      summary: Restore a trashed file
+      description: Restores the file or folder to its original location, or the workspace root if its original folder was purged. Only descendants in the same trash batch are restored. An unavailable destination or duplicate name returns conflict.
+      tags:
+        - Files
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Trash entry restored.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/files/{file}/purge:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: purgeWorkspaceFile
+      summary: Purge a trashed file
+      description: Removes file bytes and metadata for this trash batch. Independently trashed descendants remain in trash. A storage failure can be retried. The Team and Company presets return approval_required for direct requests.
+      tags:
+        - Files
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      x-error-codes:
+        - approval_required
+        - role_read_only
+      responses:
+        '204':
+          description: Trash entry permanently removed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -6849,7 +6951,7 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: deleteRoutine
-      summary: Delete a routine
+      summary: Move a routine to trash
       tags:
         - Routines
       x-error-codes:
@@ -6860,11 +6962,12 @@ paths:
         - validation_failed
         - rate_limited
         - role_read_only
+        - approval_required
       parameters:
         - $ref: '#/components/parameters/Csrf'
       responses:
         '204':
-          description: Routine removed. Built-in routines return validation_failed.
+          description: Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -6874,6 +6977,101 @@ paths:
         '419':
           $ref: '#/components/responses/Error'
         '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/trash:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRoutinesTrash
+      summary: List routine trash
+      tags:
+        - Routines
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: restoreRoutine
+      summary: Restore a trashed routine
+      description: Restores the routine and resumes its previous scheduling state without replaying missed ticks.
+      tags:
+        - Routines
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Trash entry restored.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/routines/{routine}/purge:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: routine
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: purgeRoutine
+      summary: Purge a trashed routine
+      description: Removes the routine definition and its source revisions. Existing Work task history is retained. The Team and Company presets return approval_required for direct requests.
+      tags:
+        - Routines
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      x-error-codes:
+        - approval_required
+        - role_read_only
+      responses:
+        '204':
+          description: Trash entry permanently removed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -7035,7 +7233,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: deleteRoutines
-      summary: Delete selected routines
+      summary: Move selected routines to trash
       tags:
         - Routines
       description: All IDs must resolve inside the workspace. Built-in routines are skipped.
@@ -7047,6 +7245,7 @@ paths:
         - validation_failed
         - rate_limited
         - role_read_only
+        - approval_required
       parameters:
         - $ref: '#/components/parameters/Csrf'
       requestBody:
@@ -7057,7 +7256,7 @@ paths:
               $ref: '#/components/schemas/RoutineSelection'
       responses:
         '200':
-          description: Delete selected routines.
+          description: Move selected routines to trash.
           content:
             application/json:
               schema:
@@ -7437,14 +7636,112 @@ paths:
           $ref: '#/components/responses/Error'
     delete:
       operationId: deleteTable
-      summary: Delete a table
+      x-error-codes:
+        - approval_required
+        - role_read_only
+      summary: Move a table to trash
       tags:
         - Tables
       parameters:
         - $ref: '#/components/parameters/Csrf'
       responses:
         '204':
-          description: Delete a table.
+          description: Table moved to trash with its rows, views and columns.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/tables/trash:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTablesTrash
+      summary: List table trash
+      tags:
+        - Tables
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Workspace trash entries ordered by ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/tables/{table}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: table
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: restoreTable
+      summary: Restore a trashed table
+      description: Restores the table with the same rows, columns and views. Previously trashed rows stay in row trash.
+      tags:
+        - Tables
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Trash entry restored.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/tables/{table}/purge:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: table
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: purgeTable
+      summary: Purge a trashed table
+      description: Removes the table and its rows, columns and views. The Team and Company presets return approval_required for direct requests.
+      tags:
+        - Tables
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      x-error-codes:
+        - approval_required
+        - role_read_only
+      responses:
+        '204':
+          description: Trash entry permanently removed.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -11176,6 +11473,37 @@ components:
             - 'null'
         has_more:
           type: boolean
+    TrashEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - deleted_at
+        - purge_in_progress
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        deleted_at:
+          $ref: '#/components/schemas/Timestamp'
+        purge_in_progress:
+          type: boolean
+          description: A file purge started and must complete before the entry can leave trash.
+    TrashPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrashEntry'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
     User:
       type: object
       additionalProperties: false
