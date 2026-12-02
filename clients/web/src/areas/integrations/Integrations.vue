@@ -1,32 +1,32 @@
 <template>
   <div v-if="!isAdmin" class="max-w-6xl mx-auto w-full p-4 md:p-6">
-    <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
-    <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Workspace admins manage integration settings.</p>
+    <h1 class="text-xl font-semibold text-olympus-text">Integrations</h1>
+    <p class="mt-1 text-sm text-olympus-text-muted">Workspace admins manage integration settings.</p>
   </div>
   <div v-else class="h-full overflow-hidden flex flex-col">
     <div class="max-w-6xl mx-auto w-full p-4 md:p-6 flex flex-col flex-1 min-h-0">
       <!-- Header -->
       <header class="mb-4 md:mb-6 shrink-0">
         <div class="flex items-center justify-between">
-          <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
+          <h1 class="text-xl font-semibold text-olympus-text">Integrations</h1>
           <div class="flex items-center gap-1">
             <RouterLink
               :to="{ name: 'developer-tools' }"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
+              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-olympus-text-muted hover:bg-olympus-glass-hover rounded-md transition-colors"
             >
               <Icon name="ph:code" class="w-3.5 h-3.5" />
               Tool Catalog
             </RouterLink>
             <RouterLink
               :to="{ name: 'developer-code-console' }"
-              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
+              class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-olympus-text-muted hover:bg-olympus-glass-hover rounded-md transition-colors"
             >
               <Icon name="ph:terminal" class="w-3.5 h-3.5" />
               Code Console
             </RouterLink>
           </div>
         </div>
-        <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+        <p class="text-sm text-olympus-text-muted mt-1">
           Connect external services and manage API access
         </p>
       </header>
@@ -43,12 +43,12 @@
               data-test="integration-search"
               type="text"
               placeholder="Search integrations..."
-              class="w-full pl-8 pr-3 py-2 text-sm rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
+              class="w-full pl-8 pr-3 py-2 text-sm rounded-md border border-olympus-border bg-olympus-elevated text-olympus-text placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
             />
             <button
               v-if="searchQuery"
               type="button"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
               @click="searchQuery = ''"
             >
               <Icon name="ph:x" class="w-3.5 h-3.5" />
@@ -61,8 +61,8 @@
               :class="[
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0',
                 activeCategory === 'all' && !searchQuery
-                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400',
+                  ? 'bg-olympus-text text-olympus-surface'
+                  : 'bg-olympus-sidebar text-olympus-text-muted',
               ]"
               @click="setCategory('all')"
             >
@@ -73,8 +73,8 @@
               :class="[
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0',
                 activeCategory === 'installed' && !searchQuery
-                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400',
+                  ? 'bg-olympus-text text-olympus-surface'
+                  : 'bg-olympus-sidebar text-olympus-text-muted',
               ]"
               @click="setCategory('installed')"
             >
@@ -94,8 +94,8 @@
               :class="[
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0',
                 activeCategory === category.id && !searchQuery
-                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400',
+                  ? 'bg-olympus-text text-olympus-surface'
+                  : 'bg-olympus-sidebar text-olympus-text-muted',
               ]"
               @click="setCategory(category.id)"
             >
@@ -121,8 +121,8 @@
               :class="[
                 'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-full whitespace-nowrap shrink-0',
                 activeCategory === 'memory' && !searchQuery
-                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                  ? 'bg-olympus-text text-olympus-surface'
+                  : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
               ]"
               @click="setCategory('memory')"
             >
@@ -151,12 +151,12 @@
               data-test="integration-search"
               type="text"
               placeholder="Search..."
-              class="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
+              class="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-olympus-border bg-olympus-elevated text-olympus-text placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
             />
             <button
               v-if="searchQuery"
               type="button"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300"
+              class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-olympus-text-muted"
               @click="searchQuery = ''"
             >
               <Icon name="ph:x" class="w-3 h-3" />
@@ -169,8 +169,8 @@
             :class="[
               'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors text-left w-full',
               activeCategory === 'all' && !searchQuery
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                ? 'bg-olympus-text text-olympus-surface'
+                : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
             ]"
             @click="setCategory('all')"
           >
@@ -185,8 +185,8 @@
             :class="[
               'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors text-left w-full',
               activeCategory === 'installed' && !searchQuery
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                ? 'bg-olympus-text text-olympus-surface'
+                : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
             ]"
             @click="setCategory('installed')"
           >
@@ -201,7 +201,7 @@
           </button>
 
           <!-- Divider -->
-          <div class="border-t border-neutral-200 dark:border-neutral-700 my-2" />
+          <div class="border-t border-olympus-border my-2" />
 
           <!-- Categories -->
           <button
@@ -211,8 +211,8 @@
             :class="[
               'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors text-left w-full',
               activeCategory === category.id && !searchQuery
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                ? 'bg-olympus-text text-olympus-surface'
+                : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
             ]"
             @click="setCategory(category.id)"
           >
@@ -222,14 +222,14 @@
           </button>
 
           <!-- MCP Servers Section -->
-          <div class="border-t border-neutral-200 dark:border-neutral-700 my-2" />
+          <div class="border-t border-olympus-border my-2" />
           <button
             type="button"
             :class="[
               'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium transition-colors text-left w-full',
               activeCategory === 'mcp-servers' && !searchQuery
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                ? 'bg-olympus-text text-olympus-surface'
+                : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
             ]"
             @click="setCategory('mcp-servers')"
           >
@@ -244,8 +244,8 @@
             :class="[
               'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-md w-full text-left',
               activeCategory === 'memory' && !searchQuery
-                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+                ? 'bg-olympus-text text-olympus-surface'
+                : 'text-olympus-text-muted hover:bg-olympus-glass-hover',
             ]"
             @click="setCategory('memory')"
           >
@@ -264,7 +264,7 @@
           </button>
 
           <!-- Add MCP Server -->
-          <div class="border-t border-neutral-200 dark:border-neutral-700 my-2" />
+          <div class="border-t border-olympus-border my-2" />
           <button
             type="button"
             class="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors text-left w-full"
@@ -285,17 +285,17 @@
             {{ integrationStatusError }}
             <button type="button" class="shrink-0 underline" @click="loadIntegrationStatus">Retry</button>
           </div>
-          <p v-if="loadingDirectory && activeCategory !== 'memory'" role="status" class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+          <p v-if="loadingDirectory && activeCategory !== 'memory'" role="status" class="mb-4 text-sm text-olympus-text-muted">
             Loading integrations…
           </p>
 
           <!-- Search Results -->
           <template v-if="searchQuery">
             <div class="mb-4">
-              <h2 class="text-sm font-medium text-neutral-900 dark:text-white">
+              <h2 class="text-sm font-medium text-olympus-text">
                 Search results for "{{ searchQuery }}"
               </h2>
-              <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              <p class="text-xs text-olympus-text-muted mt-0.5">
                 {{ searchResults.length }} integration{{ searchResults.length === 1 ? '' : 's' }} found
               </p>
             </div>
@@ -313,7 +313,7 @@
 
             <div v-else-if="!loadingDirectory && !integrationStatusError" class="text-center py-16">
               <Icon name="ph:magnifying-glass" class="w-10 h-10 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
-              <p class="text-sm text-neutral-500 dark:text-neutral-400">No integrations match your search</p>
+              <p class="text-sm text-olympus-text-muted">No integrations match your search</p>
             </div>
           </template>
 
@@ -323,7 +323,7 @@
           <template v-else-if="activeCategory === 'installed'">
             <!-- Connected Services -->
             <section class="mb-8">
-              <h2 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Connected Services</h2>
+              <h2 class="text-sm font-medium text-olympus-text mb-3">Connected Services</h2>
 
               <div v-if="connectedServices.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
                 <IntegrationCard
@@ -336,12 +336,12 @@
                 />
               </div>
 
-              <div v-else-if="!loadingDirectory && !integrationStatusError" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center mb-6">
+              <div v-else-if="!loadingDirectory && !integrationStatusError" class="rounded-lg bg-olympus-surface border border-olympus-border-subtle px-4 py-8 text-center mb-6">
                 <Icon name="ph:plugs-connected" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
-                <p class="text-sm text-neutral-500 dark:text-neutral-400">No connected services</p>
-                <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
+                <p class="text-sm text-olympus-text-muted">No connected services</p>
+                <p class="text-xs text-olympus-text-subtle mt-1">
                   Browse the
-                  <button type="button" class="text-neutral-900 dark:text-white underline" @click="setCategory('all')">
+                  <button type="button" class="text-olympus-text underline" @click="setCategory('all')">
                     library
                   </button>
                   to connect integrations
@@ -351,21 +351,21 @@
 
             <!-- Telegram Agent Shell -->
             <section v-if="telegramIntegrationInstalled" class="mb-8">
-              <div class="flex flex-col gap-3 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4">
+              <div class="flex flex-col gap-3 rounded-lg bg-olympus-surface border border-olympus-border-subtle p-4">
                 <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <div>
-                    <h2 class="text-sm font-medium text-neutral-900 dark:text-white flex items-center gap-2">
+                    <h2 class="text-sm font-medium text-olympus-text flex items-center gap-2">
                       <Icon name="ph:telegram-logo" class="w-4 h-4 text-sky-500" />
                       Telegram agent shell
                     </h2>
-                    <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                    <p class="text-xs text-olympus-text-muted mt-1">
                       Health, command sync, webhook repair, and delivery operations for the agent-first Telegram bot.
                     </p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="runTelegramHealthCheck"
                     >
@@ -374,7 +374,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="syncTelegramBotProfile"
                     >
@@ -383,7 +383,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="sendTelegramTest"
                     >
@@ -392,7 +392,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="setupTelegramWebhook"
                     >
@@ -401,7 +401,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="rotateTelegramSecret"
                     >
@@ -410,7 +410,7 @@
                     </button>
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                       :disabled="telegramAction !== null"
                       @click="repairTelegramLocalState"
                     >
@@ -431,39 +431,39 @@
                   <div
                     v-for="stat in telegramStats"
                     :key="stat.label"
-                    class="rounded-md border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/40 px-3 py-2"
+                    class="rounded-md border border-olympus-border-subtle bg-neutral-50 dark:bg-neutral-950/40 px-3 py-2"
                   >
-                    <p class="text-[11px] text-neutral-500 dark:text-neutral-400">{{ stat.label }}</p>
-                    <p class="mt-1 text-sm font-medium text-neutral-900 dark:text-white">{{ stat.value }}</p>
+                    <p class="text-[11px] text-olympus-text-muted">{{ stat.label }}</p>
+                    <p class="mt-1 text-sm font-medium text-olympus-text">{{ stat.value }}</p>
                   </div>
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div class="rounded-md border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
+                  <div class="rounded-md border border-olympus-border-subtle divide-y divide-olympus-border-subtle">
                     <div class="px-3 py-2 flex items-center justify-between">
-                      <p class="text-xs font-medium text-neutral-900 dark:text-white">Delivery queue</p>
+                      <p class="text-xs font-medium text-olympus-text">Delivery queue</p>
                       <button
                         type="button"
-                        class="text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                        class="text-[11px] text-olympus-text-muted hover:text-olympus-text"
                         @click="loadTelegramOperations"
                       >
                         Refresh
                       </button>
                     </div>
-                    <div v-if="telegramDeliveryLogs.length" class="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    <div v-if="telegramDeliveryLogs.length" class="divide-y divide-olympus-border-subtle">
                       <div v-for="delivery in telegramDeliveryLogs" :key="delivery.id" class="px-3 py-2 flex items-center gap-3">
                         <div class="min-w-0 flex-1">
-                          <p class="text-xs font-medium text-neutral-900 dark:text-white truncate">
+                          <p class="text-xs font-medium text-olympus-text truncate">
                             {{ delivery.method || 'sendMessage' }} · {{ delivery.status }}
                           </p>
-                          <p class="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                          <p class="text-[11px] text-olympus-text-muted truncate">
                             Chat {{ delivery.chat_id }}{{ delivery.telegram_message_id ? ` · message ${delivery.telegram_message_id}` : '' }}
                           </p>
                         </div>
                         <button
                           v-if="delivery.status === 'failed'"
                           type="button"
-                          class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                          class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                           :disabled="telegramAction !== null"
                           @click="retryTelegramDelivery(delivery.id)"
                         >
@@ -472,30 +472,30 @@
                         </button>
                       </div>
                     </div>
-                    <p v-else class="px-3 py-5 text-xs text-neutral-500 dark:text-neutral-400 text-center">
+                    <p v-else class="px-3 py-5 text-xs text-olympus-text-muted text-center">
                       No recent Telegram deliveries.
                     </p>
                   </div>
 
-                  <div class="rounded-md border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
+                  <div class="rounded-md border border-olympus-border-subtle divide-y divide-olympus-border-subtle">
                     <div class="px-3 py-2 flex items-center justify-between">
-                      <p class="text-xs font-medium text-neutral-900 dark:text-white">Webhook receipts</p>
-                      <span class="text-[11px] text-neutral-500 dark:text-neutral-400">{{ telegramReceiptLogs.length }}</span>
+                      <p class="text-xs font-medium text-olympus-text">Webhook receipts</p>
+                      <span class="text-[11px] text-olympus-text-muted">{{ telegramReceiptLogs.length }}</span>
                     </div>
-                    <div v-if="telegramReceiptLogs.length" class="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    <div v-if="telegramReceiptLogs.length" class="divide-y divide-olympus-border-subtle">
                       <div v-for="receipt in telegramReceiptLogs" :key="receipt.id" class="px-3 py-2 flex items-center gap-3">
                         <div class="min-w-0 flex-1">
-                          <p class="text-xs font-medium text-neutral-900 dark:text-white truncate">
+                          <p class="text-xs font-medium text-olympus-text truncate">
                             {{ receipt.update_type || 'update' }} · {{ receipt.status }}
                           </p>
-                          <p class="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                          <p class="text-[11px] text-olympus-text-muted truncate">
                             Update {{ receipt.update_id }}{{ receipt.retry_count ? ` · ${receipt.retry_count} retries` : '' }}
                           </p>
                         </div>
                         <button
                           v-if="receipt.status === 'failed'"
                           type="button"
-                          class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 disabled:opacity-60"
+                          class="shrink-0 inline-flex items-center gap-1 px-2 py-1 text-[11px] rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover disabled:opacity-60"
                           :disabled="telegramAction !== null"
                           @click="replayTelegramReceipt(receipt.id)"
                         >
@@ -504,7 +504,7 @@
                         </button>
                       </div>
                     </div>
-                    <p v-else class="px-3 py-5 text-xs text-neutral-500 dark:text-neutral-400 text-center">
+                    <p v-else class="px-3 py-5 text-xs text-olympus-text-muted text-center">
                       No recent Telegram webhook receipts.
                     </p>
                   </div>
@@ -515,10 +515,10 @@
             <!-- API Keys Section -->
             <section>
               <div class="flex items-center justify-between mb-3">
-                <h2 class="text-sm font-medium text-neutral-900 dark:text-white">API Keys</h2>
+                <h2 class="text-sm font-medium text-olympus-text">API Keys</h2>
                 <button
                   type="button"
-                  class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150"
+                  class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-olympus-text-muted hover:bg-olympus-glass-hover transition-colors duration-150"
                   @click="generateApiKey"
                 >
                   <Icon name="ph:key" class="w-3.5 h-3.5" />
@@ -533,7 +533,7 @@
                 {{ apiKeysError }}
               </div>
 
-              <div v-else-if="apiKeys.length > 0" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800">
+              <div v-else-if="apiKeys.length > 0" class="rounded-lg bg-olympus-surface border border-olympus-border-subtle divide-y divide-olympus-border-subtle">
                 <div
                   v-for="key in apiKeys"
                   :key="key.id"
@@ -541,11 +541,11 @@
                 >
                   <div class="flex items-start gap-3">
                     <div class="flex-1 min-w-0">
-                      <p class="text-sm font-medium text-neutral-900 dark:text-white">{{ key.name }}</p>
-                      <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1 font-mono">
+                      <p class="text-sm font-medium text-olympus-text">{{ key.name }}</p>
+                      <p class="text-xs text-olympus-text-muted mt-1 font-mono">
                         {{ key.masked_key }}
                       </p>
-                      <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
+                      <p class="text-xs text-olympus-text-subtle mt-1">
                         Created {{ formatRelativeDate(key.created_at) }} · Last used {{ key.last_used_at ? formatRelativeDate(key.last_used_at) : 'Never' }}
                       </p>
                     </div>
@@ -561,10 +561,10 @@
                 </div>
               </div>
 
-              <div v-else class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center">
+              <div v-else class="rounded-lg bg-olympus-surface border border-olympus-border-subtle px-4 py-8 text-center">
                 <Icon name="ph:key" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
-                <p class="text-sm text-neutral-500 dark:text-neutral-400">No API keys</p>
-                <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">Generate a key to access the API programmatically</p>
+                <p class="text-sm text-olympus-text-muted">No API keys</p>
+                <p class="text-xs text-olympus-text-subtle mt-1">Generate a key to access the API programmatically</p>
               </div>
             </section>
           </template>
@@ -572,7 +572,7 @@
           <!-- All Integrations View -->
           <template v-else-if="activeCategory === 'all'">
             <section v-for="category in visibleNativeCategories" :key="category.id" class="mb-8 last:mb-0">
-              <h3 class="text-sm font-medium text-neutral-900 dark:text-white mb-3 flex items-center gap-2">
+              <h3 class="text-sm font-medium text-olympus-text mb-3 flex items-center gap-2">
                 <Icon :name="category.icon" class="w-4 h-4 text-neutral-500" />
                 {{ category.name }}
               </h3>
@@ -591,7 +591,7 @@
             <!-- MCP Servers in All view -->
             <section v-if="mcpCategory" class="mb-8">
               <div class="flex items-center justify-between mb-3">
-                <h3 class="text-sm font-medium text-neutral-900 dark:text-white flex items-center gap-2">
+                <h3 class="text-sm font-medium text-olympus-text flex items-center gap-2">
                   <Icon name="ph:plugs-connected" class="w-4 h-4 text-purple-500" />
                   MCP Servers
                 </h3>
@@ -621,7 +621,7 @@
           <template v-else>
             <div v-if="selectedCategory" class="mb-4">
               <div class="flex items-center justify-between">
-                <h2 class="text-sm font-medium text-neutral-900 dark:text-white flex items-center gap-2">
+                <h2 class="text-sm font-medium text-olympus-text flex items-center gap-2">
                   <Icon :name="selectedCategory.icon" class="w-4 h-4 text-neutral-500" />
                   {{ selectedCategory.name }}
                 </h2>
@@ -646,10 +646,10 @@
                 @configure="handleConfigure"
               />
             </div>
-            <div v-else-if="activeCategory === 'mcp-servers'" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-12 text-center">
+            <div v-else-if="activeCategory === 'mcp-servers'" class="rounded-lg bg-olympus-surface border border-olympus-border-subtle px-4 py-12 text-center">
               <Icon name="ph:plugs-connected" class="w-10 h-10 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
-              <p class="text-sm text-neutral-500 dark:text-neutral-400">No MCP servers connected</p>
-              <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1 mb-4">
+              <p class="text-sm text-olympus-text-muted">No MCP servers connected</p>
+              <p class="text-xs text-olympus-text-subtle mt-1 mb-4">
                 Connect a remote MCP server to expose its tools to your agents
               </p>
               <button

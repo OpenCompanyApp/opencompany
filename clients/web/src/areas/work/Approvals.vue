@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
+  <div class="h-full flex flex-col bg-olympus-surface">
     <!-- Header -->
-    <header class="h-14 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-4 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="h-14 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex items-center gap-4 bg-olympus-surface shrink-0">
       <span class="text-lg font-semibold text-neutral-900 dark:text-white">Approvals</span>
 
       <!-- Status tabs -->
@@ -82,7 +82,7 @@
         </div>
 
         <!-- Approvals list -->
-        <div v-else class="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 bg-white dark:bg-neutral-900">
+        <div v-else class="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 bg-olympus-surface">
           <article
             v-for="approval in filteredApprovals"
             :key="approval.id"

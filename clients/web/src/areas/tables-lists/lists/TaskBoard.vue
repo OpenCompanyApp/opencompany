@@ -143,7 +143,7 @@
       <div
         v-if="!loading && totalTasks === 0"
         :class="[
-          'absolute inset-0 flex flex-col items-center justify-center text-center bg-white dark:bg-neutral-900 z-30',
+          'absolute inset-0 flex flex-col items-center justify-center text-center bg-olympus-surface z-30',
           sizeConfig[size].emptyState
         ]"
       >
@@ -189,7 +189,7 @@
       <div
         v-if="showKeyboardHints && !loading && canCreate"
         :class="[
-          'absolute flex items-center gap-4 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-sm',
+          'absolute flex items-center gap-4 bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-sm',
           sizeConfig[size].keyboardHints
         ]"
       >

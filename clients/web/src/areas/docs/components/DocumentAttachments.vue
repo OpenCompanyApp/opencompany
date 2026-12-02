@@ -1,9 +1,9 @@
 <template>
   <div class="flex flex-col h-full">
     <!-- Header -->
-    <div class="p-4 border-b border-neutral-200 dark:border-neutral-700">
+    <div class="p-4 border-b border-olympus-border">
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-neutral-900 dark:text-white">
+        <h3 class="font-semibold text-olympus-text">
           Attachments
           <span class="ml-1 text-sm text-neutral-500">({{ attachments.length }})</span>
         </h3>
@@ -18,7 +18,7 @@
     </div>
 
     <!-- Upload Area -->
-    <div v-if="!readOnly" class="p-4 border-b border-neutral-200 dark:border-neutral-700">
+    <div v-if="!readOnly" class="p-4 border-b border-olympus-border">
       <div
         :class="[
           'relative border-2 border-dashed rounded-lg p-4 text-center transition-colors',
@@ -42,7 +42,7 @@
           Drag & drop files or
           <button
             type="button"
-            class="text-neutral-900 dark:text-white font-medium hover:underline"
+            class="text-olympus-text font-medium hover:underline"
             @click="fileInputRef?.click()"
           >
             browse
@@ -51,7 +51,7 @@
         <p class="text-xs text-neutral-400 mt-1">Max {{ formatFileSize(fileLimit) }} per file</p>
 
         <!-- Upload progress -->
-        <div v-if="uploading" class="absolute inset-0 bg-white/80 dark:bg-neutral-900/80 flex items-center justify-center rounded-lg">
+        <div v-if="uploading" class="absolute inset-0 bg-olympus-surface/80 flex items-center justify-center rounded-lg">
           <div class="flex flex-col items-center gap-2">
             <div class="w-8 h-8 border-2 border-neutral-300 border-t-neutral-600 rounded-full animate-spin" />
             <span class="text-sm text-neutral-600">Uploading...</span>
@@ -70,7 +70,7 @@
         <div
           v-for="attachment in attachments"
           :key="attachment.id"
-          class="group flex items-center gap-3 p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+          class="group flex items-center gap-3 p-3 rounded-lg bg-olympus-bg hover:bg-olympus-glass-hover transition-colors"
         >
           <!-- File icon -->
           <div
@@ -87,7 +87,7 @@
             <a
               :href="attachment.download_url"
               target="_blank"
-              class="text-sm font-medium text-neutral-900 dark:text-white hover:text-neutral-600 truncate block"
+              class="text-sm font-medium text-olympus-text hover:text-neutral-600 truncate block"
             >
               {{ attachment.name }}
             </a>

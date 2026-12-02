@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-0.5 px-1 py-1 bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg">
+  <div class="flex items-center gap-0.5 px-1 py-1 bg-olympus-elevated rounded-lg border border-olympus-border shadow-lg">
     <button
       v-for="action in actions"
       :key="action.id"
@@ -7,8 +7,8 @@
       :class="[
         'p-1.5 rounded-md transition-colors duration-100',
         isActive(action)
-          ? 'bg-neutral-100 dark:bg-neutral-700 text-neutral-900 dark:text-white'
-          : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-700',
+          ? 'bg-olympus-sidebar text-olympus-text'
+          : 'text-olympus-text-muted hover:text-olympus-text hover:bg-olympus-glass-hover',
       ]"
       :title="action.label"
       @click="action.command"
@@ -25,8 +25,8 @@
       :class="[
         'p-1.5 rounded-md transition-colors duration-100',
         editor.isActive('link')
-          ? 'bg-neutral-100 dark:bg-neutral-700 text-neutral-900 dark:text-white'
-          : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-700',
+          ? 'bg-olympus-sidebar text-olympus-text'
+          : 'text-olympus-text-muted hover:text-olympus-text hover:bg-olympus-glass-hover',
       ]"
       title="Link"
       @click="handleLink"
@@ -40,7 +40,7 @@
     <!-- Clear formatting -->
     <button
       type="button"
-      class="p-1.5 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors duration-100"
+      class="p-1.5 rounded-md text-olympus-text-muted hover:text-olympus-text hover:bg-olympus-glass-hover transition-colors duration-100"
       title="Clear formatting"
       @click="editor.chain().focus().unsetAllMarks().run()"
     >

@@ -162,7 +162,7 @@
     >
       <div
         v-if="showRecentSearches && recentSearches.length > 0 && isFocused && !model"
-        class="absolute left-0 right-0 top-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-md z-20 overflow-hidden"
+        class="absolute left-0 right-0 top-full mt-2 bg-olympus-surface border border-neutral-200 dark:border-neutral-700 rounded-lg shadow-md z-20 overflow-hidden"
       >
         <div class="px-4 py-3 border-b border-neutral-200 dark:border-neutral-700 flex items-center justify-between">
           <span class="text-xs font-semibold text-neutral-500 dark:text-neutral-300 uppercase tracking-wider">Recent Searches</span>
@@ -422,7 +422,7 @@ const inputClasses = computed(() => {
       break
     default:
       classes.push(
-        'bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-600 text-neutral-900 dark:text-white',
+        'bg-olympus-surface border border-neutral-300 dark:border-neutral-600 text-neutral-900 dark:text-white',
         'focus:border-neutral-900 dark:focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/20',
       )
   }

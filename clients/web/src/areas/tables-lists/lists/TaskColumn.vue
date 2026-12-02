@@ -179,7 +179,7 @@
             v-for="i in 3"
             :key="`skeleton-${i}`"
             :class="[
-              'animate-pulse rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700',
+              'animate-pulse rounded-lg bg-olympus-elevated border border-neutral-200 dark:border-neutral-700',
               sizeConfig[size].skeleton
             ]"
           >

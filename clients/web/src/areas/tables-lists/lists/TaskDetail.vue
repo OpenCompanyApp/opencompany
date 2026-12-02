@@ -97,7 +97,7 @@
                     v-if="!descriptionPreview"
                     v-model="editedTask.description"
                     rows="6"
-                    class="w-full px-3 py-2 bg-white dark:bg-neutral-900 text-sm text-neutral-700 dark:text-neutral-200 font-mono resize-none focus:outline-none"
+                    class="w-full px-3 py-2 bg-olympus-surface text-sm text-neutral-700 dark:text-neutral-200 font-mono resize-none focus:outline-none"
                     placeholder="Add a description... (Markdown supported)"
                   />
                   <div

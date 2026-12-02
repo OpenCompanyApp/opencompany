@@ -37,7 +37,7 @@
         :pattern="pattern"
         :class="[
           // Base styles
-          'block w-full rounded-md border bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white',
+          'block w-full rounded-md border bg-olympus-elevated text-neutral-900 dark:text-white',
           'placeholder:text-neutral-400 dark:placeholder:text-neutral-500',
           'transition-colors duration-150',
           // Focus styles

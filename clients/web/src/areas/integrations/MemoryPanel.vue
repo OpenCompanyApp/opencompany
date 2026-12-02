@@ -3,7 +3,7 @@
     {{ error }}
     <Button size="sm" variant="secondary" @click="load">Retry</Button>
   </div>
-  <p v-else-if="!settings" role="status" class="text-sm text-neutral-500 dark:text-neutral-400">Loading memory settings…</p>
+  <p v-else-if="!settings" role="status" class="text-sm text-olympus-text-muted">Loading memory settings…</p>
   <MemorySettings v-else :initial-memory="settings" />
 </template>
 

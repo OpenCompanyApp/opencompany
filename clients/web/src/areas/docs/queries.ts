@@ -1,3 +1,4 @@
+import { collectPages } from '@/api/pagination'
 import { useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { requireData } from '@/api/client'
@@ -17,18 +18,6 @@ export const docsKeys = {
   attachments: (workspace: string, document: string) => [...docsKeys.detail(workspace, document), 'attachments'] as const,
 }
 
-/** The tree and threaded comments need the entire relationship set. Reuse the server's opaque cursor. */
-export async function collectPages<T>(load: (cursor?: string) => Promise<{ data: T[]; meta: { next_cursor: string | null } }>): Promise<T[]> {
-  const items: T[] = []
-  let cursor: string | undefined
-  do {
-    const page = await load(cursor)
-    items.push(...page.data)
-    cursor = page.meta.next_cursor ?? undefined
-  } while (cursor)
-  return items
-}
-
 export function useDocuments(workspace: Scope) {
   const { api } = useRuntime()
   return useQuery(computed(() => {
@@ -36,7 +25,7 @@ export function useDocuments(workspace: Scope) {
     return {
       queryKey: docsKeys.list(id),
       enabled: !!id,
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/documents', {
           params: { path: { workspace: id }, query: { cursor, limit: 100 } },
           signal,
@@ -54,7 +43,7 @@ export function useDocumentSearch(workspace: Scope, search: Scope) {
     return {
       queryKey: docsKeys.search(id, query),
       enabled: !!id && query.length >= 2,
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/documents/search', {
           params: { path: { workspace: id }, query: { query, cursor, limit: 100 } },
           signal,
@@ -85,7 +74,7 @@ export function useDocumentComments(workspace: Scope, document: Scope) {
     return {
       queryKey: docsKeys.comments(path.workspace, path.document),
       enabled: !!path.workspace && !!path.document,
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/documents/{document}/comments', {
           params: { path, query: { cursor, limit: 100 } }, signal,
         },
@@ -101,7 +90,7 @@ export function useDocumentVersions(workspace: Scope, document: Scope) {
     return {
       queryKey: docsKeys.versions(path.workspace, path.document),
       enabled: !!path.workspace && !!path.document,
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/documents/{document}/versions', {
           params: { path, query: { cursor, limit: 100 } }, signal,
         },
@@ -117,7 +106,7 @@ export function useDocumentAttachments(workspace: Scope, document: Scope) {
     return {
       queryKey: docsKeys.attachments(path.workspace, path.document),
       enabled: !!path.workspace && !!path.document,
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/documents/{document}/attachments', {
           params: { path, query: { cursor, limit: 100 } }, signal,
         },

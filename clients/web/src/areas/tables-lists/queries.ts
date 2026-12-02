@@ -1,12 +1,14 @@
+import { collectPages } from '@/api/pagination'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useQuery } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
+import { workspaceKey } from '@/session/queries'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import type { Schema } from './types'
 
-export const tableKey = (workspace: string, ...segments: string[]) => ['workspace', workspace, 'tables', ...segments]
-export const listKey = (workspace: string, ...segments: string[]) => ['workspace', workspace, 'lists', ...segments]
+export const tableKey = (workspace: string, ...segments: string[]) => [...workspaceKey(workspace), 'tables', ...segments]
+export const listKey = (workspace: string, ...segments: string[]) => [...workspaceKey(workspace), 'lists', ...segments]
 
 interface CursorPage<T> {
   data: T[]
@@ -14,17 +16,6 @@ interface CursorPage<T> {
 }
 
 /** Tree and schema views need the complete collection, even when it spans several HTTP pages. */
-export async function collectPages<T>(load: (cursor?: string) => Promise<CursorPage<T>>): Promise<T[]> {
-  const entries: T[] = []
-  let cursor: string | undefined
-  do {
-    const page = await load(cursor)
-    entries.push(...page.data)
-    cursor = page.meta.next_cursor ?? undefined
-  } while (cursor)
-  return entries
-}
-
 export function useTableCatalog() {
   const { api } = useRuntime()
   const { id } = useCurrentWorkspace()
@@ -33,7 +24,7 @@ export function useTableCatalog() {
     return {
       enabled: !!workspace,
       queryKey: tableKey(workspace, 'catalog'),
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/tables', { params: { path: { workspace }, query: { cursor, limit: 100 } }, signal },
       ))),
     }
@@ -43,7 +34,7 @@ export function useTableCatalog() {
     return {
       enabled: !!workspace,
       queryKey: tableKey(workspace, 'stats'),
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/tables/stats', { params: { path: { workspace }, query: { cursor, limit: 100 } }, signal },
       ))),
     }
@@ -71,7 +62,7 @@ export function useTableSchema(tableId: MaybeRefOrGetter<string>) {
     return {
       enabled: !!params.workspace && !!params.table,
       queryKey: tableKey(params.workspace, params.table, 'columns'),
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/tables/{table}/columns', { params: { path: params, query: { cursor, limit: 100 } }, signal },
       ))),
     }
@@ -81,7 +72,7 @@ export function useTableSchema(tableId: MaybeRefOrGetter<string>) {
     return {
       enabled: !!params.workspace && !!params.table,
       queryKey: tableKey(params.workspace, params.table, 'views'),
-      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+      queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
         '/workspaces/{workspace}/tables/{table}/views', { params: { path: params, query: { cursor, limit: 100 } }, signal },
       ))),
     }
@@ -115,7 +106,7 @@ export function useTableRows(tableId: MaybeRefOrGetter<string>, filters: MaybeRe
         if (!all) return load(cursor)
 
         // Calendar, kanban and gallery group across the whole filtered table.
-        return { data: await collectPages(load), meta: { next_cursor: null, prev_cursor: null, has_more: false } }
+        return { data: await collectPages(signal, load), meta: { next_cursor: null, prev_cursor: null, has_more: false } }
       },
     }
   }))
@@ -131,7 +122,7 @@ export function useLists(itemId: MaybeRefOrGetter<string | null>) {
       return {
         enabled: !!workspace,
         queryKey: listKey(workspace, key),
-        queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(cursor => load(workspace, { cursor, limit: 100 }, signal)),
+        queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, cursor => load(workspace, { cursor, limit: 100 }, signal)),
       }
     }))
   }
@@ -155,7 +146,7 @@ export function useLists(itemId: MaybeRefOrGetter<string | null>) {
       return {
         enabled: !!workspace && !!item,
         queryKey: listKey(workspace, 'comments', item),
-        queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(async cursor => requireData(await api.GET(
+        queryFn: ({ signal }: { signal: AbortSignal }) => collectPages(signal, async cursor => requireData(await api.GET(
           '/workspaces/{workspace}/list-items/{item}/comments', {
             params: { path: { workspace, item }, query: { cursor, limit: 100 } }, signal,
           },

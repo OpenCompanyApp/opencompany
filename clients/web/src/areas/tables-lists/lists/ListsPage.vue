@@ -15,7 +15,7 @@
     <!-- Main Content -->
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Header -->
-      <header class="px-4 md:px-6 py-3 md:py-0 md:h-14 border-b border-neutral-200 dark:border-neutral-700 flex flex-col md:flex-row md:items-center gap-3 bg-white dark:bg-neutral-900 shrink-0">
+      <header class="px-4 md:px-6 py-3 md:py-0 md:h-14 border-b border-neutral-200 dark:border-neutral-700 flex flex-col md:flex-row md:items-center gap-3 bg-olympus-surface shrink-0">
       <div class="flex items-center justify-between md:gap-4">
         <div class="flex items-center gap-3 md:gap-4">
           <h1 class="text-xl font-bold text-neutral-900 dark:text-white">Lists</h1>
@@ -146,7 +146,7 @@
             v-model="newProjectName"
             type="text"
             placeholder="Enter project name..."
-            class="w-full px-3 py-2 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
+            class="w-full px-3 py-2 bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-900 dark:focus:ring-white"
             autofocus
           />
         </div>

@@ -65,7 +65,7 @@
         <div
           v-for="(call, i) in meta.bridge_calls"
           :key="i"
-          class="flex items-center gap-2.5 px-3 py-1.5 bg-white dark:bg-neutral-900"
+          class="flex items-center gap-2.5 px-3 py-1.5 bg-olympus-surface"
         >
           <Icon
             :name="bridgeCallIcon(call)"
@@ -130,7 +130,7 @@
             <div
               v-for="(call, i) in meta.bridge_calls"
               :key="i"
-              class="flex items-center gap-2.5 px-3 py-1.5 bg-white dark:bg-neutral-900"
+              class="flex items-center gap-2.5 px-3 py-1.5 bg-olympus-surface"
             >
               <Icon
                 :name="bridgeCallIcon(call)"

@@ -1,7 +1,7 @@
 <template>
-  <div class="h-full flex flex-col bg-white dark:bg-neutral-900">
+  <div class="h-full flex flex-col bg-olympus-surface">
     <!-- Header -->
-    <header class="min-h-14 py-2 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center gap-2 md:gap-4 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="min-h-14 py-2 px-4 md:px-6 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center gap-2 md:gap-4 bg-olympus-surface shrink-0">
       <h1 class="text-lg font-semibold text-neutral-900 dark:text-white">Routines</h1>
 
       <!-- Bulk actions toolbar -->
@@ -92,7 +92,7 @@
         </div>
 
         <!-- Routines list -->
-        <div v-else class="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 bg-white dark:bg-neutral-900">
+        <div v-else class="rounded-lg border border-neutral-200 dark:border-neutral-800 divide-y divide-neutral-100 dark:divide-neutral-800 bg-olympus-surface">
           <!-- Select all row -->
           <div class="px-4 py-2 flex items-center gap-3">
             <label for="select-all-routines" class="sr-only">Select all routines</label>
@@ -223,7 +223,7 @@
                   </button>
                   <div
                     v-if="openMenuId === routine.id"
-                    class="absolute right-0 top-full mt-1 w-40 bg-white dark:bg-neutral-800 rounded-xl shadow-lg border border-neutral-200 dark:border-neutral-700 py-1 z-10"
+                    class="absolute right-0 top-full mt-1 w-40 bg-olympus-elevated rounded-xl shadow-lg border border-neutral-200 dark:border-neutral-700 py-1 z-10"
                     @mouseleave="openMenuId = null"
                   >
                     <button

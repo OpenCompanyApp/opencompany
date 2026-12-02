@@ -56,7 +56,7 @@
             v-for="row in group.rows"
             :key="row.id"
             draggable="true"
-            class="bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 p-3 cursor-grab active:cursor-grabbing hover:shadow-sm transition-shadow"
+            class="bg-olympus-elevated rounded-lg border border-neutral-200 dark:border-neutral-700 p-3 cursor-grab active:cursor-grabbing hover:shadow-sm transition-shadow"
             @dragstart="handleDragStart($event, row)"
           >
             <!-- Card title -->

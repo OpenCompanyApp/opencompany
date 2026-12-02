@@ -370,6 +370,7 @@ export function useFileManager() {
 
   return {
     // Core state
+    workspaceId: id,
     currentFolderId,
     files,
     filesLoading,

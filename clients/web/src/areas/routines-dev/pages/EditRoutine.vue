@@ -262,15 +262,15 @@
           <div class="grid grid-cols-2 gap-3 text-sm">
             <div>
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Created</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDateTime(selectedRun.created_at) }}</p>
+              <p class="text-olympus-text">{{ formatDateTime(selectedRun.created_at) }}</p>
             </div>
             <div>
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Duration</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ formatDuration(selectedRun.started_at, selectedRun.completed_at) }}</p>
+              <p class="text-olympus-text">{{ formatDuration(selectedRun.started_at, selectedRun.completed_at) }}</p>
             </div>
             <div v-if="selectedRun.agent_name">
               <span class="text-xs text-neutral-400 dark:text-neutral-500">Agent</span>
-              <p class="text-neutral-700 dark:text-neutral-200">{{ selectedRun.agent_name }}</p>
+              <p class="text-olympus-text">{{ selectedRun.agent_name }}</p>
             </div>
           </div>
 
@@ -319,11 +319,12 @@ import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'
 import Button from '@/components/shared/Button.vue'
 import Modal from '@/components/shared/Modal.vue'
+import { useAgentDirectory } from '@/areas/agents-people/queries'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { legacyHref } from '@/shell/nav'
 import CronBuilder from '../components/CronBuilder.vue'
 import ScriptRevisionHistory from '../components/ScriptRevisionHistory.vue'
-import { useRoutine, useRoutineAgents, useRoutineRuns, type RoutineRun } from '../queries'
+import { useRoutine, useRoutineRuns, type RoutineRun } from '../queries'
 import { useRoutineMutations } from '../mutations'
 import { canSaveRoutine, editorForm, routineInput, standardTimezones } from '../editorForm'
 
@@ -333,7 +334,7 @@ const route = useRoute()
 const routineId = computed(() => String(route.params.routineId))
 const { id, workspace } = useCurrentWorkspace()
 const { data: routineData, isPending: loading, error: loadError } = useRoutine(id, routineId)
-const { data: agents, isPending: agentsLoading, error: agentsError } = useRoutineAgents(id)
+const { data: agents, isPending: agentsLoading, error: agentsError } = useAgentDirectory(id)
 const { data: runsData, error: runsError } = useRoutineRuns(id, routineId)
 const { update, run } = useRoutineMutations()
 const saving = update.isPending

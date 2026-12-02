@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full border-r border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+  <div class="flex flex-col h-full border-r border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
     <!-- Header -->
     <div class="p-4 border-b border-neutral-200 dark:border-neutral-700">
       <div class="flex items-center justify-between mb-3">

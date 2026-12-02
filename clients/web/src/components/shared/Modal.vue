@@ -5,7 +5,7 @@
       <DialogContent
         :class="[
           'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2',
-          'w-full max-h-[85vh] flex flex-col bg-white dark:bg-neutral-800 shadow-lg',
+          'w-full max-h-[85vh] flex flex-col bg-olympus-elevated shadow-lg',
           'border border-neutral-200 dark:border-neutral-700 rounded-lg',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           'data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0',

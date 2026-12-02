@@ -424,7 +424,7 @@ const activityIconClasses = computed(() => {
 
 // Tooltip content classes
 const tooltipContentClasses = computed(() => [
-  'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg',
+  'bg-olympus-surface border border-neutral-200 dark:border-neutral-700 rounded-lg',
   'px-4 py-3 text-sm shadow-md max-w-xs z-50',
   'animate-in fade-in-0 duration-150',
 ])

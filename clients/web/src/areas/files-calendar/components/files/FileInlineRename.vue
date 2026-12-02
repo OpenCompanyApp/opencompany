@@ -3,7 +3,7 @@
     v-if="editing"
     ref="inputRef"
     :value="modelValue"
-    class="w-full bg-white dark:bg-neutral-800 border border-blue-400 dark:border-blue-500 rounded px-1 py-0.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-400"
+    class="w-full bg-olympus-elevated border border-blue-400 dark:border-blue-500 rounded px-1 py-0.5 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-400"
     @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     @keydown.enter.prevent="$emit('commit')"
     @keydown.escape.prevent="$emit('cancel')"

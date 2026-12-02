@@ -12,7 +12,7 @@
         <select
           id="docs-diff-from"
           v-model="selectedOldVersion"
-          class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
+          class="w-full px-3 py-2 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text text-sm focus:border-neutral-300 focus:outline-none"
         >
           <option v-for="v in availableOldVersions" :key="v.id" :value="v">
             Version {{ v.version_number }} - {{ formatDate(v.created_at) }}
@@ -25,7 +25,7 @@
         <select
           id="docs-diff-to"
           v-model="selectedNewVersion"
-          class="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-700 dark:text-neutral-200 text-sm focus:border-neutral-300 focus:outline-none"
+          class="w-full px-3 py-2 bg-olympus-bg border border-olympus-border rounded-lg text-olympus-text text-sm focus:border-neutral-300 focus:outline-none"
         >
           <option :value="null">
             Current - {{ formatDate(currentDocument?.updatedAt) }}
@@ -45,10 +45,10 @@
     <!-- Diff Content -->
     <div class="flex-1 overflow-hidden flex">
       <!-- Side by Side View -->
-      <div class="flex-1 grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-700 overflow-hidden">
+      <div class="flex-1 grid grid-cols-2 divide-x divide-olympus-border overflow-hidden">
         <!-- Old Version -->
         <div class="flex flex-col overflow-hidden">
-          <div class="shrink-0 px-4 py-2 bg-red-50 dark:bg-red-950 border-b border-neutral-200 dark:border-neutral-700">
+          <div class="shrink-0 px-4 py-2 bg-red-50 dark:bg-red-950 border-b border-olympus-border">
             <span class="text-sm font-medium text-red-700 dark:text-red-300">
               {{ selectedOldVersion ? `Version ${selectedOldVersion.version_number}` : 'Previous' }}
             </span>
@@ -63,15 +63,15 @@
               :class="[
                 'flex border-b border-neutral-100',
                 line.type === 'removed' ? 'bg-red-50 dark:bg-red-950' : '',
-                line.type === 'added' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
+                line.type === 'added' ? 'bg-olympus-bg text-neutral-300 dark:text-neutral-500' : ''
               ]"
             >
-              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
+              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-olympus-bg dark:border-neutral-700 select-none">
                 {{ line.type !== 'added' ? line.oldLineNum : '' }}
               </span>
               <pre
                 class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
-                :class="line.type === 'removed' ? 'text-red-700 dark:text-red-300' : 'text-neutral-700 dark:text-neutral-200'"
+                :class="line.type === 'removed' ? 'text-red-700 dark:text-red-300' : 'text-olympus-text'"
               >{{ line.type !== 'added' ? line.oldContent : '' }}</pre>
             </div>
           </div>
@@ -79,7 +79,7 @@
 
         <!-- New Version -->
         <div class="flex flex-col overflow-hidden">
-          <div class="shrink-0 px-4 py-2 bg-green-50 dark:bg-green-950 border-b border-neutral-200 dark:border-neutral-700">
+          <div class="shrink-0 px-4 py-2 bg-green-50 dark:bg-green-950 border-b border-olympus-border">
             <span class="text-sm font-medium text-green-700 dark:text-green-300">
               {{ isCurrentVersion ? 'Current Version' : `Version ${selectedNewVersion?.version_number}` }}
             </span>
@@ -94,15 +94,15 @@
               :class="[
                 'flex border-b border-neutral-100',
                 line.type === 'added' ? 'bg-green-50 dark:bg-green-950' : '',
-                line.type === 'removed' ? 'bg-neutral-50 dark:bg-neutral-800 text-neutral-300 dark:text-neutral-500' : ''
+                line.type === 'removed' ? 'bg-olympus-bg text-neutral-300 dark:text-neutral-500' : ''
               ]"
             >
-              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-neutral-50 dark:bg-neutral-800 dark:border-neutral-700 select-none">
+              <span class="w-12 shrink-0 px-2 py-1 text-right text-neutral-400 border-r border-neutral-200 bg-olympus-bg dark:border-neutral-700 select-none">
                 {{ line.type !== 'removed' ? line.newLineNum : '' }}
               </span>
               <pre
                 class="flex-1 px-3 py-1 whitespace-pre-wrap break-words"
-                :class="line.type === 'added' ? 'text-green-700 dark:text-green-300' : 'text-neutral-700 dark:text-neutral-200'"
+                :class="line.type === 'added' ? 'text-green-700 dark:text-green-300' : 'text-olympus-text'"
               >{{ line.type !== 'removed' ? line.newContent : '' }}</pre>
             </div>
           </div>

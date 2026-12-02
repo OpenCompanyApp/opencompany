@@ -120,7 +120,7 @@
                   </div>
                 </div>
                 <pre v-if="resultViewModes[step.id] !== 'preview'" class="text-xs rounded-md p-3 overflow-x-auto border max-h-64 overflow-y-auto bg-white text-neutral-900 border-neutral-200 dark:bg-neutral-950 dark:text-neutral-100 dark:border-neutral-800"><code class="hljs oc-syntax whitespace-pre-wrap break-words" v-html="highlight(String(step.metadata.result), 'markdown')" /></pre>
-                <div v-else class="text-xs bg-white dark:bg-neutral-900 rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(String(step.metadata.result))" />
+                <div v-else class="text-xs bg-olympus-surface rounded-md p-3 overflow-x-auto border border-neutral-200 dark:border-neutral-700 max-h-64 overflow-y-auto prose prose-sm prose-neutral dark:prose-invert max-w-none" v-html="renderMarkdown(String(step.metadata.result))" />
               </template>
             </div>
           </template>

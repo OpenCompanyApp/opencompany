@@ -3,10 +3,10 @@
     data-test="integration-card"
     :data-integration-id="integration.id"
     :class="[
-      'flex flex-col p-4 rounded-lg border bg-white dark:bg-neutral-900 transition-colors cursor-pointer',
+      'flex flex-col p-4 rounded-lg border bg-olympus-surface transition-colors cursor-pointer',
       integration.installed
         ? 'border-green-200 dark:border-green-900/50'
-        : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300 dark:hover:border-neutral-700',
+        : 'border-olympus-border-subtle hover:border-neutral-300 dark:hover:border-neutral-700',
     ]"
     @click="handleClick"
   >
@@ -16,7 +16,7 @@
           'w-9 h-9 rounded-lg flex items-center justify-center shrink-0',
           integration.installed
             ? 'bg-green-100 dark:bg-green-900/30'
-            : 'bg-neutral-100 dark:bg-neutral-800',
+            : 'bg-olympus-sidebar',
         ]"
       >
         <Icon
@@ -25,13 +25,13 @@
             'w-4.5 h-4.5',
             integration.installed
               ? 'text-green-600 dark:text-green-400'
-              : 'text-neutral-600 dark:text-neutral-400',
+              : 'text-olympus-text-muted',
           ]"
         />
       </div>
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1 flex-wrap">
-          <p class="text-sm font-medium text-neutral-900 dark:text-white leading-tight">{{ integration.name }}</p>
+          <p class="text-sm font-medium text-olympus-text leading-tight">{{ integration.name }}</p>
           <span
             v-if="integration.badge === 'mcp'"
             class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400"
@@ -41,16 +41,16 @@
             MCP
           </span>
         </div>
-        <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 line-clamp-2">{{ integration.description }}</p>
+        <p class="text-xs text-olympus-text-muted mt-0.5 line-clamp-2">{{ integration.description }}</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-2 mt-3 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+    <div class="flex items-center gap-2 mt-3 pt-3 border-t border-olympus-border-subtle">
       <template v-if="!integration.installed">
         <button
           type="button"
           data-test="integration-card-action"
-          class="w-full py-1.5 text-xs font-medium rounded-md border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors"
+          class="w-full py-1.5 text-xs font-medium rounded-md border border-olympus-border text-olympus-text-muted hover:bg-olympus-glass-hover hover:text-olympus-text transition-colors"
           @click.stop="$emit('install', integration)"
         >
           {{ actionLabel }}
@@ -65,7 +65,7 @@
           v-if="canConfigure"
           type="button"
           data-test="integration-configure"
-          class="p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+          class="p-1 text-neutral-400 hover:text-olympus-text-muted transition-colors"
           title="Configure"
           @click.stop="$emit('configure', integration)"
         >

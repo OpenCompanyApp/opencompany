@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
+import { agentModelsQuery } from '@/areas/agents-people/queries'
 import type { components } from '@/api/schema'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
@@ -13,13 +14,20 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
   const { api, queries } = useRuntime()
   const { id } = useCurrentWorkspace()
 
-  function action<Input, Output>(run: (workspace: string, input: Input) => Promise<Output>, invalidate = true) {
+  function action<Input, Output>(run: (workspace: string, input: Input) => Promise<Output>, invalidate: boolean | 'agent-models' = true) {
     const mutation = useMutation({
       // Provider inputs and newly issued keys must not linger in mutation cache.
       gcTime: 0,
       retry: false,
       mutationFn: ({ workspace, input }: { workspace: string; input: Input }) => run(workspace, input),
-      onSuccess: (_, { workspace }) => invalidate ? queries.invalidateQueries({ queryKey: integrationKey(workspace) }) : undefined,
+      async onSuccess(_, { workspace }) {
+        if (!invalidate) return
+        const refresh = [queries.invalidateQueries({ queryKey: integrationKey(workspace) })]
+        if (invalidate === 'agent-models') {
+          refresh.push(queries.invalidateQueries({ queryKey: agentModelsQuery(api, workspace).queryKey, exact: true }))
+        }
+        await Promise.all(refresh)
+      },
     })
 
     return (input: Input) => {
@@ -33,7 +41,7 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
     updateProvider: action(async (workspace, { kind, provider, account, body }: ProviderTarget & { body: Schema['ProviderSettingsInput'] }) =>
       requireData(await api.PATCH(`${providerPath[kind]}/{provider}` as const, {
         params: { path: { workspace, provider }, query: { account } }, body,
-      }))),
+      })), 'agent-models'),
     checkProvider: action(async (workspace, { kind, provider, account, body }: ProviderTarget & { body: Schema['ProviderSettingsInput'] }) => {
       await api.POST(`${providerPath[kind]}/{provider}/connection-check` as const, {
         params: { path: { workspace, provider }, query: { account } }, body,
@@ -41,16 +49,16 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
     }, false),
     discoverModels: action(async (workspace, provider: string) => requireData(await api.POST(
       '/workspaces/{workspace}/ai-providers/{provider}/model-discovery', { params: { path: { workspace, provider }, header: intentHeaders() } },
-    ))),
+    )), 'agent-models'),
     addAccount: action(async (workspace, { kind, provider, alias }: ProviderTarget & { alias: string }) =>
       requireData(await api.POST(`${providerPath[kind]}/{provider}/accounts` as const, {
         params: { path: { workspace, provider }, header: intentHeaders() }, body: { alias },
-      }))),
+      })), 'agent-models'),
     setDefaultAccount: action(async (workspace, { kind, provider, alias }: ProviderTarget & { alias: string }) => {
       await api.PUT(`${providerPath[kind]}/{provider}/accounts/{alias}/default` as const, {
         params: { path: { workspace, provider, alias } },
       })
-    }),
+    }, 'agent-models'),
     createMcp: action(async (workspace, body: Schema['McpServerInput']) => requireData(await api.POST(
       '/workspaces/{workspace}/mcp-servers', { params: { path: { workspace }, header: intentHeaders() }, body },
     ))),

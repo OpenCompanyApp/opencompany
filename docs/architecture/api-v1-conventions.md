@@ -55,6 +55,8 @@ A list takes `?cursor=<opaque>&limit=25`. Limits are integers from 1 to 100 and 
 
 `has_more` indicates a following page. Each cursor is null when its page is unavailable. Use `CursorResourceCollection` with a resource class and a keyset paginator. Return counts through a separately specified operation when the UI needs them.
 
+For SPA queries that need a complete snapshot, use the shared cursor collector. It keeps the original query’s abort signal, forwards cursors unchanged, and rejects a repeated cursor before storing a partial snapshot. Scope query keys through `workspaceKey` and share the key for equivalent reads. A materialized list and infinite pages have distinct cache shapes and keys.
+
 ## Sessions and email links
 
 Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. On PHP, stateful requests have an installation-matching Origin or Referer and use the same session as the Breeze pages. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
@@ -82,6 +84,8 @@ The download operation serves an authorized cookie URL and publishes the expecte
 Document and Chat uploads use private storage. The cookie download checks current access to the owning document or channel. A signed attachment download rechecks that same access for the grant issuer, including staged-file ownership in Chat. Attachment responses use `Cache-Control: private, no-store`. Historical attachment paths under `/storage/` no longer serve uploads.
 
 Workspace storage disk operations and connection tests share the same egress policy. S3 validates and pins the destination of every signed HTTP request and disables transport redirects and proxies. SFTP connects to an approved literal address. The operator can allow specific private hosts or IP ranges with `WORKSPACE_STORAGE_ALLOWED_PRIVATE_TARGETS`. Workspace settings permissions apply independently.
+
+SPA code that reads download bytes, such as a file preview, calls the typed API operation with the applicable binary or text parser. This applies the configured API origin, platform credentials and session handling. Use resource or grant URLs for browser navigation where the operation provides them.
 
 ## Workspace trash
 

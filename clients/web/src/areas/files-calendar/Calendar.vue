@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <!-- Header -->
-    <header class="shrink-0 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+    <header class="shrink-0 border-b border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
       <!-- Top row: nav + actions -->
       <div class="flex items-center justify-between px-4 md:px-6 py-3 md:py-4">
         <div class="flex items-center gap-2 md:gap-4 min-w-0">
@@ -142,7 +142,7 @@
       />
 
       <!-- Main calendar view -->
-      <div class="flex-1 overflow-auto bg-white dark:bg-neutral-900">
+      <div class="flex-1 overflow-auto bg-olympus-surface">
         <div v-if="loadError" role="alert" class="p-6 text-sm text-neutral-500">
           Could not load calendar events.
           <button type="button" class="underline" @click="refetch()">Try again</button>

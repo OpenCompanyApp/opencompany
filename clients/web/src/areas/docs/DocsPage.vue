@@ -1,38 +1,38 @@
 <template>
   <div class="h-full flex flex-col md:flex-row">
     <!-- Mobile Toolbar -->
-    <div class="md:hidden flex items-center gap-2 p-3 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shrink-0">
+    <div class="md:hidden flex items-center gap-2 p-3 border-b border-olympus-border bg-olympus-surface shrink-0">
       <button
-        class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-sm text-neutral-700 dark:text-neutral-200"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-olympus-sidebar text-sm text-olympus-text"
         @click="showMobileDocList = true"
       >
         <Icon name="ph:list" class="w-4 h-4" />
         Docs
       </button>
-      <span class="flex-1 text-sm font-medium text-neutral-900 dark:text-white truncate">
+      <span class="flex-1 text-sm font-medium text-olympus-text truncate">
         {{ selectedDoc?.title || 'Select a document' }}
       </span>
       <button
         v-if="selectedDoc"
         type="button"
-        class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-400 relative"
+        class="p-2 rounded-lg hover:bg-olympus-glass-hover text-olympus-text-muted relative"
         aria-label="Attachments"
         @click="showAttachmentsSidebar = true"
       >
         <Icon name="ph:paperclip" class="w-5 h-5" />
-        <span v-if="attachmentCount > 0" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-neutral-900 text-white text-[10px] flex items-center justify-center">
+        <span v-if="attachmentCount > 0" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-olympus-text text-olympus-surface text-[10px] flex items-center justify-center">
           {{ attachmentCount }}
         </span>
       </button>
       <button
         v-if="selectedDoc"
         type="button"
-        class="p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-400 relative"
+        class="p-2 rounded-lg hover:bg-olympus-glass-hover text-olympus-text-muted relative"
         aria-label="Comments"
         @click="showCommentsSidebar = true"
       >
         <Icon name="ph:chat-circle" class="w-5 h-5" />
-        <span v-if="commentCount > 0" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-neutral-900 text-white text-[10px] flex items-center justify-center">
+        <span v-if="commentCount > 0" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-olympus-text text-olympus-surface text-[10px] flex items-center justify-center">
           {{ commentCount }}
         </span>
       </button>
@@ -42,18 +42,18 @@
     <aside
       aria-label="Document list"
       :class="[
-        'border-r border-neutral-200 dark:border-neutral-700 flex flex-col shrink-0 bg-white dark:bg-neutral-900',
+        'border-r border-olympus-border flex flex-col shrink-0 bg-olympus-surface',
         'fixed inset-0 top-14 z-30 md:relative md:top-auto md:w-56',
         showMobileDocList ? 'flex' : 'hidden md:flex'
       ]"
     >
       <!-- Mobile close button -->
       <button
-        class="md:hidden absolute top-3 right-3 p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 z-10"
+        class="md:hidden absolute top-3 right-3 p-2 rounded-lg hover:bg-olympus-glass-hover z-10"
         aria-label="Close document list"
         @click="showMobileDocList = false"
       >
-        <Icon name="ph:x" class="w-5 h-5 text-neutral-500 dark:text-neutral-300" />
+        <Icon name="ph:x" class="w-5 h-5 text-olympus-text-muted" />
       </button>
       <DocsDocList
         :documents="documents"
@@ -78,7 +78,8 @@
     <!-- Document Viewer -->
     <DocsDocViewer
       :document="selectedDoc"
-      :comments="comments"
+      :comment-count="commentCount"
+      :comments-open="showCommentsSidebar"
       :loading="!!selectedId && detail.isPending.value"
       :error="detail.isError.value"
       :missing="documentMissing"
@@ -89,6 +90,7 @@
       @content-change="handleAutoSave"
       @update:title="handleUpdateTitle"
       @delete="selectedDoc && handleDeleteDocument(selectedDoc)"
+      @open-comments="showCommentsSidebar = true"
       @toggle-comments="showCommentsSidebar = !showCommentsSidebar"
       @update:color="handleUpdateColor"
       @update:icon="handleUpdateIcon"
@@ -98,12 +100,12 @@
 
     <!-- Version History Panel -->
     <Transition name="slide-left">
-      <aside v-if="showVersionHistory" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-white dark:bg-neutral-900 md:border-l border-neutral-200 dark:border-neutral-700 flex flex-col shrink-0">
-        <div class="p-4 border-b border-neutral-200 dark:border-neutral-700">
+      <aside v-if="showVersionHistory" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-olympus-surface md:border-l border-olympus-border flex flex-col shrink-0">
+        <div class="p-4 border-b border-olympus-border">
           <div class="flex items-center justify-between">
-            <h3 class="font-semibold text-neutral-900 dark:text-white">Version History</h3>
+            <h3 class="font-semibold text-olympus-text">Version History</h3>
             <button
-              class="p-1.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-300 transition-colors"
+              class="p-1.5 rounded-lg hover:bg-olympus-glass-hover text-olympus-text-muted transition-colors"
               aria-label="Close version history"
               @click="showVersionHistory = false"
             >
@@ -113,9 +115,9 @@
         </div>
 
         <!-- Compare Button -->
-        <div v-if="versions.length > 0" class="p-3 border-b border-neutral-200 dark:border-neutral-700">
+        <div v-if="versions.length > 0" class="p-3 border-b border-olympus-border">
           <button
-            class="w-full px-3 py-2 text-sm bg-neutral-900 text-white rounded-lg hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2"
+            class="w-full px-3 py-2 text-sm bg-olympus-text text-olympus-surface rounded-lg hover:bg-olympus-text/85 transition-colors flex items-center justify-center gap-2"
             @click="handleCompareVersion()"
           >
             <Icon name="ph:git-diff" class="w-4 h-4" />
@@ -127,33 +129,33 @@
           <div
             v-for="version in versions"
             :key="version.id"
-            class="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700"
+            class="p-3 rounded-lg bg-olympus-bg hover:bg-olympus-glass-hover transition-colors border border-olympus-border"
           >
             <div class="flex items-center justify-between mb-2">
-              <span class="text-sm font-medium text-neutral-700 dark:text-neutral-200">
+              <span class="text-sm font-medium text-olympus-text">
                 Version {{ version.version_number }}
               </span>
-              <span class="text-xs text-neutral-500 dark:text-neutral-300">
+              <span class="text-xs text-olympus-text-muted">
                 {{ formatDate(version.created_at) }}
               </span>
             </div>
             <div v-if="version.author" class="flex items-center gap-2 mb-2">
               <AgentAvatar :user="displayAuthor(version.author)" size="xs" />
-              <span class="text-xs text-neutral-500 dark:text-neutral-300">{{ version.author.name }}</span>
+              <span class="text-xs text-olympus-text-muted">{{ version.author.name }}</span>
             </div>
-            <p v-if="version.change_description" class="text-xs text-neutral-500 dark:text-neutral-300 line-clamp-2 mb-2">
+            <p v-if="version.change_description" class="text-xs text-olympus-text-muted line-clamp-2 mb-2">
               {{ version.change_description }}
             </p>
             <div class="flex items-center gap-2">
               <button
-                class="text-xs text-neutral-500 dark:text-neutral-300 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors"
+                class="text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
                 @click="handleCompareVersion(version)"
               >
                 Compare
               </button>
               <span class="text-neutral-300 dark:text-neutral-600">|</span>
               <button
-                class="text-xs text-neutral-500 dark:text-neutral-300 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors"
+                class="text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
                 :disabled="readOnly || selectedDoc?.isSystem"
                 @click="handleRestoreVersion(version)"
               >
@@ -165,10 +167,10 @@
           <div v-if="versionsQuery.isError.value" class="text-center py-8 text-red-600 dark:text-red-400 text-sm" role="alert">
             Could not load version history. <button class="underline" @click="versionsQuery.refetch()">Retry</button>
           </div>
-          <div v-else-if="versionsQuery.isPending.value" class="text-center py-8 text-neutral-500 dark:text-neutral-300 text-sm">
+          <div v-else-if="versionsQuery.isPending.value" class="text-center py-8 text-olympus-text-muted text-sm">
             Loading version history…
           </div>
-          <div v-else-if="versions.length === 0" class="text-center py-8 text-neutral-500 dark:text-neutral-300 text-sm">
+          <div v-else-if="versions.length === 0" class="text-center py-8 text-olympus-text-muted text-sm">
             No version history yet
           </div>
         </div>
@@ -189,7 +191,7 @@
 
     <!-- Attachments Sidebar -->
     <Transition name="slide-left">
-      <aside v-if="showAttachmentsSidebar && selectedDoc && workspaceId" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-white dark:bg-neutral-900 md:border-l border-neutral-200 dark:border-neutral-700 flex flex-col shrink-0">
+      <aside v-if="showAttachmentsSidebar && selectedDoc && workspaceId" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-olympus-surface md:border-l border-olympus-border flex flex-col shrink-0">
         <DocsDocumentAttachments
           :workspace-id="workspaceId"
           :document-id="selectedDoc.id"
@@ -201,15 +203,15 @@
 
     <!-- Comment Sidebar -->
     <Transition name="slide-left">
-      <aside v-if="showCommentsSidebar" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-white dark:bg-neutral-900 md:border-l border-neutral-200 dark:border-neutral-700 flex flex-col shrink-0">
-        <div class="p-4 border-b border-neutral-200 dark:border-neutral-700">
+      <aside v-if="showCommentsSidebar && selectedDoc" aria-label="Document comments" class="fixed inset-0 top-14 z-30 md:relative md:inset-auto w-full md:w-80 bg-olympus-surface md:border-l border-olympus-border flex flex-col shrink-0">
+        <div class="p-4 border-b border-olympus-border">
           <div class="flex items-center justify-between">
-            <h3 class="font-semibold text-neutral-900 dark:text-white">
+            <h3 class="font-semibold text-olympus-text">
               Comments
-              <span class="ml-1 text-sm text-neutral-500 dark:text-neutral-300">({{ commentCount }})</span>
+              <span class="ml-1 text-sm text-olympus-text-muted">({{ commentCount }})</span>
             </h3>
             <button
-              class="p-1.5 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-500 dark:text-neutral-300 transition-colors"
+              class="p-1.5 rounded-lg hover:bg-olympus-glass-hover text-olympus-text-muted transition-colors"
               aria-label="Close comments"
               @click="showCommentsSidebar = false"
             >
@@ -219,15 +221,15 @@
         </div>
 
         <!-- Add Comment Form -->
-        <div v-if="!readOnly && selectedDoc" class="p-4 border-b border-neutral-200 dark:border-neutral-700">
+        <div v-if="!readOnly && selectedDoc" class="p-4 border-b border-olympus-border">
           <textarea
             v-model="newCommentContent"
             placeholder="Add a comment..."
-            class="w-full bg-neutral-50 dark:bg-neutral-800 rounded-lg p-3 text-sm resize-none outline-none border border-neutral-200 dark:border-neutral-700 focus:border-neutral-300 dark:text-white dark:placeholder:text-neutral-400"
+            class="w-full bg-olympus-bg rounded-lg p-3 text-sm resize-none outline-none border border-olympus-border focus:border-olympus-primary text-olympus-text placeholder:text-olympus-text-subtle"
             rows="3"
           />
           <button
-            class="mt-2 w-full px-3 py-2 text-sm rounded-lg font-medium bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 disabled:opacity-50"
+            class="mt-2 w-full px-3 py-2 text-sm rounded-lg font-medium bg-olympus-text text-olympus-surface disabled:opacity-50"
             :disabled="!newCommentContent.trim() || commentsApi.create.isPending.value"
             @click="handleAddComment"
           >
@@ -250,10 +252,10 @@
           <div v-if="commentsQuery.isError.value" class="text-center py-8 text-red-600 dark:text-red-400 text-sm" role="alert">
             Could not load comments. <button class="underline" @click="commentsQuery.refetch()">Retry</button>
           </div>
-          <div v-else-if="commentsQuery.isPending.value && selectedId" class="text-center py-8 text-neutral-500 dark:text-neutral-300 text-sm">
+          <div v-else-if="commentsQuery.isPending.value && selectedId" class="text-center py-8 text-olympus-text-muted text-sm">
             Loading comments…
           </div>
-          <div v-else-if="commentCount === 0" class="text-center py-8 text-neutral-500 dark:text-neutral-300 text-sm">
+          <div v-else-if="commentCount === 0" class="text-center py-8 text-olympus-text-muted text-sm">
             No comments yet
           </div>
         </div>
@@ -264,23 +266,23 @@
     <div class="hidden md:flex fixed bottom-6 right-6 items-center gap-2">
       <button
         v-if="selectedDoc"
-        class="p-3 rounded-full bg-neutral-100 dark:bg-neutral-700 shadow-lg border border-neutral-200 dark:border-neutral-600 hover:bg-neutral-50 dark:hover:bg-neutral-600 transition-colors relative"
+        class="p-3 rounded-full bg-olympus-sidebar shadow-lg border border-olympus-border hover:bg-olympus-glass-hover transition-colors relative"
         title="Attachments"
         @click="showAttachmentsSidebar = !showAttachmentsSidebar"
       >
-        <Icon name="ph:paperclip" class="w-5 h-5 text-neutral-700 dark:text-neutral-200" />
-        <span v-if="attachmentCount > 0" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-neutral-900 text-white text-xs flex items-center justify-center">
+        <Icon name="ph:paperclip" class="w-5 h-5 text-olympus-text" />
+        <span v-if="attachmentCount > 0" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-olympus-text text-olympus-surface text-xs flex items-center justify-center">
           {{ attachmentCount }}
         </span>
       </button>
       <button
         v-if="selectedDoc"
-        class="p-3 rounded-full bg-neutral-100 dark:bg-neutral-700 shadow-lg border border-neutral-200 dark:border-neutral-600 hover:bg-neutral-50 dark:hover:bg-neutral-600 transition-colors relative"
+        class="p-3 rounded-full bg-olympus-sidebar shadow-lg border border-olympus-border hover:bg-olympus-glass-hover transition-colors relative"
         title="Comments"
         @click="showCommentsSidebar = !showCommentsSidebar"
       >
-        <Icon name="ph:chat-circle" class="w-5 h-5 text-neutral-700 dark:text-neutral-200" />
-        <span v-if="commentCount > 0" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-neutral-900 text-white text-xs flex items-center justify-center">
+        <Icon name="ph:chat-circle" class="w-5 h-5 text-olympus-text" />
+        <span v-if="commentCount > 0" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-olympus-text text-olympus-surface text-xs flex items-center justify-center">
           {{ commentCount }}
         </span>
       </button>

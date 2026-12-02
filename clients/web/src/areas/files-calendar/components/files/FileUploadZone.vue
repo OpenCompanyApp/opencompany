@@ -26,7 +26,7 @@
       <div
         v-for="upload in uploads"
         :key="upload.name"
-        class="bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 shadow-lg flex items-center gap-2"
+        class="bg-olympus-elevated border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 shadow-lg flex items-center gap-2"
       >
         <Icon name="ph:spinner" class="w-4 h-4 animate-spin text-neutral-400" />
         <span class="text-xs text-neutral-600 dark:text-neutral-300 truncate flex-1">{{ upload.name }}</span>

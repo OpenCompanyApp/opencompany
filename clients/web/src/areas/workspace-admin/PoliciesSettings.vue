@@ -64,7 +64,7 @@
           <input
             v-model="policyForm.name"
             type="text"
-            class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
+            class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
             placeholder="e.g., Document Operations"
           />
         </div>
@@ -73,7 +73,7 @@
           <input
             v-model="policyForm.pattern"
             type="text"
-            class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm font-mono focus:outline-none focus:border-neutral-400"
+            class="w-full px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-neutral-900 dark:text-white text-sm font-mono focus:outline-none focus:border-neutral-400"
             placeholder="e.g., write:documents/*"
           />
           <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">Use * as wildcard. Examples: read:*, execute:external/*</p>
@@ -102,7 +102,7 @@
             <input
               v-model.number="policyForm.cost_threshold"
               type="number"
-              class="flex-1 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
+              class="flex-1 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
               placeholder="0"
               min="0"
             />

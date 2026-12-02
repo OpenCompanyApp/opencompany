@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <!-- Header -->
-    <header class="px-4 md:px-6 min-h-14 py-2 lg:py-0 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="px-4 md:px-6 min-h-14 py-2 lg:py-0 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap lg:flex-nowrap items-center gap-x-4 gap-y-2 bg-olympus-surface shrink-0">
       <div class="flex items-center gap-1">
         <span class="text-lg font-semibold text-neutral-900 dark:text-white">Tasks</span>
         <RouterLink
@@ -121,7 +121,7 @@
     <!-- Pagination Bar -->
     <div
       v-if="tasks.length || cursor"
-      class="shrink-0 border-t border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-4 md:px-6 py-2 flex items-center justify-between gap-4"
+      class="shrink-0 border-t border-neutral-200 dark:border-neutral-700 bg-olympus-surface px-4 md:px-6 py-2 flex items-center justify-between gap-4"
     >
       <!-- Left: showing range -->
       <span class="text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">

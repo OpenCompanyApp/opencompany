@@ -1,3 +1,4 @@
+import { collectPages } from '@/api/pagination'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
@@ -130,15 +131,11 @@ export function useWorkActors() {
     queryKey: computed(() => workKeys.actors(id.value ?? '')),
     enabled: computed(() => !!id.value),
     queryFn: async ({ queryKey: [, workspace], signal }) => {
-      let cursor: string | undefined
-      const actors: import('./types').WorkActor[] = []
-      do {
-        const page = requireData(await api.GET('/workspaces/{workspace}/work-participants', {
+      const actors = await collectPages(signal, async cursor => requireData(
+        await api.GET('/workspaces/{workspace}/work-participants', {
           params: { path: { workspace }, query: { cursor, limit: 100 } }, signal,
-        }))
-        actors.push(...page.data)
-        cursor = page.meta.next_cursor ?? undefined
-      } while (cursor)
+        }),
+      ))
       return actors.sort((left, right) => left.name.localeCompare(right.name))
     },
   })

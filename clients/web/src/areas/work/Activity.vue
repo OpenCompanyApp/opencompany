@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col">
     <!-- Header -->
-    <header class="px-4 md:px-6 py-3 md:py-0 md:h-14 border-b border-neutral-200 dark:border-neutral-700 flex flex-col md:flex-row md:items-center gap-3 bg-white dark:bg-neutral-900 shrink-0">
+    <header class="px-4 md:px-6 py-3 md:py-0 md:h-14 border-b border-neutral-200 dark:border-neutral-700 flex flex-col md:flex-row md:items-center gap-3 bg-olympus-surface shrink-0">
       <div class="flex items-center justify-between md:gap-4 flex-1">
         <div class="flex items-center gap-3 md:gap-4">
           <div class="flex items-center gap-1">
@@ -32,7 +32,7 @@
     </header>
 
     <!-- Filters -->
-    <div class="px-4 md:px-6 py-2.5 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shrink-0 flex items-center gap-3 overflow-x-auto">
+    <div class="px-4 md:px-6 py-2.5 border-b border-neutral-200 dark:border-neutral-700 bg-olympus-surface shrink-0 flex items-center gap-3 overflow-x-auto">
       <!-- Type Filter -->
       <div class="flex items-center gap-1 p-1 bg-neutral-50 dark:bg-neutral-800 rounded-lg shrink-0">
         <button

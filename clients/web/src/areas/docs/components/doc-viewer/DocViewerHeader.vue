@@ -3,7 +3,7 @@
     <!-- Background decoration (subtle) -->
     <div
       v-if="showGradient"
-      class="absolute inset-0 bg-neutral-50/50 dark:bg-neutral-800/50 pointer-events-none"
+      class="absolute inset-0 bg-olympus-bg/50 pointer-events-none"
     />
 
     <div class="relative flex items-start justify-between gap-4">
@@ -20,19 +20,19 @@
               <button
                 v-if="index < breadcrumbs.length - 1"
                 type="button"
-                class="text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white truncate max-w-[120px] px-1 py-0.5 -mx-1 rounded transition-colors duration-150 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                class="text-olympus-text-muted hover:text-olympus-text truncate max-w-[120px] px-1 py-0.5 -mx-1 rounded transition-colors duration-150 hover:bg-olympus-glass-hover"
                 @click="$emit('navigate', crumb)"
               >
                 {{ crumb.title }}
               </button>
-              <span v-else class="text-neutral-400 dark:text-neutral-500 truncate max-w-[120px]">
+              <span v-else class="text-olympus-text-subtle truncate max-w-[120px]">
                 {{ crumb.title }}
               </span>
 
               <Icon
                 v-if="index < breadcrumbs.length - 1"
                 name="ph:caret-right"
-                class="w-3 h-3 text-neutral-400 dark:text-neutral-500 shrink-0"
+                class="w-3 h-3 text-olympus-text-subtle shrink-0"
               />
             </template>
           </nav>
@@ -62,11 +62,11 @@
             <Transition name="picker">
               <div
                 v-if="showIconPicker"
-                class="absolute top-full left-0 mt-2 z-50 bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg p-3 w-[240px]"
+                class="absolute top-full left-0 mt-2 z-50 bg-olympus-elevated border border-olympus-border rounded-xl shadow-lg p-3 w-[240px]"
               >
                 <!-- Color Palette -->
                 <div class="mb-3">
-                  <p class="text-[10px] font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-2">Color</p>
+                  <p class="text-[10px] font-medium text-olympus-text-muted uppercase tracking-wider mb-2">Color</p>
                   <div class="flex items-center gap-1.5">
                     <button
                       v-for="c in colorOptions"
@@ -84,7 +84,7 @@
 
                 <!-- Icon Grid -->
                 <div>
-                  <p class="text-[10px] font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-2">Icon</p>
+                  <p class="text-[10px] font-medium text-olympus-text-muted uppercase tracking-wider mb-2">Icon</p>
                   <div class="grid grid-cols-7 gap-1">
                     <button
                       v-for="ic in docIconOptions"
@@ -93,8 +93,8 @@
                       :class="[
                         'p-1.5 rounded-lg transition-colors',
                         customIcon === ic
-                          ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
-                          : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-700'
+                          ? 'bg-olympus-text text-olympus-surface'
+                          : 'text-olympus-text-muted hover:bg-olympus-glass-hover'
                       ]"
                       @click="handleIconSelect(ic)"
                     >
@@ -107,7 +107,7 @@
                 <button
                   v-if="customColor || customIcon"
                   type="button"
-                  class="mt-2 w-full text-xs text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
+                  class="mt-2 w-full text-xs text-olympus-text-muted hover:text-olympus-text py-1.5 rounded-lg hover:bg-olympus-glass-hover transition-colors"
                   @click="handleResetAppearance"
                 >
                   Reset to default
@@ -130,7 +130,7 @@
                 ref="titleInputRef"
                 v-model="editedTitle"
                 type="text"
-                class="flex-1 bg-transparent border-b-2 border-neutral-900 dark:border-white text-2xl font-bold text-neutral-900 dark:text-white outline-none py-1"
+                class="flex-1 bg-transparent border-b-2 border-neutral-900 dark:border-white text-2xl font-bold text-olympus-text outline-none py-1"
                 :placeholder="title"
                 @keydown.enter="saveTitle"
                 @keydown.escape="cancelTitleEdit"
@@ -138,19 +138,19 @@
               <div class="flex items-center gap-1">
                 <button
                   type="button"
-                  class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150"
+                  class="p-1.5 rounded-lg hover:bg-olympus-glass-hover transition-colors duration-150"
                   aria-label="Save title"
                   @click="saveTitle"
                 >
-                  <Icon name="ph:check" class="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
+                  <Icon name="ph:check" class="w-4 h-4 text-olympus-text-muted" />
                 </button>
                 <button
                   type="button"
-                  class="p-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150"
+                  class="p-1.5 rounded-lg hover:bg-olympus-glass-hover transition-colors duration-150"
                   aria-label="Cancel edit"
                   @click="cancelTitleEdit"
                 >
-                  <Icon name="ph:x" class="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
+                  <Icon name="ph:x" class="w-4 h-4 text-olympus-text-muted" />
                 </button>
               </div>
             </div>
@@ -165,14 +165,14 @@
               <!-- Title badges -->
               <span
                 v-if="isLocked"
-                class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700"
+                class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-olympus-sidebar text-olympus-text-muted border border-olympus-border"
               >
                 <Icon name="ph:lock-fill" class="w-3 h-3" />
                 Locked
               </span>
               <span
                 v-if="isTemplate"
-                class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700"
+                class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-olympus-sidebar text-olympus-text-muted border border-olympus-border"
               >
                 <Icon name="ph:file-dashed" class="w-3 h-3" />
                 Template
@@ -211,7 +211,7 @@
             <span class="text-neutral-300 dark:text-neutral-600">&middot;</span>
             <button
               type="button"
-              class="flex items-center gap-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white px-1.5 py-0.5 -mx-1 rounded-md transition-colors duration-150 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              class="flex items-center gap-1 text-olympus-text-muted hover:text-olympus-text px-1.5 py-0.5 -mx-1 rounded-md transition-colors duration-150 hover:bg-olympus-glass-hover"
               @click="$emit('version-click')"
             >
               <Icon name="ph:git-branch" class="w-3.5 h-3.5" />
@@ -222,7 +222,7 @@
           <!-- Word count -->
           <template v-if="wordCount !== undefined">
             <span class="text-neutral-300 dark:text-neutral-600">&middot;</span>
-            <span class="text-neutral-400 dark:text-neutral-500">
+            <span class="text-olympus-text-subtle">
               {{ formatNumber(wordCount) }} words
             </span>
           </template>
@@ -230,7 +230,7 @@
           <!-- Read time -->
           <template v-if="readTime">
             <span class="text-neutral-300 dark:text-neutral-600">&middot;</span>
-            <span class="text-neutral-400 dark:text-neutral-500">
+            <span class="text-olympus-text-subtle">
               {{ readTime }} min read
             </span>
           </template>
@@ -331,8 +331,9 @@
           <Tooltip v-if="commentsCount !== undefined" :text="`${commentsCount} comment${commentsCount !== 1 ? 's' : ''}`" :delay-open="300">
             <button
               type="button"
-              :class="[actionButtonClasses, showComments && 'bg-neutral-100']"
+              :class="[actionButtonClasses, showComments && 'bg-olympus-primary-muted']"
               aria-label="Toggle comments"
+              :aria-expanded="showComments"
               @click="$emit('toggle-comments')"
             >
               <div class="relative">
@@ -340,12 +341,12 @@
                   :name="showComments ? 'ph:chat-circle-fill' : 'ph:chat-circle'"
                   :class="[
                     'w-5 h-5',
-                    showComments ? 'text-neutral-900' : 'text-neutral-500'
+                    showComments ? 'text-olympus-primary' : 'text-olympus-text-muted'
                   ]"
                 />
                 <span
                   v-if="commentsCount > 0"
-                  class="absolute -top-1 -right-1 min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-neutral-900 text-[10px] text-white font-medium px-0.5"
+                  class="absolute -top-1 -right-1 min-w-[14px] h-[14px] flex items-center justify-center rounded-full bg-olympus-text text-[10px] text-olympus-surface font-medium px-0.5"
                 >
                   {{ commentsCount > 99 ? '99+' : commentsCount }}
                 </span>
@@ -449,11 +450,11 @@ const documentTypeIcons: Record<DocumentType, string> = {
 }
 
 const documentTypeColors: Record<DocumentType, string> = {
-  document: 'text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800',
-  markdown: 'text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800',
-  code: 'text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800',
-  spreadsheet: 'text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800',
-  presentation: 'text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800',
+  document: 'text-olympus-text-muted bg-olympus-sidebar',
+  markdown: 'text-olympus-text-muted bg-olympus-sidebar',
+  code: 'text-olympus-text-muted bg-olympus-sidebar',
+  spreadsheet: 'text-olympus-text-muted bg-olympus-sidebar',
+  presentation: 'text-olympus-text-muted bg-olympus-sidebar',
 }
 
 // ============================================================================
@@ -586,17 +587,17 @@ const config = computed(() => sizeConfig[props.size])
 // ============================================================================
 
 const headerClasses = computed(() => [
-  'sticky top-0 bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-700 shrink-0 z-10 relative overflow-hidden',
+  'sticky top-0 bg-olympus-surface border-b border-olympus-border shrink-0 z-10 relative overflow-hidden',
   config.value.padding,
 ])
 
 const titleClasses = computed(() => [
-  'font-bold truncate text-neutral-900 dark:text-white flex items-center',
+  'font-bold truncate text-olympus-text flex items-center',
   config.value.titleSize,
 ])
 
 const metadataClasses = computed(() => [
-  'flex items-center mt-2 text-neutral-500 dark:text-neutral-400',
+  'flex items-center mt-2 text-olympus-text-muted',
   config.value.metaSize,
   config.value.gap,
 ])
@@ -625,15 +626,15 @@ const effectiveIconClasses = computed(() => {
 })
 
 const tagClasses = computed(() => [
-  'px-2 py-0.5 rounded-md text-xs bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300',
-  'hover:bg-neutral-200 dark:hover:bg-neutral-700 hover:text-neutral-900 dark:hover:text-white',
+  'px-2 py-0.5 rounded-md text-xs bg-olympus-sidebar text-olympus-text-muted',
+  'hover:bg-olympus-glass-hover hover:text-olympus-text',
   'transition-colors duration-150',
 ])
 
 const actionButtonClasses = computed(() => [
-  'p-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 outline-none',
+  'p-2 rounded-lg hover:bg-olympus-glass-hover outline-none',
   'transition-colors duration-150',
-  'focus-visible:ring-2 focus-visible:ring-neutral-900/20 dark:focus-visible:ring-neutral-500/30',
+  'focus-visible:ring-2 focus-visible:ring-olympus-primary/40',
 ])
 
 // ============================================================================

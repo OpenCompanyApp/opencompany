@@ -19,7 +19,7 @@
           'transition-all duration-150 ease-out',
           'focus:outline-none focus:ring-2 focus:ring-neutral-400 focus:ring-offset-2 dark:focus:ring-offset-neutral-900',
           depth === 0
-            ? 'p-3.5 border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 shadow-sm'
+            ? 'p-3.5 border border-neutral-200 dark:border-neutral-700 bg-olympus-surface shadow-sm'
             : 'p-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 rounded-lg',
         ]"
         @click="toggleExpand"

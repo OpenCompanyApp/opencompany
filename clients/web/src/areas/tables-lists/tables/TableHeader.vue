@@ -1,5 +1,5 @@
 <template>
-  <header class="shrink-0 border-b border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+  <header class="shrink-0 border-b border-neutral-200 dark:border-neutral-700 bg-olympus-surface">
     <div class="px-4 md:px-6 py-3 flex flex-wrap items-center justify-between gap-3 md:gap-4">
       <!-- Left: Back + Table Info -->
       <div class="flex items-center gap-3 min-w-0">

@@ -41,7 +41,7 @@ const open = defineModel<boolean>('open', { default: false })
 
     <ContextMenuPortal>
       <ContextMenuContent
-        class="z-50 min-w-[180px] bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg p-1 animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+        class="z-50 min-w-[180px] bg-olympus-elevated rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg p-1 animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
       >
         <template v-for="(group, groupIndex) in items" :key="groupIndex">
           <!-- Separator between groups -->
@@ -64,7 +64,7 @@ const open = defineModel<boolean>('open', { default: false })
 
               <ContextMenuPortal>
                 <ContextMenuSubContent
-                  class="z-50 min-w-[180px] bg-white dark:bg-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg p-1 animate-in fade-in-0 zoom-in-95"
+                  class="z-50 min-w-[180px] bg-olympus-elevated rounded-lg border border-neutral-200 dark:border-neutral-700 shadow-lg p-1 animate-in fade-in-0 zoom-in-95"
                   :side-offset="2"
                 >
                   <ContextMenuItem

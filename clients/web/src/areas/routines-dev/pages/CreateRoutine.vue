@@ -177,16 +177,16 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/shared/Icon.vue'
 import Button from '@/components/shared/Button.vue'
+import { useAgentDirectory } from '@/areas/agents-people/queries'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import CronBuilder from '../components/CronBuilder.vue'
-import { useRoutineAgents } from '../queries'
 import { useRoutineMutations } from '../mutations'
 import { canSaveRoutine, editorForm, routineInput, standardTimezones } from '../editorForm'
 
 const MonacoEditor = defineAsyncComponent(() => import('@/components/monaco/MonacoEditor.vue'))
 const router = useRouter()
 const { id, workspace } = useCurrentWorkspace()
-const { data: agents, isPending: agentsLoading, error: agentsError } = useRoutineAgents(id)
+const { data: agents, isPending: agentsLoading, error: agentsError } = useAgentDirectory(id)
 const { create } = useRoutineMutations()
 const saving = create.isPending
 const saveError = ref('')

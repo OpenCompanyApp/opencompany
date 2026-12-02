@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { createApiClient, intentHeaders, requireData } from '@/api/client'
+import { collectPages } from '@/api/pagination'
+import { workspaceKey } from '@/session/queries'
 import { ApiError, isUnavailableResource } from '@/api/errors'
 import type { components } from '@/api/schema'
 
@@ -54,18 +56,11 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
       workspaceOptions.value = await queries.fetchQuery({
         queryKey: [...key, 'discovery'],
         retry: false,
-        queryFn: async ({ signal }) => {
-          const options: Schemas['TelegramWorkspace'][] = []
-          let cursor: string | undefined
-          do {
-            const page: Schemas['TelegramWorkspacePage'] = requireData(await api.POST('/telegram/mini-app/workspaces', {
-              body: { init_data: initData.value, cursor },
-              signal,
-            }))
-            options.push(...page.data)
-            cursor = page.meta.next_cursor ?? undefined
-          } while (cursor)
-          return options
+        queryFn: ({ signal }) => {
+          const init_data = initData.value
+          return collectPages(signal, async cursor => requireData(await api.POST('/telegram/mini-app/workspaces', {
+            body: { init_data, cursor }, signal,
+          })))
         },
       })
     } catch (reason) { showError(reason) } finally { workspaceLoading.value = false }
@@ -78,7 +73,7 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
     session.value = panelData.value = null
     try {
       session.value = await queries.fetchQuery({
-        queryKey: [...key, id, 'context'],
+        queryKey: [...workspaceKey(id), ...key, 'context'],
         retry: false,
         queryFn: async ({ signal }) => requireData(await api.POST('/telegram/mini-app/workspaces/{workspace}/context', {
           params: { path: { workspace: id } }, body: { init_data: initData.value }, signal,
@@ -96,7 +91,7 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
     panelData.value = null
     try {
       const result = await queries.fetchQuery({
-        queryKey: [...key, id, 'panel', panel, target_id],
+        queryKey: [...workspaceKey(id), ...key, 'panel', panel, target_id],
         retry: false,
         queryFn: async ({ signal }) => requireData(await api.POST('/telegram/mini-app/workspaces/{workspace}/panels/{panel}', {
           params: { path: { workspace: id, panel } }, body: { init_data: initData.value, target_id }, signal,
@@ -126,6 +121,9 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
     }
   }
 
-  onScopeDispose(() => { void queries.cancelQueries({ queryKey: key }) })
+  onScopeDispose(() => {
+    // This entry owns its QueryClient, including workspace-scoped panel reads.
+    void queries.cancelQueries()
+  })
   return { session, panelData, workspaceOptions, loading, workspaceLoading, actionLoading: command.isPending, error, loadDiscovery, loadContext, loadPanel, execute }
 }
