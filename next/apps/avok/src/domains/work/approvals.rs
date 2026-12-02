@@ -189,6 +189,9 @@ pub(crate) async fn resource(
         "created_at": timestamp(row.created_at), "responded_at": timestamp(row.responded_at),
         "source": if vfs.is_some() {Some("vfs")} else {None}, "subject": subject,
         "scope": scope, "details": detail, "can_resolve": can_resolve,
+        // Only governed purge approvals carry a deadline (GIN-2863). Avok records none until
+        // governed purge lands (GIN-2873), so every approval reports null.
+        "expires_at": null,
     }))
 }
 
