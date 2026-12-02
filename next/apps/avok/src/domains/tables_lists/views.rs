@@ -26,7 +26,7 @@ pub(crate) async fn tables(view: &WorkspaceView, limit: u32) -> Result<Vec<DataT
 }
 
 /// Resolve a live table by its authorized opaque ID.
-pub(crate) async fn table(view: &WorkspaceView, id: Uuid) -> Result<DataTable> {
+pub(crate) async fn live_table(view: &WorkspaceView, id: Uuid) -> Result<DataTable> {
     tables::live_table(view.scope(), id).await
 }
 

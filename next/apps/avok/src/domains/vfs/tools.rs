@@ -148,7 +148,7 @@ impl Tool for ShellTool {
                     .map_err(|error| laravel::Error::msg(error.message))?,
             )
             .map_err(|error| laravel::Error::msg(error.message))?;
-        let stored = store::load(actor.scope(), context.run.id, actor.agent).await?;
+        let stored = store::session(actor.scope(), context.run.id, actor.agent).await?;
         let first = stored.is_none();
         let mut session = match stored {
             Some(ciphertext) => {

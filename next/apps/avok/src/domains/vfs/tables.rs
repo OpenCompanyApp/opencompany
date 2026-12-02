@@ -333,7 +333,7 @@ async fn resolve<'a>(
     if name == "by-id" {
         let (id, rest) = rest.split_once('/').unwrap_or((rest, ""));
         let id = Uuid::parse_str(id).map_err(|_| not_found(path))?;
-        let table = views::table(view, id)
+        let table = views::live_table(view, id)
             .await
             .map_err(|error| domain_error(path, error))?;
         return Ok((table, rest));

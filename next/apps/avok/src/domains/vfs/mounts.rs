@@ -288,7 +288,7 @@ pub(super) fn suffix(slug: &str, id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::MountRegistry;
     use crate::domains::vfs::docs::DocsMount;
 
     #[test]

@@ -29,7 +29,7 @@ impl OwnedThrough<AgentRun> for ShellSession {
 }
 
 /// Return a session only for the current agent of a run in this workspace.
-pub(crate) async fn load(
+pub(crate) async fn session(
     scope: &WorkspaceScope,
     run: Uuid,
     agent: &str,
