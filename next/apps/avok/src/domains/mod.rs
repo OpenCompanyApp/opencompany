@@ -3,6 +3,7 @@
 pub mod account;
 pub mod calendar;
 pub mod chat;
+pub mod code_mode;
 pub mod docs;
 pub mod events;
 pub mod files;
