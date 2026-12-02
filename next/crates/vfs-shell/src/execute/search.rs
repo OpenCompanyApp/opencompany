@@ -5,7 +5,7 @@ use super::{
     CommandContext, Result, Segment, browse::attach_truncation, glob::Pattern, mutation::output,
     registry,
 };
-use crate::{FileKind, Options, ShellError};
+use crate::{FileKind, LiteralSearch, Options, ShellError};
 use pcre2::bytes::{Regex, RegexBuilder};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -155,6 +155,7 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     let mut sources = Vec::new();
     let mut walk_truncated = false;
     let mut walked_dir = false;
+    let mut indexed = false;
     if recursive {
         if paths.is_empty() {
             paths.push(cx.run.session.cwd.clone());
@@ -181,6 +182,34 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         }
         walk.sources
             .extend((0..stdin_count).map(|_| Source::stdin(true)));
+        let literal = args.has("-F")
+            || cx.invocation == "fgrep"
+            || (!rg && !args.has("-E") && cx.invocation != "egrep");
+        if literal
+            && !paths_only
+            && !args.has("-v")
+            && let [pattern] = patterns.as_slice()
+        {
+            for entry in entries
+                .iter()
+                .filter(|entry| entry.kind == FileKind::Directory)
+            {
+                let hints = LiteralSearch {
+                    pattern: (*pattern).to_owned(),
+                    ignore_case: args.has("-i"),
+                    max_depth: walk.depth_limit,
+                    max_files: cx.run.limits.max_files.saturating_sub(walk.sources.len()),
+                    hidden: walk.hidden,
+                };
+                for candidate in cx.run.filesystem.literal_candidates(&entry.path, hints) {
+                    if candidate.kind == FileKind::File {
+                        let before = walk.sources.len();
+                        walk.visit(cx, candidate, 1)?;
+                        indexed |= walk.sources.len() > before;
+                    }
+                }
+            }
+        }
         for entry in entries {
             walk.visit(cx, entry, 0)?;
         }
@@ -363,6 +392,9 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     }
     result.truncated = display_truncated || walk_truncated;
     result.result = json!({"count":shown,"truncated":result.truncated});
+    if indexed {
+        result.result["indexed"] = json!(true);
+    }
     if !canonical.is_empty() {
         result.result["canonical_paths"] = json!(canonical);
     }

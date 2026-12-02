@@ -382,7 +382,7 @@ impl DirectTool {
                 ""
             };
             command = format!(
-                "{command_name} -rn{insensitive} -- {} {targets}",
+                "{command_name} -Hrn{insensitive} -- {} {targets}",
                 quote(pattern)
             );
         }
@@ -434,22 +434,35 @@ impl DirectTool {
                 "max_files": limits.max_files, "skipped": result.result["skipped"], "truncated": result.truncated,
             }));
         }
-        let matches: Vec<_> = lines.take(limits.max_matches).map(|line| {
-            let mut tail = line;
-            while let Some((_, rest)) = tail.split_once(':') {
-                if let Some((number, text)) = rest.split_once(':')
-                    && let Ok(number) = number.parse::<u64>()
-                {
-                    return json!({"path": &line[..line.len() - rest.len() - 1], "line": number, "text": text});
+        let backend = if result.result["indexed"] == true {
+            "source_index+live"
+        } else {
+            "live"
+        };
+        let matches: Vec<_> = lines
+            .take(limits.max_matches)
+            .map(|line| {
+                let mut tail = line;
+                while let Some((_, rest)) = tail.split_once(':') {
+                    if let Some((number, text)) = rest.split_once(':')
+                        && let Ok(number) = number.parse::<u64>()
+                    {
+                        let path = &line[..line.len() - rest.len() - 1];
+                        let canonical = result.result["canonical_paths"][path]
+                            .as_str()
+                            .unwrap_or(path);
+                        return json!({"path": path, "canonical_path": canonical, "line": number,
+                                  "text": text, "snippet": text, "backend": backend});
+                    }
+                    tail = rest;
                 }
-                tail = rest;
-            }
-            json!({"text": line})
-        }).collect();
+                json!({"text": line})
+            })
+            .collect();
         Ok(json!({
             "pattern": args["pattern"], "paths": paths, "matches": matches, "count": matches.len(),
             "returned": matches.len(), "limit": limits.max_matches, "max_files": limits.max_files,
-            "backend": "shell_walk", "truncated": result.truncated || result.output_truncated,
+            "backend": backend, "truncated": result.truncated || result.output_truncated,
         }))
     }
 

@@ -12,8 +12,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{mpsc, oneshot};
 use vfs_shell::{
     ChangeDetail, Content, CursorBinding, CursorPayload, Entry, Execution, ExecutionMode,
-    ExecutionOptions, FileKind, Filesystem, IntendedChange, Limits, ListPage, Mutation,
-    MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
+    ExecutionOptions, FileKind, Filesystem, IntendedChange, Limits, ListPage, LiteralSearch,
+    Mutation, MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization,
 };
 
 use super::{
@@ -33,6 +33,7 @@ enum Request {
     Stat(String, Reply<Entry>),
     List(String, usize, Reply<Vec<Entry>>),
     Read(String, usize, Reply<Content>),
+    Search(String, LiteralSearch, Reply<Vec<Entry>>),
     Page(
         String,
         PageLimits,
@@ -72,6 +73,11 @@ impl Bridge {
 }
 
 impl Filesystem for Bridge {
+    fn literal_candidates(&mut self, path: &str, search: LiteralSearch) -> Vec<Entry> {
+        self.call(|reply| Request::Search(path.to_owned(), search, reply))
+            .unwrap_or_default()
+    }
+
     fn begin_execution(&mut self, _: ExecutionMode) -> Result<(), ShellError> {
         Ok(())
     }
@@ -548,6 +554,16 @@ pub(super) async fn execute(
                     Err(error) => Err(error),
                 };
                 audit.record(actor, "read", &path, start, result.as_ref().map(|_| None))?;
+                let _ = reply.send(result);
+            }
+            Request::Search(path, search, reply) => {
+                let result = match binding {
+                    Ok(()) => {
+                        bounded(deadline, registry.literal_candidates(actor, &path, search)).await
+                    }
+                    Err(error) => Err(error),
+                };
+                audit.record(actor, "search", &path, start, result.as_ref().map(|_| None))?;
                 let _ = reply.send(result);
             }
         }

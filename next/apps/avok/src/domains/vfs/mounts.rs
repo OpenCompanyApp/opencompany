@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
-use vfs_shell::{Content, Entry, FileKind, PageLimits, ShellError};
+use vfs_shell::{Content, Entry, FileKind, LiteralSearch, PageLimits, ShellError};
 
 use super::Binding;
 
@@ -37,6 +37,16 @@ pub(super) trait Mount: Send + Sync {
         relative: &str,
         ceiling: usize,
     ) -> Result<Content, ShellError>;
+    /// Provide scoped candidate files for an exact live-content search.
+    async fn literal_candidates(
+        &self,
+        _: &Binding<'_>,
+        _: &str,
+        _: &str,
+        _: &LiteralSearch,
+    ) -> Result<Vec<Entry>, ShellError> {
+        Ok(Vec::new())
+    }
     /// Return adapter-owned record boundaries and keyset state for virtual collections.
     async fn page(
         &self,
@@ -198,6 +208,38 @@ impl MountRegistry {
                 .insert("description".into(), json!(mount.description()));
             Some(entry)
         })
+    }
+
+    pub(super) async fn literal_candidates(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        mut search: LiteralSearch,
+    ) -> Result<Vec<Entry>, ShellError> {
+        if search.max_files == 0 || search.max_depth == 0 {
+            return Ok(Vec::new());
+        }
+        let mut candidates = Vec::new();
+        if path == "/" {
+            search.max_depth -= 1;
+            for root in self.roots() {
+                let (mount, relative) = self.resolve(&root.path)?;
+                let hints = mount
+                    .literal_candidates(actor, &root.path, relative, &search)
+                    .await?;
+                search.max_files = search.max_files.saturating_sub(hints.len());
+                candidates.extend(hints);
+                if search.max_files == 0 {
+                    break;
+                }
+            }
+        } else {
+            let (mount, relative) = self.resolve(path)?;
+            candidates = mount
+                .literal_candidates(actor, path, relative, &search)
+                .await?;
+        }
+        Ok(candidates)
     }
 }
 

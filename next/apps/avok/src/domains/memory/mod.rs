@@ -16,6 +16,18 @@ pub(crate) use indexing::{queue_document, reindex, reset_index};
 pub use models::{Embedder, Space};
 pub(crate) use recall::{agent_memory_allowed, prompt_memory, reset_memory, search};
 
+/// Use the local trigram index for exact VFS search hints. The Docs domain
+/// supplies authorized IDs and the shell confirms matches in current content.
+pub(crate) async fn literal_documents(
+    scope: &WorkspaceScope,
+    allowed: &[&str],
+    needle: &str,
+    ignore_case: bool,
+    limit: usize,
+) -> laravel::Result<Vec<String>> {
+    memory::index::literal_documents(scope, allowed, needle, ignore_case, limit).await
+}
+
 /// Installation fallback settings. A provider and model must be selected by
 /// the operator or workspace before any embedding/reranking request is sent.
 pub(crate) struct Defaults {

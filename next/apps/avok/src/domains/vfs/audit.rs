@@ -187,12 +187,17 @@ pub(super) fn mutation(
         "before_version": before.and_then(|entry| entry.version.as_deref()),
         "after_version": entry.version, "duration_ms": start.elapsed().as_millis() as u64,
     }));
-    // Agent-area canonical paths contain private note names. Keep those
-    // events in the internal ledger instead of the workspace invalidation lane.
-    if changed.status != "unchanged"
-        && backend_type.and_then(serde_json::Value::as_str) != Some("agent_document")
-    {
-        event.audience = EventAudience::Workspace;
+    if changed.status != "unchanged" {
+        // Agent-area canonical paths can contain private note names. Only
+        // the writing agent receives this invalidation.
+        event.audience =
+            if backend_type.and_then(serde_json::Value::as_str) == Some("agent_document") {
+                EventAudience::Recipient {
+                    user_id: actor.agent.parse()?,
+                }
+            } else {
+                EventAudience::Workspace
+            };
         event.route = Some(crate::domains::events::EventRoute::Object);
         event.public_payload = Some(json!({
             "type": kind, "operation": operation,

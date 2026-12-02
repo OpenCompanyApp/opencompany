@@ -231,7 +231,11 @@ impl AgentArea {
             .serialize(async || {
                 let doc = self.patchable_profile(context, segments).await?;
                 let text = edit(&doc)?;
-                self.update_existing(doc, context.run.id, &text).await
+                let (saved, status) = self.update_existing(doc, context.run.id, &text).await?;
+                if status == "updated" && segments.first() == Some(&"memory") {
+                    crate::domains::memory::queue_document(&self.scope, &saved).await?;
+                }
+                Ok((saved, status))
             })
             .await
     }

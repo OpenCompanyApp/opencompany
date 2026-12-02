@@ -15,6 +15,7 @@ use crate::{
 
 use super::{
     Binding,
+    agents::AgentsMount,
     docs::DocsMount,
     lists::ListsMount,
     mounts::{Mount, ReadChunk, domain_error},
@@ -101,25 +102,37 @@ pub(super) async fn page(
 
 async fn visible_line(actor: &Binding<'_>, record: StoredEvent) -> Option<Vec<u8>> {
     let event = record.event;
-    if event.source.as_str() != "vfs"
-        || record.route != Some(EventRoute::Object)
-        || record.audience != EventAudience::Workspace
-    {
+    let audience = match &record.audience {
+        EventAudience::Workspace => true,
+        EventAudience::Recipient { user_id } => user_id.as_str() == actor.agent,
+        _ => false,
+    };
+    if event.source.as_str() != "vfs" || record.route != Some(EventRoute::Object) || !audience {
         return None;
     }
     let payload = event.payload?;
     let path = payload["canonicalPath"].as_str()?;
     let deleted = event.event_type.as_str().ends_with(".deleted");
-    if !visible(actor, path, deleted).await {
+    let own_delete = deleted
+        && event
+            .actor
+            .id
+            .as_ref()
+            .is_some_and(|id| id.as_str() == actor.agent);
+    if !own_delete && !visible(actor, path, deleted).await {
         return None;
     }
-    // Return only the producer's public invalidation fields. A run reference
-    // would need its own visibility check.
+    // The current run is already disclosed to the caller. Other run IDs
+    // require a separate visibility decision.
+    let run_id = event
+        .run_id
+        .as_ref()
+        .filter(|id| id.as_str().parse::<laravel::str::Uuid>().ok() == Some(actor.context.run.id));
     serde_json::to_vec(&json!({
         "id": event.id, "occurred_at": event.occurred_at, "type": event.event_type,
         "operation": payload["operation"], "path": path,
         "backend_type": payload["backendType"], "backend_id": payload["backendId"],
-        "version": payload["version"], "actor_id": event.actor.id,
+        "version": payload["version"], "actor_id": event.actor.id, "run_id": run_id,
     }))
     .ok()
 }
@@ -152,6 +165,12 @@ async fn visible(actor: &Binding<'_>, path: &str, deleted: bool) -> bool {
     }
     if let Some(relative) = path.strip_prefix("/lists/") {
         return ListsMount.stat(actor, path, relative).await.is_ok();
+    }
+    if let Some(relative) = path.strip_prefix("/agents/") {
+        return AgentsMount { home: false }
+            .stat(actor, path, relative)
+            .await
+            .is_ok();
     }
     false
 }

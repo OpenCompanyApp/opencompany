@@ -694,9 +694,46 @@ mod loop_tests {
                     let result = answers.expect("committed workspace changes");
                     let text = result["content"].as_str().expect("change feed NDJSON");
                     assert!(text.contains("vfs.file.created"), "{result}");
-                    assert!(!text.contains("private-plan.md"));
+                    assert!(text.contains("private-plan.md"));
+                    assert!(!text.contains("My working note"));
                     assert!(result["next_cursor"].is_string());
                     assert_eq!(result["truncated"], false);
+                    tool = "vfs_read";
+                    json!({"path": "/workspace/changes.ndjson", "cursor": result["next_cursor"]})
+                }
+                18 => {
+                    let result = answers.expect("change feed continuation");
+                    assert_eq!(result["content"], "", "{result}");
+                    assert!(result["next_cursor"].is_string());
+                    json!({"command": r#"printf '%s' '{"paths":["/docs/knowledge"],"pattern":"workspace guide","regex":false,"ignoreCase":true}' | vfs_rg --json -"#})
+                }
+                19 => {
+                    let result = answers.expect("indexed text search");
+                    let output = result["stdout"].as_str().expect("search output");
+                    assert!(output.contains("source_index+live"), "{output}");
+                    assert!(output.contains("/docs/knowledge/guide"), "{output}");
+                    assert!(output.contains("Workspace guide"), "{output}");
+                    assert!(!output.contains("private text"), "{output}");
+                    json!({"command": "grep -rn 'Present before indexing' /docs"})
+                }
+                20 => {
+                    let result = answers.expect("searches live documents as well");
+                    assert!(
+                        result["stdout"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .contains("Present before indexing"),
+                        "{result}"
+                    );
+                    tool = "vfs_edit";
+                    json!({
+                        "path": "/me/notes/private-plan.md",
+                        "edits": [{"old_text": "My working note", "new_text": "Edited working note"}]
+                    })
+                }
+                21 => {
+                    let result = answers.expect("working note edit");
+                    assert_eq!(result["status"], "updated", "{result}");
                     return Ok(ProviderTurn::Streaming(Box::pin(
                         futures_util::stream::iter([
                             Ok(Event::TextDelta {
@@ -742,7 +779,21 @@ mod loop_tests {
         laravel::db::query!(
             "INSERT INTO public.documents (id, workspace_id, title, content, author_id)
              VALUES ('vfs-guide', {workspace}, 'Guide', 'Workspace guide', 'runtime-human'),
-                    ('foreign-vfs-doc', {other}, 'Foreign', 'Private text', 'runtime-human')"
+                    ('foreign-vfs-doc', {other}, 'Foreign', 'Workspace guide private text', 'runtime-human'),
+                    ('live-vfs-doc', {workspace}, 'Live text', 'Present before indexing', 'runtime-human')"
+        )
+        .statement()
+        .await?;
+        // Store both chunks in the index. Only the authorized workspace and
+        // requested Docs subtree may contribute hints to a search.
+        laravel::db::query!(
+            "INSERT INTO public.document_chunks
+                 (id, workspace_id, document_id, content, content_hash, source_fingerprint)
+             SELECT gen_random_uuid(), workspace_id, id, content, md5(content),
+                    md5(content_format || chr(31) || content)
+               FROM public.documents
+              WHERE (workspace_id = {workspace} AND id = 'vfs-guide')
+                 OR (workspace_id = {other} AND id = 'foreign-vfs-doc')"
         )
         .statement()
         .await?;
@@ -762,7 +813,7 @@ mod loop_tests {
         // used by the later write and preview scenarios.
         laravel::db::query!(
             "UPDATE public.documents SET parent_id = 'vfs-knowledge'
-             WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
+             WHERE workspace_id = {workspace} AND id IN ('vfs-guide', 'live-vfs-doc')"
         )
         .statement()
         .await?;
@@ -835,7 +886,7 @@ mod loop_tests {
             deltas: &CaptureDeltas::default(),
             encrypter: &key,
             budgets: RunBudgets {
-                max_steps: 22,
+                max_steps: 24,
                 max_output_tokens: 500,
                 max_delegation_depth: 2,
             },
@@ -854,17 +905,29 @@ mod loop_tests {
         .await?
         .expect("audit count")
         .try_get::<i64>("total")?;
-        assert_eq!(audit, 17);
+        assert_eq!(audit, 23);
         let writes = laravel::db::query!(
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run}
-               AND type = 'vfs.file.created' AND route->>'type' = 'object'"
+               AND type = 'vfs.file.created' AND route->>'type' = 'object'
+               AND audience->>'type' = 'workspace'"
         )
         .select_one()
         .await?
         .expect("write count")
         .try_get::<i64>("total")?;
         assert_eq!(writes, 1);
+        let version = laravel::db::query!(
+            "SELECT version.content AS previous, note.content AS current
+               FROM public.document_versions version
+               JOIN public.documents note ON note.id = version.document_id
+              WHERE note.workspace_id = {workspace} AND note.title = 'private-plan.md'"
+        )
+        .select_one()
+        .await?
+        .expect("note version");
+        assert_eq!(version.try_get::<String>("previous")?, "My working note");
+        assert_eq!(version.try_get::<String>("current")?, "Edited working note");
         Ok(())
     }
 
