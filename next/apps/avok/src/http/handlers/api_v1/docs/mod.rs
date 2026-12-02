@@ -80,7 +80,7 @@ pub(crate) async fn search(
         .map(String::as_str)
         .unwrap_or_default();
     let docs = Documents::for_http(&workspace, &principal);
-    let rows = docs.search_indexed(query).await?;
+    let rows = docs.search(query).await?;
     summarize(workspace.scope(), page.slice(rows, |doc| &doc.id)?).await
 }
 

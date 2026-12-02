@@ -183,7 +183,7 @@ impl Documents {
 
     /// Query the index with a snapshot of the caller's readable active documents.
     /// Recheck every offered result after provider work and merge literal matches.
-    pub(crate) async fn search_indexed(&self, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
+    pub async fn search(&self, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
         check_length("query", query, 2, 255)?;
         let allowed = Tree::scoped(&self.scope)
             .await?
@@ -197,17 +197,16 @@ impl Documents {
             .into_iter()
             .map(|hit| hit.document_id)
             .collect::<Vec<_>>();
-        Box::pin(self.search(query, &ranked)).await
+        Box::pin(self.merge_search_hits(query, &ranked)).await
     }
 
     /// Reserve the first ten positions for readable literal matches and
     /// supplement them with distinct index hits, as the v1 contract requires.
-    pub async fn search(
+    async fn merge_search_hits(
         &self,
         query: &str,
         semantic_ids: &[String],
     ) -> laravel::Result<Vec<DocumentHeader>> {
-        check_length("query", query, 2, 255)?;
         docs::inspect(&self.scope, async || {
             let mut tree = Tree::scoped(&self.scope).await?;
             let mut results = Vec::new();
