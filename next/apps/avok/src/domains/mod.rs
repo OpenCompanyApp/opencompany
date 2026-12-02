@@ -7,6 +7,7 @@ pub mod docs;
 pub mod events;
 pub mod files;
 pub mod memory;
+pub mod routines;
 pub mod runtime;
 pub mod tables_lists;
 pub mod vfs;

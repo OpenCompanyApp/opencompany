@@ -22,6 +22,24 @@ Rules for every change in this folder (expanded in `next/AGENTS.md` once the ske
 - `laravel-rust` forces `serde_json/arbitrary_precision` on the whole graph: test JSON parsing code
   under the app's feature set.
 
+## Routine script runtime
+
+Install Ruby, Rake and jq on the build machine, then run
+`bash scripts/prepare-ruby-engine.sh` from `next/` before building Avok. This
+provisions the mruby source revision required by the pinned Rust client.
+Supply an absolute path to the sandbox executable in `RUBY_ENGINE_BINARY`
+and its SHA-256 in `RUBY_ENGINE_SHA256`. For local tests,
+`bash scripts/prepare-ruby-engine.sh --binary` builds the matching guest and
+prints those two settings.
+
+Script admission records the source and engine digests. A queued invocation
+must still match that receipt and uses one semantic attempt on the run
+ledger. Developer console invocations have an empty capability set.
+Routine scripts can call `app.routine.context()` through the governed Tool
+registry. This initial bridge leaves the wider Code Mode catalog to its app
+bindings. The routine attempt receipt and callback slots give durable steps
+(GIN-2804) a place to declare continuation independently of process restart.
+
 ## Self-hosting Avok
 
 The self-host image is for deployment and CI. For local development, follow

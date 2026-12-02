@@ -67,6 +67,14 @@ jobs:
         if: steps.members.outputs.any == 'true'
         with:
           workspaces: next
+      - name: Prepare the pinned Ruby engine
+        if: steps.members.outputs.any == 'true'
+        run: |
+          if ! command -v rake >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ruby rake
+          fi
+          bash scripts/prepare-ruby-engine.sh --binary >> "$GITHUB_ENV"
       - name: cargo fmt
         if: steps.members.outputs.any == 'true'
         run: cargo fmt --all --check
@@ -95,6 +103,11 @@ jobs:
       - name: Compile the release binary
         working-directory: next
         run: |
+          if ! command -v rake >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ruby rake
+          fi
+          bash scripts/prepare-ruby-engine.sh
           cargo build --locked --release -p avok --bin avok
           install -D -m 0555 target/release/avok "$RUNNER_TEMP/avok-binary/avok"
       - name: Package the CI binary and SPA

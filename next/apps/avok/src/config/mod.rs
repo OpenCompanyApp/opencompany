@@ -1,5 +1,6 @@
 //! Typed environment configuration for the application and its framework services.
 
+pub(crate) mod code;
 pub mod database;
 pub mod files;
 pub mod vault;

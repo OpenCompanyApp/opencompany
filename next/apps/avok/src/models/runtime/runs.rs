@@ -103,6 +103,7 @@ pub enum RunKind {
     Chat,
     AssignedTask,
     RoutineAgent,
+    RoutineScript,
     Subagent,
 }
 
@@ -112,12 +113,17 @@ impl RunKind {
             Self::Chat => "chat",
             Self::AssignedTask => "assigned_task",
             Self::RoutineAgent => "routine_agent",
+            Self::RoutineScript => "routine_script",
             Self::Subagent => "subagent",
         }
     }
 
     fn max_attempts(self) -> i32 {
-        if self == Self::RoutineAgent { 2 } else { 3 }
+        match self {
+            Self::RoutineAgent => 2,
+            Self::RoutineScript => 1,
+            _ => 3,
+        }
     }
 }
 
@@ -438,6 +444,25 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                 finish(scope, &run, &task, state, None, Timestamp::now()).await?;
                 return Ok(Admission::Inactive);
             }
+            // Stale routine definitions cannot consume a semantic attempt.
+            if is_routine(&run)
+                && Box::pin(crate::domains::routines::execution::live_definition(
+                    scope, &run, &task,
+                ))
+                .await?
+                .is_none()
+            {
+                finish(
+                    scope,
+                    &run,
+                    &task,
+                    RunState::Cancelled,
+                    None,
+                    Timestamp::now(),
+                )
+                .await?;
+                return Ok(Admission::Inactive);
+            }
             let Some(agent) = run.agent_id.as_deref() else {
                 finish(
                     scope,
@@ -478,7 +503,10 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                 let delay = deadline.as_second().saturating_sub(now.as_second()).max(1);
                 return Ok(Admission::Sleeping(u64::try_from(delay).unwrap_or(1)));
             }
-            if !run.resume_attempt && run.attempt_count >= run.max_attempts {
+            // A resumed script has no replay-safe guest continuation.
+            if (run.kind == "routine_script" && run.attempt_count > 0)
+                || (!run.resume_attempt && run.attempt_count >= run.max_attempts)
+            {
                 finish(
                     scope,
                     &run,
@@ -529,6 +557,9 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                     .set(RunTask::updated_at, now)?,
             )
             .await?;
+            if is_routine(&run) && record.status == "idle" {
+                super::events::routine_agent_status(scope, &run, &record, "working").await?;
+            }
             super::events::transition(scope, &run, "started", Some("active")).await?;
             Ok(Admission::Acquired(lease))
         })
@@ -795,7 +826,8 @@ pub async fn complete(
     scope
         .serialize(async || {
             let now = Timestamp::now();
-            let Some((run, task)) = super::executions::live_task(scope, lease, now).await? else {
+            let Some((run, mut task)) = super::executions::live_task(scope, lease, now).await?
+            else {
                 return Ok(false);
             };
             deliver(&run).await?;
@@ -808,6 +840,7 @@ pub async fn complete(
             result.extend(super::journal::summarize_usage(scope, &run).await?);
             result.insert("response".into(), text.into());
             let result = serde_json::Value::Object(result);
+            task.result = Some(result.clone());
             WorkspaceScope::update::<RunTask>(
                 scope,
                 task.id,
@@ -885,7 +918,7 @@ pub async fn reconcile(scope: &WorkspaceScope) -> laravel::Result<usize> {
 }
 
 /// The run foreign key alone does not establish tenant ownership.
-pub(super) async fn task_for(scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<RunTask> {
+pub(crate) async fn task_for(scope: &WorkspaceScope, run: &AgentRun) -> laravel::Result<RunTask> {
     scope
         .lock::<RunTask>(run.task_id)
         .await?
@@ -912,6 +945,10 @@ pub(super) fn task_override(run: &AgentRun, task: &RunTask) -> Option<RunState> 
 }
 
 /// Complete both halves of the control plane under the caller's workspace lock.
+fn is_routine(run: &AgentRun) -> bool {
+    matches!(run.kind.as_str(), "routine_agent" | "routine_script")
+}
+
 async fn finish(
     scope: &WorkspaceScope,
     run: &AgentRun,
@@ -920,6 +957,12 @@ async fn finish(
     safe_error: Option<&str>,
     now: Timestamp,
 ) -> laravel::Result<()> {
+    if is_routine(run) && !terminal(&task.status) {
+        Box::pin(crate::domains::routines::execution::record_outcome(
+            scope, run, task, state, safe_error, now,
+        ))
+        .await?;
+    }
     let finished = state.terminal().then_some(now);
     WorkspaceScope::update::<AgentRun>(
         scope,
@@ -943,15 +986,26 @@ async fn finish(
     )
     .await?;
     if !terminal(&task.status) {
-        WorkspaceScope::update::<RunTask>(
-            scope,
-            task.id,
-            ScopedChanges::default()
-                .set(RunTask::status, state.task_status())?
-                .set(RunTask::completed_at, finished)?
-                .set(RunTask::updated_at, now)?,
-        )
-        .await?;
+        let mut changes = ScopedChanges::default()
+            .set(RunTask::status, state.task_status())?
+            .set(RunTask::completed_at, finished)?
+            .set(RunTask::updated_at, now)?;
+        if state == RunState::Failed
+            && task.result.is_none()
+            && is_routine(run)
+            && let Some(message) = safe_error
+        {
+            changes = changes.set(RunTask::result, serde_json::json!({"error": message}))?;
+        }
+        WorkspaceScope::update::<RunTask>(scope, task.id, changes).await?;
+    }
+    if is_routine(run)
+        && run.status == "running"
+        && let Some(agent_id) = run.agent_id.as_deref()
+        && let Some(agent) = active_agent(scope, agent_id).await?
+        && agent.status == "working"
+    {
+        super::events::routine_agent_status(scope, run, &agent, "idle").await?;
     }
     super::events::transition(
         scope,

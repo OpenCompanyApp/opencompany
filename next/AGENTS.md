@@ -114,8 +114,9 @@ let views = scope.query::<DataTableView>()
 ## Workspace events and realtime
 
 Append with `EventLog` in the same workspace transaction as the domain change. Use
-`append_current` for scoped repositories that already entered a Laravel transaction. Add a
-namespaced event type with an explicit governing `EventAudience`, preserved on deletion. Generic
+`append_current` for scoped repositories that already entered a Laravel transaction.
+`AppendedEvent::inserted` is true for a new event and false for a retry that returns the original ID and cursor.
+Add a namespaced event type with an explicit governing `EventAudience`, preserved on deletion. Generic
 `workspace.event` subscriptions select that exact type. For a specialized feed, stamp its
 `EventRoute` from trusted record IDs and extend the route mapping in `domains/events/replay.rs`
 when adding a new route. Keep raw inputs and secrets in the private payload and put only safe
