@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Redeems historical file links stored in Telegram messages and transcripts.
+ * Redeems Mini App file links and older links saved in Telegram messages.
  * The file determines its workspace. The caller must still be a current member
  * before the domain reads bytes from storage.
  */

@@ -15,6 +15,23 @@ rail, three panes, Spaces), the backend rewrite, or the content of the API beyon
 
 ---
 
+## Cutover notes
+
+- The HTTP v1 paths and schemas are shared with the Rust backend. Contract
+  normalization and governed purge have their own changes in GIN-2845 and
+  GIN-2863. The cutover retires the legacy Reverb frames in the realtime appendix.
+- The unversioned app API is retired. The AI Gateway, webhook receivers, and
+  Telegram file download URL still have callers. The Telegram bot stores that
+  URL in messages, and the Mini App file pane emits it. Its handler resolves
+  the file's workspace through the caller's current memberships.
+- The legacy Chat context-budget view used a status projection that v1 does not
+  expose. The domain status calculation remains covered for Telegram. Restoring
+  the browser view needs a coordinated v1 projection.
+- Live Telegram WebView launch remains separate from the signed fixture used
+  in Playwright. Native bearer stream authentication is tracked in GIN-1754.
+
+## Baseline and migration plan
+
 ## Summary
 
 - **The frontend is already mostly decoupled.** 25 of the 34 rendered pages get nothing from Inertia

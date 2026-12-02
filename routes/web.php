@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 Broadcast::routes(['middleware' => ['web', 'auth']]);
 Route::get('/cal/{token}.ics', [CalendarFeedController::class, 'feed']);
 
-// Telegram messages can outlive the version of the app that published them.
+// The Mini App file pane and existing Telegram messages use this URL.
 Route::get('/api/files/{file}/download', TelegramFileDownloadController::class)
     ->middleware(['auth', 'throttle:api'])
     ->name('telegram.file.download');

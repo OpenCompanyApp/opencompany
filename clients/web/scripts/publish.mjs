@@ -25,7 +25,7 @@ await mkdir(publicDir, { recursive: true })
 
 // Copy new hashed files before replacing the entry documents. Retain old
 // chunks for browser tabs that still have an earlier entry loaded.
-await cp(stagedAssets, publicAssets, { recursive: true })
+await cp(stagedAssets, publicAssets, { recursive: true, force: false })
 await chmod(publicAssets, 0o755)
 for (const [source, target] of [['index.html', 'spa.html'], ['telegram.html', 'telegram.html']]) {
     const destination = resolve(publicDir, target)
@@ -35,6 +35,8 @@ for (const [source, target] of [['index.html', 'spa.html'], ['telegram.html', 't
     await rename(temp, destination)
 }
 await rm(buildDir, { recursive: true })
-// The previous build used public/next. Remove it so servers that resolve
-// existing static files first cannot bypass the migration redirects.
-await rm(resolve(root, '../../public/next'), { recursive: true, force: true })
+// Retire the migration mount and the previous frontend's generated output.
+// Existing static files under /next would otherwise bypass the redirects.
+for (const artifact of ['next', 'build', 'hot']) {
+    await rm(resolve(root, '../../public', artifact), { recursive: true, force: true })
+}
