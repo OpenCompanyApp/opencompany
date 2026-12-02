@@ -105,7 +105,7 @@ const emit = defineEmits<{
 const icons = [
   'ph:table',
   'ph:database',
-  'ph:spreadsheet',
+  'ph:grid-nine',
   'ph:list-bullets',
   'ph:users',
   'ph:briefcase',

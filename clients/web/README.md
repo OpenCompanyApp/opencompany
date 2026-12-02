@@ -61,6 +61,17 @@ Use the ported wrappers in `src/components/shared/` for area pages.
 `src/composables/` includes color mode, media queries, markdown, highlighting and
 toasts. Markdown sanitization lives in `src/utils/sanitize.ts`.
 
+## Icons
+
+Use the shared `Icon` with a full name such as `ph:check`. Keep full names
+in nav and status maps so the generator can find dynamic choices. From
+`clients/web`, run `npm run icons:generate` and commit `icons.generated.ts`.
+The generator reads the installed `@iconify-json/*` packages and includes
+the glyphs referenced in the SPA. Vitest checks that the subset is current.
+
+The shared component uses Iconify's offline entry point. The API provider is
+disabled, and a name outside the bundle renders empty.
+
 ## Verify
 
 Run `npm run typecheck --workspace @opencompany/web`, `npm run lint --workspace @opencompany/web`
@@ -74,4 +85,6 @@ Run the backend against the same dedicated database. To use another backend
 or seeding method, set `E2E_SEED_CMD`. The seed command must provide a verified
 `owner@example.test` with password `Fixture-password-2026`, membership in
 `test-workspace` (Test Workspace) and an idle Test Agent. Playwright runs the
-same workflow twice, with light and dark system preferences.
+same workflow twice, with light and dark system preferences. Import `test`
+from `./fixtures` in specs so every browser run checks for egress beyond the
+application and the realtime origin advertised by `client-config`.

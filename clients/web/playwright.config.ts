@@ -10,6 +10,8 @@ export default defineConfig({
     use: {
         baseURL: process.env.E2E_BASE_URL ?? 'http://opencompany.test',
         trace: 'retain-on-failure',
+        // Keep service worker fetches from bypassing the context egress guard.
+        serviceWorkers: 'block',
     },
     projects: [
         { name: 'light', use: { colorScheme: 'light' } },

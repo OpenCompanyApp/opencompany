@@ -23,10 +23,6 @@ import Tooltip from './Tooltip.vue'
 import WorkspaceIcon from './WorkspaceIcon.vue'
 import { useToast } from '@/composables/useToast'
 
-vi.mock('@iconify/vue', () => ({
-    Icon: { props: ['icon'], template: '<svg :data-icon="icon" />' },
-}))
-
 enableAutoUnmount(afterEach)
 
 const passthrough = { template: '<div><slot /></div>' }
@@ -103,8 +99,12 @@ it('DropdownMenu dispatches the selected item action', () => {
 })
 
 it('Icon accepts the legacy icon alias with precedence over name', () => {
-    const wrapper = mount(Icon, { props: { name: 'ph:moon', icon: 'ph:sun' }, global: { stubs: { IconifyIcon: true } } })
-    expect(wrapper.get('svg').attributes('data-icon')).toBe('ph:sun')
+    const wrapper = mount(Icon, { props: { name: 'ph:moon', icon: 'ph:sun' } })
+    const sun = mount(Icon, { props: { name: 'ph:sun' } })
+    const moon = mount(Icon, { props: { name: 'ph:moon' } })
+    const path = wrapper.get('svg path').attributes('d')
+    expect(path).toBe(sun.get('svg path').attributes('d'))
+    expect(path).not.toBe(moon.get('svg path').attributes('d'))
 })
 
 it('Input emits edits and renders a server validation error', async () => {
