@@ -72,7 +72,7 @@ class CodeModeDocumentationTest extends TestCase
             database_path('seeders'),
             base_path('routes'),
             resource_path('code-docs'),
-            resource_path('js'),
+            base_path('clients/web/src'),
         ];
         $singleFiles = [
             base_path('Dockerfile'),
