@@ -35,7 +35,7 @@ class NotificationController
         return new UnreadCountResource($this->notifications->inbox(workspace(), $request->actor(), true)->count());
     }
 
-    public function update(UpdateNotificationRequest $request, string $notification): NotificationResource
+    public function update(UpdateNotificationRequest $request, string $workspace, string $notification): NotificationResource
     {
         $item = $this->notifications->inbox(workspace(), $request->actor())->findOrFail($notification);
         $item->update($request->safe()->only(['is_read']));

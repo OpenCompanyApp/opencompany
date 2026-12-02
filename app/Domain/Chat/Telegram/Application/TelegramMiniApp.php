@@ -24,6 +24,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use App\Models\WorkspaceMember;
 use App\Services\ApprovalExecutionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -33,6 +34,9 @@ use Illuminate\Support\Str;
  * The signature binds the Telegram user and bot, then workspace membership and
  * the relevant resource policy govern access to OpenCompany records. Bot tokens
  * are used only for verification and never returned to the caller.
+ *
+ * @phpstan-type LaunchMatch array{setting: IntegrationSetting, telegram_user_id: string, verified: array<string, mixed>}
+ * @phpstan-type LaunchContext LaunchMatch&array{workspace: Workspace, identity: UserExternalIdentity, telegram_user: array<string, mixed>}
  */
 class TelegramMiniApp
 {
@@ -44,7 +48,12 @@ class TelegramMiniApp
         private readonly AuthorizationFacts $facts,
     ) {}
 
-    /** Legacy discovery returns all eligible workspaces ordered by name. */
+    /**
+     * Legacy discovery returns all eligible workspaces ordered by name.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function workspaces(array $data): array
     {
         [$userId, $memberships, $settings] = $this->launchMemberships($data['init_data'], defaultOnly: false);
@@ -56,7 +65,11 @@ class TelegramMiniApp
         ];
     }
 
-    /** Page through workspaces whose active Mini App bot and membership both match the launch. */
+    /**
+     * Page through workspaces whose active Mini App bot and membership both match the launch.
+     *
+     * @return CursorPaginator<int, array<string, mixed>>
+     */
     public function discover(string $initData, int $limit, ?string $cursor): CursorPaginator
     {
         [, $memberships, $settings] = $this->launchMemberships($initData, defaultOnly: true);
@@ -65,7 +78,11 @@ class TelegramMiniApp
             ->through(fn (Workspace $workspace) => $this->workspaceSummary($workspace, $memberships, $settings));
     }
 
-    /** Verify before disclosing memberships; the signed bot may serve several workspaces. */
+    /**
+     * Verify before disclosing memberships; the signed bot may serve several workspaces.
+     *
+     * @return array{string, Collection<string, WorkspaceMember>, Collection<string, LaunchMatch>}
+     */
     private function launchMemberships(string $initData, bool $defaultOnly): array
     {
         $this->ensureEnabled();
@@ -85,6 +102,11 @@ class TelegramMiniApp
         return [$userId, $memberships, $settings];
     }
 
+    /**
+     * @param  Collection<string, WorkspaceMember>  $memberships
+     * @param  Collection<string, LaunchMatch>  $settings
+     * @return array<string, mixed>
+     */
     private function workspaceSummary(Workspace $workspace, Collection $memberships, Collection $settings): array
     {
         return [
@@ -125,7 +147,12 @@ class TelegramMiniApp
         ]);
     }
 
-    /** Resolve fresh signed context on every request. No session or ambient workspace is trusted. */
+    /**
+     * Resolve fresh signed context on every request. No session or ambient workspace is trusted.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function session(array $data, bool $v1 = false): array
     {
         $this->ensureEnabled();
@@ -162,7 +189,12 @@ class TelegramMiniApp
         ];
     }
 
-    /** Read a compact workspace panel or an optional resource detail. */
+    /**
+     * Read a compact workspace panel or an optional resource detail.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function panel(array $data, bool $v1 = false): array
     {
         $this->ensureEnabled();
@@ -185,6 +217,7 @@ class TelegramMiniApp
             'docs' => $this->docsPanel($workspace, $targetId, $v1 ? $context['identity']->user : null),
             'routine' => $this->routinePanel($workspace, $targetId),
             'notifications' => $this->notificationsPanel($workspace, $setting),
+            default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
 
         if ($payload === null) {
@@ -199,7 +232,12 @@ class TelegramMiniApp
         ];
     }
 
-    /** Execute a command after rechecking the signed actor's workspace and mutation policy. */
+    /**
+     * Execute a command after rechecking the signed actor's workspace and mutation policy.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function action(array $data, bool $v1 = false): array
     {
         $this->ensureEnabled();
@@ -234,6 +272,7 @@ class TelegramMiniApp
             'pause_task', 'resume_task', 'cancel_task' => $this->setMiniAppTaskLifecycle($workspace, $data),
             'approve_approval', 'reject_approval' => $this->setMiniAppApprovalDecision($workspace, $context, $data),
             'run_routine', 'pause_routine', 'resume_routine' => $this->setMiniAppRoutineState($workspace, $data),
+            default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
 
         return [
@@ -249,7 +288,7 @@ class TelegramMiniApp
      * tokens first and only then intersects the signed Telegram user with their
      * OpenCompany workspace memberships.
      *
-     * @return list<array{setting: IntegrationSetting, telegram_user_id: string, verified: array<string, mixed>}>
+     * @return list<LaunchMatch>
      */
     private function verifiedMiniAppSettings(string $initData, bool $defaultOnly = false): array
     {
@@ -291,6 +330,8 @@ class TelegramMiniApp
     /**
      * Authenticate before resolving the workspace ID. A valid launch cannot
      * distinguish a missing workspace, another bot's workspace, or a foreign membership.
+     *
+     * @return LaunchContext
      */
     private function resolveV1Context(string $workspaceId, string $initData): array
     {
@@ -315,7 +356,7 @@ class TelegramMiniApp
     }
 
     /**
-     * @return array<string, mixed>
+     * @return LaunchContext
      */
     private function resolveMiniAppContext(string $workspaceId, string $initData): array
     {
@@ -372,6 +413,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed> */
     private function settingsPanel(Workspace $workspace, IntegrationSetting $setting, ?UserExternalIdentity $currentIdentity = null, bool $v1 = false): array
     {
         $profile = TelegramIntegrationProfile::with('defaultAgent')
@@ -385,21 +427,21 @@ class TelegramMiniApp
             'type' => 'settings',
             'integration_id' => $setting->id,
             'enabled' => $setting->enabled,
-            'bot_username' => $profile?->bot_username ?? $setting->getConfigValue('bot_username'),
-            'bot_id' => $profile?->bot_id ?? $setting->getConfigValue('bot_user_id'),
+            'bot_username' => $profile->bot_username ?? $setting->getConfigValue('bot_username'),
+            'bot_id' => $profile->bot_id ?? $setting->getConfigValue('bot_user_id'),
             'webhook_url' => $profile?->webhook_url,
-            'health_status' => $profile?->health_status ?? 'unknown',
+            'health_status' => $profile->health_status ?? 'unknown',
             'last_health_error' => $profile?->last_health_error,
             'last_health_checked_at' => $profile?->last_health_checked_at,
             'pending_update_count' => $profile?->pending_update_count,
             'command_sync_status' => $profile?->command_sync_status,
             'profile_sync_status' => $profile?->profile_sync_status,
-            'default_mode' => $profile?->default_mode ?? $setting->getConfigValue('default_mode', 'command_center'),
+            'default_mode' => $profile->default_mode ?? $setting->getConfigValue('default_mode', 'command_center'),
             'default_agent' => $profile?->defaultAgent ? [
                 'id' => $profile->defaultAgent->id,
                 'name' => $profile->defaultAgent->name,
             ] : null,
-            'allowed_updates' => $profile?->allowed_updates ?? $setting->getConfigValue('allowed_updates', []),
+            'allowed_updates' => $profile->allowed_updates ?? $setting->getConfigValue('allowed_updates', []),
             'diagnostics' => $this->profileDiagnostics($profile),
             'feature_flags' => $this->telegramFeatureFlags(),
             'linked_identities_count' => UserExternalIdentity::where('provider', 'telegram')
@@ -441,7 +483,7 @@ class TelegramMiniApp
      */
     private function profileDiagnostics(?TelegramIntegrationProfile $profile): array
     {
-        $diagnostics = $profile?->capabilities['diagnostics'] ?? [];
+        $diagnostics = $profile?->getAttribute('capabilities')['diagnostics'] ?? [];
 
         return collect(is_array($diagnostics) ? $diagnostics : [])
             ->filter(fn ($diagnostic) => is_array($diagnostic))
@@ -503,7 +545,8 @@ class TelegramMiniApp
     }
 
     /**
-     * @param  array<string, mixed>  $context
+     * @param  LaunchContext  $context
+     * @return array<string, mixed>
      */
     private function identityPanel(Workspace $workspace, array $context): array
     {
@@ -568,6 +611,7 @@ class TelegramMiniApp
             ->all();
     }
 
+    /** @return array<string, mixed>|null */
     private function approvalsPanel(Workspace $workspace, ?string $targetId): ?array
     {
         $query = $this->approvalQuery($workspace)->with(['requester', 'respondedBy']);
@@ -598,6 +642,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed> */
     private function approvalDetail(Workspace $workspace, ApprovalRequest $approval): array
     {
         $context = $approval->tool_execution_context ?? [];
@@ -620,12 +665,20 @@ class TelegramMiniApp
         ];
     }
 
-    private function approvalQuery(Workspace $workspace)
+    /** @return Builder<ApprovalRequest> */
+    private function approvalQuery(Workspace $workspace): Builder
     {
-        return ApprovalRequest::query()
-            ->where(fn ($query) => $query
-                ->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
-                ->orWhereHas('requester', fn ($requester) => $requester->where('workspace_id', $workspace->id)));
+        return ApprovalRequest::query()->where(function (Builder $query) use ($workspace): void {
+            $query->where('workspace_id', $workspace->id)
+                ->orWhere(function (Builder $legacy) use ($workspace): void {
+                    // Older Telegram approvals predate the workspace column.
+                    // An explicit workspace always wins over relationship inference.
+                    $legacy->whereNull('workspace_id')->where(fn (Builder $relations) => $relations
+                        ->whereHas('channel', fn (Builder $channel) => $channel->where('workspace_id', $workspace->id))
+                        ->orWhere(fn (Builder $withoutChannel) => $withoutChannel->whereNull('channel_id')
+                            ->whereHas('requester', fn (Builder $requester) => $requester->where('workspace_id', $workspace->id))));
+                });
+        });
     }
 
     /**
@@ -634,7 +687,7 @@ class TelegramMiniApp
      * client can suggest an approval id, but the server rechecks workspace scope,
      * pending state, responder identity, and the approval execution side effects.
      *
-     * @param  array<string, mixed>  $context
+     * @param  LaunchContext  $context
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -697,6 +750,7 @@ class TelegramMiniApp
         return strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
     }
 
+    /** @return array<string, mixed>|null */
     private function tasksPanel(Workspace $workspace, ?string $targetId): ?array
     {
         if ($targetId) {
@@ -735,6 +789,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed> */
     private function taskDetail(Workspace $workspace, Task $task): array
     {
         $steps = $task->steps;
@@ -779,6 +834,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed> */
     private function taskStepSummary(TaskStep $step): array
     {
         return [
@@ -853,6 +909,7 @@ class TelegramMiniApp
             'pause_task' => 'pause',
             'resume_task' => 'resume',
             'cancel_task' => 'cancel',
+            default => throw new \LogicException('Unvalidated Mini App operation.'),
         }, workspace: $workspace);
 
         return [
@@ -860,6 +917,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed>|null */
     private function filesPanel(Workspace $workspace, ?string $targetId): ?array
     {
         if ($targetId) {
@@ -915,6 +973,7 @@ class TelegramMiniApp
      * document permission internals, system flags beyond a boolean marker, or
      * content outside the selected document.
      */
+    /** @return array<string, mixed>|null */
     private function docsPanel(Workspace $workspace, ?string $targetId, ?User $actor): ?array
     {
         if ($targetId) {
@@ -954,7 +1013,7 @@ class TelegramMiniApp
         } else {
             $totalCount = 0;
             $folderCount = 0;
-            $documents = collect();
+            $documents = new \Illuminate\Database\Eloquent\Collection;
             $query->orderByDesc('id')->chunk(100, function ($batch) use ($workspace, $actor, &$documents, &$totalCount, &$folderCount): void {
                 $decisions = $this->authorization->decideMany($actor, 'document.read', $this->facts->documents($workspace, $batch), $workspace);
                 $visible = $batch->filter(fn (Document $document) => ($decisions[(string) $document->id] ?? null)?->allowed());
@@ -1118,6 +1177,7 @@ class TelegramMiniApp
                 'consecutive_failures' => 0,
                 'next_run_at' => $routine->computeNextRunAt(),
             ]),
+            default => throw new \LogicException('Unvalidated Mini App operation.'),
         };
 
         return [
@@ -1125,6 +1185,7 @@ class TelegramMiniApp
         ];
     }
 
+    /** @return array<string, mixed> */
     private function notificationsPanel(Workspace $workspace, IntegrationSetting $setting): array
     {
         $subscriptions = TelegramSubscription::where('workspace_id', $workspace->id)
@@ -1186,7 +1247,7 @@ class TelegramMiniApp
      * mid-request and is better handled from the authenticated web settings
      * screen where normal browser auth can recover cleanly.
      *
-     * @param  array<string, mixed>  $context
+     * @param  LaunchContext  $context
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -1343,7 +1404,7 @@ class TelegramMiniApp
      * because lane defaults and notification policies affect other operators in
      * shared chats and topics.
      *
-     * @param  array<string, mixed>  $context
+     * @param  LaunchContext  $context
      */
     private function canManageTelegramSettings(array $context): bool
     {
@@ -1620,7 +1681,7 @@ class TelegramMiniApp
     }
 
     /**
-     * @param  array<string, mixed>  $context
+     * @param  LaunchContext  $context
      */
     private function toolName(array $context): string
     {
@@ -1629,6 +1690,7 @@ class TelegramMiniApp
         return is_string($tool) && $tool !== '' ? $tool : 'opencompany_action';
     }
 
+    /** @return array<string, string> */
     private function argumentSummary(mixed $parameters): array
     {
         if (! is_array($parameters) || $parameters === []) {

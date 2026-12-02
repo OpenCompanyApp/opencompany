@@ -499,8 +499,8 @@ class TelegramSetupService
      */
     private function menuButtonPayload(IntegrationSetting $setting): array
     {
-        $miniAppUrl = $setting->getConfigValue('mini_app_url');
-        if (config('telegram.mini_app_enabled') && is_string($miniAppUrl) && str_starts_with($miniAppUrl, 'https://')) {
+        $miniAppUrl = TelegramMiniAppUrl::forSetting($setting);
+        if ($miniAppUrl !== null) {
             return [
                 'type' => 'web_app',
                 'text' => (string) $setting->getConfigValue('menu_button_text', 'OpenCompany'),

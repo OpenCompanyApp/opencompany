@@ -25,6 +25,10 @@ tags:
     description: Invitation lookup and membership claim.
   - name: Realtime
     description: Reverb subscription authorization for the PHP backend.
+  - name: Account
+    description: Personal inbox and workspace search.
+  - name: Telegram Mini App
+    description: Bounded workspace views and commands for a signed Telegram WebView launch.
   - name: Agents
     description: Workspace agents and their runtime state.
   - name: Chat
@@ -48,6 +52,406 @@ tags:
   - name: Work
     description: Workspace tasks, approvals, agent runs, activity and usage.
 paths:
+  /workspaces/{workspace}/notifications:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInboxNotifications
+      tags:
+        - Account
+      summary: List the caller's workspace notifications
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: unread_only
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: A page of notifications, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxNotificationPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/notifications/{notification}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: notification
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    patch:
+      operationId: updateInboxNotification
+      tags:
+        - Account
+      summary: Set the read state of the caller's notification
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      x-error-codes:
+        - unauthenticated
+        - not_found
+        - role_read_only
+        - validation_failed
+        - csrf_mismatch
+        - rate_limited
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - is_read
+              properties:
+                is_read:
+                  type: boolean
+      responses:
+        '200':
+          description: The updated notification.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxNotification'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/notifications/mark-all-read:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: markInboxRead
+      tags:
+        - Account
+      summary: Mark all the caller's workspace notifications as read
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      x-error-codes:
+        - unauthenticated
+        - not_found
+        - role_read_only
+        - csrf_mismatch
+        - rate_limited
+      responses:
+        '204':
+          description: All notifications visible at the time of the command are marked read.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/notifications/unread-count:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getInboxUnreadCount
+      tags:
+        - Account
+      summary: Count the caller's unread workspace notifications
+      responses:
+        '200':
+          description: The unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - count
+                properties:
+                  count:
+                    type: integer
+                    minimum: 0
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/search:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: searchWorkspace
+      tags:
+        - Account
+      summary: Search one type of workspace resource
+      description: Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+            pattern: ^[^\x00]+$
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - users
+              - channels
+              - messages
+              - tasks
+              - documents
+      responses:
+        '200':
+          description: A page of search results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSearchPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /telegram/mini-app/workspaces:
+    post:
+      operationId: listTelegramWorkspaces
+      tags:
+        - Telegram Mini App
+      summary: Discover workspaces for a signed Telegram launch
+      security: []
+      description: Send signed Telegram init data in the body. The signature must be no more than 24 hours old. Browser cookies are ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - init_data
+              properties:
+                init_data:
+                  $ref: '#/components/schemas/TelegramInitData'
+                cursor:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+                  pattern: ^[A-Za-z0-9_-]+$
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 25
+      x-error-codes:
+        - invalid_init_data
+        - telegram_user_not_linked
+        - telegram_mini_app_disabled
+        - validation_failed
+        - rate_limited
+      responses:
+        '200':
+          description: A page of the linked user's workspaces whose active bot signed the launch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramWorkspacePage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /telegram/mini-app/workspaces/{workspace}/context:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: getTelegramWorkspaceContext
+      tags:
+        - Telegram Mini App
+      summary: Read the signed Telegram actor's workspace context
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramLaunch'
+      x-error-codes:
+        - invalid_init_data
+        - telegram_user_not_linked
+        - telegram_mini_app_disabled
+        - not_found
+        - validation_failed
+        - rate_limited
+      responses:
+        '200':
+          description: The linked identity and accessible panels.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramContext'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /telegram/mini-app/workspaces/{workspace}/panels/{panel}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: panel
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/TelegramPanelName'
+    post:
+      operationId: readTelegramPanel
+      tags:
+        - Telegram Mini App
+      summary: Read a Mini App panel or one item in it
+      description: Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - init_data
+              properties:
+                init_data:
+                  $ref: '#/components/schemas/TelegramInitData'
+                target_id:
+                  $ref: '#/components/schemas/TelegramTarget'
+      x-error-codes:
+        - invalid_init_data
+        - telegram_user_not_linked
+        - telegram_mini_app_disabled
+        - forbidden
+        - role_capability_missing
+        - not_found
+        - validation_failed
+        - rate_limited
+      responses:
+        '200':
+          description: The requested panel variant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramPanel'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /telegram/mini-app/workspaces/{workspace}/commands:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: executeTelegramCommand
+      tags:
+        - Telegram Mini App
+      summary: Execute a Mini App command as the linked user
+      description: Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramCommand'
+      x-error-codes:
+        - invalid_init_data
+        - telegram_user_not_linked
+        - telegram_mini_app_disabled
+        - forbidden
+        - role_read_only
+        - role_capability_missing
+        - not_found
+        - validation_failed
+        - telegram_invalid_task_transition
+        - telegram_approval_already_resolved
+        - telegram_delivery_retry_failed
+        - telegram_receipt_replay_failed
+        - telegram_identity_self_revoke_not_allowed
+        - rate_limited
+      responses:
+        '202':
+          description: The routine run was queued.
+        '204':
+          description: The command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
   /workspaces/{workspace}/agents:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -7831,6 +8235,1685 @@ components:
       type: string
       minLength: 8
       writeOnly: true
+    InboxActor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - avatar
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        avatar:
+          type:
+            - string
+            - 'null'
+    InboxNotification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspace_id
+        - type
+        - title
+        - message
+        - is_read
+        - action_url
+        - actor
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - approval
+            - task
+            - message
+            - agent
+            - system
+            - mention
+        title:
+          type: string
+        message:
+          type: string
+        is_read:
+          type: boolean
+        action_url:
+          type:
+            - string
+            - 'null'
+        actor:
+          anyOf:
+            - $ref: '#/components/schemas/InboxActor'
+            - type: 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    InboxNotificationPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxNotification'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkspaceSearchResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - title
+        - excerpt
+        - channel_id
+        - user_type
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - user
+            - channel
+            - message
+            - task
+            - document
+        title:
+          type:
+            - string
+            - 'null'
+        excerpt:
+          type:
+            - string
+            - 'null'
+        channel_id:
+          type:
+            - string
+            - 'null'
+          description: The containing channel when the result is a message.
+        user_type:
+          type:
+            - string
+            - 'null'
+          enum:
+            - human
+            - agent
+            - null
+    WorkspaceSearchPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceSearchResult'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    TelegramInitData:
+      description: Opaque signed Telegram WebView init data sent only in the request body.
+      type: string
+      minLength: 1
+      maxLength: 16384
+    TelegramWorkspace:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - role
+        - bot_username
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        slug:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        bot_username:
+          type:
+            - string
+            - 'null'
+    TelegramWorkspacePage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramWorkspace'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    TelegramLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - init_data
+      properties:
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+    TelegramUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - role
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    TelegramPanelName:
+      type: string
+      enum:
+        - identity
+        - settings
+        - approvals
+        - tasks
+        - files
+        - docs
+        - routine
+        - notifications
+    TelegramContext:
+      type: object
+      additionalProperties: false
+      required:
+        - workspace
+        - user
+        - telegram
+        - panels
+      properties:
+        workspace:
+          type: object
+          additionalProperties: false
+          required:
+            - id
+            - name
+            - slug
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            name:
+              type: string
+            slug:
+              type: string
+        user:
+          $ref: '#/components/schemas/TelegramUser'
+        telegram:
+          type: object
+          additionalProperties: false
+          required:
+            - user_id
+            - username
+            - start_param
+            - chat_type
+          properties:
+            user_id:
+              $ref: '#/components/schemas/Id'
+            username:
+              type:
+                - string
+                - 'null'
+            start_param:
+              type:
+                - string
+                - 'null'
+            chat_type:
+              type:
+                - string
+                - 'null'
+        panels:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramPanelName'
+    TelegramTarget:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: ^[^\x00]+$
+    TelegramIdentityWorkspace:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    TelegramIdentityDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - username
+        - display_name
+      properties:
+        user_id:
+          $ref: '#/components/schemas/Id'
+        username:
+          type:
+            - string
+            - 'null'
+        display_name:
+          type:
+            - string
+            - 'null'
+    TelegramIdentityPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - workspace
+        - user
+        - telegram
+      properties:
+        type:
+          type: string
+          const: identity
+        workspace:
+          $ref: '#/components/schemas/TelegramIdentityWorkspace'
+        user:
+          $ref: '#/components/schemas/TelegramUser'
+        telegram:
+          $ref: '#/components/schemas/TelegramIdentityDetails'
+    TelegramLinkedIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - telegram_user_id
+        - display_name
+        - user
+        - is_current
+        - can_revoke
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        telegram_user_id:
+          $ref: '#/components/schemas/Id'
+        display_name:
+          type:
+            - string
+            - 'null'
+        user:
+          $ref: '#/components/schemas/TelegramUser'
+        is_current:
+          type: boolean
+        can_revoke:
+          type: boolean
+    TelegramAgentName:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+    TelegramLane:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - chat_id
+        - title
+        - mode
+        - observed_context_enabled
+        - channel
+        - default_agent
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        chat_id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type:
+            - string
+            - 'null'
+        mode:
+          type: string
+        observed_context_enabled:
+          type: boolean
+        channel:
+          type:
+            - string
+            - 'null'
+        default_agent:
+          anyOf:
+            - $ref: '#/components/schemas/TelegramAgentName'
+            - type: 'null'
+    TelegramAgentOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - status
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        status:
+          type:
+            - string
+            - 'null'
+    TelegramDiagnostic:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - severity
+        - message
+      properties:
+        code:
+          type: string
+        severity:
+          type: string
+        message:
+          type: string
+    TelegramCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - receipts_24h
+        - failed_deliveries_24h
+      properties:
+        receipts_24h:
+          type: integer
+          minimum: 0
+        failed_deliveries_24h:
+          type: integer
+          minimum: 0
+    TelegramReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - update_id
+        - update_type
+        - status
+        - retry_count
+        - error_message
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        update_id:
+          $ref: '#/components/schemas/Id'
+        update_type:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        retry_count:
+          type: integer
+          minimum: 0
+        error_message:
+          type:
+            - string
+            - 'null'
+    TelegramDelivery:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - chat_id
+        - topic_id
+        - status
+        - method
+        - renderer_version
+        - provider_error_message
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        chat_id:
+          $ref: '#/components/schemas/Id'
+        topic_id:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        method:
+          type:
+            - string
+            - 'null'
+        renderer_version:
+          type:
+            - string
+            - 'null'
+        provider_error_message:
+          type:
+            - string
+            - 'null'
+    TelegramLogs:
+      type: object
+      additionalProperties: false
+      required:
+        - receipts
+        - deliveries
+      properties:
+        receipts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramReceipt'
+        deliveries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramDelivery'
+    TelegramRepairCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - expired
+        - orphaned
+        - drifted
+        - webhook
+      properties:
+        expired:
+          type: integer
+          minimum: 0
+        orphaned:
+          type: integer
+          minimum: 0
+        drifted:
+          type: integer
+          minimum: 0
+        webhook:
+          type: integer
+          minimum: 0
+    TelegramSettingsPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - health_status
+        - conversations
+        - linked_identities_count
+        - linked_identities
+        - recent_lanes
+        - available_agents
+        - diagnostics
+        - operations
+        - operations_logs
+        - repair_counts
+      properties:
+        type:
+          type: string
+          const: settings
+        health_status:
+          type: string
+        conversations:
+          type: integer
+          minimum: 0
+        linked_identities_count:
+          type: integer
+          minimum: 0
+        linked_identities:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramLinkedIdentity'
+        recent_lanes:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramLane'
+        available_agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramAgentOption'
+        diagnostics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramDiagnostic'
+        operations:
+          $ref: '#/components/schemas/TelegramCounts'
+        operations_logs:
+          $ref: '#/components/schemas/TelegramLogs'
+        repair_counts:
+          $ref: '#/components/schemas/TelegramRepairCounts'
+    TelegramApprovalItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - type
+        - requester
+        - amount
+        - audit_id
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        type:
+          type: string
+        requester:
+          type:
+            - string
+            - 'null'
+        amount:
+          type:
+            - string
+            - 'null'
+        audit_id:
+          type: string
+    TelegramApprovalListPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - pending_count
+        - items
+      properties:
+        type:
+          type: string
+          const: approval_list
+        pending_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramApprovalItem'
+    TelegramApprovalDetailPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+        - title
+        - description
+        - status
+        - requester
+        - responded_by
+        - responded_at
+        - amount
+        - tool
+        - arguments
+        - audit_id
+        - web_url
+        - actions
+      properties:
+        type:
+          type: string
+          const: approval_detail
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        requester:
+          type:
+            - string
+            - 'null'
+        responded_by:
+          type:
+            - string
+            - 'null'
+        responded_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        amount:
+          type:
+            - string
+            - 'null'
+        tool:
+          type: string
+        arguments:
+          type: object
+          additionalProperties:
+            type: string
+        audit_id:
+          type: string
+        web_url:
+          type: string
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - approve
+              - reject
+              - open
+    TelegramTaskItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - status
+        - priority
+        - agent
+        - source
+        - updated_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        priority:
+          type: string
+        agent:
+          type:
+            - string
+            - 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    TelegramTaskListPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - active_count
+        - pending_count
+        - failed_count
+        - items
+      properties:
+        type:
+          type: string
+          const: task_list
+        active_count:
+          type: integer
+          minimum: 0
+        pending_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramTaskItem'
+    TelegramStepCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - pending
+        - in_progress
+        - completed
+        - skipped
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+        in_progress:
+          type: integer
+          minimum: 0
+        completed:
+          type: integer
+          minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+    TelegramTaskStep:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - description
+        - status
+        - type
+        - started_at
+        - completed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        description:
+          type: string
+        status:
+          type: string
+        type:
+          type: string
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    TelegramTaskDetailPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+        - title
+        - description
+        - status
+        - priority
+        - agent
+        - requester
+        - channel
+        - source
+        - created_at
+        - started_at
+        - completed_at
+        - elapsed_seconds
+        - web_url
+        - step_counts
+        - current_step
+        - steps
+        - actions
+      properties:
+        type:
+          type: string
+          const: task_detail
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type:
+            - string
+            - 'null'
+        description:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        priority:
+          type: string
+        agent:
+          type:
+            - string
+            - 'null'
+        requester:
+          type:
+            - string
+            - 'null'
+        channel:
+          type:
+            - string
+            - 'null'
+        source:
+          type:
+            - string
+            - 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        started_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        elapsed_seconds:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+        web_url:
+          type: string
+        step_counts:
+          $ref: '#/components/schemas/TelegramStepCounts'
+        current_step:
+          anyOf:
+            - $ref: '#/components/schemas/TelegramTaskStep'
+            - type: 'null'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramTaskStep'
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - pause
+              - resume
+              - cancel
+              - open
+    TelegramFileItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - is_folder
+        - mime_type
+        - size
+        - previewable
+        - source
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        is_folder:
+          type: boolean
+        mime_type:
+          type:
+            - string
+            - 'null'
+        size:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        previewable:
+          type: boolean
+        source:
+          type:
+            - string
+            - 'null'
+    TelegramFileListPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - total_count
+        - items
+      properties:
+        type:
+          type: string
+          const: file_list
+        total_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramFileItem'
+    TelegramFileDetailPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+        - name
+        - is_folder
+        - mime_type
+        - size
+        - previewable
+        - source
+        - path
+      properties:
+        type:
+          type: string
+          const: file_detail
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        is_folder:
+          type: boolean
+        mime_type:
+          type:
+            - string
+            - 'null'
+        size:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+        previewable:
+          type: boolean
+        source:
+          type:
+            - string
+            - 'null'
+        path:
+          type: string
+    TelegramDocumentItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - is_folder
+        - is_system
+        - parent
+        - author
+        - updated_at
+        - type
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        is_folder:
+          type: boolean
+        is_system:
+          type: boolean
+        parent:
+          type:
+            - string
+            - 'null'
+        author:
+          type:
+            - string
+            - 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        type:
+          type: string
+    TelegramDocumentListPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - total_count
+        - folder_count
+        - items
+      properties:
+        type:
+          type: string
+          const: document_list
+        total_count:
+          type: integer
+          minimum: 0
+        folder_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramDocumentItem'
+    TelegramDocumentDetailPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+        - title
+        - is_folder
+        - is_system
+        - parent
+        - author
+        - updated_at
+        - content_format
+        - content_excerpt
+        - children_count
+        - attachments_count
+        - comments_count
+        - web_url
+        - actions
+      properties:
+        type:
+          type: string
+          const: document_detail
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type: string
+        is_folder:
+          type: boolean
+        is_system:
+          type: boolean
+        parent:
+          type:
+            - string
+            - 'null'
+        author:
+          type:
+            - string
+            - 'null'
+        updated_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        content_format:
+          type: string
+        content_excerpt:
+          type:
+            - string
+            - 'null'
+        children_count:
+          type: integer
+          minimum: 0
+        attachments_count:
+          type: integer
+          minimum: 0
+        comments_count:
+          type: integer
+          minimum: 0
+        web_url:
+          type: string
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - open
+    TelegramRoutineItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - agent
+        - is_active
+        - next_run_at
+        - consecutive_failures
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        agent:
+          type:
+            - string
+            - 'null'
+        is_active:
+          type: boolean
+        next_run_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        consecutive_failures:
+          type: integer
+          minimum: 0
+    TelegramRoutineListPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - active_count
+        - failed_count
+        - items
+      properties:
+        type:
+          type: string
+          const: routine_list
+        active_count:
+          type: integer
+          minimum: 0
+        failed_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramRoutineItem'
+    TelegramRoutineRun:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - status
+        - agent
+        - created_at
+        - completed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        title:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        agent:
+          type:
+            - string
+            - 'null'
+        created_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        completed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+    TelegramRoutineDetailPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+        - name
+        - agent
+        - is_active
+        - next_run_at
+        - consecutive_failures
+        - description
+        - kind
+        - version
+        - notify
+        - cron_expression
+        - timezone
+        - last_run_at
+        - run_count
+        - last_error
+        - web_url
+        - actions
+        - recent_runs
+      properties:
+        type:
+          type: string
+          const: routine_detail
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        agent:
+          type:
+            - string
+            - 'null'
+        is_active:
+          type: boolean
+        next_run_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        consecutive_failures:
+          type: integer
+          minimum: 0
+        description:
+          type:
+            - string
+            - 'null'
+        kind:
+          type: string
+        version:
+          type: integer
+          minimum: 0
+        notify:
+          type:
+            - string
+            - 'null'
+        cron_expression:
+          type:
+            - string
+            - 'null'
+        timezone:
+          type:
+            - string
+            - 'null'
+        last_run_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        run_count:
+          type: integer
+          minimum: 0
+        last_error:
+          type:
+            - string
+            - 'null'
+        web_url:
+          type: string
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - run
+              - pause
+              - resume
+              - open
+        recent_runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramRoutineRun'
+    TelegramNotificationSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - scope_type
+        - scope_id
+        - event_type
+        - severity
+        - schedule
+        - timezone
+        - enabled
+        - mode
+        - time
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        scope_type:
+          type: string
+        scope_id:
+          type:
+            - string
+            - 'null'
+        event_type:
+          type: string
+        severity:
+          type: string
+        schedule:
+          type:
+            - string
+            - 'null'
+        timezone:
+          type:
+            - string
+            - 'null'
+        enabled:
+          type: boolean
+        mode:
+          type:
+            - string
+            - 'null'
+        time:
+          type:
+            - string
+            - 'null'
+    TelegramNotificationsPanel:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - enabled_count
+        - items
+      properties:
+        type:
+          type: string
+          const: notifications
+        enabled_count:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramNotificationSubscription'
+    TelegramPanel:
+      oneOf:
+        - $ref: '#/components/schemas/TelegramIdentityPanel'
+        - $ref: '#/components/schemas/TelegramSettingsPanel'
+        - $ref: '#/components/schemas/TelegramApprovalListPanel'
+        - $ref: '#/components/schemas/TelegramApprovalDetailPanel'
+        - $ref: '#/components/schemas/TelegramTaskListPanel'
+        - $ref: '#/components/schemas/TelegramTaskDetailPanel'
+        - $ref: '#/components/schemas/TelegramFileListPanel'
+        - $ref: '#/components/schemas/TelegramFileDetailPanel'
+        - $ref: '#/components/schemas/TelegramDocumentListPanel'
+        - $ref: '#/components/schemas/TelegramDocumentDetailPanel'
+        - $ref: '#/components/schemas/TelegramRoutineListPanel'
+        - $ref: '#/components/schemas/TelegramRoutineDetailPanel'
+        - $ref: '#/components/schemas/TelegramNotificationsPanel'
+      discriminator:
+        propertyName: type
+        mapping:
+          identity: '#/components/schemas/TelegramIdentityPanel'
+          settings: '#/components/schemas/TelegramSettingsPanel'
+          approval_list: '#/components/schemas/TelegramApprovalListPanel'
+          approval_detail: '#/components/schemas/TelegramApprovalDetailPanel'
+          task_list: '#/components/schemas/TelegramTaskListPanel'
+          task_detail: '#/components/schemas/TelegramTaskDetailPanel'
+          file_list: '#/components/schemas/TelegramFileListPanel'
+          file_detail: '#/components/schemas/TelegramFileDetailPanel'
+          document_list: '#/components/schemas/TelegramDocumentListPanel'
+          document_detail: '#/components/schemas/TelegramDocumentDetailPanel'
+          routine_list: '#/components/schemas/TelegramRoutineListPanel'
+          routine_detail: '#/components/schemas/TelegramRoutineDetailPanel'
+          notifications: '#/components/schemas/TelegramNotificationsPanel'
+    SetTelegramDefaultAgent:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - agent_id
+      properties:
+        command:
+          const: set_default_agent
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+        agent_id:
+          anyOf:
+            - $ref: '#/components/schemas/TelegramTarget'
+            - type: 'null'
+    SetTelegramConversationMode:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+        - mode
+      properties:
+        command:
+          const: set_conversation_mode
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+        mode:
+          type: string
+          enum:
+            - command_center
+            - free_response
+            - observed
+            - ignored
+        observed_context_enabled:
+          type: boolean
+    SetTelegramNotification:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+        - event_type
+        - severity
+        - notification_mode
+      properties:
+        command:
+          const: set_notification
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+        event_type:
+          type: string
+          minLength: 1
+          maxLength: 100
+        severity:
+          type: string
+          minLength: 1
+          maxLength: 50
+        notification_mode:
+          type: string
+          enum:
+            - immediate
+            - silent
+            - digest
+            - digest_only
+            - batched
+            - 'off'
+        enabled:
+          type: boolean
+    SetTelegramDigest:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+        - schedule
+      properties:
+        command:
+          const: set_digest
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+        schedule:
+          type: string
+          enum:
+            - daily
+            - weekly
+            - 'off'
+        time:
+          type: string
+          pattern: ^(?:[01][0-9]|2[0-3]):[0-5][0-9]$
+        enabled:
+          type: boolean
+    RepairTelegramState:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - repair_actions
+      properties:
+        command:
+          const: repair_telegram_state
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        repair_actions:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - expire_interactions
+              - repair_conversations
+    RevokeTelegramIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: revoke_telegram_identity
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    RetryTelegramDelivery:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: retry_telegram_delivery
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    ReplayTelegramReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: replay_telegram_receipt
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramPauseTask:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: pause_task
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramResumeTask:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: resume_task
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramCancelTask:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: cancel_task
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramApproveApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: approve_approval
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramRejectApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: reject_approval
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramRunRoutine:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: run_routine
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramPauseRoutine:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: pause_routine
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramResumeRoutine:
+      type: object
+      additionalProperties: false
+      required:
+        - command
+        - init_data
+        - target_id
+      properties:
+        command:
+          const: resume_routine
+        init_data:
+          $ref: '#/components/schemas/TelegramInitData'
+        target_id:
+          $ref: '#/components/schemas/TelegramTarget'
+    TelegramCommand:
+      oneOf:
+        - $ref: '#/components/schemas/SetTelegramDefaultAgent'
+        - $ref: '#/components/schemas/SetTelegramConversationMode'
+        - $ref: '#/components/schemas/SetTelegramNotification'
+        - $ref: '#/components/schemas/SetTelegramDigest'
+        - $ref: '#/components/schemas/RepairTelegramState'
+        - $ref: '#/components/schemas/RevokeTelegramIdentity'
+        - $ref: '#/components/schemas/RetryTelegramDelivery'
+        - $ref: '#/components/schemas/ReplayTelegramReceipt'
+        - $ref: '#/components/schemas/TelegramPauseTask'
+        - $ref: '#/components/schemas/TelegramResumeTask'
+        - $ref: '#/components/schemas/TelegramCancelTask'
+        - $ref: '#/components/schemas/TelegramApproveApproval'
+        - $ref: '#/components/schemas/TelegramRejectApproval'
+        - $ref: '#/components/schemas/TelegramRunRoutine'
+        - $ref: '#/components/schemas/TelegramPauseRoutine'
+        - $ref: '#/components/schemas/TelegramResumeRoutine'
+      discriminator:
+        propertyName: command
+        mapping:
+          set_default_agent: '#/components/schemas/SetTelegramDefaultAgent'
+          set_conversation_mode: '#/components/schemas/SetTelegramConversationMode'
+          set_notification: '#/components/schemas/SetTelegramNotification'
+          set_digest: '#/components/schemas/SetTelegramDigest'
+          repair_telegram_state: '#/components/schemas/RepairTelegramState'
+          revoke_telegram_identity: '#/components/schemas/RevokeTelegramIdentity'
+          retry_telegram_delivery: '#/components/schemas/RetryTelegramDelivery'
+          replay_telegram_receipt: '#/components/schemas/ReplayTelegramReceipt'
+          pause_task: '#/components/schemas/TelegramPauseTask'
+          resume_task: '#/components/schemas/TelegramResumeTask'
+          cancel_task: '#/components/schemas/TelegramCancelTask'
+          approve_approval: '#/components/schemas/TelegramApproveApproval'
+          reject_approval: '#/components/schemas/TelegramRejectApproval'
+          run_routine: '#/components/schemas/TelegramRunRoutine'
+          pause_routine: '#/components/schemas/TelegramPauseRoutine'
+          resume_routine: '#/components/schemas/TelegramResumeRoutine'
     Agent:
       type: object
       additionalProperties: false
@@ -14764,9 +16847,9 @@ x-realtime:
       kind: private
       access: The user with the exact ID
       events:
-        App\Events\NotificationCreated:
+        notification.created:
           fields:
-            - 'notification: legacy notification with actor'
+            - 'notification: InboxNotification as defined in the v1 schemas'
     task.{id}:
       kind: private
       access: Participant in the task workspace

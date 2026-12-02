@@ -15,6 +15,12 @@ export default defineConfig(({ mode }) => {
         build: {
             outDir: '../../public/next',
             emptyOutDir: true,
+            rollupOptions: {
+                input: {
+                    app: fileURLToPath(new URL('./index.html', import.meta.url)),
+                    telegram: fileURLToPath(new URL('./telegram.html', import.meta.url)),
+                },
+            },
         },
         server: {
             proxy: {

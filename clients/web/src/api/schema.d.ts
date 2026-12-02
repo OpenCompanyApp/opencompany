@@ -4,6 +4,197 @@
  */
 
 export interface paths {
+    "/workspaces/{workspace}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the caller's workspace notifications */
+        get: operations["listInboxNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/notifications/{notification}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                notification: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set the read state of the caller's notification */
+        patch: operations["updateInboxNotification"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/notifications/mark-all-read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all the caller's workspace notifications as read */
+        post: operations["markInboxRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Count the caller's unread workspace notifications */
+        get: operations["getInboxUnreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Search one type of workspace resource
+         * @description Matches the literal query case-insensitively. Results are ordered by ID and limited to resources the caller may see.
+         */
+        get: operations["searchWorkspace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/telegram/mini-app/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover workspaces for a signed Telegram launch
+         * @description Send signed Telegram init data in the body. The signature must be no more than 24 hours old. Browser cookies are ignored.
+         */
+        post: operations["listTelegramWorkspaces"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/telegram/mini-app/workspaces/{workspace}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the signed Telegram actor's workspace context */
+        post: operations["getTelegramWorkspaceContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/telegram/mini-app/workspaces/{workspace}/panels/{panel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                panel: components["schemas"]["TelegramPanelName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a Mini App panel or one item in it
+         * @description Settings and notification preferences require settings.read. List panels are bounded snapshots, and item details use the same signed launch.
+         */
+        post: operations["readTelegramPanel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/telegram/mini-app/workspaces/{workspace}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a Mini App command as the linked user
+         * @description Every command requires workspace.write. Integration commands require settings.update. Approval commands also enforce approval.resolve. Refresh the panel after completing a command.
+         */
+        post: operations["executeTelegramCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspace}/agents": {
         parameters: {
             query?: never;
@@ -3192,6 +3383,583 @@ export interface components {
         EmailInput: string;
         PasswordInput: string;
         NewPassword: string;
+        InboxActor: {
+            id: components["schemas"]["Id"];
+            name: string;
+            avatar: string | null;
+        };
+        InboxNotification: {
+            id: components["schemas"]["Id"];
+            workspace_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "approval" | "task" | "message" | "agent" | "system" | "mention";
+            title: string;
+            message: string;
+            is_read: boolean;
+            action_url: string | null;
+            actor: components["schemas"]["InboxActor"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+        };
+        InboxNotificationPage: {
+            data: components["schemas"]["InboxNotification"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkspaceSearchResult: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "user" | "channel" | "message" | "task" | "document";
+            title: string | null;
+            excerpt: string | null;
+            /** @description The containing channel when the result is a message. */
+            channel_id: string | null;
+            /** @enum {string|null} */
+            user_type: "human" | "agent" | null;
+        };
+        WorkspaceSearchPage: {
+            data: components["schemas"]["WorkspaceSearchResult"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        /** @description Opaque signed Telegram WebView init data sent only in the request body. */
+        TelegramInitData: string;
+        TelegramWorkspace: {
+            id: components["schemas"]["Id"];
+            name: string;
+            slug: string;
+            role: components["schemas"]["Role"];
+            bot_username: string | null;
+        };
+        TelegramWorkspacePage: {
+            data: components["schemas"]["TelegramWorkspace"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        TelegramLaunch: {
+            init_data: components["schemas"]["TelegramInitData"];
+        };
+        TelegramUser: {
+            id: components["schemas"]["Id"];
+            name: string;
+            role: components["schemas"]["Role"];
+        };
+        /** @enum {string} */
+        TelegramPanelName: "identity" | "settings" | "approvals" | "tasks" | "files" | "docs" | "routine" | "notifications";
+        TelegramContext: {
+            workspace: {
+                id: components["schemas"]["Id"];
+                name: string;
+                slug: string;
+            };
+            user: components["schemas"]["TelegramUser"];
+            telegram: {
+                user_id: components["schemas"]["Id"];
+                username: string | null;
+                start_param: string | null;
+                chat_type: string | null;
+            };
+            panels: components["schemas"]["TelegramPanelName"][];
+        };
+        TelegramTarget: string;
+        TelegramIdentityWorkspace: {
+            id: components["schemas"]["Id"];
+            name: string;
+        };
+        TelegramIdentityDetails: {
+            user_id: components["schemas"]["Id"];
+            username: string | null;
+            display_name: string | null;
+        };
+        TelegramIdentityPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "identity";
+            workspace: components["schemas"]["TelegramIdentityWorkspace"];
+            user: components["schemas"]["TelegramUser"];
+            telegram: components["schemas"]["TelegramIdentityDetails"];
+        };
+        TelegramLinkedIdentity: {
+            id: components["schemas"]["Id"];
+            telegram_user_id: components["schemas"]["Id"];
+            display_name: string | null;
+            user: components["schemas"]["TelegramUser"];
+            is_current: boolean;
+            can_revoke: boolean;
+        };
+        TelegramAgentName: {
+            id: components["schemas"]["Id"];
+            name: string;
+        };
+        TelegramLane: {
+            id: components["schemas"]["Id"];
+            chat_id: components["schemas"]["Id"];
+            title: string | null;
+            mode: string;
+            observed_context_enabled: boolean;
+            channel: string | null;
+            default_agent: components["schemas"]["TelegramAgentName"] | null;
+        };
+        TelegramAgentOption: {
+            id: components["schemas"]["Id"];
+            name: string;
+            status: string | null;
+        };
+        TelegramDiagnostic: {
+            code: string;
+            severity: string;
+            message: string;
+        };
+        TelegramCounts: {
+            receipts_24h: number;
+            failed_deliveries_24h: number;
+        };
+        TelegramReceipt: {
+            id: components["schemas"]["Id"];
+            update_id: components["schemas"]["Id"];
+            update_type: string | null;
+            status: string;
+            retry_count: number;
+            error_message: string | null;
+        };
+        TelegramDelivery: {
+            id: components["schemas"]["Id"];
+            chat_id: components["schemas"]["Id"];
+            topic_id: string | null;
+            status: string;
+            method: string | null;
+            renderer_version: string | null;
+            provider_error_message: string | null;
+        };
+        TelegramLogs: {
+            receipts: components["schemas"]["TelegramReceipt"][];
+            deliveries: components["schemas"]["TelegramDelivery"][];
+        };
+        TelegramRepairCounts: {
+            expired: number;
+            orphaned: number;
+            drifted: number;
+            webhook: number;
+        };
+        TelegramSettingsPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "settings";
+            health_status: string;
+            conversations: number;
+            linked_identities_count: number;
+            linked_identities: components["schemas"]["TelegramLinkedIdentity"][];
+            recent_lanes: components["schemas"]["TelegramLane"][];
+            available_agents: components["schemas"]["TelegramAgentOption"][];
+            diagnostics: components["schemas"]["TelegramDiagnostic"][];
+            operations: components["schemas"]["TelegramCounts"];
+            operations_logs: components["schemas"]["TelegramLogs"];
+            repair_counts: components["schemas"]["TelegramRepairCounts"];
+        };
+        TelegramApprovalItem: {
+            id: components["schemas"]["Id"];
+            title: string;
+            type: string;
+            requester: string | null;
+            amount: string | null;
+            audit_id: string;
+        };
+        TelegramApprovalListPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "approval_list";
+            pending_count: number;
+            items: components["schemas"]["TelegramApprovalItem"][];
+        };
+        TelegramApprovalDetailPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "approval_detail";
+            id: components["schemas"]["Id"];
+            title: string;
+            description: string | null;
+            status: string;
+            requester: string | null;
+            responded_by: string | null;
+            responded_at: components["schemas"]["Timestamp"] | null;
+            amount: string | null;
+            tool: string;
+            arguments: {
+                [key: string]: string;
+            };
+            audit_id: string;
+            web_url: string;
+            actions: ("approve" | "reject" | "open")[];
+        };
+        TelegramTaskItem: {
+            id: components["schemas"]["Id"];
+            title: string | null;
+            status: string;
+            priority: string;
+            agent: string | null;
+            source: string | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+        };
+        TelegramTaskListPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "task_list";
+            active_count: number;
+            pending_count: number;
+            failed_count: number;
+            items: components["schemas"]["TelegramTaskItem"][];
+        };
+        TelegramStepCounts: {
+            total: number;
+            pending: number;
+            in_progress: number;
+            completed: number;
+            skipped: number;
+        };
+        TelegramTaskStep: {
+            id: components["schemas"]["Id"];
+            description: string;
+            status: string;
+            type: string;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+        };
+        TelegramTaskDetailPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "task_detail";
+            id: components["schemas"]["Id"];
+            title: string | null;
+            description: string | null;
+            status: string;
+            priority: string;
+            agent: string | null;
+            requester: string | null;
+            channel: string | null;
+            source: string | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            elapsed_seconds: number | null;
+            web_url: string;
+            step_counts: components["schemas"]["TelegramStepCounts"];
+            current_step: components["schemas"]["TelegramTaskStep"] | null;
+            steps: components["schemas"]["TelegramTaskStep"][];
+            actions: ("pause" | "resume" | "cancel" | "open")[];
+        };
+        TelegramFileItem: {
+            id: components["schemas"]["Id"];
+            name: string;
+            is_folder: boolean;
+            mime_type: string | null;
+            size: number | null;
+            previewable: boolean;
+            source: string | null;
+        };
+        TelegramFileListPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "file_list";
+            total_count: number;
+            items: components["schemas"]["TelegramFileItem"][];
+        };
+        TelegramFileDetailPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "file_detail";
+            id: components["schemas"]["Id"];
+            name: string;
+            is_folder: boolean;
+            mime_type: string | null;
+            size: number | null;
+            previewable: boolean;
+            source: string | null;
+            path: string;
+        };
+        TelegramDocumentItem: {
+            id: components["schemas"]["Id"];
+            title: string;
+            is_folder: boolean;
+            is_system: boolean;
+            parent: string | null;
+            author: string | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            type: string;
+        };
+        TelegramDocumentListPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "document_list";
+            total_count: number;
+            folder_count: number;
+            items: components["schemas"]["TelegramDocumentItem"][];
+        };
+        TelegramDocumentDetailPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "document_detail";
+            id: components["schemas"]["Id"];
+            title: string;
+            is_folder: boolean;
+            is_system: boolean;
+            parent: string | null;
+            author: string | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            content_format: string;
+            content_excerpt: string | null;
+            children_count: number;
+            attachments_count: number;
+            comments_count: number;
+            web_url: string;
+            actions: "open"[];
+        };
+        TelegramRoutineItem: {
+            id: components["schemas"]["Id"];
+            name: string;
+            agent: string | null;
+            is_active: boolean;
+            next_run_at: components["schemas"]["Timestamp"] | null;
+            consecutive_failures: number;
+        };
+        TelegramRoutineListPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "routine_list";
+            active_count: number;
+            failed_count: number;
+            items: components["schemas"]["TelegramRoutineItem"][];
+        };
+        TelegramRoutineRun: {
+            id: components["schemas"]["Id"];
+            title: string | null;
+            status: string;
+            agent: string | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+        };
+        TelegramRoutineDetailPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "routine_detail";
+            id: components["schemas"]["Id"];
+            name: string;
+            agent: string | null;
+            is_active: boolean;
+            next_run_at: components["schemas"]["Timestamp"] | null;
+            consecutive_failures: number;
+            description: string | null;
+            kind: string;
+            version: number;
+            notify: string | null;
+            cron_expression: string | null;
+            timezone: string | null;
+            last_run_at: components["schemas"]["Timestamp"] | null;
+            run_count: number;
+            last_error: string | null;
+            web_url: string;
+            actions: ("run" | "pause" | "resume" | "open")[];
+            recent_runs: components["schemas"]["TelegramRoutineRun"][];
+        };
+        TelegramNotificationSubscription: {
+            id: components["schemas"]["Id"];
+            scope_type: string;
+            scope_id: string | null;
+            event_type: string;
+            severity: string;
+            schedule: string | null;
+            timezone: string | null;
+            enabled: boolean;
+            mode: string | null;
+            time: string | null;
+        };
+        TelegramNotificationsPanel: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "notifications";
+            enabled_count: number;
+            items: components["schemas"]["TelegramNotificationSubscription"][];
+        };
+        TelegramPanel: components["schemas"]["TelegramIdentityPanel"] | components["schemas"]["TelegramSettingsPanel"] | components["schemas"]["TelegramApprovalListPanel"] | components["schemas"]["TelegramApprovalDetailPanel"] | components["schemas"]["TelegramTaskListPanel"] | components["schemas"]["TelegramTaskDetailPanel"] | components["schemas"]["TelegramFileListPanel"] | components["schemas"]["TelegramFileDetailPanel"] | components["schemas"]["TelegramDocumentListPanel"] | components["schemas"]["TelegramDocumentDetailPanel"] | components["schemas"]["TelegramRoutineListPanel"] | components["schemas"]["TelegramRoutineDetailPanel"] | components["schemas"]["TelegramNotificationsPanel"];
+        SetTelegramDefaultAgent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "set_default_agent";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id?: components["schemas"]["TelegramTarget"];
+            agent_id: components["schemas"]["TelegramTarget"] | null;
+        };
+        SetTelegramConversationMode: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "set_conversation_mode";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+            /** @enum {string} */
+            mode: "command_center" | "free_response" | "observed" | "ignored";
+            observed_context_enabled?: boolean;
+        };
+        SetTelegramNotification: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "set_notification";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+            event_type: string;
+            severity: string;
+            /** @enum {string} */
+            notification_mode: "immediate" | "silent" | "digest" | "digest_only" | "batched" | "off";
+            enabled?: boolean;
+        };
+        SetTelegramDigest: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "set_digest";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+            /** @enum {string} */
+            schedule: "daily" | "weekly" | "off";
+            time?: string;
+            enabled?: boolean;
+        };
+        RepairTelegramState: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "repair_telegram_state";
+            init_data: components["schemas"]["TelegramInitData"];
+            repair_actions: ("expire_interactions" | "repair_conversations")[];
+        };
+        RevokeTelegramIdentity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "revoke_telegram_identity";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        RetryTelegramDelivery: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "retry_telegram_delivery";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        ReplayTelegramReceipt: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "replay_telegram_receipt";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramPauseTask: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "pause_task";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramResumeTask: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "resume_task";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramCancelTask: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "cancel_task";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramApproveApproval: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "approve_approval";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramRejectApproval: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "reject_approval";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramRunRoutine: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "run_routine";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramPauseRoutine: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "pause_routine";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramResumeRoutine: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            command: "resume_routine";
+            init_data: components["schemas"]["TelegramInitData"];
+            target_id: components["schemas"]["TelegramTarget"];
+        };
+        TelegramCommand: components["schemas"]["SetTelegramDefaultAgent"] | components["schemas"]["SetTelegramConversationMode"] | components["schemas"]["SetTelegramNotification"] | components["schemas"]["SetTelegramDigest"] | components["schemas"]["RepairTelegramState"] | components["schemas"]["RevokeTelegramIdentity"] | components["schemas"]["RetryTelegramDelivery"] | components["schemas"]["ReplayTelegramReceipt"] | components["schemas"]["TelegramPauseTask"] | components["schemas"]["TelegramResumeTask"] | components["schemas"]["TelegramCancelTask"] | components["schemas"]["TelegramApproveApproval"] | components["schemas"]["TelegramRejectApproval"] | components["schemas"]["TelegramRunRoutine"] | components["schemas"]["TelegramPauseRoutine"] | components["schemas"]["TelegramResumeRoutine"];
         Agent: {
             id: components["schemas"]["Id"];
             workspace_id: components["schemas"]["Id"];
@@ -5228,6 +5996,316 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listInboxNotifications: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                unread_only?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of notifications, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxNotificationPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateInboxNotification: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                notification: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    is_read: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The updated notification. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxNotification"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    markInboxRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All notifications visible at the time of the command are marked read. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getInboxUnreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The unread count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        count: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    searchWorkspace: {
+        parameters: {
+            query: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                q: string;
+                type: "users" | "channels" | "messages" | "tasks" | "documents";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of search results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSearchPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTelegramWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    init_data: components["schemas"]["TelegramInitData"];
+                    cursor?: string;
+                    /** @default 25 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description A page of the linked user's workspaces whose active bot signed the launch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWorkspacePage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTelegramWorkspaceContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramLaunch"];
+            };
+        };
+        responses: {
+            /** @description The linked identity and accessible panels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramContext"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    readTelegramPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                panel: components["schemas"]["TelegramPanelName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    init_data: components["schemas"]["TelegramInitData"];
+                    target_id?: components["schemas"]["TelegramTarget"];
+                };
+            };
+        };
+        responses: {
+            /** @description The requested panel variant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramPanel"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    executeTelegramCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramCommand"];
+            };
+        };
+        responses: {
+            /** @description The routine run was queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The command completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
     listWorkspaceAgents: {
         parameters: {
             query?: {

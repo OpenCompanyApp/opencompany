@@ -217,7 +217,7 @@ paths:
               properties:
                 init_data: {$ref: '#/components/schemas/TelegramInitData'}
                 target_id: {$ref: '#/components/schemas/TelegramTarget'}
-      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_capability_missing, not_found, validation_failed, rate_limited]
+      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, capability_required, not_found, validation_failed, rate_limited]
       responses:
         '200':
           description: The requested panel variant.
@@ -244,7 +244,7 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/TelegramCommand'}
-      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, role_capability_missing, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, rate_limited]
+      x-error-codes: [invalid_init_data, telegram_user_not_linked, telegram_mini_app_disabled, forbidden, role_read_only, capability_required, not_found, validation_failed, telegram_invalid_task_transition, telegram_approval_already_resolved, telegram_delivery_retry_failed, telegram_receipt_replay_failed, telegram_identity_self_revoke_not_allowed, rate_limited]
       responses:
         '202': {description: The routine run was queued.}
         '204': {description: The command completed.}
@@ -584,3 +584,394 @@ components:
           routine_list: '#/components/schemas/TelegramRoutineListPanel'
           routine_detail: '#/components/schemas/TelegramRoutineDetailPanel'
           notifications: '#/components/schemas/TelegramNotificationsPanel'
+    TelegramIdentityWorkspace:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+    TelegramIdentityDetails:
+      type: object
+      additionalProperties: false
+      required: [user_id, username, display_name]
+      properties:
+        user_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        username: {type: [string, 'null']}
+        display_name: {type: [string, 'null']}
+    TelegramIdentityPanel:
+      type: object
+      additionalProperties: false
+      required: [type, workspace, user, telegram]
+      properties:
+        type: {type: string, const: identity}
+        workspace: {$ref: '#/components/schemas/TelegramIdentityWorkspace'}
+        user: {$ref: '#/components/schemas/TelegramUser'}
+        telegram: {$ref: '#/components/schemas/TelegramIdentityDetails'}
+    TelegramLinkedIdentity:
+      type: object
+      additionalProperties: false
+      required: [id, telegram_user_id, display_name, user, is_current, can_revoke]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        telegram_user_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        display_name: {type: [string, 'null']}
+        user: {$ref: '#/components/schemas/TelegramUser'}
+        is_current: {type: boolean}
+        can_revoke: {type: boolean}
+    TelegramAgentName:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+    TelegramAgentOption:
+      type: object
+      additionalProperties: false
+      required: [id, name, status]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        status: {type: [string, 'null']}
+    TelegramLane:
+      type: object
+      additionalProperties: false
+      required: [id, chat_id, title, mode, observed_context_enabled, channel, default_agent]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        chat_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: [string, 'null']}
+        mode: {type: string}
+        observed_context_enabled: {type: boolean}
+        channel: {type: [string, 'null']}
+        default_agent: {anyOf: [{$ref: '#/components/schemas/TelegramAgentName'}, {type: 'null'}]}
+    TelegramDiagnostic:
+      type: object
+      additionalProperties: false
+      required: [code, severity, message]
+      properties:
+        code: {type: string}
+        severity: {type: string}
+        message: {type: string}
+    TelegramCounts:
+      type: object
+      additionalProperties: false
+      required: [receipts_24h, failed_deliveries_24h]
+      properties:
+        receipts_24h: {type: integer, minimum: 0}
+        failed_deliveries_24h: {type: integer, minimum: 0}
+    TelegramReceipt:
+      type: object
+      additionalProperties: false
+      required: [id, update_id, update_type, status, retry_count, error_message]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        update_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        update_type: {type: [string, 'null']}
+        status: {type: string}
+        retry_count: {type: integer, minimum: 0}
+        error_message: {type: [string, 'null']}
+    TelegramDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, chat_id, topic_id, status, method, renderer_version, provider_error_message]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        chat_id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        topic_id: {type: [string, 'null']}
+        status: {type: string}
+        method: {type: [string, 'null']}
+        renderer_version: {type: [string, 'null']}
+        provider_error_message: {type: [string, 'null']}
+    TelegramLogs:
+      type: object
+      additionalProperties: false
+      required: [receipts, deliveries]
+      properties:
+        receipts: {type: array, items: {$ref: '#/components/schemas/TelegramReceipt'}}
+        deliveries: {type: array, items: {$ref: '#/components/schemas/TelegramDelivery'}}
+    TelegramRepairCounts:
+      type: object
+      additionalProperties: false
+      required: [expired, orphaned, drifted, webhook]
+      properties:
+        expired: {type: integer, minimum: 0}
+        orphaned: {type: integer, minimum: 0}
+        drifted: {type: integer, minimum: 0}
+        webhook: {type: integer, minimum: 0}
+    TelegramSettingsPanel:
+      type: object
+      additionalProperties: false
+      required: [type, health_status, conversations, linked_identities_count, linked_identities, recent_lanes, available_agents, diagnostics, operations, operations_logs, repair_counts]
+      properties:
+        type: {type: string, const: settings}
+        health_status: {type: string}
+        conversations: {type: integer, minimum: 0}
+        linked_identities_count: {type: integer, minimum: 0}
+        linked_identities: {type: array, items: {$ref: '#/components/schemas/TelegramLinkedIdentity'}}
+        recent_lanes: {type: array, items: {$ref: '#/components/schemas/TelegramLane'}}
+        available_agents: {type: array, items: {$ref: '#/components/schemas/TelegramAgentOption'}}
+        diagnostics: {type: array, items: {$ref: '#/components/schemas/TelegramDiagnostic'}}
+        operations: {$ref: '#/components/schemas/TelegramCounts'}
+        operations_logs: {$ref: '#/components/schemas/TelegramLogs'}
+        repair_counts: {$ref: '#/components/schemas/TelegramRepairCounts'}
+    TelegramApprovalItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, type, requester, amount, audit_id]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        type: {type: string}
+        requester: {type: [string, 'null']}
+        amount: {type: [string, 'null']}
+        audit_id: {type: string}
+    TelegramApprovalListPanel:
+      type: object
+      additionalProperties: false
+      required: [type, pending_count, items]
+      properties:
+        type: {type: string, const: approval_list}
+        pending_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramApprovalItem'}}
+    TelegramApprovalDetailPanel:
+      type: object
+      additionalProperties: false
+      required: [type, id, title, description, status, requester, responded_by, responded_at, amount, tool, arguments, audit_id, web_url, actions]
+      properties:
+        type: {type: string, const: approval_detail}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        status: {type: string}
+        requester: {type: [string, 'null']}
+        responded_by: {type: [string, 'null']}
+        responded_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        amount: {type: [string, 'null']}
+        tool: {type: string}
+        arguments: {type: object, additionalProperties: {type: string}}
+        audit_id: {type: string}
+        web_url: {type: string}
+        actions: {type: array, items: {type: string, enum: [approve, reject, open]}}
+    TelegramTaskItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, priority, agent, source, updated_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: [string, 'null']}
+        status: {type: string}
+        priority: {type: string}
+        agent: {type: [string, 'null']}
+        source: {type: [string, 'null']}
+        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+    TelegramTaskListPanel:
+      type: object
+      additionalProperties: false
+      required: [type, active_count, pending_count, failed_count, items]
+      properties:
+        type: {type: string, const: task_list}
+        active_count: {type: integer, minimum: 0}
+        pending_count: {type: integer, minimum: 0}
+        failed_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramTaskItem'}}
+    TelegramStepCounts:
+      type: object
+      additionalProperties: false
+      required: [total, pending, in_progress, completed, skipped]
+      properties:
+        total: {type: integer, minimum: 0}
+        pending: {type: integer, minimum: 0}
+        in_progress: {type: integer, minimum: 0}
+        completed: {type: integer, minimum: 0}
+        skipped: {type: integer, minimum: 0}
+    TelegramTaskStep:
+      type: object
+      additionalProperties: false
+      required: [id, description, status, type, started_at, completed_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        description: {type: string}
+        status: {type: string}
+        type: {type: string}
+        started_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+    TelegramTaskDetailPanel:
+      type: object
+      additionalProperties: false
+      required: [type, id, title, description, status, priority, agent, requester, channel, source, created_at, started_at, completed_at, elapsed_seconds, web_url, step_counts, current_step, steps, actions]
+      properties:
+        type: {type: string, const: task_detail}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: [string, 'null']}
+        description: {type: [string, 'null']}
+        status: {type: string}
+        priority: {type: string}
+        agent: {type: [string, 'null']}
+        requester: {type: [string, 'null']}
+        channel: {type: [string, 'null']}
+        source: {type: [string, 'null']}
+        created_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        started_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        elapsed_seconds: {type: [number, 'null'], minimum: 0}
+        web_url: {type: string}
+        step_counts: {$ref: '#/components/schemas/TelegramStepCounts'}
+        current_step: {anyOf: [{$ref: '#/components/schemas/TelegramTaskStep'}, {type: 'null'}]}
+        steps: {type: array, items: {$ref: '#/components/schemas/TelegramTaskStep'}}
+        actions: {type: array, items: {type: string, enum: [pause, resume, cancel, open]}}
+    TelegramFileItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, is_folder, mime_type, size, previewable, source]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        is_folder: {type: boolean}
+        mime_type: {type: [string, 'null']}
+        size: {type: [integer, 'null'], minimum: 0}
+        previewable: {type: boolean}
+        source: {type: [string, 'null']}
+    TelegramFileListPanel:
+      type: object
+      additionalProperties: false
+      required: [type, total_count, items]
+      properties:
+        type: {type: string, const: file_list}
+        total_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramFileItem'}}
+    TelegramFileDetailPanel:
+      type: object
+      additionalProperties: false
+      required: [type, id, name, is_folder, mime_type, size, previewable, source, path]
+      properties:
+        type: {type: string, const: file_detail}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        is_folder: {type: boolean}
+        mime_type: {type: [string, 'null']}
+        size: {type: [integer, 'null'], minimum: 0}
+        previewable: {type: boolean}
+        source: {type: [string, 'null']}
+        path: {type: string}
+    TelegramDocumentItem:
+      type: object
+      additionalProperties: false
+      required: [id, title, is_folder, is_system, parent, author, updated_at, type]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        is_folder: {type: boolean}
+        is_system: {type: boolean}
+        parent: {type: [string, 'null']}
+        author: {type: [string, 'null']}
+        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        type: {type: string}
+    TelegramDocumentListPanel:
+      type: object
+      additionalProperties: false
+      required: [type, total_count, folder_count, items]
+      properties:
+        type: {type: string, const: document_list}
+        total_count: {type: integer, minimum: 0}
+        folder_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramDocumentItem'}}
+    TelegramDocumentDetailPanel:
+      type: object
+      additionalProperties: false
+      required: [type, id, title, is_folder, is_system, parent, author, updated_at, content_format, content_excerpt, children_count, attachments_count, comments_count, web_url, actions]
+      properties:
+        type: {type: string, const: document_detail}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        is_folder: {type: boolean}
+        is_system: {type: boolean}
+        parent: {type: [string, 'null']}
+        author: {type: [string, 'null']}
+        updated_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        content_format: {type: string}
+        content_excerpt: {type: [string, 'null']}
+        children_count: {type: integer, minimum: 0}
+        attachments_count: {type: integer, minimum: 0}
+        comments_count: {type: integer, minimum: 0}
+        web_url: {type: string}
+        actions: {type: array, items: {type: string, enum: [open]}}
+    TelegramRoutineItem:
+      type: object
+      additionalProperties: false
+      required: [id, name, agent, is_active, next_run_at, consecutive_failures]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        agent: {type: [string, 'null']}
+        is_active: {type: boolean}
+        next_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        consecutive_failures: {type: integer, minimum: 0}
+    TelegramRoutineListPanel:
+      type: object
+      additionalProperties: false
+      required: [type, active_count, failed_count, items]
+      properties:
+        type: {type: string, const: routine_list}
+        active_count: {type: integer, minimum: 0}
+        failed_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramRoutineItem'}}
+    TelegramRoutineRun:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, agent, created_at, completed_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: [string, 'null']}
+        status: {type: string}
+        agent: {type: [string, 'null']}
+        created_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        completed_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+    TelegramRoutineDetailPanel:
+      type: object
+      additionalProperties: false
+      required: [type, id, name, agent, is_active, next_run_at, consecutive_failures, description, kind, version, notify, cron_expression, timezone, last_run_at, run_count, last_error, web_url, actions, recent_runs]
+      properties:
+        type: {type: string, const: routine_detail}
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        agent: {type: [string, 'null']}
+        is_active: {type: boolean}
+        next_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        consecutive_failures: {type: integer, minimum: 0}
+        description: {type: [string, 'null']}
+        kind: {type: string}
+        version: {type: integer, minimum: 0}
+        notify: {type: [string, 'null']}
+        cron_expression: {type: [string, 'null']}
+        timezone: {type: [string, 'null']}
+        last_run_at: {anyOf: [{$ref: '../shared.yaml#/components/schemas/Timestamp'}, {type: 'null'}]}
+        run_count: {type: integer, minimum: 0}
+        last_error: {type: [string, 'null']}
+        web_url: {type: string}
+        actions: {type: array, items: {type: string, enum: [run, pause, resume, open]}}
+        recent_runs: {type: array, items: {$ref: '#/components/schemas/TelegramRoutineRun'}}
+    TelegramNotificationSubscription:
+      type: object
+      additionalProperties: false
+      required: [id, scope_type, scope_id, event_type, severity, schedule, timezone, enabled, mode, time]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        scope_type: {type: string}
+        scope_id: {type: [string, 'null']}
+        event_type: {type: string}
+        severity: {type: string}
+        schedule: {type: [string, 'null']}
+        timezone: {type: [string, 'null']}
+        enabled: {type: boolean}
+        mode: {type: [string, 'null']}
+        time: {type: [string, 'null']}
+    TelegramNotificationsPanel:
+      type: object
+      additionalProperties: false
+      required: [type, enabled_count, items]
+      properties:
+        type: {type: string, const: notifications}
+        enabled_count: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: '#/components/schemas/TelegramNotificationSubscription'}}

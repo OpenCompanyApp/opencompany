@@ -171,6 +171,10 @@ export function projectTopicPayload(
             && (approval.status === 'pending' || approval.status === 'approved' || approval.status === 'rejected')) {
             receive({ action, approval: { id: approval.id, status: approval.status, workspace_id: value.workspace_id } })
         } else refresh()
+    } else if (name === 'notification.created' && isObject(value)) {
+        const notification = isObject(value.payload) && value.payload.notification
+        if (isObject(notification) && isId(notification.id) && isId(notification.workspace_id)) receive({ notification })
+        else refresh()
     } else if (eventName === '.task.updated' && isObject(value) && isObject(value.task)) {
         const { parentTaskId, ...task } = value.task
         receive({ action: value.action, task: { ...task, parent_task_id: parentTaskId } })

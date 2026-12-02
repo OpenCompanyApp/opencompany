@@ -25,16 +25,23 @@ Route::get('/telegram/link/{token}', TelegramLinkController::class)
     ->middleware(['auth', 'verified', 'signed', 'throttle:6,1'])
     ->name('telegram.link.claim');
 
-// Telegram Mini Apps authenticate through signed Bot API init data inside the
-// page, so this shell stays public while all data and mutations go through
-// /api/telegram/mini-app/* verification endpoints.
-Route::get('/telegram/mini-app', function () {
-    return Inertia::render('Telegram/MiniApp', [
-        'workspaceId' => request()->query('workspace_id'),
-        'initialPanel' => request()->query('panel', 'settings'),
-        'targetId' => request()->query('target_id'),
-    ]);
-})->name('telegram.mini-app');
+// The Telegram WebView loads a separate static entry. Data requests carry the
+// signed launch credential independently of the browser session.
+$miniAppPath = SpaLinks::path('telegram/mini-app');
+if ($miniAppPath !== '/telegram/mini-app') {
+    Route::get('/telegram/mini-app', function () {
+        $query = request()->server('QUERY_STRING');
+
+        return redirect(SpaLinks::path('telegram/mini-app').($query ? '?'.$query : ''), 302);
+    })->name('telegram.mini-app');
+}
+
+Route::get($miniAppPath, function () {
+    $entry = public_path(ltrim(SpaLinks::path('telegram.html'), '/'));
+    abort_unless(is_file($entry), 404);
+
+    return response()->file($entry, ['Cache-Control' => 'no-cache']);
+})->withoutMiddleware('web')->name($miniAppPath === '/telegram/mini-app' ? 'telegram.mini-app' : 'spa.telegram.mini-app');
 
 // The SPA is a static entry document. API v1 owns all settings and session
 // data, so a deep link serves exactly the same bytes as the SPA's root.
@@ -225,7 +232,7 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             return $redirectToSpa('profile/'.rawurlencode($id));
         })->name('profile.show');
 
-        Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::get('/profile', fn () => $redirectToSpa('profile'))->name('profile.edit');
         Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
     });
