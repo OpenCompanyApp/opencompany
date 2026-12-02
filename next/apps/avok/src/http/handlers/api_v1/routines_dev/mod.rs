@@ -60,7 +60,7 @@ pub(crate) async fn show(
     workspace: AuthorizedWorkspace,
     Params(path): Params<Target>,
 ) -> laravel::Result<Json<Value>> {
-    let row = domain::find(workspace.scope(), &path.routine, false).await?;
+    let row = domain::definition(workspace.scope(), &path.routine, false).await?;
     Ok(Json(resources::routine(workspace.scope(), &row).await?))
 }
 
@@ -90,14 +90,14 @@ pub(crate) async fn store(
 }
 
 /// Patch only documented fields and keep the original run principal.
-pub(crate) async fn update(
+pub(crate) async fn patch(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Target>,
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     let scope = workspace.scope();
-    domain::find(scope, &path.routine, false).await?;
+    domain::definition(scope, &path.routine, false).await?;
     let change = Change::parse(body(&request)?, false)?;
     let row = scope
         .serialize(async || domain::save(scope, principal.id(), &change, Some(&path.routine)).await)
@@ -122,7 +122,7 @@ pub(crate) async fn trash(
 }
 
 /// Move the definition to trash; work history remains addressable in Work.
-pub(crate) async fn delete(
+pub(crate) async fn trash_one(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Target>,
@@ -195,7 +195,7 @@ pub(crate) async fn runs(
     let scope = workspace.scope();
     let (limit, cursor) = pagination(&request)?;
     validate_timestamp_cursor(cursor.as_deref(), "tasks", true)?;
-    domain::find(scope, &path.routine, false).await?;
+    domain::definition(scope, &path.routine, false).await?;
     let page = routines::history(scope, &path.routine, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);
     let mut data = Vec::new();
@@ -213,7 +213,7 @@ pub(crate) async fn start(
     request: Request,
 ) -> laravel::Result<StatusCode> {
     let scope = workspace.scope();
-    domain::find(scope, &path.routine, false).await?;
+    domain::definition(scope, &path.routine, false).await?;
     replay::execute(
         scope,
         principal.id(),
@@ -221,7 +221,7 @@ pub(crate) async fn start(
         &Value::Null,
         StatusCode::ACCEPTED,
         async {
-            let row = domain::find(scope, &path.routine, false).await?;
+            let row = domain::definition(scope, &path.routine, false).await?;
             let run = domain::dispatch(scope, &row, Causality::root(), false).await?;
             Ok((Value::Null, run.into_iter().collect()))
         },
@@ -272,7 +272,7 @@ pub(crate) async fn revisions(
     let scope = workspace.scope();
     let (limit, cursor) = pagination(&request)?;
     validate_timestamp_cursor(cursor.as_deref(), "routine_script_revisions", true)?;
-    domain::find(scope, &path.routine, false).await?;
+    domain::definition(scope, &path.routine, false).await?;
     let page = routines::revisions(scope, &path.routine, limit, cursor.as_deref()).await?;
     let meta = metadata(&page);
     let data = page
@@ -294,7 +294,7 @@ pub(crate) async fn revision(
         .as_deref()
         .and_then(|id| Uuid::parse_str(id).ok())
         .ok_or_else(|| laravel::abort(404))?;
-    domain::find(scope, &path.routine, false).await?;
+    domain::definition(scope, &path.routine, false).await?;
     let row = routines::revision(scope, &path.routine, id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;

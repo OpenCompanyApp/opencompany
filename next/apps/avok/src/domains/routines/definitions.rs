@@ -13,8 +13,8 @@ use crate::{
     http::api_v1::{ErrorCode, problem},
     models::{
         agents, global_tables,
-        routines::{self, Routine},
-        workspace_scope::{ScopedChanges, WorkspaceScope},
+        routines::{self, Routine, RoutineWrite},
+        workspace_scope::WorkspaceScope,
     },
 };
 
@@ -180,53 +180,41 @@ pub(crate) async fn save(
     } else {
         old.and_then(|r| r.next_run_at)
     };
-    let mut changes = ScopedChanges::default()
-        .set(Routine::name, name)?
-        .set(Routine::kind, kind)?
-        .set(Routine::cron_expression, cron)?
-        .set(Routine::timezone, zone)?
-        .set(Routine::is_active, active)?
-        .set(Routine::next_run_at, next)?;
-    if old.is_none() {
-        changes = changes.set(Routine::created_by_id, actor)?;
-    }
-    if let Some(agent) = change.string("agent_id") {
-        changes = changes.set(Routine::agent_id, agent)?;
-        // A newly assigned agent should not inherit the previous agent's output history.
-        if old.is_some_and(|r| r.agent_id.as_deref() != Some(agent)) {
-            changes = changes.set(Routine::channel_id, None::<String>)?;
-        }
-    }
-    if let Some(mode) = change.string("mode") {
-        changes = changes.set(Routine::mode, mode)?;
-    }
-    if let Some(notify) = change.string("notify") {
-        changes = changes.set(Routine::notify, notify)?;
-    }
-    if let Some(history) = change.boolean("keep_history") {
-        changes = changes.set(Routine::keep_history, history)?;
-    }
-    if let Some(description) = change.0.get("description") {
-        changes = changes.set(
-            Routine::description,
-            description.as_str().map(str::to_owned),
-        )?;
-    }
-    if change.boolean("is_active") == Some(true) {
-        changes = changes.set(Routine::consecutive_failures, 0)?;
-    }
+    let assignment = change.string("agent_id");
+    // A newly assigned agent should not inherit the previous agent's output history.
+    let reset_channel =
+        assignment.is_some_and(|agent| old.is_some_and(|r| r.agent_id.as_deref() != Some(agent)));
+    let mut changes = RoutineWrite {
+        name: Some(name.into()),
+        kind: Some(kind.into()),
+        cron_expression: Some(cron.into()),
+        timezone: Some(zone.into()),
+        is_active: Some(active),
+        next_run_at: Some(next),
+        created_by_id: old.is_none().then(|| actor.to_owned()),
+        agent_id: assignment.map(str::to_owned),
+        channel_id: reset_channel.then_some(None),
+        mode: change.string("mode").map(str::to_owned),
+        notify: change.string("notify").map(str::to_owned),
+        keep_history: change.boolean("keep_history"),
+        description: change
+            .0
+            .get("description")
+            .map(|value| value.as_str().map(str::to_owned)),
+        consecutive_failures: (change.boolean("is_active") == Some(true)).then_some(0),
+        ..Default::default()
+    };
     let instructions = change
         .string("instructions")
         .or_else(|| old.and_then(|r| r.instructions.as_deref()));
     let source_changed = if kind == "script" {
         if let Some(source) = change.string("script") {
             let admitted = ruby::Admission::validate(source.to_owned()).await?;
-            changes = changes
-                .set(Routine::script, admitted.source)?
-                .set(Routine::script_runtime, RUNTIME)?
-                .set(Routine::script_digest, admitted.source_digest)?
-                .set(Routine::script_engine_digest, admitted.engine_digest)?
-                .set(Routine::script_validated_at, admitted.validated_at)?;
+            changes.script = Some(admitted.source);
+            changes.script_runtime = Some(Some(RUNTIME.into()));
+            changes.script_digest = Some(admitted.source_digest);
+            changes.script_engine_digest = Some(admitted.engine_digest);
+            changes.script_validated_at = Some(admitted.validated_at);
         } else if active {
             let engine = laravel::resolve::<Code>()
                 .await?
@@ -249,20 +237,20 @@ pub(crate) async fn save(
             .is_some_and(|source| old.and_then(|r| r.script.as_deref()) != Some(source))
     } else {
         if let Some(instructions) = instructions {
-            changes = changes.set(Routine::instructions, instructions)?;
+            changes.instructions = Some(instructions.into());
         } else {
             return Err(invalid(
                 "instructions",
                 "Instructions are required for an agent routine.",
             ));
         }
-        changes = changes.set(Routine::script_runtime, None::<String>)?;
+        changes.script_runtime = Some(None);
         old.and_then(|r| r.instructions.as_deref()) != instructions
     };
     if let Some(old) = old
         && (source_changed || old.kind != kind)
     {
-        changes = changes.set(Routine::version, old.version.saturating_add(1))?;
+        changes.version = Some(old.version.saturating_add(1));
     }
     let id = id.map_or_else(|| Uuid::new_v4().to_string(), str::to_owned);
     let saved = routines::save(scope, &id, changes, old.is_none()).await?;
@@ -288,7 +276,7 @@ pub(crate) async fn locked(
     id: &str,
     trashed: bool,
 ) -> laravel::Result<Routine> {
-    routines::find(scope, id, true)
+    routines::definition(scope, id, true)
         .await?
         .filter(|r| r.deleted_at.is_some() == trashed)
         .ok_or_else(|| laravel::abort(404))
@@ -324,13 +312,15 @@ pub(crate) async fn mutate_trash(
             "This routine change requires approval.",
         ));
     }
-    let changes = ScopedChanges::default();
     let kind = match action {
         TrashAction::Delete => {
             routines::save(
                 scope,
                 id,
-                changes.set(Routine::deleted_at, Timestamp::now())?,
+                RoutineWrite {
+                    deleted_at: Some(Some(Timestamp::now())),
+                    ..Default::default()
+                },
                 false,
             )
             .await?;
@@ -341,9 +331,11 @@ pub(crate) async fn mutate_trash(
             routines::save(
                 scope,
                 id,
-                changes
-                    .set(Routine::deleted_at, None::<Timestamp>)?
-                    .set(Routine::next_run_at, next)?,
+                RoutineWrite {
+                    deleted_at: Some(None),
+                    next_run_at: Some(Some(next)),
+                    ..Default::default()
+                },
                 false,
             )
             .await?;
@@ -370,7 +362,7 @@ pub(crate) async fn purge_expired() -> laravel::Result<()> {
         for id in routines::expired(&scope, cutoff).await? {
             scope
                 .serialize(async || {
-                    let Some(row) = routines::find(&scope, &id, true).await? else {
+                    let Some(row) = routines::definition(&scope, &id, true).await? else {
                         return Ok(());
                     };
                     let policy = global_tables::scoped_workspace_policy(&scope).await?;

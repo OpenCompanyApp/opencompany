@@ -30,12 +30,12 @@ pub(crate) fn invalid(field: &str, message: impl Into<String>) -> laravel::Error
 }
 
 /// Resolve a definition in the selected workspace and lifecycle state.
-pub(crate) async fn find(
+pub(crate) async fn definition(
     scope: &WorkspaceScope,
     id: &str,
     trashed: bool,
 ) -> laravel::Result<Routine> {
-    routines::find(scope, id, false)
+    routines::definition(scope, id, false)
         .await?
         .filter(|row| row.deleted_at.is_some() == trashed)
         .ok_or_else(|| laravel::abort(404))
@@ -48,7 +48,7 @@ pub(crate) async fn selection(
 ) -> laravel::Result<Vec<Routine>> {
     let mut rows = Vec::with_capacity(ids.len());
     for id in ids {
-        rows.push(find(scope, id, false).await?);
+        rows.push(definition(scope, id, false).await?);
     }
     Ok(rows)
 }

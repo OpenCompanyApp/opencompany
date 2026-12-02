@@ -230,7 +230,7 @@ pub(crate) fn catalog(with_agents: bool) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Client, NoCapabilities, execute, json, request};
 
     #[tokio::test]
     async fn subprocess_compiles_and_evaluates_without_capabilities() {

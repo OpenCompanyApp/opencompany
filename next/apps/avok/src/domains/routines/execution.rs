@@ -15,9 +15,9 @@ use crate::{
         agents,
         chat::{self as channels, ChannelKind, ChannelRole},
         global_tables,
-        routines::{self, Routine},
+        routines::{self, Routine, RoutineWrite},
         runtime::{self, AgentRun, RunKind, RunState, RunTask},
-        workspace_scope::{ScopedChanges, WorkspaceScope},
+        workspace_scope::WorkspaceScope,
     },
 };
 
@@ -158,7 +158,10 @@ async fn output_channel(
     routines::save(
         scope,
         &routine.id,
-        ScopedChanges::default().set(Routine::channel_id, &channel.id)?,
+        RoutineWrite {
+            channel_id: Some(Some(channel.id.clone())),
+            ..Default::default()
+        },
         false,
     )
     .await?;
@@ -202,7 +205,7 @@ async fn claim_slot(
     id: &str,
     now: Timestamp,
 ) -> laravel::Result<Option<Uuid>> {
-    let Some(routine) = routines::find(scope, id, true)
+    let Some(routine) = routines::definition(scope, id, true)
         .await?
         .filter(|r| r.deleted_at.is_none() && r.is_active)
     else {
@@ -252,7 +255,10 @@ async fn claim_slot(
         routines::save(
             scope,
             id,
-            ScopedChanges::default().set(Routine::next_run_at, next)?,
+            RoutineWrite {
+                next_run_at: Some(Some(next)),
+                ..Default::default()
+            },
             false,
         )
         .await?;
@@ -276,7 +282,10 @@ async fn claim_slot(
     routines::save(
         scope,
         id,
-        ScopedChanges::default().set(Routine::next_run_at, next)?,
+        RoutineWrite {
+            next_run_at: Some(Some(next)),
+            ..Default::default()
+        },
         false,
     )
     .await?;
@@ -293,13 +302,15 @@ async fn reject_slot(
     routines::save(
         scope,
         &routine.id,
-        ScopedChanges::default()
-            .set(Routine::last_run_at, Timestamp::now())?
-            .set(Routine::last_result, json!({"error": error}))?
-            .set(Routine::run_count, routine.run_count.saturating_add(1))?
-            .set(Routine::consecutive_failures, failures)?
-            .set(Routine::is_active, next.is_some() && failures < 5)?
-            .set(Routine::next_run_at, next)?,
+        RoutineWrite {
+            last_run_at: Some(Timestamp::now()),
+            last_result: Some(json!({"error": error})),
+            run_count: Some(routine.run_count.saturating_add(1)),
+            consecutive_failures: Some(failures),
+            is_active: Some(next.is_some() && failures < 5),
+            next_run_at: Some(next),
+            ..Default::default()
+        },
         false,
     )
     .await?;
@@ -319,7 +330,7 @@ pub(crate) async fn live_definition(
     let Some(id) = context["routine_id"].as_str() else {
         return Ok(None);
     };
-    let Some(routine) = routines::find(scope, id, false).await?.filter(|r| {
+    let Some(routine) = routines::definition(scope, id, false).await?.filter(|r| {
         r.deleted_at.is_none()
             && (r.is_active || context["scheduled"] != true)
             && r.agent_id == run.agent_id
@@ -369,7 +380,7 @@ pub(crate) async fn record_outcome(
     else {
         return Ok(());
     };
-    let Some(routine) = routines::find(scope, id, true)
+    let Some(routine) = routines::definition(scope, id, true)
         .await?
         .filter(|r| r.deleted_at.is_none())
     else {
@@ -387,11 +398,16 @@ pub(crate) async fn record_outcome(
     } else {
         0
     };
-    let mut changes = ScopedChanges::default()
-        .set(Routine::last_run_at, now)?
-        .set(Routine::last_result, json!({"task_id": task.id, "run_id": run.id, "error": error, "output": output.chars().take(200).collect::<String>()}))?
-        .set(Routine::consecutive_failures, failures)?
-        .set(Routine::is_active, routine.is_active && failures < 5)?;
+    let mut changes = RoutineWrite {
+        last_run_at: Some(now),
+        last_result: Some(json!({
+            "task_id": task.id, "run_id": run.id, "error": error,
+            "output": output.chars().take(200).collect::<String>()
+        })),
+        consecutive_failures: Some(failures),
+        is_active: Some(routine.is_active && failures < 5),
+        ..Default::default()
+    };
     let hash = digest(summary.as_bytes());
     if !summary.is_empty()
         && should_notify(
@@ -425,7 +441,7 @@ pub(crate) async fn record_outcome(
             .await;
             match delivery {
                 Ok(_) => {
-                    changes = changes.set(Routine::last_output_digest, hash)?;
+                    changes.last_output_digest = Some(hash);
                 }
                 Err(error) if matches!(error.status().as_u16(), 401 | 403 | 404 | 422) => {}
                 Err(error) => return Err(error),
@@ -438,7 +454,7 @@ pub(crate) async fn record_outcome(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::should_notify;
     #[test]
     fn failure_is_visible_and_identical_success_is_suppressed_only_for_if_new() {
         assert!(should_notify("if_new", Some("x"), "x", true));

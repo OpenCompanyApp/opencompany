@@ -18,8 +18,8 @@ pub(super) fn register(router: &mut Router) {
             router.get("/trash", area::trash);
             router.prefix("/{routine}").group(|router| {
                 router.get("/", area::show);
-                router.patch("/", area::update);
-                router.on(&[Method::DELETE], "/", area::delete);
+                router.patch("/", area::patch);
+                router.on(&[Method::DELETE], "/", area::trash_one);
                 router.post("/restore", area::restore);
                 router.on(&[Method::DELETE], "/purge", area::purge);
                 router.get("/runs", area::runs);

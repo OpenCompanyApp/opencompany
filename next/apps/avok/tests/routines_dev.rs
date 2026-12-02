@@ -386,10 +386,47 @@ async fn script_revisions_are_immutable_and_a_callback_uses_the_run_principal(ap
         .assert_json_path("data.0.status", "completed")
         .assert_json_path("data.0.result.output", "Script");
 
+    // A queued invocation may have been accepted against an earlier version.
+    // Hold its first attempt by making the agent unavailable, then resume it
+    // after editing. The old receipt must fence the newly supplied source.
+    laravel::db::query!("UPDATE public.users SET status = 'offline' WHERE id = {agent}")
+        .update()
+        .await
+        .unwrap();
+    let queued = acting(app.post(format!("{url}/runs")), OWNER)
+        .header("idempotency-key", "delayed-script")
+        .await;
+    conforms(&queued, "post", RUNS, 202);
+    let waiting = laravel::db::query!(
+        "SELECT id FROM public.agent_runs WHERE workspace_id = {workspace} AND status = 'waiting'"
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap();
+    let run = waiting.try_get::<Uuid>("id").unwrap();
+
     let edit = acting(app.patch(&url), OWNER)
         .json(json!({"script": "puts 'second'"}))
         .await;
     conforms(&edit, "patch", ROUTINE, 200).assert_json_path("version", 2);
+    laravel::db::query!("UPDATE public.users SET status = 'idle' WHERE id = {agent}")
+        .update()
+        .await
+        .unwrap();
+    let scope = app::models::workspace_scope::WorkspaceScope::new(workspace);
+    assert!(
+        app::domains::runtime::worker::ProcessAgentRun::queue_resume(&scope, run)
+            .await
+            .unwrap()
+    );
+    let fenced = app::models::runtime::find_run(&scope, run)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(fenced.status, "cancelled");
+    assert_eq!(fenced.attempt_count, 1);
+
     let snapshot = acting(app.get(format!("{revisions}/{revision_id}")), OWNER).await;
     conforms(&snapshot, "get", REVISION, 200).assert_json_path("source", original);
     let other = id(&create(&app, &base, "other-routine", input(&agent, "Other")).await);
@@ -498,4 +535,61 @@ async fn routine_definitions_and_source_revisions_deny_foreign_workspace_access(
             .unwrap(),
         0
     );
+}
+
+#[laravel::test]
+async fn every_route_resolves_workspace_authority_before_the_operation(app: Application) {
+    let workspace = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    actor_in_workspace("viewer", workspace, "viewer")
+        .await
+        .unwrap();
+    actor_in_workspace("outsider", foreign, "member")
+        .await
+        .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let operations = [
+        ("get", COLLECTION, "/routines"),
+        ("post", COLLECTION, "/routines"),
+        ("get", ROUTINE, "/routines/example"),
+        ("patch", ROUTINE, "/routines/example"),
+        ("delete", ROUTINE, "/routines/example"),
+        ("get", TRASH, "/routines/trash"),
+        ("post", RESTORE, "/routines/example/restore"),
+        ("delete", PURGE, "/routines/example/purge"),
+        ("get", RUNS, "/routines/example/runs"),
+        ("post", RUNS, "/routines/example/runs"),
+        ("get", REVISIONS, "/routines/example/script-revisions"),
+        (
+            "get",
+            REVISION,
+            "/routines/example/script-revisions/10000000-0000-4000-8000-000000000001",
+        ),
+        ("post", DELETE_MANY, "/routine-deletions"),
+        ("post", START_MANY, "/routine-runs"),
+        ("get", SCHEDULE, "/routine-schedule-preview"),
+        ("get", CATALOG, "/developer/tool-catalog"),
+        ("post", CONSOLE, "/developer/code-executions"),
+    ];
+    for (method, template, suffix) in operations {
+        let path = format!("{base}{suffix}");
+        let request = || match method {
+            "get" => app.get(&path),
+            "post" => app.post(&path),
+            "patch" => app.patch(&path),
+            "delete" => app.delete(&path),
+            _ => panic!("fixture uses a documented HTTP method"),
+        };
+        let guest = request()
+            .with_session(json!({"_token": "routine-test-xsrf"}))
+            .header("x-xsrf-token", "routine-test-xsrf")
+            .await;
+        conforms(&guest, method, template, 401);
+        let outsider = acting(request(), "outsider").await;
+        conforms(&outsider, method, template, 404);
+        if method != "get" {
+            let denied = acting(request(), "viewer").await;
+            conforms(&denied, method, template, 403).assert_json_path("code", "role_read_only");
+        }
+    }
 }

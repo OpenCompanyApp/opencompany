@@ -26,7 +26,7 @@ use crate::{
         },
     },
     models::{
-        routines,
+        routines::{self, RoutineWrite},
         runtime::{self, AgentRun, Lease, RunState},
         workspace_scope::WorkspaceScope,
     },
@@ -60,8 +60,7 @@ pub(crate) async fn run_script(
                 if current.is_some() {
                     routines::save(
                         scope, &routine.id,
-                        crate::models::workspace_scope::ScopedChanges::default()
-                            .set(routines::Routine::is_active, false)?, false,
+                        RoutineWrite { is_active: Some(false), ..Default::default() }, false,
                     ).await?;
                 }
                 Ok(())

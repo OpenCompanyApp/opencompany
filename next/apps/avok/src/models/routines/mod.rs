@@ -118,20 +118,89 @@ pub async fn due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<Vec<
         .await
 }
 
-/// Write either the initial definition or fields of an existing locked one.
-pub async fn save(
+/// A validated routine write. Nullable fields distinguish clearing a value
+/// from leaving it alone. Scope owns IDs and workspace assignment.
+#[derive(Default)]
+pub(crate) struct RoutineWrite {
+    pub name: Option<String>,
+    pub description: Option<Option<String>>,
+    pub kind: Option<String>,
+    pub agent_id: Option<String>,
+    pub instructions: Option<String>,
+    pub script: Option<String>,
+    pub script_runtime: Option<Option<String>>,
+    pub script_digest: Option<String>,
+    pub script_engine_digest: Option<String>,
+    pub script_validated_at: Option<Timestamp>,
+    pub version: Option<i32>,
+    pub mode: Option<String>,
+    pub notify: Option<String>,
+    pub last_output_digest: Option<String>,
+    pub cron_expression: Option<String>,
+    pub timezone: Option<String>,
+    pub is_active: Option<bool>,
+    pub last_run_at: Option<Timestamp>,
+    pub next_run_at: Option<Option<Timestamp>>,
+    pub run_count: Option<i32>,
+    pub consecutive_failures: Option<i32>,
+    pub channel_id: Option<Option<String>>,
+    pub keep_history: Option<bool>,
+    pub created_by_id: Option<String>,
+    pub last_result: Option<Value>,
+    pub deleted_at: Option<Option<Timestamp>>,
+}
+
+/// Bind all writes through the tenant scope. Callers hold the workspace fence
+/// while constructing a patch from persisted state.
+pub(crate) async fn save(
     scope: &WorkspaceScope,
     id: &str,
-    changes: ScopedChanges<Routine>,
+    write: RoutineWrite,
     creating: bool,
 ) -> laravel::Result<Routine> {
-    let changes = changes.set(Routine::updated_at, Timestamp::now())?;
+    let now = Timestamp::now();
+    let mut changes = ScopedChanges::default().set(Routine::updated_at, now)?;
+    macro_rules! fields {
+        ($($field:ident),+ $(,)?) => {
+            $(if let Some(value) = write.$field {
+                changes = changes.set(Routine::$field, value)?;
+            })+
+        };
+    }
+    fields!(
+        name,
+        description,
+        kind,
+        agent_id,
+        instructions,
+        script,
+        script_runtime,
+        script_digest,
+        script_engine_digest,
+        script_validated_at,
+        version,
+        mode,
+        notify,
+        last_output_digest,
+        cron_expression,
+        timezone,
+        is_active,
+        last_run_at,
+        next_run_at,
+        run_count,
+        consecutive_failures,
+        channel_id,
+        keep_history,
+        created_by_id,
+        last_result,
+        deleted_at,
+    );
     if creating {
         return WorkspaceScope::create(
             scope,
             id.to_owned(),
             (),
-            changes.set(Routine::created_at, Timestamp::now())?,
+            changes.set(Routine::created_at, now)?,
         )
         .await?
         .ok_or_else(|| laravel::Error::msg("Routine creation failed."));
@@ -311,7 +380,7 @@ pub async fn create_task(
 
 /// Resolve a scoped definition, optionally taking its update lock in the
 /// current transaction.
-pub async fn find(
+pub async fn definition(
     scope: &WorkspaceScope,
     id: &str,
     lock: bool,

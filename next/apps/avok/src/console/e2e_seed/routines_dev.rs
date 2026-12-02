@@ -6,8 +6,8 @@ use crate::{
     domains::routines::schedule::occurrences,
     models::{
         agents,
-        routines::{self, Routine},
-        workspace_scope::{ScopedChanges, WorkspaceScope},
+        routines::{self, RoutineWrite},
+        workspace_scope::WorkspaceScope,
     },
 };
 
@@ -47,26 +47,26 @@ async fn fixture(
     id: &str,
     script: bool,
 ) -> laravel::Result<()> {
-    if routines::find(scope, id, false).await?.is_some() {
+    if routines::definition(scope, id, false).await?.is_some() {
         return Ok(());
     }
     let cron = "0 9 * * *";
     let [next] = occurrences(cron, "UTC", Timestamp::now())?;
-    let mut changes = ScopedChanges::default()
-        .set(Routine::created_by_id, owner)?
-        .set(Routine::agent_id, agent)?
-        .set(Routine::is_active, false)?
-        .set(Routine::cron_expression, cron)?
-        .set(Routine::next_run_at, next)?;
+    let mut changes = RoutineWrite {
+        created_by_id: Some(owner.into()),
+        agent_id: Some(agent.into()),
+        is_active: Some(false),
+        cron_expression: Some(cron.into()),
+        next_run_at: Some(Some(next)),
+        ..Default::default()
+    };
     if script {
-        changes = changes
-            .set(Routine::name, "Archived script fixture")?
-            .set(Routine::kind, "script")?
-            .set(Routine::script, "  legacy_fixture = true\n")?;
+        changes.name = Some("Archived script fixture".into());
+        changes.kind = Some("script".into());
+        changes.script = Some("  legacy_fixture = true\n".into());
     } else {
-        changes = changes
-            .set(Routine::name, "Daily summary fixture")?
-            .set(Routine::instructions, "Summarize yesterday.")?;
+        changes.name = Some("Daily summary fixture".into());
+        changes.instructions = Some("Summarize yesterday.".into());
     }
     let row = routines::save(scope, id, changes, true).await?;
     if script {

@@ -45,7 +45,7 @@ pub(crate) fn occurrences<const N: usize>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::occurrences;
 
     #[test]
     fn previews_in_the_schedule_timezone_and_rejects_impossible_dates() {
