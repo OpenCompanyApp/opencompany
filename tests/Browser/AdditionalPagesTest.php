@@ -9,20 +9,6 @@ use Tests\DuskTestCase;
 class AdditionalPagesTest extends DuskTestCase
 {
     /**
-     * Test that the settings page displays.
-     */
-    public function test_settings_page_displays(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/settings')
-                ->assertSee('Settings');
-        });
-    }
-
-    /**
      * Test that the credits page displays.
      */
     public function test_credits_page_displays(): void
