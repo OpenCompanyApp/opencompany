@@ -5032,6 +5032,11 @@ export interface components {
             policies: {
                 action_policies: components["schemas"]["WorkspaceActionPolicy"][];
             };
+            /** @description Installation catalog IDs available to select for search and fetch. */
+            web_providers: {
+                search: string[];
+                fetch: string[];
+            };
             web: {
                 web_search_default_provider: string;
                 web_search_fallback_providers: string[];

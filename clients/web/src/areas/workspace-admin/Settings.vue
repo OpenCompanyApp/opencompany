@@ -135,6 +135,7 @@
             <WebAccessSettings
               v-if="activeSection === 'web'"
               :initial-web="settings.web"
+              :providers="settings.web_providers"
               :saving-category="saving"
               :saved-category="saved"
               @save="saveCategory"

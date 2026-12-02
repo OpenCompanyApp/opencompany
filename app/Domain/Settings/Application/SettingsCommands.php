@@ -312,11 +312,12 @@ class SettingsCommands
             }
 
             $result = $telegram->getMe();
-            $botName = $result['result']['username'] ?? 'unknown';
+            $botName = $result['username'] ?? 'unknown';
 
             return ['message' => "Connected to @{$botName}.", 'status' => 200];
-        } catch (\Throwable $e) {
-            return ['message' => 'Telegram test failed: '.Str::limit($e->getMessage(), 150), 'status' => 422];
+        } catch (\Throwable) {
+            // HTTP client exceptions can include the credential-bearing Telegram URL.
+            return ['message' => 'Telegram connection test failed.', 'status' => 422];
         }
     }
 

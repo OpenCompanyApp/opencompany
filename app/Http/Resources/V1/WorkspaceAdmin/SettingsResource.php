@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\WorkspaceAdmin;
 
+use App\Domain\Web\Enums\WebCapability;
 use App\Http\Resources\V1\V1Resource;
 use Illuminate\Http\Request;
 
@@ -35,6 +36,10 @@ class SettingsResource extends V1Resource
             'policies' => [
                 'action_policies' => $this->actionPolicies($settings['policies']['action_policies']),
             ],
+            'web_providers' => [
+                'search' => $this->webProviderIds(WebCapability::Search),
+                'fetch' => $this->webProviderIds(WebCapability::Fetch),
+            ],
             'web' => [
                 'web_search_default_provider' => (string) $web['web_search_default_provider'],
                 'web_search_fallback_providers' => array_values((array) $web['web_search_fallback_providers']),
@@ -52,6 +57,20 @@ class SettingsResource extends V1Resource
                 'web_recency' => $web['web_recency'],
             ],
         ];
+    }
+
+    /**
+     * Returns only public catalog IDs, regardless of credential availability.
+     *
+     * @return list<string>
+     */
+    private function webProviderIds(WebCapability $capability): array
+    {
+        return array_keys(array_filter(config('web.providers', []), static fn (array $provider): bool => in_array(
+            $capability->value,
+            $provider['capabilities'] ?? [],
+            true,
+        )));
     }
 
     /**

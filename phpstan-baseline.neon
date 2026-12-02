@@ -2055,11 +2055,6 @@ parameters:
 			count: 1
 			path: app/Models/Workspace.php
 
-		-
-			message: '#^Empty array passed to foreach\.$#'
-			identifier: foreach.emptyArray
-			count: 1
-			path: app/Models/WorkspaceDisk.php
 
 		-
 			message: '#^Method App\\Models\\WorkspaceDisk\:\:toSafeArray\(\) return type has no value type specified in iterable type array\.$#'

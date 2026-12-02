@@ -14110,6 +14110,7 @@ components:
         - notifications
         - policies
         - web
+        - web_providers
       properties:
         organization:
           type: object
@@ -14160,6 +14161,22 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/WorkspaceActionPolicy'
+        web_providers:
+          type: object
+          description: Installation catalog IDs available to select for search and fetch.
+          additionalProperties: false
+          required:
+            - search
+            - fetch
+          properties:
+            search:
+              type: array
+              items:
+                type: string
+            fetch:
+              type: array
+              items:
+                type: string
         web:
           type: object
           additionalProperties: false

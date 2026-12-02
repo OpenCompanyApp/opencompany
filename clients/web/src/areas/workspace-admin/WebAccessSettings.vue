@@ -91,10 +91,11 @@ import { ref, reactive } from 'vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingsField from './SettingsField.vue'
 import SaveButton from './SaveButton.vue'
-import type { SettingsPatch, WebSettingsData } from './types'
+import type { Settings, SettingsPatch, WebSettingsData } from './types'
 
 const props = defineProps<{
   initialWeb: WebSettingsData
+  providers: Settings['web_providers']
   savingCategory: string | null
   savedCategory: string | null
 }>()
@@ -105,8 +106,8 @@ const emit = defineEmits<{
 
 const settings = reactive<WebSettingsData>({ ...props.initialWeb })
 
-const searchProviders = ['tavily', 'zai', 'exa', 'brave', 'firecrawl', 'parallel', 'jina', 'searxng', 'perplexity', 'openai_native', 'anthropic_native']
-const fetchProviders = ['direct', 'jina', 'firecrawl', 'tavily', 'exa', 'parallel', 'zai']
+const searchProviders = [...new Set([...props.providers.search, settings.web_search_default_provider])]
+const fetchProviders = [...new Set([...props.providers.fetch, settings.web_fetch_default_provider])]
 
 type ListKey = 'web_search_fallback_providers' | 'web_fetch_fallback_providers' | 'web_allowed_domains' | 'web_blocked_domains'
 const listText = (key: ListKey) => {

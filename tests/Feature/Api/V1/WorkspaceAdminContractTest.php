@@ -7,12 +7,14 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceInvitation;
 use App\Models\WorkspaceMember;
+use App\Services\TelegramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsOpenApi;
 use Tests\TestCase;
@@ -79,6 +81,7 @@ class WorkspaceAdminContractTest extends TestCase
         $this->actingAsOwner();
 
         $initial = $this->callAdmin('GET', '/settings', 200)->assertJsonMissingPath('memory');
+        $this->assertContains('direct', $initial->json('web_providers.fetch'));
         $this->callAdmin('PATCH', '/settings', 422, [
             'agents' => ['auto_spawn' => 'false'],
             'organization' => ['org_timezone' => 'not-a-timezone'],
@@ -114,6 +117,12 @@ class WorkspaceAdminContractTest extends TestCase
         $command = '/settings/commands/{command}';
         $this->callAdmin('POST', $command, 403, parameters: ['command' => 'clear-conversation-summaries']);
         $this->callAdmin('POST', $command, 200, parameters: ['command' => 'pause-agents']);
+        $this->mock(TelegramService::class, function (MockInterface $telegram): void {
+            $telegram->shouldReceive('isConfigured')->once()->andReturn(true);
+            $telegram->shouldReceive('getMe')->once()->andThrow(new \RuntimeException('Fixture credential in a request URL'));
+        });
+        $this->callAdmin('POST', $command, 422, parameters: ['command' => 'test-telegram'])
+            ->assertJsonPath('message', 'Telegram connection test failed.');
         $this->actingAsOwner();
         $this->callAdmin('POST', $command, 404, parameters: ['command' => 'unknown']);
         $this->callAdmin('POST', $command, 200, parameters: ['command' => 'clear-conversation-summaries']);
