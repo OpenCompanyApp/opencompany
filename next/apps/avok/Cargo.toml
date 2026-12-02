@@ -18,6 +18,13 @@ path = "src/main.rs"
 axum = { version = "0.8", default-features = false }
 ipnet = "2"
 opencompany-stream = { path = "../../crates/stream" }
+subtle = "2"
+email_address = { version = "0.2", default-features = false }
+sha2 = "0.11"
+sha1 = "0.11"
+hex = "0.4"
+base64 = "0.22"
+deunicode = "1"
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 laravel-core.workspace = true
 opencompany-authz = { path = "../../crates/authz" }
@@ -29,6 +36,8 @@ serde_json = { version = "1", features = ["arbitrary_precision"] }
 url = "2"
 
 [dev-dependencies]
+jsonschema = { version = "0.46", default-features = false }
+oas3 = { version = "0.22", default-features = false, features = ["yaml-spec"] }
 syn = { version = "2", features = ["full", "visit"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 uuid = { version = "1", features = ["v4"] }

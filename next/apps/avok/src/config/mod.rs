@@ -16,6 +16,7 @@ use laravel::config::{
 pub(crate) fn apply(config: &mut Config, env: &Env) {
     config.session = Session {
         table: "web_sessions".into(),
+        http_only: true,
         ..Session::from_env(env)
     };
 
@@ -39,7 +40,7 @@ pub(crate) fn apply(config: &mut Config, env: &Env) {
 
     let mut mail = Mail::from_env(env);
     // Shared dotenv files can select SMTP for PHP. The Rust skeleton uses log mail.
-    mail.default = "log".into();
+    mail.default = env.get("AVOK_MAIL_MAILER").unwrap_or_else(|| "log".into());
     config.mail = mail;
 
     // This skeleton registers no workflows and never writes to the native

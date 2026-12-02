@@ -37,5 +37,8 @@ pub fn create() -> Application {
 
 /// Seed the web identity for a request using Laravel's `with_session` helper.
 pub fn acting_as(user_id: &str) -> serde_json::Value {
-    serde_json::json!({crate::http::auth::SESSION_USER_KEY: user_id})
+    let key = laravel::crypt::Encrypter::from_config(&laravel::config().app)
+        .expect("test application key");
+    let fingerprint = laravel_core::crypt::hmac::sign(key.key(), [b"".as_slice()]);
+    serde_json::json!({crate::http::auth::SESSION_KEY: {"id": user_id, "fingerprint": fingerprint}})
 }

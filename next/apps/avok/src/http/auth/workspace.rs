@@ -13,7 +13,7 @@ use opencompany_authz::{
     policy::Role,
 };
 
-use super::{Identity, Principal};
+use super::{AuthorizationLedger, Identity, Principal};
 use crate::{
     http::api_v1::{ApiError, ErrorCode, ErrorEnvelope},
     models::{global_tables, workspace_scope::WorkspaceScope},
@@ -51,11 +51,21 @@ impl AuthorizedWorkspace {
             return Err(not_found());
         };
 
+        principal.require_workspace(id)?;
+        let authorized = Self::read_for_human(actor_id, id).await?;
+        principal.require_scope("workspace.read")?;
+        Ok(authorized)
+    }
+
+    /// Recheck workspace visibility for the human bound to a verified signed
+    /// URL. The caller must validate expiry and signature before passing the
+    /// signed subject here, and still enforce the resource policy afterward.
+    pub async fn read_for_human(actor_id: &str, id: Uuid) -> laravel::Result<Self> {
         // Preserve the visibility boundary before evaluating action rules.
         let (workspace, member_role) = global_tables::workspace_facts(actor_id, id)
             .await?
             .ok_or_else(not_found)?;
-        let role = if workspace.owner_id.as_ref() == Some(actor_id) {
+        let role = if workspace.owner_id.as_deref() == Some(actor_id) {
             Some(Role::Owner)
         } else {
             Role::from_member(member_role)
@@ -69,7 +79,7 @@ impl AuthorizedWorkspace {
             now: None,
             workspace,
             actors: BTreeMap::from([(
-                actor_id.clone(),
+                actor_id.to_owned(),
                 Actor::Human(Human {
                     workspace_role: Some(member_role),
                     ..Human::default()
@@ -84,15 +94,15 @@ impl AuthorizedWorkspace {
             role,
             facts,
         };
-        authorized.authorize(principal, "workspace.read")?;
+        authorized.authorize(actor_id, "workspace.read")?;
         Ok(authorized)
     }
 
     /// Check a workspace action against the snapshot assembled for this request.
-    fn authorize(&self, principal: &Principal, action: &str) -> laravel::Result<()> {
+    fn authorize(&self, actor_id: &str, action: &str) -> laravel::Result<()> {
         authorize(
             &Request {
-                actor: Some(principal.id().into()),
+                actor: Some(actor_id.into()),
                 workspace: Some(self.facts.workspace.id.clone()),
                 action: action.into(),
                 ..Request::default()
@@ -119,7 +129,22 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthorizedWorkspace {
 
         let authorized = Self::read(&principal, id).await?;
         if !matches!(parts.method, Method::GET | Method::HEAD | Method::OPTIONS) {
-            authorized.authorize(&principal, "workspace.write")?;
+            principal.require_scope("workspace.write")?;
+            let request = Request {
+                actor: Some(principal.id().into()),
+                workspace: Some(id.to_string()),
+                action: "workspace.write".into(),
+                ..Request::default()
+            };
+            let decision = opencompany_authz::decide(&request, &authorized.facts);
+            AuthorizationLedger::workspace_decision(
+                authorized.scope(),
+                &principal,
+                &request.action,
+                &decision,
+            )
+            .await?;
+            enforce(decision)?;
         }
         Ok(authorized)
     }
@@ -127,7 +152,10 @@ impl<S: Send + Sync> FromRequestParts<S> for AuthorizedWorkspace {
 
 /// A visible resource preserves the engine's reason when access is denied.
 fn authorize(request: &Request, facts: &Facts) -> laravel::Result<()> {
-    let decision = opencompany_authz::decide(request, facts);
+    enforce(opencompany_authz::decide(request, facts))
+}
+
+fn enforce(decision: opencompany_authz::Decision) -> laravel::Result<()> {
     if decision.effect == Effect::Allow {
         return Ok(());
     }
