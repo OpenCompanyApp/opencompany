@@ -94,9 +94,10 @@ pub(crate) async fn deliveries(
     .await?;
     let scope = workspace.scope();
     let query = cursor_query(&request)?;
-    super::chat::pagination::validate_timestamp_cursor(
+    super::chat::pagination::validate_time_key_cursor(
         query.cursor.as_deref(),
         "telegram_deliveries",
+        "delivery_history_at",
         true,
     )?;
     let rows = telegram::deliveries(

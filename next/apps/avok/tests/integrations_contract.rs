@@ -586,16 +586,24 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
     let setting: String = laravel::db::query!("SELECT id FROM integration_settings WHERE workspace_id = {workspace} AND integration_id = 'telegram'")
         .select_one().await.unwrap().unwrap().try_get("id").unwrap();
     let receipt_id = Uuid::new_v4();
-    let delivery_id = Uuid::new_v4();
+    let delivery_id = Uuid::parse_str("00000000-0000-4000-8000-000000000001").unwrap();
+    let older_id = Uuid::parse_str("00000000-0000-4000-8000-000000000002").unwrap();
+    let tied_id = Uuid::parse_str("00000000-0000-4000-8000-000000000003").unwrap();
+    let undated_id = Uuid::new_v4();
     laravel::db::query!("INSERT INTO telegram_update_receipts
         (id, workspace_id, integration_setting_id, update_id, payload_hash, payload, received_at, status)
         VALUES ({receipt_id}, {workspace}, {setting}, '1', 'test-hash', '[\"private-inbound\"]'::json, now(), 'failed')")
         .insert().await.unwrap();
     let payload = json!({"method": "sendMessage", "text": "private-outbound"}).to_string();
+    // The newest delivery has the lowest ID. Two older deliveries share a
+    // timestamp, so page two also checks the ID tiebreaker and excludes NULLs.
     laravel::db::query!(
         "INSERT INTO telegram_deliveries
         (id, workspace_id, integration_setting_id, chat_id, request_payload, created_at, status)
-        VALUES ({delivery_id}, {workspace}, {setting}, '42', {payload}::json, now(), 'failed')"
+        VALUES ({delivery_id}, {workspace}, {setting}, '42', {payload}::json, now(), 'failed'),
+               ({older_id}, {workspace}, {setting}, '42', {payload}::json, now() - interval '1 minute', 'sent'),
+               ({tied_id}, {workspace}, {setting}, '42', {payload}::json, now() - interval '1 minute', 'sent'),
+               ({undated_id}, {workspace}, {setting}, '42', {payload}::json, NULL, 'sent')"
     )
     .insert()
     .await
@@ -621,7 +629,7 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
     );
     assert!(!receipts.text().contains("private-inbound"));
     let deliveries = owner
-        .auth(app.get(owner.path("/telegram/deliveries")))
+        .auth(app.get(owner.path("/telegram/deliveries?limit=2")))
         .await;
     conforms(
         &deliveries,
@@ -629,8 +637,29 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
         "/workspaces/{workspace}/telegram/deliveries",
         200,
     )
-    .assert_json_path("data.0.method", "sendMessage");
+    .assert_json_path("data.0.method", "sendMessage")
+    .assert_json_path("data.0.id", delivery_id.to_string())
+    .assert_json_path("data.1.id", tied_id.to_string());
     assert!(!deliveries.text().contains("private-outbound"));
+    let first_page = deliveries.json();
+    let cursor = first_page["meta"]["next_cursor"].as_str().unwrap();
+    let query = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("limit", "2")
+        .append_pair("cursor", cursor)
+        .finish();
+    let next_page = owner
+        .auth(app.get(owner.path(&format!("/telegram/deliveries?{query}"))))
+        .await;
+    conforms(
+        &next_page,
+        "get",
+        "/workspaces/{workspace}/telegram/deliveries",
+        200,
+    )
+    .assert_json_path("data.0.id", older_id.to_string())
+    .assert_json_path("meta.next_cursor", Value::Null);
+    assert_eq!(next_page.json()["data"].as_array().unwrap().len(), 1);
+    assert!(!next_page.text().contains("private-outbound"));
     let health = owner
         .auth(app.post(owner.path("/telegram/check-health")))
         .await;
