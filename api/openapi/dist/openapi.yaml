@@ -11383,7 +11383,7 @@ components:
         maxLength: 128
         pattern: ^[A-Za-z0-9._~-]+$
       description: |
-        Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict.
+        Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict.
     WorkspaceId:
       name: workspace
       in: path

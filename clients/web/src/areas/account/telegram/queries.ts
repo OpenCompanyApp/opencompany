@@ -1,9 +1,8 @@
-import createClient from 'openapi-fetch'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { onScopeDispose, ref, shallowRef, type Ref } from 'vue'
-import { intentHeaders, requireData } from '@/api/client'
+import { createApiClient, intentHeaders, requireData } from '@/api/client'
 import { ApiError, isUnavailableResource } from '@/api/errors'
-import type { components, paths } from '@/api/schema'
+import type { components } from '@/api/schema'
 
 const replayableCommands = new Set(['run_routine', 'retry_telegram_delivery', 'replay_telegram_receipt'])
 
@@ -13,16 +12,9 @@ export type Command = WithoutLaunch<Schemas['TelegramCommand']>
 export type PanelName = Schemas['TelegramPanelName']
 
 /** The standalone entry sends the Telegram launch credential in the body and omits browser cookies. */
-const api = createClient<paths>({
-  baseUrl: '/api/v1',
-  credentials: 'omit',
+const api = createApiClient({
+  platform: { credentials: 'none' },
   cache: 'no-store',
-  headers: { Accept: 'application/json' },
-})
-api.use({
-  async onResponse({ response }) {
-    if (!response.ok) throw await ApiError.from(response)
-  },
 })
 
 /** A private query client is mounted by this entry. No auth material goes into query keys or storage. */

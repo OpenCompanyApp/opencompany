@@ -8454,7 +8454,7 @@ export interface components {
     parameters: {
         /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
         Csrf: string;
-        /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+        /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
         IdempotencyKey: string;
         /** @description Workspace ID from the caller's memberships. */
         WorkspaceId: components["schemas"]["Id"];
@@ -8844,7 +8844,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -9485,7 +9485,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -9759,7 +9759,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10000,7 +10000,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10110,7 +10110,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10333,7 +10333,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10583,7 +10583,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10789,7 +10789,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -10866,7 +10866,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -11093,7 +11093,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -11134,7 +11134,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -11369,7 +11369,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -11557,7 +11557,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -11796,7 +11796,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -12147,7 +12147,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -12325,7 +12325,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -12366,7 +12366,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -12508,7 +12508,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -12614,7 +12614,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -12823,7 +12823,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -13298,7 +13298,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -13428,7 +13428,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -13792,7 +13792,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -13828,7 +13828,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -13864,7 +13864,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -13902,7 +13902,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -13936,7 +13936,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -14042,7 +14042,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -14077,7 +14077,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -14148,7 +14148,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -14289,7 +14289,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -14430,7 +14430,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -14997,7 +14997,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -15265,7 +15265,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -15401,7 +15401,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -15629,7 +15629,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -15895,7 +15895,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -15966,7 +15966,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -16182,7 +16182,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -16358,7 +16358,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -16469,7 +16469,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -16611,7 +16611,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -16804,7 +16804,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17044,7 +17044,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17180,7 +17180,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17390,7 +17390,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17528,7 +17528,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17677,7 +17677,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -17836,7 +17836,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -17942,7 +17942,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -18115,7 +18115,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -18335,7 +18335,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -18614,7 +18614,7 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
@@ -18817,7 +18817,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
@@ -18993,7 +18993,7 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Use one key per intent. Retry the same payload within 24 hours to replay the original successful status, body, and stable response headers. A different payload or a request still claiming the same key may return 409 conflict. */
+                /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {

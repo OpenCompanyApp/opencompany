@@ -4,6 +4,7 @@ export type Platform = {
 } & (
     | { credentials: 'cookie'; readCookies: () => string }
     | { credentials: 'bearer'; getToken: () => Promise<string | null> }
+    | { credentials: 'none' }
 )
 
 export const browserPlatform: Platform = {

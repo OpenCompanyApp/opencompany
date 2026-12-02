@@ -23,6 +23,7 @@ type ClientPaths = {
 
 interface ClientOptions {
     platform?: Platform
+    cache?: RequestCache
     fetch?: (request: Request) => Promise<Response>
     onUnauthorized?: (request: Request) => void
 }
@@ -35,6 +36,7 @@ const isUnsafe = (method: string) => !['GET', 'HEAD', 'OPTIONS'].includes(method
  */
 export function createApiClient({
     platform = browserPlatform,
+    cache,
     fetch: send = globalThis.fetch.bind(globalThis),
     onUnauthorized,
 }: ClientOptions = {}) {
@@ -58,6 +60,7 @@ export function createApiClient({
     const client = createClient<ClientPaths>({
         baseUrl,
         credentials: platform.credentials === 'cookie' ? 'same-origin' : 'omit',
+        cache,
         fetch: async request => {
             const usesCsrf = platform.credentials === 'cookie' && isUnsafe(request.method)
             const replayable = request.headers.has('Idempotency-Key')
@@ -93,7 +96,7 @@ export function createApiClient({
                 return request
             }
 
-            if (isUnsafe(request.method)) {
+            if (platform.credentials === 'cookie' && isUnsafe(request.method)) {
                 if (!readToken() || schemaPath === '/auth/login') await refreshCsrf()
                 const token = readToken()
                 if (token) request.headers.set('X-XSRF-TOKEN', token)

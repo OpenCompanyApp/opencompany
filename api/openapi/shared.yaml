@@ -47,8 +47,9 @@ components:
       required: true
       schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
       description: >
-        Use one key per intent. Retry the same payload within 24 hours to replay the original
-        successful status, body, and stable response headers.
+        Use one key per intent. Retry the same payload to replay the original successful status,
+        body, and stable response headers. The replay window is 24 hours unless the operation
+        specifies a shorter window.
         A different payload or a request still claiming the same key may return 409 conflict.
     WorkspaceId:
       name: workspace
