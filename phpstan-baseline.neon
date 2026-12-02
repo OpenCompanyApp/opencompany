@@ -1635,143 +1635,28 @@ parameters:
 			count: 2
 			path: app/Http/Controllers/Api/IntegrationController.php
 
-		-
-			message: '#^Call to function is_array\(\) with array\{\} will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Match expression does not handle remaining value\: mixed$#'
-			identifier: match.unhandled
-			count: 3
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Match expression does not handle remaining value\: string$#'
-			identifier: match.unhandled
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:approvalDetail\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:approvalQuery\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:approvalsPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:argumentSummary\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:docsPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:filesPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:identityPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:notificationsPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:settingsPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:taskDetail\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:taskStepSummary\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\TelegramMiniAppController\:\:tasksPanel\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Offset ''diagnostics'' on string\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Unable to resolve the template type TKey in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Unable to resolve the template type TValue in call to function collect$#'
-			identifier: argument.templateType
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Using nullsafe property access "\?\-\>allowed_updates" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Using nullsafe property access "\?\-\>bot_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Using nullsafe property access "\?\-\>bot_username" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Using nullsafe property access "\?\-\>default_mode" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
-		-
-			message: '#^Using nullsafe property access "\?\-\>health_status" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
-			identifier: nullsafe.neverNull
-			count: 1
-			path: app/Http/Controllers/Api/TelegramMiniAppController.php
 
 		-
 			message: '#^Method App\\Http\\Controllers\\Api\\UserController\:\:findWorkspaceUser\(\) should return App\\Models\\User but returns Illuminate\\Database\\Eloquent\\Model&object\{pivot\: Illuminate\\Database\\Eloquent\\Relations\\Pivot\}\.$#'

@@ -108,8 +108,8 @@ channels:
     kind: private
     access: The user with the exact ID
     events:
-      'App\Events\NotificationCreated':
-        fields: ['notification: legacy notification with actor']
+      notification.created:
+        fields: ['notification: InboxNotification as defined in the v1 schemas']
   'task.{id}':
     kind: private
     access: Participant in the task workspace

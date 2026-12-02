@@ -155,7 +155,7 @@ import { useColorMode } from '@/composables/useColorMode'
 import { useToast } from '@/composables/useToast'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useAuthActions } from '@/session/useAuthActions'
-import { legacyHref, navigateToArea } from './nav'
+import { navigateToArea } from './nav'
 
 // Types
 type UserMenuSize = 'sm' | 'md' | 'lg'
@@ -260,7 +260,7 @@ const confirmDialogLoading = ref(false)
 const dropdownItems = computed(() => [
   [
     { label: 'Profile', icon: 'ph:user', click: () => {
-      if (workspace.value) window.location.assign(legacyHref(workspace.value.slug, 'profile'))
+      if (workspace.value) void router.push({ name: 'account', params: { ws: workspace.value.slug } })
     } },
     ...(isAdmin.value ? [{ label: 'Settings', icon: 'ph:gear-six', click: () => {
       if (workspace.value) navigateToArea(router, 'settings', workspace.value.slug)

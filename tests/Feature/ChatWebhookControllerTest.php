@@ -1900,15 +1900,11 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertNotContains($unsignedWorkspace->id, collect($response['workspaces'])->pluck('id')->all());
     }
 
-    public function test_telegram_mini_app_shell_route_renders_public_inertia_page(): void
+    public function test_telegram_mini_app_bookmark_preserves_the_launch_query(): void
     {
-        $this->get('/telegram/mini-app?workspace_id='.$this->workspace->id.'&panel=settings&target_id=lane-123')
-            ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->component('Telegram/MiniApp')
-                ->where('workspaceId', $this->workspace->id)
-                ->where('initialPanel', 'settings')
-                ->where('targetId', 'lane-123'));
+        config(['app.spa_base_path' => '/next']);
+        $query = '?workspace_id='.$this->workspace->id.'&panel=settings&target_id=lane-123';
+        $this->get('/telegram/mini-app'.$query)->assertRedirect('/next/telegram/mini-app'.$query);
     }
 
     public function test_telegram_mini_app_approval_panel_returns_authorized_dense_inspection(): void
@@ -5880,7 +5876,7 @@ class ChatWebhookControllerTest extends TestCase
 
             return $button['type'] === 'web_app'
                 && $button['text'] === 'Open OC'
-            && $button['web_app']['url'] === 'https://local-ngrok.example/telegram/mini-app';
+            && $button['web_app']['url'] === 'https://local-ngrok.example/next/telegram/mini-app';
         });
     }
 
@@ -5964,7 +5960,7 @@ class ChatWebhookControllerTest extends TestCase
             $button = json_decode((string) $request['menu_button'], true);
 
             return $button['type'] === 'web_app'
-            && $button['web_app']['url'] === 'https://local-ngrok.example/telegram/mini-app';
+            && $button['web_app']['url'] === 'https://local-ngrok.example/next/telegram/mini-app';
         });
     }
 
@@ -6577,7 +6573,7 @@ class ChatWebhookControllerTest extends TestCase
             $markupJson = json_encode($markup);
             $hasMiniAppButton = collect($markup['inline_keyboard'])
                 ->flatten(1)
-                ->contains(fn (array $button) => ($button['web_app']['url'] ?? null) === 'https://local-ngrok.example/telegram/mini-app');
+                ->contains(fn (array $button) => ($button['web_app']['url'] ?? null) === 'https://local-ngrok.example/next/telegram/mini-app');
 
             return str_contains($request['text'], 'OpenCompany')
                 && str_contains((string) $request['text'], 'is active')

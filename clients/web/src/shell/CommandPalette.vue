@@ -200,6 +200,9 @@
 
           <!-- Results groups -->
           <template v-else>
+            <p v-if="searchFailed" role="alert" class="px-4 py-2 text-sm text-red-600 dark:text-red-400">
+              Some search results could not be loaded.
+            </p>
             <TransitionGroup
               name="results"
               tag="div"
@@ -312,6 +315,7 @@ import {
 import { useColorMode } from '@/composables/useColorMode'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { nav, navigateToArea } from './nav'
+import { useWorkspaceSearch, type SearchResult } from '@/areas/account/queries'
 
 // Types
 type PaletteSize = 'sm' | 'md' | 'lg'
@@ -378,7 +382,7 @@ const props = withDefaults(defineProps<{
   agents?: Array<{ id: string; name: string; role?: string; status?: string }>
 }>(), {
   size: 'md',
-  placeholder: 'Search commands, channels, files...',
+  placeholder: 'Search commands, channels, docs...',
   footerTitle: 'OpenCompany',
   showModeTabs: true,
   showRecentSearches: true,
@@ -396,7 +400,7 @@ const emit = defineEmits<{
 
 const { toggleDark, isDark } = useColorMode()
 const router = useRouter()
-const { workspace, isAdmin } = useCurrentWorkspace()
+const { id: workspaceId, workspace, isAdmin } = useCurrentWorkspace()
 const go = (area: string, query?: Record<string, string>) => {
   if (workspace.value) navigateToArea(router, area, workspace.value.slug, query)
 }
@@ -440,8 +444,12 @@ const selectedItem = ref(0)
 const searchInput = ref<HTMLInputElement | null>(null)
 const resultsContainer = ref<HTMLElement | null>(null)
 const itemRefs = ref<Map<string, ComponentPublicInstance>>(new Map())
-const isSearching = ref(false)
+
 const currentMode = ref<PaletteMode>('commands')
+const { rows: searchResults, searching: isSearching, searchFailed } = useWorkspaceSearch(
+  workspaceId, searchQuery, currentMode, isOpen,
+)
+
 const searchScope = ref<SearchScope | null>(null)
 const recentSearches = ref<string[]>([])
 const collapsedGroups = ref<Set<string>>(new Set())
@@ -451,7 +459,7 @@ const showPreview = ref(false)
 // Modes
 const modes: Mode[] = [
   { id: 'commands', label: 'Commands', icon: 'ph:terminal', shortcut: 'Cmd+1' },
-  { id: 'files', label: 'Files', icon: 'ph:file-text', shortcut: 'Cmd+2' },
+  { id: 'files', label: 'Docs', icon: 'ph:file-text', shortcut: 'Cmd+2' },
   { id: 'channels', label: 'Channels', icon: 'ph:hash', shortcut: 'Cmd+3' },
   { id: 'agents', label: 'Agents', icon: 'ph:robot', shortcut: 'Cmd+4' },
 ]
@@ -574,55 +582,71 @@ const commandGroups = computed<CommandGroup[]>(() => {
   ]
 })
 
-// Filtered groups based on search
+const resultGroup = {
+  user: ['People', 'ph:user'],
+  channel: ['Channels', 'ph:hash'],
+  message: ['Messages', 'ph:chat-circle'],
+  task: ['Tasks', 'ph:check-square'],
+  document: ['Docs', 'ph:file-text'],
+} as const
+
+function openSearchResult(result: SearchResult) {
+  const slug = workspace.value?.slug
+  if (!slug) return
+  switch (result.type) {
+    case 'channel':
+      go('chat', { channel: result.id })
+      break
+    case 'message':
+      if (result.channel_id) go('chat', { channel: result.channel_id })
+      break
+    case 'document':
+      go('docs', { document: result.id })
+      break
+    case 'task':
+      void router.push({ name: 'task', params: { ws: slug, id: result.id } })
+      break
+    case 'user':
+      void router.push({ name: result.user_type === 'agent' ? 'agent' : 'person', params: { ws: slug, id: result.id } })
+      break
+  }
+}
+
 const filteredGroups = computed(() => {
-  if (!searchQuery.value.trim()) {
-    // Filter by mode when no search
-    if (currentMode.value === 'channels') {
-      return commandGroups.value.filter((g) => g.label === 'Channels')
+  const term = searchQuery.value.trim().toLowerCase()
+  if (!term || term === '#' || term === '@') {
+    const mode = term === '#' ? 'channels' : term === '@' ? 'agents' : currentMode.value
+    const group = mode === 'channels' ? 'Channels' : mode === 'agents' ? 'Agents' : undefined
+    return group ? commandGroups.value.filter(entry => entry.label === group) : commandGroups.value
+  }
+
+  // Local navigation and commands are available instantly. Workspace
+  // objects come from the API so indexing and visibility match all clients.
+  const groups = new Map<string, CommandGroup>()
+  if (currentMode.value === 'commands' && !term.startsWith('#') && !term.startsWith('@')) {
+    for (const group of commandGroups.value) {
+      if (group.label === 'Channels' || group.label === 'Agents') continue
+      const items = group.items.filter(item => item.label.toLowerCase().includes(term) || item.description?.toLowerCase().includes(term))
+      if (items.length) groups.set(group.label, { ...group, items })
     }
-    if (currentMode.value === 'agents') {
-      return commandGroups.value.filter((g) => g.label === 'Agents')
+  }
+
+  for (const result of searchResults.value) {
+    const [label, icon] = result.user_type === 'agent' ? ['Agents', 'ph:robot'] : resultGroup[result.type]
+    let group = groups.get(label)
+    if (!group) {
+      group = { label, icon, items: [], collapsible: true }
+      groups.set(label, group)
     }
-    return commandGroups.value
+    group.items.push({
+      id: `${result.type}-${result.id}`,
+      label: result.title ?? result.excerpt ?? (result.type === 'message' ? 'Message' : 'Untitled'),
+      description: result.title ? result.excerpt ?? undefined : undefined,
+      icon,
+      action: () => openSearchResult(result),
+    })
   }
-
-  const query = searchQuery.value.toLowerCase()
-
-  // Special prefix searches
-  if (query.startsWith('#')) {
-    const channelQuery = query.slice(1)
-    return commandGroups.value
-      .filter((g) => g.label === 'Channels')
-      .map((g) => ({
-        ...g,
-        items: g.items.filter((item) => item.label.toLowerCase().includes(channelQuery)),
-      }))
-      .filter((g) => g.items.length > 0)
-  }
-
-  if (query.startsWith('@')) {
-    const agentQuery = query.slice(1)
-    return commandGroups.value
-      .filter((g) => g.label === 'Agents')
-      .map((g) => ({
-        ...g,
-        items: g.items.filter((item) => item.label.toLowerCase().includes(agentQuery)),
-      }))
-      .filter((g) => g.items.length > 0)
-  }
-
-  // General search
-  return commandGroups.value
-    .map((group) => ({
-      ...group,
-      items: group.items.filter(
-        (item) =>
-          item.label.toLowerCase().includes(query) ||
-          item.description?.toLowerCase().includes(query)
-      ),
-    }))
-    .filter((group) => group.items.length > 0)
+  return [...groups.values()]
 })
 
 // Get currently selected item

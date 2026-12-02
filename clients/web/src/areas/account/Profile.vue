@@ -1,6 +1,4 @@
 <template>
-  <Head title="Profile" />
-
   <div class="h-full overflow-hidden flex flex-col">
       <div class="max-w-5xl mx-auto w-full p-4 md:p-6 flex flex-col flex-1 min-h-0">
         <!-- Header -->
@@ -70,14 +68,16 @@
           </nav>
 
           <!-- Main Content -->
-          <main class="flex-1 min-w-0 overflow-y-auto">
+          <div class="flex-1 min-w-0 overflow-y-auto">
+            <Skeleton v-if="!user" class="h-48 w-full" />
             <!-- Profile Information -->
-            <template v-if="activeSection === 'profile'">
+            <template v-else-if="activeSection === 'profile'">
               <SettingsSection title="Profile Information" icon="ph:user" description="Update your account's profile information and email address.">
-                <form @submit.prevent="submitProfile" class="space-y-4">
-                  <SettingsField label="Name" :error="profileForm.errors.name">
-                    <input
-                      v-model="profileForm.name"
+                <form id="account-profile-form" @submit.prevent="submitProfile" class="space-y-4">
+                  <p v-if="profileForm.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ profileForm.message.value }}</p>
+                  <SettingsField label="Name" for="profile-name" :error="profileForm.errors.name">
+                    <input id="profile-name"
+                      v-model="profileForm.values.name"
                       type="text"
                       class="settings-input"
                       placeholder="Your name"
@@ -85,9 +85,9 @@
                     />
                   </SettingsField>
 
-                  <SettingsField label="Email" :error="profileForm.errors.email">
-                    <input
-                      v-model="profileForm.email"
+                  <SettingsField label="Email" for="profile-email" :error="profileForm.errors.email">
+                    <input id="profile-email"
+                      v-model="profileForm.values.email"
                       type="email"
                       class="settings-input"
                       placeholder="your@email.com"
@@ -95,29 +95,30 @@
                     />
                   </SettingsField>
 
-                  <div v-if="mustVerifyEmail && !user.email_verified_at" class="text-sm">
+                  <div v-if="!user.email_verified_at" class="text-sm">
                     <p class="text-neutral-600 dark:text-neutral-400">
                       Your email address is unverified.
-                      <Link
-                        :href="sendVerificationEmail()"
-                        method="post"
-                        as="button"
+                      <button
+                        type="button"
+                        :disabled="verificationForm.processing.value"
+                        @click="resendVerification"
                         class="text-neutral-900 dark:text-white underline hover:no-underline"
                       >
                         Click here to re-send the verification email.
-                      </Link>
+                      </button>
                     </p>
                     <p
-                      v-show="status === 'verification-link-sent'"
+                      v-show="verificationSent"
                       class="mt-2 font-medium text-green-600 dark:text-green-400"
                     >
                       A new verification link has been sent to your email address.
                     </p>
+                    <p v-if="verificationForm.message.value" role="alert" class="mt-2 text-red-600">{{ verificationForm.message.value }}</p>
                   </div>
                 </form>
 
                 <template #actions>
-                  <SaveButton :saving="profileForm.processing" :saved="profileForm.recentlySuccessful" @click="submitProfile" />
+                  <SaveButton :saving="profileForm.processing.value" :saved="profileSaved" form="account-profile-form" />
                 </template>
               </SettingsSection>
             </template>
@@ -125,11 +126,12 @@
             <!-- Password -->
             <template v-if="activeSection === 'password'">
               <SettingsSection title="Update Password" icon="ph:lock" description="Ensure your account is using a long, random password to stay secure.">
-                <form @submit.prevent="submitPassword" class="space-y-4">
-                  <SettingsField label="Current Password" :error="passwordForm.errors.current_password">
-                    <input
+                <form id="account-password-form" @submit.prevent="submitPassword" class="space-y-4">
+                  <p v-if="passwordForm.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ passwordForm.message.value }}</p>
+                  <SettingsField label="Current Password" for="current-password" :error="passwordForm.errors.current_password">
+                    <input id="current-password"
                       ref="currentPasswordInput"
-                      v-model="passwordForm.current_password"
+                      v-model="passwordForm.values.current_password"
                       type="password"
                       class="settings-input"
                       placeholder="Current password"
@@ -137,10 +139,10 @@
                     />
                   </SettingsField>
 
-                  <SettingsField label="New Password" :error="passwordForm.errors.password">
-                    <input
+                  <SettingsField label="New Password" for="new-password" :error="passwordForm.errors.password">
+                    <input id="new-password"
                       ref="passwordInput"
-                      v-model="passwordForm.password"
+                      v-model="passwordForm.values.password"
                       type="password"
                       class="settings-input"
                       placeholder="New password"
@@ -148,9 +150,9 @@
                     />
                   </SettingsField>
 
-                  <SettingsField label="Confirm Password" :error="passwordForm.errors.password_confirmation">
-                    <input
-                      v-model="passwordForm.password_confirmation"
+                  <SettingsField label="Confirm Password" for="confirm-password" :error="passwordForm.errors.password_confirmation">
+                    <input id="confirm-password"
+                      v-model="passwordForm.values.password_confirmation"
                       type="password"
                       class="settings-input"
                       placeholder="Confirm new password"
@@ -160,7 +162,7 @@
                 </form>
 
                 <template #actions>
-                  <SaveButton :saving="passwordForm.processing" :saved="passwordForm.recentlySuccessful" @click="submitPassword" />
+                  <SaveButton :saving="passwordForm.processing.value" :saved="passwordSaved" form="account-password-form" />
                 </template>
               </SettingsSection>
             </template>
@@ -204,7 +206,7 @@
                     <button
                       type="button"
                       class="px-3 py-1.5 text-xs font-medium rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-150 shrink-0"
-                      @click="confirmingDeletion = true"
+                      @click="openDeletionModal"
                     >
                       Delete Account
                     </button>
@@ -212,7 +214,7 @@
                 </div>
               </SettingsSection>
             </template>
-          </main>
+          </div>
         </div>
 
         <!-- Delete Account Confirmation Modal -->
@@ -221,18 +223,17 @@
           title="Are you sure you want to delete your account?"
           @close="closeDeletionModal"
         >
-          <template #body>
-            <p class="text-sm text-neutral-600 dark:text-neutral-400">
+          <p class="text-sm text-neutral-600 dark:text-neutral-400">
               Once your account is deleted, all of its resources and data will be
               permanently deleted. Please enter your password to confirm you would
               like to permanently delete your account.
             </p>
 
             <div class="mt-4">
-              <SettingsField label="Password" :error="deleteForm.errors.password">
-                <input
+              <SettingsField label="Password" for="delete-password" :error="deleteForm.errors.password">
+                <input id="delete-password"
                   ref="deletePasswordInput"
-                  v-model="deleteForm.password"
+                  v-model="deleteForm.values.password"
                   type="password"
                   class="settings-input"
                   placeholder="Enter your password"
@@ -240,7 +241,7 @@
                 />
               </SettingsField>
             </div>
-          </template>
+            <p v-if="deleteForm.message.value" role="alert" class="mt-2 text-sm text-red-600">{{ deleteForm.message.value }}</p>
 
           <template #footer>
             <div class="flex justify-end gap-2">
@@ -254,10 +255,10 @@
               <button
                 type="button"
                 class="px-3 py-1.5 text-sm font-medium rounded-md bg-red-600 text-white hover:bg-red-700"
-                :disabled="deleteForm.processing"
+                :disabled="deleteForm.processing.value"
                 @click="deleteAccount"
               >
-                <span v-if="deleteForm.processing" class="flex items-center gap-1">
+                <span v-if="deleteForm.processing.value" class="flex items-center gap-1">
                   <Icon name="ph:spinner" class="w-3.5 h-3.5 animate-spin" />
                   Deleting...
                 </span>
@@ -271,142 +272,124 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import SettingsField from '@/Components/settings/SettingsField.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import Modal from '@/Components/shared/Modal.vue'
+import { nextTick, onScopeDispose, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useApiForm } from '@/api/useApiForm'
+import type { components } from '@/api/schema'
+import { useSession } from '@/session/runtime'
 import { useColorMode } from '@/composables/useColorMode'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { destroy as destroyProfile, update as updateProfile } from '@/routes/profile'
-import { update as updatePassword } from '@/routes/password'
-import { send as sendVerificationEmail } from '@/routes/verification'
+import Icon from '@/components/shared/Icon.vue'
+import Modal from '@/components/shared/Modal.vue'
+import Skeleton from '@/components/shared/Skeleton.vue'
+import SettingsSection from './components/SettingsSection.vue'
+import SettingsField from './components/SettingsField.vue'
+import SaveButton from './components/SaveButton.vue'
+import { useAccountMutations } from './mutations'
 
-type ColorMode = 'light' | 'dark' | 'system'
-
-defineProps<{
-  mustVerifyEmail?: boolean
-  status?: string
-}>()
-
-const user = (usePage().props as unknown as {
-  auth: { user: { name: string; email: string; email_verified_at?: string } }
-}).auth.user
-const { workspaceRouteParams } = useWorkspace()
-
-// --- Sidebar sections ---
 const sections = [
   { id: 'profile', name: 'Profile', icon: 'ph:user' },
   { id: 'password', name: 'Password', icon: 'ph:lock' },
   { id: 'appearance', name: 'Appearance', icon: 'ph:palette' },
   { id: 'danger', name: 'Danger Zone', icon: 'ph:warning' },
 ]
-
-const activeSection = ref('profile')
-
-// --- Profile Form ---
-const profileForm = useForm({
-  name: user.name,
-  email: user.email,
-})
-
-const submitProfile = () => {
-  profileForm.submit(updateProfile(workspaceRouteParams()), {
-    preserveScroll: true,
-  })
-}
-
-// --- Password Form ---
-const passwordInput = ref<HTMLInputElement | null>(null)
-const currentPasswordInput = ref<HTMLInputElement | null>(null)
-
-const passwordForm = useForm({
-  current_password: '',
-  password: '',
-  password_confirmation: '',
-})
-
-const submitPassword = () => {
-  passwordForm.submit(updatePassword(), {
-    preserveScroll: true,
-    onSuccess: () => {
-      passwordForm.reset()
-    },
-    onError: () => {
-      if (passwordForm.errors.password) {
-        passwordForm.reset('password', 'password_confirmation')
-        passwordInput.value?.focus()
-      }
-      if (passwordForm.errors.current_password) {
-        passwordForm.reset('current_password')
-        currentPasswordInput.value?.focus()
-      }
-    },
-  })
-}
-
-// --- Appearance ---
-const { colorMode, setColorMode } = useColorMode()
-
-const themeOptions: Array<{ value: ColorMode; label: string; icon: string }> = [
+const themeOptions = [
   { value: 'system', label: 'System', icon: 'ph:monitor' },
   { value: 'light', label: 'Light', icon: 'ph:sun' },
   { value: 'dark', label: 'Dark', icon: 'ph:moon' },
-]
+] as const
 
-// --- Delete Account ---
+const router = useRouter()
+const { data: session } = useSession()
+const { colorMode, setColorMode } = useColorMode()
+const { updateProfile, changePassword, sendVerification, removeAccount } = useAccountMutations()
+const activeSection = ref('profile')
+const user = ref<components['schemas']['User']>()
+const profileForm = useApiForm({ name: '', email: '' })
+const passwordForm = useApiForm({ current_password: '', password: '', password_confirmation: '' })
+const verificationForm = useApiForm({})
+const deleteForm = useApiForm({ password: '' })
+const profileSaved = ref(false)
+const passwordSaved = ref(false)
+const verificationSent = ref(false)
 const confirmingDeletion = ref(false)
+const passwordInput = ref<HTMLInputElement | null>(null)
+const currentPasswordInput = ref<HTMLInputElement | null>(null)
 const deletePasswordInput = ref<HTMLInputElement | null>(null)
+let profileTimer: ReturnType<typeof setTimeout> | undefined
+let passwordTimer: ReturnType<typeof setTimeout> | undefined
 
-const deleteForm = useForm({
-  password: '',
+watch(() => session.value?.user, next => {
+  // A background session refresh must not overwrite edits in progress.
+  if (!user.value || user.value.id !== next?.id) {
+    profileForm.values.name = next?.name ?? ''
+    profileForm.values.email = next?.email ?? ''
+  }
+  user.value = next
+}, { immediate: true })
+
+onScopeDispose(() => {
+  clearTimeout(profileTimer)
+  clearTimeout(passwordTimer)
 })
 
-const deleteAccount = () => {
-  deleteForm.submit(destroyProfile(workspaceRouteParams()), {
-    preserveScroll: true,
-    onSuccess: () => closeDeletionModal(),
-    onError: () => deletePasswordInput.value?.focus(),
-    onFinish: () => deleteForm.reset(),
+function submitProfile() {
+  return profileForm.submit(async body => {
+    const saved = await updateProfile.mutateAsync(body)
+    Object.assign(profileForm.values, { name: saved.name, email: saved.email })
+    verificationSent.value = false
+    profileSaved.value = true
+    clearTimeout(profileTimer)
+    profileTimer = setTimeout(() => { profileSaved.value = false }, 2000)
   })
 }
 
-const closeDeletionModal = () => {
+async function submitPassword() {
+  await passwordForm.submit(async body => {
+    try { await changePassword.mutateAsync(body) } finally { changePassword.reset() }
+    passwordForm.reset('current_password', 'password', 'password_confirmation')
+    passwordSaved.value = true
+    clearTimeout(passwordTimer)
+    passwordTimer = setTimeout(() => { passwordSaved.value = false }, 2000)
+  })
+
+  if (passwordForm.errors.password) {
+    passwordForm.reset('password', 'password_confirmation')
+    passwordInput.value?.focus()
+  }
+  if (passwordForm.errors.current_password) {
+    passwordForm.reset('current_password')
+    currentPasswordInput.value?.focus()
+  }
+}
+
+function resendVerification() {
+  return verificationForm.submit(async () => {
+    await sendVerification.mutateAsync()
+    verificationSent.value = true
+  })
+}
+
+async function deleteAccount() {
+  await deleteForm.submit(async body => {
+    try { await removeAccount.mutateAsync(body) } finally { removeAccount.reset() }
+    closeDeletionModal()
+    await router.replace({ name: 'login' })
+  })
+  deleteForm.reset('password')
+  if (confirmingDeletion.value) deletePasswordInput.value?.focus()
+}
+
+function closeDeletionModal() {
   confirmingDeletion.value = false
-  deleteForm.clearErrors()
-  deleteForm.reset()
+  delete deleteForm.errors.password
+  deleteForm.message.value = ''
+  deleteForm.reset('password')
 }
 
-// Focus password input when modal opens
-const openDeletionModal = () => {
+async function openDeletionModal() {
   confirmingDeletion.value = true
-  nextTick(() => deletePasswordInput.value?.focus())
-}
-
-// --- SaveButton component (inline) ---
-const SaveButton = {
-  props: {
-    saving: Boolean,
-    saved: Boolean,
-  },
-  emits: ['click'],
-  template: `
-    <button
-      type="button"
-      class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150"
-      :class="saved
-        ? 'text-green-600 dark:text-green-400'
-        : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'"
-      :disabled="saving"
-      @click="$emit('click')"
-    >
-      <svg v-if="saving" class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" stroke-linecap="round" class="opacity-25" /><path d="M4 12a8 8 0 018-8" stroke="currentColor" stroke-width="3" stroke-linecap="round" /></svg>
-      <svg v-else-if="saved" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5" /></svg>
-      <svg v-else class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" /><polyline points="17,21 17,13 7,13 7,21" /><polyline points="7,3 7,8 15,8" /></svg>
-      {{ saving ? 'Saving...' : saved ? 'Saved' : 'Save' }}
-    </button>
-  `,
+  await nextTick()
+  deletePasswordInput.value?.focus()
 }
 </script>
 

@@ -2,26 +2,27 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Accounts\Application\WorkspaceNotifications;
+use App\Events\NotificationCreated;
 use App\Http\Controllers\Controller;
 use App\Models\Notification;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
+/** Keeps the legacy response shape while sharing v1 inbox scoping. */
 class NotificationController extends Controller
 {
+    public function __construct(private readonly WorkspaceNotifications $notifications) {}
+
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Notification>
+     * @return Collection<int, Notification>
      */
-    public function index(Request $request): \Illuminate\Database\Eloquent\Collection
+    public function index(Request $request): Collection
     {
-        $query = Notification::forWorkspace()->with(['user', 'actor'])
-            ->where('user_id', auth()->id());
-
-        if ($request->has('unreadOnly') && $request->input('unreadOnly')) {
-            $query->where('is_read', false);
-        }
-
-        return $query->orderBy('created_at', 'desc')->get();
+        return $this->notifications->inbox(workspace(), $request->user(), (bool) $request->input('unreadOnly'))
+            ->with(['user', 'actor'])->latest()->get();
     }
 
     public function store(Request $request): Notification
@@ -39,13 +40,18 @@ class NotificationController extends Controller
             'is_read' => false,
         ]);
 
+        // Legacy imports can reference any user ID. Only an inbox visible in
+        // this workspace can publish a notification to that user's channel.
+        if (workspace()->members()->where('users.id', $notification->user_id)->exists()) {
+            safeBroadcast(new NotificationCreated($notification), 'notification created');
+        }
+
         return $notification->load(['user', 'actor']);
     }
 
     public function update(Request $request, string $id): Notification
     {
-        $notification = Notification::forWorkspace()
-            ->where('user_id', auth()->id())
+        $notification = $this->notifications->inbox(workspace(), $request->user())
             ->findOrFail($id);
 
         $notification->update($request->only(['is_read']));
@@ -53,19 +59,16 @@ class NotificationController extends Controller
         return $notification->load(['user', 'actor']);
     }
 
-    public function markAllRead(Request $request): \Illuminate\Http\JsonResponse
+    public function markAllRead(Request $request): JsonResponse
     {
-        Notification::forWorkspace()->where('is_read', false)
-            ->where('user_id', auth()->id())
-            ->update(['is_read' => true]);
+        $this->notifications->markAllRead(workspace(), $request->user());
 
         return response()->json(['success' => true]);
     }
 
-    public function count(Request $request): \Illuminate\Http\JsonResponse
+    public function count(Request $request): JsonResponse
     {
-        $count = Notification::forWorkspace()->where('is_read', false)
-            ->where('user_id', auth()->id())
+        $count = $this->notifications->inbox(workspace(), $request->user(), true)
             ->count();
 
         return response()->json(['count' => $count]);

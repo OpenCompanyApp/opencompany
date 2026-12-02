@@ -84,7 +84,7 @@ has no producer among those app classes. [Pusher wire appendix](../../api/openap
 | `task.{taskId}` | `TaskUpdated` | `task.updated` + `task_id` | The same lifecycle entries, filtered to the authorized task. |
 | `workspace.{workspaceId}.agents` | `AgentStatusUpdated` | `agent.status.updated` | Durable `agent.status.updated`. Update or refresh the agent summary. |
 | `workspace.{workspaceId}.approvals` | `App\Events\ApprovalCreated` | `approval.updated` with optional `approval_id` | Durable lifecycle including `approval.created` and `approval.resolved`. Refresh the queue or wait on one approval. |
-| `notifications.{userId}` | `App\Events\NotificationCreated` | `notification.created` | Durable `notification.created` for the authenticated recipient in this workspace. |
+| `notifications.{userId}` | `notification.created` | `notification.created` | Durable `notification.created` for the authenticated recipient in this workspace. |
 | `App.Models.User.{id}` | Laravel convention `Illuminate\\Notifications\\Events\\BroadcastNotificationCreated` | `notification.created` | Same recipient-scoped mapping if an interim adapter uses framework notifications. |
 | `workspace.{workspaceId}.vfs` | `VfsObjectChanged` | `object.changed` | Durable committed object invalidations including VFS writes. Refresh readable objects from the API. |
 

@@ -13,15 +13,15 @@ class ProfileTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_profile_page_is_displayed(): void
+    public function test_profile_bookmark_redirects_to_the_spa(): void
     {
         $user = User::factory()->create();
 
         $response = $this
             ->actingAs($user)
-            ->get('/w/test/profile');
+            ->get('/w/test/profile?from=bookmark');
 
-        $response->assertOk();
+        $response->assertRedirect('/next/w/test/profile?from=bookmark');
     }
 
     public function test_profile_information_can_be_updated(): void

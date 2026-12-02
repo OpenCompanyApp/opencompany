@@ -30,6 +30,10 @@ class TelegramMiniAppVerifier
 
         $dataCheckParts = [];
         foreach ($params as $key => $value) {
+            if (! is_string($value)) {
+                throw new \InvalidArgumentException('Telegram Mini App init data must contain scalar fields.');
+            }
+
             $dataCheckParts[] = $key.'='.$value;
         }
         $dataCheckString = implode("\n", $dataCheckParts);

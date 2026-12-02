@@ -3090,8 +3090,8 @@ class TelegramWebhookPipeline
      */
     private function miniAppButton(IntegrationSetting $setting): ?array
     {
-        $miniAppUrl = $setting->getConfigValue('mini_app_url');
-        if (! config('telegram.mini_app_enabled') || ! is_string($miniAppUrl) || ! str_starts_with($miniAppUrl, 'https://')) {
+        $miniAppUrl = TelegramMiniAppUrl::forSetting($setting);
+        if ($miniAppUrl === null) {
             return null;
         }
 

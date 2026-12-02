@@ -59,7 +59,7 @@
             type="button"
             class="h-8 shrink-0 rounded-md px-3 text-xs font-medium capitalize"
             :class="activePanel === item ? 'bg-[var(--tg-accent)] text-white' : 'bg-[var(--tg-section)] text-[var(--tg-muted)]'"
-            @click="openPanel(item)"
+            @click="selectPanel(item)"
           >
             {{ panelLabel(item) }}
           </button>
@@ -72,11 +72,13 @@
             <div class="h-24 animate-pulse rounded-md bg-[var(--tg-section)]" />
           </div>
 
-          <div v-else-if="error" class="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <div v-else-if="error && !panelData" role="alert" class="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
             {{ error }}
           </div>
 
-          <div v-else-if="activePanel === 'settings' && panelData" class="space-y-4">
+          <p v-if="error && panelData && !loading" role="alert" class="mb-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{{ error }}</p>
+
+          <div v-if="!loading && panelData?.type === 'settings'" class="space-y-4">
             <section class="space-y-2">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-semibold">Settings</h2>
@@ -250,7 +252,7 @@
                     <option value="batched">batched</option>
                     <option value="off">off</option>
                   </select>
-                  <button type="button" class="h-9 rounded-md bg-[var(--tg-accent)] px-3 text-xs font-medium text-white" :disabled="actionLoading" @click="saveNotification">
+                  <button type="button" class="h-9 rounded-md bg-[var(--tg-accent)] px-3 text-xs font-medium text-white" :disabled="actionLoading || !selectedConversationId" @click="saveNotification">
                     Apply
                   </button>
                 </div>
@@ -264,7 +266,7 @@
                     <option value="off">off</option>
                   </select>
                   <input v-model="digestTime" class="h-9 rounded-md border border-[var(--tg-border)] bg-[var(--tg-bg)] px-2 text-sm" placeholder="09:00" />
-                  <button type="button" class="h-9 rounded-md bg-[var(--tg-accent)] px-3 text-xs font-medium text-white" :disabled="actionLoading" @click="saveDigest">
+                  <button type="button" class="h-9 rounded-md bg-[var(--tg-accent)] px-3 text-xs font-medium text-white" :disabled="actionLoading || !selectedConversationId" @click="saveDigest">
                     Set
                   </button>
                 </div>
@@ -272,7 +274,7 @@
             </section>
           </div>
 
-          <div v-else-if="activePanel === 'tasks' && panelData?.type === 'task_detail'" class="space-y-4">
+          <div v-else-if="!loading && panelData?.type === 'task_detail'" class="space-y-4">
             <section class="space-y-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -320,7 +322,7 @@
             </section>
           </div>
 
-          <div v-else-if="activePanel === 'approvals' && panelData?.type === 'approval_detail'" class="space-y-4">
+          <div v-else-if="!loading && panelData?.type === 'approval_detail'" class="space-y-4">
             <section class="space-y-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -379,7 +381,7 @@
             </section>
           </div>
 
-          <div v-else-if="activePanel === 'docs' && panelData?.type === 'document_detail'" class="space-y-4">
+          <div v-else-if="!loading && panelData?.type === 'document_detail'" class="space-y-4">
             <section class="space-y-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -425,7 +427,7 @@
             </section>
           </div>
 
-          <div v-else-if="activePanel === 'routine' && panelData?.type === 'routine_detail'" class="space-y-4">
+          <div v-else-if="!loading && panelData?.type === 'routine_detail'" class="space-y-4">
             <section class="space-y-2">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
@@ -489,20 +491,22 @@
             </section>
           </div>
 
-          <div v-else-if="panelData" class="space-y-3">
+          <div v-else-if="!loading && panelData" class="space-y-3">
             <h2 class="text-sm font-semibold capitalize">{{ panelTitle }}</h2>
-            <div v-if="Array.isArray(panelItems) && panelItems.length" class="space-y-2">
-              <button
+            <div v-if="panelItems.length" class="space-y-2">
+              <component
+                :is="activePanel === 'notifications' ? 'div' : 'button'"
                 v-for="item in panelItems"
-                :key="item.id || item.name || item.title"
-                type="button"
+                :key="item.id"
+                :type="activePanel === 'notifications' ? undefined : 'button'"
                 class="w-full rounded-md border border-[var(--tg-border)] bg-[var(--tg-section)] p-3 text-left"
-                @click="item.id && loadTarget(item.id)"
+                @click="activePanel !== 'notifications' && loadTarget(item.id)"
               >
-                <div class="truncate text-sm font-medium">{{ item.title || item.name || item.event_type || item.id }}</div>
-                <div class="mt-1 truncate text-xs text-[var(--tg-muted)]">{{ item.status || item.type || item.agent || item.severity || item.source || '' }}</div>
-              </button>
+                <div class="truncate text-sm font-medium">{{ item.label }}</div>
+                <div class="mt-1 truncate text-xs text-[var(--tg-muted)]">{{ item.detail }}</div>
+              </component>
             </div>
+            <p v-else-if="'items' in panelData" class="text-sm text-[var(--tg-muted)]">No items to show.</p>
             <div v-else class="rounded-md border border-[var(--tg-border)] bg-[var(--tg-section)] p-3 text-sm">
               <pre class="whitespace-pre-wrap break-words text-xs">{{ JSON.stringify(panelData, null, 2) }}</pre>
             </div>
@@ -514,49 +518,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import Metric from './Partials/Metric.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import Metric from './Metric.vue'
+import { useTelegramMiniApp, type Command, type PanelName } from './queries'
 
-type TelegramWebApp = {
-  initData?: string
-  initDataUnsafe?: { start_param?: string }
-  themeParams?: Record<string, string>
-  ready?: () => void
-  expand?: () => void
-  BackButton?: { show: () => void; hide: () => void; onClick: (callback: () => void) => void }
-}
+import { readTelegramLaunch } from './launch'
 
-declare global {
-  interface Window {
-    Telegram?: { WebApp?: TelegramWebApp }
-  }
-}
-
-const props = defineProps<{
-  workspaceId?: string | null
-  initialPanel?: string | null
-  targetId?: string | null
-}>()
-
-const workspaceId = ref(props.workspaceId || '')
+const params = new URLSearchParams(location.search)
+const launch = readTelegramLaunch()
+const panels: PanelName[] = ['identity', 'settings', 'approvals', 'tasks', 'files', 'docs', 'routine', 'notifications']
+const initialPanel = panels.find(panel => panel === params.get('panel')) ?? 'settings'
+const workspaceId = ref(params.get('workspace_id') ?? '')
 const workspaceInput = ref(workspaceId.value)
 const telegramInitData = ref('')
-const activePanel = ref(props.initialPanel || 'settings')
-const targetId = ref(props.targetId || '')
-const session = ref<any>(null)
-const panelData = ref<any>(null)
-const loading = ref(false)
-const workspaceLoading = ref(false)
-const actionLoading = ref(false)
-const error = ref('')
-const workspaceOptions = ref<any[]>([])
+const activePanel = ref<PanelName>(initialPanel)
+const targetId = ref<string | undefined>(params.get('target_id') || undefined)
+const {
+  session, panelData, workspaceOptions, loading, workspaceLoading, actionLoading, error,
+  loadContext, loadDiscovery, loadPanel, execute,
+} = useTelegramMiniApp(telegramInitData, workspaceId)
 const selectedConversationId = ref('')
 const selectedAgentId = ref('')
-const selectedMode = ref('command_center')
+type LaneMode = Extract<Command, { command: 'set_conversation_mode' }>['mode']
+const selectedMode = ref<LaneMode>('command_center')
 const notificationEvent = ref('task_failed')
 const notificationSeverity = ref('high')
-const notificationMode = ref('immediate')
-const digestSchedule = ref('daily')
+const notificationMode = ref<Extract<Command, { command: 'set_notification' }>['notification_mode']>('immediate')
+const digestSchedule = ref<Extract<Command, { command: 'set_digest' }>['schedule']>('daily')
 const digestTime = ref('09:00')
 
 const laneModes = [
@@ -564,298 +552,180 @@ const laneModes = [
   { value: 'observed', label: 'Observe' },
   { value: 'free_response', label: 'Free' },
   { value: 'ignored', label: 'Ignore' },
-]
+] as const
 
-const visiblePanels = computed(() => session.value?.panels?.length ? session.value.panels : ['settings'])
+const visiblePanels = computed(() => session.value?.panels ?? [])
 const missingWorkspace = computed(() => !workspaceId.value)
-const workspaceLabel = computed(() => session.value?.workspace?.name || workspaceId.value || 'Mini App')
-const panelTitle = computed(() => String(panelData.value?.type || activePanel.value).replace(/_/g, ' '))
-const panelItems = computed(() => panelData.value?.items || panelData.value?.steps || panelData.value?.recent_lanes || [])
-const selectedLane = computed(() => (panelData.value?.recent_lanes || []).find((lane: any) => lane.id === selectedConversationId.value))
-const linkedTelegramIdentities = computed(() => panelData.value?.linked_identities || [])
-const operationReceipts = computed(() => panelData.value?.operations_logs?.receipts || [])
-const operationDeliveries = computed(() => panelData.value?.operations_logs?.deliveries || [])
-const repairCandidateCounts = computed(() => {
-  const candidates = panelData.value?.repair_candidates || {}
-  const expired = candidates.expired_open_interactions?.length || 0
-  const orphaned = candidates.orphaned_conversations?.length || 0
-  const drifted = candidates.broken_conversation_mappings?.length || 0
-  const webhook = candidates.stale_health_profile ? 1 : 0
+const workspaceLabel = computed(() => session.value?.workspace.name || workspaceId.value || 'Mini App')
+const panelTitle = computed(() => (panelData.value?.type ?? activePanel.value).replace(/_/g, ' '))
+const panelItems = computed(() => {
+  const panel = panelData.value
+  if (!panel || !('items' in panel)) return []
 
-  return {
-    expired,
-    orphaned,
-    drifted,
-    webhook,
-    local: expired + orphaned + drifted,
-  }
+  return panel.items.map(item => ({
+    id: item.id,
+    label: ('title' in item && item.title) || ('name' in item && item.name)
+      || ('event_type' in item && item.event_type) || item.id,
+    detail: ('status' in item && item.status) || ('type' in item && item.type)
+      || ('agent' in item && item.agent) || ('severity' in item && item.severity) || ('source' in item && item.source) || '',
+  }))
+})
+const settings = computed(() => panelData.value?.type === 'settings' ? panelData.value : null)
+const selectedLane = computed(() => settings.value?.recent_lanes.find(lane => lane.id === selectedConversationId.value))
+const linkedTelegramIdentities = computed(() => settings.value?.linked_identities ?? [])
+const operationReceipts = computed(() => settings.value?.operations_logs.receipts ?? [])
+const operationDeliveries = computed(() => settings.value?.operations_logs.deliveries ?? [])
+const repairCandidateCounts = computed(() => {
+  const counts = settings.value?.repair_counts ?? { expired: 0, orphaned: 0, drifted: 0, webhook: 0 }
+  return { ...counts, local: counts.expired + counts.orphaned + counts.drifted }
 })
 
-watch(selectedLane, (lane) => {
+watch(settings, value => {
+  if (value && !selectedLane.value) selectedConversationId.value = value.recent_lanes[0]?.id ?? ''
+})
+watch(selectedLane, lane => {
   if (!lane) return
-  selectedAgentId.value = lane.default_agent?.id || ''
-  selectedMode.value = lane.mode || 'command_center'
-}, { immediate: true })
+  selectedAgentId.value = lane.default_agent?.id ?? ''
+  selectedMode.value = laneModes.find(mode => mode.value === lane.mode)?.value ?? 'command_center'
+})
 
 onMounted(async () => {
   bootTelegramTheme()
-  telegramInitData.value = window.Telegram?.WebApp?.initData || new URLSearchParams(window.location.search).get('init_data') || ''
-  workspaceId.value ||= workspaceFromStartParam() || ''
+  telegramInitData.value = launch.initData ?? ''
+  if (!telegramInitData.value) return
+  workspaceId.value ||= workspaceFromStartParam()
   workspaceInput.value = workspaceId.value
-  window.Telegram?.WebApp?.ready?.()
-  window.Telegram?.WebApp?.expand?.()
+  launch.ready?.()
+  launch.expand?.()
 
-  if (workspaceId.value && telegramInitData.value) {
-    await loadSession()
-  } else if (telegramInitData.value) {
-    await loadWorkspaceOptions()
+  if (workspaceId.value) {
+    await openWorkspace()
+  } else {
+    await loadDiscovery()
+    const only = workspaceOptions.value[0]
+    if (only && workspaceOptions.value.length === 1) await chooseWorkspace(only.id)
   }
 })
 
 function bootTelegramTheme() {
-  const theme = window.Telegram?.WebApp?.themeParams || {}
+  const dark = launch.colorScheme === 'dark'
+  const theme = launch.themeParams ?? {}
   const root = document.documentElement
-  root.style.setProperty('--tg-bg', theme.bg_color || '#f7f7f7')
-  root.style.setProperty('--tg-section', theme.secondary_bg_color || '#ffffff')
-  root.style.setProperty('--tg-text', theme.text_color || '#111827')
+  root.classList.toggle('dark', dark)
+  root.classList.toggle('light', !dark)
+  root.style.setProperty('--tg-bg', theme.bg_color || (dark ? '#171717' : '#f7f7f7'))
+  root.style.setProperty('--tg-section', theme.secondary_bg_color || (dark ? '#262626' : '#ffffff'))
+  root.style.setProperty('--tg-text', theme.text_color || (dark ? '#fafafa' : '#111827'))
   root.style.setProperty('--tg-muted', theme.hint_color || '#6b7280')
   root.style.setProperty('--tg-accent', theme.button_color || '#2481cc')
   root.style.setProperty('--tg-border', 'color-mix(in srgb, var(--tg-muted) 24%, transparent)')
 }
 
 function workspaceFromStartParam(): string {
-  const value = window.Telegram?.WebApp?.initDataUnsafe?.start_param || ''
+  const value = launch.initDataUnsafe?.start_param ?? ''
   const match = value.match(/(?:workspace|w)[_:]([0-9a-fA-F-]{32,36})/)
   return match?.[1] || ''
 }
 
 function useWorkspaceInput() {
-  workspaceId.value = workspaceInput.value.trim()
-  if (workspaceId.value && telegramInitData.value) {
-    loadSession()
-  }
+  const id = workspaceInput.value.trim()
+  if (id) void chooseWorkspace(id)
 }
 
-async function loadWorkspaceOptions() {
-  workspaceLoading.value = true
-  error.value = ''
-  try {
-    const data = await apiPost('/api/telegram/mini-app/workspaces', {
-      init_data: telegramInitData.value,
-    })
-    workspaceOptions.value = data.workspaces || []
-    if (workspaceOptions.value.length === 1) {
-      chooseWorkspace(workspaceOptions.value[0].id)
-    }
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    workspaceLoading.value = false
-  }
-}
-
-function chooseWorkspace(id: string) {
+async function chooseWorkspace(id: string) {
   workspaceId.value = id
   workspaceInput.value = id
-  loadSession()
+  await openWorkspace()
 }
 
-async function apiPost(path: string, body: Record<string, unknown>) {
-  const xsrfToken = csrfToken()
-  const response = await fetch(path, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {}),
-    },
-    body: JSON.stringify(body),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || data.ok === false) {
-    throw new Error(data.message || data.error || `Request failed (${response.status})`)
+async function openWorkspace() {
+  const context = await loadContext()
+  if (!context) return
+  if (!context.panels.includes(activePanel.value)) {
+    activePanel.value = context.panels[0] ?? 'identity'
+    targetId.value = undefined
   }
-  return data
+  await loadPanel(activePanel.value, targetId.value)
 }
 
-async function loadSession() {
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await apiPost('/api/telegram/mini-app/session', basePayload())
-    session.value = data
-    await openPanel(activePanel.value)
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    loading.value = false
-  }
-}
-
-async function openPanel(panel: string) {
+function selectPanel(panel: PanelName) {
   activePanel.value = panel
-  loading.value = true
-  error.value = ''
-  try {
-    const data = await apiPost('/api/telegram/mini-app/panel', {
-      ...basePayload(),
-      panel,
-      target_id: targetId.value || undefined,
-    })
-    panelData.value = data.data
-    await nextTick()
-    if (panel === 'settings' && panelData.value?.recent_lanes?.length && !selectedConversationId.value) {
-      selectedConversationId.value = panelData.value.recent_lanes[0].id
-    }
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    loading.value = false
-  }
+  targetId.value = undefined
+  void loadPanel(panel)
 }
 
 function loadTarget(id: string) {
   targetId.value = id
-  openPanel(activePanel.value)
+  void loadPanel(activePanel.value, id)
 }
 
-function openWebUrl(url: string | null | undefined) {
-  if (url) {
-    window.location.href = url
-  }
+function openWebUrl(url: string) {
+  // Panel links address first-party records. Never navigate the WebView to an arbitrary URL.
+  if (/^\/(?![\/\\])/.test(url)) window.location.assign(url)
 }
 
-async function saveAgent() {
-  await runAction({
-    action: 'set_default_agent',
-    conversation_id: selectedConversationId.value,
+async function runAction(command: Command) {
+  if (await execute(command)) await loadPanel(activePanel.value, targetId.value)
+}
+
+function saveAgent() {
+  return runAction({
+    command: 'set_default_agent',
+    target_id: selectedConversationId.value || undefined,
     agent_id: selectedAgentId.value || null,
   })
 }
 
-async function saveMode(mode: string) {
-  selectedMode.value = mode
-  await runAction({
-    action: 'set_conversation_mode',
-    conversation_id: selectedConversationId.value,
-    mode,
+function saveMode(mode: LaneMode) {
+  return runAction({ command: 'set_conversation_mode', target_id: selectedConversationId.value, mode })
+}
+
+function saveNotification() {
+  return runAction({
+    command: 'set_notification', target_id: selectedConversationId.value,
+    event_type: notificationEvent.value, severity: notificationSeverity.value, notification_mode: notificationMode.value,
   })
 }
 
-async function saveNotification() {
-  await runAction({
-    action: 'set_notification',
-    conversation_id: selectedConversationId.value,
-    event_type: notificationEvent.value,
-    severity: notificationSeverity.value,
-    notification_mode: notificationMode.value,
-  })
+function saveDigest() {
+  return runAction({ command: 'set_digest', target_id: selectedConversationId.value, schedule: digestSchedule.value, time: digestTime.value || undefined })
 }
 
-async function saveDigest() {
-  await runAction({
-    action: 'set_digest',
-    conversation_id: selectedConversationId.value,
-    schedule: digestSchedule.value,
-    time: digestTime.value,
-  })
+function repairTelegramState() {
+  return runAction({ command: 'repair_telegram_state', repair_actions: ['expire_interactions', 'repair_conversations'] })
 }
 
-async function repairTelegramState() {
-  await runAction({
-    action: 'repair_telegram_state',
-    repair_actions: ['expire_interactions', 'repair_conversations'],
-  })
+function revokeTelegramIdentity(id: string) {
+  return runAction({ command: 'revoke_telegram_identity', target_id: id })
 }
 
-async function revokeTelegramIdentity(id: string) {
-  await runAction({
-    action: 'revoke_telegram_identity',
-    identity_id: id,
-  })
+function retryTelegramDelivery(id: string) {
+  return runAction({ command: 'retry_telegram_delivery', target_id: id })
 }
 
-async function retryTelegramDelivery(id: string) {
-  await runAction({
-    action: 'retry_telegram_delivery',
-    delivery_id: id,
-  })
+function replayTelegramReceipt(id: string) {
+  return runAction({ command: 'replay_telegram_receipt', target_id: id })
 }
 
-async function replayTelegramReceipt(id: string) {
-  await runAction({
-    action: 'replay_telegram_receipt',
-    receipt_id: id,
-  })
+function runTaskAction(action: 'pause' | 'resume' | 'cancel' | 'open') {
+  const panel = panelData.value
+  if (panel?.type !== 'task_detail') return
+  if (action === 'open') return openWebUrl(panel.web_url)
+  return runAction({ command: `${action}_task`, target_id: panel.id })
 }
 
-async function runTaskAction(action: string) {
-  if (action === 'open' && panelData.value?.web_url) {
-    window.location.href = panelData.value.web_url
-    return
-  }
-
-  await runAction({
-    action: `${action}_task`,
-    task_id: panelData.value?.id,
-  })
+function runApprovalAction(action: 'approve' | 'reject' | 'open') {
+  const panel = panelData.value
+  if (panel?.type !== 'approval_detail') return
+  if (action === 'open') return openWebUrl(panel.web_url)
+  return runAction({ command: `${action}_approval`, target_id: panel.id })
 }
 
-async function runApprovalAction(action: string) {
-  if (action === 'open' && panelData.value?.web_url) {
-    window.location.href = panelData.value.web_url
-    return
-  }
-
-  await runAction({
-    action: `${action}_approval`,
-    approval_id: panelData.value?.id,
-  })
-}
-
-async function runRoutineAction(action: string) {
-  if (action === 'open' && panelData.value?.web_url) {
-    window.location.href = panelData.value.web_url
-    return
-  }
-
-  await runAction({
-    action: `${action}_routine`,
-    routine_id: panelData.value?.id,
-  })
-}
-
-async function runAction(payload: Record<string, unknown>) {
-  actionLoading.value = true
-  error.value = ''
-  try {
-    await apiPost('/api/telegram/mini-app/action', {
-      ...basePayload(),
-      ...payload,
-    })
-    await openPanel(activePanel.value)
-  } catch (e) {
-    error.value = (e as Error).message
-  } finally {
-    actionLoading.value = false
-  }
-}
-
-function basePayload() {
-  return {
-    workspace_id: workspaceId.value,
-    init_data: telegramInitData.value,
-  }
-}
-
-function csrfToken() {
-  const token = document.cookie
-    .split('; ')
-    .find((row) => row.startsWith('XSRF-TOKEN='))
-    ?.split('=')[1]
-
-  return token ? decodeURIComponent(token) : ''
+function runRoutineAction(action: 'run' | 'pause' | 'resume' | 'open') {
+  const panel = panelData.value
+  if (panel?.type !== 'routine_detail') return
+  if (action === 'open') return openWebUrl(panel.web_url)
+  return runAction({ command: `${action}_routine`, target_id: panel.id })
 }
 
 function panelLabel(panel: string) {

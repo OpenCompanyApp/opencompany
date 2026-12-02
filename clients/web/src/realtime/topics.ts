@@ -1,3 +1,4 @@
+import type { components } from '@/api/schema'
 import type { PresenceStatus } from '@/types'
 
 export interface PresenceMember {
@@ -71,6 +72,9 @@ export const topics = {
     ),
     'workspace.approval.updated': privateTopic<{ workspaceId: string }, ApprovalEvent>(
         ({ workspaceId }) => `workspace.${workspaceId}.approvals`, '.approval.updated',
+    ),
+    'notification.created': privateTopic<{ userId: string }, { notification: components['schemas']['InboxNotification'] }>(
+        ({ userId }) => `notifications.${userId}`, '.notification.created',
     ),
     'workspace.presence': {
         kind: 'presence' as const,
