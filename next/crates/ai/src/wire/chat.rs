@@ -142,6 +142,10 @@ impl Decoder {
         };
         if usage.is_object() {
             self.usage = Some(chat_usage(usage));
+            // xAI reports the exact charge as integer ticks of 1e-10 USD.
+            if let Some(ticks) = usage["cost_in_usd_ticks"].as_u64() {
+                self.metadata.actual_cost_usd = Some(usd(ticks as f64 / 10_000_000_000.0));
+            }
         }
         if let Some(cost) = [&usage["cost"], &usage["total_cost"], &value["cost"]]
             .into_iter()
@@ -149,10 +153,10 @@ impl Decoder {
                 value
                     .as_f64()
                     .or_else(|| value.as_str()?.parse().ok())
-                    .filter(|cost| f64::is_finite(*cost))
+                    .filter(|cost| cost.is_finite() && *cost >= 0.0)
             })
         {
-            self.metadata.actual_cost_usd = Some((cost * 100_000_000.0).round() / 100_000_000.0);
+            self.metadata.actual_cost_usd = Some(usd(cost));
         }
 
         // All requests ask for one completion. Do not mix other candidates into its tool turn.
@@ -160,6 +164,15 @@ impl Decoder {
             .iter()
             .find(|choice| tokens(&choice["index"]) == 0)
         {
+            // Gateways such as OpenRouter place a provider failure next to the partial
+            // content. It is never a completed reply, even when text came before it.
+            if choice["error"].is_object() || string(&choice["finish_reason"]) == "error" {
+                return Err(AiError::provider(None, None, &choice["error"]));
+            }
+            // Z.ai ends an abnormal stream with this reason instead of an error body.
+            if string(&choice["finish_reason"]) == "network_error" {
+                return Err(AiError::Network);
+            }
             let message = if streamed {
                 &choice["delta"]
             } else {
@@ -187,19 +200,45 @@ impl Decoder {
                     block.replay = Some(ReasoningReplay::ChatDetails(details.to_vec()));
                 }
             }
-            self.text(1, &message["content"]);
-            for (position, call) in items(&message["tool_calls"]).iter().enumerate() {
+            self.content(&message["content"]);
+            // A structured refusal is the visible reply when the model declines.
+            self.text(1, &message["refusal"]);
+            let tool_calls = items(&message["tool_calls"]);
+            for (position, call) in tool_calls.iter().enumerate() {
+                // Server-side tools (web search, code interpreter, MCP) run at the provider.
+                if call
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .is_some_and(|kind| kind != "function")
+                {
+                    continue;
+                }
+                // The index is required by the OpenAI schema, but several compatible
+                // servers omit it for a single streamed call.
                 let index = if streamed {
-                    block_index(&call["index"])?
+                    match call.get("index") {
+                        Some(index) => block_index(index)?,
+                        None if tool_calls.len() == 1 => 0,
+                        None => return Err(AiError::Protocol("parallel tool call missing index")),
+                    }
                 } else {
                     position
                 };
                 let index = index
                     .checked_add(2)
                     .ok_or(AiError::Protocol("invalid tool index"))?;
+                let id = string(&call["id"]);
+                if !id.is_empty()
+                    && self
+                        .calls
+                        .get(&index)
+                        .is_some_and(|call| !call.id.is_empty() && call.id != id)
+                {
+                    return Err(AiError::Protocol("conflicting chat tool call IDs"));
+                }
                 let function = &call["function"];
                 let args = argument_string(&function["arguments"])?;
-                self.call_delta(index, string(&call["id"]), string(&function["name"]), &args);
+                self.call_delta(index, id, string(&function["name"]), &args);
             }
             if let Some(finish) = reason(&choice["finish_reason"]) {
                 self.stop = Some(finish);
@@ -210,6 +249,44 @@ impl Decoder {
         }
         Ok(())
     }
+
+    /// Assistant content is a string, a list of typed chunks (Mistral reasoning
+    /// models), or a single typed chunk.
+    fn content(&mut self, content: &Value) {
+        match content {
+            Value::String(_) => self.text(1, content),
+            Value::Array(parts) => {
+                for part in parts {
+                    self.content_part(part);
+                }
+            }
+            part if part.is_object() => self.content_part(part),
+            _ => (),
+        }
+    }
+
+    fn content_part(&mut self, part: &Value) {
+        match string(&part["type"]) {
+            "thinking" | "reasoning" => match &part["thinking"] {
+                Value::Array(thoughts) => {
+                    for thought in thoughts {
+                        self.reasoning(0, &thought["text"]);
+                    }
+                }
+                Value::String(thought) => self.reasoning_text(0, thought),
+                _ => (),
+            },
+            _ => self.text(1, &part["text"]),
+        }
+    }
+}
+
+/// Round USD to eight decimal places, the ledger's precision.
+fn usd(cost: f64) -> f64 {
+    if cost >= 1e16 {
+        return cost;
+    }
+    (cost * 100_000_000.0).round() / 100_000_000.0
 }
 
 /// OpenRouter may split a reasoning block across chunks. Preserve encrypted values,
@@ -236,6 +313,10 @@ fn merge_detail(existing: &mut Vec<Value>, value: &Value) {
     }
 }
 
+/// Usage is normalized across the compatible family: prompt_tokens stays the full
+/// input, cache reads come from OpenAI's details, OpenRouter's legacy top-level field
+/// or DeepSeek's hit counter, and cache writes from the details when a provider
+/// reports them (OpenRouter, Kimi).
 pub(super) fn chat_usage(usage: &Value) -> Usage {
     let details = &usage["prompt_tokens_details"];
     Usage {
@@ -244,6 +325,7 @@ pub(super) fn chat_usage(usage: &Value) -> Usage {
         reasoning: tokens(&usage["completion_tokens_details"]["reasoning_tokens"]),
         cache_read: details["cached_tokens"]
             .as_u64()
+            .or_else(|| usage["cached_tokens"].as_u64())
             .unwrap_or_else(|| tokens(&usage["prompt_cache_hit_tokens"])),
         cache_write: tokens(&details["cache_write_tokens"]),
     }

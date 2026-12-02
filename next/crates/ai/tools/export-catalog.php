@@ -13,6 +13,20 @@ $providers = array_replace_recursive(
     require $catalog.'/overrides/providers.php',
 );
 
+// Publish a cheaper catalog choice only when both token rates are known. Compare
+// one unit of each, keeping the provider default on ties. The workspace may
+// choose a different tradeoff with an explicit alias override.
+$tokenRate = static function (array $model): float {
+    $price = $model['pricing'] ?? [];
+    if (in_array($price['kind'] ?? 'paid', ['free', 'included'], true)) {
+        return 0.0;
+    }
+
+    return isset($price['input_usd_per_million'], $price['output_usd_per_million'])
+        ? $price['input_usd_per_million'] + $price['output_usd_per_million']
+        : INF;
+};
+
 foreach ($providers as $id => &$provider) {
     $provider['id'] = $id;
     $provider['name'] ??= $id;
@@ -23,7 +37,16 @@ foreach ($providers as $id => &$provider) {
     if ($id === 'z' && isset($provider['models']['glm-5.1'])) {
         $provider['models']['glm-5.1']['supports_streaming'] = true;
     }
-    $provider['models'] = (object) ($provider['models'] ?? []);
+    $models = $provider['models'] ?? [];
+    $lowest = $tokenRate($models[$provider['default_model']] ?? []);
+    foreach ($models as $modelId => $model) {
+        $rate = $tokenRate($model);
+        if ($rate < $lowest) {
+            $provider['cheap_model'] = $modelId;
+            $lowest = $rate;
+        }
+    }
+    $provider['models'] = (object) $models;
     $replacements = [];
     foreach ($provider['alias_model_replacements'] ?? [] as $alias => $prefixes) {
         $replacements[strtolower($alias)] = [];

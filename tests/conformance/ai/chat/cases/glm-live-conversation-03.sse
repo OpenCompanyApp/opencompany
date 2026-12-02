@@ -1,0 +1,8 @@
+data: {"id":"glm-live-id-08","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"","reasoning_content":"","tool_calls":[{"id":"glm-live-id-09","index":0,"type":"function","function":{"name":"convert_currency","arguments":"{\"amount\": 100, \"from\": \"EUR\", \"to\": \"USD\"}"}}]}}]}
+
+data: {"id":"glm-live-id-08","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}
+
+data: {"id":"glm-live-id-08","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"finish_reason":"tool_calls","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":376,"completion_tokens":23,"total_tokens":399,"prompt_tokens_details":{"cached_tokens":256},"completion_tokens_details":{"reasoning_tokens":0}}}
+
+data: [DONE]
+

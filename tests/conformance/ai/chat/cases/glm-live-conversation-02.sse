@@ -1,0 +1,46 @@
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"The"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" order A"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"-17"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" has"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" been shipped"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" via"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" PostNL"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":". Keep"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" answer to"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":" one sentence"}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"."}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"Order","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" A-","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":"17 has","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" shipped","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" and is","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" being handled","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" by carrier","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":" PostNL","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":".","reasoning_content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}
+
+data: {"id":"glm-live-id-07","object":"chat.completion.chunk","model":"glm-5.3","choices":[{"index":0,"finish_reason":"stop","delta":{"role":"assistant","content":""}}],"usage":{"prompt_tokens":345,"completion_tokens":34,"total_tokens":379,"prompt_tokens_details":{"cached_tokens":256},"completion_tokens_details":{"reasoning_tokens":18}}}
+
+data: [DONE]
+

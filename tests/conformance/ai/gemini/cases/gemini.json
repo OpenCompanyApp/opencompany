@@ -1,0 +1,193 @@
+{
+  "about": "Gemini generateContent and streamGenerateContent. Sources: ai.google.dev/api/generate-content (finishReason and blockReason enums, usageMetadata, thoughtSignature), Gemini error codes (INVALID_ARGUMENT, RESOURCE_EXHAUSTED, UNAVAILABLE), Laravel AI 0.6.8 Gemini streaming tests.",
+  "provider": "gemini",
+  "model": "gemini-2.0-flash",
+  "cases": [
+    {
+      "name": "parallel-calls-with-thought-signatures",
+      "about": "A thought part precedes two functionCall parts in one chunk. Signatures stay attached to the exact part that carried them; each part becomes its own block.",
+      "reply": {
+        "lines": [
+          {"responseId": "gem_par", "candidates": [{"index": 0, "content": {"role": "model", "parts": [{"text": "Check both cities.", "thought": true, "thoughtSignature": "gem-thought"}]}}]},
+          {"candidates": [{"index": 0, "content": {"role": "model", "parts": [{"functionCall": {"id": "call_paris", "name": "get_weather", "args": {"location": "Paris"}}, "thoughtSignature": "gem-call-1"}, {"functionCall": {"id": "call_rome", "name": "get_weather", "args": {"location": "Rome"}}, "thoughtSignature": "gem-call-2"}]}}]},
+          {"candidates": [{"index": 0, "content": {"role": "model", "parts": [{"text": "Done."}]}}]},
+          {"usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20, "thoughtsTokenCount": 5, "cachedContentTokenCount": 64, "totalTokenCount": 125}, "candidates": [{"index": 0, "content": {"role": "model", "parts": []}, "finishReason": "STOP"}]}
+        ]
+      },
+      "expect": {
+        "request_headers": ["x-goog-api-key: local-test"],
+        "request_path": "POST /models/gemini-2.0-flash:streamGenerateContent?alt=sse",
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "Check both cities."},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "Check both cities.", "replay": {"type": "gemini_signature", "data": "gem-thought"}}},
+          {"type": "tool_call_start", "index": 1, "id": "call_paris", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 1, "delta": "{\"location\":\"Paris\"}"},
+          {"type": "tool_call_end", "index": 1, "call": {"id": "call_paris", "name": "get_weather", "arguments": {"location": "Paris"}, "signature": "gem-call-1"}},
+          {"type": "tool_call_start", "index": 2, "id": "call_rome", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"location\":\"Rome\"}"},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "call_rome", "name": "get_weather", "arguments": {"location": "Rome"}, "signature": "gem-call-2"}},
+          {"type": "text_delta", "index": 3, "delta": "Done."},
+          {"type": "usage", "usage": {"input": 100, "output": 25, "reasoning": 5, "cache_read": 64, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "gem_par"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ],
+        "response": {
+          "content": [
+            {"type": "reasoning", "block": {"text": "Check both cities.", "replay": {"type": "gemini_signature", "data": "gem-thought"}}},
+            {"type": "tool_call", "call": {"id": "call_paris", "name": "get_weather", "arguments": {"location": "Paris"}, "signature": "gem-call-1"}},
+            {"type": "tool_call", "call": {"id": "call_rome", "name": "get_weather", "arguments": {"location": "Rome"}, "signature": "gem-call-2"}},
+            {"type": "text", "text": "Done."}
+          ],
+          "usage": {"input": 100, "output": 25, "reasoning": 5, "cache_read": 64, "cache_write": 0},
+          "stop_reason": "tool_calls",
+          "metadata": {"response_id": "gem_par"}
+        }
+      }
+    },
+    {
+      "name": "calls-without-ids-get-local-ids",
+      "about": "Gemini 2.0 function calls carry no id. Locally generated ids correlate results within the turn and are not sent back on the wire.",
+      "reply": {"lines": [{"candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": "get_time", "args": {"timezone": "Europe/Amsterdam"}}}]}}]}, {"candidates": [{"content": {"role": "model", "parts": []}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 7, "totalTokenCount": 16}}]},
+      "expect": {"events": [{"type": "tool_call_start", "index": 0, "id": "local-gemini-call:0", "name": "get_time"}, {"type": "tool_call_delta", "index": 0, "delta": "{\"timezone\":\"Europe/Amsterdam\"}"}, {"type": "tool_call_end", "index": 0, "call": {"id": "local-gemini-call:0", "name": "get_time", "arguments": {"timezone": "Europe/Amsterdam"}}}, {"type": "usage", "usage": {"input": 9, "output": 7, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "tool_calls"}]}
+    },
+    {
+      "name": "empty-parts-carry-nothing",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": ""}], "role": "model"}}], "modelVersion": "gemini-2.0-flash"}, {"candidates": [{"content": {"parts": [{"text": "Hello"}], "role": "model"}, "finishReason": null}], "modelVersion": "gemini-2.0-flash"}, {"candidates": [{"content": {"parts": [{"text": ""}], "role": "model"}, "finishReason": "STOP"}], "modelVersion": "gemini-2.0-flash", "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 1, "totalTokenCount": 6}}]},
+      "expect": {"events": [{"type": "text_delta", "index": 1, "delta": "Hello"}, {"type": "usage", "usage": {"input": 5, "output": 1, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "stop"}]}
+    },
+    {
+      "name": "finish-stop",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": "Hello"}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 1, "totalTokenCount": 6}}]},
+      "expect": {"stop": "stop"}
+    },
+    {
+      "name": "finish-max-tokens",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": "Truncated"}]}, "finishReason": "MAX_TOKENS"}]}]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "finish-safety",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": "I cannot help with that."}], "role": "model"}, "finishReason": "SAFETY", "safetyRatings": [{"category": "HARM_CATEGORY_HARASSMENT", "probability": "HIGH"}]}]}]},
+      "expect": {"stop": "content_filter"}
+    },
+    {
+      "name": "finish-recitation",
+      "reply": {"lines": [{"candidates": [{"content": {"role": "model", "parts": [{"text": ""}]}, "finishReason": "RECITATION"}]}]},
+      "expect": {"stop": "content_filter"}
+    },
+    {
+      "name": "finish-language",
+      "about": "LANGUAGE is a content-policy stop like SAFETY and RECITATION, not an unknown reason.",
+      "reply": {"lines": [{"candidates": [{"content": {"role": "model", "parts": [{"text": ""}]}, "finishReason": "LANGUAGE"}]}]},
+      "expect": {"stop": "content_filter"}
+    },
+    {
+      "name": "finish-malformed-function-call",
+      "reply": {"lines": [{"candidates": [{"content": {"role": "model", "parts": []}, "finishReason": "MALFORMED_FUNCTION_CALL"}]}]},
+      "expect": {"error": "protocol"}
+    },
+    {
+      "name": "finish-other-is-preserved",
+      "reply": {"lines": [{"candidates": [{"content": {"role": "model", "parts": [{"text": "Partial"}]}, "finishReason": "OTHER"}]}]},
+      "expect": {"stop": {"unknown": "OTHER"}}
+    },
+    {
+      "name": "prompt-blocked-by-safety",
+      "about": "A blocked prompt returns promptFeedback.blockReason and no candidates.",
+      "reply": {"lines": [{"promptFeedback": {"blockReason": "SAFETY", "safetyRatings": [{"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "probability": "HIGH", "blocked": true}]}, "usageMetadata": {"promptTokenCount": 12, "totalTokenCount": 12}}]},
+      "expect": {"events": [{"type": "usage", "usage": {"input": 12, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "content_filter"}]}
+    },
+    {
+      "name": "stream-error-rate-limit",
+      "reply": {"lines": [{"error": {"code": 429, "message": "Resource has been exhausted (e.g. check quota).","status": "RESOURCE_EXHAUSTED"}}]},
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "stream-error-overloaded",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": "Partial"}]}}]}, {"error": {"code": "overloaded", "message": "Server overloaded"}}]},
+      "expect": {"error": "overloaded", "before_error": [{"type": "text_delta", "index": 0, "delta": "Partial"}]}
+    },
+    {
+      "name": "truncated-before-finish-reason",
+      "reply": {"lines": [{"candidates": [{"content": {"parts": [{"text": "Partial"}]}}]}]},
+      "expect": {"error": "interrupted"}
+    },
+    {
+      "name": "http-400-input-too-long",
+      "about": "Gemini reports context overflow as INVALID_ARGUMENT; the token counts inside the message must not defeat the match.",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"code": 400, "message": "The input token count (200001) exceeds the maximum number of tokens allowed (200000). Please reduce the length of the input.", "status": "INVALID_ARGUMENT", "details": [{"@type": "type.googleapis.com/google.rpc.BadRequest", "fieldViolations": [{"field": "contents", "description": "The input token count exceeds the maximum number of tokens allowed."}]}]}}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-400-api-key-not-valid",
+      "about": "Google reports a bad key as INVALID_ARGUMENT 400; it is a credential failure, not a malformed request.",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT", "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "API_KEY_INVALID", "domain": "googleapis.com"}]}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "http-400-invalid-argument",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"code": 400, "message": "Invalid value at 'contents[0].parts[0].text' (TYPE_STRING), 25", "status": "INVALID_ARGUMENT"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-403-permission-denied",
+      "reply": {"status": "403 Forbidden", "content_type": "application/json", "body": {"error": {"code": 403, "message": "Caller does not have required permission to use model gemini-2.0-flash.", "status": "PERMISSION_DENIED"}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "http-429-resource-exhausted",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 15\r\n", "body": {"error": {"code": 429, "message": "Resource has been exhausted (e.g. check quota).", "status": "RESOURCE_EXHAUSTED"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 15}}}
+    },
+    {
+      "name": "http-503-unavailable",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "body": {"error": {"code": 503, "message": "The model is overloaded. Please try again later.", "status": "UNAVAILABLE"}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-404-model-not-found",
+      "reply": {"status": "404 Not Found", "content_type": "application/json", "body": {"error": {"code": 404, "message": "models/fixture is not found for API version v1beta, or is not supported for generateContent.", "status": "NOT_FOUND"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "request-encoding",
+      "about": "System text becomes systemInstruction, tools are declared with parametersJsonSchema and portable options map to generationConfig. A models/ prefix on the model is accepted.",
+      "call": "generate",
+      "model": "models/gemini-2.0-flash",
+      "turn": {"messages": [{"role": "system", "text": "Be brief."}, {"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "tools": [{"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}], "options": {"max_output_tokens": 100, "temperature": 0.3, "top_p": 0.9, "thinking": {"type": "enabled", "budget_tokens": 512}}},
+      "reply": {"content_type": "application/json", "body": {"candidates": [{"content": {"parts": [{"text": "ok"}], "role": "model"}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 1, "totalTokenCount": 6}, "modelVersion": "gemini-2.0-flash"}},
+      "expect": {"request_path": "POST /models/gemini-2.0-flash:generateContent", "request": {"contents": [{"role": "user", "parts": [{"text": "Hi"}]}], "systemInstruction": {"parts": [{"text": "Be brief."}]}, "tools": [{"functionDeclarations": [{"name": "echo", "description": "Echo text", "parametersJsonSchema": {"type": "object", "properties": {"text": {"type": "string"}}}}]}], "generationConfig": {"maxOutputTokens": 100, "temperature": 0.3, "topP": 0.9, "thinkingConfig": {"includeThoughts": true, "thinkingBudget": 512}}}}
+    },
+    {
+      "name": "request-thinking-disabled",
+      "call": "generate",
+      "turn": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"thinking": {"type": "disabled"}}},
+      "reply": {"content_type": "application/json", "body": {"candidates": [{"content": {"parts": [{"text": "ok"}], "role": "model"}, "finishReason": "STOP"}]}},
+      "expect": {"request": {"contents": [{"role": "user", "parts": [{"text": "Hi"}]}], "generationConfig": {"thinkingConfig": {"thinkingBudget": 0}}}}
+    },
+    {
+      "name": "request-thinking-adaptive",
+      "call": "generate",
+      "turn": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"thinking": {"type": "enabled", "budget_tokens": null}}},
+      "reply": {"content_type": "application/json", "body": {"candidates": [{"content": {"parts": [{"text": "ok"}], "role": "model"}, "finishReason": "STOP"}]}},
+      "expect": {"request": {"contents": [{"role": "user", "parts": [{"text": "Hi"}]}], "generationConfig": {"thinkingConfig": {"includeThoughts": true}}}}
+    },
+    {
+      "name": "signed-parts-replayed-with-tool-results",
+      "about": "Thought, call and result parts are replayed with their ids and signatures so the model can verify its own reasoning.",
+      "call": "conversation",
+      "turn": {"tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}}}]},
+      "turns": [
+        {
+          "results": [{"call_id": "call_p", "name": "get_weather", "output": {"temperature_c": 17}, "is_error": false}],
+          "reply": {"content_type": "application/json", "body": {"responseId": "gem_replay", "candidates": [{"content": {"role": "model", "parts": [{"text": "Check.", "thought": true, "thoughtSignature": "gem-thought"}, {"functionCall": {"id": "call_p", "name": "get_weather", "args": {"location": "Paris"}}, "thoughtSignature": "gem-call"}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 20, "candidatesTokenCount": 9, "thoughtsTokenCount": 2, "totalTokenCount": 31}}},
+          "expect": {"request": {"contents": [{"role": "user", "parts": [{"text": "fixture"}]}], "tools": [{"functionDeclarations": [{"name": "get_weather", "description": "Current weather", "parametersJsonSchema": {"type": "object", "properties": {"location": {"type": "string"}}}}]}]}, "response": {"content": [{"type": "reasoning", "block": {"text": "Check.", "replay": {"type": "gemini_signature", "data": "gem-thought"}}}, {"type": "tool_call", "call": {"id": "call_p", "name": "get_weather", "arguments": {"location": "Paris"}, "signature": "gem-call"}}], "usage": {"input": 20, "output": 11, "reasoning": 2, "cache_read": 0, "cache_write": 0}, "stop_reason": "tool_calls", "metadata": {"response_id": "gem_replay"}}}
+        },
+        {
+          "reply": {"content_type": "application/json", "body": {"candidates": [{"content": {"role": "model", "parts": [{"text": "It is 17C."}]}, "finishReason": "STOP"}], "usageMetadata": {"promptTokenCount": 30, "candidatesTokenCount": 5, "totalTokenCount": 35}}},
+          "expect": {"request": {"contents": [{"role": "user", "parts": [{"text": "fixture"}]}, {"role": "model", "parts": [{"thought": true, "text": "Check.", "thoughtSignature": "gem-thought"}, {"functionCall": {"id": "call_p", "name": "get_weather", "args": {"location": "Paris"}}, "thoughtSignature": "gem-call"}]}, {"role": "user", "parts": [{"functionResponse": {"id": "call_p", "name": "get_weather", "response": {"temperature_c": 17}}}]}], "tools": [{"functionDeclarations": [{"name": "get_weather", "description": "Current weather", "parametersJsonSchema": {"type": "object", "properties": {"location": {"type": "string"}}}}]}]}}
+        }
+      ]
+    }
+  ]
+}

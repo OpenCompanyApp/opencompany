@@ -1,0 +1,334 @@
+{
+  "about": "Recorded from the Z.ai coding endpoint on 2026-12-02 with synthetic prompts and tool data. The capture removes provider IDs and timestamps.",
+  "provider": "z",
+  "model": "glm-5.1",
+  "call": "conversation",
+  "stream": true,
+  "turn": {
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "Look up orders A-17 and B-42 and tell me each status in one line. Request both lookups at once."
+          }
+        ]
+      }
+    ],
+    "tools": [
+      {
+        "description": "Look up the status of an order by its ID",
+        "name": "lookup_order",
+        "parameters": {
+          "properties": {
+            "order_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "order_id"
+          ],
+          "type": "object"
+        }
+      }
+    ],
+    "options": {
+      "max_output_tokens": 400,
+      "thinking": {
+        "type": "disabled"
+      }
+    }
+  },
+  "turns": [
+    {
+      "reply": {
+        "file": "cases/glm-live-parallel-01.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "id": "glm-live-id-02",
+            "index": 2,
+            "name": "lookup_order",
+            "type": "tool_call_start"
+          },
+          {
+            "delta": "{\"order_id\": \"A-17\"}",
+            "index": 2,
+            "type": "tool_call_delta"
+          },
+          {
+            "id": "glm-live-id-03",
+            "index": 3,
+            "name": "lookup_order",
+            "type": "tool_call_start"
+          },
+          {
+            "delta": "{\"order_id\": \"B-42\"}",
+            "index": 3,
+            "type": "tool_call_delta"
+          },
+          {
+            "call": {
+              "arguments": {
+                "order_id": "A-17"
+              },
+              "id": "glm-live-id-02",
+              "name": "lookup_order"
+            },
+            "index": 2,
+            "type": "tool_call_end"
+          },
+          {
+            "call": {
+              "arguments": {
+                "order_id": "B-42"
+              },
+              "id": "glm-live-id-03",
+              "name": "lookup_order"
+            },
+            "index": 3,
+            "type": "tool_call_end"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 0,
+              "cache_write": 0,
+              "input": 186,
+              "output": 27,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-01"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "tool_calls",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 400,
+          "messages": [
+            {
+              "content": "Look up orders A-17 and B-42 and tell me each status in one line. Request both lookups at once.",
+              "role": "user"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "call_id": "glm-live-id-02",
+          "is_error": false,
+          "name": "lookup_order",
+          "output": {
+            "carrier": "PostNL",
+            "status": "shipped"
+          }
+        },
+        {
+          "call_id": "glm-live-id-03",
+          "is_error": false,
+          "name": "lookup_order",
+          "output": {
+            "carrier": null,
+            "status": "processing"
+          }
+        }
+      ]
+    },
+    {
+      "reply": {
+        "file": "cases/glm-live-parallel-02.sse"
+      },
+      "expect": {
+        "events": [
+          {
+            "delta": "Order A",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "-17",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ": shipped",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " (via",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " PostNL",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ").\n",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "Order B",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": "-42",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": ": processing",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " (no",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " carrier assigned",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "delta": " yet).",
+            "index": 1,
+            "type": "text_delta"
+          },
+          {
+            "type": "usage",
+            "usage": {
+              "cache_read": 0,
+              "cache_write": 0,
+              "input": 240,
+              "output": 24,
+              "reasoning": 0
+            }
+          },
+          {
+            "metadata": {
+              "response_id": "glm-live-id-04"
+            },
+            "type": "metadata"
+          },
+          {
+            "reason": "stop",
+            "type": "stop"
+          }
+        ],
+        "request": {
+          "max_tokens": 400,
+          "messages": [
+            {
+              "content": "Look up orders A-17 and B-42 and tell me each status in one line. Request both lookups at once.",
+              "role": "user"
+            },
+            {
+              "content": "",
+              "reasoning_content": "",
+              "role": "assistant",
+              "tool_calls": [
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"A-17\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-02",
+                  "type": "function"
+                },
+                {
+                  "function": {
+                    "arguments": "{\"order_id\":\"B-42\"}",
+                    "name": "lookup_order"
+                  },
+                  "id": "glm-live-id-03",
+                  "type": "function"
+                }
+              ]
+            },
+            {
+              "content": "{\"carrier\":\"PostNL\",\"status\":\"shipped\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-02"
+            },
+            {
+              "content": "{\"carrier\":null,\"status\":\"processing\"}",
+              "role": "tool",
+              "tool_call_id": "glm-live-id-03"
+            }
+          ],
+          "model": "glm-5.1",
+          "stream": true,
+          "stream_options": {
+            "include_usage": true
+          },
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools": [
+            {
+              "function": {
+                "description": "Look up the status of an order by its ID",
+                "name": "lookup_order",
+                "parameters": {
+                  "properties": {
+                    "order_id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "order_id"
+                  ],
+                  "type": "object"
+                }
+              },
+              "type": "function"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

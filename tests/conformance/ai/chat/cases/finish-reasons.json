@@ -1,0 +1,48 @@
+{
+  "about": "Every terminal reason of the Chat Completions family maps to one normalised stop reason, or fails the turn when it names something the decoder never produced.",
+  "provider": "openai",
+  "cases": [
+    {
+      "name": "stop",
+      "reply": {"lines": [{"id": "c-stop", "choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": "stop"}]}]},
+      "expect": {"stop": "stop"}
+    },
+    {
+      "name": "length",
+      "about": "A token limit is a legitimate truncated reply, not a failure.",
+      "reply": {"lines": [{"id": "c-length", "choices": [{"index": 0, "delta": {"content": "The answer is"}, "finish_reason": "length"}]}]},
+      "expect": {"stop": "max_tokens", "response": {"content": [{"type": "text", "text": "The answer is"}], "usage": {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "max_tokens", "metadata": {"response_id": "c-length"}}}
+    },
+    {
+      "name": "content-filter",
+      "reply": {"lines": [{"id": "c-filter", "choices": [{"index": 0, "delta": {}, "finish_reason": "content_filter"}]}]},
+      "expect": {"stop": "content_filter"}
+    },
+    {
+      "name": "tool-calls-without-a-call",
+      "about": "A tool_calls stop with no decoded call is a protocol failure; it must not become an empty tool turn.",
+      "reply": {"lines": [{"id": "c-toolless", "choices": [{"index": 0, "delta": {"content": "I will call a tool."}, "finish_reason": "tool_calls"}]}, "data: [DONE]"]},
+      "expect": {"error": "protocol"}
+    },
+    {
+      "name": "unrecognized-reason-is-preserved",
+      "about": "New provider reasons are passed through verbatim instead of being guessed.",
+      "reply": {"lines": [{"id": "c-unknown", "choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": "budget_exceeded"}]}]},
+      "expect": {"stop": {"unknown": "budget_exceeded"}}
+    },
+    {
+      "name": "perplexity-length",
+      "provider": "perplexity",
+      "about": "Perplexity adds citations to the message; they do not affect the reply.",
+      "reply": {"lines": [{"id": "c-pplx", "model": "sonar-pro", "choices": [{"index": 0, "delta": {"content": "It rains."}, "finish_reason": null}]}, {"id": "c-pplx", "model": "sonar-pro", "choices": [{"index": 0, "delta": {}, "finish_reason": "length"}], "usage": {"prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14, "citation_tokens": 0}, "citations": ["https://example.com/source"]}, "data: [DONE]"]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "alibaba-tool-calls",
+      "provider": "alibaba",
+      "about": "Alibaba's compatible mode follows the OpenAI chunk shape with the choice `message` flattened into `delta`.",
+      "reply": {"lines": [{"id": "chatcmpl-qwen", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "call_0_qwen", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Hangzhou\"}"}}]}, "finish_reason": "tool_calls"}]}, "data: [DONE]"]},
+      "expect": {"stop": "tool_calls", "response": {"content": [{"type": "tool_call", "call": {"id": "call_0_qwen", "name": "get_weather", "arguments": {"city": "Hangzhou"}}}], "usage": {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "tool_calls", "metadata": {"response_id": "chatcmpl-qwen"}}}
+    }
+  ]
+}

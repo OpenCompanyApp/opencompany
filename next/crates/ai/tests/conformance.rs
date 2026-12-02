@@ -39,7 +39,7 @@ async fn wire_formats_match_transcripts_and_terminal_json() {
         assert!(body.contains("Forecast?"), "{dir}");
 
         let (endpoint, request) = support::server(Reply {
-            headers: "x-request-id: http-fixture-id\r\n",
+            headers: "x-request-id: http-fixture-id\r\n".into(),
             ..Reply::ok("application/json", fixture(&format!("{dir}/response.json")))
         });
         let response = support::client(provider, &endpoint)
@@ -258,9 +258,9 @@ async fn classify_errors_and_reject_truncated_or_malformed_tool_turns() {
     use std::time::Duration;
 
     let (endpoint, request) = support::server(Reply {
-        status: "429 Too Many Requests",
-        kind: "application/json",
-        headers: "Retry-After: 6\r\n",
+        status: "429 Too Many Requests".into(),
+        kind: "application/json".into(),
+        headers: "Retry-After: 6\r\n".into(),
         body: r#"{"error":{"message":"secret from provider","type":"rate_limit_error"}}"#.into(),
     });
     let turn = ChatRequest::new("test-model", vec![Message::user("fixture")]);

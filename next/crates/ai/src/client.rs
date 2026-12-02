@@ -1,6 +1,7 @@
 //! HTTP entry points. Authentication is materialized only for the selected provider.
 //! The application supplies client policy and credentials, including redirect and SSRF checks.
 
+use crate::budget::PendingBudget;
 use crate::framing::Framing;
 use crate::{wire, *};
 use futures_core::Stream;
@@ -10,6 +11,7 @@ use reqwest::{Client, Response, Url};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Credentials scoped to one configured endpoint. This type has no debug representation.
@@ -111,6 +113,7 @@ pub struct ChatClient {
     http: Client,
     provider: Provider,
     timeouts: Timeouts,
+    budget: Option<Arc<dyn BudgetHook>>,
 }
 
 impl ChatClient {
@@ -122,12 +125,19 @@ impl ChatClient {
             http,
             provider,
             timeouts: Timeouts::default(),
+            budget: None,
         }
     }
 
     /// Replace the default per-operation deadlines with application configuration.
     pub fn with_timeouts(mut self, timeouts: Timeouts) -> Self {
         self.timeouts = timeouts;
+        self
+    }
+
+    /// Bind admission and usage settlement to the caller's workspace and run.
+    pub fn with_budget_hook(mut self, hook: Arc<dyn BudgetHook>) -> Self {
+        self.budget = Some(hook);
         self
     }
 
@@ -167,14 +177,43 @@ impl ChatClient {
         } else {
             "application/json"
         };
+        let model = info.model(&turn.model);
+        let output = if format == ApiFormat::Responses {
+            model.max_output_tokens
+        } else {
+            turn.options
+                .max_output_tokens
+                .unwrap_or(model.max_output_tokens)
+        };
+        // Media costs depend on provider-side dimensions or content the transport cannot see.
+        let text_only = turn.messages.iter().all(|message| match message {
+            Message::User { content } => content
+                .iter()
+                .all(|part| matches!(part, InputPart::Text { .. })),
+            _ => true,
+        });
+        let mut budget = self.reserve(
+            BudgetOperation::Chat,
+            &turn.model,
+            text_only.then_some((&request.body, output)),
+        )?;
         let response = self
             .post(&request.path, &request.body, self.timeouts.chat, accept)
             .await?;
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .and_then(|value| value.to_str().ok())
+                .filter(|id| !id.is_empty())
+                .map(str::to_owned)
+        };
         let request_id = ["x-request-id", "request-id", "x-goog-request-id"]
-            .iter()
-            .find_map(|header| response.headers().get(*header)?.to_str().ok())
-            .filter(|id| !id.is_empty())
-            .map(str::to_owned);
+            .into_iter()
+            .find_map(header);
+        // OpenRouter repeats the generation ID used for billing in a header. It is
+        // the fallback when stream records carry no id of their own.
+        let response_id = header("x-generation-id");
         let content_type = response
             .headers()
             .get(CONTENT_TYPE)
@@ -185,28 +224,41 @@ impl ChatClient {
             || (request.frames
                 && (format == ApiFormat::Ollama || !content_type.starts_with("application/json")));
 
+        let metadata = ResponseMetadata {
+            request_id,
+            response_id,
+            actual_cost_usd: None,
+        };
+        if let Some(budget) = &mut budget {
+            budget.actual.metadata = metadata.clone();
+        }
         Ok(Box::pin(async_stream::try_stream! {
-            let mut decoder = wire::Decoder::new(format, request_id);
+            let mut budget = budget;
+            let mut decoder = wire::Decoder::new(format, metadata);
             if streamed {
                 let mut framing = Framing::new(format == ApiFormat::Ollama);
                 let mut bytes = response.bytes_stream();
                 while !decoder.is_terminal() {
                     let Some(chunk) = bytes.next().await else {
                         if let Some(frame) = framing.finish()? {
-                            for event in decoder.payload(&frame, true)? { yield event; }
+                            for event in decoder.payload(&frame, true, budget.as_mut())? { yield event; }
                         }
                         break;
                     };
                     for frame in framing.push(&chunk.map_err(AiError::transport)?)? {
-                        for event in decoder.payload(&frame, true)? { yield event; }
+                        for event in decoder.payload(&frame, true, budget.as_mut())? { yield event; }
                         if decoder.is_terminal() { break; }
                     }
                 }
             } else {
                 let body = response.bytes().await.map_err(AiError::transport)?;
-                for event in decoder.payload(&body, false)? { yield event; }
+                for event in decoder.payload(&body, false, budget.as_mut())? { yield event; }
             }
-            for event in decoder.finish()? { yield event; }
+            let events = decoder.finish()?;
+            if let Some(budget) = budget.take() {
+                budget.complete();
+            }
+            for event in events { yield event; }
         }))
     }
 
@@ -236,11 +288,25 @@ impl ChatClient {
             ));
         }
         let (path, body) = wire::embedding_request(info.api_format, model, inputs, dimensions)?;
+        let mut budget = self.reserve(BudgetOperation::Embedding, model, Some((&body, 0)))?;
         let response = self
             .post(&path, &body, self.timeouts.embeddings, "application/json")
             .await?;
         let data = response_json(response).await?;
-        wire::embeddings(info.api_format, data, inputs.len())
+        let usage = wire::embedding_usage(info.api_format, &data);
+        if let Some(budget) = &mut budget {
+            budget.actual.usage = usage;
+        }
+        let result = wire::embeddings(
+            info.api_format,
+            data,
+            inputs.len(),
+            usage.unwrap_or_default(),
+        )?;
+        if let Some(budget) = budget {
+            budget.complete();
+        }
+        Ok(result)
     }
 
     /// Rerank documents using the selected Cohere endpoint and return original indexes.
@@ -268,10 +334,14 @@ impl ChatClient {
         if let Some(limit) = limit {
             body["top_n"] = json!(limit);
         }
+        let mut budget = self.reserve(BudgetOperation::Rerank, model, None)?;
         let response = self
             .post("rerank", &body, self.timeouts.rerank, "application/json")
             .await?;
         let data = response_json(response).await?;
+        if let Some(budget) = &mut budget {
+            budget.actual.search_units = data["meta"]["billed_units"]["search_units"].as_u64();
+        }
         let results: Vec<RankedDocument> =
             decode(data.get("results").cloned().unwrap_or_default())?;
         let mut seen = std::collections::BTreeSet::new();
@@ -281,7 +351,43 @@ impl ChatClient {
         {
             return Err(AiError::Protocol("invalid reranking result index"));
         }
+        if let Some(budget) = budget {
+            budget.complete();
+        }
         Ok(results)
+    }
+
+    /// Estimate text input from encoded bytes and reserve against the requested or
+    /// catalog output allowance. This is a heuristic, not a provider token count.
+    /// Non-token pricing and multimodal inputs require caller-side estimation.
+    fn reserve(
+        &self,
+        operation: BudgetOperation,
+        model: &str,
+        token_input: Option<(&Value, u32)>,
+    ) -> Result<Option<PendingBudget>, AiError> {
+        let Some(hook) = &self.budget else {
+            return Ok(None);
+        };
+        let info = &self.provider.info;
+        let pricing = info.model(model).pricing;
+        let cost_usd = token_input.and_then(|(body, output)| {
+            pricing.as_ref()?.estimate(Usage {
+                input: body.to_string().len().div_ceil(4) as u64,
+                output: u64::from(output),
+                ..Usage::default()
+            })
+        });
+        let estimate = BudgetEstimate {
+            operation,
+            provider: info.id.clone(),
+            model: model.to_owned(),
+            cost_usd,
+        };
+        let reservation = hook
+            .before_request(&estimate)
+            .map_err(|BudgetDenied| AiError::BudgetDenied)?;
+        Ok(Some(PendingBudget::new(reservation, pricing)))
     }
 
     /// Apply credentials only to the selected endpoint and classify HTTP errors before decoding.

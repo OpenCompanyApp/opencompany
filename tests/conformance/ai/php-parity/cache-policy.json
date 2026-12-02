@@ -1,0 +1,2550 @@
+{
+    "format": "opencompany.ai-cache-policy/v1",
+    "providers": [
+        {
+            "name": "anthropic",
+            "canonical": "anthropic",
+            "options": {
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "wrapped": true
+        },
+        {
+            "name": "openai",
+            "canonical": "openai",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "gemini",
+            "canonical": "gemini",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "deepseek",
+            "canonical": "deepseek",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "groq",
+            "canonical": "groq",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "mistral",
+            "canonical": "mistral",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "xai",
+            "canonical": "xai",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "ollama",
+            "canonical": "ollama",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "openrouter",
+            "canonical": "openrouter",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "perplexity",
+            "canonical": "perplexity",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "codex",
+            "canonical": "codex",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "cohere",
+            "canonical": "cohere",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "z-api",
+            "canonical": "z-api",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "z",
+            "canonical": "z",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "kimi",
+            "canonical": "kimi",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "kimi-coding",
+            "canonical": "kimi-coding",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "minimax",
+            "canonical": "minimax",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "minimax-cn",
+            "canonical": "minimax-cn",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "mimo",
+            "canonical": "mimo",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "mimo-api",
+            "canonical": "mimo-api",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "stepfun-plan",
+            "canonical": "stepfun-plan",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "alibaba",
+            "canonical": "alibaba",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "glm",
+            "canonical": "z-api",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "zai-api",
+            "canonical": "z-api",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "glm-coding",
+            "canonical": "z",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "zai",
+            "canonical": "z",
+            "options": [],
+            "wrapped": true
+        },
+        {
+            "name": "kimi-for-coding",
+            "canonical": "kimi-coding",
+            "options": [],
+            "wrapped": true
+        }
+    ],
+    "turns": [
+        {
+            "instructions": null,
+            "name": "plain",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": null,
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": null,
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": null,
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": null,
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": null,
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": null,
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": null,
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": null,
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": null,
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": null,
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": []
+            }
+        },
+        {
+            "instructions": "Fallback instructions",
+            "name": "fallback_instructions",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "Fallback instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "Fallback instructions",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "Fallback instructions",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "Fallback instructions",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "Fallback instructions",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "Fallback instructions",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "Fallback instructions",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "Fallback instructions",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "Fallback instructions",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "Fallback instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "Fallback instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "Fallback instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "Fallback instructions",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "instructions": "  Fallback stays as written  ",
+            "bag": [
+                "  ",
+                ""
+            ],
+            "name": "empty_bag_keeps_fallback",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "  Fallback stays as written  ",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "  Fallback stays as written  ",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "instructions": "Fallback",
+            "bag": [
+                "  Stable identity  ",
+                "\n Volatile context \n"
+            ],
+            "name": "bag_replaces_fallback",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "Stable identity\n\nVolatile context",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "Stable identity\n\nVolatile context",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "bag": [
+                "First",
+                "Second",
+                "Third"
+            ],
+            "name": "bag_joins_prompts",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "First\n\nSecond\n\nThird",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "First\n\nSecond\n\nThird",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "bag": [
+                "First",
+                " ",
+                "",
+                "Second"
+            ],
+            "name": "bag_skips_blank_prompts",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "First\n\nSecond",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "First\n\nSecond",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "instructions": "Fallback",
+            "options": {
+                "max_tokens": 120,
+                "temperature": 0.2,
+                "top_p": 0.9
+            },
+            "name": "sampling_options",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "Fallback",
+                    "driver": "openai",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "Fallback",
+                    "driver": "gemini",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "Fallback",
+                    "driver": "deepseek",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "Fallback",
+                    "driver": "groq",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "Fallback",
+                    "driver": "mistral",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "Fallback",
+                    "driver": "xai",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "Fallback",
+                    "driver": "ollama",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "Fallback",
+                    "driver": "openrouter",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "Fallback",
+                    "driver": "codex",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "Fallback",
+                    "driver": "cohere",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 120,
+                    "temperature": 0.2,
+                    "top_p": 0.9,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 120,
+                "system": "Fallback",
+                "temperature": 0.2,
+                "top_p": 0.9,
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "instructions": "Fallback",
+            "messages": 12,
+            "tools": true,
+            "options": {
+                "max_tokens": 4096
+            },
+            "name": "tools_and_long_conversation",
+            "gateway": {
+                "anthropic": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "Fallback",
+                    "driver": "openai",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "Fallback",
+                    "driver": "gemini",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "Fallback",
+                    "driver": "deepseek",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "Fallback",
+                    "driver": "groq",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "Fallback",
+                    "driver": "mistral",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "Fallback",
+                    "driver": "xai",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "Fallback",
+                    "driver": "ollama",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "Fallback",
+                    "driver": "openrouter",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "Fallback",
+                    "driver": "codex",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "Fallback",
+                    "driver": "cohere",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "Fallback",
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "Fallback",
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 2"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 3"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 4"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 5"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 6"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 7"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 8"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 9"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 10"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 11"
+                            }
+                        ]
+                    },
+                    {
+                        "role": "assistant",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Reply 12"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 4096,
+                "system": "Fallback",
+                "tools": [
+                    {
+                        "name": "AiParityFixtureWeatherTool",
+                        "description": "Current weather for a city",
+                        "input_schema": {
+                            "type": "object",
+                            "properties": {
+                                "city": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": []
+                        }
+                    }
+                ],
+                "tool_choice": {
+                    "type": "auto"
+                },
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 10,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control",
+                    "/tools/0/cache_control",
+                    "/messages/9/content/0/cache_control"
+                ]
+            }
+        },
+        {
+            "instructions": "Stable instructions",
+            "options": {
+                "provider_options": {
+                    "anthropic": {
+                        "cache_control": {
+                            "type": "ephemeral",
+                            "ttl": "1h"
+                        }
+                    }
+                }
+            },
+            "name": "call_level_cache_control",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": "Stable instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": "Stable instructions",
+                    "driver": "gemini",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": "Stable instructions",
+                    "driver": "deepseek",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": "Stable instructions",
+                    "driver": "groq",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": "Stable instructions",
+                    "driver": "mistral",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": "Stable instructions",
+                    "driver": "xai",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": "Stable instructions",
+                    "driver": "ollama",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": "Stable instructions",
+                    "driver": "openrouter",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": "Stable instructions",
+                    "driver": "codex",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": "Stable instructions",
+                    "driver": "cohere",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": "Stable instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": "Stable instructions",
+                    "driver": "anthropic",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": "Stable instructions",
+                    "driver": "openai_compat",
+                    "max_tokens": null,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 64000,
+                "system": "Stable instructions",
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": [
+                    "/system/0/cache_control"
+                ]
+            }
+        },
+        {
+            "options": {
+                "max_tokens": 4096,
+                "provider_options": {
+                    "anthropic": {
+                        "thinking": {
+                            "type": "enabled",
+                            "budget_tokens": 2048
+                        }
+                    }
+                }
+            },
+            "name": "call_level_thinking",
+            "messages": 1,
+            "gateway": {
+                "anthropic": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "thinking": {
+                            "type": "enabled",
+                            "budget_tokens": 2048
+                        },
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "openai": {
+                    "instructions": null,
+                    "driver": "openai",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "gemini": {
+                    "instructions": null,
+                    "driver": "gemini",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "deepseek": {
+                    "instructions": null,
+                    "driver": "deepseek",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "groq": {
+                    "instructions": null,
+                    "driver": "groq",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mistral": {
+                    "instructions": null,
+                    "driver": "mistral",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "xai": {
+                    "instructions": null,
+                    "driver": "xai",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "ollama": {
+                    "instructions": null,
+                    "driver": "ollama",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "openrouter": {
+                    "instructions": null,
+                    "driver": "openrouter",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "perplexity": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "codex": {
+                    "instructions": null,
+                    "driver": "codex",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "cohere": {
+                    "instructions": null,
+                    "driver": "cohere",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z-api": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "z": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "kimi-coding": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "minimax": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "thinking": {
+                            "type": "enabled",
+                            "budget_tokens": 2048
+                        },
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "minimax-cn": {
+                    "instructions": null,
+                    "driver": "anthropic",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": {
+                        "thinking": {
+                            "type": "enabled",
+                            "budget_tokens": 2048
+                        },
+                        "cache_control": {
+                            "type": "ephemeral"
+                        }
+                    }
+                },
+                "mimo": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "mimo-api": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "stepfun-plan": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                },
+                "alibaba": {
+                    "instructions": null,
+                    "driver": "openai_compat",
+                    "max_tokens": 4096,
+                    "temperature": null,
+                    "top_p": null,
+                    "provider_options": []
+                }
+            },
+            "anthropic_wire": {
+                "model": "claude-sonnet-4-5-20250929",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": "Turn 1"
+                            }
+                        ]
+                    }
+                ],
+                "max_tokens": 4096,
+                "thinking": {
+                    "type": "enabled",
+                    "budget_tokens": 2048
+                },
+                "cache_control": {
+                    "type": "ephemeral"
+                }
+            },
+            "expected_fix": {
+                "conversation_prefix": 0,
+                "anthropic_breakpoints": []
+            }
+        }
+    ]
+}

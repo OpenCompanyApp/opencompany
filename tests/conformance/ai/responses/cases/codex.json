@@ -1,0 +1,259 @@
+{
+  "about": "OpenAI Responses on the ChatGPT backend (Codex). Sources: developers.openai.com Responses streaming events, platform.openai.com error guide, Laravel AI 0.6.8 OpenAi StreamingTest helpers.",
+  "provider": "codex",
+  "model": "gpt-5.3-codex",
+  "cases": [
+    {
+      "name": "full-tool-item-after-empty-start",
+      "about": "The terminal item repeats the function name and provides all arguments when no delta arrived.",
+      "reply": {
+        "lines": [
+          {"type": "response.output_item.added", "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "call_id": "call_1", "name": "clock", "arguments": ""}},
+          {"type": "response.completed", "response": {"status": "completed", "output": [{"id": "fc_1", "type": "function_call", "call_id": "call_1", "name": "clock", "arguments": "{}"}]}}
+        ]
+      },
+      "expect": {"response": {"content": [{"type": "tool_call", "call": {"id": "call_1", "name": "clock", "arguments": {}}}], "usage": {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "tool_calls", "metadata": {}}}
+    },
+    {
+      "name": "conflicting-final-arguments",
+      "about": "A full arguments.done event may complete a prefix. A contradictory full value invalidates the tool call.",
+      "reply": {
+        "lines": [
+          {"type": "response.output_item.added", "output_index": 0, "item": {"id": "fc_1", "type": "function_call", "call_id": "call_1", "name": "clock", "arguments": ""}},
+          {"type": "response.function_call_arguments.delta", "output_index": 0, "item_id": "fc_1", "delta": "{\"city\":\"Paris\"}"},
+          {"type": "response.function_call_arguments.done", "output_index": 0, "item_id": "fc_1", "arguments": "{\"city\":\"Rome\"}"}
+        ]
+      },
+      "expect": {"error": "protocol"}
+    },
+    {
+      "name": "parallel-calls-with-encrypted-reasoning",
+      "about": "Reasoning, then two function_call items whose argument deltas interleave with other events. Every item keeps its own output index and the reasoning item is replayed with its encrypted content.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_par", "object": "response", "created_at": 1700000000, "status": "in_progress", "model": "gpt-5.3-codex", "output": []}},
+          {"type": "response.in_progress", "response": {"id": "resp_par", "status": "in_progress"}},
+          {"type": "response.output_item.added", "output_index": 0, "item": {"id": "rs_1", "type": "reasoning", "summary": []}},
+          {"type": "response.reasoning_summary_part.added", "output_index": 0, "summary_index": 0, "part": {"type": "summary_text", "text": ""}},
+          {"type": "response.reasoning_summary_text.delta", "output_index": 0, "summary_index": 0, "item_id": "rs_1", "delta": "Check both cities."},
+          {"type": "response.reasoning_summary_text.done", "output_index": 0, "summary_index": 0, "item_id": "rs_1", "text": "Check both cities."},
+          {"type": "response.reasoning_summary_part.done", "output_index": 0, "summary_index": 0, "part": {"type": "summary_text", "text": "Check both cities."}},
+          {"type": "response.output_item.done", "item": {"id": "rs_1", "type": "reasoning", "summary": [{"type": "summary_text", "text": "Check both cities."}], "encrypted_content": "gAAAA-fixture"}},
+          {"type": "response.output_item.added", "output_index": 1, "item": {"id": "fc_paris", "type": "function_call", "status": "in_progress", "arguments": "", "call_id": "call_paris", "name": "weather"}},
+          {"type": "response.function_call_arguments.delta", "output_index": 1, "item_id": "fc_paris", "delta": "{\"city\":"},
+          {"type": "response.function_call_arguments.delta", "output_index": 1, "item_id": "fc_paris", "delta": "\"Paris\"}"},
+          {"type": "response.function_call_arguments.done", "output_index": 1, "item_id": "fc_paris", "arguments": "{\"city\":\"Paris\"}"},
+          {"type": "response.output_item.done", "output_index": 1, "item": {"id": "fc_paris", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Paris\"}", "call_id": "call_paris", "name": "weather"}},
+          {"type": "response.output_item.added", "output_index": 2, "item": {"id": "fc_rome", "type": "function_call", "status": "in_progress", "arguments": "", "call_id": "call_rome", "name": "weather"}},
+          {"type": "response.function_call_arguments.delta", "output_index": 2, "item_id": "fc_rome", "delta": "{\"city\":\"Rome\"}"},
+          {"type": "response.output_item.done", "output_index": 2, "item": {"id": "fc_rome", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Rome\"}", "call_id": "call_rome", "name": "weather"}},
+          {"type": "response.completed", "response": {"id": "resp_par", "object": "response", "status": "completed", "model": "gpt-5.3-codex", "output": [{"id": "rs_1", "type": "reasoning", "summary": [{"type": "summary_text", "text": "Check both cities."}], "encrypted_content": "gAAAA-fixture"}, {"id": "fc_paris", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Paris\"}", "call_id": "call_paris", "name": "weather"}, {"id": "fc_rome", "type": "function_call", "status": "completed", "arguments": "{\"city\":\"Rome\"}", "call_id": "call_rome", "name": "weather"}], "usage": {"input_tokens": 2093, "input_tokens_details": {"cached_tokens": 1920}, "output_tokens": 61, "output_tokens_details": {"reasoning_tokens": 16}, "total_tokens": 2154}}}
+        ]
+      },
+      "expect": {
+        "request_headers": ["chatgpt-account-id: fixture-account", "authorization: Bearer local-test"],
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "Check both cities."},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "Check both cities.", "replay": {"type": "responses_item", "data": {"id": "rs_1", "type": "reasoning", "summary": [{"type": "summary_text", "text": "Check both cities."}], "encrypted_content": "gAAAA-fixture"}}}},
+          {"type": "tool_call_start", "index": 1, "id": "call_paris", "name": "weather"},
+          {"type": "tool_call_delta", "index": 1, "delta": "{\"city\":"},
+          {"type": "tool_call_delta", "index": 1, "delta": "\"Paris\"}"},
+          {"type": "tool_call_start", "index": 2, "id": "call_rome", "name": "weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":\"Rome\"}"},
+          {"type": "tool_call_end", "index": 1, "call": {"id": "call_paris", "name": "weather", "arguments": {"city": "Paris"}}},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "call_rome", "name": "weather", "arguments": {"city": "Rome"}}},
+          {"type": "usage", "usage": {"input": 2093, "output": 61, "reasoning": 16, "cache_read": 1920, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "resp_par"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ]
+      }
+    },
+    {
+      "name": "events-without-output-index",
+      "about": "Laravel AI's streaming tests omit output_index and identify the item by item_id alone. An event without an index resolves through its item_id instead of failing the stream.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_1", "model": "gpt-5.4", "status": "in_progress", "output": []}},
+          {"type": "response.reasoning_summary_text.delta", "delta": "Let me think...", "item_id": "rs_1"},
+          {"type": "response.output_item.done", "item": {"type": "reasoning", "id": "rs_1", "summary": [{"type": "summary_text", "text": "Let me think..."}]}},
+          {"type": "response.output_text.delta", "delta": "Answer", "item_id": "msg_1"},
+          {"type": "response.output_text.done", "text": "Answer", "item_id": "msg_1"},
+          {"type": "response.completed", "response": {"id": "resp_1", "model": "gpt-5.4", "status": "completed", "output": [{"type": "reasoning", "id": "rs_1", "summary": [{"type": "summary_text", "text": "Let me think..."}]}, {"type": "message", "id": "msg_1", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "Answer"}]}], "usage": {"input_tokens": 10, "output_tokens": 15, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}}}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "Let me think..."},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "Let me think...", "replay": {"type": "responses_item", "data": {"type": "reasoning", "id": "rs_1", "summary": [{"type": "summary_text", "text": "Let me think..."}]}}}},
+          {"type": "text_delta", "index": 1, "delta": "Answer"},
+          {"type": "usage", "usage": {"input": 10, "output": 15, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "resp_1"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "arguments-done-without-item-done",
+      "about": "Some Responses proxies end a call with function_call_arguments.done and omit the item from the completed response. The done event must complete the arguments.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_done", "status": "in_progress"}},
+          {"type": "response.output_item.added", "output_index": 0, "item": {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "lookup_order", "arguments": ""}},
+          {"type": "response.function_call_arguments.delta", "output_index": 0, "item_id": "fc_1", "delta": "{\"order_id\":"},
+          {"type": "response.function_call_arguments.done", "output_index": 0, "item_id": "fc_1", "arguments": "{\"order_id\":\"A-17\"}"},
+          {"type": "response.completed", "response": {"id": "resp_done", "status": "completed", "output": []}}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "tool_call_start", "index": 0, "id": "call_1", "name": "lookup_order"},
+          {"type": "tool_call_delta", "index": 0, "delta": "{\"order_id\":"},
+          {"type": "tool_call_delta", "index": 0, "delta": "\"A-17\"}"},
+          {"type": "tool_call_end", "index": 0, "call": {"id": "call_1", "name": "lookup_order", "arguments": {"order_id": "A-17"}}},
+          {"type": "metadata", "metadata": {"response_id": "resp_done"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ]
+      }
+    },
+    {
+      "name": "incomplete-max-output-tokens",
+      "about": "A token limit is a truncated reply that keeps its partial output.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_len", "status": "in_progress"}},
+          {"type": "response.output_text.delta", "output_index": 0, "content_index": 0, "delta": "The first part of a long answer"},
+          {"type": "response.incomplete", "response": {"id": "resp_len", "status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"}, "output": [{"type": "message", "id": "msg_1", "status": "incomplete", "role": "assistant", "content": [{"type": "output_text", "text": "The first part of a long answer", "annotations": []}]}], "usage": {"input_tokens": 20, "output_tokens": 16, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}}}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 0, "delta": "The first part of a long answer"},
+          {"type": "usage", "usage": {"input": 20, "output": 16, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "resp_len"}},
+          {"type": "stop", "reason": "max_tokens"}
+        ]
+      }
+    },
+    {
+      "name": "refusal-is-a-content-filter-stop",
+      "about": "Refusal deltas are visible text; the refusal content part marks the turn as filtered even though the status is completed.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_ref", "status": "in_progress"}},
+          {"type": "response.output_item.added", "output_index": 0, "item": {"type": "message", "id": "msg_1", "role": "assistant", "content": []}},
+          {"type": "response.refusal.delta", "output_index": 0, "content_index": 0, "delta": "I can't help with that."},
+          {"type": "response.output_item.done", "output_index": 0, "item": {"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": [{"type": "refusal", "refusal": "I can't help with that."}]}},
+          {"type": "response.completed", "response": {"id": "resp_ref", "status": "completed", "output": [{"type": "message", "id": "msg_1", "role": "assistant", "status": "completed", "content": [{"type": "refusal", "refusal": "I can't help with that."}]}], "usage": {"input_tokens": 12, "output_tokens": 7, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}}}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 0, "delta": "I can't help with that."},
+          {"type": "usage", "usage": {"input": 12, "output": 7, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "resp_ref"}},
+          {"type": "stop", "reason": "content_filter"}
+        ]
+      }
+    },
+    {
+      "name": "multi-part-message-text",
+      "about": "Text deltas keyed by output_index and content_index do not double-emit when the full item arrives.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_parts", "status": "in_progress"}},
+          {"type": "response.output_text.delta", "output_index": 0, "content_index": 0, "delta": "Part one "},
+          {"type": "response.output_text.delta", "output_index": 0, "content_index": 1, "delta": "part two"},
+          {"type": "response.output_item.done", "output_index": 0, "item": {"type": "message", "id": "msg_1", "role": "assistant", "content": [{"type": "output_text", "text": "Part one "}, {"type": "output_text", "text": "part two"}]}},
+          {"type": "response.completed", "response": {"id": "resp_parts", "status": "completed", "output": [{"type": "message", "id": "msg_1", "role": "assistant", "content": [{"type": "output_text", "text": "Part one "}, {"type": "output_text", "text": "part two"}]}], "usage": {"input_tokens": 5, "output_tokens": 4, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}}}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 0, "delta": "Part one "},
+          {"type": "text_delta", "index": 1, "delta": "part two"},
+          {"type": "usage", "usage": {"input": 5, "output": 4, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "resp_parts"}},
+          {"type": "stop", "reason": "stop"}
+        ],
+        "response": {
+          "content": [{"type": "text", "text": "Part one "}, {"type": "text", "text": "part two"}],
+          "usage": {"input": 5, "output": 4, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "resp_parts"}
+        }
+      }
+    },
+    {
+      "name": "stream-failed-after-partial-text",
+      "about": "response.failed ends the stream as a provider error; partial text never becomes a reply.",
+      "reply": {
+        "lines": [
+          {"type": "response.created", "response": {"id": "resp_fail", "status": "in_progress"}},
+          {"type": "response.output_text.delta", "output_index": 0, "content_index": 0, "delta": "Partial"},
+          {"type": "response.failed", "response": {"id": "resp_fail", "status": "failed", "output": [], "error": {"code": "server_error", "message": "The server had an error while processing your request."}}}
+        ]
+      },
+      "expect": {"error": "overloaded", "before_error": [{"type": "text_delta", "index": 0, "delta": "Partial"}]}
+    },
+    {
+      "name": "stream-failed-context-length",
+      "reply": {"lines": [{"type": "response.failed", "response": {"id": "resp_ctx", "status": "failed", "output": [], "error": {"code": "context_length_exceeded", "message": "Your input exceeds the context window of this model. Please adjust your input and try again."}}}]},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "stream-error-event",
+      "about": "The Responses stream also defines a plain error event with code and message at the top level.",
+      "reply": {"lines": [{"type": "error", "code": "rate_limit_exceeded", "message": "Rate limit reached for requests", "param": null, "sequence_number": 3}]},
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "truncated-before-terminal-event",
+      "reply": {"lines": [{"type": "response.created", "response": {"id": "resp_cut", "status": "in_progress"}}, {"type": "response.output_text.delta", "output_index": 0, "content_index": 0, "delta": "Partial"}]},
+      "expect": {"error": "interrupted"}
+    },
+    {
+      "name": "non-stream-json-body",
+      "about": "A gateway may answer the SSE request with the complete JSON document. It decodes through the same item logic.",
+      "call": "generate",
+      "reply": {
+        "content_type": "application/json",
+        "body": {"id": "resp_json", "object": "response", "status": "completed", "model": "gpt-5.3-codex", "output": [{"type": "message", "id": "msg_1", "status": "completed", "role": "assistant", "content": [{"type": "output_text", "text": "Hello"}]}], "usage": {"input_tokens": 8, "output_tokens": 2, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": 0}}}
+      },
+      "expect": {
+        "request": {"model": "gpt-5.3-codex", "input": [{"role": "user", "content": [{"type": "input_text", "text": "fixture"}]}], "stream": true, "store": false, "instructions": "You are a helpful assistant.", "include": ["reasoning.encrypted_content"]},
+        "response": {
+          "content": [{"type": "text", "text": "Hello"}],
+          "usage": {"input": 8, "output": 2, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "resp_json"}
+        }
+      }
+    },
+    {
+      "name": "failed-status-in-200",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "resp_failed", "status": "failed", "model": "gpt-5.3-codex", "output": [], "error": {"code": "server_error", "message": "Provider disconnected unexpectedly"}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-401-token-expired",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"error": {"message": "Your authentication token has expired. Please sign in again.", "type": "invalid_request_error", "param": null, "code": "invalid_api_key"}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "http-429-retry-after",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 20\r\n", "body": {"error": {"message": "Rate limit reached for model gpt-5.3-codex", "type": "requests", "param": null, "code": "rate_limit_exceeded"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 20}}}
+    },
+    {
+      "name": "http-400-context-length",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"message": "Your input exceeds the context window of this model. Please adjust your input and try again.", "type": "invalid_request_error", "param": "input", "code": "context_length_exceeded"}}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-500",
+      "reply": {"status": "500 Internal Server Error", "content_type": "application/json", "body": {"error": {"message": "The server had an error while processing your request.", "type": "server_error", "param": null, "code": "server_error"}}},
+      "expect": {"error": "overloaded"}
+    }
+  ]
+}

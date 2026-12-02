@@ -74,8 +74,15 @@ pub(crate) struct Decoder {
     calls: BTreeMap<usize, PendingCall>,
     reasoning: BTreeMap<usize, ReasoningBlock>,
     response_item_parts: BTreeMap<(usize, usize), usize>,
+    /// Responses items addressed by id, for events that omit `output_index`.
+    response_items: BTreeMap<String, usize>,
+    /// Provider output positions and item IDs may be supplied independently.
+    response_positions: BTreeMap<usize, usize>,
+    /// Anthropic content block type per index; only `tool_use` accepts argument deltas.
+    anthropic_blocks: BTreeMap<usize, String>,
     emitted_response_items: std::collections::BTreeSet<usize>,
     next_index: usize,
+    next_item: usize,
     metadata: ResponseMetadata,
     usage: Option<Usage>,
     stop: Option<StopReason>,
@@ -93,19 +100,20 @@ struct PendingCall {
 }
 
 impl Decoder {
-    pub(crate) fn new(format: ApiFormat, request_id: Option<String>) -> Self {
+    pub(crate) fn new(format: ApiFormat, metadata: ResponseMetadata) -> Self {
         Self {
             format,
             events: Vec::new(),
             calls: BTreeMap::new(),
             reasoning: BTreeMap::new(),
             response_item_parts: BTreeMap::new(),
+            response_items: BTreeMap::new(),
+            response_positions: BTreeMap::new(),
+            anthropic_blocks: BTreeMap::new(),
             emitted_response_items: Default::default(),
             next_index: 0,
-            metadata: ResponseMetadata {
-                request_id,
-                ..ResponseMetadata::default()
-            },
+            next_item: 0,
+            metadata,
             usage: None,
             stop: None,
             has_tools: false,
@@ -115,7 +123,22 @@ impl Decoder {
     }
 
     /// Decode one wire payload, retaining state only for split or terminal fields.
-    pub(crate) fn payload(&mut self, bytes: &[u8], streamed: bool) -> Result<Vec<Event>, AiError> {
+    pub(crate) fn payload(
+        &mut self,
+        bytes: &[u8],
+        streamed: bool,
+        budget: Option<&mut crate::budget::PendingBudget>,
+    ) -> Result<Vec<Event>, AiError> {
+        let result = self.decode_payload(bytes, streamed);
+        // Keep reported usage even if the current record or a later one fails.
+        if let Some(budget) = budget {
+            budget.actual.usage = self.usage;
+            budget.actual.metadata.clone_from(&self.metadata);
+        }
+        result
+    }
+
+    fn decode_payload(&mut self, bytes: &[u8], streamed: bool) -> Result<Vec<Event>, AiError> {
         if bytes.is_empty() {
             return Ok(Vec::new());
         }
@@ -193,7 +216,13 @@ impl Decoder {
     }
 
     fn reasoning(&mut self, index: usize, delta: &Value) {
-        if let Some(delta) = delta.as_str().filter(|delta| !delta.is_empty()) {
+        if let Some(delta) = delta.as_str() {
+            self.reasoning_text(index, delta);
+        }
+    }
+
+    fn reasoning_text(&mut self, index: usize, delta: &str) {
+        if !delta.is_empty() {
             self.reasoning
                 .entry(index)
                 .or_default()
@@ -227,8 +256,8 @@ impl Decoder {
             call.id.push_str(id);
         }
         if !name.is_empty() && !call.started {
-            if self.format == ApiFormat::Ollama {
-                // In native chat the name is a complete field, even when arguments arrive in pieces.
+            if matches!(self.format, ApiFormat::Ollama | ApiFormat::Responses) {
+                // These formats repeat the complete name when arguments finish.
                 call.name.clear();
             }
             call.name.push_str(name);
@@ -372,9 +401,27 @@ fn reason(value: &Value) -> Option<StopReason> {
     Some(match value.as_str()? {
         "stop" | "end_turn" | "stop_sequence" | "STOP" => StopReason::Stop,
         "tool_calls" | "tool_use" | "function_call" => StopReason::ToolCalls,
-        "length" | "max_tokens" | "max_output_tokens" | "MAX_TOKENS" => StopReason::MaxTokens,
-        "content_filter" | "refusal" | "SAFETY" | "RECITATION" | "BLOCKLIST"
-        | "PROHIBITED_CONTENT" | "SPII" => StopReason::ContentFilter,
+        // Anthropic and Z.ai report an output cut by the context window as a stop
+        // reason; the reply is truncated exactly like a token limit.
+        "length"
+        | "max_tokens"
+        | "max_output_tokens"
+        | "MAX_TOKENS"
+        | "model_context_window_exceeded" => StopReason::MaxTokens,
+        "content_filter"
+        | "refusal"
+        | "sensitive"
+        | "SAFETY"
+        | "RECITATION"
+        | "LANGUAGE"
+        | "BLOCKLIST"
+        | "PROHIBITED_CONTENT"
+        | "SPII"
+        | "IMAGE_SAFETY"
+        | "IMAGE_PROHIBITED_CONTENT"
+        | "IMAGE_RECITATION"
+        | "ESCALATION"
+        | "PUP_LIMITED_DISABLED" => StopReason::ContentFilter,
         "pause_turn" => StopReason::Pause,
         value => StopReason::Unknown(value.into()),
     })
@@ -433,13 +480,30 @@ pub(crate) fn embedding_request(
     }
 }
 
+/// Normalize the billing report independently of vector validation.
+pub(crate) fn embedding_usage(format: ApiFormat, data: &Value) -> Option<Usage> {
+    let input = match format {
+        ApiFormat::ChatCompletions if data["usage"].is_object() => {
+            return Some(chat::chat_usage(&data["usage"]));
+        }
+        ApiFormat::Gemini => data["usageMetadata"]["promptTokenCount"].as_u64(),
+        ApiFormat::Ollama => data["prompt_eval_count"].as_u64(),
+        _ => None,
+    }?;
+    Some(Usage {
+        input,
+        ..Usage::default()
+    })
+}
+
 /// Normalize vector order and reject missing, duplicate or invalid results.
 pub(crate) fn embeddings(
     format: ApiFormat,
     data: Value,
     count: usize,
+    usage: Usage,
 ) -> Result<EmbeddingResponse, AiError> {
-    let (vectors, usage): (Vec<Vec<f32>>, Usage) = match format {
+    let vectors: Vec<Vec<f32>> = match format {
         ApiFormat::ChatCompletions => {
             #[derive(serde::Deserialize)]
             struct Row {
@@ -455,10 +519,7 @@ pub(crate) fn embeddings(
             {
                 return Err(AiError::Protocol("invalid embedding result index"));
             }
-            (
-                rows.into_iter().map(|row| row.embedding).collect(),
-                chat::chat_usage(&data["usage"]),
-            )
+            rows.into_iter().map(|row| row.embedding).collect()
         }
         ApiFormat::Gemini => {
             #[derive(serde::Deserialize)]
@@ -466,21 +527,9 @@ pub(crate) fn embeddings(
                 values: Vec<f32>,
             }
             let rows: Vec<Row> = crate::client::decode(data["embeddings"].clone())?;
-            (
-                rows.into_iter().map(|row| row.values).collect(),
-                Usage {
-                    input: tokens(&data["usageMetadata"]["promptTokenCount"]),
-                    ..Usage::default()
-                },
-            )
+            rows.into_iter().map(|row| row.values).collect()
         }
-        ApiFormat::Ollama => (
-            crate::client::decode(data["embeddings"].clone())?,
-            Usage {
-                input: tokens(&data["prompt_eval_count"]),
-                ..Usage::default()
-            },
-        ),
+        ApiFormat::Ollama => crate::client::decode(data["embeddings"].clone())?,
         _ => return Err(AiError::Protocol("unexpected embedding payload")),
     };
     if vectors.len() != count

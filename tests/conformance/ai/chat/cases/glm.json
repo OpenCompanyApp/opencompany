@@ -1,0 +1,75 @@
+{
+  "about": "Zhipu GLM over Z.ai: built-in tool call types, provider finish reasons and business error codes. Sources: docs.z.ai/api-reference/llm/chat-completion (finish_reason values, tool call types), docs.z.ai/api-reference/api-code (error codes and shapes). Live captures live in the sibling glm-live-*.json files.",
+  "provider": "z",
+  "model": "glm-5.1",
+  "cases": [
+    {
+      "name": "built-in-web-search-call-is-not-a-function",
+      "about": "A built-in web_search tool call has no client function. It must not become a pending call that fails the turn with a missing name.",
+      "call": "generate",
+      "reply": {
+        "content_type": "application/json",
+        "body": {"id": "chatcmpl-glm-web", "created": 1790000000, "model": "glm-5.1", "choices": [{"index": 0, "message": {"role": "assistant", "content": "Beijing is sunny today.", "tool_calls": [{"id": "call_web_search_1", "type": "web_search", "function": {}}]}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 31, "completion_tokens": 9, "total_tokens": 40, "prompt_tokens_details": {"cached_tokens": 0}}, "web_search": [{"title": "Beijing weather", "link": "https://example.com/beijing-weather", "content": "Sunny, 18C", "media": "Example", "refer": "1"}]}
+      },
+      "expect": {
+        "response": {
+          "content": [{"type": "text", "text": "Beijing is sunny today."}],
+          "usage": {"input": 31, "output": 9, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "chatcmpl-glm-web"}
+        }
+      }
+    },
+    {
+      "name": "finish-sensitive",
+      "about": "Z.ai reports blocked content as finish_reason sensitive instead of an error.",
+      "reply": {"lines": [{"id": "chatcmpl-glm-1", "choices": [{"index": 0, "delta": {"content": "Sorry, "}, "finish_reason": null}]}, {"id": "chatcmpl-glm-1", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "sensitive"}]}]},
+      "expect": {"stop": "content_filter"}
+    },
+    {
+      "name": "finish-model-context-window-exceeded",
+      "about": "The output was cut by the model's context window; the reply is truncated like a token limit.",
+      "reply": {"lines": [{"id": "chatcmpl-glm-2", "choices": [{"index": 0, "delta": {"content": "The first part"}, "finish_reason": "model_context_window_exceeded"}]}]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "finish-network-error",
+      "about": "Z.ai terminates an abnormal stream with finish_reason network_error and no error body. That is a failed turn, never a completed reply.",
+      "reply": {"lines": [{"id": "chatcmpl-glm-3", "choices": [{"index": 0, "delta": {"content": "Partial answer"}, "finish_reason": null}]}, {"id": "chatcmpl-glm-3", "choices": [{"index": 0, "delta": {}, "finish_reason": "network_error"}], "usage": {"prompt_tokens": 12, "completion_tokens": 3, "total_tokens": 15}}]},
+      "expect": {"error": "network", "before_error": [{"type": "text_delta", "index": 1, "delta": "Partial answer"}]}
+    },
+    {
+      "name": "http-400-1261-prompt-too-long",
+      "about": "Z.ai reports context overflow as HTTP 400 with business code 1261 and the message Prompt too long.",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"code": "1261", "message": "Prompt too long"}}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-429-1113-insufficient-balance",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"code": "1113", "message": "Insufficient balance or no resource package. Please recharge."}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-429-1302-rate-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"code": "1302", "message": "Rate limit reached for requests. Please try again later."}}},
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "http-400-1211-unknown-model",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"code": "1211", "message": "Unknown model, please check the model code."}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-401-1001",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"error": {"code": "1001", "message": "Authentication parameter not received in Header, unable to authenticate"}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "thinking-disabled-request",
+      "about": "The Z.ai coding endpoint takes a typed thinking option.",
+      "turn": {"options": {"thinking": {"type": "disabled"}}},
+      "reply": {"lines": [{"id": "chatcmpl-glm-4", "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "stop"}]}]},
+      "expect": {"request": {"model": "glm-5.1", "messages": [{"role": "user", "content": "fixture"}], "stream": true, "stream_options": {"include_usage": true}, "thinking": {"type": "disabled"}}}
+    }
+  ]
+}

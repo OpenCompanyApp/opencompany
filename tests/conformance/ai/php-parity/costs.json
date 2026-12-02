@@ -1,0 +1,2820 @@
+{
+    "format": "opencompany.ai-costs/v1",
+    "usages": {
+        "plain": [
+            1000,
+            500,
+            0,
+            0,
+            0
+        ],
+        "zero": [
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        "cache_read_and_write": [
+            10000,
+            2000,
+            6000,
+            3000,
+            0
+        ],
+        "reasoning": [
+            250,
+            900,
+            0,
+            0,
+            700
+        ],
+        "cache_exceeds_input": [
+            100,
+            10,
+            80,
+            80,
+            0
+        ],
+        "large": [
+            1234567,
+            89012,
+            45678,
+            234567,
+            12345
+        ],
+        "one_token_each": [
+            1,
+            1,
+            1,
+            1,
+            0
+        ],
+        "tie_input": [
+            3,
+            0,
+            0,
+            0,
+            0
+        ],
+        "tie_output": [
+            0,
+            3,
+            0,
+            0,
+            0
+        ],
+        "tie_cache_read": [
+            0,
+            0,
+            0,
+            3,
+            0
+        ]
+    },
+    "models": [
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "claude-sonnet-4-5-20250929",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 3,
+                "output_usd_per_million": 15,
+                "cache_read_usd_per_million": 0.3,
+                "cache_write_usd_per_million": 3.75,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0105,
+                "zero": 0,
+                "cache_read_and_write": 0.0564,
+                "reasoning": 0.01425,
+                "cache_exceeds_input": 0.000474,
+                "large": 4.4398086,
+                "one_token_each": 1.905e-5,
+                "tie_input": 9.0e-6,
+                "tie_output": 4.5e-5,
+                "tie_cache_read": 9.0e-7
+            }
+        },
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "claude-haiku-4-5-20251001",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 1,
+                "output_usd_per_million": 5,
+                "cache_read_usd_per_million": 0.1,
+                "cache_write_usd_per_million": 1.25,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0035,
+                "zero": 0,
+                "cache_read_and_write": 0.0188,
+                "reasoning": 0.00475,
+                "cache_exceeds_input": 0.000158,
+                "large": 1.4799362,
+                "one_token_each": 6.35e-6,
+                "tie_input": 3.0e-6,
+                "tie_output": 1.5e-5,
+                "tie_cache_read": 3.0e-7
+            }
+        },
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "claude-opus-4-5-20250929",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 15,
+                "output_usd_per_million": 75,
+                "cache_read_usd_per_million": 1.5,
+                "cache_write_usd_per_million": 18.75,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0525,
+                "zero": 0,
+                "cache_read_and_write": 0.282,
+                "reasoning": 0.07125,
+                "cache_exceeds_input": 0.00237,
+                "large": 22.199043,
+                "one_token_each": 9.525e-5,
+                "tie_input": 4.5e-5,
+                "tie_output": 0.000225,
+                "tie_cache_read": 4.5e-6
+            }
+        },
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "anthropic",
+            "canonical": "anthropic",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "gpt-4o",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 2.5,
+                "output_usd_per_million": 10,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0075,
+                "zero": 0,
+                "cache_read_and_write": 0.045,
+                "reasoning": 0.009625,
+                "cache_exceeds_input": 0.0005,
+                "large": 3.9765375,
+                "one_token_each": 1.5e-5,
+                "tie_input": 7.5e-6,
+                "tie_output": 3.0e-5,
+                "tie_cache_read": 7.5e-6
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "gpt-4o-mini",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.15,
+                "output_usd_per_million": 0.6,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.00045,
+                "zero": 0,
+                "cache_read_and_write": 0.0027,
+                "reasoning": 0.0005775,
+                "cache_exceeds_input": 3.0e-5,
+                "large": 0.23859225,
+                "one_token_each": 9.0e-7,
+                "tie_input": 4.5e-7,
+                "tie_output": 1.8e-6,
+                "tie_cache_read": 4.5e-7
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "gpt-4.1",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 2,
+                "output_usd_per_million": 8,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.006,
+                "zero": 0,
+                "cache_read_and_write": 0.036,
+                "reasoning": 0.0077,
+                "cache_exceeds_input": 0.0004,
+                "large": 3.18123,
+                "one_token_each": 1.2e-5,
+                "tie_input": 6.0e-6,
+                "tie_output": 2.4e-5,
+                "tie_cache_read": 6.0e-6
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "gpt-4.1-mini",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.4,
+                "output_usd_per_million": 1.6,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0012,
+                "zero": 0,
+                "cache_read_and_write": 0.0072,
+                "reasoning": 0.00154,
+                "cache_exceeds_input": 8.0e-5,
+                "large": 0.636246,
+                "one_token_each": 2.4e-6,
+                "tie_input": 1.2e-6,
+                "tie_output": 4.8e-6,
+                "tie_cache_read": 1.2e-6
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "gpt-4.1-nano",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.1,
+                "output_usd_per_million": 0.4,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0003,
+                "zero": 0,
+                "cache_read_and_write": 0.0018,
+                "reasoning": 0.000385,
+                "cache_exceeds_input": 2.0e-5,
+                "large": 0.1590615,
+                "one_token_each": 6.0e-7,
+                "tie_input": 3.0e-7,
+                "tie_output": 1.2e-6,
+                "tie_cache_read": 3.0e-7
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "o3",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 2,
+                "output_usd_per_million": 8,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.006,
+                "zero": 0,
+                "cache_read_and_write": 0.036,
+                "reasoning": 0.0077,
+                "cache_exceeds_input": 0.0004,
+                "large": 3.18123,
+                "one_token_each": 1.2e-5,
+                "tie_input": 6.0e-6,
+                "tie_output": 2.4e-5,
+                "tie_cache_read": 6.0e-6
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "o4-mini",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 1.1,
+                "output_usd_per_million": 4.4,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0033,
+                "zero": 0,
+                "cache_read_and_write": 0.0198,
+                "reasoning": 0.004235,
+                "cache_exceeds_input": 0.00022,
+                "large": 1.7496765,
+                "one_token_each": 6.6e-6,
+                "tie_input": 3.3e-6,
+                "tie_output": 1.32e-5,
+                "tie_cache_read": 3.3e-6
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openai",
+            "canonical": "openai",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "gemini-2.0-flash",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.1,
+                "output_usd_per_million": 0.4,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.0003,
+                "zero": 0,
+                "cache_read_and_write": 0.0018,
+                "reasoning": 0.000385,
+                "cache_exceeds_input": 2.0e-5,
+                "large": 0.1590615,
+                "one_token_each": 6.0e-7,
+                "tie_input": 3.0e-7,
+                "tie_output": 1.2e-6,
+                "tie_cache_read": 3.0e-7
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "gemini-2.0-flash-lite",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.075,
+                "output_usd_per_million": 0.3,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.000225,
+                "zero": 0,
+                "cache_read_and_write": 0.00135,
+                "reasoning": 0.00028875,
+                "cache_exceeds_input": 1.5e-5,
+                "large": 0.11929612,
+                "one_token_each": 4.5e-7,
+                "tie_input": 2.3e-7,
+                "tie_output": 9.0e-7,
+                "tie_cache_read": 2.3e-7
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "gemini-1.5-pro",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 1.25,
+                "output_usd_per_million": 5,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.00375,
+                "zero": 0,
+                "cache_read_and_write": 0.0225,
+                "reasoning": 0.0048125,
+                "cache_exceeds_input": 0.00025,
+                "large": 1.98826875,
+                "one_token_each": 7.5e-6,
+                "tie_input": 3.75e-6,
+                "tie_output": 1.5e-5,
+                "tie_cache_read": 3.75e-6
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "gemini",
+            "canonical": "gemini",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "deepseek",
+            "canonical": "deepseek",
+            "model": "deepseek-chat",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.27,
+                "output_usd_per_million": 1.1,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.00082,
+                "zero": 0,
+                "cache_read_and_write": 0.0049,
+                "reasoning": 0.0010575,
+                "cache_exceeds_input": 5.42e-5,
+                "large": 0.43124629,
+                "one_token_each": 1.64e-6,
+                "tie_input": 8.1e-7,
+                "tie_output": 3.3e-6,
+                "tie_cache_read": 8.1e-7
+            }
+        },
+        {
+            "provider": "deepseek",
+            "canonical": "deepseek",
+            "model": "deepseek-reasoner",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": 0.55,
+                "output_usd_per_million": 2.19,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "paid",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0.001645,
+                "zero": 0,
+                "cache_read_and_write": 0.00988,
+                "reasoning": 0.0021085,
+                "cache_exceeds_input": 0.0001099,
+                "large": 0.87394813,
+                "one_token_each": 3.29e-6,
+                "tie_input": 1.65e-6,
+                "tie_output": 6.57e-6,
+                "tie_cache_read": 1.65e-6
+            }
+        },
+        {
+            "provider": "deepseek",
+            "canonical": "deepseek",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "deepseek",
+            "canonical": "deepseek",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "deepseek",
+            "canonical": "deepseek",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "groq",
+            "canonical": "groq",
+            "model": "llama-3.3-70b-versatile",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "groq",
+            "canonical": "groq",
+            "model": "deepseek-r1-distill-llama-70b",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "groq",
+            "canonical": "groq",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "groq",
+            "canonical": "groq",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "groq",
+            "canonical": "groq",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mistral",
+            "canonical": "mistral",
+            "model": "mistral-large-latest",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mistral",
+            "canonical": "mistral",
+            "model": "codestral-latest",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mistral",
+            "canonical": "mistral",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mistral",
+            "canonical": "mistral",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mistral",
+            "canonical": "mistral",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "xai",
+            "canonical": "xai",
+            "model": "grok-2",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "xai",
+            "canonical": "xai",
+            "model": "grok-3",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "xai",
+            "canonical": "xai",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "xai",
+            "canonical": "xai",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "xai",
+            "canonical": "xai",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "llama3.2",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": null,
+                "output_usd_per_million": null,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "free",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0,
+                "zero": 0,
+                "cache_read_and_write": 0,
+                "reasoning": 0,
+                "cache_exceeds_input": 0,
+                "large": 0,
+                "one_token_each": 0,
+                "tie_input": 0,
+                "tie_output": 0,
+                "tie_cache_read": 0
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "qwen2.5",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": null,
+                "output_usd_per_million": null,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "free",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0,
+                "zero": 0,
+                "cache_read_and_write": 0,
+                "reasoning": 0,
+                "cache_exceeds_input": 0,
+                "large": 0,
+                "one_token_each": 0,
+                "tie_input": 0,
+                "tie_output": 0,
+                "tie_cache_read": 0
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "phi-4",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": null,
+                "output_usd_per_million": null,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "free",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0,
+                "zero": 0,
+                "cache_read_and_write": 0,
+                "reasoning": 0,
+                "cache_exceeds_input": 0,
+                "large": 0,
+                "one_token_each": 0,
+                "tie_input": 0,
+                "tie_output": 0,
+                "tie_cache_read": 0
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "ollama",
+            "canonical": "ollama",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "anthropic/claude-sonnet-4-5-20250929",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "openai/gpt-4o",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "google/gemini-2.0-flash-001",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "openrouter",
+            "canonical": "openrouter",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "perplexity",
+            "canonical": "perplexity",
+            "model": "sonar-pro",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "perplexity",
+            "canonical": "perplexity",
+            "model": "sonar",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "perplexity",
+            "canonical": "perplexity",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "perplexity",
+            "canonical": "perplexity",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "perplexity",
+            "canonical": "perplexity",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "codex",
+            "canonical": "codex",
+            "model": "gpt-5.3-codex",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": null,
+                "output_usd_per_million": null,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "included",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0,
+                "zero": 0,
+                "cache_read_and_write": 0,
+                "reasoning": 0,
+                "cache_exceeds_input": 0,
+                "large": 0,
+                "one_token_each": 0,
+                "tie_input": 0,
+                "tie_output": 0,
+                "tie_cache_read": 0
+            }
+        },
+        {
+            "provider": "codex",
+            "canonical": "codex",
+            "model": "gpt-5.2-codex",
+            "status": "known",
+            "pricing": {
+                "input_usd_per_million": null,
+                "output_usd_per_million": null,
+                "cache_read_usd_per_million": null,
+                "cache_write_usd_per_million": null,
+                "kind": "included",
+                "source": "catalog"
+            },
+            "estimates": {
+                "plain": 0,
+                "zero": 0,
+                "cache_read_and_write": 0,
+                "reasoning": 0,
+                "cache_exceeds_input": 0,
+                "large": 0,
+                "one_token_each": 0,
+                "tie_input": 0,
+                "tie_output": 0,
+                "tie_cache_read": 0
+            }
+        },
+        {
+            "provider": "codex",
+            "canonical": "codex",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "codex",
+            "canonical": "codex",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "codex",
+            "canonical": "codex",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "cohere",
+            "canonical": "cohere",
+            "model": "command-a-03-2025",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "cohere",
+            "canonical": "cohere",
+            "model": "rerank-v3.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "cohere",
+            "canonical": "cohere",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "cohere",
+            "canonical": "cohere",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "cohere",
+            "canonical": "cohere",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z-api",
+            "canonical": "z-api",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z-api",
+            "canonical": "z-api",
+            "model": "glm-4.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z-api",
+            "canonical": "z-api",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z-api",
+            "canonical": "z-api",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z-api",
+            "canonical": "z-api",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z",
+            "canonical": "z",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z",
+            "canonical": "z",
+            "model": "glm-4.6",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z",
+            "canonical": "z",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z",
+            "canonical": "z",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "z",
+            "canonical": "z",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi",
+            "canonical": "kimi",
+            "model": "kimi-k2.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi",
+            "canonical": "kimi",
+            "model": "kimi-k2",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi",
+            "canonical": "kimi",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi",
+            "canonical": "kimi",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi",
+            "canonical": "kimi",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-coding",
+            "canonical": "kimi-coding",
+            "model": "kimi-k2.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-coding",
+            "canonical": "kimi-coding",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-coding",
+            "canonical": "kimi-coding",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-coding",
+            "canonical": "kimi-coding",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax",
+            "canonical": "minimax",
+            "model": "MiniMax-M2.7",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax",
+            "canonical": "minimax",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax",
+            "canonical": "minimax",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax",
+            "canonical": "minimax",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax-cn",
+            "canonical": "minimax-cn",
+            "model": "MiniMax-M2.7",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax-cn",
+            "canonical": "minimax-cn",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax-cn",
+            "canonical": "minimax-cn",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "minimax-cn",
+            "canonical": "minimax-cn",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo",
+            "canonical": "mimo",
+            "model": "mimo-v2-pro",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo",
+            "canonical": "mimo",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo",
+            "canonical": "mimo",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo",
+            "canonical": "mimo",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo-api",
+            "canonical": "mimo-api",
+            "model": "mimo-v2-pro",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo-api",
+            "canonical": "mimo-api",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo-api",
+            "canonical": "mimo-api",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "mimo-api",
+            "canonical": "mimo-api",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "stepfun-plan",
+            "canonical": "stepfun-plan",
+            "model": "step-3.5-flash",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "stepfun-plan",
+            "canonical": "stepfun-plan",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "stepfun-plan",
+            "canonical": "stepfun-plan",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "stepfun-plan",
+            "canonical": "stepfun-plan",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "alibaba",
+            "canonical": "alibaba",
+            "model": "qwen3-coder-plus",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "alibaba",
+            "canonical": "alibaba",
+            "model": "qwen-plus",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "alibaba",
+            "canonical": "alibaba",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "alibaba",
+            "canonical": "alibaba",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "alibaba",
+            "canonical": "alibaba",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm",
+            "canonical": "z-api",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm",
+            "canonical": "z-api",
+            "model": "glm-4.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm",
+            "canonical": "z-api",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm",
+            "canonical": "z-api",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm",
+            "canonical": "z-api",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai-api",
+            "canonical": "z-api",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai-api",
+            "canonical": "z-api",
+            "model": "glm-4.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai-api",
+            "canonical": "z-api",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai-api",
+            "canonical": "z-api",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai-api",
+            "canonical": "z-api",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm-coding",
+            "canonical": "z",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm-coding",
+            "canonical": "z",
+            "model": "glm-4.6",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm-coding",
+            "canonical": "z",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm-coding",
+            "canonical": "z",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "glm-coding",
+            "canonical": "z",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai",
+            "canonical": "z",
+            "model": "glm-5.1",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai",
+            "canonical": "z",
+            "model": "glm-4.6",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai",
+            "canonical": "z",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai",
+            "canonical": "z",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "zai",
+            "canonical": "z",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-for-coding",
+            "canonical": "kimi-coding",
+            "model": "kimi-k2.5",
+            "status": "known",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-for-coding",
+            "canonical": "kimi-coding",
+            "model": "future-model",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-for-coding",
+            "canonical": "kimi-coding",
+            "model": "Custom/Model-X",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        },
+        {
+            "provider": "kimi-for-coding",
+            "canonical": "kimi-coding",
+            "model": "",
+            "status": "unknown",
+            "pricing": null,
+            "estimates": {
+                "plain": null,
+                "zero": null,
+                "cache_read_and_write": null,
+                "reasoning": null,
+                "cache_exceeds_input": null,
+                "large": null,
+                "one_token_each": null,
+                "tie_input": null,
+                "tie_output": null,
+                "tie_cache_read": null
+            }
+        }
+    ]
+}

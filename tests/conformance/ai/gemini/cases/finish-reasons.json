@@ -1,0 +1,352 @@
+{
+  "about": "Additional finish reasons defined in the Gemini generateContent reference.",
+  "provider": "gemini",
+  "cases": [
+    {
+      "name": "blocklist",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "BLOCKLIST"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "prohibited-content",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "PROHIBITED_CONTENT"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "spii",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "SPII"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "image-safety",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "IMAGE_SAFETY"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "image-prohibited-content",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "IMAGE_PROHIBITED_CONTENT"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "image-recitation",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "IMAGE_RECITATION"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "escalation",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "ESCALATION"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "pup-limited-disabled",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "PUP_LIMITED_DISABLED"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": "content_filter"
+      }
+    },
+    {
+      "name": "image-other",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "IMAGE_OTHER"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": {
+          "unknown": "IMAGE_OTHER"
+        }
+      }
+    },
+    {
+      "name": "no-image",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "NO_IMAGE"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": {
+          "unknown": "NO_IMAGE"
+        }
+      }
+    },
+    {
+      "name": "too-many-tool-calls",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "TOO_MANY_TOOL_CALLS"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": {
+          "unknown": "TOO_MANY_TOOL_CALLS"
+        }
+      }
+    },
+    {
+      "name": "continuation",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "CONTINUATION"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": {
+          "unknown": "CONTINUATION"
+        }
+      }
+    },
+    {
+      "name": "finish-reason-unspecified",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "FINISH_REASON_UNSPECIFIED"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "stop": {
+          "unknown": "FINISH_REASON_UNSPECIFIED"
+        }
+      }
+    },
+    {
+      "name": "missing-thought-signature",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "MISSING_THOUGHT_SIGNATURE"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "error": "invalid_request"
+      }
+    },
+    {
+      "name": "unexpected-tool-call",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "UNEXPECTED_TOOL_CALL"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "error": "protocol"
+      }
+    },
+    {
+      "name": "malformed-response",
+      "reply": {
+        "lines": [
+          {
+            "candidates": [
+              {
+                "content": {
+                  "role": "model",
+                  "parts": []
+                },
+                "finishReason": "MALFORMED_RESPONSE"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "error": "protocol"
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "about": "Request encoding for every Chat Completions provider in the catalog. The catalog selects which options each endpoint tolerates: the token-limit field name, stream usage, the thinking style and reasoning replay. Fixed turn so each request can be compared exactly.",
+  "call": "generate",
+  "turn": {
+    "messages": [
+      {"role": "system", "text": "Be brief."},
+      {"role": "user", "content": [{"type": "text", "text": "Hi"}]},
+      {"role": "assistant", "content": [{"type": "text", "text": "Hello"}]},
+      {"role": "user", "content": [{"type": "text", "text": "Again"}]}
+    ],
+    "tools": [{"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}],
+    "options": {"max_output_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled", "budget_tokens": 256}}
+  },
+  "reply": {"content_type": "application/json", "body": {"id": "chatcmpl-encode", "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}},
+  "cases": [
+    {
+      "name": "openai",
+      "provider": "openai",
+      "model": "gpt-4o",
+      "expect": {"request": {"model": "gpt-4o", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_completion_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "openai-stream-usage",
+      "provider": "openai",
+      "model": "gpt-4o",
+      "call": "stream",
+      "reply": {"lines": [{"id": "chatcmpl-encode-s", "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}, "data: [DONE]"]},
+      "expect": {"request_path": "POST /chat/completions", "request": {"model": "gpt-4o", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": true, "stream_options": {"include_usage": true}, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_completion_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "deepseek",
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "expect": {"request": {"model": "deepseek-chat", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "groq",
+      "provider": "groq",
+      "model": "llama-3.3-70b-versatile",
+      "expect": {"request": {"model": "llama-3.3-70b-versatile", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "mistral",
+      "provider": "mistral",
+      "model": "mistral-large-latest",
+      "expect": {"request": {"model": "mistral-large-latest", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "xai",
+      "provider": "xai",
+      "model": "grok-2",
+      "expect": {"request": {"model": "grok-2", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "openrouter",
+      "provider": "openrouter",
+      "model": "openai/gpt-4o",
+      "expect": {"request": {"model": "openai/gpt-4o", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "perplexity",
+      "provider": "perplexity",
+      "model": "sonar-pro",
+      "expect": {"request": {"model": "sonar-pro", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "z",
+      "provider": "z",
+      "model": "glm-5.1",
+      "expect": {"request": {"model": "glm-5.1", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "z-api",
+      "provider": "z-api",
+      "model": "glm-5.1",
+      "expect": {"request": {"model": "glm-5.1", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "kimi",
+      "provider": "kimi",
+      "model": "kimi-k2.5",
+      "expect": {"request": {"model": "kimi-k2.5", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "kimi-coding",
+      "provider": "kimi-coding",
+      "model": "kimi-k2.5",
+      "expect": {"request": {"model": "kimi-k2.5", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "mimo",
+      "provider": "mimo",
+      "model": "mimo-v2-pro",
+      "expect": {"request": {"model": "mimo-v2-pro", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "mimo-api",
+      "provider": "mimo-api",
+      "model": "mimo-v2-pro",
+      "expect": {"request": {"model": "mimo-v2-pro", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    },
+    {
+      "name": "stepfun-plan",
+      "provider": "stepfun-plan",
+      "model": "step-3.5-flash",
+      "expect": {"request": {"model": "step-3.5-flash", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5}}
+    },
+    {
+      "name": "alibaba",
+      "provider": "alibaba",
+      "model": "qwen3-coder-plus",
+      "expect": {"request": {"model": "qwen3-coder-plus", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "enable_thinking": true}}
+    },
+    {
+      "name": "thinking-disabled",
+      "provider": "alibaba",
+      "model": "qwen3-coder-plus",
+      "turn": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"thinking": {"type": "disabled"}}},
+      "expect": {"request": {"model": "qwen3-coder-plus", "messages": [{"role": "user", "content": "Hi"}], "stream": false, "enable_thinking": false}}
+    },
+    {
+      "name": "glm-coding-alias-upgrades-legacy-model",
+      "about": "A brain stored under the glm-coding alias with a GLM 4.x model is sent to the replacement coding model. `Provider::new` receives the catalog provider, so the request carries the model the caller resolved.",
+      "provider": "glm-coding",
+      "model": "glm-5.1",
+      "expect": {"request": {"model": "glm-5.1", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello"}, {"role": "user", "content": "Again"}], "stream": false, "tools": [{"type": "function", "function": {"name": "echo", "description": "Echo text", "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}], "max_tokens": 123, "temperature": 0.1, "top_p": 0.5, "thinking": {"type": "enabled"}}}
+    }
+  ]
+}

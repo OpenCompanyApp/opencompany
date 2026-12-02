@@ -1,0 +1,108 @@
+{
+  "about": "HTTP status and Retry-After come from the provider or an intermediary before any chat framing. Each reply is replayed through all five formats.",
+  "providers": {
+    "chat": "openai",
+    "responses": "codex",
+    "anthropic": "anthropic",
+    "gemini": "gemini",
+    "ollama": "ollama"
+  },
+  "cases": [
+    {
+      "name": "429-seconds",
+      "reply": {
+        "status": "429 Too Many Requests",
+        "content_type": "text/plain",
+        "headers": "Retry-After: 9\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "rate_limited",
+          "retry_after": {
+            "seconds": 9
+          }
+        }
+      }
+    },
+    {
+      "name": "429-date",
+      "reply": {
+        "status": "429 Too Many Requests",
+        "content_type": "text/plain",
+        "headers": "Retry-After: Thu, 01 Jan 2043 00:00:00 GMT\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "rate_limited",
+          "retry_after": {
+            "http_date": "Thu, 01 Jan 2043 00:00:00 GMT"
+          }
+        }
+      }
+    },
+    {
+      "name": "529-seconds",
+      "reply": {
+        "status": "529 Overloaded",
+        "content_type": "text/plain",
+        "headers": "Retry-After: 9\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "overloaded",
+          "retry_after": {
+            "seconds": 9
+          }
+        }
+      }
+    },
+    {
+      "name": "529-date",
+      "reply": {
+        "status": "529 Overloaded",
+        "content_type": "text/plain",
+        "headers": "Retry-After: Thu, 01 Jan 2043 00:00:00 GMT\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "overloaded",
+          "retry_after": {
+            "http_date": "Thu, 01 Jan 2043 00:00:00 GMT"
+          }
+        }
+      }
+    },
+    {
+      "name": "503-seconds",
+      "reply": {
+        "status": "503 Service Unavailable",
+        "content_type": "text/plain",
+        "headers": "Retry-After: 9\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "overloaded",
+          "retry_after": {
+            "seconds": 9
+          }
+        }
+      }
+    },
+    {
+      "name": "503-date",
+      "reply": {
+        "status": "503 Service Unavailable",
+        "content_type": "text/plain",
+        "headers": "Retry-After: Thu, 01 Jan 2043 00:00:00 GMT\r\n"
+      },
+      "expect": {
+        "error": {
+          "kind": "overloaded",
+          "retry_after": {
+            "http_date": "Thu, 01 Jan 2043 00:00:00 GMT"
+          }
+        }
+      }
+    }
+  ]
+}
