@@ -142,7 +142,9 @@ impl WorkspaceScope {
             if exists.is_none() {
                 return Err(laravel::Error::msg("Workspace no longer exists."));
             }
-            transition().await
+            // Runtime transitions compose several transactional repository
+            // calls. Keep the closure's async state out of the DB future.
+            Box::pin(transition()).await
         })
         .await
     }
