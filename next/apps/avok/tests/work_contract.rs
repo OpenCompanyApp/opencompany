@@ -573,11 +573,14 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     .insert()
     .await
     .unwrap();
+    // `occurred_at` is timestamp(0): PostgreSQL rounds CURRENT_TIMESTAMP to the nearest
+    // second, which can land after the report's `now` upper bound and drop the row. Record
+    // the usage a minute ago so the period=all sum is deterministic.
     for (scope, usage) in [(workspace, 3i64), (other, 100i64)] {
         let id = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO llm_usage_events (id, workspace_id, purpose, prompt_tokens, occurred_at)
-             VALUES ({id}, {scope}, 'assigned_task', {usage}, CURRENT_TIMESTAMP)"
+             VALUES ({id}, {scope}, 'assigned_task', {usage}, CURRENT_TIMESTAMP - INTERVAL '1 minute')"
         )
         .insert()
         .await
