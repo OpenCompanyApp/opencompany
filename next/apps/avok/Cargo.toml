@@ -30,6 +30,7 @@ ipnet = "2"
 jsonschema = { version = "0.46", default-features = false }
 laravel-core.workspace = true
 laravel-rust = { workspace = true, features = ["database-postgres", "s3"] }
+mcp-client = { package = "mcp", path = "../../crates/mcp" }
 memory-core = { path = "../../crates/memory-core" }
 net = { path = "../../crates/net" }
 opencompany-ai = { path = "../../crates/ai" }
@@ -52,6 +53,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 url = "2"
 uuid = { version = "1", features = ["v4", "v7"] }
 vfs-shell = { path = "../../crates/vfs-shell" }
+web = { path = "../../crates/web" }
 yaml_serde = "0.10"
 
 [dev-dependencies]

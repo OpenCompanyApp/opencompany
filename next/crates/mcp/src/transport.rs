@@ -19,8 +19,6 @@
 //! not: the PHP client never supported SSE-only servers either (it posted to one URL
 //! and accepted an SSE *response*), so no server that worked before stops working.
 
-use std::collections::HashMap;
-
 use http::{HeaderName, HeaderValue};
 use rmcp::transport::auth::{AuthClient, AuthorizationManager};
 use rmcp::transport::streamable_http_client::{
@@ -47,11 +45,14 @@ pub(crate) fn plain(
                 HeaderName::from_bytes(name.as_bytes()).map_err(|_| Error::ReservedHeader {
                     name: name.to_ascii_lowercase(),
                 })?;
-            let header_value =
+            let mut header_value =
                 HeaderValue::from_str(value.expose()).map_err(|_| Error::ReservedHeader {
                     name: name.to_ascii_lowercase(),
                 })?;
-            config = config.custom_headers(HashMap::from([(header_name, header_value)]));
+            header_value.set_sensitive(true);
+            let mut headers = server.headers().clone();
+            headers.insert(header_name, header_value);
+            config = config.custom_headers(headers);
         }
     }
     Ok(StreamableHttpClientTransport::with_client(
@@ -78,6 +79,7 @@ pub(crate) fn authorized(
 /// The transport configuration every server gets.
 fn config(server: &Server, limits: Limits) -> StreamableHttpClientTransportConfig {
     StreamableHttpClientTransportConfig::with_uri(server.endpoint())
+        .custom_headers(server.headers().clone())
         .max_json_response_size(limits.json_limit())
         .max_sse_event_size(limits.sse_limit())
         .max_error_response_size(limits.error_limit())

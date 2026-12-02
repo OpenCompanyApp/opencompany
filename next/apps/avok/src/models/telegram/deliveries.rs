@@ -29,6 +29,7 @@ pub(crate) struct Delivery {
     pub available_at: Option<Timestamp>,
     pub attempts: i32,
     pub created_at: Option<Timestamp>,
+    pub delivery_history_at: Timestamp,
     pub sent_at: Option<Timestamp>,
 }
 impl ScopedModel for Delivery {
@@ -173,8 +174,8 @@ pub(crate) async fn has_reply_delivery(
         .await
 }
 
-/// Paginate by creation time and ID. Rows without a historical timestamp are
-/// omitted as in the PHP operations page.
+/// Paginate by creation time and ID. Filter out undated rows as PHP does and
+/// order by the generated non-null projection so Laravel can build the cursor.
 pub(crate) async fn deliveries(
     scope: &WorkspaceScope,
     setting: &str,
@@ -184,7 +185,7 @@ pub(crate) async fn deliveries(
     scope
         .query::<Delivery>()
         .filter(Delivery::integration_setting_id.eq(setting) & Delivery::created_at.is_not_null())
-        .order_by(Delivery::created_at.desc())
+        .order_by(Delivery::delivery_history_at.desc())
         .order_by(Delivery::id.desc())
         .cursor_paginate(limit)
         .cursor(cursor)

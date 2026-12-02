@@ -1,14 +1,15 @@
 //! Model choices and validation from the application-owned AI catalog.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use laravel::crypt::Encrypter;
-use opencompany_ai::{Catalog, ProviderInfo};
+use opencompany_ai::{AuthMode, Catalog, ProviderInfo};
 use serde::Serialize;
 
 use crate::{
     domains::{
         chat::invalid,
+        integrations::codex::Codex,
         runtime::providers::{ProviderDefaults, WorkspaceSettings, configured, workspace_settings},
     },
     models::workspace_scope::WorkspaceScope,
@@ -18,6 +19,7 @@ use crate::{
 pub(crate) struct AgentCatalog {
     pub catalog: Catalog,
     pub defaults: ProviderDefaults,
+    pub codex: Arc<Codex>,
 }
 
 /// Safe public picker metadata. Provider credential and URL settings stay private.
@@ -62,7 +64,12 @@ impl AgentCatalog {
             let Some(settings) = workspace_settings(scope, &provider.id, &encrypter).await? else {
                 continue;
             };
-            if !configured(provider, &self.defaults, &settings) {
+            let available = if provider.auth == AuthMode::Oauth {
+                self.codex.presence().await?.1
+            } else {
+                configured(provider, &self.defaults, &settings)
+            };
+            if !available {
                 continue;
             }
             for (model_id, name) in effective_models(provider, &settings) {

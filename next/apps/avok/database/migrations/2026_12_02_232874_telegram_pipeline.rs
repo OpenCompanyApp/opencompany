@@ -38,6 +38,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
              WHERE avok_key IS NOT NULL AND status IN ('pending', 'sending');
          CREATE INDEX telegram_message_mappings_internal ON public.telegram_message_mappings
              (workspace_id, message_id, integration_setting_id);",
-    ).unprepared().await?;
+    )
+    .unprepared()
+    .await?;
     Ok(())
 }

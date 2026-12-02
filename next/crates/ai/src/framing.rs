@@ -5,21 +5,29 @@ use crate::AiError;
 
 const MAX_RECORD: usize = 16 * 1024 * 1024;
 
-#[derive(Default)]
 pub(crate) struct Framing {
     ndjson: bool,
     line: Vec<u8>,
     data: Vec<u8>,
     skip_lf: bool,
     first_line: bool,
+    limit: usize,
 }
 
 impl Framing {
     pub(crate) fn new(ndjson: bool) -> Self {
+        Self::with_limit(ndjson, MAX_RECORD)
+    }
+
+    /// Set a smaller bound for streams with compact records such as pull status.
+    pub(crate) fn with_limit(ndjson: bool, limit: usize) -> Self {
         Self {
             ndjson,
+            line: Vec::new(),
+            data: Vec::new(),
+            skip_lf: false,
             first_line: true,
-            ..Self::default()
+            limit,
         }
     }
 
@@ -37,7 +45,7 @@ impl Framing {
                 .iter()
                 .position(|byte| matches!(byte, b'\r' | b'\n'))
                 .unwrap_or(bytes.len());
-            extend(&mut self.line, &bytes[..end])?;
+            extend(&mut self.line, &bytes[..end], self.limit)?;
             if end == bytes.len() {
                 break;
             }
@@ -76,10 +84,14 @@ impl Framing {
             Some(std::mem::take(&mut self.data))
         } else {
             if line == b"data" {
-                extend(&mut self.data, b"\n")?;
+                extend(&mut self.data, b"\n", self.limit)?;
             } else if let Some(data) = line.strip_prefix(b"data:") {
-                extend(&mut self.data, data.strip_prefix(b" ").unwrap_or(data))?;
-                extend(&mut self.data, b"\n")?;
+                extend(
+                    &mut self.data,
+                    data.strip_prefix(b" ").unwrap_or(data),
+                    self.limit,
+                )?;
+                extend(&mut self.data, b"\n", self.limit)?;
             }
             None
         };
@@ -88,8 +100,8 @@ impl Framing {
     }
 }
 
-fn extend(buffer: &mut Vec<u8>, bytes: &[u8]) -> Result<(), AiError> {
-    if buffer.len().saturating_add(bytes.len()) > MAX_RECORD {
+fn extend(buffer: &mut Vec<u8>, bytes: &[u8], limit: usize) -> Result<(), AiError> {
+    if buffer.len().saturating_add(bytes.len()) > limit {
         return Err(AiError::Protocol("stream record exceeds size limit"));
     }
     buffer.extend_from_slice(bytes);

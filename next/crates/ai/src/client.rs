@@ -390,6 +390,98 @@ impl ChatClient {
         Ok(Some(PendingBudget::new(reservation, pricing)))
     }
 
+    /// Stream a pull from the configured Ollama server. The application
+    /// authorizes the operation before this method starts the download.
+    pub async fn pull_ollama_model(&self, model: &str) -> Result<PullStream, AiError> {
+        if self.provider.info.api_format != ApiFormat::Ollama {
+            return Err(AiError::InvalidRequest("model pull requires Ollama"));
+        }
+        let response = self
+            .post(
+                "api/pull",
+                &json!({"model": model, "stream": true}),
+                Duration::from_secs(600),
+                "application/x-ndjson",
+            )
+            .await?;
+        Ok(crate::ollama_pull::progress(response))
+    }
+
+    /// Discover model IDs at this provider's existing, authenticated endpoint.
+    /// The caller decides which workspace settings to persist and expose.
+    pub async fn discover_models(
+        &self,
+    ) -> Result<std::collections::BTreeMap<String, String>, AiError> {
+        let path = match self.provider.info.api_format {
+            ApiFormat::Ollama => "api/tags",
+            ApiFormat::Cohere => {
+                return Err(AiError::InvalidRequest(
+                    "provider model discovery is unavailable",
+                ));
+            }
+            _ => "models",
+        };
+        let request = self.request(
+            reqwest::Method::GET,
+            path,
+            Duration::from_secs(15),
+            "application/json",
+        )?;
+        let mut response = Self::send(request).await?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(AiError::transport)? {
+            if bytes.len().saturating_add(chunk.len()) > 4 * 1024 * 1024 {
+                return Err(AiError::Protocol("model catalog is too large"));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        let value: Value = serde_json::from_slice(&bytes)
+            .map_err(|_| AiError::Protocol("invalid model catalog"))?;
+        let rows = value
+            .get("data")
+            .or_else(|| value.get("models"))
+            .and_then(Value::as_array)
+            .ok_or(AiError::Protocol("missing model list"))?;
+        let models = rows
+            .iter()
+            .filter_map(|row| {
+                let id = row.as_str().or_else(|| {
+                    ["id", "model", "name", "slug"]
+                        .into_iter()
+                        .find_map(|key| row[key].as_str())
+                })?;
+                if self.provider.info.api_format == ApiFormat::Gemini
+                    && !row["supportedGenerationMethods"]
+                        .as_array()
+                        .is_some_and(|methods| {
+                            methods.iter().any(|method| method == "generateContent")
+                        })
+                {
+                    return None;
+                }
+                let id = id.strip_prefix("models/").unwrap_or(id);
+                if id.is_empty() || id.len() > 255 || id.chars().any(char::is_control) {
+                    return None;
+                }
+                let label = row["display_name"]
+                    .as_str()
+                    .or_else(|| row["displayName"].as_str())
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        self.provider
+                            .info
+                            .models
+                            .get(id)
+                            .map(|model| model.label.clone())
+                    })
+                    .filter(|label| !label.is_empty())
+                    .unwrap_or_else(|| id.to_owned());
+                Some((id.into(), label))
+            })
+            .collect();
+        Ok(models)
+    }
+
     /// Apply credentials only to the selected endpoint and classify HTTP errors before decoding.
     async fn post(
         &self,
@@ -398,6 +490,20 @@ impl ChatClient {
         deadline: Duration,
         accept: &str,
     ) -> Result<Response, AiError> {
+        let request = self
+            .request(reqwest::Method::POST, path, deadline, accept)?
+            .json(body);
+        Self::send(request).await
+    }
+
+    /// Build a request bound to this provider and credential.
+    fn request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        deadline: Duration,
+        accept: &str,
+    ) -> Result<reqwest::RequestBuilder, AiError> {
         let url = self
             .provider
             .url
@@ -405,10 +511,9 @@ impl ChatClient {
             .map_err(|_| AiError::InvalidRequest("invalid provider endpoint"))?;
         let mut request = self
             .http
-            .post(url)
+            .request(method, url)
             .timeout(deadline)
-            .header(ACCEPT, accept)
-            .json(body);
+            .header(ACCEPT, accept);
         let format = self.provider.info.api_format;
         if format == ApiFormat::Anthropic {
             request = request.header("anthropic-version", "2023-06-01");
@@ -429,6 +534,11 @@ impl ChatClient {
                 .header("user-agent", "opencompany"),
         };
 
+        Ok(request)
+    }
+
+    /// Keep HTTP status authoritative when reading a bounded error envelope.
+    async fn send(request: reqwest::RequestBuilder) -> Result<Response, AiError> {
         let mut response = request.send().await.map_err(AiError::transport)?;
         let status = response.status();
         if status.is_success() {

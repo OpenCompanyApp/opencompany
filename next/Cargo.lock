@@ -562,6 +562,7 @@ dependencies = [
  "jsonschema",
  "laravel-rust",
  "laravel-rust-core",
+ "mcp",
  "memory-core",
  "net",
  "oas3",
@@ -586,6 +587,7 @@ dependencies = [
  "url",
  "uuid",
  "vfs-shell",
+ "web",
  "yaml_serde",
 ]
 

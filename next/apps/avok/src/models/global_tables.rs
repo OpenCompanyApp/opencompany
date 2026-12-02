@@ -1287,6 +1287,87 @@ pub(super) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> larav
     Ok(())
 }
 
+/// Installation Codex tokens are shared across workspaces by the PHP contract.
+/// Hold a single lock across refresh, replacement and disconnect so stale
+/// network responses cannot restore a retired credential.
+pub(crate) async fn codex_transition<T: Send>(
+    operation: impl AsyncFnOnce() -> laravel::Result<T> + Send,
+) -> laravel::Result<T> {
+    db::transaction(async move |tx| {
+        tx.query("SELECT pg_advisory_xact_lock(hashtextextended('opencompany:codex-token', 0))")
+            .statement()
+            .await?;
+        Box::pin(operation()).await
+    })
+    .await
+}
+
+/// Return the installation's latest token record in the legacy shape.
+pub(crate) async fn codex_token() -> laravel::Result<Option<super::integrations::codex::CodexToken>>
+{
+    db::query!("SELECT id, access_token, refresh_token, expires_at, account_id, email, token_data, updated_at
+        FROM public.codex_tokens ORDER BY created_at DESC NULLS LAST, id DESC LIMIT 1")
+        .select_one_as().await
+}
+
+/// Save encrypted credentials while holding the installation token lock.
+pub(crate) async fn save_codex_token(
+    row: super::integrations::codex::CodexToken,
+) -> laravel::Result<()> {
+    let super::integrations::codex::CodexToken {
+        id,
+        access_token,
+        refresh_token,
+        expires_at,
+        account_id,
+        email,
+        token_data,
+        ..
+    } = row;
+    if id == 0 {
+        db::query!("INSERT INTO public.codex_tokens
+            (access_token, refresh_token, expires_at, account_id, email, token_data, created_at, updated_at)
+            VALUES ({access_token}, {refresh_token}, {expires_at}, {account_id}, {email}, {token_data}, now(), now())")
+            .insert().await?;
+    } else {
+        db::query!("UPDATE public.codex_tokens SET access_token = {access_token}, refresh_token = {refresh_token},
+            expires_at = {expires_at}, account_id = {account_id}, email = {email}, token_data = {token_data},
+            updated_at = now() WHERE id = {id}")
+            .statement().await?;
+    }
+    Ok(())
+}
+
+/// Clear the installation token store under the same lock as refresh.
+pub(crate) async fn clear_codex_token() -> laravel::Result<()> {
+    codex_transition(async || {
+        db::query!("DELETE FROM public.codex_tokens")
+            .statement()
+            .await?;
+        Ok(())
+    })
+    .await
+}
+
+/// Resolve a presented gateway bearer digest to its workspace and ID before
+/// the caller can obtain a scope. No other key metadata crosses this lookup.
+pub(crate) async fn gateway_key_scope(
+    hash: &str,
+) -> laravel::Result<Option<(WorkspaceScope, Uuid)>> {
+    let row = db::query!(
+        "SELECT workspace_id, id FROM public.ai_gateway_api_keys WHERE key_hash = {hash}"
+    )
+    .select_one()
+    .await?;
+    row.map(|row| {
+        Ok((
+            WorkspaceScope::new(row.try_get("workspace_id")?),
+            row.try_get("id")?,
+        ))
+    })
+    .transpose()
+}
+
 /// Installation scheduler discovery. Return workspace IDs only. The routine
 /// repository rechecks each candidate slot under the tenant's write fence.
 pub(crate) async fn due_routine_workspaces(

@@ -69,6 +69,15 @@ pub struct BotApiCall {
     pub payload: Value,
 }
 
+/// Safe webhook metadata for connection checks and setup. Telegram's error
+/// text and other provider fields never cross the adapter boundary.
+pub struct WebhookStatus {
+    /// Valid endpoint URL without credentials, a query, or a fragment.
+    pub url: Option<String>,
+    /// Telegram's reported pending count, when available and in range.
+    pub pending: Option<i32>,
+}
+
 impl Telegram {
     /// Construct a fail-closed client with bounded timeouts and redirects disabled.
     pub fn new(config: Config) -> Result<Self, Error> {
@@ -135,14 +144,40 @@ impl Telegram {
         }
     }
 
-    /// Return the bot's current webhook state without credential fields.
-    pub async fn webhook_info(&self) -> Result<Value, Error> {
-        self.send_json(&BotApiCall {
-            method: "getWebhookInfo",
-            payload: json!({}),
+    /// Return the fields needed to compare and display the registered endpoint.
+    pub async fn webhook_status(&self) -> Result<WebhookStatus, Error> {
+        let info = self
+            .send_json(&BotApiCall {
+                method: "getWebhookInfo",
+                payload: json!({}),
+            })
+            .await
+            .map_err(Failure::into_error)?;
+        if !info.is_object() {
+            return Err(Error::InvalidResponse);
+        }
+        let token = self
+            .file_url
+            .path_segments()
+            .and_then(|mut segments| segments.next_back())
+            .and_then(|segment| segment.strip_prefix("bot"));
+        let url = info["url"].as_str().filter(|value| {
+            Url::parse(value).is_ok_and(|url| {
+                matches!(url.scheme(), "http" | "https")
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.query().is_none()
+                    && url.fragment().is_none()
+                    && !value.contains(&self.webhook_secret)
+                    && !token.is_some_and(|token| value.contains(token))
+            })
+        });
+        Ok(WebhookStatus {
+            url: url.map(str::to_owned),
+            pending: info["pending_update_count"]
+                .as_u64()
+                .and_then(|count| count.try_into().ok()),
         })
-        .await
-        .map_err(Failure::into_error)
     }
 
     /// Register the installation's webhook with the configured shared secret.

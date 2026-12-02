@@ -25,6 +25,7 @@ areas!(
     client_config,
     docs,
     files_calendar,
+    integrations,
     invitations,
     telegram_ops,
     me,

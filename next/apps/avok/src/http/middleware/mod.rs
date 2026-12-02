@@ -1,5 +1,7 @@
 //! Ingress trust policy, configured before routes are mounted.
 
+pub(crate) mod gateway;
+
 use std::{error::Error, net::IpAddr};
 
 use laravel::{config::Env, http::HeaderValue};

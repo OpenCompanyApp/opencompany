@@ -110,8 +110,8 @@ async fn run_inner(
             .map_err(bad)?,
         Action::Sync => adapter.sync_commands(COMMANDS).await.map_err(bad)?,
     }
-    let status = adapter.webhook_info().await.map_err(bad)?;
-    let url = status["url"].as_str().filter(|url| !url.is_empty());
+    let status = adapter.webhook_status().await.map_err(bad)?;
+    let url = status.url.as_deref();
     let saved = scope
         .serialize(async || {
             telegram::save_health(
@@ -123,9 +123,7 @@ async fn run_inner(
                     webhook: url
                         .filter(|url| super::operations::safe_webhook_url(url))
                         .map(str::to_owned),
-                    pending: status["pending_update_count"]
-                        .as_u64()
-                        .and_then(|count| count.try_into().ok()),
+                    pending: status.pending,
                     status: if url == Some(webhook.as_str()) {
                         "healthy"
                     } else {

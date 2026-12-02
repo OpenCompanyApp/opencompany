@@ -174,6 +174,15 @@ pub(crate) async fn record_compaction_usage(
     .await
 }
 
+/// Record a completed Gateway call in the same workspace ledger as agent turns.
+pub(crate) async fn record_gateway_usage(
+    scope: &WorkspaceScope,
+    purpose: &str,
+    turn: TurnUsage<'_>,
+) -> laravel::Result<()> {
+    record_usage(scope, None, None, purpose, turn, Timestamp::now()).await
+}
+
 /// Attribute normalized usage to the exact run, without storing prompts or responses.
 async fn record_usage(
     scope: &WorkspaceScope,
