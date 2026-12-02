@@ -32,7 +32,7 @@ The same route can be opened from search, a bookmark, or an external handoff.
 | --- | --- |
 | Telegram webhook task follow-up and task notification buttons | Absolute workspace task detail from `SpaLinks`. |
 | Telegram routine cards | Absolute workspace routine edit detail from `SpaLinks`. |
-| Telegram digest buttons | Approvals, Tasks, workspace root (Chat landing) from `SpaLinks`, and the named Integrations route. |
+| Telegram digest buttons | Approvals, `/w/:ws/tasks?status=failed`, workspace root (Chat landing) from `SpaLinks`, and the named Integrations route. |
 | Telegram bot commands and configured menu button | The configured HTTPS Mini App URL. A configured legacy `/telegram/mini-app` mount is rewritten through `SpaLinks`; its parameters and fragment are preserved. |
 | Mini App entry and in-panel selection | `/telegram/mini-app?workspace_id=:id&panel=:panel&target_id=:id` under the SPA mount. The signed launch fragment remains intact when the selection changes. |
 | Mini App Open in web | Workspace task detail, approval detail, Docs with `document=:id`, or routine edit detail. The panel payload contains a same-origin path from `SpaLinks`. |

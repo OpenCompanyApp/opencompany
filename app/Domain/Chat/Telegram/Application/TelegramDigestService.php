@@ -421,7 +421,7 @@ class TelegramDigestService
             'inline_keyboard' => [
                 [
                     ['text' => 'Approvals', 'url' => SpaLinks::workspace($workspace->slug, ['approvals'], absolute: true)],
-                    ['text' => 'Failed work', 'url' => SpaLinks::workspace($workspace->slug, ['tasks'], absolute: true)],
+                    ['text' => 'Failed work', 'url' => SpaLinks::workspace($workspace->slug, ['tasks'], ['status' => 'failed'], absolute: true)],
                 ],
                 [
                     ['text' => 'Open dashboard', 'url' => SpaLinks::workspace($workspace->slug, absolute: true)],

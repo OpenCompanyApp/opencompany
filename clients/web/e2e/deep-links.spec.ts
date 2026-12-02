@@ -171,3 +171,18 @@ test('routine editor links keep the routine on reload and report a missing routi
   await page.goto(spa + workspace + '/routines/' + missingId + '/edit')
   await expect(page.getByRole('alert')).toHaveText('Routine not found.')
 })
+
+test('the failed-work digest link keeps its task filter on reload', async ({ page }, testInfo) => {
+  await signIn(page, spa + workspace + '/tasks?status=failed')
+  const failed = page.getByRole('button', { name: 'Failed', exact: true })
+  await expect(failed).toBeVisible()
+  await expect(page.getByText('No tasks match the current filters')).toBeVisible()
+  await page.reload()
+  await expect(failed).toBeVisible()
+  await failed.click()
+  // Select another status and verify the link now describes the new view.
+  await page.getByRole('button', { name: 'Pending', exact: true }).click()
+  await expect(page).toHaveURL(url => url.searchParams.get('status') === 'pending')
+  const mode = testInfo.project.name === 'dark' ? 'Dark' : 'Light'
+  await expect(page.getByRole('link', { name: `Review onboarding checklist (${mode})` })).toBeVisible()
+})

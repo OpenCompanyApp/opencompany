@@ -97,7 +97,7 @@ Use a named route with a path parameter for existing details (tasks, approvals,
 agents, people, tables and routine editors). For a selection within an area,
 use that area's query parameter. Docs uses `document`. Chat uses `channel` and
 accepts `message` to locate a message inside that channel. `dm` and `agent`
-resolve a participant to a canonical channel. The standalone Telegram Mini App
+resolve a participant to a canonical channel. Task status filters use `status`. The standalone Telegram Mini App
 uses `workspace_id`, `panel`, and `target_id` and preserves its launch fragment.
 
 An explicit object link keeps its selection on reload. When the target is missing

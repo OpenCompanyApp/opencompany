@@ -8134,6 +8134,7 @@ class ChatWebhookControllerTest extends TestCase
             && str_contains($request['text'], 'Routine failed: CRM Sync')
             && str_contains($request['text'], 'Approval needed: Deploy staging')
             && str_contains((string) $request['reply_markup'], 'Open dashboard')
+            && str_contains((string) $request['reply_markup'], '/tasks?status=failed')
             && str_contains((string) $request['reply_markup'], 'Snooze'));
 
         $this->assertDatabaseHas('telegram_deliveries', [
