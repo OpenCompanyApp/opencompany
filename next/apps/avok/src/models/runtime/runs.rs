@@ -370,7 +370,7 @@ pub async fn ensure_run(
             };
             let id = Uuid::new_v4();
             let now = Timestamp::now();
-            WorkspaceScope::create::<AgentRun>(
+            let run = WorkspaceScope::create::<AgentRun>(
                 scope,
                 id,
                 (),
@@ -388,7 +388,9 @@ pub async fn ensure_run(
                     .set(AgentRun::created_at, now)?
                     .set(AgentRun::updated_at, now)?,
             )
-            .await?;
+            .await?
+            .ok_or_else(|| laravel::Error::msg("Run task is unavailable."))?;
+            super::events::transition(scope, &run, "queued", None).await?;
             Ok(id)
         })
         .await
@@ -551,6 +553,7 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                     .set(RunTask::updated_at, now)?,
             )
             .await?;
+            super::events::transition(scope, &run, "started", Some("active")).await?;
             Ok(Admission::Acquired(lease))
         })
         .await
@@ -590,7 +593,7 @@ pub async fn cancel(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
             let Some(run) = find_run(scope, id).await? else {
                 return Ok(false);
             };
-            if terminal(&run.status) {
+            if terminal(&run.status) || run.cancel_requested_at.is_some() {
                 return Ok(false);
             }
             let now = Timestamp::now();
@@ -608,6 +611,9 @@ pub async fn cancel(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
             .await?;
             if run.status != "running" {
                 finish(scope, &run, &task, RunState::Cancelled, None, now).await?;
+            }
+            if run.status == "running" {
+                super::events::transition(scope, &run, "cancel_requested", None).await?;
             }
             Ok(true)
         })
@@ -639,6 +645,7 @@ pub async fn pause(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
                         .set(RunTask::updated_at, now)?,
                 )
                 .await?;
+                super::events::transition(scope, &run, "pause_requested", Some("paused")).await?;
             } else {
                 finish(scope, &run, &task, RunState::Waiting, None, now).await?;
             }
@@ -681,6 +688,7 @@ pub async fn resume(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<bool> {
                     .set(RunTask::updated_at, now)?,
             )
             .await?;
+            super::events::transition(scope, &run, "resumed", Some("pending")).await?;
             Ok(true)
         })
         .await
@@ -875,5 +883,12 @@ async fn finish(
         )
         .await?;
     }
+    super::events::transition(
+        scope,
+        run,
+        state.as_str(),
+        (!terminal(&task.status)).then_some(state.task_status()),
+    )
+    .await?;
     Ok(())
 }

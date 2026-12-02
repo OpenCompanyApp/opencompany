@@ -202,6 +202,14 @@ pub async fn finish_tool(
             {
                 return Err(laravel::Error::msg("Tool step task is unavailable."));
             }
+            super::events::tool_completed(
+                scope,
+                &run,
+                id,
+                &execution.tool_name,
+                execution.sequence,
+            )
+            .await?;
             Ok(true)
         })
         .await

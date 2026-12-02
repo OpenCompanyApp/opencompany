@@ -187,6 +187,16 @@ async fn tool_claims_replay_only_definitive_identical_results(
             .unwrap()
             .try_get::<i64>("total")?;
     assert_eq!(count, 1);
+    let workspace = scope.id();
+    let events = laravel::db::query!(
+        "SELECT count(*) AS total FROM workspace_events
+         WHERE workspace_id = {workspace} AND type = 'run.tool_completed'"
+    )
+    .select_one()
+    .await?
+    .unwrap()
+    .try_get::<i64>("total")?;
+    assert_eq!(events, 1);
     Ok(())
 }
 

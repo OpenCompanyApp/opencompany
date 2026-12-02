@@ -34,3 +34,5 @@ pub use delegation::{Delegation, check_delegation};
 
 mod identity;
 pub use identity::{AgentIdentity, agent_identity};
+
+mod events;
