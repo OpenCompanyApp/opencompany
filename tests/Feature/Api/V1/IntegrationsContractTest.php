@@ -6,6 +6,7 @@ use App\Domain\Web\Safety\WebRequestGuard;
 use App\Models\IntegrationSetting;
 use App\Models\McpServer;
 use App\Models\User;
+use App\Models\UserExternalIdentity;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -35,6 +36,7 @@ class IntegrationsContractTest extends TestCase
                 return ['93.184.216.34'];
             }
         });
+        Http::preventStrayRequests();
         Http::fake([
             '*/api/tags' => Http::response(['models' => [['name' => 'example:latest']]]),
             'mcp.example.test/*' => Http::response(['error' => 'Offline fixture'], 503),
@@ -272,6 +274,51 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('POST', '/telegram/repairs', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
         $this->withHeader('Idempotency-Key', 'telegram-test-send');
         $this->requestContract('POST', '/telegram/test-deliveries', 422)->assertJsonValidationErrors(['telegram']);
+    }
+
+    public function test_telegram_profile_updates_and_test_deliveries_exclude_secrets(): void
+    {
+        $actor = User::factory()->create();
+        $this->actingAs($actor);
+        config(['telegram.bot_api_base_url' => 'https://telegram.example.test']);
+        Http::fake([
+            'telegram.example.test/*/getMe' => Http::response(['ok' => true, 'result' => ['id' => 42, 'username' => 'fixture_bot']]),
+            'telegram.example.test/*/getWebhookInfo' => Http::response(['ok' => true, 'result' => ['pending_update_count' => 0]]),
+            'telegram.example.test/*/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 81]]),
+            'telegram.example.test/*' => Http::response(['ok' => true, 'result' => true]),
+        ]);
+        $setting = IntegrationSetting::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
+            'integration_id' => 'telegram', 'enabled' => true, 'config' => ['api_key' => 'telegram-fixture-token'],
+        ]);
+        UserExternalIdentity::create([
+            'id' => (string) Str::uuid(), 'provider' => 'telegram', 'user_id' => $actor->id,
+            'external_id' => '777', 'display_name' => 'Fixture Telegram',
+        ]);
+
+        $this->requestContract('PUT', '/telegram/webhook', 200)
+            ->assertJsonPath('bot_username', 'fixture_bot')->assertDontSee('telegram-fixture-token');
+        $this->requestContract('POST', '/telegram/health-check', 200)->assertJsonPath('pending_update_count', 0);
+        $this->requestContract('POST', '/telegram/profile-sync', 200)
+            ->assertJsonPath('command_sync_status', 'synced');
+        $previousSecret = $setting->refresh()->getConfigValue('webhook_secret');
+        $this->requestContract('POST', '/telegram/webhook/secret-rotation', 200)->assertJsonMissingPath('webhook_secret');
+        self::assertNotSame($previousSecret, $setting->refresh()->getConfigValue('webhook_secret'));
+
+        $this->withHeader('Idempotency-Key', 'telegram-diagnostic-delivery');
+        $create = $this->requestContract('POST', '/telegram/test-deliveries', 201)
+            ->assertJsonPath('target', 'Fixture Telegram')->assertJsonPath('delivery.status', 'sent');
+        $this->requestContract('POST', '/telegram/test-deliveries', 201)->assertExactJson($create->json());
+        $this->requestContract('GET', '/telegram/deliveries', 200)
+            ->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.request_payload');
+    }
+
+    public function test_legacy_integration_bookmarks_keep_their_query_string(): void
+    {
+        config(['app.spa_base_path' => '/next']);
+        $this->actingAs(User::factory()->create())
+            ->get('/w/'.$this->workspace->slug.'/integrations?q=web+search&category=web-providers')
+            ->assertRedirect('/next/w/'.$this->workspace->slug.'/integrations?q=web+search&category=web-providers');
     }
 
     private function requestContract(string $method, string $path, int $status, array $body = [], ?string $template = null): \Illuminate\Testing\TestResponse

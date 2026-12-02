@@ -114,10 +114,13 @@ export function useIntegrationMutations() {
     updateMemory: action(async (workspace, body: Schema['MemoryModelSettingsPatch']) => requireData(await api.PATCH(
       '/workspaces/{workspace}/memory/settings', { params: { path: { workspace } }, body },
     ))),
-    pullOllama: action(async (workspace, { model, signal }: { model: string; signal: AbortSignal }) => requireData(await api.POST(
-      '/workspaces/{workspace}/ollama/model-pulls', {
+    pullOllama: action(async (workspace, { model, signal }: { model: string; signal: AbortSignal }) => {
+      const result = await api.POST('/workspaces/{workspace}/ollama/model-pulls', {
         params: { path: { workspace } }, body: { model }, parseAs: 'stream', signal,
-      },
-    )), false),
+      })
+      const stream = requireData(result)
+      if (!stream) throw new Error('Ollama did not return a progress stream.')
+      return stream
+    }, false),
   }
 }

@@ -39,6 +39,8 @@ tags:
     description: Workspace file metadata, private content and storage disks.
   - name: Calendar
     description: Workspace events, personal subscriptions and iCalendar transfers.
+  - name: Integrations
+    description: Manage providers and workspace integrations.
   - name: People
     description: Human workspace members and self-reported presence.
   - name: Routines
@@ -3999,6 +4001,2147 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CalendarImportResult'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-gateway/settings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getGatewaySettings
+      summary: Read AI Gateway workspace settings
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read AI Gateway workspace settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewaySettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: replaceGatewaySettings
+      summary: Replace AI Gateway workspace settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GatewaySettings'
+      responses:
+        '200':
+          description: Replace AI Gateway workspace settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewaySettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-gateway/keys:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listGatewayKeys
+      summary: List AI Gateway key metadata
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: include_revoked
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: List AI Gateway key metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayKeyPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: issueGatewayKey
+      summary: Issue an AI Gateway key
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueGatewayKeyInput'
+      responses:
+        '201':
+          description: Issue an AI Gateway key.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: (^|, *)no-store(,|$)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedGatewayKey'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-gateway/keys/{key}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: key
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: revokeGatewayKey
+      summary: Revoke an AI Gateway key
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/mcp-servers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMcpServers
+      summary: List workspace MCP servers
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List workspace MCP servers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServerPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createMcpServer
+      summary: Register a workspace MCP server
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerInput'
+      responses:
+        '201':
+          description: Server created. A failed discovery leaves the definition saved for correction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/mcp-servers/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: checkDraftMcpConnection
+      summary: Test an unsaved MCP server
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpDraftConnection'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/mcp-servers/{server}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: server
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getMcpServer
+      summary: Read a workspace MCP server
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read a workspace MCP server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateMcpServer
+      summary: Update a workspace MCP server
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpServerPatch'
+      responses:
+        '200':
+          description: Update a workspace MCP server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteMcpServer
+      summary: Remove a workspace MCP server and its permission references
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/mcp-servers/{server}/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: server
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: checkMcpConnection
+      summary: Test a saved MCP server with optional overrides
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpConnectionOverrides'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/mcp-servers/{server}/tool-discovery:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: server
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: discoverMcpTools
+      summary: Refresh a workspace MCP server tool list
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Refresh a workspace MCP server tool list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServer'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listAiProviders
+      summary: List AI provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List AI provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettingsPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getAiProvider
+      summary: Read AI provider settings
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read AI provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+    patch:
+      operationId: updateAiProvider
+      summary: Update AI provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '200':
+          description: Update AI provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: checkAiProviderConnection
+      summary: Check AI provider configuration
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWebProviders
+      summary: List web search and fetch provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List web search and fetch provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettingsPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers/{provider}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getWebProvider
+      summary: Read web search and fetch provider settings
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read web search and fetch provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+    patch:
+      operationId: updateWebProvider
+      summary: Update web search and fetch provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '200':
+          description: Update web search and fetch provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers/{provider}/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: checkWebProviderConnection
+      summary: Check web search and fetch provider configuration
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listChatProviders
+      summary: List chat provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List chat provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettingsPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers/{provider}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getChatProvider
+      summary: Read chat provider settings
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read chat provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      parameters:
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+    patch:
+      operationId: updateChatProvider
+      summary: Update chat provider settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '200':
+          description: Update chat provider settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers/{provider}/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: checkChatProviderConnection
+      summary: Check chat provider configuration
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - name: account
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 32
+            pattern: ^[a-z0-9_]+$
+          description: Named credential alias. Omit to use the default account.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProviderSettingsInput'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}/model-discovery:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: discoverAiProviderModels
+      summary: Refresh the AI provider model catalog
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Refresh the AI provider model catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/installation/codex/connection:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getCodexConnection
+      summary: Read the installation Codex connection
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read the installation Codex connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodexConnection'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteCodexConnection
+      summary: Disconnect the installation Codex account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/installation/codex/connection-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: checkCodexConnection
+      summary: Verify the installation Codex credentials
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/installation/codex/device-attempts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: createCodexDeviceAttempt
+      summary: Start device authorization for the installation
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The human completes the challenge in their browser. The attempt expires after 15 minutes or when the provider challenge expires.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: (^|, *)no-store(,|$)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodexDeviceAttempt'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      description: Device attempt replays expire after 15 minutes.
+  /workspaces/{workspace}/installation/codex/device-attempts/{attempt}/poll:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: attempt
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: pollCodexDeviceAttempt
+      summary: Check and complete a Codex device attempt
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Poll no faster than poll_interval_seconds. Only the initiating operator can check its attempt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodexDevicePoll'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/memory/settings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMemorySettings
+      summary: Read workspace memory settings
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read workspace memory settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryModelSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateMemorySettings
+      summary: Update workspace memory settings
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryModelSettingsPatch'
+      responses:
+        '200':
+          description: Update workspace memory settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryModelSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/embedding-models:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listEmbeddingModels
+      summary: List available embedding models
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List available embedding models.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryModelPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/reranking-models:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRerankingModels
+      summary: List available reranking models
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List available reranking models.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemoryModelPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ollama/status:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getOllamaStatus
+      summary: Read Ollama availability and installed models
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read Ollama availability and installed models.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OllamaStatus'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ollama/model-pulls:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: pullOllamaModel
+      summary: Download a model through the configured Ollama runtime
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OllamaPullInput'
+      responses:
+        '200':
+          description: SSE progress and a terminal success or failure frame.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Each data frame contains one JSON OllamaPullEvent, terminated by a blank line. The final event sets done to true and indicates success or failure.
+          x-event-schema:
+            oneOf:
+              - type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                  completed:
+                    type: integer
+                    minimum: 0
+                  total:
+                    type: integer
+                    minimum: 1
+                  percent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+              - type: object
+                additionalProperties: false
+                required:
+                  - status
+                  - done
+                  - success
+                properties:
+                  status:
+                    type: string
+                    const: success
+                  done:
+                    type: boolean
+                    const: true
+                  success:
+                    type: boolean
+                    const: true
+                  completed:
+                    type: integer
+                    minimum: 0
+                  total:
+                    type: integer
+                    minimum: 1
+                  percent:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+              - type: object
+                additionalProperties: false
+                required:
+                  - done
+                  - success
+                  - error
+                properties:
+                  done:
+                    type: boolean
+                    const: true
+                  success:
+                    type: boolean
+                    const: false
+                  error:
+                    type: string
+          headers:
+            X-Accel-Buffering:
+              required: true
+              schema:
+                type: string
+                const: 'no'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/diagnostics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getTelegramDiagnostics
+      summary: Read Telegram health and repair counts
+      tags:
+        - Integrations
+      responses:
+        '200':
+          description: Read Telegram health and repair counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramDiagnostics'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/health-check:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: checkTelegramHealth
+      summary: Refresh Telegram bot health
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Refresh Telegram bot health.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramBotProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/profile-sync:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: syncTelegramProfile
+      summary: Republish Telegram commands and bot profile
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Republish Telegram commands and bot profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramBotProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/webhook:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    put:
+      operationId: registerTelegramWebhook
+      summary: Register the Telegram webhook for this installation
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Register the Telegram webhook for this installation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramBotProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/webhook/secret-rotation:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: rotateTelegramWebhookSecret
+      summary: Rotate the webhook secret and update Telegram
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: Rotate the webhook secret and update Telegram.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramBotProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/test-deliveries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: createTelegramTestDelivery
+      summary: Send a diagnostic message to a known private Telegram chat
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The delivery is recorded even if Telegram rejects the send. Inspect its status before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramTestDelivery'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/repairs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: repairTelegramState
+      summary: Repair Telegram runtime state
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramRepairInput'
+      responses:
+        '200':
+          description: Repair Telegram runtime state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramDiagnostics'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/receipts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTelegramReceipts
+      summary: List recent Telegram webhook receipts
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List recent Telegram webhook receipts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramReceiptPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTelegramDeliveries
+      summary: List recent Telegram deliveries
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List recent Telegram deliveries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramDeliveryPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/receipts/{receipt}/replay:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: receipt
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: replayTelegramReceipt
+      summary: Replay a workspace Telegram webhook receipt
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/telegram/deliveries/{delivery}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: delivery
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    post:
+      operationId: retryTelegramDelivery
+      summary: Retry a workspace Telegram delivery
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}/accounts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: listAiProviderAccounts
+      summary: List AiProvider accounts
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List AiProvider accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccountPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createAiProviderAccount
+      summary: Create a named AiProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProviderAccountInput'
+      responses:
+        '201':
+          description: Create a named AiProvider account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}/accounts/{alias}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: deleteAiProviderAccount
+      summary: Delete a named AiProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/ai-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    put:
+      operationId: setDefaultAiProviderAccount
+      summary: Make a named AiProvider account the default
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers/{provider}/accounts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: listWebProviderAccounts
+      summary: List WebProvider accounts
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List WebProvider accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccountPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createWebProviderAccount
+      summary: Create a named WebProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProviderAccountInput'
+      responses:
+        '201':
+          description: Create a named WebProvider account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers/{provider}/accounts/{alias}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: deleteWebProviderAccount
+      summary: Delete a named WebProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/web-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    put:
+      operationId: setDefaultWebProviderAccount
+      summary: Make a named WebProvider account the default
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers/{provider}/accounts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: listChatProviderAccounts
+      summary: List ChatProvider accounts
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: List ChatProvider accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccountPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createChatProviderAccount
+      summary: Create a named ChatProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProviderAccountInput'
+      responses:
+        '201':
+          description: Create a named ChatProvider account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderAccount'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers/{provider}/accounts/{alias}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    delete:
+      operationId: deleteChatProviderAccount
+      summary: Delete a named ChatProvider account
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/chat-providers/{provider}/accounts/{alias}/default:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - name: alias
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    put:
+      operationId: setDefaultChatProviderAccount
+      summary: Make a named ChatProvider account the default
+      tags:
+        - Integrations
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Command completed.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -13389,6 +15532,1019 @@ components:
           format: uri
           pattern: ^https?://
           description: Public HTTP or HTTPS iCalendar URL. Maximum 2 MiB.
+    GatewaySettings:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - enabled_models
+      properties:
+        enabled:
+          type: boolean
+        enabled_models:
+          type: array
+          items:
+            type: string
+            minLength: 1
+    GatewayKeyScopes:
+      type: object
+      additionalProperties: false
+      required:
+        - actions
+        - models
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - models.list
+              - chat.completions
+              - embeddings
+          minItems: 1
+        models:
+          type: array
+          items:
+            type: string
+            maxLength: 255
+            minLength: 1
+          minItems: 1
+    GatewayKey:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - masked_key
+        - scopes
+        - created_by_user_id
+        - last_used_at
+        - expires_at
+        - revoked_at
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        masked_key:
+          type: string
+        scopes:
+          $ref: '#/components/schemas/GatewayKeyScopes'
+        created_by_user_id:
+          type:
+            - string
+            - 'null'
+        last_used_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        expires_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    GatewayKeyPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GatewayKey'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    GatewayKeyScopeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - models.list
+              - chat.completions
+              - embeddings
+          minItems: 1
+        models:
+          type: array
+          items:
+            type: string
+            maxLength: 255
+            minLength: 1
+          minItems: 1
+    IssueGatewayKeyInput:
+      type: object
+      additionalProperties: false
+      not:
+        required:
+          - expires_in_days
+          - expires_at
+        properties:
+          expires_in_days:
+            type: integer
+          expires_at:
+            type: string
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        expires_in_days:
+          type: integer
+          minimum: 1
+          description: Must not exceed the installation key lifetime limit.
+        expires_at:
+          type: string
+          format: date-time
+          description: Future instant within the installation key lifetime limit.
+        scopes:
+          $ref: '#/components/schemas/GatewayKeyScopeInput'
+    IssuedGatewayKey:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - masked_key
+        - scopes
+        - created_by_user_id
+        - last_used_at
+        - expires_at
+        - revoked_at
+        - created_at
+        - key
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        masked_key:
+          type: string
+        scopes:
+          $ref: '#/components/schemas/GatewayKeyScopes'
+        created_by_user_id:
+          type:
+            - string
+            - 'null'
+        last_used_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        expires_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        key:
+          type: string
+          description: New bearer credential shown only at creation.
+    McpToolSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+    McpServer:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - url
+        - enabled
+        - auth_type
+        - auth_configured
+        - auth_last_four
+        - header_name
+        - icon
+        - description
+        - timeout
+        - tools
+        - tools_discovered_at
+        - tools_stale
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        slug:
+          type: string
+        url:
+          type:
+            - string
+            - 'null'
+          description: Null when the stored URL contains private query, fragment, or user information.
+        enabled:
+          type: boolean
+        auth_type:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        auth_configured:
+          type: boolean
+        auth_last_four:
+          type:
+            - string
+            - 'null'
+        header_name:
+          type:
+            - string
+            - 'null'
+        icon:
+          type:
+            - string
+            - 'null'
+        description:
+          type:
+            - string
+            - 'null'
+        timeout:
+          type: integer
+        tools:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpToolSummary'
+        tools_discovered_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        tools_stale:
+          type: boolean
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    McpServerPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpServer'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    McpAuthInput:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+        header_name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        header_value:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+    McpServerInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - url
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        auth_type:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        auth_config:
+          $ref: '#/components/schemas/McpAuthInput'
+        timeout:
+          type: integer
+          minimum: 5
+          maximum: 300
+        icon:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+    McpDraftConnection:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        auth_type:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        auth_config:
+          $ref: '#/components/schemas/McpAuthInput'
+        timeout:
+          type: integer
+          minimum: 5
+          maximum: 300
+    McpServerPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        auth_type:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        auth_config:
+          $ref: '#/components/schemas/McpAuthInput'
+        timeout:
+          type: integer
+          minimum: 5
+          maximum: 300
+        icon:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+        enabled:
+          type: boolean
+    McpConnectionOverrides:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        auth_type:
+          type: string
+          enum:
+            - none
+            - bearer
+            - header
+        auth_config:
+          $ref: '#/components/schemas/McpAuthInput'
+        timeout:
+          type: integer
+          minimum: 5
+          maximum: 300
+    ProviderField:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - type
+        - label
+        - required
+        - placeholder
+        - hint
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+          enum:
+            - secret
+            - url
+            - text
+            - string_list
+            - oauth_connect
+            - boolean
+            - number
+        label:
+          type: string
+        required:
+          type: boolean
+        placeholder:
+          type:
+            - string
+            - 'null'
+        hint:
+          type:
+            - string
+            - 'null'
+    ProviderFieldValue:
+      oneOf:
+        - type:
+            - string
+            - 'null'
+        - type: boolean
+        - type: number
+        - type: array
+          items:
+            type: string
+    ProviderSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - icon
+        - api_format
+        - api_key_url
+        - models
+        - enabled
+        - configured
+        - fields
+        - config
+        - credentials
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        description:
+          type: string
+        icon:
+          type: string
+        api_format:
+          type:
+            - string
+            - 'null'
+        api_key_url:
+          type:
+            - string
+            - 'null'
+        models:
+          type: object
+          additionalProperties:
+            type: string
+        enabled:
+          type: boolean
+        configured:
+          type: boolean
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderField'
+        config:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ProviderFieldValue'
+        credentials:
+          type: object
+          additionalProperties:
+            type: boolean
+    ProviderSettingsPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderSettings'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    ProviderSettingsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled:
+          type: boolean
+        config:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ProviderFieldValue'
+          description: Keys must belong to this provider definition. Omit a credential to keep it. Null clears an override.
+    CodexConnection:
+      type: object
+      additionalProperties: false
+      required:
+        - authenticated
+        - email
+        - account_id
+        - expires_at
+        - updated_at
+        - expired
+        - models
+      properties:
+        authenticated:
+          type: boolean
+        email:
+          type:
+            - string
+            - 'null'
+        account_id:
+          type:
+            - string
+            - 'null'
+        expires_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        updated_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        expired:
+          type: boolean
+        models:
+          type: object
+          additionalProperties:
+            type: string
+    CodexDeviceAttempt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - user_code
+        - verification_url
+        - poll_interval_seconds
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        user_code:
+          type: string
+        verification_url:
+          type: string
+          format: uri
+        poll_interval_seconds:
+          type: integer
+          minimum: 1
+    CodexDevicePoll:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - complete
+    MemoryModelSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - memory_embedding_model
+        - memory_summary_model
+        - memory_reranking_model
+        - memory_compaction_enabled
+        - memory_reranking_enabled
+        - model_context_windows
+      properties:
+        memory_embedding_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_summary_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_reranking_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_compaction_enabled:
+          type: boolean
+        memory_reranking_enabled:
+          type: boolean
+        model_context_windows:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+          maxProperties: 250
+    MemoryModelSettingsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        memory_embedding_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_summary_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_reranking_model:
+          type: string
+          minLength: 1
+          maxLength: 255
+        memory_compaction_enabled:
+          type: boolean
+        memory_reranking_enabled:
+          type: boolean
+        model_context_windows:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+          maxProperties: 250
+    MemoryModel:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - provider
+        - provider_name
+        - model
+        - name
+        - configured
+        - type
+        - downloaded
+        - size
+        - parameters
+        - memory
+        - dimensions
+        - context
+        - description
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        provider:
+          type: string
+        provider_name:
+          type: string
+        model:
+          type: string
+        name:
+          type: string
+        configured:
+          type: boolean
+        type:
+          type: string
+          enum:
+            - cloud
+            - local
+            - llm
+        downloaded:
+          type:
+            - boolean
+            - 'null'
+        size:
+          type:
+            - string
+            - 'null'
+        parameters:
+          type:
+            - string
+            - 'null'
+        memory:
+          type:
+            - string
+            - 'null'
+        dimensions:
+          type:
+            - integer
+            - 'null'
+        context:
+          type:
+            - integer
+            - string
+            - 'null'
+        description:
+          type:
+            - string
+            - 'null'
+    MemoryModelPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemoryModel'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    OllamaStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - online
+        - models
+      properties:
+        online:
+          type: boolean
+        models:
+          type: array
+          items:
+            type: string
+    OllamaPullInput:
+      type: object
+      additionalProperties: false
+      required:
+        - model
+      properties:
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+    TelegramBotProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - bot_id
+        - bot_username
+        - webhook_url
+        - health_status
+        - command_sync_status
+        - profile_sync_status
+        - pending_update_count
+        - last_health_checked_at
+      properties:
+        bot_id:
+          type:
+            - string
+            - 'null'
+        bot_username:
+          type:
+            - string
+            - 'null'
+        webhook_url:
+          type:
+            - string
+            - 'null'
+        health_status:
+          type:
+            - string
+            - 'null'
+        command_sync_status:
+          type:
+            - string
+            - 'null'
+        profile_sync_status:
+          type:
+            - string
+            - 'null'
+        pending_update_count:
+          type:
+            - integer
+            - 'null'
+        last_health_checked_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    TelegramDiagnostics:
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - failed_receipts_24h
+        - failed_deliveries_24h
+        - stale_health_profile
+        - repair_candidate_count
+      properties:
+        profile:
+          $ref: '#/components/schemas/TelegramBotProfile'
+        failed_receipts_24h:
+          type: integer
+        failed_deliveries_24h:
+          type: integer
+        stale_health_profile:
+          type: boolean
+        repair_candidate_count:
+          type: integer
+    TelegramDelivery:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - chat_id
+        - telegram_message_id
+        - method
+        - status
+        - attempts
+        - created_at
+        - sent_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        chat_id:
+          type: string
+        telegram_message_id:
+          type:
+            - string
+            - 'null'
+        method:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        attempts:
+          type: integer
+        created_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        sent_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    TelegramTestDelivery:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - delivery
+      properties:
+        target:
+          type: string
+        delivery:
+          $ref: '#/components/schemas/TelegramDelivery'
+    TelegramRepairInput:
+      type: object
+      additionalProperties: false
+      properties:
+        actions:
+          type: array
+          items:
+            type: string
+            enum:
+              - expire_interactions
+              - repair_conversations
+              - repair_webhook
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+    TelegramReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - update_id
+        - update_type
+        - status
+        - retry_count
+        - received_at
+        - processed_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        update_id:
+          type: string
+        update_type:
+          type:
+            - string
+            - 'null'
+        status:
+          type: string
+        retry_count:
+          type: integer
+        received_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        processed_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+    TelegramReceiptPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramReceipt'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    TelegramDeliveryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TelegramDelivery'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    ProviderAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - alias
+        - enabled
+        - configured
+        - is_default
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        alias:
+          type: string
+          maxLength: 32
+        enabled:
+          type: boolean
+        configured:
+          type: boolean
+        is_default:
+          type: boolean
+    ProviderAccountPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderAccount'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    CreateProviderAccountInput:
+      type: object
+      additionalProperties: false
+      required:
+        - alias
+      properties:
+        alias:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: ^[a-z0-9_]+$
     Inviter:
       type: object
       additionalProperties: false

@@ -71,15 +71,15 @@ class IntegrationConnectionTester
             return new IntegrationConnectionTestResult(false, error: 'AI provider not found', status: 404);
         }
 
+        $setting = $this->accounts->findSetting($id, $this->accounts->accountFromRequest($request));
         $apiKey = $request->input('apiKey');
         if (! $apiKey || str_contains((string) $apiKey, '*')) {
-            $setting = $this->accounts->findSetting($id, $this->accounts->accountFromRequest($request));
             $apiKey = $setting?->getConfigValue('api_key');
         }
 
         $format = $available[$id]['api_format'] ?? null;
-        $url = $request->input('url') ?: ($available[$id]['default_url'] ?? '');
-        $model = $request->input('defaultModel') ?: array_key_first($available[$id]['models'] ?? []);
+        $url = $request->input('url') ?: ($setting?->getConfigValue('url') ?: ($available[$id]['default_url'] ?? ''));
+        $model = $request->input('defaultModel') ?: ($setting?->getConfigValue('default_model') ?: array_key_first($available[$id]['models'] ?? []));
 
         return $this->models->test($id, $apiKey, $url, $model, $format);
     }

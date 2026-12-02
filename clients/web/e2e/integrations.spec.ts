@@ -39,7 +39,6 @@ test('edits an MCP server and issues and revokes an AI Gateway key', async ({ pa
   await expect(gateway.getByText('Copy your API key now')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(gateway).toBeHidden()
-  await page.reload()
   await expect(page.getByText(keyName, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: `Revoke ${keyName}` }).click()
   await expect(page.getByText(keyName, { exact: true })).toBeHidden()

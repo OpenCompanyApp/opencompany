@@ -659,7 +659,7 @@
     <!-- AI Gateway Config Modal -->
     <AiGatewayConfigModal
       v-model:open="showAiGatewayConfigModal"
-      @saved="loadApiKeys"
+      @keys-changed="loadApiKeys"
     />
 
     <!-- MCP Server Config Modal -->

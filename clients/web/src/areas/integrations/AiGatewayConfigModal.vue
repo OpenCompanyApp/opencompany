@@ -293,6 +293,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
   saved: [{ enabled: boolean; configured: boolean }]
+  keysChanged: []
 }>()
 
 interface AvailableModel {
@@ -456,6 +457,7 @@ const createKey = async () => {
     showCreateKey.value = false
     newKeyName.value = ''
     await loadApiKeys()
+    emit('keysChanged')
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Failed to create API key.'
   } finally {
@@ -467,6 +469,7 @@ const revokeKey = async (id: string) => {
   try {
     await mutations.revokeKey(id)
     apiKeys.value = apiKeys.value.filter(k => k.id !== id)
+    emit('keysChanged')
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : 'Failed to revoke key.'
   }
