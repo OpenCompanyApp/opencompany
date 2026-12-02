@@ -438,7 +438,7 @@ async fn disk_configuration_remains_private_and_a_team_cannot_purge_without_appr
     let reviewed = contract(
         &reviewed,
         "post",
-        "/workspaces/{workspace}/approvals/{approval}/decision",
+        "/workspaces/{workspace}/approvals/{approval}/decide",
         200,
     );
     assert!(reviewed["purge"]["completed_at"].is_string());
@@ -674,7 +674,7 @@ async fn approved_file_purge_retries_the_original_storage_claim(app: Application
         .header("Idempotency-Key", "propose-interrupted-purge")
         .await;
     let proposed = contract(&proposed, "delete", &format!("{FILE}/purge"), 202);
-    let path = "/workspaces/{workspace}/approvals/{approval}/decision";
+    let path = "/workspaces/{workspace}/approvals/{approval}/decide";
     let respond = || {
         as_actor(
             app.post(proposed["decision_url"].as_str().unwrap()),

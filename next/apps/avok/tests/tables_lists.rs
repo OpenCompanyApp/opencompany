@@ -1180,7 +1180,7 @@ async fn approved_table_purge_checks_the_trash_visit_and_removes_only_that_targe
         conforms(
             &decision,
             "post",
-            "/workspaces/{workspace}/approvals/{approval}/decision",
+            "/workspaces/{workspace}/approvals/{approval}/decide",
             status,
         );
         if status == 200 {
