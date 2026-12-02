@@ -1756,6 +1756,23 @@ paths:
           $ref: '#/components/schemas/Id'
     get:
       operationId: downloadChatAttachment
+      description: Uploaded bytes are private. Send a session cookie or use the complete signed URL. Signed redemption rechecks the issuer's current channel access and staged-file ownership.
+      parameters:
+        - name: actor
+          in: query
+          schema:
+            $ref: '#/components/schemas/Id'
+          description: Issuer ID included in a signed URL.
+        - name: expires
+          in: query
+          schema:
+            type: integer
+          description: Expiration in Unix seconds included in a signed URL.
+        - name: signature
+          in: query
+          schema:
+            type: string
+          description: Signature included in a signed URL.
       summary: Download a channel attachment
       tags:
         - Chat
@@ -1767,6 +1784,11 @@ paths:
               required: true
               schema:
                 type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Private response which must not be stored.
             X-Content-Type-Options:
               required: true
               schema:
@@ -1789,16 +1811,6 @@ paths:
       security:
         - {}
         - sessionCookie: []
-      parameters:
-        - name: signature
-          in: query
-          schema:
-            type: string
-        - name: expires
-          in: query
-          schema:
-            type: integer
-      description: A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream.
   /workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1814,6 +1826,7 @@ paths:
           $ref: '#/components/schemas/Id'
     post:
       operationId: createChatAttachmentDownloadUrl
+      description: The URL expires after five minutes and ceases to authorize downloads when the issuer loses access.
       summary: Issue a short-lived URL for an attachment
       tags:
         - Chat
@@ -2698,6 +2711,7 @@ paths:
       - $ref: '#/components/parameters/AttachmentId'
     get:
       operationId: downloadDocumentAttachment
+      description: Uploads are stored privately and served only after authorization on the owning document.
       summary: Download an attachment with an authorized session
       tags:
         - Documents
@@ -2758,7 +2772,7 @@ paths:
       tags:
         - Documents
       security: []
-      description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl.
+      description: Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl. Redemption rechecks the issuer's current read access to the document.
       parameters:
         - $ref: '#/components/parameters/AttachmentGrantActor'
         - $ref: '#/components/parameters/AttachmentGrantExpires'
@@ -3531,7 +3545,7 @@ paths:
       summary: Check connectivity to the disk
       tags:
         - Files
-      description: Requires settings.update.
+      description: Requires settings.update. The storage egress policy applies to this test and to file operations. Disallowed destinations fail the connection test with validation_failed.
       parameters:
         - $ref: '#/components/parameters/Csrf'
       responses:
@@ -14840,7 +14854,7 @@ components:
         metadata:
           type: object
           additionalProperties: true
-          description: Tool-specific arguments and result, with optional duration, icon and tool name.
+          description: Tool-specific arguments and result, with optional duration, icon and tool name. Recognized credentials are redacted recursively.
     ChatResponseTask:
       type: object
       additionalProperties: false
@@ -14891,7 +14905,7 @@ components:
             $ref: '#/components/schemas/ChatResponseStep'
         result:
           type: object
-          description: Token counters, execution timings, and optional error for this response.
+          description: Token counters, execution timings, and an optional error with recognized credentials redacted.
           properties:
             prompt_tokens:
               type:
@@ -15796,6 +15810,7 @@ components:
           minLength: 1
           writeOnly: true
         endpoint:
+          description: Custom HTTP or HTTPS S3 endpoint without embedded credentials or query parameters. Private destinations require an operator allowlist.
           type:
             - string
             - 'null'
@@ -15803,6 +15818,7 @@ components:
           minLength: 1
           writeOnly: true
         host:
+          description: SFTP hostname or IP address. Private destinations require an operator allowlist.
           type: string
           maxLength: 16384
           minLength: 1
@@ -15825,6 +15841,7 @@ components:
           minLength: 1
           writeOnly: true
         private_key:
+          description: Inline PEM or OpenSSH private key.
           type: string
           maxLength: 16384
           minLength: 1
@@ -20652,6 +20669,7 @@ components:
           items:
             $ref: '#/components/schemas/WorkBridgeCall'
     WorkStepMetadata:
+      description: Tool metadata with recognized credentials redacted recursively.
       type: object
       additionalProperties: true
       properties:

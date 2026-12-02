@@ -68,14 +68,18 @@ class WorkspaceStorageEgressTest extends TestCase
 
     public function test_allowlist_is_operator_owned_and_cannot_enable_metadata(): void
     {
-        $trusted = $this->disk('sftp', ['host' => '10.0.0.2', 'username' => 'remote']);
+        $trusted = $this->disk('sftp', [
+            'host' => '10.0.0.2', 'username' => 'remote',
+            // Older callers could persist arbitrary config keys.
+            'driver' => 'local',
+        ]);
         $blocked = $this->disk('s3', [
             'endpoint' => 'https://[fd00:ec2:0:0:0:0:0:254]', 'key' => 'fixture-key', 'secret' => 'fixture-secret',
             'region' => 'us-east-1', 'bucket' => 'workspace-files',
         ]);
 
         config(['filesystems.workspace_storage.allowed_private_targets' => ['10.0.0.0/8', 'fd00::/8']]);
-        $this->assertInstanceOf(\Illuminate\Filesystem\FilesystemAdapter::class, $trusted->buildFilesystem());
+        $this->assertInstanceOf(\League\Flysystem\PhpseclibV3\SftpAdapter::class, $trusted->buildFilesystem()->getAdapter());
         $this->expectException(ValidationException::class);
         app(ManageWorkspaceDisks::class)->testConnection($blocked);
     }

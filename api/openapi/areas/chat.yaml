@@ -527,14 +527,6 @@ paths:
       security:
         - {}
         - sessionCookie: []
-      parameters:
-        - name: signature
-          in: query
-          schema: {type: string}
-        - name: expires
-          in: query
-          schema: {type: integer}
-      description: "A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream."
   /workspaces/{workspace}/channels/{channel}/attachments/{attachment}/download-url:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}

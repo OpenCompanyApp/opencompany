@@ -807,7 +807,7 @@ export interface paths {
         };
         /**
          * Download a channel attachment
-         * @description A session with channel access or a valid signature and expiry is required. Signed links expire after five minutes. Content-Type is application/octet-stream.
+         * @description Uploaded bytes are private. Send a session cookie or use the complete signed URL. Signed redemption rechecks the issuer's current channel access and staged-file ownership.
          */
         get: operations["downloadChatAttachment"];
         put?: never;
@@ -832,7 +832,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue a short-lived URL for an attachment */
+        /**
+         * Issue a short-lived URL for an attachment
+         * @description The URL expires after five minutes and ceases to authorize downloads when the issuer loses access.
+         */
         post: operations["createChatAttachmentDownloadUrl"];
         delete?: never;
         options?: never;
@@ -1230,7 +1233,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Download an attachment with an authorized session */
+        /**
+         * Download an attachment with an authorized session
+         * @description Uploads are stored privately and served only after authorization on the owning document.
+         */
         get: operations["downloadDocumentAttachment"];
         put?: never;
         post?: never;
@@ -1276,7 +1282,7 @@ export interface paths {
         };
         /**
          * Redeem an attachment download URL
-         * @description Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl.
+         * @description Requires the complete signed URL returned by createDocumentAttachmentDownloadUrl. Redemption rechecks the issuer's current read access to the document.
          */
         get: operations["redeemDocumentAttachmentDownloadUrl"];
         put?: never;
@@ -1607,7 +1613,7 @@ export interface paths {
         put?: never;
         /**
          * Check connectivity to the disk
-         * @description Requires settings.update.
+         * @description Requires settings.update. The storage egress policy applies to this test and to file operations. Disallowed destinations fail the connection test with validation_failed.
          */
         post: operations["testWorkspaceStorageDisk"];
         delete?: never;
@@ -5955,7 +5961,7 @@ export interface components {
             description: string;
             status: string;
             step_type: string;
-            /** @description Tool-specific arguments and result, with optional duration, icon and tool name. */
+            /** @description Tool-specific arguments and result, with optional duration, icon and tool name. Recognized credentials are redacted recursively. */
             metadata: {
                 [key: string]: unknown;
             };
@@ -5973,7 +5979,7 @@ export interface components {
             /** Format: date-time */
             completed_at: string | null;
             steps: components["schemas"]["ChatResponseStep"][];
-            /** @description Token counters, execution timings, and optional error for this response. */
+            /** @description Token counters, execution timings, and an optional error with recognized credentials redacted. */
             result: {
                 prompt_tokens?: number | null;
                 completion_tokens?: number | null;
@@ -6260,11 +6266,14 @@ export interface components {
             secret?: string;
             region?: string;
             bucket?: string;
+            /** @description Custom HTTP or HTTPS S3 endpoint without embedded credentials or query parameters. Private destinations require an operator allowlist. */
             endpoint?: string | null;
+            /** @description SFTP hostname or IP address. Private destinations require an operator allowlist. */
             host?: string;
             port?: string | null;
             username?: string;
             password?: string;
+            /** @description Inline PEM or OpenSSH private key. */
             private_key?: string;
             passphrase?: string;
             root?: string | null;
@@ -7750,6 +7759,7 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description Tool metadata with recognized credentials redacted recursively. */
         WorkStepMetadata: {
             tool?: string;
             tool_name?: string;
@@ -10040,8 +10050,12 @@ export interface operations {
     downloadChatAttachment: {
         parameters: {
             query?: {
-                signature?: string;
+                /** @description Issuer ID included in a signed URL. */
+                actor?: components["schemas"]["Id"];
+                /** @description Expiration in Unix seconds included in a signed URL. */
                 expires?: number;
+                /** @description Signature included in a signed URL. */
+                signature?: string;
             };
             header?: never;
             path: {
@@ -10058,6 +10072,8 @@ export interface operations {
             200: {
                 headers: {
                     "Content-Disposition": string;
+                    /** @description Private response which must not be stored. */
+                    "Cache-Control": string;
                     "X-Content-Type-Options": string;
                     [name: string]: unknown;
                 };
