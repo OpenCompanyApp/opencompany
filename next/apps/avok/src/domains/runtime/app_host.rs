@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use laravel::{config::Env, crypt::Encrypter, http::StatusCode, str::Uuid};
-use net::{NetPolicy, SafeClient};
+use net::SafeClient;
 use opencompany_ai::{AssistantPart, Catalog, Credentials, Message, ToolCall};
 use opencompany_authz::{Decision, facts::ToolContext as PolicyContext};
 use serde_json::{Value, json};
@@ -73,13 +73,14 @@ impl RuntimeDefaults {
         self: Arc<Self>,
         encrypter: Encrypter,
         events: EventLog,
+        network: Arc<SafeClient>,
         codex: Arc<dyn CodexCredentials>,
         memory: Option<Arc<dyn MemorySource>>,
     ) -> laravel::Result<AppHost> {
         Ok(AppHost {
             catalog: Catalog::bundled()?,
             defaults: self,
-            network: SafeClient::new(NetPolicy::new())?,
+            network,
             encrypter,
             events,
             codex,
@@ -103,7 +104,7 @@ impl CodexCredentials for DisconnectedCodex {
 pub(crate) struct AppHost {
     catalog: Catalog,
     defaults: Arc<RuntimeDefaults>,
-    network: SafeClient,
+    network: Arc<SafeClient>,
     encrypter: Encrypter,
     events: EventLog,
     codex: Arc<dyn CodexCredentials>,
