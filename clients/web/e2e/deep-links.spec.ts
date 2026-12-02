@@ -148,3 +148,26 @@ test('password reset reads the email and token from the email-link URL', async (
   await page.getByRole('button', { name: 'Reset password' }).click()
   await expect(page.getByText(/token is invalid/i)).toBeVisible()
 })
+
+test('table directory links keep the table on reload and report a missing table', async ({ page }) => {
+  await signIn(page, spa + workspace + '/tables')
+  await page.getByRole('link', { name: /Reference Inventory/ }).click()
+  const name = page.getByText('Reference Inventory', { exact: true })
+  await expect(name).toBeVisible()
+  await page.reload()
+  await expect(name).toBeVisible()
+  await page.goto(spa + workspace + '/tables/' + missingId)
+  await expect(page.getByRole('alert')).toHaveText('Table not found.')
+})
+
+test('routine editor links keep the routine on reload and report a missing routine', async ({ page }) => {
+  await signIn(page, spa + workspace + '/routines')
+  await page.getByRole('button', { name: 'Actions for Archived script fixture' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const routine = page.getByRole('textbox', { name: 'Routine name' })
+  await expect(routine).toHaveValue('Archived script fixture')
+  await page.reload()
+  await expect(routine).toHaveValue('Archived script fixture')
+  await page.goto(spa + workspace + '/routines/' + missingId + '/edit')
+  await expect(page.getByRole('alert')).toHaveText('Routine not found.')
+})

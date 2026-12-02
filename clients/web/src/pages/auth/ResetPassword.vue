@@ -60,7 +60,7 @@ async function submit() {
         autocomplete="new-password"
       />
 
-      <p v-if="form.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ form.message.value }}</p>
+      <p v-if="form.errors.token || form.message.value" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ form.errors.token || form.message.value }}</p>
 
       <Button
         type="submit"

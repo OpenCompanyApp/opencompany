@@ -14,13 +14,13 @@ The same route can be opened from search, a bookmark, or an external handoff.
 | Command palette workspace search, document | `/w/:ws/docs?document=:id`. The tree uses the same query when the user selects a document or folder. |
 | Command palette workspace search, task | `/w/:ws/tasks/:id` |
 | Command palette workspace search, human | `/w/:ws/profile/:id` |
-| Command palette workspace search, agent and agent shortcuts, agent rail, organization chart and manager/report links | `/w/:ws/agent/:id` |
+| Command palette workspace search, agent and agent shortcuts, agent rail, organization chart, manager/report links, Lists assignee, collaborator and comment author links | `/w/:ws/agent/:id` |
 | Shell, palette, user menu and keyboard shortcuts | Selected workspace root, named area landing, own profile, or create-workspace page. New channel and New Document use the one-shot `action` query on Chat and Docs. |
 | Agent and person profiles, Send Message | `/w/:ws/chat?dm=:person`, resolved to `chat?channel=:id`. Chat also accepts `agent=:id` as an agent-only alias. |
 | Chat task, approval and runtime cards | `/w/:ws/tasks/:id` or `/w/:ws/approvals/:id` |
 | Tasks and child-task rows, approval list, Activity subject rows, routine-run task links | Path detail for task, approval or agent, or `chat?channel=:id` for a channel subject. |
 | Task detail cross-links | Agent detail, `/w/:ws/routines/:id/edit`, or `chat?channel=:id`. |
-| Developer Tools, Code Console and routine editor shortcuts | Named area or tool landing. Tool connection management links to Integrations. |
+| Developer Tools, Code Console and routine editor shortcuts | Named area or tool landing. Code execution detail opens Code Console with a session-local draft. Tool connection management links to Integrations. |
 | Tables and routine lists | `/w/:ws/tables/:id`, `/w/:ws/routines/:id/edit`, or `/w/:ws/routines/create`. |
 | Account notification API and realtime payload | `action_url` is an optional caller-provided value. The account SPA has a realtime topic and API contract, with no rendered inbox or notification-link producer in this port. |
 | Attachments, file downloads, storage media, calendar export and subscriptions | Download or feed URLs. These return content or redirect to an authorized download and have no SPA object-selection parameter. |

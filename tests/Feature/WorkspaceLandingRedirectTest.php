@@ -22,7 +22,7 @@ class WorkspaceLandingRedirectTest extends TestCase
 
         $this->actingAs($user)
             ->get('/')
-            ->assertRedirect("/w/{$this->workspace->slug}/chat");
+            ->assertRedirect("/next/w/{$this->workspace->slug}/chat");
     }
 
     public function test_legacy_workspace_root_and_dashboard_urls_redirect_to_chat(): void
@@ -33,11 +33,11 @@ class WorkspaceLandingRedirectTest extends TestCase
         // Old bookmarks: the bare workspace root used to render the Dashboard page.
         $this->actingAs($user)
             ->get("/w/{$slug}")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
 
         $this->actingAs($user)
             ->get("/w/{$slug}/dashboard")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
     }
 
     public function test_workload_page_is_gone(): void

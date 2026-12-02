@@ -93,7 +93,7 @@ Route::middleware(['auth', 'verified'])->get('/', function () {
     // Chat is the authenticated landing page (the old Dashboard page was removed
     // per docs/PRODUCT_DIRECTION.md "Nuclear decisions"); go straight there to
     // avoid an extra redirect hop through the workspace root.
-    return redirect()->route('chat', ['workspace_slug' => $workspace->slug]);
+    return redirect(SpaLinks::workspace($workspace->slug, ['chat']));
 })->name('home');
 
 // All workspace-scoped routes
@@ -112,13 +112,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         // the authenticated landing page. The Dashboard Inertia page was deleted
         // (Inertia is frozen); these redirects only keep old bookmarks/links from
         // 404ing. Do not reintroduce a page render here.
-        Route::get('/', function () {
-            return redirect()->route('chat', ['workspace_slug' => request()->route('workspace_slug')]);
-        });
-
-        Route::get('/dashboard', function () {
-            return redirect()->route('chat', ['workspace_slug' => request()->route('workspace_slug')]);
-        });
+        Route::get('/', fn () => $redirectToSpa('chat'));
+        Route::get('/dashboard', fn () => $redirectToSpa('chat'));
 
         // Chat
         Route::get('/chat', fn () => $redirectToSpa('chat'))->name('chat');
