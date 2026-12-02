@@ -3,8 +3,8 @@
 mod agents_people;
 mod docs;
 mod tables_lists;
-mod workspace_admin;
 mod work;
+mod workspace_admin;
 
 use laravel::str::Uuid;
 
