@@ -170,11 +170,11 @@ class ModelRuntimeCatalog
         }
     }
 
-    public function pullOllamaModel(string $model): StreamedResponse
+    public function pullOllamaModel(string $model, bool $redactErrors = false): StreamedResponse
     {
         $url = config('ai.providers.ollama.url', 'http://localhost:11434');
 
-        return response()->stream(function () use ($model, $url) {
+        return response()->stream(function () use ($model, $url, $redactErrors) {
             try {
                 $response = (new Client)->post($url.'/api/pull', [
                     'json' => ['model' => $model, 'stream' => true],
@@ -187,6 +187,9 @@ class ModelRuntimeCatalog
                 $buffer = '';
 
                 while (! $body->eof()) {
+                    if (connection_aborted()) {
+                        return;
+                    }
                     $buffer .= $body->read(8192);
 
                     while (($newlinePos = strpos($buffer, "\n")) !== false) {
@@ -202,6 +205,10 @@ class ModelRuntimeCatalog
                             continue;
                         }
 
+                        if (isset($data['error'])) {
+                            throw new \RuntimeException((string) $data['error']);
+                        }
+
                         $event = ['status' => $data['status'] ?? ''];
                         if (isset($data['completed'], $data['total']) && $data['total'] > 0) {
                             $event['completed'] = $data['completed'];
@@ -215,17 +222,23 @@ class ModelRuntimeCatalog
                         }
 
                         echo 'data: '.json_encode($event)."\n\n";
-                        ob_flush();
+                        if (ob_get_level() > 0) {
+                            ob_flush();
+                        }
                         flush();
+                        if ($event['done'] ?? false) {
+                            return;
+                        }
                     }
                 }
 
-                echo 'data: '.json_encode(['done' => true, 'success' => true])."\n\n";
-                ob_flush();
-                flush();
+                throw new \RuntimeException('The Ollama model pull closed before completion.');
             } catch (\Throwable $e) {
-                echo 'data: '.json_encode(['done' => true, 'success' => false, 'error' => $e->getMessage()])."\n\n";
-                ob_flush();
+                $message = $redactErrors ? 'Ollama could not complete the model pull.' : $e->getMessage();
+                echo 'data: '.json_encode(['done' => true, 'success' => false, 'error' => $message])."\n\n";
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
                 flush();
             }
         }, 200, [

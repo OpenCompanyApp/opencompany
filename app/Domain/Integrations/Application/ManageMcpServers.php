@@ -7,6 +7,7 @@ use App\Models\AgentPermission;
 use App\Models\McpServer;
 use App\Services\Mcp\McpClient;
 use App\Services\Mcp\McpToolProvider;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use App\Agents\Tools\External\ToolProviderRegistry;
@@ -29,10 +30,20 @@ class ManageMcpServers
      */
     public function list(): Collection
     {
-        return McpServer::forWorkspace()
-            ->orderBy('name')
-            ->get()
+        return $this->query()->get()
             ->map(fn (McpServer $server) => $this->format($server));
+    }
+
+    /** @return Builder<McpServer> */
+    public function query(): Builder
+    {
+        return McpServer::forWorkspace()->orderBy('name')->orderBy('id');
+    }
+
+    /** Resolve records through the active workspace, including for commands. */
+    public function find(string $id): McpServer
+    {
+        return McpServer::forWorkspace()->findOrFail($id);
     }
 
     /**
@@ -42,6 +53,20 @@ class ManageMcpServers
      * @return array{server: array<string, mixed>, warning?: string}
      */
     public function create(array $data): array
+    {
+        $result = $this->register($data);
+        $result['server'] = $this->format($result['server']);
+
+        return $result;
+    }
+
+    /**
+     * Persist the definition even when the remote server cannot be discovered.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{server: McpServer, warning?: string}
+     */
+    public function register(array $data): array
     {
         $server = McpServer::create([
             'id' => Str::uuid()->toString(),
@@ -62,12 +87,12 @@ class ManageMcpServers
             McpServerRegistrar::register(app(ToolProviderRegistry::class), $server->fresh());
         } catch (\Throwable $e) {
             return [
-                'server' => $this->format($server),
+                'server' => $server,
                 'warning' => 'Server created but tool discovery failed: '.$e->getMessage(),
             ];
         }
 
-        return ['server' => $this->format($server->fresh())];
+        return ['server' => $server->refresh()];
     }
 
     /**
@@ -77,7 +102,7 @@ class ManageMcpServers
      */
     public function show(string $id): array
     {
-        return $this->format(McpServer::forWorkspace()->findOrFail($id));
+        return $this->format($this->find($id));
     }
 
     /**
@@ -88,10 +113,20 @@ class ManageMcpServers
      */
     public function update(string $id, array $data): array
     {
-        $server = McpServer::forWorkspace()->findOrFail($id);
+        return $this->format($this->updateDefinition($id, $data));
+    }
+
+    /**
+     * Update the local definition and keep the process registry in sync.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function updateDefinition(string $id, array $data, bool $preserveLegacyMasks = true): McpServer
+    {
+        $server = $this->find($id);
         $updates = array_filter($data, fn (mixed $value) => $value !== null);
 
-        if (isset($updates['auth_config']) && is_array($updates['auth_config'])) {
+        if ($preserveLegacyMasks && isset($updates['auth_config']) && is_array($updates['auth_config'])) {
             foreach ($updates['auth_config'] as $key => $value) {
                 if (is_string($value) && str_contains($value, '*')) {
                     $existing = $server->auth_config ?? [];
@@ -101,9 +136,9 @@ class ManageMcpServers
         }
 
         $server->update($updates);
-        $this->syncRegistration($server->fresh());
+        $this->syncRegistration($server->refresh());
 
-        return $this->format($server->fresh());
+        return $server;
     }
 
     /**
@@ -111,7 +146,7 @@ class ManageMcpServers
      */
     public function delete(string $id): void
     {
-        $server = McpServer::forWorkspace()->findOrFail($id);
+        $server = $this->find($id);
         $appName = 'mcp_'.$server->slug;
 
         AgentPermission::where('scope_type', 'integration')
@@ -151,7 +186,7 @@ class ManageMcpServers
      */
     public function testConnection(string $id, array $overrides = []): array
     {
-        $server = McpServer::forWorkspace()->findOrFail($id);
+        $server = $this->find($id);
         $testServer = new McpServer([
             'url' => $overrides['url'] ?? $server->url,
             'auth_type' => $overrides['auth_type'] ?? $server->auth_type,
@@ -210,7 +245,7 @@ class ManageMcpServers
      */
     public function refreshTools(string $id): array
     {
-        $server = McpServer::forWorkspace()->findOrFail($id);
+        $server = $this->find($id);
         $tools = $this->refreshDiscoveryCache($server);
 
         return [
