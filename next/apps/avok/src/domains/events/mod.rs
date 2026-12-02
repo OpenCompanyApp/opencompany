@@ -2,6 +2,14 @@
 //! and explicitly separate private event data from the public summary.
 
 mod envelope;
+mod ephemeral;
+pub(crate) mod gateway;
+pub(crate) mod peer;
+mod replay;
+
+pub use ephemeral::{EphemeralError, PresenceChange};
+pub use gateway::Gateway;
+pub use replay::{AccessLoss, Decision, ReplayError, StreamAuthorization, replay};
 
 pub use envelope::{Causality, EventAudience, EventEnvelope, EventRoute};
 pub use opencompany_stream::{Actor, ActorType};
@@ -103,5 +111,28 @@ impl EventLog {
                 max_depth: self.max_depth,
             })
         }
+    }
+}
+impl EventLog {
+    /// Prune a retained prefix inside the maintenance transaction. A foreign
+    /// generation or future position leaves state untouched and returns false.
+    /// After commit the removed keys leave the log's deduplication window.
+    pub async fn prune_through(
+        &self,
+        scope: &WorkspaceScope,
+        through: Cursor,
+        tx: &mut WorkspaceTransaction<'_>,
+    ) -> laravel::Result<bool> {
+        event_store::prune_through(scope, through, tx).await
+    }
+
+    /// Retire the existing cursor namespace on a rebuild or restore. The new
+    /// fence and its history become visible only when the caller commits.
+    pub async fn rotate_generation(
+        &self,
+        scope: &WorkspaceScope,
+        tx: &mut WorkspaceTransaction<'_>,
+    ) -> laravel::Result<Cursor> {
+        event_store::rotate_generation(scope, tx).await
     }
 }

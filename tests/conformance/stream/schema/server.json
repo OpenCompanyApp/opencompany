@@ -6,7 +6,7 @@
         "id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             {
               "type": "null"
@@ -48,14 +48,14 @@
           "description": "Start a temporary agent reply identified by its run.",
           "properties": {
             "agent_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "kind": {
               "const": "stream_start",
               "type": "string"
             },
             "run_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -73,7 +73,7 @@
               "type": "string"
             },
             "segment_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -93,7 +93,7 @@
               "type": "string"
             },
             "segment_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -111,7 +111,7 @@
               "type": "string"
             },
             "segment_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -131,7 +131,7 @@
               "type": "string"
             },
             "segment_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -178,7 +178,7 @@
               "type": "string"
             },
             "user_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "user_name": {
               "type": "string"
@@ -241,7 +241,7 @@
               "type": "string"
             },
             "user_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             }
           },
           "required": [
@@ -254,7 +254,7 @@
           "description": "A frame is available through the authorized computer session API.",
           "properties": {
             "frame_id": {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             "kind": {
               "const": "frame_ready",
@@ -297,7 +297,7 @@
           "$ref": "#/$defs/Actor"
         },
         "causality_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "depth": {
           "format": "uint32",
@@ -306,7 +306,7 @@
           "type": "integer"
         },
         "id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "idempotency_key": {
           "type": [
@@ -315,12 +315,12 @@
           ]
         },
         "occurred_at": {
-          "$ref": "#/$defs/Timestamp"
+          "$ref": "#/$defs/StreamTimestamp"
         },
         "parent_event_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             {
               "type": "null"
@@ -329,12 +329,12 @@
         },
         "payload": true,
         "recorded_at": {
-          "$ref": "#/$defs/Timestamp"
+          "$ref": "#/$defs/StreamTimestamp"
         },
         "run_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             {
               "type": "null"
@@ -342,12 +342,12 @@
           ]
         },
         "source": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "source_ref": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             {
               "type": "null"
@@ -364,7 +364,7 @@
           "$ref": "#/$defs/EventType"
         },
         "workspace_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         }
       },
       "required": [
@@ -387,7 +387,7 @@
       "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$",
       "type": "string"
     },
-    "Id": {
+    "StreamId": {
       "description": "Case-sensitive, opaque identifier used in routing and correlation.",
       "maxLength": 128,
       "minLength": 1,
@@ -401,10 +401,10 @@
           "type": "string"
         },
         "presence": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "user_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         }
       },
       "required": [
@@ -432,7 +432,7 @@
       ],
       "type": "string"
     },
-    "Timestamp": {
+    "StreamTimestamp": {
       "description": "A UTC RFC 3339 timestamp sent by the event log.",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$",
       "type": "string"
@@ -445,7 +445,7 @@
       "description": "Announces the selected protocol, authenticated workspace, and live connection ID.",
       "properties": {
         "connection_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "heartbeat_interval_ms": {
           "format": "uint32",
@@ -467,7 +467,7 @@
           "type": "string"
         },
         "workspace_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         }
       },
       "required": [
@@ -484,7 +484,7 @@
       "description": "Confirms a subscription. Durable subscriptions always carry a fence.",
       "properties": {
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "through": {
           "anyOf": [
@@ -511,7 +511,7 @@
       "description": "Confirms the lane has been removed.",
       "properties": {
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "unsubscribed",
@@ -534,7 +534,7 @@
           "$ref": "#/$defs/EventEnvelope"
         },
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "event",
@@ -556,7 +556,7 @@
           "$ref": "#/$defs/Cursor"
         },
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "checkpoint",
@@ -580,10 +580,10 @@
           "type": "integer"
         },
         "stream_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "subscription_id": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "ephemeral",
@@ -606,7 +606,7 @@
       "description": "Application-level heartbeat, identical across WebSocket and SSE.",
       "properties": {
         "nonce": {
-          "$ref": "#/$defs/Id"
+          "$ref": "#/$defs/StreamId"
         },
         "type": {
           "const": "ping",
@@ -634,7 +634,7 @@
         "subscription_id": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Id"
+              "$ref": "#/$defs/StreamId"
             },
             {
               "type": "null"

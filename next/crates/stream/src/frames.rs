@@ -11,7 +11,7 @@ use crate::{Cursor, EventType, Id, Topic};
 /// A UTC RFC 3339 timestamp sent by the event log.
 #[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(try_from = "String")]
-#[schemars(!try_from)]
+#[schemars(!try_from, rename = "StreamTimestamp")]
 pub struct Timestamp(
     #[schemars(regex(
         pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"

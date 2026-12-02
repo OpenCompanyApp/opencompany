@@ -15,7 +15,8 @@ name = "avok"
 path = "src/main.rs"
 
 [dependencies]
-axum = { version = "0.8", default-features = false }
+axum = { version = "0.8", default-features = false, features = ["ws"] }
+futures-util = { version = "0.3", features = ["sink"] }
 ipnet = "2"
 opencompany-stream = { path = "../../crates/stream" }
 subtle = "2"
@@ -35,7 +36,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 url = "2"
 
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tokio-tungstenite = { version = "0.29", default-features = false }
+
 [dev-dependencies]
+tokio-tungstenite = "0.29"
 jsonschema = { version = "0.46", default-features = false }
 oas3 = { version = "0.22", default-features = false, features = ["yaml-spec"] }
 syn = { version = "2", features = ["full", "visit"] }

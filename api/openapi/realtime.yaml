@@ -124,3 +124,11 @@ channels:
     access: The user with the exact ID
     events: {}
     description: Framework notification channel; application notifications use notifications.{userId}.
+
+stream_v1:
+  protocol: opencompany.stream/v1
+  websocket_subprotocol: opencompany.stream.v1
+  stream: GET /api/v1/workspaces/{workspace}/stream
+  commands: POST /api/v1/workspaces/{workspace}/stream/{connection_id}/commands
+  replay: GET /api/v1/workspaces/{workspace}/events
+  contract: docs/architecture/realtime-stream-protocol.md

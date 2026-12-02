@@ -16,7 +16,9 @@ class RouteContractTest extends TestCase
         $expected = [];
         foreach ($this->openApi()->paths as $path => $operations) {
             foreach (get_object_vars($operations) as $method => $operation) {
-                if (in_array($method, ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'], true)) {
+                // The Rust stream transport and replay have no PHP routes.
+                if (in_array($method, ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace'], true)
+                    && ($operation->{'x-implementation'} ?? null) !== 'avok') {
                     $expected[] = strtoupper($method).' '.$path;
                 }
             }
