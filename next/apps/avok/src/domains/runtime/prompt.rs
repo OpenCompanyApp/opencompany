@@ -146,7 +146,9 @@ fn size(message: &Message) -> laravel::Result<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use opencompany_ai::Message;
+
+    use super::{FrameBudget, FrameInput};
 
     #[test]
     fn caches_identity_and_keeps_retrieved_data_out_of_system_messages() -> laravel::Result<()> {
