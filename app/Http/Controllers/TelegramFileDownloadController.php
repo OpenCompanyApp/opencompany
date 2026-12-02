@@ -33,6 +33,9 @@ class TelegramFileDownloadController
 
         return response()->streamDownload(static function () use ($contents): void {
             echo $contents;
-        }, $model->name, ['Content-Type' => $model->mime_type ?? 'application/octet-stream']);
+        }, $model->name, [
+            'Content-Type' => $model->mime_type ?? 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 }

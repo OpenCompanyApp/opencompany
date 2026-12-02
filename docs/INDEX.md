@@ -190,7 +190,7 @@ behavior.
 | [qa-strategy.md](testing/qa-strategy.md) | Historical | Testing pyramid and CI guidance from the March/April audit window (self-declared historical) |
 | [mruby-ax-corpus.md](testing/mruby-ax-corpus.md) | Active | Deterministic mruby agent-experience regression corpus |
 | [mruby-docker.md](testing/mruby-docker.md) | Active | Docker qualification and engine artifact verification |
-| [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Mocked-API browser checks of the source-history UI |
+| [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Source-history coverage in Playwright and the v1 tests |
 | [mruby-console-browser.md](testing/mruby-console-browser.md) | Active | SPA console execution and diagnostics regression |
 | [mruby-local-site.md](testing/mruby-local-site.md) | Active | Isolated PHP-FPM/browser and worker qualification |
 | [mruby-dependency-audit.md](testing/mruby-dependency-audit.md) | Active | Dated dependency advisories for the engine |

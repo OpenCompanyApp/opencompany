@@ -65,8 +65,7 @@ These items block credible enterprise positioning and should precede broad new p
    **Done 2026-11-02:** scoped by `workspace_id` in the API and agent tools, with tests.
 5. Route all direct-message creation through the workspace-validating resolver and reject self-DMs.
    **Done 2026-11-02**, with tests.
-   The legacy `POST /api/direct-messages` now uses the resolver too, and DM listing and reads are
-   limited to participants (2026-11-23, GIN-1146).
+   The versioned Direct Messages API uses the same resolver and limits reads to participants.
 6. Add explicit agent-management and approval capabilities, including no self-approval for high-risk actions.
    **Partly done 2026-11-02:** `approver` role, no self-approval, agents never resolve, full
    permission re-check on execution, workspace-owned approvals. Open: agent-management capability
@@ -82,7 +81,7 @@ These items block credible enterprise positioning and should precede broad new p
    commands are owner-only), ledgered; the shared log tail needs a platform operator.
 9. Add an append-only authorization decision ledger.
    **Done 2026-11-23 (GIN-1204):** `authorization_ledger_entries`, hash-chained per workspace,
-   redacted, readable with `audit.read` (`GET /api/authorization/ledger`). Open: retention pruning.
+   redacted, readable with `audit.read` (`GET /api/v1/workspaces/{workspace}/authorization-ledger`). Open: retention pruning.
 10. Keep public README, website copy, demos, and feature catalogs limited to claims in [CURRENT_STATE.md](CURRENT_STATE.md).
     **Website aligned 2026-11-02** (uncommitted in `opencompany-website`, awaiting owner review).
 11. Before publishing the AGPL transition, verify copyright and contributor authority, review the

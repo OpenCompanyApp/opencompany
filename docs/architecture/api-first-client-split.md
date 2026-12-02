@@ -253,8 +253,7 @@ client:
   Issues and Docs suggestion mode; then the computer pane, Spaces and the anti-mess rules.
 - The SPA already serves the ported screens. Redesign each area in the same client.
 - The SPA calls the API through a TypeScript client generated from the spec-first `/api/v1`
-  OpenAPI document; CI runs contract tests and a drift check. Wayfinder stays only for the existing
-  pages until they are deleted.
+  OpenAPI document. CI runs contract tests and a drift check.
 
 ### 6. Mobile and desktop
 
@@ -369,15 +368,14 @@ API feature tests include cross-workspace and non-member cases for each resource
    schema, `oc mcp serve`. Host tokens are used from Phase 2 (connected hosts).
 5b. **New SPA on the contract** (Phase 1): token design system, rail, Chats, Home feed, typed run
    activity, inline approvals, routines from chat, Drive files, MCP re-approval cards.
-6. **Delete superseded Inertia pages at parity** (Chat, Dashboard, Activity, Workload, Automation,
-   Org, then Lists once Issues exists) instead of porting them.
+6. **Replace superseded screens in the SPA** as the new messenger, Home, Team, Issues and Routines reach parity.
 7. **Token/OAuth auth** with device sessions and scopes.
 8. **Push** for approvals, mentions and takeover requests.
 8a. **Artifacts:** Phase 0 designs the user-content origin and sandbox proxy; Phase 1 ships artifact
    and preview APIs with read bindings; Phase 2 endpoints, write bindings and the form submission
    endpoint; Phase 3 signed/public publishing and the registry.
 9. **Object APIs for Phase 4:** change sets, Spaces, presence for every object, and the app manifest
-   runtime; remaining Inertia pages deleted at parity.
+   runtime.
 10. **Mobile and desktop spikes** (Electron, PWA push, then Capacitor); decide client repository
     placement.
 

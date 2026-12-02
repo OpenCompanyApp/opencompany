@@ -22,6 +22,8 @@ tmp/*
 docs/
 .claude
 
+public/build/
+public/hot
 public/next/
 clients/web/playwright-report/
 clients/web/test-results/

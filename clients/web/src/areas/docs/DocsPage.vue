@@ -383,7 +383,14 @@ function handleSelectDocumentMobile(doc: DocumentItem) {
   showMobileDocList.value = false
 }
 
-const currentFolderId = computed(() => selectedDoc.value?.isFolder ? selectedDoc.value.id : selectedDoc.value?.parentId)
+const currentFolderId = computed(() => {
+  const selected = selectedDoc.value
+  if (selected?.isSystem) return undefined
+
+  const folderId = selected?.isFolder ? selected.id : selected?.parentId
+  // The main create menu still works when viewing a protected system folder.
+  return documents.value.some(doc => doc.id === folderId && doc.isSystem) ? undefined : folderId
+})
 
 async function createDocument(folder: boolean, parentId = currentFolderId.value) {
   const workspace = workspaceId.value

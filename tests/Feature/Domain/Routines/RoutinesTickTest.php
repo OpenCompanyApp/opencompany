@@ -212,7 +212,7 @@ class RoutinesTickTest extends TestCase
         $this->actingAs($user)->withHeader('X-Workspace-Id', $this->workspace->id);
 
         $this->getJson('/api/automations')->assertNotFound();
-        $this->postJson('/api/automations', [])->assertMethodNotAllowed();
+        $this->postJson('/api/automations', [])->assertNotFound();
         $this->getJson('/api/automation-rules')->assertNotFound();
         $this->getJson('/api/integration-webhooks')->assertNotFound();
         $this->postJson('/api/webhooks/'.Str::uuid(), ['event' => 'x'])->assertNotFound();

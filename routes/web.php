@@ -56,18 +56,13 @@ Route::get('/next/{path?}', function (Request $request) {
     return redirect()->away($request->getSchemeAndHttpHost().$target, 301);
 })->where('path', '.*')->withoutMiddleware('web');
 
-Route::match(['GET', 'HEAD'], '{spaPath?}', function (Request $request) {
-    // A missing API, webhook or static resource must retain its HTTP 404. Only
-    // document navigations reach the client router, including its own 404 page.
-    abort_if($request->is('api', 'api/*', 'ai-gateway', 'ai-gateway/*',
-        'webhooks', 'webhooks/*', 'broadcasting', 'broadcasting/*', 'sanctum', 'sanctum/*',
-        'storage', 'storage/*', 'app', 'app/*', 'app-assets', 'app-assets/*',
-        'up', 'up/*', 'cal', 'cal/*', 'email/verify', 'email/verify/*',
-        'telegram/link', 'telegram/link/*', 'internal/chatogrator', 'internal/chatogrator/*')
-        || pathinfo($request->path(), PATHINFO_EXTENSION) !== '', 404);
-
+// Keep reserved paths outside the fallback's match entirely. Otherwise a POST
+// to an unknown API route would become 405 because this GET route matches it.
+$serverPaths = 'api|ai-gateway|webhooks|broadcasting|sanctum|storage|app|app-assets|up|cal|email/verify|telegram/link|internal/chatogrator';
+Route::match(['GET', 'HEAD'], '{spaPath?}', function () {
     $entry = public_path(ltrim(SpaLinks::path('spa.html'), '/'));
     abort_unless(is_file($entry), 404);
 
     return response()->file($entry, ['Cache-Control' => 'no-cache', 'Content-Type' => 'text/html; charset=utf-8']);
-})->where('spaPath', '.*')->fallback()->withoutMiddleware('web');
+})->where('spaPath', '(?!(?:'.$serverPaths.')(?:/|$))(?!.*\.[^/]+$).*')
+    ->fallback()->withoutMiddleware('web');

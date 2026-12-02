@@ -4,7 +4,11 @@ namespace Tests\Feature;
 
 use App\Domain\Accounts\Application\SpaLinks;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceFile;
+use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -33,6 +37,7 @@ class SpaCutoverTest extends TestCase
             $this->get('/storage/missing')->assertForbidden();
             $this->head('/w/example/chat')->assertOk();
             $this->post('/login')->assertMethodNotAllowed();
+            $this->post('/api/example')->assertNotFound();
         } finally {
             unlink($public.'/spa.html');
             rmdir($public);
@@ -45,6 +50,31 @@ class SpaCutoverTest extends TestCase
         $this->get('/next/w/test/docs?tag=a%2Bb&tag=a%20b')
             ->assertStatus(301)
             ->assertHeader('Location', url('/w/test/docs').'?tag=a%2Bb&tag=a%20b');
+    }
+
+    public function test_saved_telegram_file_links_use_current_membership_and_ignore_selected_workspace(): void
+    {
+        Storage::fake('local');
+        // A saved link can point at a workspace other than the member's first.
+        $owner = User::factory()->create();
+        $other = Workspace::create(['name' => 'Files workspace', 'slug' => 'files-space', 'owner_id' => $owner->id]);
+        $membership = WorkspaceMember::create([
+            'workspace_id' => $other->id, 'user_id' => $owner->id, 'role' => 'owner',
+        ]);
+        $path = 'fixtures/saved-telegram-file.txt';
+        Storage::disk('local')->put($path, 'Saved file');
+        $file = WorkspaceFile::create([
+            'id' => 'saved-telegram-file', 'workspace_id' => $other->id, 'name' => 'saved.txt',
+            'storage_disk' => 'local', 'storage_path' => $path, 'owner_id' => $owner->id,
+        ]);
+        $url = '/api/files/'.$file->id.'/download';
+
+        $this->get($url)->assertRedirect('/login?redirect='.rawurlencode($url));
+        $this->actingAs($owner)->withSession(['current_workspace_id' => $this->workspace->id])
+            ->get($url)->assertOk()->assertStreamedContent('Saved file');
+
+        $membership->delete();
+        $this->get($url)->assertNotFound();
     }
 
     public function test_signed_email_link_resumes_after_spa_sign_in(): void
