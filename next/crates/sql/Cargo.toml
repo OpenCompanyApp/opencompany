@@ -1,0 +1,27 @@
+[package]
+name = "opencompany-sql"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes = "1"
+calamine = { version = "0.39", default-features = false, features = ["chrono"] }
+datafusion = { version = "56", default-features = false, features = ["sql"] }
+futures = "0.3"
+parquet = { version = "60.1", default-features = false, features = ["arrow", "snap", "flate2-zlib-rs", "zstd"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+url = "2"
+zip = { version = "9.9", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros"] }
+
+[lints]
+workspace = true

@@ -21,6 +21,7 @@ mod reference;
 mod run_options;
 mod sed;
 mod session;
+mod sql;
 mod syntax;
 mod transform;
 
@@ -48,6 +49,7 @@ pub use run_options::{
 };
 pub use sed::SedProgram;
 pub use session::{Session, SessionOptions, Variable};
+pub use sql::{SqlArgs, SqlOutputFormat, sql_segment};
 pub use syntax::{
     Command as SimpleCommand, Connector, Group, Pipeline, Redirect, RedirectMode, Script, Stage,
     Stream, parse_script,
