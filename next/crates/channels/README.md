@@ -63,6 +63,36 @@ workspace identity linking and session issuance.
 [Telegram Bot API](https://core.telegram.org/bots/api)
 [Telegram Mini App verification](https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)
 
+## Slack
+
+The `slack` feature is enabled by default. Supply the connection's signing
+secret and bot token. Set `Config::team_id` for workspace-scoped endpoints
+where several installations share a signing secret and `Config::bot_user_id`
+to identify bot echoes. Webhooks authenticate the raw POST body and enforce
+Slack's five-minute replay window before decoding JSON or forms. Persist the
+events before returning the prepared acknowledgement within three seconds.
+Event receipts use Slack's event ID. Interactions use the trigger ID when
+available and a body hash otherwise. Modal submissions and closures keep
+their authenticated view state as provider events. Keep receipt payloads
+protected since Slack includes interaction credentials in them.
+
+Message operations use Slack channel IDs and the root `thread_ts`.
+`Slack::react` adds or removes reactions on authorized messages. Block Kit
+cards include notification text and carry opaque callback IDs in button
+values. File uploads reserve an ID, send bytes to Slack's upload host, and
+complete the share. Slack returns a file rather than a message timestamp,
+so uploads report `Delivered::Done`. Downloads resolve current Slack-hosted
+file URLs by ID and honor the caller's byte cap. HTTP 429 responses expose
+`Retry-After` without retrying inside the adapter.
+
+The PHP recorder and Rust wire tests use fixtures under
+`tests/conformance/slack/`. Set `OPENCOMPANY_SLACK_TEST_BOT_TOKEN` to opt
+into a read-only `auth.test` smoke test.
+
+[Slack request verification](https://docs.slack.dev/authentication/verifying-requests-from-slack/)
+[Interaction acknowledgements](https://docs.slack.dev/interactivity/handling-user-interaction/)
+[Slack file transfers](https://docs.slack.dev/messaging/working-with-files/)
+
 ## Additional modules
 
 The following wire mappings come from the locked Chatogrator v1.2.0
@@ -71,7 +101,6 @@ required by each provider.
 
 | Module | Inbound verification and acknowledgement | Outbound and capabilities |
 | --- | --- | --- |
-| Slack | Verify `X-Slack-Signature` over `v0:timestamp:raw_body` with HMAC-SHA256 and reject timestamps outside the five-minute replay window. Handle signed JSON event envelopes and signed form slash commands/actions. Return the challenge for `url_verification`. Deduplicate events with `event_id` and derive stable IDs for interactions. | Use bot bearer auth. Bind channel ID and `thread_ts` into `Destination`. Map sends/edits/deletes to `chat.postMessage`, `chat.update`, `chat.delete`. Render mrkdwn and Block Kit. Upload via `files.getUploadURLExternal`, the upload URL, and `files.completeUploadExternal`. Chatogrator streamed through batched edits. Slack's native stream can use start/append/stop with the common stream phases. |
 | Discord | Validate the Ed25519 signature from `X-Signature-Ed25519` over `X-Signature-Timestamp` plus the original body. Handle interaction ping and return the appropriate acknowledgement or deferred response within three seconds. Regular messages and reactions arrive over Gateway v10. Authenticate forwarded Gateway events separately and deduplicate by originating event or stable dispatch ID. | Use `Authorization: Bot …` for channel-message, thread, typing and multipart attachment REST calls. Use the interaction token only for follow-up responses. Render text with mention settings and action cards with embeds and components. Preserve snowflakes as strings. |
 | Microsoft Teams | Verify Bot Framework JWTs using the provider's OpenID metadata and rotating signing keys. Validate signature, issuer, app-ID audience, lifetime, channel endorsements and the signed service URL binding before accepting activities. Return synchronous invoke responses where the protocol requires them. Chatogrator's JWT-shaped-token check was a placeholder. | Acquire OAuth client-credentials tokens for `https://api.botframework.com/.default`. Send activities to the verified connector service URL under `/v3/conversations/{id}/activities`. Update with PUT and delete with DELETE on the activity ID. Use Adaptive Cards, including the `application/vnd.microsoft.card.adaptive` attachment type. |
 | Google Chat | Verify Google-signed bearer tokens for the configured audience and sender. For Workspace Events, authenticate the Pub/Sub push identity separately, decode its envelope, and deduplicate by delivery/event ID. Chatogrator's Chat event dispatch and Pub/Sub decoder provide the payload mappings. | Use service-account OAuth with the Chat scope. Address spaces and message/thread resource names as opaque identifiers, and use Chat API create/patch/delete plus `cardsV2` and text fallback. Register for event types that the chosen Chat or Workspace Events integration actually emits. |

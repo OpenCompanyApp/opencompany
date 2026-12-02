@@ -11,7 +11,8 @@ repository.workspace = true
 workspace = true
 
 [features]
-default = ["telegram"]
+default = ["telegram", "slack"]
+slack = ["dep:form_urlencoded", "dep:hex", "dep:hmac", "dep:reqwest", "dep:sha2", "dep:url"]
 telegram = ["dep:base64", "dep:ed25519-dalek", "dep:form_urlencoded", "dep:frankenstein", "dep:hex", "dep:hmac", "dep:pulldown-cmark", "dep:reqwest", "dep:sha2", "dep:subtle", "dep:time", "dep:unicode-width", "dep:url"]
 
 [dependencies]
