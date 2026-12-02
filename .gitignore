@@ -54,3 +54,9 @@ frankenphp-worker.php
 # Local agent/browser tooling state
 /.playwright-cli/
 /.claude/settings.local.json
+
+/public/next/
+/clients/web/playwright-report/
+/clients/web/test-results/
+
+/clients/web/node_modules/

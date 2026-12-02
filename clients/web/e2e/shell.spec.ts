@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test'
+
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const spa = (path: string) => base.replace(/\/$/, '') + path
+
+test('loads the workspace shell, switches workspaces, changes theme and signs out', async ({ page }, testInfo) => {
+    await page.goto(spa('/w/test-workspace/shell'))
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+
+    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Test Agent, idle' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Chat', exact: true })).toHaveAttribute('href', '/w/test-workspace/chat')
+
+    // The base fixture includes one workspace. Create the second via the UI to
+    // verify membership refresh before exercising the API-independent switcher.
+    await page.getByRole('button', { name: 'Test Workspace' }).click()
+    await page.getByRole('link', { name: 'New workspace' }).click()
+    const name = `Second Workspace ${testInfo.project.name}`
+    await page.getByLabel('Workspace name').fill(name)
+    await page.getByRole('button', { name: 'Create Workspace' }).click()
+    await expect(page.getByRole('heading', { name })).toBeVisible()
+
+    await page.getByRole('button', { name, exact: true }).click()
+    await page.getByRole('link', { name: 'Test Workspace', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Test Agent, idle' })).toBeVisible()
+
+    const initialDark = testInfo.project.name === 'dark'
+    if (initialDark) await expect(page.locator('html')).toHaveClass('dark')
+    else await expect(page.locator('html')).not.toHaveClass(/dark/)
+    await page.getByRole('button', { name: 'User menu' }).click()
+    await page.getByRole('menuitem', { name: initialDark ? 'Light mode' : 'Dark mode' }).click()
+    await expect(page.locator('html')).toHaveClass(initialDark ? 'light' : 'dark')
+    await page.reload()
+    await expect(page.locator('html')).toHaveClass(initialDark ? 'light' : 'dark')
+    await expect(page.getByRole('heading', { name: 'Test Workspace' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'User menu' }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    await page.goto(spa('/w/test-workspace/shell'))
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+})

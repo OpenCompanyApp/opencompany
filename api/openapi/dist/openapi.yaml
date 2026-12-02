@@ -25,7 +25,39 @@ tags:
     description: Invitation lookup and membership claim.
   - name: Realtime
     description: Reverb subscription authorization for the PHP backend.
+  - name: Agents
+    description: Workspace agents and their runtime state.
 paths:
+  /workspaces/{workspace}/agents:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkspaceAgents
+      summary: List agents in a member workspace
+      tags:
+        - Agents
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: A cursor page of agents, ordered by name and ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
   /auth/csrf:
     get:
       operationId: getCsrfCookie
@@ -908,6 +940,122 @@ components:
       type: string
       minLength: 8
       writeOnly: true
+    Agent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspace_id
+        - name
+        - avatar_url
+        - agent_type
+        - brain
+        - status
+        - presence
+        - current_task
+        - manager_id
+        - docs_folder_id
+        - is_ephemeral
+        - awaiting_approval_id
+        - awaiting_delegation_ids
+        - must_wait_for_approval
+        - last_seen_at
+        - sleeping_until
+        - sleeping_reason
+        - bootstrapped_at
+        - has_computer
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        avatar_url:
+          type:
+            - string
+            - 'null'
+        agent_type:
+          type:
+            - string
+            - 'null'
+        brain:
+          type:
+            - string
+            - 'null'
+        status:
+          type:
+            - string
+            - 'null'
+        presence:
+          type:
+            - string
+            - 'null'
+        current_task:
+          type:
+            - string
+            - 'null'
+        manager_id:
+          type:
+            - string
+            - 'null'
+        docs_folder_id:
+          type:
+            - string
+            - 'null'
+        is_ephemeral:
+          type: boolean
+        awaiting_approval_id:
+          type:
+            - string
+            - 'null'
+        awaiting_delegation_ids:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+        must_wait_for_approval:
+          type: boolean
+        last_seen_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          pattern: Z$
+        sleeping_until:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          pattern: Z$
+        sleeping_reason:
+          type:
+            - string
+            - 'null'
+        bootstrapped_at:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          pattern: Z$
+        has_computer:
+          type: boolean
+          description: Whether the agent has an attached computer.
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    AgentPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
     LoginInput:
       type: object
       additionalProperties: false
@@ -1349,9 +1497,10 @@ x-realtime:
       events:
         AgentStatusUpdated:
           fields:
-            - id
-            - status
-            - currentTask
+            - 'id: string'
+            - 'status: string or null'
+            - 'currentTask: string or null'
+          description: Patch the matching agent in the workspace roster. Refetch the list on reconnect.
     workspace.{id}.tasks:
       kind: private
       access: Workspace participant

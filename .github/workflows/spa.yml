@@ -1,0 +1,130 @@
+name: SPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spa-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  spa:
+    name: SPA typecheck, unit tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --workspace @opencompany/web --ignore-scripts
+      - run: npm run typecheck --workspace @opencompany/web
+      - run: npm run lint --workspace @opencompany/web
+      - run: npm test --workspace @opencompany/web
+      - run: npm run build --workspace @opencompany/web
+
+  api-types:
+    name: SPA OpenAPI type drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --workspace @opencompany/web --ignore-scripts
+      - run: npm run api:types --workspace @opencompany/web
+      - run: git diff --exit-code -- clients/web/src/api/schema.d.ts
+
+  smoke:
+    name: SPA Playwright smoke (PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        env:
+          POSTGRES_USER: opencompany
+          POSTGRES_PASSWORD: opencompany
+          POSTGRES_DB: opencompany_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U opencompany -d opencompany_e2e"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_URL: http://127.0.0.1:8000
+      SPA_BASE_PATH: /next
+      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:8000
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: opencompany_e2e
+      DB_USERNAME: opencompany
+      DB_PASSWORD: opencompany
+      E2E_DB_DATABASE: opencompany_e2e
+      E2E_BASE_URL: http://127.0.0.1:8000
+      SESSION_DRIVER: file
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BROADCAST_CONNECTION: reverb
+      REVERB_APP_ID: e2e
+      REVERB_APP_KEY: e2e-key
+      REVERB_APP_SECRET: e2e-fixture
+      REVERB_HOST: 127.0.0.1
+      REVERB_PORT: 8080
+      REVERB_SCHEME: http
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: '8.4'
+          extensions: mbstring, xml, curl, dom, pdo_pgsql
+          tools: composer:v2
+          coverage: none
+      - name: Install backend
+        run: |
+          git init -q tmp/chatogrator
+          git -C tmp/chatogrator fetch -q --depth 1 https://github.com/OpenCompanyApp/chatogrator.git a2fe13415f5d1229a6c06a8ea04ddc3663c58b01
+          git -C tmp/chatogrator checkout -q --detach FETCH_HEAD
+          composer install --no-interaction --no-progress --prefer-dist
+          php -r 'file_put_contents(".env.testing", "APP_KEY=base64:".base64_encode(random_bytes(32)).PHP_EOL);'
+      - run: npm ci --workspace @opencompany/web --ignore-scripts
+      - run: npm run build --workspace @opencompany/web
+      - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
+      - name: Run smoke tests against Laravel and Reverb
+        run: |
+          php artisan reverb:start --host=127.0.0.1 --port=8080 > reverb.log 2>&1 &
+          reverb_pid=$!
+          php artisan serve --host=127.0.0.1 --port=8000 --no-reload > spa-server.log 2>&1 &
+          backend_pid=$!
+          trap 'kill "$backend_pid" "$reverb_pid" 2>/dev/null || true' EXIT
+          # Serving the document needs no fixture data. Playwright seeds before
+          # the first API call so the same suite can run on a different backend.
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/next/login" > /dev/null
+          npm run e2e --workspace @opencompany/web
+        # The suite is quiet on success. Keep backend diagnostics when it fails.
+      - name: Show backend logs on failure
+        if: failure()
+        run: |
+          for log in spa-server.log reverb.log; do
+            if [[ -f "$log" ]]; then tail -80 "$log"; fi
+          done

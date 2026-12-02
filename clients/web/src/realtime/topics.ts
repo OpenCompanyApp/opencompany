@@ -1,0 +1,50 @@
+import type { PresenceStatus } from '@/types'
+
+export interface PresenceMember {
+    id: string
+    name?: string
+    presence?: PresenceStatus
+}
+
+export type PresenceEvent =
+    | { type: 'snapshot'; members: PresenceMember[] }
+    | { type: 'joined' | 'updated'; member: PresenceMember }
+    | { type: 'left'; id: string }
+
+export interface AgentStatusEvent {
+    id: string
+    status: string | null
+    /** Legacy Reverb payload key, documented in the realtime appendix. */
+    currentTask: string | null
+}
+
+interface TaskEvent {
+    action: string
+    task: { id: string; status: string; title: string; parentTaskId: string | null }
+}
+
+function privateTopic<Params, Event>(channel: (params: Params) => string, event: string) {
+    return { kind: 'private' as const, channel, event, payload: undefined as Event | undefined }
+}
+
+export const topics = {
+    'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
+        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.AgentStatusUpdated',
+    ),
+    'workspace.task.updated': privateTopic<{ workspaceId: string }, TaskEvent>(
+        ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.TaskUpdated',
+    ),
+    'task.updated': privateTopic<{ taskId: string }, TaskEvent>(
+        ({ taskId }) => `task.${taskId}`, '.TaskUpdated',
+    ),
+    'workspace.presence': {
+        kind: 'presence' as const,
+        channel: ({ workspaceId }: { workspaceId: string }) => `workspace.${workspaceId}.online`,
+        event: 'App\\Events\\UserPresenceUpdated',
+        payload: undefined as PresenceEvent | undefined,
+    },
+}
+
+export type Topic = keyof typeof topics
+export type TopicParams<T extends Topic> = Parameters<(typeof topics)[T]['channel']>[0]
+export type TopicEvent<T extends Topic> = NonNullable<(typeof topics)[T]['payload']>

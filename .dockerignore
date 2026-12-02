@@ -21,3 +21,9 @@ inspiration
 tmp/*
 docs/
 .claude
+
+public/next/
+clients/web/playwright-report/
+clients/web/test-results/
+
+**/node_modules
