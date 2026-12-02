@@ -948,3 +948,15 @@ pub(crate) async fn revoke_host_tokens(workspace: Uuid, host: Uuid) -> laravel::
         WHERE workspace_id = {workspace} AND host_id = {host} AND kind = 'host' AND revoked_at IS NULL")
         .update().await
 }
+
+/// Installation scheduler discovery. Return workspace IDs only, and perform
+/// the actual repair through each workspace's scoped run repository.
+pub(crate) async fn running_workspaces() -> laravel::Result<Vec<laravel::str::Uuid>> {
+    let rows = laravel::db::query!(
+        "SELECT DISTINCT workspace_id FROM public.agent_runs WHERE status = 'running'
+         OR (status IN ('queued', 'retrying') AND dispatch_lease_epoch IS NOT NULL)"
+    )
+    .select()
+    .await?;
+    rows.iter().map(|row| row.try_get("workspace_id")).collect()
+}

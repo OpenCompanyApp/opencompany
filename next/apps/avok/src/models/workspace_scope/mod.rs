@@ -124,6 +124,29 @@ impl WorkspaceScope {
         self.id
     }
 
+    /// Serialize a short workspace-local state transition on the default connection.
+    /// The callback uses scoped repositories on this transaction and must perform
+    /// only database work. The root lock does not block foreign key checks.
+    pub(crate) async fn serialize<T>(
+        &self,
+        transition: impl AsyncFnOnce() -> laravel::Result<T>,
+    ) -> laravel::Result<T> {
+        let workspace = self.id;
+        db::transaction(async move |tx| {
+            let exists = db::query!(
+                tx,
+                "SELECT id FROM public.workspaces WHERE id = {workspace} FOR NO KEY UPDATE"
+            )
+            .select_one()
+            .await?;
+            if exists.is_none() {
+                return Err(laravel::Error::msg("Workspace no longer exists."));
+            }
+            transition().await
+        })
+        .await
+    }
+
     /// Start a typed read with the ownership predicate already attached.
     pub fn query<M: ScopedModel>(&self) -> ScopedQuery<M> {
         ScopedQuery {
@@ -136,6 +159,17 @@ impl WorkspaceScope {
         self.query::<M>()
             .inner
             .filter(key_is::<M>(key))
+            .first()
+            .await
+    }
+
+    /// Lock one owned row within the caller's short write transaction.
+    pub(crate) async fn lock<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<Option<M>> {
+        ensure_default_connection::<M>()?;
+        self.query::<M>()
+            .inner
+            .filter(key_is::<M>(key))
+            .lock_for_update()
             .first()
             .await
     }
