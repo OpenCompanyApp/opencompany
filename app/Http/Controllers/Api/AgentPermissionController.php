@@ -8,7 +8,7 @@ use App\Models\AgentPermission;
 use App\Models\User;
 use App\Agents\Tools\ToolRegistry;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use App\Domain\Agents\Application\ReplaceAgentGrants;
 
 /**
  * Reads and replaces an agent's grants (tools, channels, document folders,
@@ -24,6 +24,7 @@ class AgentPermissionController extends Controller
     public function __construct(
         private ToolRegistry $toolRegistry,
         private AuthorizationService $authorization,
+        private ReplaceAgentGrants $replace,
     ) {}
 
     /**
@@ -46,9 +47,7 @@ class AgentPermissionController extends Controller
      */
     public function updateTools(Request $request, string $id): \Illuminate\Http\JsonResponse
     {
-        $agent = $this->authorizeGrants($request, $id);
-        $before = $this->grantSnapshot($id, 'tool');
-
+        $this->authorizeGrants($request, $id);
         $validated = $request->validate([
             'tools' => 'required|array',
             'tools.*.scopeKey' => 'required|string',
@@ -56,22 +55,11 @@ class AgentPermissionController extends Controller
             'tools.*.requiresApproval' => 'required|boolean',
         ]);
 
-        // Delete existing tool permissions
-        AgentPermission::forAgent($id)->tools()->delete();
-
-        // Insert new ones
-        foreach ($validated['tools'] as $tool) {
-            AgentPermission::create([
-                'id' => Str::uuid()->toString(),
-                'agent_id' => $id,
-                'scope_type' => 'tool',
+        $agent = $this->replace->handle(workspace(), $request->user(), $id, 'tool', array_map(fn (array $tool) => [
                 'scope_key' => $tool['scopeKey'],
                 'permission' => $tool['permission'],
-                'requires_approval' => $tool['requiresApproval'],
-            ]);
-        }
-
-        $this->recordGrantChange($request, $agent, 'tool', $before);
+                'requires_approval' => (bool) $tool['requiresApproval'],
+            ], $validated['tools']));
 
         return response()->json([
             'tools' => $this->toolRegistry->getAllToolsMeta($agent),
@@ -84,30 +72,13 @@ class AgentPermissionController extends Controller
      */
     public function updateChannels(Request $request, string $id): \Illuminate\Http\JsonResponse
     {
-        $agent = $this->authorizeGrants($request, $id);
-        $before = $this->grantSnapshot($id, 'channel');
-
+        $this->authorizeGrants($request, $id);
         $validated = $request->validate([
             'channels' => 'present|array',
             'channels.*' => 'string',
         ]);
 
-        // Delete existing channel permissions
-        AgentPermission::forAgent($id)->channels()->delete();
-
-        // Insert new ones (empty array = unrestricted)
-        foreach ($validated['channels'] as $channelId) {
-            AgentPermission::create([
-                'id' => Str::uuid()->toString(),
-                'agent_id' => $id,
-                'scope_type' => 'channel',
-                'scope_key' => $channelId,
-                'permission' => 'allow',
-                'requires_approval' => false,
-            ]);
-        }
-
-        $this->recordGrantChange($request, $agent, 'channel', $before);
+        $this->replace->handle(workspace(), $request->user(), $id, 'channel', $validated['channels']);
 
         return response()->json([
             'channelIds' => AgentPermission::forAgent($id)->channels()->allowed()->pluck('scope_key')->values(),
@@ -120,32 +91,13 @@ class AgentPermissionController extends Controller
      */
     public function updateIntegrations(Request $request, string $id): \Illuminate\Http\JsonResponse
     {
-        $agent = $this->authorizeGrants($request, $id);
-        $before = $this->grantSnapshot($id, 'integration');
-
+        $this->authorizeGrants($request, $id);
         $validated = $request->validate([
             'integrations' => 'present|array',
             'integrations.*' => 'string|in:' . implode(',', $this->toolRegistry->getEffectiveIntegrationApps()),
         ]);
 
-        $enabled = $validated['integrations'];
-
-        // Delete existing integration permissions
-        AgentPermission::forAgent($id)->where('scope_type', 'integration')->delete();
-
-        // Create records for all integration apps
-        foreach ($this->toolRegistry->getEffectiveIntegrationApps() as $app) {
-            AgentPermission::create([
-                'id' => Str::uuid()->toString(),
-                'agent_id' => $id,
-                'scope_type' => 'integration',
-                'scope_key' => $app,
-                'permission' => in_array($app, $enabled) ? 'allow' : 'deny',
-                'requires_approval' => false,
-            ]);
-        }
-
-        $this->recordGrantChange($request, $agent, 'integration', $before);
+        $this->replace->handle(workspace(), $request->user(), $id, 'integration', $enabled = $validated['integrations']);
 
         return response()->json([
             'enabledIntegrations' => $enabled,
@@ -158,30 +110,13 @@ class AgentPermissionController extends Controller
      */
     public function updateFileFolders(Request $request, string $id): \Illuminate\Http\JsonResponse
     {
-        $agent = $this->authorizeGrants($request, $id);
-        $before = $this->grantSnapshot($id, 'file_folder');
-
+        $this->authorizeGrants($request, $id);
         $validated = $request->validate([
             'folders' => 'present|array',
             'folders.*' => 'string',
         ]);
 
-        // Delete existing file folder permissions
-        AgentPermission::forAgent($id)->where('scope_type', 'file_folder')->delete();
-
-        // Insert new ones
-        foreach ($validated['folders'] as $folderId) {
-            AgentPermission::create([
-                'id' => Str::uuid()->toString(),
-                'agent_id' => $id,
-                'scope_type' => 'file_folder',
-                'scope_key' => $folderId,
-                'permission' => 'allow',
-                'requires_approval' => false,
-            ]);
-        }
-
-        $this->recordGrantChange($request, $agent, 'file_folder', $before);
+        $this->replace->handle(workspace(), $request->user(), $id, 'file_folder', $validated['folders']);
 
         return response()->json([
             'fileFolderIds' => AgentPermission::forAgent($id)
@@ -196,30 +131,13 @@ class AgentPermissionController extends Controller
      */
     public function updateFolders(Request $request, string $id): \Illuminate\Http\JsonResponse
     {
-        $agent = $this->authorizeGrants($request, $id);
-        $before = $this->grantSnapshot($id, 'folder');
-
+        $this->authorizeGrants($request, $id);
         $validated = $request->validate([
             'folders' => 'present|array',
             'folders.*' => 'string',
         ]);
 
-        // Delete existing folder permissions
-        AgentPermission::forAgent($id)->folders()->delete();
-
-        // Insert new ones
-        foreach ($validated['folders'] as $folderId) {
-            AgentPermission::create([
-                'id' => Str::uuid()->toString(),
-                'agent_id' => $id,
-                'scope_type' => 'folder',
-                'scope_key' => $folderId,
-                'permission' => 'allow',
-                'requires_approval' => false,
-            ]);
-        }
-
-        $this->recordGrantChange($request, $agent, 'folder', $before);
+        $this->replace->handle(workspace(), $request->user(), $id, 'folder', $validated['folders']);
 
         return response()->json([
             'folderIds' => AgentPermission::forAgent($id)->folders()->allowed()->pluck('scope_key')->values(),
@@ -233,25 +151,5 @@ class AgentPermissionController extends Controller
         $this->authorization->authorize($request->user(), 'agent.update_grants', $agent);
 
         return $agent;
-    }
-
-    /** @return list<string> one "key:permission[:approval]" entry per row, sorted */
-    private function grantSnapshot(string $agentId, string $scopeType): array
-    {
-        $rows = AgentPermission::forAgent($agentId)->where('scope_type', $scopeType)->get(['scope_key', 'permission', 'requires_approval'])
-            ->map(fn (AgentPermission $row): string => $row->scope_key.':'.$row->permission.($row->requires_approval ? ':approval' : ''))
-            ->sort()->values()->all();
-
-        return $rows;
-    }
-
-    /** @param  list<string>  $before */
-    private function recordGrantChange(Request $request, User $agent, string $scopeType, array $before): void
-    {
-        $this->authorization->recordChange($request->user(), workspace(), 'agent.grants.replace', ['type' => 'agent', 'id' => (string) $agent->id], [
-            'scope_type' => $scopeType,
-            'before' => $before,
-            'after' => $this->grantSnapshot((string) $agent->id, $scopeType),
-        ]);
     }
 }

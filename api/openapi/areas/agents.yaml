@@ -24,6 +24,235 @@ paths:
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
+    post:
+      operationId: createAgent
+      summary: Provision an agent
+      tags: [Agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentCreate'}
+      responses:
+        '201':
+          description: Provision an agent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Agent'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    get:
+      operationId: getAgent
+      summary: Read an agent
+      tags: [Agents]
+      responses:
+        '200':
+          description: Read an agent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Agent'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    patch:
+      operationId: updateAgent
+      summary: Update the agent profile
+      tags: [Agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentUpdate'}
+      responses:
+        '200':
+          description: Update the agent profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Agent'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+    delete:
+      operationId: deleteAgent
+      summary: Delete an agent and its identity tree
+      tags: [Agents]
+      responses:
+        '204':
+          description: No content.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}/overview:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    get:
+      operationId: getAgentOverview
+      summary: Read related settings and task previews for an agent
+      tags: [Agents]
+      responses:
+        '200':
+          description: Read related settings and task previews for an agent.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentOverview'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}/identity-files:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    get:
+      operationId: getAgentIdentityFiles
+      summary: Read the fixed prompt document set
+      tags: [Agents]
+      responses:
+        '200':
+          description: Read the fixed prompt document set.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentIdentityFiles'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}/identity-files/{kind}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+      - name: kind
+        in: path
+        required: true
+        schema: {type: string, enum: [identity, instructions, memory]}
+    put:
+      operationId: replaceAgentIdentityFile
+      summary: Replace one prompt document
+      tags: [Agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentIdentityFileUpdate'}
+      responses:
+        '200':
+          description: Replace one prompt document.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentIdentityFile'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}/grants/tools:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+    put:
+      operationId: replaceAgentToolGrants
+      summary: Replace the tool grant overrides
+      tags: [Agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentToolGrantSet'}
+      responses:
+        '204':
+          description: No content.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agents/{agent}/grants/{scope}:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+      - name: agent
+        in: path
+        required: true
+        schema: {$ref: '../shared.yaml#/components/schemas/Id'}
+      - name: scope
+        in: path
+        required: true
+        schema: {type: string, enum: [channels, document-folders, file-folders, integrations]}
+    put:
+      operationId: replaceAgentAccessGrants
+      summary: Replace one access grant allowlist
+      tags: [Agents]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AgentAccessGrantSet'}
+      responses:
+        '204':
+          description: No content.
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
+  /workspaces/{workspace}/agent-models:
+    parameters:
+      - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
+    get:
+      operationId: getAgentModels
+      summary: Read configured model choices for agents
+      tags: [Agents]
+      responses:
+        '200':
+          description: Read configured model choices for agents.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AgentModelOptions'}
+        '401': {$ref: '../shared.yaml#/components/responses/Error'}
+        '403': {$ref: '../shared.yaml#/components/responses/Error'}
+        '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
+        default: {$ref: '../shared.yaml#/components/responses/Error'}
 components:
   schemas:
     AgentPage:
@@ -86,3 +315,243 @@ components:
           type: boolean
           description: Whether the agent has an attached computer.
         created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+    AgentCreate:
+      type: object
+      required: [name, agent_type, brain]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        agent_type:
+          type: string
+          enum: [general, writer, analyst, creative, researcher, coder, coordinator, workspace_manager]
+        brain: {type: string, minLength: 1, maxLength: 255, description: Configured provider and model identifier.}
+        current_task: {type: [string, 'null']}
+        is_ephemeral: {type: boolean, default: false}
+        manager_id: {type: [string, 'null'], maxLength: 255}
+        identity:
+          type: object
+          additionalProperties: false
+          properties:
+            identity: {type: [string, 'null']}
+            instructions: {type: [string, 'null']}
+            memory: {type: [string, 'null']}
+    AgentUpdate:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        brain: {type: string, minLength: 1, maxLength: 255}
+        status: {type: string, enum: [idle, working, offline, awaiting_approval]}
+        current_task: {type: [string, 'null']}
+        must_wait_for_approval: {type: boolean}
+        manager_id: {type: [string, 'null'], maxLength: 255}
+        sleeping_until: {type: [string, 'null'], format: date-time, pattern: '\.\d{3}Z$'}
+        sleeping_reason: {type: [string, 'null'], maxLength: 500}
+    AgentIdentityFile:
+      type: object
+      additionalProperties: false
+      required: [id, kind, title, content, updated_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        kind: {type: string, enum: [identity, instructions, memory]}
+        title: {type: string}
+        content: {type: string}
+        updated_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+    AgentIdentityFiles:
+      type: object
+      additionalProperties: false
+      required: [files]
+      properties:
+        files:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/AgentIdentityFile'}
+    AgentIdentityFileUpdate:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1}
+    AgentToolGrant:
+      type: object
+      additionalProperties: false
+      required: [scope_key, permission, requires_approval]
+      properties:
+        scope_key: {type: string, minLength: 1, maxLength: 255}
+        permission: {type: string, enum: [allow, deny]}
+        requires_approval: {type: boolean}
+    AgentToolGrantSet:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          description: One override per scope key. An empty set restores default tool decisions.
+          items: {$ref: '#/components/schemas/AgentToolGrant'}
+    AgentAccessGrantSet:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          uniqueItems: true
+          description: >
+            For channels and document folders, an empty set means unrestricted.
+            For file folders, an empty set means home only, and the wildcard grants all file folders.
+            Integration keys form an explicit enabled set.
+          items: {type: string, minLength: 1, maxLength: 255}
+    AgentModelOptions:
+      type: object
+      additionalProperties: false
+      required: [models]
+      properties:
+        models:
+          type: array
+          items: {$ref: '#/components/schemas/AgentModelOption'}
+    AgentModelOption:
+      type: object
+      additionalProperties: false
+      required: [id, provider, provider_name, model, name, icon]
+      properties:
+        id: {type: string}
+        provider: {type: string}
+        provider_name: {type: string}
+        model: {type: string}
+        name: {type: string}
+        icon: {type: string}
+    AgentParticipant:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, agent_type, avatar_url, status]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        type: {type: string, enum: [human, agent]}
+        agent_type: {type: [string, 'null']}
+        avatar_url: {type: [string, 'null']}
+        status: {type: [string, 'null']}
+    AgentToolDecision:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, type, icon, app, is_integration, enabled, requires_approval]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        type: {type: string}
+        icon: {type: string}
+        app: {type: string}
+        is_integration: {type: boolean}
+        enabled: {type: boolean}
+        requires_approval: {type: boolean}
+    AgentToolGroup:
+      type: object
+      additionalProperties: false
+      required: [name, description, icon, is_integration, logo_url]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        icon: {type: string}
+        is_integration: {type: boolean}
+        logo_url: {type: [string, 'null']}
+    AgentVfsPolicy:
+      type: object
+      additionalProperties: false
+      required: [interface_enabled, summary, rows]
+      properties:
+        interface_enabled: {type: boolean}
+        summary: {type: array, items: {type: string}}
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [mount, path, scope, actions, approval, status, reason]
+            properties:
+              mount: {type: string}
+              path: {type: string}
+              scope: {type: string}
+              actions: {type: array, items: {type: string}}
+              approval: {type: string}
+              status: {type: string, enum: [enabled, limited, blocked]}
+              reason: {type: [string, 'null']}
+    AgentFileFolder:
+      type: object
+      additionalProperties: false
+      required: [id, name, parent_id, children]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        name: {type: string}
+        parent_id: {type: [string, 'null']}
+        children: {type: array, items: {$ref: '#/components/schemas/AgentFileFolder'}}
+    AgentTaskPreview:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, type, status, step_count, completed_step_count, created_at, started_at, completed_at]
+      properties:
+        id: {$ref: '../shared.yaml#/components/schemas/Id'}
+        title: {type: string}
+        description: {type: [string, 'null']}
+        type: {type: string}
+        status: {type: string}
+        step_count: {type: integer, minimum: 0}
+        completed_step_count: {type: integer, minimum: 0}
+        created_at: {$ref: '../shared.yaml#/components/schemas/Timestamp'}
+        started_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+        completed_at: {type: [string, 'null'], format: date-time, pattern: 'Z$'}
+    AgentOverview:
+      type: object
+      additionalProperties: false
+      required: [identity, manager, direct_reports, tools, tool_groups, vfs_policy, grants, channels, document_folders, file_folders, task_counts, recent_tasks]
+      properties:
+        identity:
+          type: object
+          additionalProperties: false
+          required: [name, emoji, type, description]
+          properties:
+            name: {type: string}
+            emoji: {type: string}
+            type: {type: string}
+            description: {type: string}
+        manager:
+          anyOf:
+            - {$ref: '#/components/schemas/AgentParticipant'}
+            - {type: 'null'}
+        direct_reports: {type: array, items: {$ref: '#/components/schemas/AgentParticipant'}}
+        tools: {type: array, items: {$ref: '#/components/schemas/AgentToolDecision'}}
+        tool_groups: {type: array, items: {$ref: '#/components/schemas/AgentToolGroup'}}
+        vfs_policy: {$ref: '#/components/schemas/AgentVfsPolicy'}
+        grants:
+          type: object
+          additionalProperties: false
+          required: [integration_keys, channel_ids, document_folder_ids, file_folder_ids]
+          properties:
+            integration_keys: {type: array, items: {type: string}}
+            channel_ids: {type: array, items: {type: string}}
+            document_folder_ids: {type: array, items: {type: string}}
+            file_folder_ids: {type: array, items: {type: string}}
+        channels:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, type]
+            properties:
+              id: {$ref: '../shared.yaml#/components/schemas/Id'}
+              name: {type: string}
+              type: {type: string}
+        document_folders:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title]
+            properties:
+              id: {$ref: '../shared.yaml#/components/schemas/Id'}
+              title: {type: string}
+        file_folders: {type: array, items: {$ref: '#/components/schemas/AgentFileFolder'}}
+        task_counts:
+          type: object
+          additionalProperties: false
+          required: [completed, total]
+          properties:
+            completed: {type: integer, minimum: 0}
+            total: {type: integer, minimum: 0}
+        recent_tasks: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/AgentTaskPreview'}}

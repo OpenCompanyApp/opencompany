@@ -30,6 +30,9 @@ channels:
     kind: private
     access: Workspace participant
     events:
+      agent.updated:
+        fields: ['id: string']
+        description: Invalidate the affected agent and its workspace roster. The record may have been deleted.
       AgentStatusUpdated:
         fields: ['id: string', 'status: string or null', 'currentTask: string or null']
         description: Patch the matching agent in the workspace roster. Refetch the list on reconnect.
@@ -68,6 +71,9 @@ channels:
         description: Member joined.
       pusher_internal:member_removed:
         description: Member left.
+      person.presence_updated:
+        fields: ['user: {id, name, presence}']
+        description: The signed-in person changed their presence state.
       'App\Events\UserPresenceUpdated':
         fields: ['user: {id, name, presence}']
   'notifications.{userId}':
