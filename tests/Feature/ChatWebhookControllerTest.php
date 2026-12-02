@@ -1957,7 +1957,7 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame('[redacted]', $response['data']['arguments']['api_key']);
         $this->assertContains('approve', $response['data']['actions']);
         $this->assertContains('reject', $response['data']['actions']);
-        $this->assertSame("/w/{$this->workspace->slug}/approvals/{$approval->id}", $response['data']['web_url']);
+        $this->assertSame("/next/w/{$this->workspace->slug}/approvals/{$approval->id}", $response['data']['web_url']);
 
         $this->postJson('/api/telegram/mini-app/panel', [
             'workspace_id' => $this->workspace->id,
@@ -2209,13 +2209,13 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame('Telegram Renewal Brief', $documentDetail['title']);
         $this->assertSame('Telegram Notes', $documentDetail['parent']);
         $this->assertStringContainsString('Captured requirements', $documentDetail['content_excerpt']);
-        $this->assertSame("/w/{$this->workspace->slug}/docs?document={$document->id}", $documentDetail['web_url']);
+        $this->assertSame("/next/w/{$this->workspace->slug}/docs?document={$document->id}", $documentDetail['web_url']);
         $this->assertSame('routine_detail', $routineDetail['type']);
         $this->assertSame('Morning Digest', $routineDetail['name']);
         $this->assertSame('Previous run failed', $routineDetail['last_error']);
         $this->assertContains('run', $routineDetail['actions']);
         $this->assertContains('pause', $routineDetail['actions']);
-        $this->assertSame("/w/{$this->workspace->slug}/routines/{$routine->id}/edit", $routineDetail['web_url']);
+        $this->assertSame("/next/w/{$this->workspace->slug}/routines/{$routine->id}/edit", $routineDetail['web_url']);
         $this->assertArrayNotHasKey('instructions', $routineDetail);
         $this->assertArrayNotHasKey('script', $routineDetail);
         $this->assertSame('notifications', $notifications['type']);
@@ -3072,7 +3072,7 @@ class ChatWebhookControllerTest extends TestCase
         $this->assertSame('Investigate renewal risk', $detail['title']);
         $this->assertSame('Iris', $detail['agent']);
         $this->assertSame('Telegram: Product', $detail['channel']);
-        $this->assertSame("/w/{$this->workspace->slug}/tasks/{$task->id}", $detail['web_url']);
+        $this->assertSame("/next/w/{$this->workspace->slug}/tasks/{$task->id}", $detail['web_url']);
         $this->assertSame(2, $detail['step_counts']['total']);
         $this->assertSame('Summarizing renewal blockers', $detail['current_step']['description']);
         $this->assertSame('[redacted]', $detail['context']['api_key']);
@@ -7323,7 +7323,7 @@ class ChatWebhookControllerTest extends TestCase
                 && str_contains($request['text'], 'Check Telegram delivery telemetry')
                 && str_contains($request['text'], 'Needs attention:')
                 && str_contains($request['text'], 'Waiting for production credentials')
-                && str_contains((string) $markupJson, "https://local-ngrok.example/w/{$this->workspace->slug}/tasks/{$task->id}");
+                && str_contains((string) $markupJson, "https://local-ngrok.example/next/w/{$this->workspace->slug}/tasks/{$task->id}");
         });
     }
 
@@ -7388,7 +7388,7 @@ class ChatWebhookControllerTest extends TestCase
                 && ! str_contains($request['text'], 'Blocked:')
                 && ! str_contains($request['text'], 'ID:')
                 && ! str_contains((string) $markupJson, 'callback_data')
-                && str_contains((string) $markupJson, "https://local-ngrok.example/w/{$this->workspace->slug}/tasks/{$task->id}");
+                && str_contains((string) $markupJson, "https://local-ngrok.example/next/w/{$this->workspace->slug}/tasks/{$task->id}");
         });
     }
 

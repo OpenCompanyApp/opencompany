@@ -207,9 +207,8 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             // The old path supplies the recipient, even when a bookmark also has query parameters.
             $query = request()->query();
             unset($query['channel'], $query['agent'], $query['message']);
-            $query['dm'] = $id;
 
-            return redirect(SpaLinks::workspace(workspace()->slug, ['chat'], $query));
+            return redirect(SpaLinks::workspace(workspace()->slug, ['chat'], ['dm' => $id] + $query));
         })->name('messages.show');
 
         // Profile pages

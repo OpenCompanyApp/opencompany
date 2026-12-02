@@ -64,4 +64,16 @@ class WorkspaceLandingRedirectTest extends TestCase
             ->get("/w/{$slug}/messages/{$recipient->id}")
             ->assertRedirect("/next/w/{$slug}/chat?dm={$recipient->id}");
     }
+
+    public function test_messages_bookmark_uses_the_configured_spa_mount_and_its_path_recipient(): void
+    {
+        $user = User::factory()->create(['type' => 'human']);
+        $slug = $this->workspace->slug;
+        config(['app.spa_base_path' => '/client/']);
+
+        // Legacy recipient paths are authoritative and retain unrelated bookmark parameters.
+        $this->actingAs($user)
+            ->get("/w/{$slug}/messages/legacy-peer?channel=other&dm=other&from=a%2Bb")
+            ->assertRedirect("/client/w/{$slug}/chat?dm=legacy-peer&from=a%2Bb");
+    }
 }
