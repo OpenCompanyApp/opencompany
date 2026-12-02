@@ -102,14 +102,19 @@ impl Running {
                 ("Z_URL".into(), provider.origin.clone()),
             ]);
         }
-        let mut builder = app::app::configure(env).unwrap();
-        if let Some(provider) = provider {
-            let client = provider.client.clone();
-            builder = builder.with_services(move |services| {
-                services.instance(client);
-            });
-        }
-        let app = builder.create();
+        let app = {
+            let builder = app::app::configure(env).unwrap();
+            if let Some(provider) = provider {
+                let client = provider.client.clone();
+                builder
+                    .with_services(move |services| {
+                        services.instance(client);
+                    })
+                    .create()
+            } else {
+                builder.create()
+            }
+        };
         let gateway = (*app.resolve::<Gateway>().await).clone();
         let router = app.clone().into_router();
         let task = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
@@ -491,10 +496,10 @@ async fn human_dm_streams_a_worker_reply_and_persists_it_in_chat() {
                 .header("Accept", "application/json")
                 .timeout(HTTP_TIMEOUT)
         };
-        let direct = chat(Method::PUT, &format!("/direct-messages/{agent}"))
+        let direct = chat(Method::PUT, &format!("/direct-messages/{}", agent.as_str()))
             .send().await.unwrap().error_for_status().unwrap().json::<Value>().await.unwrap();
         let channel = id(direct["id"].as_str().unwrap());
-        let messages = format!("/channels/{channel}/messages");
+        let messages = format!("/channels/{}/messages", channel.as_str());
 
         let mut preview = web.connect_ws(None).await;
         assert!(matches!(recv(&mut preview).await, ServerFrame::Hello { .. }));
