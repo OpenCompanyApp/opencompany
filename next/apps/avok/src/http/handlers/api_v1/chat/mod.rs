@@ -489,10 +489,11 @@ pub(crate) async fn upload_attachment(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<ChannelPath>,
+    settings: Inject<crate::config::files::FileSettings>,
     Valid(input): Valid<UploadInput>,
 ) -> laravel::Result<Created<Value>> {
     let access = ChatAccess::human(&workspace, principal.id());
-    let (row, file) = chat::stage_upload(&access, &path.channel, &input.file).await?;
+    let (row, file) = chat::stage_upload(&access, &path.channel, &input.file, &settings).await?;
     Ok(Created(resources::attachment(access.scope(), &row, &file)?))
 }
 
@@ -522,6 +523,7 @@ pub(crate) async fn attachment_link(
 /// carries the subject and route within its signature, including the expiry.
 pub(crate) async fn download_attachment(
     Params(path): Params<AttachmentPath>,
+    settings: Inject<crate::config::files::FileSettings>,
     principal: Result<Principal, laravel::Error>,
     request: Request,
 ) -> laravel::Result<(HeaderMap, FileResponse)> {
@@ -548,8 +550,20 @@ pub(crate) async fn download_attachment(
         &path.attachment,
     )
     .await?;
-    let disk = storage::disk(file.storage_disk.as_deref().ok_or_else(not_found)?)?;
     let path = file.storage_path.as_deref().ok_or_else(not_found)?;
+    let recorded = file.storage_disk.as_deref().ok_or_else(not_found)?;
+    let disk = if file.workspace_disk_id.is_some() {
+        crate::domains::files::file_disk(workspace.scope(), &settings, &file).await?
+    } else {
+        let disk = crate::domains::files::attachments::legacy_disk(
+            workspace.scope(),
+            crate::domains::files::attachments::Placement::Message,
+            path,
+            recorded,
+        )
+        .await?;
+        storage::disk(&disk)?
+    };
     let download = disk
         .download(path)?
         .name(file.name)

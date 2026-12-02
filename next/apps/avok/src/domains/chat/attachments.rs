@@ -1,16 +1,20 @@
 //! Stage uploads in the workspace Files store and resolve them through chat ACLs.
 
-use laravel::{http::UploadedFile, storage};
+use laravel::http::UploadedFile;
 
-use crate::models::{
-    chat::{self, Attachment},
-    files::{self, NewFile, WorkspaceFile},
+use crate::{
+    config::files::FileSettings,
+    domains::files::attachments::{self, Placement},
+    models::{
+        chat::{self, Attachment},
+        files::{self, WorkspaceFile},
+    },
 };
 
-use super::{ChatAccess, access::require_id, invalid, not_found};
+use super::{ChatAccess, access::require_id, not_found};
 
 /// Shared upload cap used by the ClientConfig contract and PHP chat v1.
-pub const CHAT_UPLOAD_LIMIT: u64 = 100 * 1024 * 1024;
+pub const CHAT_UPLOAD_LIMIT: u64 = crate::config::files::MAX_UPLOAD_BYTES as u64;
 
 /// Persist one upload after post authorization. Recheck under lock before
 /// committing metadata. If anything fails, remove the unreferenced bytes.
@@ -18,45 +22,21 @@ pub async fn stage_upload(
     access: &ChatAccess<'_>,
     channel_id: &str,
     upload: &UploadedFile,
+    settings: &FileSettings,
 ) -> laravel::Result<(Attachment, WorkspaceFile)> {
-    if upload.size() > CHAT_UPLOAD_LIMIT {
-        return Err(invalid("file", "The file must be at most 100 MiB."));
-    }
     access.require_channel_post(channel_id).await?;
     let scope = access.scope();
-    let disk = storage::disk("local")?;
-    let path = upload
-        .store(format!("{}/files", scope.id()))
-        .disk("local")
-        .await?;
-    let name: String = upload
-        .client_name()
-        .chars()
-        .filter(|character| !character.is_control())
-        .take(255)
-        .collect();
-    let name = if name.is_empty() || matches!(name.as_str(), "." | "..") {
-        "attachment"
-    } else {
-        &name
-    };
-    let size =
-        i64::try_from(upload.size()).map_err(|_| invalid("file", "The file is too large."))?;
-
+    let mut staged = None;
     let result = chat::transaction(|| async {
         let (_, facts) = access.lock_readable(channel_id).await?;
         access.require_post(channel_id, facts)?;
-        let file = files::insert_file(
+        let file = attachments::stage(
             scope,
-            NewFile {
-                owner_id: access.actor_id(),
-                name,
-                size,
-                mime_type: upload.content_type().unwrap_or("application/octet-stream"),
-                storage_disk: "local",
-                storage_path: &path,
-                chat_attachment_only: true,
-            },
+            settings,
+            access.actor_id(),
+            Placement::Message,
+            upload,
+            &mut staged,
         )
         .await?;
         let attachment = chat::stage_attachment(scope, channel_id, &file.id)
@@ -65,8 +45,10 @@ pub async fn stage_upload(
         Ok((attachment, file))
     })
     .await;
-    if result.is_err() {
-        laravel::storage::Disk::delete(&disk, &path).await?;
+    if result.is_err()
+        && let Some(object) = staged
+    {
+        object.discard().await;
     }
     result
 }

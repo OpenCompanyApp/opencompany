@@ -18,6 +18,7 @@ areas!(
     chat,
     client_config,
     docs,
+    files_calendar,
     invitations,
     me,
     people,

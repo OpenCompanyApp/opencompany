@@ -68,3 +68,8 @@ pub(crate) async fn store(
     .await?;
     Ok(())
 }
+
+/// Retire committed receipts once their replay window elapses.
+pub(crate) async fn prune_expired() -> Result<()> {
+    super::global_tables::prune_api_replays(laravel::time::Timestamp::now()).await
+}

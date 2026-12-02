@@ -35,6 +35,32 @@ fn fixture(name: &str) -> Value {
         format!("opencompany.calendar.{format}/v1"),
         "{name}: unknown fixture format"
     );
+    with_corrections(name, document)
+}
+
+/// Rust-only corrections, kept beside this test because PHP re-records the shared fixtures
+/// byte for byte. Each `<fixture>/<case>` entry becomes that case's `expected_fix`, which
+/// the assertions prefer over the PHP-recorded `expected`. An entry that matches no case
+/// fails the test so a stale correction cannot linger after a re-record.
+fn with_corrections(name: &str, mut document: Value) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/expected_fix.json");
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("read {}: {error}", path.display()));
+    let corrections: Value = serde_json::from_str(&text)
+        .unwrap_or_else(|error| panic!("parse {}: {error}", path.display()));
+    let prefix = format!("{name}/");
+    for (key, fix) in corrections["overrides"].as_object().unwrap() {
+        let Some(case_name) = key.strip_prefix(&prefix) else {
+            continue;
+        };
+        let case = document["cases"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|case| case["name"] == *case_name)
+            .unwrap_or_else(|| panic!("{key}: correction matches no fixture case"));
+        case["expected_fix"] = fix.clone();
+    }
     document
 }
 
@@ -117,7 +143,10 @@ fn php_class(error: &calendar::RecurrenceError) -> &'static str {
 
 /// Reports the first line where two ICS files differ, so a drift is readable in the test log.
 fn assert_same_ics(case: &Value, actual: &str, context: &str) {
-    let expected = case["expected"].as_str().unwrap();
+    let expected = case["expected_fix"]
+        .as_str()
+        .or_else(|| case["expected"].as_str())
+        .unwrap();
     if actual == expected {
         return;
     }

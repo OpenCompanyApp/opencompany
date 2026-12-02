@@ -6,6 +6,7 @@ pub(crate) mod chat;
 pub(crate) mod client_config;
 mod directory_page;
 pub(crate) mod docs;
+pub(crate) mod files_calendar;
 pub(crate) mod identity;
 pub(crate) mod people;
 mod replay;

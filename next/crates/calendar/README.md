@@ -13,8 +13,7 @@ The API is documented in rustdoc (`cargo doc -p calendar --open`). In one paragr
   series, in the order PHP lists them. Series it cannot expand are reported in
   `Listing::skipped` instead of being dropped silently.
 - `feed::listing(events, now, tz)` and `ics::encode` build the public feed; `ics::encode`
-  with `Calendar::Export` builds the ICS export. The export time is passed in
-  `IcsOptions::now`, because PHP stamps occurrences of a series with it.
+  with `Calendar::Export` builds the ICS export. Both preserve the series timestamps.
 - `ics::import` reads an uploaded ICS file into `ImportedEvent` values.
 - `RecurrenceRule` validates a cron expression exactly like `Cron\CronExpression`.
 

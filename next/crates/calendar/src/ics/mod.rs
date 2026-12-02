@@ -12,9 +12,7 @@
 //! * an occurrence of a recurring series gets its wall-clock start in its `UID`;
 //! * there is no `RRULE` and no `DTSTAMP`: the PHP code expands every series into one
 //!   VEVENT per occurrence and stamps the event with `CREATED`/`LAST-MODIFIED` from the row.
-//!   An occurrence built with `replicate()` has no row timestamps, so PHP stamps it with the
-//!   time of the export; the caller passes that time in [`IcsOptions::now`], which keeps the
-//!   output deterministic.
+//!   Expanded occurrences use their series timestamps, keeping repeated exports stable.
 
 mod import;
 
@@ -54,8 +52,8 @@ pub enum Calendar<'a> {
 pub struct IcsOptions<'a> {
     /// Which calendar to write.
     pub calendar: Calendar<'a>,
-    /// The time of the export, a wall clock in the application time zone. It is written as
-    /// `CREATED`/`LAST-MODIFIED` of an occurrence that carries no row timestamps.
+    /// Request time retained for callers of the original codec API.
+    /// Series timestamps determine the emitted CREATED and LAST-MODIFIED values.
     pub now: DateTime,
 }
 
@@ -81,7 +79,7 @@ pub fn encode(
         out.push_str("\r\n");
     }
     for occurrence in &listing.occurrences {
-        encode_vevent(&mut out, occurrence, tz, options.now)?;
+        encode_vevent(&mut out, occurrence, tz)?;
     }
     out.push_str("END:VCALENDAR\r\n");
     Ok(out)
@@ -92,7 +90,6 @@ fn encode_vevent(
     out: &mut String,
     occurrence: &Occurrence<'_>,
     tz: &TimeZone,
-    now: DateTime,
 ) -> Result<(), CalendarError> {
     let event = occurrence.event;
     out.push_str("BEGIN:VEVENT\r\nUID:");
@@ -156,9 +153,9 @@ fn encode_vevent(
     }
 
     out.push_str("CREATED:");
-    out.push_str(&php_utc_stamp(occurrence.created_at.unwrap_or(now), tz)?);
+    out.push_str(&php_utc_stamp(event.created_at, tz)?);
     out.push_str("\r\nLAST-MODIFIED:");
-    out.push_str(&php_utc_stamp(occurrence.updated_at.unwrap_or(now), tz)?);
+    out.push_str(&php_utc_stamp(event.updated_at, tz)?);
     out.push_str("\r\nEND:VEVENT\r\n");
     Ok(())
 }

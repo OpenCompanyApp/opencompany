@@ -97,12 +97,66 @@ async fn baseline_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
+// A fresh or adopted schema must use UUID ownership and a validated composite
+// FK. A version can follow only a file in its own workspace.
+async fn assert_scoped_file_versions(pool: &PgPool) {
+    assert!(
+        scalar::<bool>(
+            pool,
+            "SELECT a.atttypid = 'uuid'::regtype AND c.convalidated AND c.confdeltype = 'c'
+         FROM pg_attribute a
+         JOIN pg_constraint c ON c.conrelid = a.attrelid
+         WHERE a.attrelid = 'public.workspace_file_versions'::regclass
+             AND a.attname = 'workspace_id'
+             AND c.conname = 'workspace_file_versions_scoped_file_foreign'"
+        )
+        .await
+    );
+
+    sqlx::raw_sql(
+        "INSERT INTO public.workspaces (id, name, slug) VALUES
+            ('22345678-0000-0000-0000-000000000001', 'Owner', 'version-owner'),
+            ('22345678-0000-0000-0000-000000000002', 'Other', 'version-other');
+         INSERT INTO public.users (id, name, type) VALUES ('version-author', 'Author', 'human');
+         INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
+            VALUES ('version-file', 'File', '22345678-0000-0000-0000-000000000001', 'version-author');"
+    ).execute(pool).await.unwrap();
+
+    let insert = |workspace: &'static str| {
+        sqlx::query("INSERT INTO public.workspace_file_versions
+              (id, workspace_id, workspace_file_id, version_number, name, content, content_hash)
+             VALUES ('22345678-0000-0000-0000-000000000003', $1::uuid, 'version-file', 1, 'File', 'bytes', 'hash')")
+            .bind(workspace)
+    };
+    let error = insert("22345678-0000-0000-0000-000000000002")
+        .execute(pool)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error
+            .as_database_error()
+            .and_then(|error| error.constraint()),
+        Some("workspace_file_versions_scoped_file_foreign")
+    );
+    insert("22345678-0000-0000-0000-000000000001")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM public.workspace_files WHERE id = 'version-file'")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert!(scalar::<bool>(pool,
+        "SELECT NOT EXISTS (SELECT 1 FROM public.workspace_file_versions WHERE workspace_file_id = 'version-file')").await);
+}
+
 #[tokio::test]
 async fn empty_installs_full_schema_and_records_one_baseline() {
     ScratchDatabase::run(|db| async move {
         assert_success(db.migrate());
         assert_success(db.migrate());
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_scoped_file_versions(&db.pool).await;
         assert!(
             scalar::<bool>(
                 &db.pool,
@@ -146,6 +200,10 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
                 VALUES ('old-message', 'Notes', 'old-human', 'old-chat', '2026-12-01 10:37:30');
             INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
                 VALUES ('old-file', 'Existing', '12345678-0000-0000-0000-000000000001', 'old-human');
+            INSERT INTO public.workspace_file_versions
+                (id, workspace_id, workspace_file_id, version_number, name, content, content_hash)
+                VALUES ('12345678-0000-0000-0000-000000000008',
+                        'invalid-legacy-owner', 'old-file', 1, 'Existing', 'old contents', 'old-hash');
             INSERT INTO public.message_attachments
                 (id, message_id, filename, original_name, mime_type, size, url, uploaded_by_id)
             VALUES
@@ -168,6 +226,7 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             original_table
         );
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_scoped_file_versions(&db.pool).await;
         assert!(scalar::<bool>(
             &db.pool,
             "SELECT EXISTS (
@@ -184,6 +243,12 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             &db.pool,
             "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
         ).await, 0);
+
+        // A non-UUID legacy owner is repaired from the file without dropping the version.
+        assert!(scalar::<bool>(&db.pool,
+            "SELECT workspace_id = '12345678-0000-0000-0000-000000000001'::uuid
+                    AND content = 'old contents' AND content_hash = 'old-hash'
+             FROM public.workspace_file_versions WHERE id = '12345678-0000-0000-0000-000000000008'").await);
 
         // Existing runtime writers can still insert a scoped message using
         // the channel and legacy timestamp columns after the forward migration.

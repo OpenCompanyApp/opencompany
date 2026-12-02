@@ -27,6 +27,7 @@ async fn reconcile_runs(console: &mut Console) -> u8 {
     }
     0
 }
+
 /// Perform the table area's 30-day trash retention.
 #[command("tables:purge-expired")]
 async fn purge_expired_tables(console: &mut Console) -> u8 {
@@ -35,6 +36,22 @@ async fn purge_expired_tables(console: &mut Console) -> u8 {
         .is_err()
     {
         console.error("One or more expired table definitions could not be purged.");
+        return 1;
+    }
+    0
+}
+
+/// Purge expired Files trash under the workspace's preset and retire replay receipts.
+#[command("files:purge-expired")]
+async fn purge_expired_files(console: &mut Console) -> u8 {
+    async fn sweep() -> laravel::Result<()> {
+        let log = laravel::resolve::<crate::domains::events::EventLog>().await?;
+        let settings = laravel::resolve::<crate::config::files::FileSettings>().await?;
+        crate::domains::files::trash::sweep(&log, &settings).await
+    }
+
+    if sweep().await.is_err() {
+        console.error("One or more expired Files entries could not be purged.");
         return 1;
     }
     0

@@ -57,16 +57,22 @@ impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
     /// Require a non-null cursor key for collections without nullable ordering.
     pub(crate) fn parse_required(limit: u32, encoded: Option<&str>) -> Result<Self> {
         let request = Self::parse(limit, encoded)?;
-        if request
+        request.check_cursor(|key, _| key.is_some())?;
+        Ok(request)
+    }
+
+    /// Check the ordering values against the collection's ID and key constraints.
+    pub(crate) fn check_cursor(&self, valid: impl Fn(&Option<K>, &I) -> bool) -> Result<()> {
+        if self
             .cursor
             .as_ref()
-            .is_some_and(|cursor| cursor.key.is_none())
+            .is_some_and(|cursor| !valid(&cursor.key, &cursor.id))
         {
             return Err(InvalidInput::new()
                 .with("cursor", "The cursor is invalid.")
                 .into());
         }
-        Ok(request)
+        Ok(())
     }
 }
 

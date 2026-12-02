@@ -1,6 +1,7 @@
 //! Typed environment configuration for the application and its framework services.
 
 pub mod database;
+pub mod files;
 pub mod vault;
 
 use laravel::config::{
@@ -14,6 +15,19 @@ use laravel::config::{
 /// Runtime table names stay fixed to the tables created by the baseline. PHP's
 /// jobs, session data and cache entries have different representations.
 pub(crate) fn apply(config: &mut Config, env: &Env) {
+    use laravel::config::filesystems::LocalDisk;
+    // Keep historical bytes readable by authorized adapters without exposing
+    // either attachment namespace through Laravel's generic storage mounts.
+    config
+        .filesystems
+        .add_disk("public", LocalDisk::new("storage/app/public"));
+    config
+        .filesystems
+        .add_disk("local", LocalDisk::new("storage/app/private"));
+    config
+        .filesystems
+        .add_disk("attachments", LocalDisk::new("storage/app/attachments"));
+
     config.session = Session {
         table: "web_sessions".into(),
         http_only: true,

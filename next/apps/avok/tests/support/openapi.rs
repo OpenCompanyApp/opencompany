@@ -34,23 +34,15 @@ pub fn assert_response<'a>(
         .is_some()
     {
         assert_json_body(method, path, status, &response.json());
-    } else if result
-        .pointer("/content/application~1octet-stream")
-        .is_some()
-    {
-        assert_eq!(
-            response
-                .headers()
-                .get("content-type")
-                .and_then(|header| header.to_str().ok()),
-            Some("application/octet-stream"),
+    } else if let Some(content) = result.get("content").and_then(Value::as_object) {
+        let media_type = response
+            .header("content-type")
+            .expect("response has a content type");
+        let media_type = media_type.split(';').next().expect("MIME essence");
+        assert!(
+            content.contains_key(media_type) || content.contains_key("*/*"),
+            "{method} {path} {status} unexpected media type {media_type}"
         );
-    } else if result
-        .pointer("/content/*~1*/schema/format")
-        .and_then(Value::as_str)
-        == Some("binary")
-    {
-        assert!(response.header("content-type").is_some());
     } else {
         assert!(
             response.text().is_empty(),

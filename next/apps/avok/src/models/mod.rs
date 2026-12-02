@@ -4,6 +4,7 @@ pub(crate) mod account;
 pub(crate) mod accounts;
 pub(crate) mod agents;
 pub mod api_replays;
+pub mod calendar;
 pub mod changes;
 pub mod chat;
 pub(crate) mod client_config;

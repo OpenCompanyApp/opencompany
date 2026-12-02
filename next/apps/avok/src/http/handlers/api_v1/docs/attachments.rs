@@ -78,10 +78,11 @@ pub(crate) async fn upload(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Collection>,
+    settings: laravel::container::Inject<crate::config::files::FileSettings>,
     Valid(input): Valid<Upload>,
 ) -> laravel::Result<(StatusCode, Json<Value>)> {
     let row = Documents::for_http(&workspace, &principal)
-        .upload_attachment(&path.document, &input.file, MAX_FILE_SIZE_BYTES)
+        .upload_attachment(&path.document, &input.file, &settings)
         .await?;
     Ok((StatusCode::CREATED, single(workspace.scope(), row).await?))
 }

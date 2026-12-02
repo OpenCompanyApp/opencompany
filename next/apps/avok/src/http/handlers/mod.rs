@@ -2,3 +2,5 @@
 
 pub mod api_v1;
 pub(crate) mod spa;
+
+pub(crate) mod storage;
