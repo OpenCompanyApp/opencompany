@@ -24,13 +24,19 @@
         </select>
       </SettingsField>
 
+      <div v-if="needsConfiguration && !configurationLoaded" class="py-4 text-sm">
+        <p v-if="configurationError" role="alert" class="text-red-600 dark:text-red-400">{{ configurationError.message }}</p>
+        <p v-else role="status" class="text-neutral-500 dark:text-neutral-400">Loading disk configuration…</p>
+        <button v-if="configurationError" type="button" class="mt-2 underline" @click="loadConfiguration()">Try again</button>
+      </div>
+
       <!-- S3 Config -->
-      <template v-if="form.driver === 's3'">
+      <template v-else-if="form.driver === 's3'">
         <SettingsField label="Access Key">
-          <input v-model="form.config.key" type="password" class="settings-input" :placeholder="disk?.config.has_key ? '••••••••' : 'AWS Access Key ID'" autocomplete="new-password" />
+          <input v-model="form.config.key" type="password" class="settings-input" :placeholder="configuration?.has_key ? '••••••••' : 'AWS Access Key ID'" autocomplete="new-password" />
         </SettingsField>
         <SettingsField label="Secret Key">
-          <input v-model="form.config.secret" type="password" class="settings-input" :placeholder="disk?.config.has_secret ? '••••••••' : 'AWS Secret Access Key'" autocomplete="new-password" />
+          <input v-model="form.config.secret" type="password" class="settings-input" :placeholder="configuration?.has_secret ? '••••••••' : 'AWS Secret Access Key'" autocomplete="new-password" />
         </SettingsField>
         <SettingsField label="Region">
           <input v-model="form.config.region" type="text" class="settings-input" placeholder="us-east-1" />
@@ -44,18 +50,18 @@
       </template>
 
       <!-- SFTP Config -->
-      <template v-if="form.driver === 'sftp'">
+      <template v-else-if="form.driver === 'sftp'">
         <SettingsField label="Host">
           <input v-model="form.config.host" type="text" class="settings-input" placeholder="sftp.example.com" />
         </SettingsField>
         <SettingsField label="Port">
-          <input v-model.number="form.config.port" type="number" min="1" max="65535" class="settings-input" placeholder="22" />
+          <input v-model="form.config.port" type="text" inputmode="numeric" class="settings-input" placeholder="22" />
         </SettingsField>
         <SettingsField label="Username">
           <input v-model="form.config.username" type="text" class="settings-input" placeholder="user" />
         </SettingsField>
         <SettingsField label="Password">
-          <input v-model="form.config.password" type="password" class="settings-input" :placeholder="disk?.config.has_password ? '••••••••' : 'Password'" autocomplete="new-password" />
+          <input v-model="form.config.password" type="password" class="settings-input" :placeholder="configuration?.has_password ? '••••••••' : 'Password'" autocomplete="new-password" />
         </SettingsField>
         <SettingsField label="Root Path" description="Base directory on the server for file storage.">
           <input v-model="form.config.root" type="text" class="settings-input" placeholder="/var/files" />
@@ -99,13 +105,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, onScopeDispose } from 'vue'
+import { ref, reactive, computed, watch, watchEffect, onScopeDispose } from 'vue'
 import Modal from '@/components/shared/Modal.vue'
 import Icon from '@/components/shared/Icon.vue'
 import SettingsField from './SettingsField.vue'
 import { useDiskChange } from './mutations'
+import { useStorageDiskConfiguration } from './queries'
 import { useToast } from '@/composables/useToast'
-import type { DiskConfigPatch, WorkspaceDisk } from './types'
+import type { CreateDisk, DiskConfigPatch, WorkspaceDisk } from './types'
 
 const props = defineProps<{
   disk: WorkspaceDisk | null
@@ -117,6 +124,10 @@ const emit = defineEmits<{
 
 const isOpen = defineModel<boolean>('open', { default: false })
 const { mutateAsync } = useDiskChange()
+const needsConfiguration = computed(() => props.disk?.driver === 's3' || props.disk?.driver === 'sftp')
+const diskId = computed(() => needsConfiguration.value ? props.disk?.id ?? '' : '')
+const { data: configuration, error: configurationError, refetch: loadConfiguration } = useStorageDiskConfiguration(diskId, isOpen)
+const configurationLoaded = ref(false)
 const toast = useToast()
 
 const saving = ref(false)
@@ -129,16 +140,16 @@ let createIntent: { payload: string; key: string } | undefined
 
 const form = reactive({
   name: '',
-  driver: 'local' as WorkspaceDisk['driver'],
+  driver: 'local',
   config: {} as DiskConfigPatch,
 })
 
 const canSave = computed(() => {
-  if (!form.name.trim()) return false
+  if (!form.name.trim() || (needsConfiguration.value && !configurationLoaded.value)) return false
   if (form.driver === 's3') {
     return Boolean(
-      (form.config.key || props.disk?.config.has_key) &&
-      (form.config.secret || props.disk?.config.has_secret) &&
+      (form.config.key || configuration.value?.has_key) &&
+      (form.config.secret || configuration.value?.has_secret) &&
       form.config.region?.trim() && form.config.bucket?.trim(),
     )
   }
@@ -150,6 +161,7 @@ watch(isOpen, (open) => {
   clearTimeout(testTimer)
   testResult.value = ''
   createIntent = undefined
+  configurationLoaded.value = false
   if (!open) {
     // Drop newly typed credentials from the form as soon as the modal closes.
     form.config = {}
@@ -158,18 +170,27 @@ watch(isOpen, (open) => {
   const disk = props.disk
   form.name = disk?.name ?? ''
   form.driver = disk?.driver ?? 'local'
-  form.config = disk?.driver === 's3'
-    ? { region: disk.config.region ?? undefined, bucket: disk.config.bucket ?? undefined, endpoint: disk.config.endpoint }
-    : disk?.driver === 'sftp'
-      ? { host: disk.config.host ?? undefined, username: disk.config.username ?? undefined, port: disk.config.port, root: disk.config.root }
-      : {}
+  form.config = {}
+}, { immediate: true })
+
+// Hydrate exactly once per open dialog. Background refreshes may update the
+// cache while the user is editing, but must never overwrite that draft.
+watchEffect(() => {
+  const data = configuration.value
+  if (!isOpen.value || !needsConfiguration.value || configurationLoaded.value || !data) return
+
+  form.config = form.driver === 's3'
+    ? { region: data.region ?? undefined, bucket: data.bucket ?? undefined, endpoint: data.endpoint ?? undefined }
+    : { host: data.host ?? undefined, username: data.username ?? undefined, port: data.port ?? undefined, root: data.root ?? undefined }
+  configurationLoaded.value = true
 })
 
 /** Send only fields for the selected adapter. A blank credential preserves the stored value. */
 function diskConfig(): DiskConfigPatch | undefined {
   const { key, secret, region, bucket, endpoint, host, port, username, password, root } = form.config
-  if (form.driver === 's3') return { key: key || undefined, secret: secret || undefined, region, bucket, endpoint: endpoint || null }
-  if (form.driver === 'sftp') return { host, port: Number.isInteger(port) ? port : null, username, password: password || undefined, root: root || null }
+  const clearable = (value: string | null | undefined) => value === '' ? null : value
+  if (form.driver === 's3') return { key: key || undefined, secret: secret || undefined, region, bucket, endpoint: clearable(endpoint) }
+  if (form.driver === 'sftp') return { host, port: clearable(port), username, password: password || undefined, root: clearable(root) }
 }
 
 async function handleSave() {
@@ -182,8 +203,8 @@ async function handleSave() {
     if (disk) {
       await mutateAsync({ kind: 'edit', disk: disk.id, body: { name, config } })
       toast.success('Disk updated.')
-    } else if (form.driver !== 'public') {
-      const body = { name, driver: form.driver, config }
+    } else if (form.driver === 'local' || form.driver === 's3' || form.driver === 'sftp') {
+      const body: CreateDisk = { name, driver: form.driver, config }
       const payload = JSON.stringify(body)
       // A retry of the same draft reuses its key if the first response was lost.
       if (createIntent?.payload !== payload) createIntent = { payload, key: crypto.randomUUID() }

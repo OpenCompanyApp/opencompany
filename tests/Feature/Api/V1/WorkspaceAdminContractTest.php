@@ -70,6 +70,7 @@ class WorkspaceAdminContractTest extends TestCase
             ['GET', '/storage-disks'], ['POST', '/storage-disks'], ['GET', '/storage-disks/{disk}'],
             ['PATCH', '/storage-disks/{disk}'], ['DELETE', '/storage-disks/{disk}'],
             ['POST', '/storage-disks/{disk}/test-connection'], ['POST', '/storage-disks/{disk}/make-default'],
+            ['GET', '/storage-disks/{disk}/configuration'],
         ];
     }
 
@@ -253,7 +254,7 @@ class WorkspaceAdminContractTest extends TestCase
     {
         Storage::fake('local');
         $this->signInAs('member');
-        $this->callAdmin('GET', '/storage-disks', 403);
+        $this->callAdmin('GET', '/storage-disks', 200);
         $this->callAdmin('POST', '/storage-disks', 403, ['name' => 'Blocked', 'driver' => 'local']);
         $this->actingAsOwner();
         $this->callAdmin('POST', '/storage-disks', 422, ['name' => 'Bad', 'driver' => 's3']);
@@ -263,21 +264,41 @@ class WorkspaceAdminContractTest extends TestCase
         $s3 = $this->callAdmin('POST', '/storage-disks', 201, [
             'name' => 'Remote', 'driver' => 's3',
             'config' => ['key' => 'fixture-access-key', 'secret' => 'fixture-secret-key', 'region' => 'eu-west-1', 'bucket' => 'fixture'],
-        ])->assertJsonPath('config.has_key', true)->assertJsonPath('config.has_secret', true)
-            ->assertJsonMissingPath('config.key')->assertJsonMissingPath('config.secret');
+        ])->assertJsonMissingPath('config');
+        $configuration = '/storage-disks/{disk}/configuration';
+        $remote = ['disk' => $s3->json('id')];
+        $this->callAdmin('GET', $configuration, 200, parameters: $remote)
+            ->assertJsonPath('has_key', true)->assertJsonPath('has_secret', true)
+            ->assertJsonMissingPath('key')->assertJsonMissingPath('secret');
         $this->assertPages('/storage-disks');
 
         $localParameters = ['disk' => $local->json('id')];
-        $remote = ['disk' => $s3->json('id')];
         $this->callAdmin('POST', '/storage-disks/{disk}/test-connection', 204, parameters: $localParameters);
         $this->callAdmin('DELETE', '/storage-disks/{disk}', 409, parameters: $localParameters);
         $this->callAdmin('PATCH', '/storage-disks/{disk}', 409, ['enabled' => false], $localParameters);
         $this->callAdmin('PATCH', '/storage-disks/{disk}', 422, ['config' => ['driver' => 'local']], $remote);
         $this->callAdmin('PATCH', '/storage-disks/{disk}', 200, ['config' => ['region' => 'eu-west-2']], $remote)
-            ->assertJsonPath('config.region', 'eu-west-2')->assertJsonPath('config.has_secret', true);
-        $this->callAdmin('POST', '/storage-disks/{disk}/make-default', 200, parameters: $remote)->assertJsonPath('is_default', true);
+            ->assertJsonMissingPath('config');
+        $this->callAdmin('GET', $configuration, 200, parameters: $remote)
+            ->assertJsonPath('region', 'eu-west-2')->assertJsonPath('has_secret', true);
+        $this->callAdmin('POST', '/storage-disks/{disk}/make-default', 204, parameters: $remote);
+        $this->callAdmin('GET', '/storage-disks/{disk}', 200, parameters: $remote)->assertJsonPath('is_default', true);
         $this->callAdmin('GET', '/storage-disks/{disk}', 200, parameters: $localParameters)->assertJsonPath('is_default', false);
         $this->callAdmin('DELETE', '/storage-disks/{disk}', 204, parameters: $localParameters);
+        $sftp = $this->callAdmin('POST', '/storage-disks', 201, [
+            'name' => 'Secure transfer', 'driver' => 'sftp',
+            'config' => ['host' => 'storage.example.test', 'username' => 'fixture', 'root' => '/files', 'port' => '22'],
+        ]);
+        $sftpParameters = ['disk' => $sftp->json('id')];
+        $this->callAdmin('GET', $configuration, 200, parameters: $sftpParameters)
+            ->assertJsonPath('root', '/files')->assertJsonPath('port', '22');
+        $this->callAdmin('PATCH', '/storage-disks/{disk}', 200, ['config' => ['root' => null]], $sftpParameters);
+        $this->callAdmin('GET', $configuration, 200, parameters: $sftpParameters)->assertJsonPath('root', null);
+
+        $this->signInAs('member');
+        $this->callAdmin('GET', '/storage-disks/{disk}', 200, parameters: $remote)->assertJsonMissingPath('config');
+        $this->callAdmin('GET', $configuration, 403, parameters: $remote);
+        $this->callAdmin('GET', $configuration, 404, parameters: ['disk' => (string) Str::uuid()]);
     }
 
     /** Check cursor validation and stable navigation in both directions for each list. */

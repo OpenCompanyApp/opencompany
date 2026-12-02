@@ -2066,9 +2066,10 @@ paths:
       summary: Create a storage disk
       tags:
         - Files
-      description: Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username.
+      description: Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username. A committed request can be replayed for 24 hours.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7301,229 +7302,32 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/storage-disks:
+  /workspaces/{workspace}/storage-disks/{disk}/configuration:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
+      - name: disk
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
     get:
-      operationId: listWorkspaceDisks
-      summary: List storage disks
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: The requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceDiskPage'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '422':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-    post:
-      operationId: createWorkspaceDisk
-      summary: Create a storage disk
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-        - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateWorkspaceDisk'
-      responses:
-        '201':
-          description: The requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceDisk'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-        '419':
-          $ref: '#/components/responses/Error'
-        '422':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-      description: S3 requires key, secret, region and bucket. SFTP requires host and username. The first disk becomes the default. A committed request can be replayed for 24 hours.
-  /workspaces/{workspace}/storage-disks/{disk}:
-    parameters:
-      - $ref: '#/components/parameters/WorkspaceId'
-      - name: disk
-        in: path
-        schema:
-          $ref: '#/components/schemas/Id'
-        required: true
-    get:
-      operationId: getWorkspaceDisk
-      summary: Read storage disk metadata
+      operationId: getWorkspaceStorageDiskConfiguration
+      summary: Read editable storage connection fields
+      description: Requires settings.read. Credentials and credential-bearing endpoint URLs are omitted.
       tags:
         - Workspace administration
       responses:
         '200':
-          description: The requested resource.
+          description: The authorized storage configuration.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/WorkspaceDisk'
+                $ref: '#/components/schemas/WorkspaceDiskConfiguration'
         '401':
           $ref: '#/components/responses/Error'
         '403':
           $ref: '#/components/responses/Error'
         '404':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-    patch:
-      operationId: updateWorkspaceDisk
-      summary: Update storage disk metadata and configuration
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateWorkspaceDisk'
-      responses:
-        '200':
-          description: The requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceDisk'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-        '419':
-          $ref: '#/components/responses/Error'
-        '422':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-      description: Omit a configuration field to retain its current value. The current default disk cannot be disabled.
-    delete:
-      operationId: removeWorkspaceDisk
-      summary: Remove a storage disk
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-      responses:
-        '204':
-          description: Operation completed.
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-        '419':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-      description: Only non-default disks without files can be removed.
-  /workspaces/{workspace}/storage-disks/{disk}/test-connection:
-    parameters:
-      - $ref: '#/components/parameters/WorkspaceId'
-      - name: disk
-        in: path
-        schema:
-          $ref: '#/components/schemas/Id'
-        required: true
-    post:
-      operationId: testWorkspaceDiskConnection
-      summary: Test connectivity to a storage disk
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-      responses:
-        '204':
-          description: Operation completed.
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '419':
-          $ref: '#/components/responses/Error'
-        '422':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
-  /workspaces/{workspace}/storage-disks/{disk}/make-default:
-    parameters:
-      - $ref: '#/components/parameters/WorkspaceId'
-      - name: disk
-        in: path
-        schema:
-          $ref: '#/components/schemas/Id'
-        required: true
-    post:
-      operationId: setDefaultWorkspaceDisk
-      summary: Make an enabled disk the default
-      tags:
-        - Workspace administration
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-      responses:
-        '200':
-          description: The requested resource.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkspaceDisk'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
-        '419':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -9703,6 +9507,7 @@ components:
         - driver
         - is_default
         - enabled
+        - file_count
         - created_at
       properties:
         id:
@@ -9715,6 +9520,9 @@ components:
           type: boolean
         enabled:
           type: boolean
+        file_count:
+          type: integer
+          minimum: 0
         created_at:
           anyOf:
             - $ref: '#/components/schemas/Timestamp'
@@ -9757,7 +9565,9 @@ components:
           minLength: 1
           writeOnly: true
         endpoint:
-          type: string
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -9767,7 +9577,9 @@ components:
           minLength: 1
           writeOnly: true
         port:
-          type: string
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -9788,6 +9600,13 @@ components:
           writeOnly: true
         passphrase:
           type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        root:
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -15191,196 +15010,55 @@ components:
             properties:
               expires_at:
                 type: 'null'
-    WorkspaceDisk:
+    WorkspaceDiskConfiguration:
       type: object
       additionalProperties: false
       required:
-        - id
-        - name
-        - driver
-        - is_default
-        - enabled
-        - file_count
-        - created_at
-        - config
+        - region
+        - bucket
+        - endpoint
+        - host
+        - port
+        - username
+        - root
+        - has_key
+        - has_secret
+        - has_password
       properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        name:
-          type: string
-        driver:
-          type: string
-          enum:
-            - local
-            - public
-            - s3
-            - sftp
-        is_default:
-          type: boolean
-        enabled:
-          type: boolean
-        file_count:
-          type: integer
-          minimum: 0
-        created_at:
-          anyOf:
-            - $ref: '#/components/schemas/Timestamp'
-            - type: 'null'
-        config:
-          type: object
-          additionalProperties: false
-          required:
-            - region
-            - bucket
-            - endpoint
-            - host
-            - port
-            - username
-            - root
-            - has_key
-            - has_secret
-            - has_password
-            - has_private_key
-          properties:
-            region:
-              type:
-                - string
-                - 'null'
-            bucket:
-              type:
-                - string
-                - 'null'
-            endpoint:
-              type:
-                - string
-                - 'null'
-            host:
-              type:
-                - string
-                - 'null'
-            port:
-              type:
-                - integer
-                - 'null'
-            username:
-              type:
-                - string
-                - 'null'
-            root:
-              type:
-                - string
-                - 'null'
-            has_key:
-              type: boolean
-            has_secret:
-              type: boolean
-            has_password:
-              type: boolean
-            has_private_key:
-              type: boolean
-    WorkspaceDiskPage:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-        - meta
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/WorkspaceDisk'
-        meta:
-          $ref: '#/components/schemas/CursorMeta'
-    WorkspaceDiskConfigPatch:
-      type: object
-      additionalProperties: false
-      properties:
-        key:
-          type: string
-          minLength: 1
-          maxLength: 4096
-          writeOnly: true
-        secret:
-          type: string
-          minLength: 1
-          maxLength: 4096
-          writeOnly: true
         region:
-          type: string
-          minLength: 1
-          maxLength: 255
+          type:
+            - string
+            - 'null'
         bucket:
-          type: string
-          minLength: 1
-          maxLength: 255
+          type:
+            - string
+            - 'null'
         endpoint:
-          anyOf:
-            - type: string
-              maxLength: 2048
-              format: uri
-            - type: 'null'
+          type:
+            - string
+            - 'null'
         host:
-          type: string
-          minLength: 1
-          maxLength: 255
+          type:
+            - string
+            - 'null'
         port:
-          anyOf:
-            - type: integer
-              minimum: 1
-              maximum: 65535
-            - type: 'null'
+          type:
+            - string
+            - 'null'
         username:
-          type: string
-          minLength: 1
-          maxLength: 255
-        password:
-          anyOf:
-            - type: string
-              maxLength: 4096
-            - type: 'null'
-          writeOnly: true
-        private_key:
-          anyOf:
-            - type: string
-              maxLength: 16384
-            - type: 'null'
-          writeOnly: true
+          type:
+            - string
+            - 'null'
         root:
-          anyOf:
-            - type: string
-              maxLength: 2048
-            - type: 'null'
-    CreateWorkspaceDisk:
-      type: object
-      additionalProperties: false
-      required:
-        - name
-        - driver
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 255
-        driver:
-          type: string
-          enum:
-            - local
-            - s3
-            - sftp
-        config:
-          $ref: '#/components/schemas/WorkspaceDiskConfigPatch'
-    UpdateWorkspaceDisk:
-      type: object
-      additionalProperties: false
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 255
-        enabled:
+          type:
+            - string
+            - 'null'
+        has_key:
           type: boolean
-        config:
-          $ref: '#/components/schemas/WorkspaceDiskConfigPatch'
+        has_secret:
+          type: boolean
+        has_password:
+          type: boolean
     WorkspacePage:
       type: object
       additionalProperties: false

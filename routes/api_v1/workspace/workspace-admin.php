@@ -1,7 +1,7 @@
 <?php
 
 use App\Domain\Settings\Application\SettingsCommands;
-use App\Http\Controllers\Api\V1\WorkspaceAdmin\DiskController;
+use App\Http\Controllers\Api\V1\WorkspaceAdmin\DiskConfigurationController;
 use App\Http\Controllers\Api\V1\WorkspaceAdmin\InvitationController;
 use App\Http\Controllers\Api\V1\WorkspaceAdmin\LedgerController;
 use App\Http\Controllers\Api\V1\WorkspaceAdmin\MemberController;
@@ -36,12 +36,4 @@ Route::prefix('/agents/{agent}/policy-grants')->group(function (): void {
     Route::delete('/{grant}', [PolicyGrantController::class, 'destroy'])->whereUuid('grant');
 });
 
-Route::get('/storage-disks', [DiskController::class, 'index']);
-Route::post('/storage-disks', [DiskController::class, 'store']);
-Route::prefix('/storage-disks/{disk}')->group(function (): void {
-    Route::get('/', [DiskController::class, 'show'])->whereUuid('disk');
-    Route::patch('/', [DiskController::class, 'update'])->whereUuid('disk');
-    Route::delete('/', [DiskController::class, 'destroy'])->whereUuid('disk');
-    Route::post('/test-connection', [DiskController::class, 'test'])->whereUuid('disk');
-    Route::post('/make-default', [DiskController::class, 'setDefault'])->whereUuid('disk');
-});
+Route::get('/storage-disks/{disk}/configuration', [DiskConfigurationController::class, 'show']);

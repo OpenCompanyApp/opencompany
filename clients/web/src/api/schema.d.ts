@@ -949,7 +949,7 @@ export interface paths {
         put?: never;
         /**
          * Create a storage disk
-         * @description Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username.
+         * @description Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username. A committed request can be replayed for 24 hours.
          */
         post: operations["createWorkspaceStorageDisk"];
         delete?: never;
@@ -3038,31 +3038,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspace}/storage-disks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-            };
-            cookie?: never;
-        };
-        /** List storage disks */
-        get: operations["listWorkspaceDisks"];
-        put?: never;
-        /**
-         * Create a storage disk
-         * @description S3 requires key, secret, region and bucket. SFTP requires host and username. The first disk becomes the default. A committed request can be replayed for 24 hours.
-         */
-        post: operations["createWorkspaceDisk"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workspaces/{workspace}/storage-disks/{disk}": {
+    "/workspaces/{workspace}/storage-disks/{disk}/configuration": {
         parameters: {
             query?: never;
             header?: never;
@@ -3073,60 +3049,13 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Read storage disk metadata */
-        get: operations["getWorkspaceDisk"];
+        /**
+         * Read editable storage connection fields
+         * @description Requires settings.read. Credentials and credential-bearing endpoint URLs are omitted.
+         */
+        get: operations["getWorkspaceStorageDiskConfiguration"];
         put?: never;
         post?: never;
-        /**
-         * Remove a storage disk
-         * @description Only non-default disks without files can be removed.
-         */
-        delete: operations["removeWorkspaceDisk"];
-        options?: never;
-        head?: never;
-        /**
-         * Update storage disk metadata and configuration
-         * @description Omit a configuration field to retain its current value. The current default disk cannot be disabled.
-         */
-        patch: operations["updateWorkspaceDisk"];
-        trace?: never;
-    };
-    "/workspaces/{workspace}/storage-disks/{disk}/test-connection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Test connectivity to a storage disk */
-        post: operations["testWorkspaceDiskConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workspaces/{workspace}/storage-disks/{disk}/make-default": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Make an enabled disk the default */
-        post: operations["setDefaultWorkspaceDisk"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3804,6 +3733,7 @@ export interface components {
             driver: string;
             is_default: boolean;
             enabled: boolean;
+            file_count: number;
             created_at: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceStorageDiskPage: {
@@ -3815,13 +3745,14 @@ export interface components {
             secret?: string;
             region?: string;
             bucket?: string;
-            endpoint?: string;
+            endpoint?: string | null;
             host?: string;
-            port?: string;
+            port?: string | null;
             username?: string;
             password?: string;
             private_key?: string;
             passphrase?: string;
+            root?: string | null;
         };
         CreateStorageDiskInput: {
             name: string;
@@ -5310,56 +5241,17 @@ export interface components {
             expires_at?: string | null;
             reason?: string | null;
         } & (unknown & unknown & unknown);
-        WorkspaceDisk: {
-            id: components["schemas"]["Id"];
-            name: string;
-            /** @enum {string} */
-            driver: "local" | "public" | "s3" | "sftp";
-            is_default: boolean;
-            enabled: boolean;
-            file_count: number;
-            created_at: components["schemas"]["Timestamp"] | null;
-            config: {
-                region: string | null;
-                bucket: string | null;
-                endpoint: string | null;
-                host: string | null;
-                port: number | null;
-                username: string | null;
-                root: string | null;
-                has_key: boolean;
-                has_secret: boolean;
-                has_password: boolean;
-                has_private_key: boolean;
-            };
-        };
-        WorkspaceDiskPage: {
-            data: components["schemas"]["WorkspaceDisk"][];
-            meta: components["schemas"]["CursorMeta"];
-        };
-        WorkspaceDiskConfigPatch: {
-            key?: string;
-            secret?: string;
-            region?: string;
-            bucket?: string;
-            endpoint?: string | null;
-            host?: string;
-            port?: number | null;
-            username?: string;
-            password?: string | null;
-            private_key?: string | null;
-            root?: string | null;
-        };
-        CreateWorkspaceDisk: {
-            name: string;
-            /** @enum {string} */
-            driver: "local" | "s3" | "sftp";
-            config?: components["schemas"]["WorkspaceDiskConfigPatch"];
-        };
-        UpdateWorkspaceDisk: {
-            name?: string;
-            enabled?: boolean;
-            config?: components["schemas"]["WorkspaceDiskConfigPatch"];
+        WorkspaceDiskConfiguration: {
+            region: string | null;
+            bucket: string | null;
+            endpoint: string | null;
+            host: string | null;
+            port: string | null;
+            username: string | null;
+            root: string | null;
+            has_key: boolean;
+            has_secret: boolean;
+            has_password: boolean;
         };
         WorkspacePage: {
             data: components["schemas"]["WorkspaceSummary"][];
@@ -7315,6 +7207,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -12344,80 +12238,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listWorkspaceDisks: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requested resource. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceDiskPage"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    createWorkspaceDisk: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateWorkspaceDisk"];
-            };
-        };
-        responses: {
-            /** @description The requested resource. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceDisk"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            419: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    getWorkspaceDisk: {
+    getWorkspaceStorageDiskConfiguration: {
         parameters: {
             query?: never;
             header?: never;
@@ -12430,155 +12251,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The requested resource. */
+            /** @description The authorized storage configuration. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkspaceDisk"];
+                    "application/json": components["schemas"]["WorkspaceDiskConfiguration"];
                 };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    removeWorkspaceDisk: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-            };
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Operation completed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            419: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    updateWorkspaceDisk: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-            };
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateWorkspaceDisk"];
-            };
-        };
-        responses: {
-            /** @description The requested resource. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceDisk"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            419: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    testWorkspaceDiskConnection: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-            };
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Operation completed. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            419: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
-    setDefaultWorkspaceDisk: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-            };
-            path: {
-                /** @description Workspace ID from the caller's memberships. */
-                workspace: components["parameters"]["WorkspaceId"];
-                disk: components["schemas"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requested resource. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceDisk"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            419: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };

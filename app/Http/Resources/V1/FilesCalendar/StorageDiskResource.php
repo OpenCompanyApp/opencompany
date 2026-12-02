@@ -17,6 +17,7 @@ class StorageDiskResource extends V1Resource
             'driver' => $this->resource->driver,
             'is_default' => $this->resource->is_default,
             'enabled' => $this->resource->enabled,
+            'file_count' => $this->resource->files_count ?? $this->resource->files()->count(),
             'created_at' => self::timestamp($this->resource->created_at),
         ];
     }

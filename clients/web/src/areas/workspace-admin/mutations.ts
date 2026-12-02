@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/vue-query'
 import { requireData } from '@/api/client'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { filesCalendarKeys } from '@/areas/files-calendar/queries'
 import { adminKeys } from './queries'
 import type { CreateDisk, DiskPatch, SettingsCommand, SettingsPatch } from './types'
 
@@ -79,7 +80,7 @@ export function useDiskChange() {
       return workspace
     },
     onSuccess: (workspace, change) => {
-      if (change.kind !== 'test') return queries.invalidateQueries({ queryKey: adminKeys.disks(workspace) })
+      if (change.kind !== 'test') return queries.invalidateQueries({ queryKey: filesCalendarKeys.disks(workspace) })
     },
   })
 }
