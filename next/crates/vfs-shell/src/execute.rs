@@ -729,6 +729,9 @@ impl Run<'_> {
             }
             return Ok((page.bytes, true));
         }
+        if self.next_cursor.is_none() {
+            self.next_cursor = page.poll_cursor;
+        }
         let clipped =
             page.clipped && limit_display_read(&mut page.bytes, limits.bytes, page.total_bytes);
         Ok((page.bytes, clipped))

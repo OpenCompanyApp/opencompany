@@ -26,7 +26,9 @@ use crate::{
 use super::{WorkAccess, approvals, conflict, timestamp};
 
 mod files;
+mod routines;
 pub(crate) use files::{active_file, file_in_progress, finish_approved_file, request_file};
+pub(crate) use routines::request_routine;
 
 /// Determine whether this workspace requires human review for a new purge.
 pub(crate) fn requires_approval(workspace: &AuthorizedWorkspace) -> bool {
@@ -174,11 +176,7 @@ pub(crate) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
     }
     match target.area {
         Area::Files => files::claim_approved_file(scope, &target.item_id, &row.id).await?,
-        Area::Routines => {
-            return Err(conflict(
-                "Permanent removal is unavailable for this trash area.",
-            ));
-        }
+        Area::Routines => routines::apply_approved(scope, &target, row).await?,
         Area::Tables => {
             let table: Uuid = target.item_id.parse().map_err(|_| stale())?;
             let root = tables::lock_table_state(scope, table, true)

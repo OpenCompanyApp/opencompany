@@ -8,6 +8,8 @@ pub(crate) mod overlay;
 mod policy;
 mod purge;
 
+use std::collections::BTreeMap;
+
 use laravel::{str::Uuid, time::Timestamp, validation::InvalidInput};
 use opencompany_authz::{Facts, facts::Actor as PolicyActor};
 use serde::Deserialize;
@@ -37,6 +39,12 @@ pub struct Documents {
     on_behalf_of: Option<String>,
     facts: Facts,
     run: Option<(Uuid, Causality)>,
+}
+
+/// Current readable tree plus matched document IDs. The mount owns names.
+pub(crate) struct VfsSearchView {
+    pub headers: Vec<DocumentHeader>,
+    pub matching: Vec<String>,
 }
 
 /// Supported stored content formats. The service preserves bytes as supplied.
@@ -208,6 +216,52 @@ impl Documents {
             .map(|hit| hit.document_id)
             .collect::<Vec<_>>();
         Box::pin(self.merge_search_hits(query, &ranked)).await
+    }
+
+    /// Resolve a live Docs subtree under the caller's read policy before
+    /// asking memory for local literal hints. System folders are excluded.
+    pub(crate) async fn vfs_literal_candidates(
+        &self,
+        root: Option<&str>,
+        needle: &str,
+        ignore_case: bool,
+        max_depth: usize,
+        max_files: usize,
+    ) -> laravel::Result<VfsSearchView> {
+        let headers: Vec<_> = self
+            .list(None, false)
+            .await?
+            .into_iter()
+            .filter(|doc| !doc.is_system)
+            .collect();
+        let by_id: BTreeMap<_, _> = headers.iter().map(|doc| (doc.id.as_str(), doc)).collect();
+        let allowed: Vec<_> = headers
+            .iter()
+            .filter(|doc| {
+                if doc.is_folder {
+                    return false;
+                }
+                let mut parent = doc.parent_id.as_deref();
+                for _ in 0..max_depth {
+                    if parent == root {
+                        return true;
+                    }
+                    let Some(folder) = parent
+                        .and_then(|id| by_id.get(id))
+                        .filter(|doc| doc.is_folder)
+                    else {
+                        return false;
+                    };
+                    parent = folder.parent_id.as_deref();
+                }
+                false
+            })
+            .map(|doc| doc.id.as_str())
+            .collect();
+        let matching =
+            memory::literal_documents(&self.scope, &allowed, needle, ignore_case, max_files)
+                .await?;
+        Ok(VfsSearchView { headers, matching })
     }
 
     /// Reserve the first ten positions for readable literal matches and

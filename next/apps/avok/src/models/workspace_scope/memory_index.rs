@@ -171,13 +171,7 @@ pub(crate) async fn lexical(
 ) -> laravel::Result<Vec<Hit>> {
     let workspace = scope.id();
     let tsquery = memory_core::search::ts_query(query);
-    let query = format!(
-        "%{}%",
-        query
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_")
-    );
+    let query = literal_pattern(query);
     db::query!(
         "SELECT c.id, c.document_id, c.content, c.collection,
                 GREATEST(ts_rank(c.search_vector, to_tsquery('english', {tsquery})),
@@ -196,6 +190,52 @@ pub(crate) async fn lexical(
     )
     .select_as()
     .await
+}
+
+/// Return deduplicated IDs from current chunks only. Callers must bound the
+/// allowed IDs to their readable subtree and verify matches against live bytes.
+pub(crate) async fn literal_documents(
+    scope: &WorkspaceScope,
+    allowed: &[&str],
+    needle: &str,
+    ignore_case: bool,
+    limit: usize,
+) -> laravel::Result<Vec<String>> {
+    if allowed.is_empty() || limit == 0 {
+        return Ok(Vec::new());
+    }
+    let workspace = scope.id();
+    let allowed = serde_json::to_string(allowed)?;
+    let pattern = literal_pattern(needle);
+    let limit = i64::try_from(limit)?;
+    db::query!(
+        "SELECT DISTINCT c.document_id
+           FROM public.document_chunks c
+           JOIN public.documents d ON d.id = c.document_id AND d.workspace_id = c.workspace_id
+          WHERE c.workspace_id = {workspace}
+            AND c.document_id IN (SELECT jsonb_array_elements_text({allowed}::text::jsonb))
+            AND d.deleted_at IS NULL AND NOT d.is_folder AND NOT d.is_system
+            AND c.source_fingerprint = md5(d.content_format || chr(31) || d.content)
+            AND (({ignore_case} AND c.content ILIKE {pattern})
+              OR (NOT {ignore_case} AND c.content LIKE {pattern}))
+          ORDER BY c.document_id
+          LIMIT {limit}"
+    )
+    .select()
+    .await?
+    .into_iter()
+    .map(|row| row.try_get("document_id"))
+    .collect()
+}
+
+fn literal_pattern(query: &str) -> String {
+    format!(
+        "%{}%",
+        query
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    )
 }
 
 /// Compare only vectors created in the resolved embedding space, and use

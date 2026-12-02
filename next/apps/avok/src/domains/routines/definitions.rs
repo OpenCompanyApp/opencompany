@@ -282,12 +282,32 @@ pub(crate) async fn locked(
         .ok_or_else(|| laravel::abort(404))
 }
 
+/// Lock an editable, trashed routine before proposing or executing purge.
+pub(crate) async fn purge_root(scope: &WorkspaceScope, id: &str) -> laravel::Result<Routine> {
+    let row = locked(scope, id, true).await?;
+    editable(&row)?;
+    Ok(row)
+}
+
+/// Complete a routine purge inside the caller's workspace transaction.
+pub(crate) async fn finish_purge(
+    scope: &WorkspaceScope,
+    id: &str,
+    actor: Option<&str>,
+    represented: Option<&str>,
+    approval: Option<&str>,
+) -> laravel::Result<()> {
+    routines::purge(scope, id).await?;
+    crate::domains::work::purge::record_purge(scope, "routine", id, actor, represented, approval)
+        .await?;
+    event(scope, "routine.purge", actor, id).await
+}
+
 /// The supported lifecycle transitions, each with its own preset gate.
 #[derive(Clone, Copy)]
 pub(crate) enum TrashAction {
     Delete,
     Restore,
-    Purge,
 }
 
 /// Mutate an authorized definition and record the result in the current transaction.
@@ -303,7 +323,6 @@ pub(crate) async fn mutate_trash(
     let gate = match action {
         TrashAction::Delete => ActionClass::Delete,
         TrashAction::Restore => ActionClass::ReversibleEdit,
-        TrashAction::Purge => ActionClass::Purge,
     };
     if preset_gate(gate, preset) != Effect::Allow {
         return Err(problem(
@@ -342,10 +361,6 @@ pub(crate) async fn mutate_trash(
             .await?;
             "routine.restore"
         }
-        TrashAction::Purge => {
-            Box::pin(routines::purge(scope, id)).await?;
-            "routine.purge"
-        }
     };
     Box::pin(event(scope, kind, Some(actor), id)).await
 }
@@ -371,8 +386,7 @@ pub(crate) async fn purge_expired() -> laravel::Result<()> {
                         && row.deleted_at.is_some_and(|date| date <= cutoff)
                         && preset_gate(ActionClass::Purge, policy.preset) == Effect::Allow
                     {
-                        routines::purge(&scope, &id).await?;
-                        event(&scope, "routine.purge", None, &id).await?;
+                        finish_purge(&scope, &id, None, None, None).await?;
                     }
                     Ok(())
                 })

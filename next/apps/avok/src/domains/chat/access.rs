@@ -128,7 +128,7 @@ impl<'a> ChatAccess<'a> {
     }
 
     /// Resolve post permission without locking, for checks before writing file
-    /// bytes or publishing a transient update.
+    /// bytes.
     pub async fn require_channel_post(&self, id: &str) -> laravel::Result<()> {
         require_id(id)?;
         let channel = chat::channel(self.scope, id).await?.ok_or_else(not_found)?;

@@ -121,7 +121,7 @@ pub(crate) struct ReadState {
     is_read: bool,
 }
 
-/// Set the caller's read flag after the workspace write guard authorizes it.
+/// Set a read flag only for the authenticated recipient in this workspace.
 pub(crate) async fn set_read(
     workspace: AuthorizedWorkspace,
     principal: Principal,

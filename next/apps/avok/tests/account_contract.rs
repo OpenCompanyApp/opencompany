@@ -58,7 +58,7 @@ async fn notify(scope: &WorkspaceScope, recipient: &str) -> laravel::Result<Stri
 async fn inbox_keeps_events_and_read_state_private(app: Application) {
     let workspace = Uuid::new_v4();
     let foreign = Uuid::new_v4();
-    for (actor, role) in [("ada", "member"), ("ben", "member"), ("viewer", "viewer")] {
+    for (actor, role) in [("ada", "viewer"), ("ben", "member")] {
         actor_in_workspace(actor, workspace, role).await.unwrap();
     }
     actor_in_workspace("ada", foreign, "member").await.unwrap();
@@ -112,7 +112,7 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
         let concealed = acting(app.patch(format!("{path}/{id}")), "ada")
             .json(json!({"is_read": true}))
             .await;
-        assert_response(&concealed, "patch", ITEM, 404);
+        assert_response(&concealed, "patch", ITEM, 404).assert_json_path("code", "not_found");
     }
     let item = format!("{path}/{own}");
     let invalid = acting(app.patch(&item), "ada")
@@ -124,12 +124,37 @@ async fn inbox_keeps_events_and_read_state_private(app: Application) {
         .await;
     assert_response(&changed, "patch", ITEM, 200);
     assert_eq!(changed.json()["is_read"], true);
+    // Mirror the browser's read, unread, then bulk-read sequence as a viewer.
+    let restored = acting(app.patch(&item), "ada")
+        .json(json!({"is_read": false}))
+        .await;
+    assert_response(&restored, "patch", ITEM, 200);
+    assert_eq!(restored.json()["is_read"], false);
 
     let mark = format!("{path}/mark-all-read");
-    let denied = acting(app.post(&mark), "viewer").await;
-    assert_response(&denied, "post", MARK, 403);
-    assert_eq!(denied.json()["code"], "role_read_only");
+    let denied = acting(
+        app.post(format!(
+            "/api/v1/workspaces/{foreign}/notifications/mark-all-read"
+        )),
+        "ben",
+    )
+    .await;
+    assert_response(&denied, "post", MARK, 404).assert_json_path("code", "not_found");
     assert_response(&acting(app.post(&mark), "ada").await, "post", MARK, 204);
+    let token = acting(
+        app.post(format!(
+            "/api/v1/workspaces/{workspace}/personal-access-tokens"
+        )),
+        "ada",
+    )
+    .await;
+    assert_response(
+        &token,
+        "post",
+        "/workspaces/{workspace}/personal-access-tokens",
+        403,
+    )
+    .assert_json_path("code", "role_read_only");
     assert_eq!(acting(app.get(&count), "ada").await.json()["count"], 0);
     assert_eq!(acting(app.get(&count), "ben").await.json()["count"], 1);
     assert_eq!(

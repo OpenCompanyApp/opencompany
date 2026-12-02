@@ -21,6 +21,17 @@ persists cwd and exit status, and the same record can store variables and
 functions when the grammar supports them. Read events coalesce by workspace,
 actor, run, operation, and path. Mutation events share the mutation transaction.
 
+`/workspace/changes.ndjson` resumes from a signed cursor at the committed log
+position. Keep the cursor from either `vfs_read` or `cat` to poll after the
+last page. Private agent-file invalidations are addressed to the writer.
+
+The Docs mount obtains literal search candidates from the memory index under
+the current actor's tree policy. Every candidate passes through the shell's
+live file matcher and consumes the normal search budget.
+
+Run an approval-gated `/bin` command as the sole command, without redirections.
+The runtime can then resume the original tool slot after approval.
+
 One shell invocation owns a private mutation view. Docs stage by canonical ID,
 including creates, moves and trash state. They record the first visible
 revision and verify it under the workspace write lock after the shell finishes.
@@ -29,8 +40,8 @@ tools until both mounts have in-memory staging adapters.
 
 A write failure invalidates the run's staged items even if the script handles
 the error in a conditional. Dry-run discards the view and reports its staged
-effects. Both paths use the same mount conversion logic. Registered tool
-mutations need a staging adapter before the shell can execute them.
+effects. Both paths use the same mount conversion logic. A registered
+mutation tool in a compound script needs a staging adapter.
 
 This slice uses the runtime's existing composed preflight. Tables and Lists
 journals, approval of a durable staged bundle, atomic revert coverage for document create/move/trash,

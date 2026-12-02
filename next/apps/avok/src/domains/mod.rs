@@ -10,6 +10,7 @@ pub mod memory;
 pub mod routines;
 pub mod runtime;
 pub mod tables_lists;
+pub mod telegram;
 pub mod vfs;
 pub(crate) mod workspace_view;
 

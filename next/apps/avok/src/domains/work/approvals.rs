@@ -11,17 +11,17 @@ use opencompany_authz::{
 };
 use serde_json::{Value, json};
 
-use super::{WorkAccess, conflict, purge, resolve_actor, timestamp};
+use super::{WorkAccess, append_for_human, conflict, purge, resolve_actor, timestamp};
 use crate::{
     domains::{
-        chat::{invalid, not_found},
+        chat::{ChatAccess, invalid, not_found},
         events::EventRoute,
         runtime::{approvals::resume_resolved_step, imported_approvals},
         workspace_admin,
     },
     http::{
         api_v1::{ErrorCode, problem},
-        auth::{AuthorizationLedger, AuthorizedWorkspace},
+        auth::{AuthorizationLedger, AuthorizedWorkspace, Principal},
     },
     models::{
         runtime::{RuntimeApproval, find_approval, find_run},
@@ -33,14 +33,16 @@ use crate::{
 
 /// Resolve the approval only after the current caller can see its channel.
 pub(crate) async fn visible(access: &WorkAccess<'_>, id: &str) -> laravel::Result<RuntimeApproval> {
+    let record = lookup(access.scope(), id).await?;
+    access.require_visible(record.channel_id.as_deref()).await?;
+    Ok(record)
+}
+
+async fn lookup(scope: &WorkspaceScope, id: &str) -> laravel::Result<RuntimeApproval> {
     if id.is_empty() || id.chars().count() > 255 || id.contains('\0') {
         return Err(not_found());
     }
-    let record = find_approval(access.scope(), id)
-        .await?
-        .ok_or_else(not_found)?;
-    access.require_visible(record.channel_id.as_deref()).await?;
-    Ok(record)
+    find_approval(scope, id).await?.ok_or_else(not_found)
 }
 
 /// Build the policy facts shared by the read-only capability hint and the claim.
@@ -134,18 +136,76 @@ impl ExceptionScope {
     }
 }
 
+/// Approval responders verified by the browser API or Telegram. Telegram
+/// verifies the provider proof and linked human before calling Work.
+pub(crate) enum Responder<'a> {
+    Principal(&'a Principal),
+    TelegramHuman(&'a str),
+}
+
+/// Report whether a verified human can act on a visible approval right now.
+pub(crate) async fn can_resolve(
+    workspace: &AuthorizedWorkspace,
+    actor: &str,
+    row: &RuntimeApproval,
+) -> laravel::Result<bool> {
+    if row.workspace_id != workspace.scope().id()
+        || row.effective_status() != "pending"
+        || policy(workspace, actor, row).effect != Effect::Allow
+    {
+        return Ok(false);
+    }
+    match require_visible(workspace, actor, row).await {
+        Ok(()) => Ok(true),
+        Err(error)
+            if matches!(
+                error.status(),
+                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
+            ) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+async fn require_visible(
+    workspace: &AuthorizedWorkspace,
+    actor: &str,
+    row: &RuntimeApproval,
+) -> laravel::Result<()> {
+    if let Some(channel) = row.channel_id.as_deref() {
+        ChatAccess::human(workspace, actor)
+            .readable_channel(channel)
+            .await?;
+    }
+    Ok(())
+}
+
 /// Authorize before claiming. Persist the ledger for both successful and
 /// refused attempts, even if a concurrent resolver already changed the row.
 pub(crate) async fn resolve(
-    access: &WorkAccess<'_>,
+    workspace: &AuthorizedWorkspace,
+    actor: Responder<'_>,
     id: &str,
     status: &str,
     exception: ExceptionScope,
 ) -> laravel::Result<RuntimeApproval> {
-    let scope = access.scope();
-    visible(access, id).await?;
-    access.principal.require_scope("approval.resolve")?;
-    let responder = access.principal.id();
+    let (responder, principal) = match actor {
+        Responder::Principal(principal) => (principal.id(), Some(principal)),
+        Responder::TelegramHuman(human) if matches!(exception, ExceptionScope::Once) => {
+            (human, None)
+        }
+        Responder::TelegramHuman(_) => {
+            return Err(invalid("scope", "Telegram decisions apply only once."));
+        }
+    };
+    let scope = workspace.scope();
+    let row = lookup(scope, id).await?;
+    require_visible(workspace, responder, &row).await?;
+    if let Some(principal) = principal {
+        principal.require_scope("approval.resolve")?;
+    }
     let result = scope
         .serialize(async || {
             let mut row = repository::lock_approval(scope, id)
@@ -153,9 +213,7 @@ pub(crate) async fn resolve(
                 .ok_or_else(not_found)?;
             // Refresh membership under the workspace lock before claiming.
             let workspace = AuthorizedWorkspace::read_for_human(responder, scope.id()).await?;
-            WorkAccess::new(&workspace, access.principal)
-                .require_visible(row.channel_id.as_deref())
-                .await?;
+            require_visible(&workspace, responder, &row).await?;
             let decision = policy(&workspace, responder, &row);
             AuthorizationLedger::record(
                 scope,
@@ -167,7 +225,9 @@ pub(crate) async fn resolve(
                     effect: decision.effect,
                     reason_code: decision.reason_code.into(),
                     reason: Some(decision.reason.clone()),
-                    actor_type: access.principal.identity().kind().as_str().into(),
+                    actor_type: principal
+                        .map_or("human", |principal| principal.identity().kind().as_str())
+                        .into(),
                     actor_id: Some(responder.to_owned()),
                     on_behalf_of_id: None,
                     resource_type: Some("approval".into()),
@@ -193,7 +253,7 @@ pub(crate) async fn resolve(
             if row.effective_status() == "expired" {
                 if row.status == "pending" {
                     repository::expire(scope, &mut row).await?;
-                    emit(access, &row, "expired").await?;
+                    emit_for_human(&workspace, responder, &row, "expired").await?;
                 }
                 return Ok(Err(conflict("This approval has expired.")));
             }
@@ -228,12 +288,15 @@ pub(crate) async fn resolve(
             let decision_scope = grant.as_ref().map(|_| exception.as_str());
             let mut row = repository::claim(scope, row, responder, status, decision_scope).await?;
             if let Some((input, pin)) = grant {
+                let principal = principal.ok_or_else(|| {
+                    invalid("scope", "This approval cannot create that exception.")
+                })?;
                 let grant =
                     grants::issue_with_pin(scope, &row.requester_id, responder, input, Some(pin))
                         .await?;
                 workspace_admin::change(
                     &workspace,
-                    access.principal,
+                    principal,
                     "policy_grant.issue",
                     "policy_grant",
                     &grant.id.to_string(),
@@ -250,13 +313,16 @@ pub(crate) async fn resolve(
             {
                 repository::record_imported_outcome(scope, &mut row, context).await?;
             }
-            emit(access, &row, "resolved").await?;
+            emit_for_human(&workspace, responder, &row, "resolved").await?;
             Ok(Ok(row))
         })
         .await??;
 
     if status == "approved" && purge::file_in_progress(&result) {
-        return Box::pin(purge::finish_approved_file(access, &result.id)).await;
+        return Box::pin(purge::finish_approved_file(
+            workspace, responder, &result.id,
+        ))
+        .await;
     }
 
     // Run after commit. This callback cannot lift a manual pause, and handles
@@ -271,19 +337,29 @@ pub(crate) async fn emit(
     row: &RuntimeApproval,
     action: &str,
 ) -> laravel::Result<()> {
-    access
-        .append(
-            "approval.updated",
-            EventRoute::Approval {
-                approval_id: row.id.parse()?,
-            },
-            row.channel_id.as_deref(),
-            json!({
-                "action": action,
-                "approval": {"id": row.id, "workspace_id": row.workspace_id, "status": row.status}
-            }),
-        )
-        .await
+    emit_for_human(access.workspace, access.principal.id(), row, action).await
+}
+
+pub(super) async fn emit_for_human(
+    workspace: &AuthorizedWorkspace,
+    actor: &str,
+    row: &RuntimeApproval,
+    action: &str,
+) -> laravel::Result<()> {
+    append_for_human(
+        workspace,
+        actor,
+        "approval.updated",
+        EventRoute::Approval {
+            approval_id: row.id.parse()?,
+        },
+        row.channel_id.as_deref(),
+        json!({
+            "action": action,
+            "approval": {"id": row.id, "workspace_id": row.workspace_id, "status": row.status}
+        }),
+    )
+    .await
 }
 
 /// Public preview of the immutable request. Executable data and arbitrary
@@ -358,7 +434,7 @@ pub(crate) async fn resource(
 
 /// Legacy request captions can contain provider credentials. Keep ordinary
 /// prose and paths, but conceal the whole caption on a credential marker.
-pub(super) fn redact(value: &str) -> String {
+pub(crate) fn redact(value: &str) -> String {
     use std::sync::LazyLock;
     static SECRET: LazyLock<Result<regex::Regex, regex::Error>> = LazyLock::new(|| {
         regex::Regex::new(

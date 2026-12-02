@@ -415,6 +415,7 @@ async fn export(
         }
     }
     Ok(ReadChunk {
+        poll: None,
         bytes,
         returned,
         next: cursor.map(|cursor| json!({"cursor": cursor})),

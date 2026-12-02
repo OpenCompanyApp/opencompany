@@ -97,6 +97,24 @@ async fn baseline_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
+/// Both install paths leave the same pin column, validated check and runtime index.
+async fn assert_approval_pin_schema(pool: &PgPool) {
+    assert!(
+        scalar::<bool>(
+            pool,
+            "SELECT format_type(a.atttypid, a.atttypmod) = 'character varying(64)'
+                 AND NOT a.attnotnull AND NOT a.atthasdef AND c.convalidated
+                 AND to_regclass('public.approval_requests_runtime_slot_idx') IS NOT NULL
+             FROM pg_attribute a
+             JOIN pg_constraint c ON c.conrelid = a.attrelid
+             WHERE a.attrelid = 'public.policy_grants'::regclass
+                 AND a.attname = 'exact_call'
+                 AND c.conname = 'policy_grants_exact_call_check'"
+        )
+        .await
+    );
+}
+
 // A fresh or adopted schema must use UUID ownership and a validated composite
 // FK. A version can follow only a file in its own workspace.
 async fn assert_scoped_file_versions(pool: &PgPool) {
@@ -156,6 +174,7 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
         assert_success(db.migrate());
         assert_success(db.migrate());
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_approval_pin_schema(&db.pool).await;
         assert_scoped_file_versions(&db.pool).await;
         assert!(
             scalar::<bool>(
@@ -187,15 +206,31 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
 async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
     ScratchDatabase::run(|db| async move {
         load_php(&db.pool).await;
+        // The adopted grant already carries a PHP-issued pin. Only Avok adds
+        // the runtime slot index when the database changes hands.
+        assert!(
+            scalar::<bool>(
+                &db.pool,
+                "SELECT to_regclass('public.approval_requests_runtime_slot_idx') IS NULL"
+            )
+            .await
+        );
         // PHP chat used both direct storage paths and references into Files.
         // The forward migration imports the former and reuses the latter.
+        // The posted message owns the channel even when a staging value survives.
         sqlx::raw_sql(
             r#"
             INSERT INTO public.workspaces (id, name, slug)
                 VALUES ('12345678-0000-0000-0000-000000000001', 'Historical', 'historical');
             INSERT INTO public.users (id, name, type) VALUES ('old-human', 'Ada', 'human');
+            INSERT INTO public.users (id, name, type, workspace_id)
+                VALUES ('old-agent', 'Agent', 'agent', '12345678-0000-0000-0000-000000000001');
+            INSERT INTO public.policy_grants (id, workspace_id, agent_id, tool_slug, scope, exact_call)
+                VALUES ('12345678-0000-0000-0000-000000000002', '12345678-0000-0000-0000-000000000001',
+                        'old-agent', 'old_tool', 'always', repeat('a', 64));
             INSERT INTO public.channels (id, name, workspace_id)
-                VALUES ('old-chat', 'Old chat', '12345678-0000-0000-0000-000000000001');
+                VALUES ('old-chat', 'Old chat', '12345678-0000-0000-0000-000000000001'),
+                       ('staging-chat', 'Staging chat', '12345678-0000-0000-0000-000000000001');
             INSERT INTO public.messages (id, content, author_id, channel_id, "timestamp")
                 VALUES ('old-message', 'Notes', 'old-human', 'old-chat', '2026-12-01 10:37:30');
             INSERT INTO public.workspace_files (id, name, workspace_id, owner_id)
@@ -213,6 +248,8 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
                     '/api/files/old-file/download', 'old-human'),
                 ('unsupported-link', 'old-message', 'bad.txt', 'Bad', 'text/plain', 0,
                     '/other/location/bad.txt', 'old-human');
+            UPDATE public.message_attachments
+                SET channel_id = 'staging-chat' WHERE id = 'legacy-upload';
             "#,
         )
         .execute(&db.pool)
@@ -226,12 +263,17 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             original_table
         );
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_approval_pin_schema(&db.pool).await;
+        assert_eq!(
+            scalar::<String>(&db.pool, "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'").await,
+            "a".repeat(64)
+        );
         assert_scoped_file_versions(&db.pool).await;
         assert!(scalar::<bool>(
             &db.pool,
             "SELECT EXISTS (
                 SELECT 1 FROM public.chat_attachments a JOIN public.workspace_files f ON f.id = a.file_id
-                WHERE a.id = 'legacy-upload' AND a.message_id = 'old-message'
+                WHERE a.id = 'legacy-upload' AND a.message_id = 'old-message' AND a.channel_id = 'old-chat'
                     AND f.chat_attachment_only AND f.storage_disk = 'public'
             )",
         ).await);

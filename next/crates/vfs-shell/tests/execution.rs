@@ -266,6 +266,7 @@ impl Filesystem for Memory {
                 total_bytes: Some(length),
                 clipped: length > limits.bytes,
                 next_cursor: None,
+                poll_cursor: None,
                 seen_before: 0,
                 returned: 1,
             });
@@ -307,6 +308,7 @@ impl Filesystem for Memory {
         Ok(ReadPage {
             bytes: chunk.concat(),
             next_cursor,
+            poll_cursor: None,
             seen_before,
             returned,
             total_bytes: None,
