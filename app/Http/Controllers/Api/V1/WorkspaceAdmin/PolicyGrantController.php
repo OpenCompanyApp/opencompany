@@ -22,7 +22,7 @@ class PolicyGrantController
         private readonly AuthorizationService $authorization,
     ) {}
 
-    public function index(CursorRequest $request, string $agent): CursorResourceCollection
+    public function index(CursorRequest $request, string $workspaceId, string $agent): CursorResourceCollection
     {
         $target = $this->grants->agent(workspace(), $agent);
         $this->authorization->authorize($request->actor(), 'settings.read', workspace());
@@ -32,7 +32,7 @@ class PolicyGrantController
         return new CursorResourceCollection($page, PolicyGrantResource::class);
     }
 
-    public function show(EmptyRequest $request, string $agent, string $grant): PolicyGrantResource
+    public function show(EmptyRequest $request, string $workspaceId, string $agent, string $grant): PolicyGrantResource
     {
         $target = $this->grants->agent(workspace(), $agent);
         $record = $this->grants->query(workspace(), $target)->findOrFail($grant);
@@ -42,7 +42,7 @@ class PolicyGrantController
     }
 
     /** Authorize and scope the target on every attempt before consulting the replay receipt. */
-    public function store(IssuePolicyGrantRequest $request, IdempotentReplay $replay, string $agent): JsonResponse
+    public function store(IssuePolicyGrantRequest $request, IdempotentReplay $replay, string $workspaceId, string $agent): JsonResponse
     {
         $actor = $request->actor();
         $workspace = workspace();
@@ -57,7 +57,7 @@ class PolicyGrantController
         });
     }
 
-    public function destroy(EmptyRequest $request, string $agent, string $grant): Response
+    public function destroy(EmptyRequest $request, string $workspaceId, string $agent, string $grant): Response
     {
         $target = $this->grants->agent(workspace(), $agent);
         $this->grants->revoke($request->actor(), workspace(), $target, $grant);

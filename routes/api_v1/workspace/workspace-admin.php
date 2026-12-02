@@ -30,10 +30,10 @@ Route::get('/authorization-ledger', [LedgerController::class, 'index']);
 Route::get('/authorization-ledger/integrity', [LedgerController::class, 'verify']);
 
 Route::prefix('/agents/{agent}/policy-grants')->group(function (): void {
-    Route::get('/', [PolicyGrantController::class, 'index'])->whereUuid('agent');
-    Route::post('/', [PolicyGrantController::class, 'store'])->whereUuid('agent');
-    Route::get('/{grant}', [PolicyGrantController::class, 'show'])->whereUuid('grant')->whereUuid('agent');
-    Route::delete('/{grant}', [PolicyGrantController::class, 'destroy'])->whereUuid('grant')->whereUuid('agent');
+    Route::get('/', [PolicyGrantController::class, 'index']);
+    Route::post('/', [PolicyGrantController::class, 'store']);
+    Route::get('/{grant}', [PolicyGrantController::class, 'show'])->whereUuid('grant');
+    Route::delete('/{grant}', [PolicyGrantController::class, 'destroy'])->whereUuid('grant');
 });
 
 Route::get('/storage-disks', [DiskController::class, 'index']);

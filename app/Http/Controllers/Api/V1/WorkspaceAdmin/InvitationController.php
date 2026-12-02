@@ -56,7 +56,7 @@ class InvitationController
         );
     }
 
-    public function destroy(EmptyRequest $request, string $invitation): Response
+    public function destroy(EmptyRequest $request, string $workspaceId, string $invitation): Response
     {
         $this->invitations->revoke($request->actor(), workspace(), $invitation);
 

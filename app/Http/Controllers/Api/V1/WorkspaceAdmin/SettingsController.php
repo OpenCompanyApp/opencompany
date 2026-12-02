@@ -77,7 +77,7 @@ class SettingsController
     }
 
     /** Commands own their capability and audit trail, independently of profile updates. */
-    public function command(EmptyRequest $request, SettingsCommands $commands, string $command): CommandResultResource
+    public function command(EmptyRequest $request, SettingsCommands $commands, string $workspaceId, string $command): CommandResultResource
     {
         $result = $commands->run($request->actor(), workspace(), str_replace('-', '_', $command));
         abort_if($result['status'] !== 200, $result['status'], $result['message']);

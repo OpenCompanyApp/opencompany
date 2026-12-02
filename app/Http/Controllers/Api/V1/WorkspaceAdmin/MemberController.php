@@ -29,19 +29,19 @@ class MemberController
         return new CursorResourceCollection($page, MemberResource::class);
     }
 
-    public function show(EmptyRequest $request, string $member): MemberResource
+    public function show(EmptyRequest $request, string $workspaceId, string $member): MemberResource
     {
         $this->authorization->authorize($request->actor(), 'workspace.read', workspace());
 
         return new MemberResource($this->members->query(workspace())->findOrFail($member));
     }
 
-    public function update(UpdateMemberRequest $request, string $member): MemberResource
+    public function update(UpdateMemberRequest $request, string $workspaceId, string $member): MemberResource
     {
         return new MemberResource($this->members->updateRole($request->actor(), workspace(), $member, $request->validated('role')));
     }
 
-    public function destroy(EmptyRequest $request, string $member): Response
+    public function destroy(EmptyRequest $request, string $workspaceId, string $member): Response
     {
         $this->members->remove($request->actor(), workspace(), $member);
 

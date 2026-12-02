@@ -34,6 +34,7 @@ class WorkspaceAdminContractTest extends TestCase
         parent::setUp();
         $this->owner = User::factory()->create();
         $this->workspace->update(['owner_id' => $this->owner->id]);
+        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $this->owner->id, 'role' => 'admin']);
         $this->foreign = Workspace::create(['name' => 'Foreign', 'slug' => 'admin-contract-foreign']);
     }
 

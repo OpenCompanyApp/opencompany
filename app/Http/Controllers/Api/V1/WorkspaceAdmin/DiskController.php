@@ -33,7 +33,7 @@ class DiskController
         return new CursorResourceCollection($page, DiskResource::class);
     }
 
-    public function show(EmptyRequest $request, string $disk): DiskResource
+    public function show(EmptyRequest $request, string $workspaceId, string $disk): DiskResource
     {
         return new DiskResource($this->authorizeDisk($request, $disk, 'settings.read'));
     }
@@ -46,14 +46,14 @@ class DiskController
             ->response()->setStatusCode(201));
     }
 
-    public function update(WriteDiskRequest $request, string $disk): DiskResource
+    public function update(WriteDiskRequest $request, string $workspaceId, string $disk): DiskResource
     {
         $this->authorizeDisk($request, $disk, 'settings.update');
 
         return new DiskResource($this->disks->update(workspace(), $disk, $request->validated()));
     }
 
-    public function destroy(EmptyRequest $request, string $disk): Response
+    public function destroy(EmptyRequest $request, string $workspaceId, string $disk): Response
     {
         $this->authorizeDisk($request, $disk, 'settings.update');
         $this->disks->delete(workspace(), $disk);
@@ -61,7 +61,7 @@ class DiskController
         return response()->noContent();
     }
 
-    public function test(EmptyRequest $request, string $disk): Response
+    public function test(EmptyRequest $request, string $workspaceId, string $disk): Response
     {
         $target = $this->authorizeDisk($request, $disk, 'settings.update');
         abort_unless($this->disks->test($target), 422, 'Connection failed.');
@@ -69,7 +69,7 @@ class DiskController
         return response()->noContent();
     }
 
-    public function setDefault(EmptyRequest $request, string $disk): DiskResource
+    public function setDefault(EmptyRequest $request, string $workspaceId, string $disk): DiskResource
     {
         $this->authorizeDisk($request, $disk, 'settings.update');
 
