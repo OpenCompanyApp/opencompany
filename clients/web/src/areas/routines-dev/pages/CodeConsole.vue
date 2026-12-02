@@ -72,7 +72,7 @@
     </SplitterGroup>
 
     <!-- Status bar -->
-    <div class="flex items-center h-6 px-3 shrink-0 border-t border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] text-[11px] text-neutral-400 dark:text-neutral-500 gap-3 select-none">
+    <div class="flex flex-wrap items-center min-h-6 gap-x-3 gap-y-1 px-3 py-0.5 shrink-0 border-t border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f] text-[11px] text-neutral-400 dark:text-neutral-500 whitespace-nowrap select-none">
       <span class="font-medium">Ruby / mruby</span>
       <span>No app capabilities</span>
       <span class="w-px h-3 bg-neutral-200 dark:bg-neutral-700" />

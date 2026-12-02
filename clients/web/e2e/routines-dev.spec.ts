@@ -5,7 +5,7 @@ const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(B
 const spa = (path: string) => base.replace(/\/$/, '') + '/w/test-workspace/' + path
 
 async function signIn(page: Page, destination: string) {
-    await page.goto(spa(destination))
+    await page.goto(spa(destination), { waitUntil: 'domcontentloaded' })
     await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
     await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
     await page.getByRole('button', { name: 'Log in', exact: true }).click()
@@ -63,19 +63,41 @@ test('opens archived source, then creates, runs, edits, pauses and deletes a scr
     await expect(page.getByText(edited, { exact: true })).toHaveCount(0)
 })
 
+/** Wait for the backend response before asserting asynchronous output. */
+async function consoleCommand(page: Page, action: () => Promise<void>) {
+    const [response] = await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/developer/code-executions')
+            && response.request().method() === 'POST'),
+        action(),
+    ])
+    expect(response.ok()).toBe(true)
+}
+
 test('loads tool documentation and validates and runs Ruby from Monaco', async ({ page }) => {
     await signIn(page, 'developer/tools')
     await expect(page.getByRole('heading', { name: 'Tool Catalog' })).toBeVisible()
     await expect(page.getByText('Loading tool catalog...')).toHaveCount(0)
     await expect(page.getByText('Guides', { exact: true })).toBeVisible()
-    await page.goto(spa('developer/code-console'))
+    await page.goto(spa('developer/code-console'), { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { name: 'Code Console' })).toBeVisible()
 
-    await writeCode(page, 'puts "hello from the console"')
-    await page.getByRole('button', { name: 'Validate' }).click()
+    await writeCode(page, 'puts "hello from the console"; 6 * 7')
+    await consoleCommand(page, () => page.getByRole('button', { name: 'Validate' }).click())
     await expect(page.getByText('Validation passed. Nothing was executed.')).toBeVisible()
-    await page.getByRole('textbox', { name: /^Code editor/ }).press('ControlOrMeta+Enter')
+    await expect(page.getByText('Return: 42', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('hello from the console', { exact: true })).toHaveCount(0)
+    await consoleCommand(page, () => page.getByRole('textbox', { name: /^Code editor/ }).press('ControlOrMeta+Enter'))
     await expect(page.getByText('hello from the console', { exact: true })).toBeVisible()
+    await expect(page.getByText('Return: 42', { exact: true })).toBeVisible()
+
+    await writeCode(page, 'puts "before error"\n[1, ,2]\n')
+    await consoleCommand(page, () => page.getByRole('button', { name: 'Validate' }).click())
+    await expect(page.getByText(/^\[syntax_error\] at 2/)).toBeVisible()
+    await expect(page.getByText(/^Repair:/)).toBeVisible()
+    const marker = page.locator('.monaco-editor .squiggly-error').first()
+    await expect(marker).toBeVisible()
+    await writeCode(page, '42 # repaired')
+    await expect(marker).toHaveCount(0)
 
     await page.getByRole('link', { name: 'API Reference' }).click()
     await expect(page.getByRole('heading', { name: 'Tool Catalog' })).toBeVisible()

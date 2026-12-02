@@ -1,8 +1,8 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden bg-neutral-50 dark:bg-[#181818]">
     <!-- Toolbar -->
-    <div class="flex items-center justify-between min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
-      <div class="flex items-center gap-1.5 md:gap-3 min-w-0 flex-1">
+    <div class="flex flex-wrap items-center justify-between gap-y-1 py-1 md:flex-nowrap md:py-0 min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
+      <div class="flex basis-full md:basis-auto items-center gap-1.5 md:gap-3 min-w-0 flex-1">
         <button
           type="button"
           class="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
@@ -66,7 +66,7 @@
         </template>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="ml-auto flex items-center gap-2 shrink-0">
         <Button size="sm" variant="primary" :loading="saving" :disabled="!isValid" @click="handleSave">
           Create
         </Button>

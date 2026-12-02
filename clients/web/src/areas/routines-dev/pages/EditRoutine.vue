@@ -14,13 +14,13 @@
 
     <template v-else>
       <!-- Toolbar -->
-      <div class="flex items-center justify-between min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
-        <div class="flex items-center gap-1.5 md:gap-3 min-w-0 flex-1">
+      <div class="flex flex-wrap items-center justify-between gap-y-1 py-1 md:flex-nowrap md:py-0 min-h-10 px-2 md:px-3 shrink-0 border-b border-neutral-200 dark:border-neutral-700/60 bg-white dark:bg-[#1f1f1f]">
+        <div class="flex basis-full md:basis-auto items-center gap-1.5 md:gap-3 min-w-0 flex-1">
           <button
             type="button"
             class="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
             aria-label="Back to routines"
-          @click="goBack"
+            @click="goBack"
           >
             <Icon name="ph:arrow-left" class="w-4 h-4" />
           </button>
@@ -30,7 +30,7 @@
             type="text"
             class="text-sm font-semibold text-neutral-900 dark:text-white bg-transparent border-none outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 min-w-0 w-full md:w-48 focus:ring-0"
             aria-label="Routine name"
-          placeholder="Untitled routine"
+            placeholder="Untitled routine"
           />
 
           <span class="w-px h-4 bg-neutral-200 dark:bg-neutral-700 shrink-0" />
@@ -79,7 +79,7 @@
           </template>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="ml-auto flex items-center gap-1.5 shrink-0">
           <Button size="sm" variant="ghost" icon-left="ph:play-fill" :loading="running" :disabled="running || legacyScript" @click="handleRun">
             Run
           </Button>
@@ -118,7 +118,7 @@
               <label class="block text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider" for="routine-agent">Agent</label>
               <select
                 id="routine-agent"
-              v-model="form.agentId"
+                v-model="form.agentId"
                 class="w-full bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg px-3 py-2 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500"
               >
                 <option value="" disabled>{{ agentsLoading ? 'Loading agents…' : 'Select agent…' }}</option>

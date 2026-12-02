@@ -37,10 +37,6 @@ class ScreenshotTest extends DuskTestCase
                 ->pause(1000)
                 ->screenshot('10_credits')
 
-                ->visit('/routines')
-                ->pause(1000)
-                ->screenshot('11_routine')
-
                 ->visit('/profile')
                 ->pause(1000)
                 ->screenshot('12_profile')

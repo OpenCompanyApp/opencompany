@@ -36,7 +36,7 @@ For `puts "mruby web smoke"; 6 * 7`:
 This exposed and fixed a real client bug: `typeof null === 'object'` caused
 successful responses to display a JavaScript error while inspecting diagnostic
 locations. The null contract is now explicit in both console components, with
-a [reusable mocked-browser regression](mruby-console-browser.md) for CI.
+a [Playwright regression](mruby-console-browser.md) for CI.
 
 ## Real database queue execution
 

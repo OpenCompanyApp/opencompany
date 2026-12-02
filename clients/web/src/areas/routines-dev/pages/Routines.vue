@@ -39,17 +39,18 @@
         </button>
       </div>
 
-      <div class="ml-auto flex items-center gap-2">
-        <SearchInput
-          v-model="searchQuery"
-          placeholder="Search..."
-          variant="ghost"
-          size="sm"
-          :clearable="true"
-          :debounce="300"
-          class="w-36 lg:w-48 shrink-0"
-        />
-        <Button variant="primary" size="sm" icon-left="ph:plus" @click="router.push({ name: 'routine-create' })">
+      <div class="ml-auto flex min-w-0 items-center gap-2">
+        <div class="w-32 md:w-36 lg:w-48 min-w-0">
+          <SearchInput
+            v-model="searchQuery"
+            placeholder="Search..."
+            variant="ghost"
+            size="sm"
+            :clearable="true"
+            :debounce="300"
+          />
+        </div>
+        <Button variant="primary" size="sm" icon-left="ph:plus" class="shrink-0" @click="router.push({ name: 'routine-create' })">
           New
         </Button>
       </div>
@@ -105,7 +106,8 @@
             v-for="routine in filteredRoutines"
             :key="routine.id"
             :class="[
-              'px-4 py-3.5 transition-colors',
+              'relative px-4 py-3.5 transition-colors',
+              openMenuId === routine.id && 'z-20',
               routine.is_active
                 ? 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
                 : 'opacity-60 hover:opacity-80',
@@ -127,8 +129,8 @@
               <!-- Content -->
               <div class="flex-1 min-w-0">
                 <!-- Title + schedule -->
-                <div class="flex items-center gap-2">
-                  <p class="text-sm font-medium text-neutral-900 dark:text-white truncate">{{ routine.name }}</p>
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 md:flex-nowrap">
+                  <p class="text-sm font-medium text-neutral-900 dark:text-white truncate max-w-full basis-full md:basis-auto">{{ routine.name }}</p>
                   <span
                     :class="[
                       'px-1.5 py-0.5 text-[10px] font-medium rounded shrink-0',
@@ -150,7 +152,7 @@
                 <div class="flex items-center gap-2 mt-1 text-xs">
                   <span
                     v-if="routine.agent"
-                    class="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300"
+                    class="inline-flex shrink-0 items-center gap-1 text-neutral-600 dark:text-neutral-300"
                   >
                     <Icon name="ph:robot" class="w-3 h-3" />
                     {{ routine.agent.name }}

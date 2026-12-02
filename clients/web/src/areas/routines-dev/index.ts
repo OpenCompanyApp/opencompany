@@ -7,8 +7,8 @@ export const nav: AreaModule['nav'] = [{
 
 export const routes: AreaModule['routes'] = [
     { path: 'routines', name: 'routines', meta: { title: 'Routines' }, component: () => import('./pages/Routines.vue') },
-    { path: 'routines/create', name: 'routine-create', meta: { title: 'Create routine' }, component: () => import('./pages/CreateRoutine.vue') },
-    { path: 'routines/:routineId/edit', name: 'routine-edit', meta: { title: 'Edit routine' },
+    { path: 'routines/create', name: 'routine-create', meta: { title: 'Create routine', navId: 'routines' }, component: () => import('./pages/CreateRoutine.vue') },
+    { path: 'routines/:routineId/edit', name: 'routine-edit', meta: { title: 'Edit routine', navId: 'routines' },
         component: () => import('./pages/EditRoutine.vue') },
     { path: 'developer/tools', name: 'developer-tools', meta: { title: 'Developer Tools' },
         component: () => import('./pages/Tools.vue') },

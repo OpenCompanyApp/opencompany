@@ -37,20 +37,6 @@ class AdditionalPagesTest extends DuskTestCase
     }
 
     /**
-     * Test that the routine page displays.
-     */
-    public function test_routine_page_displays(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/routines')
-                ->assertSee('Routine');
-        });
-    }
-
-    /**
      * Test that welcome page is accessible without authentication.
      */
     public function test_welcome_page_public(): void
