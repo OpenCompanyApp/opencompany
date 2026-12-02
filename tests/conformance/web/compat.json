@@ -1,0 +1,2398 @@
+{
+    "format": "opencompany.web/v1",
+    "entities": [
+        {
+            "input": "&amp",
+            "output": "&amp"
+        },
+        {
+            "input": "&ampx",
+            "output": "&ampx"
+        },
+        {
+            "input": "&amp;x",
+            "output": "&x"
+        },
+        {
+            "input": "&amp;",
+            "output": "&"
+        },
+        {
+            "input": "&ampamp;",
+            "output": "&ampamp;"
+        },
+        {
+            "input": "&amp;amp;",
+            "output": "&amp;"
+        },
+        {
+            "input": "&copy",
+            "output": "&copy"
+        },
+        {
+            "input": "&copy 2024",
+            "output": "&copy 2024"
+        },
+        {
+            "input": "&copy;",
+            "output": "©"
+        },
+        {
+            "input": "&COPY;",
+            "output": "©"
+        },
+        {
+            "input": "&Amp;",
+            "output": "&Amp;"
+        },
+        {
+            "input": "&nbsp",
+            "output": "&nbsp"
+        },
+        {
+            "input": "&nbsp;",
+            "output": " "
+        },
+        {
+            "input": "&Aacute &acE",
+            "output": "&Aacute &acE"
+        },
+        {
+            "input": "&notin;",
+            "output": "∉"
+        },
+        {
+            "input": "&notit;",
+            "output": "&notit;"
+        },
+        {
+            "input": "&not",
+            "output": "&not"
+        },
+        {
+            "input": "&notinvariant;",
+            "output": "&notinvariant;"
+        },
+        {
+            "input": "&notinvar;",
+            "output": "&notinvar;"
+        },
+        {
+            "input": "&notinvariant;",
+            "output": "&notinvariant;"
+        },
+        {
+            "input": "&lt&gt",
+            "output": "&lt&gt"
+        },
+        {
+            "input": "&lt&gt;",
+            "output": "&lt>"
+        },
+        {
+            "input": "&lrm;",
+            "output": "‎"
+        },
+        {
+            "input": "&Tab;",
+            "output": "\t"
+        },
+        {
+            "input": "&NewLine;",
+            "output": "\n"
+        },
+        {
+            "input": "&colon;",
+            "output": ":"
+        },
+        {
+            "input": "&colon",
+            "output": "&colon"
+        },
+        {
+            "input": "&lbrace;",
+            "output": "{"
+        },
+        {
+            "input": "&verbar;",
+            "output": "|"
+        },
+        {
+            "input": "&sol;",
+            "output": "/"
+        },
+        {
+            "input": "&bsol;",
+            "output": "\\"
+        },
+        {
+            "input": "&quest;",
+            "output": "?"
+        },
+        {
+            "input": "&num;",
+            "output": "#"
+        },
+        {
+            "input": "&fjlig;",
+            "output": "fj"
+        },
+        {
+            "input": "&ThickSpace;",
+            "output": "  "
+        },
+        {
+            "input": "&NotEqualTilde;",
+            "output": "≂̸"
+        },
+        {
+            "input": "&NotCupCap;",
+            "output": "≭"
+        },
+        {
+            "input": "&CounterClockwiseContourIntegral;",
+            "output": "∳"
+        },
+        {
+            "input": "&#0;",
+            "output": "&#0;"
+        },
+        {
+            "input": "&#1;",
+            "output": "&#1;"
+        },
+        {
+            "input": "&#8;",
+            "output": "&#8;"
+        },
+        {
+            "input": "&#9;",
+            "output": "\t"
+        },
+        {
+            "input": "&#10;",
+            "output": "\n"
+        },
+        {
+            "input": "&#11;",
+            "output": "&#11;"
+        },
+        {
+            "input": "&#12;",
+            "output": "\f"
+        },
+        {
+            "input": "&#13;",
+            "output": "&#13;"
+        },
+        {
+            "input": "&#14;",
+            "output": "&#14;"
+        },
+        {
+            "input": "&#31;",
+            "output": "&#31;"
+        },
+        {
+            "input": "&#32;",
+            "output": " "
+        },
+        {
+            "input": "&#33;",
+            "output": "!"
+        },
+        {
+            "input": "&#65;",
+            "output": "A"
+        },
+        {
+            "input": "&#126;",
+            "output": "~"
+        },
+        {
+            "input": "&#127;",
+            "output": "&#127;"
+        },
+        {
+            "input": "&#160;",
+            "output": " "
+        },
+        {
+            "input": "&#55296;",
+            "output": "&#55296;"
+        },
+        {
+            "input": "&#57343;",
+            "output": "&#57343;"
+        },
+        {
+            "input": "&#57344;",
+            "output": ""
+        },
+        {
+            "input": "&#64975;",
+            "output": "﷏"
+        },
+        {
+            "input": "&#64976;",
+            "output": "&#64976;"
+        },
+        {
+            "input": "&#65533;",
+            "output": "�"
+        },
+        {
+            "input": "&#65534;",
+            "output": "&#65534;"
+        },
+        {
+            "input": "&#65535;",
+            "output": "&#65535;"
+        },
+        {
+            "input": "&#65536;",
+            "output": "𐀀"
+        },
+        {
+            "input": "&#1114110;",
+            "output": "&#1114110;"
+        },
+        {
+            "input": "&#1114111;",
+            "output": "&#1114111;"
+        },
+        {
+            "input": "&#1114112;",
+            "output": "&#1114112;"
+        },
+        {
+            "input": "&#x41;",
+            "output": "A"
+        },
+        {
+            "input": "&#X41;",
+            "output": "A"
+        },
+        {
+            "input": "&#x000041;",
+            "output": "A"
+        },
+        {
+            "input": "&#x1F600;",
+            "output": "😀"
+        },
+        {
+            "input": "&#128512;",
+            "output": "😀"
+        },
+        {
+            "input": "&#039;",
+            "output": "'"
+        },
+        {
+            "input": "&#x27;",
+            "output": "'"
+        },
+        {
+            "input": "&#39",
+            "output": "&#39"
+        },
+        {
+            "input": "&#x27",
+            "output": "&#x27"
+        },
+        {
+            "input": "&#38;",
+            "output": "&"
+        },
+        {
+            "input": "&#38",
+            "output": "&#38"
+        },
+        {
+            "input": "&#38#38;",
+            "output": "&#38#38;"
+        },
+        {
+            "input": "&#0x41;",
+            "output": "&#0x41;"
+        },
+        {
+            "input": "&#x0g;",
+            "output": "&#x0g;"
+        },
+        {
+            "input": "&#x;",
+            "output": "&#x;"
+        },
+        {
+            "input": "&#x ;",
+            "output": "&#x ;"
+        },
+        {
+            "input": "&#+65;",
+            "output": "&#+65;"
+        },
+        {
+            "input": "&#-65;",
+            "output": "&#-65;"
+        },
+        {
+            "input": "&# 65;",
+            "output": "&# 65;"
+        },
+        {
+            "input": "&#65 ;",
+            "output": "&#65 ;"
+        },
+        {
+            "input": "&#65;;",
+            "output": "A;"
+        },
+        {
+            "input": "&#&#65;",
+            "output": "&#A"
+        },
+        {
+            "input": "&#xD800;",
+            "output": "&#xD800;"
+        },
+        {
+            "input": "&#x110000;",
+            "output": "&#x110000;"
+        },
+        {
+            "input": "&#9999999999999999999;",
+            "output": "&#9999999999999999999;"
+        },
+        {
+            "input": "&#1234567;",
+            "output": "&#1234567;"
+        },
+        {
+            "input": "&#80;",
+            "output": "P"
+        },
+        {
+            "input": "&#x80;",
+            "output": "&#x80;"
+        },
+        {
+            "input": "&#x9f;",
+            "output": "&#x9f;"
+        },
+        {
+            "input": "&#xFFFE;",
+            "output": "&#xFFFE;"
+        },
+        {
+            "input": "&#xFFFF;",
+            "output": "&#xFFFF;"
+        },
+        {
+            "input": "&#x1FFFE;",
+            "output": "&#x1FFFE;"
+        },
+        {
+            "input": "&#xFDD0;",
+            "output": "&#xFDD0;"
+        },
+        {
+            "input": "&#xFDEF;",
+            "output": "&#xFDEF;"
+        },
+        {
+            "input": "&#xFDFF;",
+            "output": "﷿"
+        },
+        {
+            "input": "&#xE000;",
+            "output": ""
+        },
+        {
+            "input": "&#xD7FF;",
+            "output": "퟿"
+        },
+        {
+            "input": "&#10FFFF;",
+            "output": "&#10FFFF;"
+        },
+        {
+            "input": "&#xFFFD;",
+            "output": "�"
+        },
+        {
+            "input": "a & b",
+            "output": "a & b"
+        },
+        {
+            "input": "AT&T",
+            "output": "AT&T"
+        },
+        {
+            "input": "&#x26;#38;",
+            "output": "&#38;"
+        },
+        {
+            "input": "&amp;#38;",
+            "output": "&#38;"
+        },
+        {
+            "input": "x &amp y",
+            "output": "x &amp y"
+        },
+        {
+            "input": "&qout;",
+            "output": "&qout;"
+        },
+        {
+            "input": "&unknown;",
+            "output": "&unknown;"
+        },
+        {
+            "input": "&\"quote\"",
+            "output": "&\"quote\""
+        },
+        {
+            "input": "&'apos'",
+            "output": "&'apos'"
+        },
+        {
+            "input": "a&amp;b&lt;c&gt;d&quot;e&#039;f",
+            "output": "a&b<c>d\"e'f"
+        },
+        {
+            "input": "&macr;",
+            "output": "¯"
+        },
+        {
+            "input": "&micro;",
+            "output": "µ"
+        },
+        {
+            "input": "&micro",
+            "output": "&micro"
+        },
+        {
+            "input": "&int;",
+            "output": "∫"
+        },
+        {
+            "input": "&Sequence;",
+            "output": "&Sequence;"
+        },
+        {
+            "input": "&apos;",
+            "output": "'"
+        },
+        {
+            "input": "&QUOT;",
+            "output": "\""
+        },
+        {
+            "input": "&LT;",
+            "output": "<"
+        },
+        {
+            "input": "&GT;",
+            "output": ">"
+        },
+        {
+            "input": "&REG;",
+            "output": "®"
+        },
+        {
+            "input": "&AMP;",
+            "output": "&"
+        },
+        {
+            "input": "&AElig;",
+            "output": "Æ"
+        },
+        {
+            "input": "&aelig;",
+            "output": "æ"
+        },
+        {
+            "input": "AT&T <b>bold</b> &copy; 2026 &mdash; café &hellip;",
+            "output": "AT&T <b>bold</b> © 2026 — café …"
+        },
+        {
+            "input": "&nbsp;x&nbsp;",
+            "output": " x "
+        },
+        {
+            "input": "&NotAnEntity; &amp; &lt",
+            "output": "&NotAnEntity; & &lt"
+        },
+        {
+            "input": "",
+            "output": ""
+        },
+        {
+            "input": "&",
+            "output": "&"
+        },
+        {
+            "input": ";",
+            "output": ";"
+        },
+        {
+            "input": " &#65",
+            "output": " &#65"
+        },
+        {
+            "input": "&#6",
+            "output": "&#6"
+        },
+        {
+            "input": "&#65",
+            "output": "&#65"
+        },
+        {
+            "input": "abc&#65",
+            "output": "abc&#65"
+        },
+        {
+            "input": "&&amp;;",
+            "output": "&&;"
+        },
+        {
+            "input": "&&amp;",
+            "output": "&&"
+        },
+        {
+            "input": ";&amp;",
+            "output": ";&"
+        },
+        {
+            "input": "&amp;&amp;",
+            "output": "&&"
+        },
+        {
+            "input": "&amp&#65;",
+            "output": "&ampA"
+        },
+        {
+            "input": "&#65&#66;",
+            "output": "&#65B"
+        },
+        {
+            "input": "&#65;&#66;",
+            "output": "AB"
+        }
+    ],
+    "utf8": [
+        {
+            "input_hex": "c328",
+            "output_hex": "3f28"
+        },
+        {
+            "input_hex": "e282",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "e28241",
+            "output_hex": "3f41"
+        },
+        {
+            "input_hex": "f09f98",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "80",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "bf",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "c3a9",
+            "output_hex": "c3a9"
+        },
+        {
+            "input_hex": "c3",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "c3c3a9",
+            "output_hex": "3fc3a9"
+        },
+        {
+            "input_hex": "eda080",
+            "output_hex": "3f3f3f"
+        },
+        {
+            "input_hex": "f4908080",
+            "output_hex": "3f3f3f3f"
+        },
+        {
+            "input_hex": "f888808080",
+            "output_hex": "3f3f3f3f3f"
+        },
+        {
+            "input_hex": "fe",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "ff",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "c080",
+            "output_hex": "3f3f"
+        },
+        {
+            "input_hex": "e08080",
+            "output_hex": "3f3f3f"
+        },
+        {
+            "input_hex": "f0808080",
+            "output_hex": "3f3f3f3f"
+        },
+        {
+            "input_hex": "c2",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "c2c2a0",
+            "output_hex": "3fc2a0"
+        },
+        {
+            "input_hex": "e280",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "e2809e",
+            "output_hex": "e2809e"
+        },
+        {
+            "input_hex": "61c32862",
+            "output_hex": "613f2862"
+        },
+        {
+            "input_hex": "41f09f988042",
+            "output_hex": "41f09f988042"
+        },
+        {
+            "input_hex": "f09f98f09f9880",
+            "output_hex": "3ff09f9880"
+        },
+        {
+            "input_hex": "f09ff09f9880",
+            "output_hex": "3ff09f9880"
+        },
+        {
+            "input_hex": "f0f09f9880",
+            "output_hex": "3ff09f9880"
+        },
+        {
+            "input_hex": "e080",
+            "output_hex": "3f3f"
+        },
+        {
+            "input_hex": "e0a0",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "e180",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "e180c2a9",
+            "output_hex": "3fc2a9"
+        },
+        {
+            "input_hex": "f18080c2a9",
+            "output_hex": "3fc2a9"
+        },
+        {
+            "input_hex": "f180c2a9",
+            "output_hex": "3fc2a9"
+        },
+        {
+            "input_hex": "f1c2a9",
+            "output_hex": "3fc2a9"
+        },
+        {
+            "input_hex": "f09f9880c2",
+            "output_hex": "f09f98803f"
+        },
+        {
+            "input_hex": "efbfbd",
+            "output_hex": "efbfbd"
+        },
+        {
+            "input_hex": "efbf",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "efbfc3a9",
+            "output_hex": "3fc3a9"
+        },
+        {
+            "input_hex": "dfbf",
+            "output_hex": "dfbf"
+        },
+        {
+            "input_hex": "df",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "dfc2a9",
+            "output_hex": "3fc2a9"
+        },
+        {
+            "input_hex": "c2a9c2",
+            "output_hex": "c2a93f"
+        },
+        {
+            "input_hex": "c2a9a0",
+            "output_hex": "c2a93f"
+        },
+        {
+            "input_hex": "00",
+            "output_hex": "00"
+        },
+        {
+            "input_hex": "7f",
+            "output_hex": "7f"
+        },
+        {
+            "input_hex": "f5808080",
+            "output_hex": "3f3f3f3f"
+        },
+        {
+            "input_hex": "f7bfbfbf",
+            "output_hex": "3f3f3f3f"
+        },
+        {
+            "input_hex": "c1bf",
+            "output_hex": "3f3f"
+        },
+        {
+            "input_hex": "e0a080",
+            "output_hex": "e0a080"
+        },
+        {
+            "input_hex": "ed9fbf",
+            "output_hex": "ed9fbf"
+        },
+        {
+            "input_hex": "ee8080",
+            "output_hex": "ee8080"
+        },
+        {
+            "input_hex": "efbfbf",
+            "output_hex": "efbfbf"
+        },
+        {
+            "input_hex": "f48fbfbf",
+            "output_hex": "f48fbfbf"
+        },
+        {
+            "input_hex": "f4900000",
+            "output_hex": "3f3f0000"
+        },
+        {
+            "input_hex": "f0908080",
+            "output_hex": "f0908080"
+        },
+        {
+            "input_hex": "f08f8080",
+            "output_hex": "3f3f3f3f"
+        },
+        {
+            "input_hex": "e19f80",
+            "output_hex": "e19f80"
+        },
+        {
+            "input_hex": "e180bf",
+            "output_hex": "e180bf"
+        },
+        {
+            "input_hex": "e2",
+            "output_hex": "3f"
+        },
+        {
+            "input_hex": "e282ac",
+            "output_hex": "e282ac"
+        },
+        {
+            "input_hex": "e282ac20e282ac",
+            "output_hex": "e282ac20e282ac"
+        }
+    ],
+    "strip_tags": [
+        {
+            "input": "a <b>bold</b> c",
+            "output": "a bold c"
+        },
+        {
+            "input": "a < b > c",
+            "output": "a < b > c"
+        },
+        {
+            "input": "1 < 2 and 3 > 2",
+            "output": "1 < 2 and 3 > 2"
+        },
+        {
+            "input": "x <3 y",
+            "output": "x "
+        },
+        {
+            "input": "<a href=\"a>b\">t</a>",
+            "output": "t"
+        },
+        {
+            "input": "<a href='a>b'>t</a>",
+            "output": "t"
+        },
+        {
+            "input": "<!-- comment -->after",
+            "output": "after"
+        },
+        {
+            "input": "<!-- a -- b --> c",
+            "output": " c"
+        },
+        {
+            "input": "<!doctype html>x",
+            "output": "x"
+        },
+        {
+            "input": "<?php echo 1; ?>y",
+            "output": "y"
+        },
+        {
+            "input": "a<<b>>c",
+            "output": "ac"
+        },
+        {
+            "input": "a<b<c>d",
+            "output": "a"
+        },
+        {
+            "input": "<img src=x onerror=alert(1)>t",
+            "output": "t"
+        },
+        {
+            "input": "text < 5",
+            "output": "text < 5"
+        },
+        {
+            "input": "text <5",
+            "output": "text "
+        },
+        {
+            "input": "5 > 3",
+            "output": "5 > 3"
+        },
+        {
+            "input": "x</ p>y",
+            "output": "xy"
+        },
+        {
+            "input": "<div class=\"a\" data-x='b'>c</div>",
+            "output": "c"
+        },
+        {
+            "input": "< br>",
+            "output": "< br>"
+        },
+        {
+            "input": "<\nbr>",
+            "output": "<\nbr>"
+        },
+        {
+            "input": "<a\nhref=\"x\">y</a>",
+            "output": "y"
+        },
+        {
+            "input": "a <!-- x --> b <!-- y --> c",
+            "output": "a  b  c"
+        },
+        {
+            "input": "<!-->",
+            "output": ""
+        },
+        {
+            "input": "<!--->",
+            "output": ""
+        },
+        {
+            "input": "<!---->",
+            "output": ""
+        },
+        {
+            "input": "<![CDATA[x]]>y",
+            "output": "y"
+        },
+        {
+            "input": "</>",
+            "output": ""
+        },
+        {
+            "input": "<>",
+            "output": ""
+        },
+        {
+            "input": "< >",
+            "output": "< >"
+        },
+        {
+            "input": "<  >",
+            "output": "<  >"
+        },
+        {
+            "input": "a <!--> b",
+            "output": "a  b"
+        },
+        {
+            "input": "<script>x</script>y",
+            "output": "xy"
+        },
+        {
+            "input": "x <em>y</em> z",
+            "output": "x y z"
+        },
+        {
+            "input": "<https://example.com>",
+            "output": ""
+        },
+        {
+            "input": "a<b>bold<i>both</b>i</i>",
+            "output": "aboldbothi"
+        },
+        {
+            "input": "<p>a<p>b",
+            "output": "ab"
+        },
+        {
+            "input": "a </ b> c",
+            "output": "a  c"
+        },
+        {
+            "input": "<a href=\"x\" >y</a>",
+            "output": "y"
+        },
+        {
+            "input": "&lt;b&gt;",
+            "output": "&lt;b&gt;"
+        },
+        {
+            "input": "x <y> z",
+            "output": "x  z"
+        },
+        {
+            "input": "x < y > z",
+            "output": "x < y > z"
+        },
+        {
+            "input": "x <y z> w",
+            "output": "x  w"
+        },
+        {
+            "input": "<y/>z",
+            "output": "z"
+        },
+        {
+            "input": "<y\n/>z",
+            "output": "z"
+        },
+        {
+            "input": "<y\t>z",
+            "output": "z"
+        },
+        {
+            "input": "<!x>y",
+            "output": "y"
+        },
+        {
+            "input": "<?x?>y",
+            "output": "y"
+        },
+        {
+            "input": "<%x%>y",
+            "output": "y"
+        },
+        {
+            "input": "<p>Title</p>\\n<p>Body &amp; more</p>",
+            "output": "Title\\nBody &amp; more"
+        },
+        {
+            "input": "<em>Important</em>: <code>x &lt; y</code>",
+            "output": "Important: x &lt; y"
+        },
+        {
+            "input": "if (a<b) { }",
+            "output": "if (a"
+        },
+        {
+            "input": "<a href=\"x\" title=\"y\">t</a",
+            "output": "t"
+        },
+        {
+            "input": "<span class=\"a\" data-x=\"b>c\">d</span>",
+            "output": "d"
+        },
+        {
+            "input": "<!-- unterminated comment",
+            "output": ""
+        },
+        {
+            "input": "a <!--> b",
+            "output": "a  b"
+        },
+        {
+            "input": "<?xml version=\"1.0\"?><p>x</p>",
+            "output": "x"
+        },
+        {
+            "input": "<?xml-stylesheet href=\"a\"?><p>y</p>",
+            "output": "y"
+        },
+        {
+            "input": "<!DOCTYPE html><html><body><p>z</p></body></html>",
+            "output": "z"
+        },
+        {
+            "input": "<p>a</p >",
+            "output": "a"
+        },
+        {
+            "input": "<p/ >",
+            "output": ""
+        },
+        {
+            "input": "<p />",
+            "output": ""
+        },
+        {
+            "input": "<i>a</ i>b",
+            "output": "ab"
+        },
+        {
+            "input": "a <b",
+            "output": "a "
+        },
+        {
+            "input": "<b",
+            "output": ""
+        },
+        {
+            "input": "<!-- a --!> b --> c",
+            "output": " c"
+        },
+        {
+            "input": "<!- x -->y",
+            "output": "y"
+        },
+        {
+            "input": "<!--x",
+            "output": ""
+        },
+        {
+            "input": "x<!---->y",
+            "output": "xy"
+        },
+        {
+            "input": "a<!b>c",
+            "output": "ac"
+        },
+        {
+            "input": "a<!!>b",
+            "output": "ab"
+        },
+        {
+            "input": "<![CDATA[x",
+            "output": ""
+        },
+        {
+            "input": "<![CDATA[]]>x",
+            "output": "x"
+        },
+        {
+            "input": "a?>b",
+            "output": "a?>b"
+        },
+        {
+            "input": "x?>y",
+            "output": "x?>y"
+        },
+        {
+            "input": "<?x > y?>z",
+            "output": "z"
+        }
+    ],
+    "floats": [
+        {
+            "value": "0.0",
+            "string": "0",
+            "json": "0"
+        },
+        {
+            "value": "-0.0",
+            "string": "-0",
+            "json": "-0"
+        },
+        {
+            "value": "1.0",
+            "string": "1",
+            "json": "1"
+        },
+        {
+            "value": "-1.0",
+            "string": "-1",
+            "json": "-1"
+        },
+        {
+            "value": "10.0",
+            "string": "10",
+            "json": "10"
+        },
+        {
+            "value": "100.0",
+            "string": "100",
+            "json": "100"
+        },
+        {
+            "value": "1e14",
+            "string": "1.0E+14",
+            "json": "100000000000000"
+        },
+        {
+            "value": "1e15",
+            "string": "1.0E+15",
+            "json": "1000000000000000"
+        },
+        {
+            "value": "1e16",
+            "string": "1.0E+16",
+            "json": "10000000000000000"
+        },
+        {
+            "value": "1e17",
+            "string": "1.0E+17",
+            "json": "1.0e+17"
+        },
+        {
+            "value": "1e21",
+            "string": "1.0E+21",
+            "json": "1.0e+21"
+        },
+        {
+            "value": "1e22",
+            "string": "1.0E+22",
+            "json": "1.0e+22"
+        },
+        {
+            "value": "1e23",
+            "string": "1.0E+23",
+            "json": "1.0e+23"
+        },
+        {
+            "value": "1e25",
+            "string": "1.0E+25",
+            "json": "1.0e+25"
+        },
+        {
+            "value": "1e300",
+            "string": "1.0E+300",
+            "json": "1.0e+300"
+        },
+        {
+            "value": "1.7976931348623157e308",
+            "string": "1.7976931348623E+308",
+            "json": "1.7976931348623157e+308"
+        },
+        {
+            "value": "5e-324",
+            "string": "4.9406564584125E-324",
+            "json": "5.0e-324"
+        },
+        {
+            "value": "1e-4",
+            "string": "0.0001",
+            "json": "0.0001"
+        },
+        {
+            "value": "1e-5",
+            "string": "1.0E-5",
+            "json": "1.0e-5"
+        },
+        {
+            "value": "0.00001",
+            "string": "1.0E-5",
+            "json": "1.0e-5"
+        },
+        {
+            "value": "0.0001",
+            "string": "0.0001",
+            "json": "0.0001"
+        },
+        {
+            "value": "0.00002",
+            "string": "2.0E-5",
+            "json": "2.0e-5"
+        },
+        {
+            "value": "0.1",
+            "string": "0.1",
+            "json": "0.1"
+        },
+        {
+            "value": "0.2",
+            "string": "0.2",
+            "json": "0.2"
+        },
+        {
+            "value": "0.3",
+            "string": "0.3",
+            "json": "0.3"
+        },
+        {
+            "value": "0.30000000000000004",
+            "string": "0.3",
+            "json": "0.30000000000000004"
+        },
+        {
+            "value": "0.9",
+            "string": "0.9",
+            "json": "0.9"
+        },
+        {
+            "value": "0.81025416",
+            "string": "0.81025416",
+            "json": "0.81025416"
+        },
+        {
+            "value": "0.8723145",
+            "string": "0.8723145",
+            "json": "0.8723145"
+        },
+        {
+            "value": "1.5",
+            "string": "1.5",
+            "json": "1.5"
+        },
+        {
+            "value": "2.5",
+            "string": "2.5",
+            "json": "2.5"
+        },
+        {
+            "value": "120.5",
+            "string": "120.5",
+            "json": "120.5"
+        },
+        {
+            "value": "123456789.123456789",
+            "string": "123456789.12346",
+            "json": "123456789.12345679"
+        },
+        {
+            "value": "1234567890.12345",
+            "string": "1234567890.1235",
+            "json": "1234567890.12345"
+        },
+        {
+            "value": "123456789012345.6",
+            "string": "1.2345678901235E+14",
+            "json": "123456789012345.6"
+        },
+        {
+            "value": "0.0001234567890123456",
+            "string": "0.00012345678901235",
+            "json": "0.0001234567890123456"
+        },
+        {
+            "value": "1.23456789012345e-10",
+            "string": "1.2345678901235E-10",
+            "json": "1.23456789012345e-10"
+        },
+        {
+            "value": "3.14159265358979",
+            "string": "3.1415926535898",
+            "json": "3.14159265358979"
+        },
+        {
+            "value": "3.141592653589793",
+            "string": "3.1415926535898",
+            "json": "3.141592653589793"
+        },
+        {
+            "value": "2.718281828459045",
+            "string": "2.718281828459",
+            "json": "2.718281828459045"
+        },
+        {
+            "value": "1.0000000000000002",
+            "string": "1",
+            "json": "1.0000000000000002"
+        },
+        {
+            "value": "9007199254740993.0",
+            "string": "9.007199254741E+15",
+            "json": "9007199254740992"
+        },
+        {
+            "value": "1e-7",
+            "string": "1.0E-7",
+            "json": "1.0e-7"
+        },
+        {
+            "value": "1.5e-7",
+            "string": "1.5E-7",
+            "json": "1.5e-7"
+        },
+        {
+            "value": "1.5e300",
+            "string": "1.5E+300",
+            "json": "1.5e+300"
+        },
+        {
+            "value": "1.2345678901234e-5",
+            "string": "1.2345678901234E-5",
+            "json": "1.2345678901234e-5"
+        },
+        {
+            "value": "1234567.89123456",
+            "string": "1234567.8912346",
+            "json": "1234567.89123456"
+        },
+        {
+            "value": "0.5e-3",
+            "string": "0.0005",
+            "json": "0.0005"
+        },
+        {
+            "value": "99999999999999.0",
+            "string": "99999999999999",
+            "json": "99999999999999"
+        },
+        {
+            "value": "999999999999999.0",
+            "string": "1.0E+15",
+            "json": "999999999999999"
+        },
+        {
+            "value": "0.1234567890123456789",
+            "string": "0.12345678901235",
+            "json": "0.12345678901234568"
+        },
+        {
+            "value": "1234567890123456789.0",
+            "string": "1.2345678901235E+18",
+            "json": "1.2345678901234568e+18"
+        },
+        {
+            "value": "12345678901234567890.0",
+            "string": "1.2345678901235E+19",
+            "json": "1.2345678901234567e+19"
+        },
+        {
+            "value": "1e18",
+            "string": "1.0E+18",
+            "json": "1.0e+18"
+        },
+        {
+            "value": "1e19",
+            "string": "1.0E+19",
+            "json": "1.0e+19"
+        },
+        {
+            "value": "1e20",
+            "string": "1.0E+20",
+            "json": "1.0e+20"
+        },
+        {
+            "value": "6.02214076e23",
+            "string": "6.02214076E+23",
+            "json": "6.02214076e+23"
+        },
+        {
+            "value": "1.602176634e-19",
+            "string": "1.602176634E-19",
+            "json": "1.602176634e-19"
+        },
+        {
+            "value": "0.1e-3",
+            "string": "0.0001",
+            "json": "0.0001"
+        },
+        {
+            "value": "1000000.0",
+            "string": "1000000",
+            "json": "1000000"
+        },
+        {
+            "value": "0.000001",
+            "string": "1.0E-6",
+            "json": "1.0e-6"
+        },
+        {
+            "value": "0.0000001",
+            "string": "1.0E-7",
+            "json": "1.0e-7"
+        },
+        {
+            "value": "12300.0",
+            "string": "12300",
+            "json": "12300"
+        },
+        {
+            "value": "100000.0",
+            "string": "100000",
+            "json": "100000"
+        },
+        {
+            "value": "99999.0",
+            "string": "99999",
+            "json": "99999"
+        },
+        {
+            "value": "0.05",
+            "string": "0.05",
+            "json": "0.05"
+        },
+        {
+            "value": "0.15",
+            "string": "0.15",
+            "json": "0.15"
+        },
+        {
+            "value": "0.25",
+            "string": "0.25",
+            "json": "0.25"
+        },
+        {
+            "value": "0.35",
+            "string": "0.35",
+            "json": "0.35"
+        },
+        {
+            "value": "123456789012.4567",
+            "string": "123456789012.46",
+            "json": "123456789012.4567"
+        },
+        {
+            "value": "123456789012345.5",
+            "string": "1.2345678901235E+14",
+            "json": "123456789012345.5"
+        },
+        {
+            "value": "1.125",
+            "string": "1.125",
+            "json": "1.125"
+        },
+        {
+            "value": "2.0625",
+            "string": "2.0625",
+            "json": "2.0625"
+        },
+        {
+            "value": "100000000000000.0",
+            "string": "1.0E+14",
+            "json": "100000000000000"
+        },
+        {
+            "value": "12345678901234.5678",
+            "string": "12345678901235",
+            "json": "12345678901234.568"
+        },
+        {
+            "value": "1e-3",
+            "string": "0.001",
+            "json": "0.001"
+        },
+        {
+            "value": "999.99999999999999",
+            "string": "1000",
+            "json": "1000"
+        },
+        {
+            "value": "0.001",
+            "string": "0.001",
+            "json": "0.001"
+        },
+        {
+            "value": "1234567.0",
+            "string": "1234567",
+            "json": "1234567"
+        },
+        {
+            "value": "12345678.0",
+            "string": "12345678",
+            "json": "12345678"
+        },
+        {
+            "value": "123456789.0",
+            "string": "123456789",
+            "json": "123456789"
+        },
+        {
+            "value": "1234567890.0",
+            "string": "1234567890",
+            "json": "1234567890"
+        },
+        {
+            "value": "12345678901.0",
+            "string": "12345678901",
+            "json": "12345678901"
+        },
+        {
+            "value": "123456789012.0",
+            "string": "123456789012",
+            "json": "123456789012"
+        },
+        {
+            "value": "1234567890123.0",
+            "string": "1234567890123",
+            "json": "1234567890123"
+        },
+        {
+            "value": "12345678901234.0",
+            "string": "12345678901234",
+            "json": "12345678901234"
+        },
+        {
+            "value": "123456789012345.0",
+            "string": "1.2345678901234E+14",
+            "json": "123456789012345"
+        }
+    ],
+    "json": [
+        {
+            "name": "tavily body",
+            "flags": 0,
+            "value": {
+                "query": "a/b c \"q\" \\ 'z' \n\t\r\n\u0000\u001f é😀 – & < >",
+                "max_results": 8,
+                "include_answer": false,
+                "include_raw_content": false,
+                "include_domains": [
+                    "a.example",
+                    "b.example"
+                ],
+                "exclude_domains": [],
+                "topic": "general",
+                "country": null,
+                "x": {
+                    "p": "q\"z\n",
+                    "u": "é😀",
+                    "n": 1.5,
+                    "e": "a&b=c d"
+                }
+            },
+            "output": "{\"query\":\"a\\/b c \\\"q\\\" \\\\ 'z' \\n\\t\\r\\n\\u0000\\u001f \\u00e9\\ud83d\\ude00 \\u2013 & < >\",\"max_results\":8,\"include_answer\":false,\"include_raw_content\":false,\"include_domains\":[\"a.example\",\"b.example\"],\"exclude_domains\":[],\"topic\":\"general\",\"country\":null,\"x\":{\"p\":\"q\\\"z\\n\",\"u\":\"\\u00e9\\ud83d\\ude00\",\"n\":1.5,\"e\":\"a&b=c d\"}}"
+        },
+        {
+            "name": "scalars",
+            "flags": 256,
+            "value": [
+                1,
+                1,
+                0.5,
+                -3,
+                0,
+                true,
+                false,
+                null,
+                "1",
+                "1.0",
+                "0.9",
+                1.0e+25,
+                1.0e-5,
+                0.30000000000000004,
+                9007199254740993,
+                -9.223372036854776e+18,
+                "中文",
+                "/slash/",
+                "line\nbreak\ttab\b\f\u001b",
+                "key: value {x} [y]"
+            ],
+            "output": "[1,1,0.5,-3,0,true,false,null,\"1\",\"1.0\",\"0.9\",1.0e+25,1.0e-5,0.30000000000000004,9007199254740993,-9.223372036854776e+18,\"中文\",\"\\/slash\\/\",\"line\\nbreak\\ttab\\b\\f\\u001b\",\"key: value {x} [y]\"]"
+        },
+        {
+            "name": "empty structures",
+            "flags": 256,
+            "value": {
+                "0": "zero",
+                "1": "one",
+                "2": {
+                    "a": []
+                },
+                "3": [],
+                "list": [
+                    1,
+                    2
+                ],
+                "map": {
+                    "b": 1,
+                    "a": 2
+                }
+            },
+            "output": "{\"0\":\"zero\",\"1\":\"one\",\"2\":{\"a\":[]},\"3\":[],\"list\":[1,2],\"map\":{\"b\":1,\"a\":2}}"
+        },
+        {
+            "name": "unicode escapes",
+            "flags": 0,
+            "value": [
+                "é",
+                "😀",
+                "中",
+                "",
+                "",
+                "a\u0000b\u0001c\u001fd",
+                "ü",
+                "ß",
+                "İ",
+                "𝄞"
+            ],
+            "output": "[\"\\u00e9\",\"\\ud83d\\ude00\",\"\\u4e2d\",\"\",\"\",\"a\\u0000b\\u0001c\\u001fd\",\"\\u00fc\",\"\\u00df\",\"\\u0130\",\"\\ud834\\udd1e\"]"
+        },
+        {
+            "name": "slashes",
+            "flags": 0,
+            "value": [
+                "https://example.com/a/b",
+                "a/b",
+                "</script>",
+                "/"
+            ],
+            "output": "[\"https:\\/\\/example.com\\/a\\/b\",\"a\\/b\",\"<\\/script>\",\"\\/\"]"
+        },
+        {
+            "name": "pretty response",
+            "flags": 192,
+            "value": {
+                "provider": "tavily",
+                "query": "q",
+                "answer": null,
+                "results": [
+                    {
+                        "title": "Queues - Laravel",
+                        "url": "https://laravel.com/docs/12.x/queues",
+                        "snippet": "Queue batching documentation.",
+                        "score": 0.9,
+                        "published_at": "Tue, 11 Mar 2025 17:00:00 GMT",
+                        "source": "laravel.com",
+                        "content": null,
+                        "metadata": {
+                            "raw_content_available": false
+                        }
+                    },
+                    {
+                        "title": "x",
+                        "url": "https://example.com/x",
+                        "snippet": "",
+                        "score": null,
+                        "published_at": null,
+                        "source": "example.com",
+                        "content": null,
+                        "metadata": []
+                    }
+                ],
+                "metadata": {
+                    "raw": {
+                        "query": {
+                            "original": "q"
+                        },
+                        "web": {
+                            "results": []
+                        },
+                        "cost": 0.005,
+                        "big": 9007199254740993
+                    }
+                },
+                "cache_hit": false
+            },
+            "output": "{\n    \"provider\": \"tavily\",\n    \"query\": \"q\",\n    \"answer\": null,\n    \"results\": [\n        {\n            \"title\": \"Queues - Laravel\",\n            \"url\": \"https://laravel.com/docs/12.x/queues\",\n            \"snippet\": \"Queue batching documentation.\",\n            \"score\": 0.9,\n            \"published_at\": \"Tue, 11 Mar 2025 17:00:00 GMT\",\n            \"source\": \"laravel.com\",\n            \"content\": null,\n            \"metadata\": {\n                \"raw_content_available\": false\n            }\n        },\n        {\n            \"title\": \"x\",\n            \"url\": \"https://example.com/x\",\n            \"snippet\": \"\",\n            \"score\": null,\n            \"published_at\": null,\n            \"source\": \"example.com\",\n            \"content\": null,\n            \"metadata\": []\n        }\n    ],\n    \"metadata\": {\n        \"raw\": {\n            \"query\": {\n                \"original\": \"q\"\n            },\n            \"web\": {\n                \"results\": []\n            },\n            \"cost\": 0.005,\n            \"big\": 9007199254740993\n        }\n    },\n    \"cache_hit\": false\n}"
+        },
+        {
+            "name": "pretty nested and empty",
+            "flags": 128,
+            "value": {
+                "a": [],
+                "b": [
+                    []
+                ],
+                "c": {
+                    "d": {}
+                },
+                "d": [
+                    []
+                ],
+                "e": [
+                    1,
+                    [
+                        2,
+                        [
+                            3
+                        ]
+                    ]
+                ],
+                "f": {
+                    "g": {
+                        "h": "i"
+                    }
+                }
+            },
+            "output": "{\n    \"a\": [],\n    \"b\": [\n        []\n    ],\n    \"c\": {\n        \"d\": {}\n    },\n    \"d\": [\n        []\n    ],\n    \"e\": [\n        1,\n        [\n            2,\n            [\n                3\n            ]\n        ]\n    ],\n    \"f\": {\n        \"g\": {\n            \"h\": \"i\"\n        }\n    }\n}"
+        },
+        {
+            "name": "pretty scalars and sections",
+            "flags": 192,
+            "value": {
+                "full": "# Title\n\nBody",
+                "intro": "Text"
+            },
+            "output": "{\n    \"full\": \"# Title\\n\\nBody\",\n    \"intro\": \"Text\"\n}"
+        },
+        {
+            "name": "key order and numeric keys",
+            "flags": 256,
+            "value": {
+                "b": 1,
+                "a": 2,
+                "1": "x",
+                "0": "y",
+                "2": "z"
+            },
+            "output": "{\"b\":1,\"a\":2,\"1\":\"x\",\"0\":\"y\",\"2\":\"z\"}"
+        },
+        {
+            "name": "deep nesting",
+            "flags": 128,
+            "value": {
+                "a": {
+                    "b": {
+                        "c": {
+                            "d": {
+                                "e": {
+                                    "f": {
+                                        "g": "h"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "output": "{\n    \"a\": {\n        \"b\": {\n            \"c\": {\n                \"d\": {\n                    \"e\": {\n                        \"f\": {\n                            \"g\": \"h\"\n                        }\n                    }\n                }\n            }\n        }\n    }\n}"
+        }
+    ],
+    "urls": [
+        {
+            "url": "https://example.com/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "http://example.com:8080/path?x=1#f",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://user:pass@example.com/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com:8080;params/x",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "https://[::1]/",
+            "host": "[::1]",
+            "valid": true
+        },
+        {
+            "url": "https://[2001:db8::1]:443/x",
+            "host": "[2001:db8::1]",
+            "valid": true
+        },
+        {
+            "url": "HTTPS://EXAMPLE.COM/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com./",
+            "host": "example.com.",
+            "valid": true
+        },
+        {
+            "url": "mailto:someone@example.com",
+            "host": "",
+            "valid": true
+        },
+        {
+            "url": "tel:+1-555",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "ftp://files.example.com/f",
+            "host": "files.example.com",
+            "valid": true
+        },
+        {
+            "url": "//example.com/x",
+            "host": "example.com",
+            "valid": false
+        },
+        {
+            "url": "/relative",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "relative",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "example.com/x",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "http://localhost:80/test",
+            "host": "localhost",
+            "valid": true
+        },
+        {
+            "url": "https:///nohost",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "https://",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "http://",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "https://example.com/pa th",
+            "host": "example.com",
+            "valid": false
+        },
+        {
+            "url": "https://example.com/x\tnew",
+            "host": "example.com",
+            "valid": false
+        },
+        {
+            "url": "https://exa mple.com/",
+            "host": "exa mple.com",
+            "valid": false
+        },
+        {
+            "url": "https://example.com:abc/",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "https://example.com:99999/",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "https://example.com:/x",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com:0/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://xn--bcher-kva.example/",
+            "host": "xn--bcher-kva.example",
+            "valid": true
+        },
+        {
+            "url": "https://bücher.example/",
+            "host": "bücher.example",
+            "valid": false
+        },
+        {
+            "url": "https://example.com?q=1",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com#f",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com?a=b/c",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com/a/b/../c",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "javascript:alert('x')",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "data:text/plain,hello",
+            "host": "",
+            "valid": false
+        },
+        {
+            "url": "file:///etc/passwd",
+            "host": "",
+            "valid": true
+        },
+        {
+            "url": "https://example.com\\x",
+            "host": "example.com\\x",
+            "valid": false
+        },
+        {
+            "url": "https://[fe80::1%25eth0]/",
+            "host": "[fe80::1%25eth0]",
+            "valid": false
+        },
+        {
+            "url": "https://example.com:8080/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://:pass@example.com/",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example..com/",
+            "host": "example..com",
+            "valid": false
+        },
+        {
+            "url": "https://-example.com/",
+            "host": "-example.com",
+            "valid": false
+        },
+        {
+            "url": "https://example.com:8080:907/",
+            "host": "example.com:8080",
+            "valid": false
+        },
+        {
+            "url": "https://user@example.com",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://user:@example.com",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://@example.com",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://192.168.0.1/",
+            "host": "192.168.0.1",
+            "valid": true
+        },
+        {
+            "url": "https://1.2.3.4:80/",
+            "host": "1.2.3.4",
+            "valid": true
+        },
+        {
+            "url": "https://example.com/%C3%A9?%20=%2F",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "https://example.com/é",
+            "host": "example.com",
+            "valid": false
+        },
+        {
+            "url": "https://例え.テスト/",
+            "host": "例え.テスト",
+            "valid": false
+        },
+        {
+            "url": "https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "host": "example.com",
+            "valid": true
+        },
+        {
+            "url": "http://169.254.169.254/latest/meta-data",
+            "host": "169.254.169.254",
+            "valid": true
+        },
+        {
+            "url": "https://example.com:443",
+            "host": "example.com",
+            "valid": true
+        }
+    ],
+    "query": [
+        {
+            "name": "brave basic",
+            "params": {
+                "q": "rust async",
+                "count": 8
+            },
+            "output": "q=rust+async&count=8"
+        },
+        {
+            "name": "reserved characters",
+            "params": {
+                "q": "a b&c=d/e?f=g#h\"i'j+k~l,m.n-o_p:q;r@s%t*u(v)w[x]y{z}|\\^`",
+                "count": 1
+            },
+            "output": "q=a+b%26c%3Dd%2Fe%3Ff%3Dg%23h%22i%27j%2Bk%7El%2Cm.n-o_p%3Aq%3Br%40s%25t%2Au%28v%29w%5Bx%5Dy%7Bz%7D%7C%5C%5E%60&count=1"
+        },
+        {
+            "name": "unicode",
+            "params": {
+                "q": "nachhaltige Energie – 経済 100%",
+                "freshness": "pw"
+            },
+            "output": "q=nachhaltige+Energie+%E2%80%93+%E7%B5%8C%E6%B8%88+100%25&freshness=pw"
+        },
+        {
+            "name": "empty and null",
+            "params": {
+                "q": "x",
+                "country": null,
+                "search_lang": ""
+            },
+            "output": "q=x&search_lang="
+        },
+        {
+            "name": "booleans and numbers",
+            "params": {
+                "a": true,
+                "b": false,
+                "c": 0,
+                "d": -5,
+                "e": 1.5,
+                "f": 1
+            },
+            "output": "a=1&b=0&c=0&d=-5&e=1.5&f=1"
+        },
+        {
+            "name": "nested",
+            "params": {
+                "a": {
+                    "b": "c",
+                    "d": {
+                        "e": "f"
+                    }
+                },
+                "g": [
+                    "h",
+                    "i"
+                ],
+                "j": []
+            },
+            "output": "a%5Bb%5D=c&a%5Bd%5D%5Be%5D=f&g%5B0%5D=h&g%5B1%5D=i"
+        },
+        {
+            "name": "spaces in keys",
+            "params": {
+                "a b": "c d",
+                "e[f]": "g"
+            },
+            "output": "a+b=c+d&e%5Bf%5D=g"
+        },
+        {
+            "name": "numeric keys",
+            "params": {
+                "a": {
+                    "3": "c",
+                    "1": "a"
+                },
+                "5": "five",
+                "0": "zero"
+            },
+            "output": "a%5B3%5D=c&a%5B1%5D=a&5=five&0=zero"
+        }
+    ],
+    "rawurlencode": [
+        {
+            "input": "rust async runtime / tokio vs smol",
+            "output": "rust%20async%20runtime%20%2F%20tokio%20vs%20smol"
+        },
+        {
+            "input": "a b&c=d/e?f=g#h\"i'j+k~l,m.n-o_p:q;r@s%t*u(v)w[x]y{z}|\\^`",
+            "output": "a%20b%26c%3Dd%2Fe%3Ff%3Dg%23h%22i%27j%2Bk~l%2Cm.n-o_p%3Aq%3Br%40s%25t%2Au%28v%29w%5Bx%5Dy%7Bz%7D%7C%5C%5E%60"
+        },
+        {
+            "input": "nachhaltige Energie – 経済",
+            "output": "nachhaltige%20Energie%20%E2%80%93%20%E7%B5%8C%E6%B8%88"
+        },
+        {
+            "input": "line\nbreak\ttab",
+            "output": "line%0Abreak%09tab"
+        },
+        {
+            "input": "",
+            "output": ""
+        },
+        {
+            "input": "é😀",
+            "output": "%C3%A9%F0%9F%98%80"
+        },
+        {
+            "input": "100%",
+            "output": "100%25"
+        }
+    ],
+    "casts": [
+        {
+            "value": "42",
+            "string": "42",
+            "is_numeric": true,
+            "float": 42
+        },
+        {
+            "value": 42,
+            "string": "42",
+            "is_numeric": true,
+            "float": 42
+        },
+        {
+            "value": 42,
+            "string": "42",
+            "is_numeric": true,
+            "float": 42
+        },
+        {
+            "value": 1.5,
+            "string": "1.5",
+            "is_numeric": true,
+            "float": 1.5
+        },
+        {
+            "value": -0,
+            "string": "-0",
+            "is_numeric": true,
+            "float": -0
+        },
+        {
+            "value": 1.0e+25,
+            "string": "1.0E+25",
+            "is_numeric": true,
+            "float": 1.0e+25
+        },
+        {
+            "value": 0.9,
+            "string": "0.9",
+            "is_numeric": true,
+            "float": 0.9
+        },
+        {
+            "value": true,
+            "string": "1",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": false,
+            "string": "",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "true",
+            "string": "true",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "0.5",
+            "string": "0.5",
+            "is_numeric": true,
+            "float": 0.5
+        },
+        {
+            "value": ".5",
+            "string": ".5",
+            "is_numeric": true,
+            "float": 0.5
+        },
+        {
+            "value": "5.",
+            "string": "5.",
+            "is_numeric": true,
+            "float": 5
+        },
+        {
+            "value": " 12",
+            "string": " 12",
+            "is_numeric": true,
+            "float": 12
+        },
+        {
+            "value": "12 ",
+            "string": "12 ",
+            "is_numeric": true,
+            "float": 12
+        },
+        {
+            "value": "1e2",
+            "string": "1e2",
+            "is_numeric": true,
+            "float": 100
+        },
+        {
+            "value": "1E-2",
+            "string": "1E-2",
+            "is_numeric": true,
+            "float": 0.01
+        },
+        {
+            "value": "0x1A",
+            "string": "0x1A",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "1,5",
+            "string": "1,5",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "",
+            "string": "",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "abc",
+            "string": "abc",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "12abc",
+            "string": "12abc",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "1.9",
+            "string": "1.9",
+            "is_numeric": true,
+            "float": 1.9
+        },
+        {
+            "value": "-3",
+            "string": "-3",
+            "is_numeric": true,
+            "float": -3
+        },
+        {
+            "value": "+7",
+            "string": "+7",
+            "is_numeric": true,
+            "float": 7
+        },
+        {
+            "value": "1e999",
+            "string": "1e999",
+            "is_numeric": true,
+            "float": "INF"
+        },
+        {
+            "value": "-1e999",
+            "string": "-1e999",
+            "is_numeric": true,
+            "float": "-INF"
+        },
+        {
+            "value": "1e-999",
+            "string": "1e-999",
+            "is_numeric": true,
+            "float": 0
+        },
+        {
+            "value": "9223372036854775807",
+            "string": "9223372036854775807",
+            "is_numeric": true,
+            "float": 9.223372036854776e+18
+        },
+        {
+            "value": "9223372036854775808",
+            "string": "9223372036854775808",
+            "is_numeric": true,
+            "float": 9.223372036854776e+18
+        },
+        {
+            "value": "-9223372036854775809",
+            "string": "-9223372036854775809",
+            "is_numeric": true,
+            "float": -9.223372036854776e+18
+        },
+        {
+            "value": "0.1",
+            "string": "0.1",
+            "is_numeric": true,
+            "float": 0.1
+        },
+        {
+            "value": "0.30000000000000004",
+            "string": "0.30000000000000004",
+            "is_numeric": true,
+            "float": 0.30000000000000004
+        },
+        {
+            "value": "1_000",
+            "string": "1_000",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "0b101",
+            "string": "0b101",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "077",
+            "string": "077",
+            "is_numeric": true,
+            "float": 77
+        },
+        {
+            "value": "∞",
+            "string": "∞",
+            "is_numeric": false,
+            "float": null
+        },
+        {
+            "value": "１２",
+            "string": "１２",
+            "is_numeric": false,
+            "float": null
+        }
+    ]
+}

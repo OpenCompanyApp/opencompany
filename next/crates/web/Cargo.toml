@@ -1,0 +1,29 @@
+[package]
+name = "web"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+description = "Web search and fetch: provider contracts, adapters, extraction, access policy"
+
+[dependencies]
+base64 = "0.22"
+ego-tree = "0.10"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+indexmap = { version = "2", features = ["serde"] }
+net = { path = "../net" }
+regex = "1"
+scraper = { version = "0.25", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+sha2 = "0.11"
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time"] }
+
+[lints]
+workspace = true

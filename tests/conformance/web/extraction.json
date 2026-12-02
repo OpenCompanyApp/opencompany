@@ -1,0 +1,1066 @@
+{
+    "format": "opencompany.web/v1",
+    "cases": [
+        {
+            "name": "article with main and noise",
+            "kind": "html",
+            "input": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <title>Asynchronous Programming in Rust - The Rust Programming Language</title>\n    <meta name=\"description\" content=\"Rust provides an async/await mechanism.\">\n    <meta property=\"og:title\" content=\"AsyncBook\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n    <link rel=\"canonical\" href=\"https://rust-lang.github.io/async-book/01_getting_started/01_chapter.html\">\n    <link rel=\"alternate\" href=\"https://example.com/fr\">\n    <style>body { margin: 0 }</style>\n    <script>window.tracking = true;</script>\n</head>\n<body>\n    <nav aria-label=\"Primary\">\n        <ul><li><a href=\"/\">Home</a></li><li><a href=\"/chapters\">Chapters</a></li></ul>\n    </nav>\n    <main id=\"content\">\n        <h1>Hello, Async!</h1>\n        <p>Rust provides an <em>async</em> mechanism, called <strong>async/await</strong>, for writing asynchronous code.</p>\n        <h2>Async in Rust</h2>\n        <p>Concurrency and parallelism are <a href=\"https://en.wikipedia.org/wiki/Concurrency_(computer_science)\">extensively used</a> &amp; documented.</p>\n        <ul>\n            <li>Futures are <code>lazy</code>.</li>\n            <li>Async is <b>zero-cost</b>.</li>\n        </ul>\n        <blockquote cite=\"https://example.com/q\"><p>Async is a mindset.</p></blockquote>\n        <pre><code class=\"language-rust\">async fn main() {\n    let x = get_x().await;\n}</code></pre>\n        <h3>Details</h3>\n        <table><thead><tr><th>Runtime</th><th>Threads</th></tr></thead><tbody><tr><td>Tokio</td><td>multi</td></tr><tr><td>smol</td><td>any</td></tr></tbody></table>\n        <!-- a comment that must vanish -->\n        <p>Closing paragraph.</p>\n    </main>\n    <aside><h4>Related</h4><p>Aside content.</p></aside>\n    <footer><p>Footer text.</p></footer>\n</body>\n</html>",
+            "url": "https://example.com/article",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Asynchronous Programming in Rust - The Rust Programming Language",
+                "metadata": {
+                    "canonical_url": "https://rust-lang.github.io/async-book/01_getting_started/01_chapter.html",
+                    "title": "Asynchronous Programming in Rust - The Rust Programming Language",
+                    "description": "Rust provides an async/await mechanism.",
+                    "og:title": "AsyncBook",
+                    "viewport": "width=device-width, initial-scale=1"
+                },
+                "outline": [
+                    {
+                        "id": "hello-async",
+                        "title": "Hello, Async!",
+                        "level": 1
+                    },
+                    {
+                        "id": "async-in-rust",
+                        "title": "Async in Rust",
+                        "level": 2
+                    },
+                    {
+                        "id": "details",
+                        "title": "Details",
+                        "level": 3
+                    }
+                ],
+                "sections": {
+                    "hello-async": "# Hello, Async!\n\nRust provides an _async_ mechanism, called **async/await**, for writing asynchronous code.",
+                    "async-in-rust": "## Async in Rust\n\nConcurrency and parallelism are [extensively used](https://en.wikipedia.org/wiki/Concurrency_(computer_science)) & documented.\n\n- Futures are `lazy`.\n - Async is **zero-cost**.\n Async is a mindset.\n```\nasync fn main() {\n    let x = get_x().await;\n}\n```",
+                    "details": "### Details\n\n RuntimeThreadsTokiomultismolany\nClosing paragraph."
+                },
+                "full_content": "# Hello, Async!\n\nRust provides an _async_ mechanism, called **async/await**, for writing asynchronous code.\n\n## Async in Rust\n\nConcurrency and parallelism are [extensively used](https://en.wikipedia.org/wiki/Concurrency_(computer_science)) & documented.\n\n- Futures are `lazy`.\n - Async is **zero-cost**.\n Async is a mindset.\n```\nasync fn main() {\n    let x = get_x().await;\n}\n```\n\n### Details\n\n RuntimeThreadsTokiomultismolany\nClosing paragraph."
+            }
+        },
+        {
+            "name": "blog article root",
+            "kind": "html",
+            "input": "<html>\n<head><title>Hello World — Blog</title><meta name=\"description\" content=\"Saying &quot;hello&quot; the hard way.\"></head>\n<body>\n<div class=\"site-header\"><div class=\"logo\">Blog</div><div class=\"menu\"><a href=\"/\">Archive</a></div></div>\n<article class=\"post\">\n    <header class=\"post-header\">\n        <h1>Hello World</h1>\n        <p><time datetime=\"2026-01-02\">January 2, 2026</time> by <a href=\"/authors/ada\" rel=\"author\">Ada</a></p>\n    </header>\n    <p>First paragraph with <a href=\"https://example.com/ref\">a reference</a> and <abbr title=\"HyperText Markup Language\">HTML</abbr>.</p>\n    <figure>\n        <img src=\"/chart.png\" alt=\"A chart that is dropped\">\n        <figcaption>Figure 1: A chart.</figcaption>\n    </figure>\n    <h2>Steps</h2>\n    <ol>\n        <li><p>Read the <a href=\"/docs\">documentation</a>.</p></li>\n        <li>Write <code>cargo build</code>\n        <li>Ship it\n    </ol>\n    <h2>Notes</h2>\n    <ul><li>one<ul><li>nested <em>a</em></li><li>nested b</li></ul></li><li>two</li></ul>\n    <p>Tags: <a href=\"/tags/rust\">rust</a>, <a href=\"/tags/async\">async</a></p>\n</article>\n<div class=\"site-footer\">© 2026 Blog</div>\n</body>\n</html>",
+            "url": "https://blog.example/posts/hello",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Hello World — Blog",
+                "metadata": {
+                    "canonical_url": "https://blog.example/posts/hello",
+                    "title": "Hello World — Blog",
+                    "description": "Saying \"hello\" the hard way."
+                },
+                "outline": [
+                    {
+                        "id": "hello-world",
+                        "title": "Hello World",
+                        "level": 1
+                    },
+                    {
+                        "id": "steps",
+                        "title": "Steps",
+                        "level": 2
+                    },
+                    {
+                        "id": "notes",
+                        "title": "Notes",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "hello-world": "# Hello World\n\nJanuary 2, 2026 by [Ada](/authors/ada)\n\nFirst paragraph with [a reference](https://example.com/ref) and HTML.\n\n Figure 1: A chart.",
+                    "steps": "## Steps\n\n- Read the [documentation](/docs).\n - Write `cargo build`\n- Ship it",
+                    "notes": "## Notes\n\n- one\n- nested _a_\n- nested b\n- two\n\nTags: [rust](/tags/rust), [async](/tags/async)"
+                },
+                "full_content": "# Hello World\n\nJanuary 2, 2026 by [Ada](/authors/ada)\n\nFirst paragraph with [a reference](https://example.com/ref) and HTML.\n\n Figure 1: A chart.\n## Steps\n\n- Read the [documentation](/docs).\n - Write `cargo build`\n- Ship it\n\n## Notes\n\n- one\n- nested _a_\n- nested b\n- two\n\nTags: [rust](/tags/rust), [async](/tags/async)"
+            }
+        },
+        {
+            "name": "docs page role main",
+            "kind": "html",
+            "input": "<!doctype html>\n<html class=\"no-js\">\n<head>\n    <title>Reference | Docs</title>\n    <meta content=\"Reference docs\" property=\"og:description\">\n    <meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n</head>\n<body>\n<nav class=\"breadcrumb\"><a href=\"/\">Docs</a> / <a href=\"/api\">API</a> / Reference</nav>\n<div role=\"main\">\n    <h1>Reference <code>v2</code></h1>\n    <p>Install with <code>cargo add docs</code>.</p>\n    <h2>Terminology</h2>\n    <dl><dt>Document</dt><dd>A unit of content.</dd><dt>Record</dt><dd>A row in a table.</dd></dl>\n    <h2>Methods</h2>\n    <ul>\n        <li><code>list()</code> returns <var>records</var></li>\n        <li><code>get(id)</code></li>\n    </ul>\n    <h2>Errors</h2>\n    <pre><code>{\n  \"error\": \"not_found\",\n  \"status\": 404\n}</code></pre>\n</div>\n<div class=\"feedback\"><button type=\"button\">Was this helpful?</button></div>\n</body>\n</html>",
+            "url": "https://docs.example/reference",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Reference | Docs",
+                "metadata": {
+                    "canonical_url": "https://docs.example/reference",
+                    "title": "Reference | Docs",
+                    "og:description": "Reference docs"
+                },
+                "outline": [
+                    {
+                        "id": "reference-v2",
+                        "title": "Reference `v2`",
+                        "level": 1
+                    },
+                    {
+                        "id": "terminology",
+                        "title": "Terminology",
+                        "level": 2
+                    },
+                    {
+                        "id": "methods",
+                        "title": "Methods",
+                        "level": 2
+                    },
+                    {
+                        "id": "errors",
+                        "title": "Errors",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "reference-v2": "# Reference `v2`\n\nInstall with `cargo add docs`.",
+                    "terminology": "## Terminology\n\n DocumentA unit of content.RecordA row in a table.",
+                    "methods": "## Methods\n\n- `list()` returns records\n - `get(id)`",
+                    "errors": "## Errors\n\n```\n{\n  \"error\": \"not_found\",\n  \"status\": 404\n}\n```"
+                },
+                "full_content": "# Reference `v2`\n\nInstall with `cargo add docs`.\n\n## Terminology\n\n DocumentA unit of content.RecordA row in a table.\n## Methods\n\n- `list()` returns records\n - `get(id)`\n\n## Errors\n\n```\n{\n  \"error\": \"not_found\",\n  \"status\": 404\n}\n```"
+            }
+        },
+        {
+            "name": "class content root",
+            "kind": "html",
+            "input": "<html><head><title>Post 1</title></head><body>\n<div id=\"page\">\n    <div class=\"masthead\"><h1>Site</h1><p>Slogan that stays because it is not a nav element.</p></div>\n    <div class=\"entry-content wp-content content content-area narrow\">\n        <h1>Post 1</h1>\n        <p>Only this block is the content root.</p>\n        <p>Second paragraph.</p>\n    </div>\n    <div class=\"sidebar\"><p>Sidebar outside the root.</p></div>\n</div>\n</body></html>",
+            "url": "https://wp.example/post-1",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Post 1",
+                "metadata": {
+                    "canonical_url": "https://wp.example/post-1",
+                    "title": "Post 1"
+                },
+                "outline": [
+                    {
+                        "id": "post-1",
+                        "title": "Post 1",
+                        "level": 1
+                    }
+                ],
+                "sections": {
+                    "post-1": "# Post 1\n\nOnly this block is the content root.\n\nSecond paragraph."
+                },
+                "full_content": "# Post 1\n\nOnly this block is the content root.\n\nSecond paragraph."
+            }
+        },
+        {
+            "name": "class post and entry roots",
+            "kind": "html",
+            "input": "<html><head><title>T</title></head><body>\n<div class=\"article post post-extended\">Post root.</div>\n<div class=\"blog-entry entry\">Entry root is ignored once post matched.</div>\n</body></html>",
+            "url": "https://legacy.example/a",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "T",
+                "metadata": {
+                    "canonical_url": "https://legacy.example/a",
+                    "title": "T"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Post root."
+                },
+                "full_content": "Post root."
+            }
+        },
+        {
+            "name": "class entry root",
+            "kind": "html",
+            "input": "<body><p>Before.</p><section class=\"entry\">Entry root.</section><p>After.</p></body>",
+            "url": "https://legacy.example/b",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://legacy.example/b"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Entry root."
+                },
+                "full_content": "Entry root."
+            }
+        },
+        {
+            "name": "fragment without body",
+            "kind": "html",
+            "input": "<h1>Fragment</h1>\n<p>Just a fragment.</p>",
+            "url": "https://example.com/frag",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/frag"
+                },
+                "outline": [
+                    {
+                        "id": "fragment",
+                        "title": "Fragment",
+                        "level": 1
+                    }
+                ],
+                "sections": {
+                    "fragment": "# Fragment\n\nJust a fragment."
+                },
+                "full_content": "# Fragment\n\nJust a fragment."
+            }
+        },
+        {
+            "name": "body text only",
+            "kind": "html",
+            "input": "<body>Just text<br>second line &amp; more</body>",
+            "url": "https://example.com/text",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/text"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Just text\nsecond line & more"
+                },
+                "full_content": "Just text\nsecond line & more"
+            }
+        },
+        {
+            "name": "noise elements",
+            "kind": "html",
+            "input": "<html><head><title>Noise</title><style>.a{}</style></head><body>\n<div hidden><p>Hidden by attribute</p></div>\n<div aria-hidden=\"true\"><p>Hidden from screen readers</p></div>\n<div aria-hidden=\"false\"><p>Shown to everyone</p></div>\n<div data-hidden=\"true\"><p>Shown, data attribute only</p></div>\n<template><p>Template content</p></template>\n<noscript><p>Enable JavaScript</p></noscript>\n<svg width=\"10\" height=\"10\"><title>SVG title</title><circle r=\"4\"/></svg>\n<canvas id=\"c\">Canvas fallback</canvas>\n<iframe src=\"https://ads.example\"></iframe>\n<form action=\"/search\"><input name=\"q\" value=\"query\"><select><option>One</option></select><textarea>text</textarea></form>\n<button type=\"submit\">Search</button>\n<p>Kept paragraph.</p>\n<span hidden>inline hidden</span>\n</body></html>",
+            "url": "https://example.com/noise",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Noise",
+                "metadata": {
+                    "canonical_url": "https://example.com/noise",
+                    "title": "Noise"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Shown to everyone\n\nShown, data attribute only\n\nKept paragraph."
+                },
+                "full_content": "Shown to everyone\n\nShown, data attribute only\n\nKept paragraph."
+            }
+        },
+        {
+            "name": "inline formatting",
+            "kind": "html",
+            "input": "<body>\n<p>Plain <strong>strong</strong> <b>bold</b> <em>emphasis</em> <i>italic</i> <code>inline code</code> <span>span</span> <small>small</small> <mark>mark</mark> <sup>2</sup> <sub>k</sub> <u>underline</u> <s>strike</s> text.</p>\n<p>Empty <strong></strong> <em>   </em> <code></code> markers.</p>\n<p>Line one<br>Line two<br><br>Line four</p>\n<p><strong>nested <em>both</em></strong> and <code>a <b>bold</b> word</code></p>\n<address>Example Inc, 1 Main St</address>\n<hr>\n<details><summary>More</summary><p>Details content.</p></details>\n</body>",
+            "url": "https://example.com/inline",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/inline"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Plain **strong** **bold** _emphasis_ _italic_ `inline code` span small mark 2 k underline strike text.\n\nEmpty    markers.\n\nLine one\nLine two\n\nLine four\n\n**nested _both_** and `a **bold** word`\n\n Example Inc, 1 Main St  More\nDetails content."
+                },
+                "full_content": "Plain **strong** **bold** _emphasis_ _italic_ `inline code` span small mark 2 k underline strike text.\n\nEmpty    markers.\n\nLine one\nLine two\n\nLine four\n\n**nested _both_** and `a **bold** word`\n\n Example Inc, 1 Main St  More\nDetails content."
+            }
+        },
+        {
+            "name": "links variants",
+            "kind": "html",
+            "input": "<body><p>\n<a href=\"https://example.com/abs\">absolute</a>\n<a href=\"/rel\">relative</a>\n<a href=\"#anchor\">anchor</a>\n<a href=\"\">empty href</a>\n<a>no href</a>\n<a href=\"https://example.com/x\">  padded text  </a>\n<a href=\"https://example.com/img\"><img src=\"x.png\" alt=\"alt is lost\"></a>\n<a href=\"https://example.com/nested\"><span>nested</span> <b>text</b></a>\n<a href=\"https://example.com/query?a=1&amp;b=2\">query</a>\n<a href=\"mailto:hi@example.com\">mail</a>\n<a href=\"javascript:void(0)\">click</a>\n<a href=\"https://example.com/empty-text\">   </a>\n<a href=\"  https://example.com/padded-href  \">padded href</a>\n</p></body>",
+            "url": "https://example.com/links",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/links"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "[absolute](https://example.com/abs) [relative](/rel) [anchor](#anchor) empty href no href [padded text](https://example.com/x)  [nested **text**](https://example.com/nested) [query](https://example.com/query?a=1&b=2) [mail](mailto:hi@example.com) [click](javascript:void(0))  [padded href](https://example.com/padded-href)"
+                },
+                "full_content": "[absolute](https://example.com/abs) [relative](/rel) [anchor](#anchor) empty href no href [padded text](https://example.com/x)  [nested **text**](https://example.com/nested) [query](https://example.com/query?a=1&b=2) [mail](mailto:hi@example.com) [click](javascript:void(0))  [padded href](https://example.com/padded-href)"
+            }
+        },
+        {
+            "name": "entities",
+            "kind": "html",
+            "input": "<html><head><title>Fish &amp; Chips &mdash; Café &quot;Quoted&quot; &copy; 2026 &#174;</title></head><body>\n<p>Amp &amp; lt &lt; gt &gt; quot &quot; apos &apos; &#039; nbsp&nbsp;space mdash&mdash; copy &copy; hellip&hellip; eacute &eacute; laquo &laquo;raquo &raquo; euro &euro; ndash&ndash; trade &trade; tab&#9;here newline&#10;inside numeric &#8212; hex &#x1F600; amp &AMP; quot &QUOT; lt &LT;</p>\n<p>Double encoded: &amp;amp; &amp;lt; &amp;gt; &amp;copy; &amp;nbsp; &amp;#38; &amp;quot;x&amp;quot;</p>\n<p>Code sample showing markup: &lt;div class=&quot;a&quot;&gt;&lt;/div&gt; and &lt;b&gt;bold&lt;/b&gt;</p>\n<p>Literal braces { } and backslash \\ and stars *bold* and under_scores and [brackets] and `ticks`.</p>\n</body></html>",
+            "url": "https://example.com/entities",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Fish & Chips — Café \"Quoted\" © 2026 ®",
+                "metadata": {
+                    "canonical_url": "https://example.com/entities",
+                    "title": "Fish & Chips — Café \"Quoted\" © 2026 ®"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Amp & lt < gt > quot \" apos ' ' nbsp space mdash— copy © hellip… eacute é laquo «raquo » euro € ndash– trade ™ tab here newline inside numeric — hex 😀 amp & quot \" lt <\n\nDouble encoded: & < > ©   & \"x\"\n\nCode sample showing markup: <div class=\"a\"></div> and <b>bold</b>\n\nLiteral braces { } and backslash \\ and stars *bold* and under_scores and [brackets] and `ticks`."
+                },
+                "full_content": "Amp & lt < gt > quot \" apos ' ' nbsp space mdash— copy © hellip… eacute é laquo «raquo » euro € ndash– trade ™ tab here newline inside numeric — hex 😀 amp & quot \" lt <\n\nDouble encoded: & < > ©   & \"x\"\n\nCode sample showing markup: <div class=\"a\"></div> and <b>bold</b>\n\nLiteral braces { } and backslash \\ and stars *bold* and under_scores and [brackets] and `ticks`."
+            }
+        },
+        {
+            "name": "whitespace",
+            "kind": "html",
+            "input": "<body>\n\n\t<h1>\n\t\tSpaced   out\n\t\theading\n\t</h1>\n  <p>\n    Words\t\twith      runs\n    of spaces\n    and\n\tnewlines.\n  </p>\n<p>Trailing spaces   \n</p>\n<pre>  keep   this\n    exactly  </pre>\n<p>after</p>\n</body>\n",
+            "url": "https://example.com/ws",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/ws"
+                },
+                "outline": [
+                    {
+                        "id": "spaced-out-heading",
+                        "title": "Spaced out heading",
+                        "level": 1
+                    }
+                ],
+                "sections": {
+                    "spaced-out-heading": "# Spaced out heading\n\nWords with runs of spaces and newlines.\n\nTrailing spaces\n\n```\n  keep   this\n    exactly\n```\n\nafter"
+                },
+                "full_content": "# Spaced out heading\n\nWords with runs of spaces and newlines.\n\nTrailing spaces\n\n```\n  keep   this\n    exactly\n```\n\nafter"
+            }
+        },
+        {
+            "name": "pre blocks",
+            "kind": "html",
+            "input": "<body>\n<pre><code>if (a &lt; b &amp;&amp; c &gt; d) { run(); }</code></pre>\n<pre></pre>\n<pre>   </pre>\n<pre><code><span class=\"kw\">fn</span> main() { <span class=\"macro\">println!</span>(<span class=\"str\">\"hi\"</span>); }</code></pre>\n<p>Between.</p>\n<pre>multi\nline\n</pre>\n</body>",
+            "url": "https://example.com/pre",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/pre"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "```\nif (a < b && c > d) { run(); }\n```\n\n```\nfn main() { println!(\"hi\"); }\n```\n\nBetween.\n\n```\nmulti\nline\n\n```"
+                },
+                "full_content": "```\nif (a < b && c > d) { run(); }\n```\n\n```\nfn main() { println!(\"hi\"); }\n```\n\nBetween.\n\n```\nmulti\nline\n\n```"
+            }
+        },
+        {
+            "name": "lists",
+            "kind": "html",
+            "input": "<body>\n<h2>Shopping</h2>\n<ul><li>Apples</li><li>Pears<ul><li>Conference</li><li>Williams</li></ul></li><li></li><li>   </li></ul>\n<h2>Steps</h2>\n<ol><li>First</li><li>Second<ol><li>Second a</li><li>Second b</li></ol></li><li>Third</li></ol>\n<dl><dt>Term</dt><dd>Definition</dd><dt>Term 2<dd>Definition 2</dd></dl>\n<p>Paragraph <ul><li>list inside p without closing p</li></ul></p>\n<menu><li>Menu item</li></menu>\n</body>",
+            "url": "https://example.com/lists",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/lists"
+                },
+                "outline": [
+                    {
+                        "id": "shopping",
+                        "title": "Shopping",
+                        "level": 2
+                    },
+                    {
+                        "id": "steps",
+                        "title": "Steps",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "shopping": "## Shopping\n\n- Apples\n- Pears\n- Conference\n- Williams",
+                    "steps": "## Steps\n\n- First\n- Second\n- Second a\n- Second b\n- Third\n TermDefinitionTerm 2Definition 2\nParagraph\n\n- list inside p without closing p\n - Menu item"
+                },
+                "full_content": "## Shopping\n\n- Apples\n- Pears\n- Conference\n- Williams\n\n## Steps\n\n- First\n- Second\n- Second a\n- Second b\n- Third\n TermDefinitionTerm 2Definition 2\nParagraph\n\n- list inside p without closing p\n - Menu item"
+            }
+        },
+        {
+            "name": "headings levels",
+            "kind": "html",
+            "input": "<body>\n<h1>Title with <code>inline code</code> &amp; <em>emphasis</em></h1>\n<h2>Repeat</h2><p>One</p>\n<h3>Repeat</h3><p>Two</p>\n<h4>Ünicode — Ünicode</h4><p>Three</p>\n<h5>!!!</h5><p>Four</p>\n<h6>2024</h6><p>Five</p>\n<h2>  Padded heading  </h2>\n<h2></h2>\n<h2>   </h2>\n<h7>Not a heading tag</h7>\n<p># Not a markdown heading</p>\n<p>## Neither</p>\n</body>",
+            "url": "https://example.com/headings",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/headings"
+                },
+                "outline": [
+                    {
+                        "id": "title-with-inline-code-emphasis",
+                        "title": "Title with `inline code` & _emphasis_",
+                        "level": 1
+                    },
+                    {
+                        "id": "repeat",
+                        "title": "Repeat",
+                        "level": 2
+                    },
+                    {
+                        "id": "repeat-1",
+                        "title": "Repeat",
+                        "level": 3
+                    },
+                    {
+                        "id": "nicode-nicode",
+                        "title": "Ünicode — Ünicode",
+                        "level": 4
+                    },
+                    {
+                        "id": "section",
+                        "title": "!!!",
+                        "level": 5
+                    },
+                    {
+                        "id": "2024",
+                        "title": "2024",
+                        "level": 6
+                    },
+                    {
+                        "id": "padded-heading",
+                        "title": "Padded heading",
+                        "level": 2
+                    },
+                    {
+                        "id": "not-a-markdown-heading",
+                        "title": "Not a markdown heading",
+                        "level": 1
+                    },
+                    {
+                        "id": "neither",
+                        "title": "Neither",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "title-with-inline-code-emphasis": "# Title with `inline code` & _emphasis_",
+                    "repeat": "## Repeat\n\nOne",
+                    "repeat-1": "### Repeat\n\nTwo",
+                    "nicode-nicode": "#### Ünicode — Ünicode\n\nThree",
+                    "section": "##### !!!\n\nFour",
+                    "2024": "###### 2024\n\nFive",
+                    "padded-heading": "## Padded heading\n\n##\n\n##\n\n Not a heading tag",
+                    "not-a-markdown-heading": "# Not a markdown heading",
+                    "neither": "## Neither"
+                },
+                "full_content": "# Title with `inline code` & _emphasis_\n\n## Repeat\n\nOne\n\n### Repeat\n\nTwo\n\n#### Ünicode — Ünicode\n\nThree\n\n##### !!!\n\nFour\n\n###### 2024\n\nFive\n\n## Padded heading\n\n##\n\n##\n\n Not a heading tag\n# Not a markdown heading\n\n## Neither"
+            }
+        },
+        {
+            "name": "tables",
+            "kind": "html",
+            "input": "<body>\n<table>\n  <caption>Comparisons</caption>\n  <colgroup><col><col></colgroup>\n  <thead><tr><th scope=\"col\">Name</th><th>Value</th></tr></thead>\n  <tbody>\n    <tr><td>Alpha</td><td>1</td></tr>\n    <tr><td>Beta</td><td>2</td></tr>\n  </tbody>\n  <tfoot><tr><td>Total</td><td>3</td></tr></tfoot>\n</table>\n<p><table><tr><td>Inline table in p</td></tr></table></p>\n<div class=\"table\"><div class=\"row\"><div class=\"cell\">Div table</div></div></div>\n</body>",
+            "url": "https://example.com/tables",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/tables"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Comparisons  NameValue Alpha1 Beta2 Total3 Inline table in p\nDiv table"
+                },
+                "full_content": "Comparisons  NameValue Alpha1 Beta2 Total3 Inline table in p\nDiv table"
+            }
+        },
+        {
+            "name": "metadata variants",
+            "kind": "html",
+            "input": "<HTML>\n<HEAD>\n<TITLE>  Padded\nTitle  </TITLE>\n<TITLE>Second title ignored</TITLE>\n<META NAME=\"description\" CONTENT=\"First description\">\n<META name=\"description\" content=\"Second description wins\">\n<META NAME=\"keywords\" CONTENT=\"\">\n<META property=\"article:tag\" content=\"rust\">\n<META CONTENT=\"no name\" ID=\"x\">\n<META name=\"twitter:card\" content=\"summary_large_image\">\n<LINK REL=\"CANONICAL\" HREF=\"  https://example.com/canonical  \">\n<LINK REL=\"stylesheet\" HREF=\"/a.css\">\n</HEAD>\n<BODY><P>Body.</P></BODY>\n</HTML>",
+            "url": "https://example.com/meta",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Padded Title",
+                "metadata": {
+                    "canonical_url": "https://example.com/canonical",
+                    "title": "Padded Title",
+                    "description": "Second description wins",
+                    "article:tag": "rust",
+                    "twitter:card": "summary_large_image"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Body."
+                },
+                "full_content": "Body."
+            }
+        },
+        {
+            "name": "metadata without canonical",
+            "kind": "html",
+            "input": "<html><head><link rel=\"canonical\" href=\"   \"><meta name=\"description\" content=\"  padded content  \"></head><body><p>x</p></body></html>",
+            "url": "https://example.com/nc",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/nc",
+                    "description": "padded content"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "x"
+                },
+                "full_content": "x"
+            }
+        },
+        {
+            "name": "comments and processing instructions",
+            "kind": "html",
+            "input": "<?xml version=\"1.0\"?>\n<!DOCTYPE html>\n<html><head><title>C</title><!-- head comment --></head>\n<body><!-- body comment --><p>Before<!-- inline -->after</p><?pi content?><p>After</p></body></html>",
+            "url": "https://example.com/comments",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "C",
+                "metadata": {
+                    "canonical_url": "https://example.com/comments",
+                    "title": "C"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Beforeafter\n\nAfter"
+                },
+                "full_content": "Beforeafter\n\nAfter"
+            }
+        },
+        {
+            "name": "malformed classics",
+            "kind": "html",
+            "input": "<html><head><title>Malformed</title>\n<body>\n<p>Unclosed paragraph one\n<p>Unclosed paragraph two\n<div>Div after p\n<ul><li>one<li>two</ul>\n</div>\n<b>bold text</b><p>bold ends before the paragraph</p>\n<span>closed</span></span> stray end tag text\n<br/><br />\n<img src=\"x.png\">\n<p>last\n</body></html>",
+            "url": "https://example.com/malformed",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Malformed",
+                "metadata": {
+                    "canonical_url": "https://example.com/malformed",
+                    "title": "Malformed"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "Unclosed paragraph one\n\nUnclosed paragraph two\n\nDiv after p\n- one\n- two\n\n **bold text**\nbold ends before the paragraph\n\n closed stray end tag text\n\nlast"
+                },
+                "full_content": "Unclosed paragraph one\n\nUnclosed paragraph two\n\nDiv after p\n- one\n- two\n\n **bold text**\nbold ends before the paragraph\n\n closed stray end tag text\n\nlast"
+            }
+        },
+        {
+            "name": "title inside svg is not the title",
+            "kind": "html",
+            "input": "<body><svg><title>SVG</title></svg><p>No document title.</p></body>",
+            "url": "https://example.com/svgtitle",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": null,
+                "metadata": {
+                    "canonical_url": "https://example.com/svgtitle"
+                },
+                "outline": [],
+                "sections": {
+                    "full": "No document title."
+                },
+                "full_content": "No document title."
+            }
+        },
+        {
+            "name": "long article",
+            "kind": "html",
+            "input": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n    <title>Async Book: Hello Async</title>\n    <meta name=\"description\" content=\"An introduction to asynchronous programming in Rust.\">\n</head>\n<body>\n<main>\n    <h1>Hello Async!</h1>\n    <p>Concurrency and parallelism are incredibly important topics in computer science, and are also a hot topic in industry today. Computers are gaining more and more cores, yet many programming languages are designed from the perspective of working with only a single core.</p>\n    <p>Rust was designed from day one to be a systems programming language that could handle these topics, and this book is about <em>asynchronous programming</em> in Rust.</p>\n    <h2>What is Async?</h2>\n    <p>Async allows us to write code that <strong>appears</strong> to be blocking, while actually being non-blocking. Under the hood, the compiler transforms the code into a state machine.</p>\n    <ul>\n        <li>Futures are inert: they do nothing unless polled.</li>\n        <li>Async functions return a Future.</li>\n        <li>Runtimes execute futures.</li>\n    </ul>\n    <h2>Advantages</h2>\n    <p>The advantages include increased throughput and fewer threads.</p>\n    <h2>Disadvantages</h2>\n    <p>The disadvantages include a larger binary and stricter <code>Send</code> bounds.</p>\n    <h2>Comparison</h2>\n    <table><tr><td>OS threads</td><td>simple</td><td>large stacks</td></tr><tr><td>Async</td><td>complex</td><td>tiny tasks</td></tr></table>\n    <p>For more, see the <a href=\"https://rust-lang.github.io/async-book/\">Async Book</a>.</p>\n</main>\n</body>\n</html>",
+            "url": "https://example.com/long",
+            "title": null,
+            "metadata": null,
+            "output": {
+                "title": "Async Book: Hello Async",
+                "metadata": {
+                    "canonical_url": "https://example.com/long",
+                    "title": "Async Book: Hello Async",
+                    "description": "An introduction to asynchronous programming in Rust."
+                },
+                "outline": [
+                    {
+                        "id": "hello-async",
+                        "title": "Hello Async!",
+                        "level": 1
+                    },
+                    {
+                        "id": "what-is-async",
+                        "title": "What is Async?",
+                        "level": 2
+                    },
+                    {
+                        "id": "advantages",
+                        "title": "Advantages",
+                        "level": 2
+                    },
+                    {
+                        "id": "disadvantages",
+                        "title": "Disadvantages",
+                        "level": 2
+                    },
+                    {
+                        "id": "comparison",
+                        "title": "Comparison",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "hello-async": "# Hello Async!\n\nConcurrency and parallelism are incredibly important topics in computer science, and are also a hot topic in industry today. Computers are gaining more and more cores, yet many programming languages are designed from the perspective of working with only a single core.\n\nRust was designed from day one to be a systems programming language that could handle these topics, and this book is about _asynchronous programming_ in Rust.",
+                    "what-is-async": "## What is Async?\n\nAsync allows us to write code that **appears** to be blocking, while actually being non-blocking. Under the hood, the compiler transforms the code into a state machine.\n\n- Futures are inert: they do nothing unless polled.\n - Async functions return a Future.\n - Runtimes execute futures.",
+                    "advantages": "## Advantages\n\nThe advantages include increased throughput and fewer threads.",
+                    "disadvantages": "## Disadvantages\n\nThe disadvantages include a larger binary and stricter `Send` bounds.",
+                    "comparison": "## Comparison\n\n OS threadssimplelarge stacksAsynccomplextiny tasks\nFor more, see the [Async Book](https://rust-lang.github.io/async-book/)."
+                },
+                "full_content": "# Hello Async!\n\nConcurrency and parallelism are incredibly important topics in computer science, and are also a hot topic in industry today. Computers are gaining more and more cores, yet many programming languages are designed from the perspective of working with only a single core.\n\nRust was designed from day one to be a systems programming language that could handle these topics, and this book is about _asynchronous programming_ in Rust.\n\n## What is Async?\n\nAsync allows us to write code that **appears** to be blocking, while actually being non-blocking. Under the hood, the compiler transforms the code into a state machine.\n\n- Futures are inert: they do nothing unless polled.\n - Async functions return a Future.\n - Runtimes execute futures.\n\n## Advantages\n\nThe advantages include increased throughput and fewer threads.\n\n## Disadvantages\n\nThe disadvantages include a larger binary and stricter `Send` bounds.\n\n## Comparison\n\n OS threadssimplelarge stacksAsynccomplextiny tasks\nFor more, see the [Async Book](https://rust-lang.github.io/async-book/)."
+            }
+        },
+        {
+            "name": "markdown outline and sections",
+            "kind": "markdown",
+            "input": "# Title\n\nIntro\n\n## Repeat\n\nOne\n\n## Repeat\n\nTwo",
+            "url": null,
+            "title": "Title",
+            "metadata": {
+                "description": "A page"
+            },
+            "output": {
+                "title": "Title",
+                "metadata": {
+                    "description": "A page"
+                },
+                "outline": [
+                    {
+                        "id": "title",
+                        "title": "Title",
+                        "level": 1
+                    },
+                    {
+                        "id": "repeat",
+                        "title": "Repeat",
+                        "level": 2
+                    },
+                    {
+                        "id": "repeat-1",
+                        "title": "Repeat",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "title": "# Title\n\nIntro",
+                    "repeat": "## Repeat\n\nOne",
+                    "repeat-1": "## Repeat\n\nTwo"
+                },
+                "full_content": "# Title\n\nIntro\n\n## Repeat\n\nOne\n\n## Repeat\n\nTwo"
+            }
+        },
+        {
+            "name": "markdown without headings",
+            "kind": "markdown",
+            "input": "Just some text.\n\nAnd more text.\n",
+            "url": null,
+            "title": null,
+            "metadata": [],
+            "output": {
+                "title": null,
+                "metadata": {},
+                "outline": [],
+                "sections": {
+                    "full": "Just some text.\n\nAnd more text."
+                },
+                "full_content": "Just some text.\n\nAnd more text."
+            }
+        },
+        {
+            "name": "markdown crlf and trailing whitespace",
+            "kind": "markdown",
+            "input": "# A\r\n\r\nText with trailing spaces.   \r\n   \r\n## B  ##\r\n\r\nBody\r\n\r\n\r\n\r\nTail\r\n",
+            "url": null,
+            "title": null,
+            "metadata": [],
+            "output": {
+                "title": null,
+                "metadata": {},
+                "outline": [
+                    {
+                        "id": "a",
+                        "title": "A",
+                        "level": 1
+                    },
+                    {
+                        "id": "b",
+                        "title": "B",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "a": "# A\n\nText with trailing spaces.",
+                    "b": "## B  ##\n\nBody\n\n\n\nTail"
+                },
+                "full_content": "# A\r\n\r\nText with trailing spaces.   \r\n   \r\n## B  ##\r\n\r\nBody\r\n\r\n\r\n\r\nTail"
+            }
+        },
+        {
+            "name": "markdown heading syntax edge cases",
+            "kind": "markdown",
+            "input": "#No space\n# Leading space\n####### Seven hashes\n##  Extra  spaces  ##\n###Tab after hashes#\n#\n##\n## \n## Ending with hash#\n## Hash # in the middle#\n## Trailing spaces then hash ###   ",
+            "url": null,
+            "title": null,
+            "metadata": [],
+            "output": {
+                "title": null,
+                "metadata": {},
+                "outline": [
+                    {
+                        "id": "leading-space",
+                        "title": "Leading space",
+                        "level": 1
+                    },
+                    {
+                        "id": "extra-spaces",
+                        "title": "Extra  spaces",
+                        "level": 2
+                    },
+                    {
+                        "id": "ending-with-hash",
+                        "title": "Ending with hash",
+                        "level": 2
+                    },
+                    {
+                        "id": "hash-in-the-middle",
+                        "title": "Hash # in the middle",
+                        "level": 2
+                    },
+                    {
+                        "id": "trailing-spaces-then-hash",
+                        "title": "Trailing spaces then hash",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "full": "#No space",
+                    "leading-space": "# Leading space\n####### Seven hashes",
+                    "extra-spaces": "##  Extra  spaces  ##\n###Tab after hashes#\n#\n##\n##",
+                    "ending-with-hash": "## Ending with hash#",
+                    "hash-in-the-middle": "## Hash # in the middle#",
+                    "trailing-spaces-then-hash": "## Trailing spaces then hash ###"
+                },
+                "full_content": "#No space\n# Leading space\n####### Seven hashes\n##  Extra  spaces  ##\n###Tab after hashes#\n#\n##\n##\n## Ending with hash#\n## Hash # in the middle#\n## Trailing spaces then hash ###"
+            }
+        },
+        {
+            "name": "markdown heading slugs",
+            "kind": "markdown",
+            "input": "## Ünicode — Ünicode\n## Ünicode — Ünicode\n# 2024\n# !!!\n# !!!\n# emoji 😀 only\n# Mixed CASE and Punctuation!\n# ---dashes--- and __underscores__\n# Section 1\n# section 1\n# section-1\n# tab\tseparated",
+            "url": null,
+            "title": null,
+            "metadata": [],
+            "output": {
+                "title": null,
+                "metadata": {},
+                "outline": [
+                    {
+                        "id": "nicode-nicode",
+                        "title": "Ünicode — Ünicode",
+                        "level": 2
+                    },
+                    {
+                        "id": "nicode-nicode-1",
+                        "title": "Ünicode — Ünicode",
+                        "level": 2
+                    },
+                    {
+                        "id": "2024",
+                        "title": "2024",
+                        "level": 1
+                    },
+                    {
+                        "id": "section",
+                        "title": "!!!",
+                        "level": 1
+                    },
+                    {
+                        "id": "section-1",
+                        "title": "!!!",
+                        "level": 1
+                    },
+                    {
+                        "id": "emoji-only",
+                        "title": "emoji 😀 only",
+                        "level": 1
+                    },
+                    {
+                        "id": "mixed-case-and-punctuation",
+                        "title": "Mixed CASE and Punctuation!",
+                        "level": 1
+                    },
+                    {
+                        "id": "dashes-and-underscores",
+                        "title": "---dashes--- and __underscores__",
+                        "level": 1
+                    },
+                    {
+                        "id": "section-1",
+                        "title": "Section 1",
+                        "level": 1
+                    },
+                    {
+                        "id": "section-1-1",
+                        "title": "section 1",
+                        "level": 1
+                    },
+                    {
+                        "id": "section-1-2",
+                        "title": "section-1",
+                        "level": 1
+                    },
+                    {
+                        "id": "tab-separated",
+                        "title": "tab\tseparated",
+                        "level": 1
+                    }
+                ],
+                "sections": {
+                    "nicode-nicode": "## Ünicode — Ünicode",
+                    "nicode-nicode-1": "## Ünicode — Ünicode",
+                    "2024": "# 2024",
+                    "section": "# !!!",
+                    "section-1": "# Section 1",
+                    "emoji-only": "# emoji 😀 only",
+                    "mixed-case-and-punctuation": "# Mixed CASE and Punctuation!",
+                    "dashes-and-underscores": "# ---dashes--- and __underscores__",
+                    "section-1-1": "# section 1",
+                    "section-1-2": "# section-1",
+                    "tab-separated": "# tab\tseparated"
+                },
+                "full_content": "## Ünicode — Ünicode\n## Ünicode — Ünicode\n# 2024\n# !!!\n# !!!\n# emoji 😀 only\n# Mixed CASE and Punctuation!\n# ---dashes--- and __underscores__\n# Section 1\n# section 1\n# section-1\n# tab\tseparated"
+            }
+        },
+        {
+            "name": "markdown code fence with hash line",
+            "kind": "markdown",
+            "input": "```bash\n# not a heading in a real parser\nls -la\n```\n\n## Real\n\nText",
+            "url": null,
+            "title": "Doc",
+            "metadata": [],
+            "output": {
+                "title": "Doc",
+                "metadata": {},
+                "outline": [
+                    {
+                        "id": "not-a-heading-in-a-real-parser",
+                        "title": "not a heading in a real parser",
+                        "level": 1
+                    },
+                    {
+                        "id": "real",
+                        "title": "Real",
+                        "level": 2
+                    }
+                ],
+                "sections": {
+                    "full": "```bash",
+                    "not-a-heading-in-a-real-parser": "# not a heading in a real parser\nls -la\n```",
+                    "real": "## Real\n\nText"
+                },
+                "full_content": "```bash\n# not a heading in a real parser\nls -la\n```\n\n## Real\n\nText"
+            }
+        },
+        {
+            "name": "markdown normalized into fetch sections",
+            "kind": "markdown",
+            "input": "# Remote Page\n\nIntro.\n\n## Remote Section\n\nProvider content.\n\n### Deep Dive\n\nMore.\n",
+            "url": null,
+            "title": "Remote Page",
+            "metadata": {
+                "description": "x"
+            },
+            "output": {
+                "title": "Remote Page",
+                "metadata": {
+                    "description": "x"
+                },
+                "outline": [
+                    {
+                        "id": "remote-page",
+                        "title": "Remote Page",
+                        "level": 1
+                    },
+                    {
+                        "id": "remote-section",
+                        "title": "Remote Section",
+                        "level": 2
+                    },
+                    {
+                        "id": "deep-dive",
+                        "title": "Deep Dive",
+                        "level": 3
+                    }
+                ],
+                "sections": {
+                    "remote-page": "# Remote Page\n\nIntro.",
+                    "remote-section": "## Remote Section\n\nProvider content.",
+                    "deep-dive": "### Deep Dive\n\nMore."
+                },
+                "full_content": "# Remote Page\n\nIntro.\n\n## Remote Section\n\nProvider content.\n\n### Deep Dive\n\nMore."
+            }
+        },
+        {
+            "name": "markdown empty",
+            "kind": "markdown",
+            "input": "  \n\t\n",
+            "url": null,
+            "title": "T",
+            "metadata": {
+                "a": "b"
+            },
+            "output": {
+                "title": "T",
+                "metadata": {
+                    "a": "b"
+                },
+                "outline": [],
+                "sections": {
+                    "full": ""
+                },
+                "full_content": ""
+            }
+        },
+        {
+            "name": "markdown prelude before first heading",
+            "kind": "markdown",
+            "input": "Prelude paragraph.\n\n# First\n\nBody one.\n\n# Second\n",
+            "url": null,
+            "title": null,
+            "metadata": [],
+            "output": {
+                "title": null,
+                "metadata": {},
+                "outline": [
+                    {
+                        "id": "first",
+                        "title": "First",
+                        "level": 1
+                    },
+                    {
+                        "id": "second",
+                        "title": "Second",
+                        "level": 1
+                    }
+                ],
+                "sections": {
+                    "full": "Prelude paragraph.",
+                    "first": "# First\n\nBody one.",
+                    "second": "# Second"
+                },
+                "full_content": "Prelude paragraph.\n\n# First\n\nBody one.\n\n# Second"
+            }
+        },
+        {
+            "name": "plain text from markdown",
+            "kind": "plain_text",
+            "input": "## Heading\n\n[Link](https://example.com) and `code`",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "Heading\n\nLink and code"
+            }
+        },
+        {
+            "name": "plain text keeps link text only",
+            "kind": "plain_text",
+            "input": "Read ![alt text](https://example.com/i.png) and ![second](https://example.com/j.png) now.\n\n![only image](x.png)\n\n[Link with [brackets]](https://example.com/a)",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "Read alt text and second now.\n\nonly image\n\n[Link with [brackets]](https://example.com/a)"
+            }
+        },
+        {
+            "name": "plain text code fences",
+            "kind": "plain_text",
+            "input": "Before\n\n```rust\nfn main() {\n    `inner`\n}\n```\n\nAfter `a` and `b`\n\n```\nno language\n```",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "Before\n\nfn main() {\n    inner\n}\n\nAfter a and b\n\nno language"
+            }
+        },
+        {
+            "name": "plain text quotes and headings",
+            "kind": "plain_text",
+            "input": "> quoted line\n>another\n\n>   spaced\n\n# H1\n## H2\n###### H6\n####### seven\nNormal # not heading",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "quoted line\nanother\n  spaced\n\nH1\nH2\nH6\n# seven\nNormal # not heading"
+            }
+        },
+        {
+            "name": "plain text html tags and entities",
+            "kind": "plain_text",
+            "input": "A <b>bold</b> word and a &lt;div&gt; and &amp; &quot;quoted&quot; &copy; and a < 5 comparison.\n\nx <em>y</em> z <https://example.com>",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "A bold word and a <div> and & \"quoted\" © and a < 5 comparison.\n\nx y z"
+            }
+        },
+        {
+            "name": "plain text unterminated constructs",
+            "kind": "plain_text",
+            "input": "An [unclosed link](https://example.com and a `tick and a ``` fence",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "An [unclosed link](https://example.com and a tick and a `` fence"
+            }
+        },
+        {
+            "name": "plain text collapse whitespace",
+            "kind": "plain_text",
+            "input": "Line one.   \n\n\n\nLine two.\t\tTabbed   words\n \n \n",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": "Line one.\n\nLine two.\t\tTabbed   words"
+            }
+        },
+        {
+            "name": "plain text empty",
+            "kind": "plain_text",
+            "input": "",
+            "url": null,
+            "title": null,
+            "metadata": null,
+            "output": {
+                "text": ""
+            }
+        }
+    ]
+}
