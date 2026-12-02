@@ -116,7 +116,7 @@ final class GovernedPurge
 
             if ($status === 'rejected') {
                 $this->answer($locked, $status, $responder);
-                safeBroadcast(new WorkApprovalChanged($locked, 'resolved'), 'purge rejection');
+                safeBroadcast(new WorkApprovalChanged($locked), 'purge rejection');
 
                 return true;
             }
@@ -134,7 +134,7 @@ final class GovernedPurge
             $this->answer($locked, $status, $responder);
             if ($root instanceof WorkspaceFile) {
                 $this->files->claimPurge($workspace, $root, $locked);
-                safeBroadcast(new WorkApprovalChanged($locked, 'resolved'), 'purge decision');
+                safeBroadcast(new WorkApprovalChanged($locked), 'purge decision');
 
                 return self::FINISH_FILE;
             }
@@ -292,12 +292,12 @@ final class GovernedPurge
     private function complete(ApprovalRequest $approval): void
     {
         $approval->forceFill(['purge_completed_at' => now()])->save();
-        safeBroadcast(new WorkApprovalChanged($approval, 'resolved'), 'purge completion');
+        safeBroadcast(new WorkApprovalChanged($approval), 'purge completion');
     }
 
     private function expire(ApprovalRequest $approval): void
     {
         $approval->forceFill(['status' => 'expired'])->save();
-        safeBroadcast(new WorkApprovalChanged($approval, 'resolved'), 'purge approval expiry');
+        safeBroadcast(new WorkApprovalChanged($approval), 'purge approval expiry');
     }
 }
