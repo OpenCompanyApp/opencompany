@@ -16,9 +16,12 @@ on:
 permissions:
   contents: read
 
+# Branches and PRs cancel superseded runs. Every commit on main gets its own group, so
+# a later merge never cancels the run that verifies the previous one (merges often land
+# minutes apart, and a cancelled main run leaves that combination untested).
 concurrency:
-  group: rust-${{ github.ref }}
-  cancel-in-progress: true
+  group: rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
