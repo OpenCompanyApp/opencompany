@@ -86,7 +86,7 @@ fn enrichment_brain(env: &Env, provider: &str, model_var: &str) -> Option<String
         .filter(|provider| !provider.trim().is_empty())?;
     let model_id = env
         .get::<String>(model_var)
-        .filter(|model| !model.trim().is_empty())?;
+        .filter(|name| !name.trim().is_empty())?;
     Some(format!("{provider}:{model_id}"))
 }
 
