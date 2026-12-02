@@ -23,4 +23,4 @@ Undo checks the saved after-image while holding the same lock as ordinary writes
 
 Table exports use the framework's temporary signed URLs. Signed redemption rechecks issuer membership. Import is atomic across CSV or JSON parsing, row versions and events. Retryable mutations use the workspace-owned `api_request_replays` table with a 24-hour window. Historical PHP receipts were keyed by opaque hashes without workspace ownership and are separate from the Avok receipts.
 
-`avok e2e:seed` runs only with `APP_ENV=testing`. The area step seeds Reference Inventory, the Office Move project and item, and the same three list statuses as the PHP browser fixtures. Other areas can register their step in `console/e2e_seed/mod.rs`.
+`avok e2e:seed` runs only with `APP_ENV=testing`. The area step seeds Reference Inventory, the Office Move project and item, and the same three list statuses as the PHP browser fixtures. This step uses the shared fixture workspace from `console/e2e_seed/mod.rs`.

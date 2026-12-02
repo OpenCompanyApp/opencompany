@@ -2,7 +2,7 @@
 
 use laravel::{http::{Method, middleware::LimitUploads}, routing::Router};
 use crate::http::handlers::api_v1::{
-    client_config::MAX_UPLOAD_SIZE,
+    client_config::MAX_FILE_SIZE_BYTES,
     tables_lists::{lists, tables, transfer},
 };
 
@@ -22,7 +22,7 @@ pub(super) fn register(router: &mut Router) {
                 router.on(&[Method::DELETE], "/purge", tables::purge);
                 router.post("/duplicate", tables::duplicate);
                 router.post("/import", transfer::import)
-                    .middleware(LimitUploads::bytes(MAX_UPLOAD_SIZE as usize + 64 * 1024));
+                    .middleware(LimitUploads::bytes(MAX_FILE_SIZE_BYTES as usize + 64 * 1024));
                 router.get("/export", transfer::download);
                 router.post("/export/download-url", transfer::issue_url);
                 router.get("/export/signed", transfer::redeem);

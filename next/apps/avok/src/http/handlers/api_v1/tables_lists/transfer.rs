@@ -28,7 +28,7 @@ use crate::{
     http::{
         api_v1::{ErrorCode, problem},
         auth::{AuthorizedWorkspace, Principal},
-        handlers::api_v1::client_config::MAX_UPLOAD_SIZE,
+        handlers::api_v1::client_config::MAX_FILE_SIZE_BYTES,
     },
     models::{
         tables::{DataTableColumn, repository},
@@ -55,7 +55,7 @@ pub(crate) async fn import(
     let table = uuid(&path, "table")?;
     let scope = workspace.scope();
     repository::live_table(scope, table).await?;
-    if upload.file.size() > MAX_UPLOAD_SIZE {
+    if upload.file.size() > MAX_FILE_SIZE_BYTES {
         return Err(problem(
             StatusCode::PAYLOAD_TOO_LARGE,
             ErrorCode::PayloadTooLarge,
