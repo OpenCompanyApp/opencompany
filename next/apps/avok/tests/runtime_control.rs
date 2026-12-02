@@ -214,6 +214,7 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
     assert!(!runtime::checkpoint(&scope, first).await?);
     assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
     assert!(!runtime::resume(&foreign, run).await?);
+    assert!(!runtime::resume_approval(&scope, run).await?);
     assert!(runtime::resume(&scope, run).await?);
     let Admission::Acquired(resumed) = runtime::admit(&scope, run).await? else {
         panic!("resume admission");
@@ -521,7 +522,9 @@ mod loop_tests {
             .runtime_journal
             .unwrap();
         assert!(!ciphertext.contains("signed-reasoning"));
-        assert!(runtime::settle(&scope, first, RunState::Waiting, None).await?);
+        assert!(
+            runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?
+        );
 
         // A human resolution can resume this step without repeating its sibling
         // or losing the signature carried by the assistant's reasoning block.
@@ -542,7 +545,7 @@ mod loop_tests {
         )
         .statement()
         .await?;
-        assert!(runtime::resume(&scope, id).await?);
+        assert!(runtime::resume_approval(&scope, id).await?);
         let Admission::Acquired(resumed) = runtime::admit(&scope, id).await? else {
             panic!("resumed admission");
         };
