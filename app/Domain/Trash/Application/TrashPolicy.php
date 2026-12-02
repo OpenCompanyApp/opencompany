@@ -14,7 +14,6 @@ use App\Models\ApprovalRequest;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Shared policy and outcome logging for workspace trash. Agent mutations
@@ -79,7 +78,7 @@ final class TrashPolicy
      */
     public function lockWorkspace(string $id): Workspace
     {
-        return Workspace::query()->lock(DB::getDriverName() === 'pgsql' ? 'for no key update' : true)->findOrFail($id);
+        return Workspace::lockForTransition($id);
     }
 
     /** Retention can only purge in a preset that permits automatic purge. */

@@ -137,7 +137,7 @@ jobs:
           DB_USERNAME: opencompany
           DB_PASSWORD: opencompany
         run: |
-          php artisan test tests/Feature/Services/Memory tests/Feature/Tools/RecallMemoryTest.php tests/Feature/Vfs
+          php artisan test tests/Feature/Services/Memory tests/Feature/Tools/RecallMemoryTest.php tests/Feature/Vfs tests/Feature/Api/V1/ApprovalGrantConstraintTest.php
 
   phpstan:
     name: PHPStan

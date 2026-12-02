@@ -45,20 +45,28 @@ class ManagePolicyGrants
     }
 
     /**
-     * Issues an authorized exception and audits its target.
+     * Issue an authorized exception and audit its target. Approval resolution
+     * passes the trusted pin and approval ID; admin-issued grants are tool-wide.
      *
      * @param  array<string, mixed>  $data  Validated grant scope and target fields.
      */
-    public function issue(User $actor, Workspace $workspace, User $agent, array $data): PolicyGrant
-    {
+    public function issue(
+        User $actor,
+        Workspace $workspace,
+        User $agent,
+        array $data,
+        ?string $exactCall = null,
+        ?string $approvalId = null,
+    ): PolicyGrant {
         $scope = $data['scope'];
 
-        return DB::transaction(function () use ($actor, $workspace, $agent, $data, $scope): PolicyGrant {
+        return DB::transaction(function () use ($actor, $workspace, $agent, $data, $scope, $exactCall, $approvalId): PolicyGrant {
             $grant = PolicyGrant::create([
                 'workspace_id' => $workspace->id,
                 'agent_id' => $agent->id,
                 'tool_slug' => $data['tool_slug'],
                 'scope' => $scope,
+                'exact_call' => $exactCall,
                 'run_id' => $scope === 'run' ? $data['run_id'] : null,
                 'task_id' => $scope === 'task' ? $data['task_id'] : null,
                 'expires_at' => $scope === 'until' ? $data['expires_at'] : null,
@@ -69,6 +77,7 @@ class ManagePolicyGrants
                 'agent_id' => (string) $agent->id,
                 'tool_slug' => $grant->tool_slug,
                 'scope' => $scope,
+                ...($approvalId !== null ? ['approval_id' => $approvalId] : []),
             ]);
 
             return $grant;

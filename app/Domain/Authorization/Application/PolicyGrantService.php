@@ -85,6 +85,9 @@ class PolicyGrantService
             ->where('workspace_id', $agent->workspace_id)
             ->where('agent_id', $agent->id)
             ->where('tool_slug', $toolSlug)
+            // These PHP callers only supply the slug. Without a trusted call
+            // fingerprint, a pinned grant must never confer tool-wide access.
+            ->whereNull('exact_call')
             ->whereNull('revoked_at')
             ->where(function (Builder $query) use ($runId, $taskId): void {
                 $query->where('scope', 'always')

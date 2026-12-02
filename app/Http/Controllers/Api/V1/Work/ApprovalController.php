@@ -66,7 +66,14 @@ class ApprovalController
         $record = $this->approvals->query($actor, tenant: $tenant)->findOrFail($approval);
 
         try {
-            $resolved = $executor->resolve($record, $request->validated('decision'), $actor);
+            $resolved = $executor->resolve(
+                $record,
+                $request->validated('decision'),
+                $actor,
+                $request->validated('scope', 'once'),
+                $request->expiry(),
+                $tenant,
+            );
         } catch (ApprovalResolutionDenied $denied) {
             throw new ApiProblem(403, $denied->reason, $denied->getMessage());
         }

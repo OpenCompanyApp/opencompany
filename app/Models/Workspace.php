@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tenant boundary for OpenCompany data.
@@ -18,6 +19,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Workspace extends Model
 {
     use HasUuids;
+
+    /** Serialize workspace transitions inside the caller's transaction. */
+    public static function lockForTransition(string $id): self
+    {
+        $query = self::query();
+        if (DB::getDriverName() === 'sqlite') {
+            // SQLite ignores row locks. Take its write reservation before any
+            // reads so two deferred transactions cannot both read pending.
+            DB::table('workspaces')->where('id', $id)->update(['updated_at' => DB::raw('updated_at')]);
+        }
+
+        // PostgreSQL's weaker row lock leaves FK inserts, including ledger
+        // appends, free to take KEY SHARE while we serialize transitions.
+        return $query->lock(DB::getDriverName() === 'pgsql' ? 'for no key update' : true)->findOrFail($id);
+    }
 
     /** Governance presets (docs/architecture/governance-model.md). */
     public const GOVERNANCE_PRESETS = ['personal', 'team', 'company'];

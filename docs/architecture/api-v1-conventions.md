@@ -111,6 +111,12 @@ An eligible workspace owner, admin or approver other than the requester decides 
 
 The daily sweep purges Personal trash after 30 days. Team and Company trash remains recoverable and is listed with `expired_awaiting_purge_approval`. Each item or folder batch is available for an explicit purge request. Trash, restore and purge are recorded in the workspace event log. Successful purge also records the original actor, principal and approval in the authorization ledger.
 
+## Approval decisions
+
+Work approval decisions default to the recorded call once. An approved decision can request `run`, `task`, `until` or `always` when the server has pinned the exact call and tied it to the requester's run in the same workspace and channel. Legacy cards and workspace trash approvals accept only a one-time decision. The floor and unknown classes cannot receive exceptions. Purge-class, exposure-widening and structural tools cannot receive `always`.
+
+Only `until` accepts `expires_at`. Send an RFC 3339 instant in UTC with an uppercase `Z`. Missing or invalid expiry fails request validation. The expiry must still be in the future when the server checks the pending approval under the workspace lock. A refused exception leaves the approval pending. The claim, any grant and its `policy_grant.issue` audit change commit together. Run-backed cards report the selected scope, defaulting to `once`. VFS cards show their approval tool in that field.
+
 ## Runtime traces
 
 Work and Chat projections redact credential fields recursively and remove recognized credential patterns from strings before exposing trace data. Keep the original stored checkpoint for execution and replay.
