@@ -10,6 +10,7 @@ use axum::{
 use laravel::{
     http::{HeaderMap, Json, StatusCode},
     routing::Params,
+    time::Timestamp,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,7 +18,10 @@ use serde_json::{Value, json};
 use crate::{
     domains::{
         chat::{invalid, not_found},
-        work::{WorkAccess, approvals},
+        work::{
+            WorkAccess,
+            approvals::{self, ExceptionScope},
+        },
     },
     http::{
         api_v1::CursorPage,
@@ -194,20 +198,52 @@ pub(crate) async fn store_approval(
     Ok((StatusCode::CREATED, Json(value)))
 }
 
-/// Record only the answer to the scope already attached to this request.
+/// Decide the recorded call and optionally retain its exact authority.
 pub(crate) async fn decide(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Path>,
     input: Result<RawJson<Value>, JsonRejection>,
 ) -> laravel::Result<Json<Value>> {
-    let fields = body(input, &["decision"])?;
+    let fields = body(input, &["decision", "scope", "expires_at"])?;
     let status = one_of(
         text(&fields, "decision", 255)?,
         "decision",
         &["approved", "rejected"],
     )?;
+    let choice = fields
+        .get("scope")
+        .map(|value| {
+            value
+                .as_str()
+                .ok_or_else(|| invalid("scope", "Choose a scope."))
+        })
+        .transpose()?;
+    if status == "rejected" && choice.is_some() {
+        return Err(invalid(
+            "scope",
+            "Only an approval can create an exception.",
+        ));
+    }
+    if choice != Some("until") && fields.contains_key("expires_at") {
+        return Err(invalid(
+            "expires_at",
+            "Only a time-limited exception has an expiry.",
+        ));
+    }
+    let exception = match choice.unwrap_or("once") {
+        "once" => ExceptionScope::Once,
+        "run" => ExceptionScope::Run,
+        "task" => ExceptionScope::Task,
+        "until" => ExceptionScope::Until(
+            text(&fields, "expires_at", 64)?
+                .parse::<Timestamp>()
+                .map_err(|_| invalid("expires_at", "Enter an RFC 3339 expiry."))?,
+        ),
+        "always" => ExceptionScope::Always,
+        _ => return Err(invalid("scope", "Choose a scope.")),
+    };
     let access = WorkAccess::new(&workspace, &principal);
-    let row = approvals::resolve(&access, &path.approval, status).await?;
+    let row = approvals::resolve(&access, &path.approval, status, exception).await?;
     Ok(Json(approvals::resource(&access, row).await?))
 }

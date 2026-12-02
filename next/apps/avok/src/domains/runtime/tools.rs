@@ -5,7 +5,7 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use laravel::{crypt::Encrypter, str::Uuid};
+use laravel::{crypt::Encrypter, str::Uuid, time::Timestamp};
 use opencompany_ai::{ToolCall, ToolDefinition, ToolResult};
 use opencompany_authz::{
     Decision, Effect, Request,
@@ -20,6 +20,7 @@ use crate::{
     http::auth::runtime_facts,
     models::{
         runtime::{self, AgentRun, Claim, Lease, ToolPosition},
+        workspace_admin::grants,
         workspace_scope::WorkspaceScope,
     },
 };
@@ -47,6 +48,8 @@ pub struct ToolSpec {
     pub action_class: ActionClass,
     pub source: ToolSource,
     pub model_visible: bool,
+    /// External tools include the connection and pinned definition revision
+    /// here. Calls with a different account must have a different revision.
     pub definition_revision: Option<String>,
 }
 
@@ -221,7 +224,7 @@ pub struct ComposedPolicy {
     pub preview: bool,
 }
 
-/// Supply tool-specific context such as exact grants and trigger provenance.
+/// Supply additional trusted tool context, such as trigger provenance.
 /// The registry independently resolves the workspace, principals and stored
 /// tool rule. Tool implementations also enforce access to affected resources.
 #[async_trait]
@@ -243,15 +246,16 @@ pub enum Approval {
 
 /// Consult or create the approval for this run, position and pinned call.
 /// Approved is reserved for an authority-checked human decision. Tool output
-/// and model arguments never establish this state.
+/// and model arguments never establish this state. Called during the workspace
+/// transition, so implementations may read and write persistence only.
 #[async_trait]
 pub trait ApprovalHook: Send + Sync {
     async fn resolve(
         &self,
         context: &ToolContext<'_>,
-        slot: &CallSlot,
         call: &ToolCall,
-        signature: &str,
+        position: &ToolPosition<'_>,
+        pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval>;
 }
@@ -283,6 +287,36 @@ impl Surface {
 pub struct CallSlot {
     pub surface: Surface,
     pub sequence: i32,
+}
+
+pub use crate::models::runtime::CallPin;
+
+impl CallPin {
+    /// Retain the step signature format for existing journal replays.
+    fn for_call(
+        context: &ToolContext<'_>,
+        position: &ToolPosition<'_>,
+        class: ActionClass,
+        composed: Option<ComposedPolicy>,
+    ) -> Self {
+        let binding = json!([
+            position.signature,
+            position.surface,
+            context.run.channel_id,
+            context.on_behalf_of,
+            composed.map(|policy| (policy.name, policy.class, policy.preview)),
+        ]);
+        Self {
+            tool: position.name.into(),
+            action_class: class,
+            digest: hex::encode(Sha256::digest(binding.to_string().as_bytes())),
+        }
+    }
+}
+
+enum Preflight {
+    Claim(Claim),
+    Return(Invocation),
 }
 
 struct Entry {
@@ -408,89 +442,43 @@ impl ToolRegistry {
         if !call.arguments.is_object() || !entry.validator.is_valid(&call.arguments) {
             return Ok(rejected(call, "Input does not match the tool schema."));
         }
-        let Some(agent) = context.run.agent_id.as_ref() else {
-            return Ok(Invocation::Inactive);
-        };
-        let request = Request {
-            workspace: Some(context.scope.id().to_string()),
-            actor: Some(agent.clone()),
-            on_behalf_of: context.on_behalf_of.map(str::to_owned),
-            action: "tool.invoke".into(),
-        };
-        let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
-        let mut tool = guard.policy.context(context, &entry.spec, call).await?;
-        // The definition and scoped database rule own the gate. The host can
-        // report applicable grants and trigger provenance from other domains.
-        tool.action_class = entry.spec.action_class;
-        tool.explicit_permission =
-            Box::pin(runtime::tool_permission(context.scope, agent, &call.name)).await?;
-        tool.approval_exempt = false;
-        tool.trigger_started |= matches!(
-            context.run.kind.as_str(),
-            "routine_agent" | "routine_script"
-        );
-        facts.context = Context::Tool(tool.clone());
-        let mut decision = opencompany_authz::decide(&request, &facts);
-        if decision.effect != Effect::Deny
-            && let Some(additional) = entry.executable.composed_policy(&call.arguments)
-        {
-            tool.action_class = classify(
-                additional.name,
-                ToolMetadata {
-                    declared_class: Some(additional.class),
-                    read_only: false,
-                },
-                &self.install_floor,
-            );
-            tool.explicit_permission = Box::pin(runtime::tool_permission(
-                context.scope,
-                agent,
-                additional.name,
-            ))
-            .await?;
-            facts.context = Context::Tool(tool);
-            let extra = opencompany_authz::decide(&request, &facts);
-            if extra.effect == Effect::Deny
-                || (extra.effect == Effect::ApprovalRequired && !additional.preview)
-            {
-                decision = extra;
-            }
-        }
         let signature = signature(&entry.spec, &call.arguments)?;
-        match decision.effect {
-            Effect::Deny => return Ok(rejected(call, decision.reason_code)),
-            Effect::Allow => {}
-            Effect::ApprovalRequired if matches!(slot.surface, Surface::Vfs) => {
-                return Ok(rejected(
-                    call,
-                    "Approval required. Invoke this tool directly.",
-                ));
-            }
-            Effect::ApprovalRequired => {
-                match context
-                    .approval
-                    .resolve(context, &slot, call, &signature, &decision)
-                    .await?
-                {
-                    Approval::Pending(id) => return Ok(Invocation::Parked(id)),
-                    Approval::Denied => return Ok(rejected(call, "Approval denied.")),
-                    Approval::Approved => {}
-                }
-            }
-        }
-        match Box::pin(runtime::claim_tool(
-            context.scope,
-            guard.lease,
-            ToolPosition {
-                surface: slot.surface.as_str(),
-                sequence: slot.sequence,
-                name: &call.name,
-                signature: &signature,
-                invocation: &call.id,
-            },
-        ))
-        .await?
-        {
+        let position = ToolPosition {
+            surface: slot.surface.as_str(),
+            sequence: slot.sequence,
+            name: &call.name,
+            signature: &signature,
+            invocation: &call.id,
+        };
+        let composed = entry
+            .executable
+            .composed_policy(&call.arguments)
+            .map(|mut policy| {
+                policy.class = classify(
+                    policy.name,
+                    ToolMetadata {
+                        declared_class: Some(policy.class),
+                        read_only: false,
+                    },
+                    &self.install_floor,
+                );
+                policy
+            });
+        let pin = CallPin::for_call(context, &position, entry.spec.action_class, composed);
+        let policy = guard.policy.context(context, &entry.spec, call).await?;
+        // Never hold the workspace lock during tool execution. Keep only the
+        // live grant decision, optional consumption and execution claim atomic.
+        let outcome = context
+            .scope
+            .serialize(async || {
+                Self::preflight(guard, call, &position, &pin, policy, composed).await
+            })
+            .await?;
+        let claim = match outcome {
+            Preflight::Claim(claim) => claim,
+            Preflight::Return(invocation) => return Ok(invocation),
+        };
+        match claim {
             Claim::Inactive => Ok(Invocation::Inactive),
             Claim::Ambiguous => Err(laravel::Error::msg(
                 "Tool outcome is ambiguous; automatic replay stopped.",
@@ -533,6 +521,131 @@ impl ToolRegistry {
                 Ok(success(call, output, slot.surface))
             }
         }
+    }
+
+    /// Recheck current policy on every entry, including journal replays.
+    /// The caller holds the workspace transition lock until the claim commits.
+    async fn preflight(
+        guard: &ToolGuard<'_>,
+        call: &ToolCall,
+        position: &ToolPosition<'_>,
+        pin: &CallPin,
+        mut tool: PolicyContext,
+        composed: Option<ComposedPolicy>,
+    ) -> laravel::Result<Preflight> {
+        let context = guard.context;
+        let Some((run, task)) =
+            runtime::live_task(context.scope, guard.lease, Timestamp::now()).await?
+        else {
+            return Ok(Preflight::Return(Invocation::Inactive));
+        };
+        // A loaded runtime context cannot retain a former actor or destination.
+        let Some(agent) = run.agent_id.as_deref().filter(|_| {
+            run.agent_id == context.run.agent_id
+                && run.channel_id == context.run.channel_id
+                && run.task_id == context.run.task_id
+                && run.on_behalf_of_user_id.as_deref() == context.on_behalf_of
+        }) else {
+            return Ok(Preflight::Return(Invocation::Inactive));
+        };
+
+        let request = Request {
+            workspace: Some(context.scope.id().to_string()),
+            actor: Some(agent.into()),
+            on_behalf_of: context.on_behalf_of.map(str::to_owned),
+            action: "tool.invoke".into(),
+        };
+        // The grant belongs to the agent. The represented human supplies their
+        // current membership independently and cannot lend tool authority.
+        let mut facts = Box::pin(runtime_facts(context.scope, agent, context.on_behalf_of)).await?;
+        let grants = grants::live_for_call(
+            context.scope,
+            &run,
+            agent,
+            position.name,
+            &pin.digest,
+            pin.action_class,
+        )
+        .await?;
+        tool.grant = grants.facts;
+        tool.action_class = pin.action_class;
+        tool.explicit_permission = Box::pin(runtime::tool_permission(
+            context.scope,
+            agent,
+            position.name,
+        ))
+        .await?;
+        tool.approval_exempt = false;
+        tool.trigger_started |= matches!(run.kind.as_str(), "routine_agent" | "routine_script")
+            || task.source.as_deref() == Some("routine");
+        facts.context = Context::Tool(tool.clone());
+
+        let mut decision = opencompany_authz::decide(&request, &facts);
+        if decision.effect != Effect::Deny
+            && let Some(additional) = composed
+        {
+            // A grant for the outer call cannot waive the backing operation.
+            tool.grant = Default::default();
+            tool.action_class = additional.class;
+            tool.explicit_permission = Box::pin(runtime::tool_permission(
+                context.scope,
+                agent,
+                additional.name,
+            ))
+            .await?;
+            facts.context = Context::Tool(tool);
+            let extra = opencompany_authz::decide(&request, &facts);
+            if extra.effect == Effect::Deny
+                || (extra.effect == Effect::ApprovalRequired && !additional.preview)
+            {
+                decision = extra;
+            }
+        }
+        if decision.effect == Effect::Deny {
+            return Ok(Preflight::Return(rejected(call, decision.reason_code)));
+        }
+        // Completed replays have no effect and never ask again or spend a grant.
+        if let Some(prior) = runtime::existing_tool(context.scope, context.run.id, position).await?
+        {
+            return Ok(Preflight::Claim(prior));
+        }
+        if decision.effect == Effect::ApprovalRequired && position.surface == Surface::Vfs.as_str()
+        {
+            return Ok(Preflight::Return(rejected(
+                call,
+                "Approval required. Invoke this tool directly.",
+            )));
+        }
+        // A later grant cannot silently override an existing rejection or
+        // change the binding of a step that already asked a human.
+        let human_approved = if decision.effect == Effect::ApprovalRequired
+            || runtime::approval_for_position(context.scope, context.run.id, position)
+                .await?
+                .is_some()
+        {
+            match context
+                .approval
+                .resolve(context, call, position, pin, &decision)
+                .await?
+            {
+                Approval::Pending(id) => return Ok(Preflight::Return(Invocation::Parked(id))),
+                Approval::Denied => {
+                    return Ok(Preflight::Return(rejected(call, "Approval denied.")));
+                }
+                Approval::Approved => true,
+            }
+        } else {
+            false
+        };
+        let claim = Box::pin(runtime::claim_tool(context.scope, guard.lease, *position)).await?;
+        if matches!(claim, Claim::Fresh(_))
+            && !human_approved
+            && decision.reason_code == "policy_grant"
+            && let Some(id) = grants.once
+        {
+            grants::consume_once(context.scope, id).await?;
+        }
+        Ok(Preflight::Claim(claim))
     }
 
     /// Renew the owner while a tool drains, even when control requests have

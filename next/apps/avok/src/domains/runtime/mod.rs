@@ -27,6 +27,7 @@ pub mod chat_tools;
 pub mod prompt;
 
 pub mod approvals;
+pub(crate) mod imported_approvals;
 
 pub(crate) mod app_host;
 pub(crate) use app_host::plan_message_replies;

@@ -708,6 +708,91 @@ mod loop_tests {
         Ok(())
     }
 
+    /// One local live grant authorizes the first side effect. A foreign row
+    /// and a local row pinned to different inputs cannot authorize the next run.
+    #[laravel::test]
+    async fn stored_grant_is_consumed_only_for_its_fresh_execution(
+        _app: Application,
+    ) -> laravel::Result<()> {
+        let (scope, foreign, task, next) = fixtures().await?;
+        let owner = scope.id();
+        let other = foreign.id();
+        let once = Uuid::new_v4();
+        let outside_grant = Uuid::new_v4();
+        let wrong_pin = Uuid::new_v4();
+        let digest = "f".repeat(64);
+        laravel::db::query!(
+            "INSERT INTO policy_grants (id,workspace_id,agent_id,tool_slug,scope,exact_call,created_at)
+             VALUES ({once},{owner},'runtime-agent','needs_approval','once',NULL,now()),
+                    ({outside_grant},{other},'runtime-agent','needs_approval','always',NULL,now()),
+                    ({wrong_pin},{owner},'runtime-agent','needs_approval','always',{digest},now())"
+        ).insert().await?;
+        let gated = Arc::new(FakeTool {
+            name: "needs_approval",
+            class: ActionClass::ExternalSend,
+            calls: AtomicUsize::new(0),
+        });
+        let mut registry = ToolRegistry::new(scope);
+        registry.register(gated.clone())?;
+        registry.register(Arc::new(FakeTool {
+            name: "read_only",
+            class: ActionClass::Read,
+            calls: AtomicUsize::new(0),
+        }))?;
+        let encrypter = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let runner = TurnLoop {
+            provider: &FakeProvider {
+                calls: AtomicUsize::new(0),
+            },
+            tools: &registry,
+            policy: &FakeGovernance,
+            approvals: &WorkApprovalHook,
+            deltas: &CaptureDeltas::default(),
+            encrypter: &encrypter,
+            budgets: RunBudgets {
+                max_steps: 4,
+                max_output_tokens: 80,
+                max_delegation_depth: 2,
+            },
+        };
+        let frame = ChatRequest::new("fake-model", vec![Message::user("Run both tools.")]);
+
+        let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(first) = runtime::admit(&scope, run).await? else {
+            panic!("initial admission");
+        };
+        let outcome = runner
+            .execute(&scope, first, frame.clone())
+            .await
+            .map_err(failure)?;
+        assert!(matches!(outcome, TurnOutcome::Ready(_)));
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
+        assert!(
+            laravel::db::query!(
+                "SELECT consumed_at IS NOT NULL FROM policy_grants WHERE id = {once}"
+            )
+            .scalar::<bool>()
+            .await?
+            .unwrap_or(false)
+        );
+        assert!(runtime::settle(&scope, first, RunState::Completed, None).await?);
+
+        let next = runtime::ensure_run(&scope, next, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(second) = runtime::admit(&scope, next).await? else {
+            panic!("second admission");
+        };
+        let outcome = runner
+            .execute(&scope, second, frame)
+            .await
+            .map_err(failure)?;
+        assert!(matches!(outcome, TurnOutcome::Parked(_)));
+        assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
     #[laravel::test]
     async fn pending_tool_parks_its_step_and_resumes_with_original_reasoning(
         _app: Application,

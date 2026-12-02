@@ -15,7 +15,7 @@ use crate::models::{
 };
 
 use super::{
-    tools::{Approval, ApprovalHook, CallSlot, ToolContext},
+    tools::{Approval, ApprovalHook, CallPin, ToolContext},
     worker::ProcessAgentRun,
 };
 
@@ -28,23 +28,12 @@ impl ApprovalHook for WorkApprovalHook {
     async fn resolve(
         &self,
         context: &ToolContext<'_>,
-        slot: &CallSlot,
-        call: &ToolCall,
-        signature: &str,
+        _: &ToolCall,
+        position: &ToolPosition<'_>,
+        pin: &CallPin,
         _: &Decision,
     ) -> laravel::Result<Approval> {
-        let Some(row) = request_approval(
-            context.scope,
-            context.lease(),
-            ToolPosition {
-                surface: slot.surface.as_str(),
-                sequence: slot.sequence,
-                name: &call.name,
-                signature,
-                invocation: &call.id,
-            },
-        )
-        .await?
+        let Some(row) = request_approval(context.scope, context.lease(), *position, pin).await?
         else {
             return Ok(Approval::Denied);
         };

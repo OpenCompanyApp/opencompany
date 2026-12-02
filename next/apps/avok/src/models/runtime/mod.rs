@@ -1,6 +1,7 @@
 //! Workspace-scoped persistence for the agent runtime and its control evidence.
 
 mod executions;
+pub(crate) use executions::{existing_tool, live_task};
 
 pub use executions::{Claim, ToolPosition, ToolStep, claim_tool, finish_tool, response_steps};
 mod runs;
@@ -49,5 +50,5 @@ pub use identity::{AgentIdentity, agent_identity};
 mod events;
 
 mod approvals;
-pub use approvals::{RuntimeApproval, approval_cards};
-pub(crate) use approvals::{find_approval, request_approval};
+pub use approvals::{CallPin, RuntimeApproval, approval_cards};
+pub(crate) use approvals::{approval_for_position, find_approval, request_approval};
