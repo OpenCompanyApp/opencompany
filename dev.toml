@@ -4,8 +4,8 @@
 stack = "laravel"
 serve = "fpm"                            # fpm | proxy | static | none
 root = "public"
-install = ["composer install --no-interaction", "npm install"]
-build = ["npm run build", "npm run build --workspace @opencompany/web"]
+install = ["composer install --no-interaction", "npm ci"]
+build = "npm run build --workspace @opencompany/web"
 migrate = "php artisan migrate --force --no-interaction"
 files = ["storage/app"]
 
@@ -32,4 +32,4 @@ queue = "php artisan queue:work --tries=3 --timeout=300 --memory=1024"
 schedule = "php artisan schedule:work"
 
 [optional]                               # only with `dev run --with <name>`
-vite = "npm run dev"
+vite = "npm run dev --workspace @opencompany/web"

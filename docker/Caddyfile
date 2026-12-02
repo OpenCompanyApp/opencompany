@@ -42,11 +42,12 @@
 		# Content-hashed assets can be cached for a year. Missing assets go
 		# through the usual fallback without an immutable cache header.
 		@spaAssets {
-			path /next/assets/*
+			path /app-assets/*
 			file {path}
 		}
 		header @spaAssets Cache-Control "public, max-age=31536000, immutable"
-		header /next/index.html Cache-Control "no-cache"
+		@spaEntry path /spa.html /telegram.html
+		header @spaEntry Cache-Control "no-cache"
 
 		{$CADDY_SERVER_EXTRA_DIRECTIVES}
 

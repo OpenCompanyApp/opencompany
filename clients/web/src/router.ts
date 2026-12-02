@@ -23,6 +23,17 @@ const routes: RouteRecordRaw[] = [
         meta: { auth: true, workspace: true },
         children: [
             { path: '', name: 'workspace-root', redirect: to => ({ name: 'chat', params: to.params, query: to.query }) },
+            { path: 'dashboard', redirect: to => ({ name: 'chat', params: { ws: to.params.ws }, query: to.query }) },
+            { path: 'messages', redirect: to => ({ name: 'chat', params: { ws: to.params.ws }, query: to.query }) },
+            { path: 'messages/:id', redirect: to => {
+                // A saved DM bookmark selects its path recipient, even when
+                // stale channel, agent or message query filters accompany it.
+                const { channel, agent, message, ...query } = to.query
+                void channel
+                void agent
+                void message
+                return { name: 'chat', params: { ws: to.params.ws }, query: { ...query, dm: to.params.id } }
+            } },
             ...areaRoutes,
         ],
     },

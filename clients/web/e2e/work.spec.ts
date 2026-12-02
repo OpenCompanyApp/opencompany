@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const work = (path: string) => base.replace(/\/$/, '') + '/w/test-workspace/' + path
 
 test('follows a task from its subtask list to completion, reviews an approval, and opens activity and analytics', async ({ page }, testInfo) => {

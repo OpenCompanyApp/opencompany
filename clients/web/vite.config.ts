@@ -6,14 +6,15 @@ import tailwind from '@tailwindcss/vite'
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '')
     const target = env.SPA_DEV_BACKEND || 'http://opencompany.test'
-    const base = '/' + (env.VITE_SPA_BASE_PATH || 'next').split('/').filter(Boolean).join('/')
+    const base = '/' + (env.VITE_SPA_BASE_PATH || '/').split('/').filter(Boolean).join('/')
     // Keep asset and router mount paths aligned in the deployed build.
     return {
         base: base === '/' ? base : base + '/',
         plugins: [vue(), tailwind()],
         resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
         build: {
-            outDir: '../../public/next',
+            outDir: '.build',
+            assetsDir: 'app-assets',
             emptyOutDir: true,
             rollupOptions: {
                 input: {
@@ -25,11 +26,12 @@ export default defineConfig(({ mode }) => {
         server: {
             proxy: {
                 '/api': { target, changeOrigin: true },
-                '/email/verify': { target, changeOrigin: true },
+                '/email/verify/': { target, changeOrigin: true },
+                '/verify-email/': { target, changeOrigin: true },
+                '/telegram/link/': { target, changeOrigin: true },
                 '/favicon.svg': { target, changeOrigin: true },
                 '/storage': { target, changeOrigin: true },
                 '/app/': { target, changeOrigin: true, ws: true },
-                '/w/': { target, changeOrigin: true },
             },
         },
     }

@@ -12,7 +12,14 @@ export function useAuthActions() {
     async function signedIn(session: components['schemas']['Me'], workspace?: string) {
         await runtime.queries.cancelQueries({ queryKey: sessionKey })
         runtime.queries.setQueryData(sessionKey, session)
-        await router.replace(workspace ? workspaceLanding(workspace) : safeRedirect(route.query.redirect) ?? sessionLanding(session))
+        const target = safeRedirect(route.query.redirect)
+        // These paths are signed HTTP endpoints. Vue Router would consume the
+        // navigation without issuing the request or validating the signature.
+        if (!workspace && target && /^\/(?:email\/verify|verify-email|telegram\/link)\//.test(target)) {
+            window.location.replace(target)
+            return
+        }
+        await router.replace(workspace ? workspaceLanding(workspace) : target ?? sessionLanding(session))
     }
 
     async function signedOut() {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const settingsPath = base.replace(/\/$/, '') + '/w/test-workspace/settings'
 
 test('saves workspace settings and manages a local storage disk', async ({ page }, testInfo) => {

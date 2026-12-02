@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const spa = base.replace(/\/$/, '')
 const workspace = '/w/test-workspace'
 const missingId = '93e8d303-a1e8-415b-89b8-3d66fbbd73b6'

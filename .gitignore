@@ -60,3 +60,9 @@ frankenphp-worker.php
 /clients/web/test-results/
 
 /clients/web/node_modules/
+
+# Generated standalone SPA
+clients/web/.build/
+public/app-assets/
+public/spa.html
+public/telegram.html

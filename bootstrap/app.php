@@ -1,16 +1,14 @@
 <?php
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Http\Api\V1\ApiErrors;
 use App\Http\Middleware\EnsureWorkspaceAdmin;
 use App\Http\Middleware\EnsureWorkspaceWriteAccess;
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveWorkspace;
-use App\Http\Middleware\ValidateCsrfToken;
-use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -33,13 +31,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // Never restore `trustProxies(at: '*')`: it lets any client spoof
         // X-Forwarded-For and dodge IP-keyed rate limits.
 
-        $middleware->web(append: [
-            HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
-        ], replace: [
-            Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class => ValidateCsrfToken::class,
-        ]);
-
         $middleware->statefulApi();
 
         $middleware->alias([
@@ -48,7 +39,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'workspace.writer' => EnsureWorkspaceWriteAccess::class,
         ]);
 
-        RedirectIfAuthenticated::redirectUsing(fn () => route('home'));
+        $middleware->redirectGuestsTo(static function (Request $request): string {
+            // SPA sign-in resumes only these signed server handoffs. Their raw
+            // query strings are part of the signature and must survive login.
+            $login = SpaLinks::path('login');
+
+            return $request->routeIs('telegram.link.claim', 'spa.verification.verify', 'verification.verify')
+                ? $login.'?redirect='.rawurlencode($request->getRequestUri())
+                : $login;
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(ApiErrors::render(...));

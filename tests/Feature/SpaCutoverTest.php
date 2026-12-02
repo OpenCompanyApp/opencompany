@@ -1,0 +1,67 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Domain\Accounts\Application\SpaLinks;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
+
+class SpaCutoverTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_browser_routes_use_one_static_entry_with_server_namespaces_reserved(): void
+    {
+        $public = sys_get_temp_dir().'/oc-spa-'.bin2hex(random_bytes(6));
+        mkdir($public);
+        file_put_contents($public.'/spa.html', '<div id="app"></div>');
+        $this->app->usePublicPath($public);
+
+        try {
+            foreach (['/', '/login', '/register', '/forgot-password', '/reset-password/token?email=a%2Bb%40example.test',
+                '/verify-email', '/confirm-password', '/setup', '/invite/token', '/create-workspace',
+                '/w/example/chat', '/w/example/docs?document=example'] as $path) {
+                $this->get($path)->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
+            }
+
+            foreach (['/api/example', '/app-assets/missing.js', '/storage/missing',
+                '/broadcasting/missing', '/email/verify/missing', '/sanctum/missing'] as $path) {
+                $this->get($path)->assertNotFound();
+            }
+            $this->post('/login')->assertMethodNotAllowed();
+        } finally {
+            unlink($public.'/spa.html');
+            rmdir($public);
+        }
+    }
+
+    public function test_retired_mount_permanently_redirects_and_preserves_wire_query(): void
+    {
+        $this->get('/next')->assertStatus(301)->assertRedirect('/');
+        $this->get('/next/w/test/docs?tag=a%2Bb&tag=a%20b')
+            ->assertStatus(301)
+            ->assertHeader('Location', url('/w/test/docs').'?tag=a%2Bb&tag=a%20b');
+    }
+
+    public function test_signed_email_link_resumes_after_spa_sign_in(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $url = SpaLinks::emailVerification($user);
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $signature);
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $this->assertStringStartsWith('/email/verify/', $path);
+        $this->get($url)->assertRedirect('/login?redirect='.rawurlencode($path.'?'.http_build_query($signature)));
+        $this->actingAs($user)->get($url)->assertRedirect('/?verified=1');
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->get($path)->assertForbidden();
+
+        $legacy = URL::temporarySignedRoute('verification.verify', now()->addMinute(), [
+            'id' => $user->id,
+            'hash' => sha1($user->email),
+        ]);
+        $this->get($legacy)->assertRedirect('/?verified=1');
+    }
+}
