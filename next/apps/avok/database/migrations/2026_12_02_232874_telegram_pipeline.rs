@@ -25,9 +25,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
          CREATE INDEX telegram_media_due ON public.telegram_message_mappings
              (workspace_id, integration_setting_id, media_due_at)
              WHERE media_state IN ('pending', 'capturing');
+         -- Match the queue clock so a ready delivery is never rounded into
+         -- the future and a rate-limited deadline is never rounded down.
          ALTER TABLE public.telegram_deliveries
              ADD COLUMN avok_key text,
-             ADD COLUMN available_at timestamp(0);
+             ADD COLUMN available_at timestamp(6);
          CREATE UNIQUE INDEX telegram_deliveries_avok_key ON public.telegram_deliveries
              (workspace_id, integration_setting_id, avok_key)
              WHERE avok_key IS NOT NULL;

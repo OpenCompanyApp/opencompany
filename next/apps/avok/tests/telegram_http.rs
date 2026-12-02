@@ -371,7 +371,7 @@ fn telegram_message(update_id: u64, message_id: u64, actor: u64, text: &str) -> 
 }
 
 /// Wait for the expected jobs to be reservable and for any scheduled
-/// delivery to have passed its own (second-precision) retry deadline.
+/// delivery to have passed its own retry deadline.
 async fn wait_for_queue(db: &support::ScratchDatabase, expected: i64) {
     tokio::time::timeout(Duration::from_secs(15), async {
         let mut tick = tokio::time::interval(Duration::from_millis(50));
