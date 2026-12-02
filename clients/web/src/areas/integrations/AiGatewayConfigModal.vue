@@ -71,9 +71,9 @@
 
           <div v-else-if="groupedModels.length === 0" class="text-sm text-neutral-500 dark:text-neutral-400">
             <p>No AI models configured.</p>
-            <a :href="integrationsUrl()" class="text-neutral-900 dark:text-white underline hover:no-underline mt-1 inline-block">
+            <RouterLink :to="{ name: 'integrations', query: { category: 'ai-models' } }" class="text-neutral-900 dark:text-white underline hover:no-underline mt-1 inline-block">
               Configure integrations
-            </a>
+            </RouterLink>
           </div>
 
           <template v-else>
@@ -278,26 +278,22 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue'
-import {
-  apiKeys as aiGatewayApiKeys,
-  config as aiGatewayConfig,
-  createApiKey,
-  deleteApiKey,
-  updateConfig,
-} from '@/actions/App/Http/Controllers/Api/AiGatewayController'
-import { enabledModels } from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import Modal from '@/Components/shared/Modal.vue'
-import Button from '@/Components/shared/Button.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import { useWorkspace } from '@/composables/useWorkspace'
-import { wayfinderRequest } from '@/utils/wayfinder'
+import Modal from '@/components/shared/Modal.vue'
+import Button from '@/components/shared/Button.vue'
+import Icon from '@/components/shared/Icon.vue'
+import type { components } from '@/api/schema'
+import { useIntegrationQueries } from './queries'
+import { useIntegrationMutations } from './mutations'
 
-const { integrationsUrl } = useWorkspace()
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
+
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
 const emit = defineEmits<{
   saved: [{ enabled: boolean; configured: boolean }]
+  keysChanged: []
 }>()
 
 interface AvailableModel {
@@ -316,24 +312,6 @@ interface ModelGroup {
   models: AvailableModel[]
 }
 
-interface ApiKeyEntry {
-  id: string
-  name: string
-  masked_key: string
-  last_used_at: string | null
-  expires_at: string | null
-  created_at: string
-}
-
-interface AiGatewayConfigResponse {
-  enabled: boolean
-  enabled_models?: string[]
-}
-
-interface ApiKeyCreatedResponse {
-  key: string
-}
-
 // Config state
 const config = reactive({
   enabled: false,
@@ -347,7 +325,7 @@ const loadingConfig = ref(false)
 const expandedProviders = ref(new Set<string>())
 
 // API Keys
-const apiKeys = ref<ApiKeyEntry[]>([])
+const apiKeys = ref<components['schemas']['GatewayKey'][] >([])
 const showCreateKey = ref(false)
 const newKeyName = ref('')
 const isCreatingKey = ref(false)
@@ -406,9 +384,9 @@ const toggleModel = (modelId: string) => {
 
 // Load data when modal opens
 watch(isOpen, async (open) => {
+  newlyCreatedKey.value = ''
   if (open) {
     errorMessage.value = ''
-    newlyCreatedKey.value = ''
     await Promise.all([loadConfig(), loadModels(), loadApiKeys()])
 
     // Auto-expand providers with selected models
@@ -424,7 +402,7 @@ watch(isOpen, async (open) => {
 const loadConfig = async () => {
   loadingConfig.value = true
   try {
-    const { data } = await wayfinderRequest<AiGatewayConfigResponse>(aiGatewayConfig())
+    const data = await queries.gatewaySettings()
     config.enabled = data.enabled
     config.enabled_models = data.enabled_models || []
   } catch (error) {
@@ -437,8 +415,7 @@ const loadConfig = async () => {
 const loadModels = async () => {
   loadingModels.value = true
   try {
-    const { data } = await wayfinderRequest<AvailableModel[]>(enabledModels())
-    availableModels.value = data
+    availableModels.value = (await queries.enabledModels()).map(model => ({ ...model, providerName: model.provider_name }))
   } catch (error) {
     console.error('Failed to load models:', error)
   } finally {
@@ -448,8 +425,7 @@ const loadModels = async () => {
 
 const loadApiKeys = async () => {
   try {
-    const { data } = await wayfinderRequest<ApiKeyEntry[]>(aiGatewayApiKeys())
-    apiKeys.value = data
+    apiKeys.value = await queries.gatewayKeys()
   } catch (error) {
     console.error('Failed to load API keys:', error)
   }
@@ -460,15 +436,10 @@ const save = async () => {
   errorMessage.value = ''
 
   try {
-    await wayfinderRequest(updateConfig(), {
-      data: {
-        enabled: config.enabled,
-        enabled_models: config.enabled_models,
-      },
-    })
+    await mutations.updateGateway({ enabled: config.enabled, enabled_models: [...config.enabled_models] })
     emit('saved', { enabled: config.enabled, configured: true })
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.message || 'Failed to save configuration'
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to save configuration.'
   } finally {
     isSaving.value = false
   }
@@ -481,17 +452,14 @@ const createKey = async () => {
   errorMessage.value = ''
 
   try {
-    const { data } = await wayfinderRequest<ApiKeyCreatedResponse>(createApiKey(), {
-      data: {
-        name: newKeyName.value.trim(),
-      },
-    })
+    const data = await mutations.issueKey({ name: newKeyName.value.trim() })
     newlyCreatedKey.value = data.key
     showCreateKey.value = false
     newKeyName.value = ''
     await loadApiKeys()
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.message || 'Failed to create API key'
+    emit('keysChanged')
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to create API key.'
   } finally {
     isCreatingKey.value = false
   }
@@ -499,10 +467,11 @@ const createKey = async () => {
 
 const revokeKey = async (id: string) => {
   try {
-    await wayfinderRequest(deleteApiKey(id))
+    await mutations.revokeKey(id)
     apiKeys.value = apiKeys.value.filter(k => k.id !== id)
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.message || 'Failed to revoke key'
+    emit('keysChanged')
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to revoke key.'
   }
 }
 

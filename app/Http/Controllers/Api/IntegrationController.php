@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Chat\Telegram\Application\TelegramAdministration;
 use App\Domain\Chat\Telegram\Application\TelegramSetupService;
 use App\Domain\Integrations\Application\ManageIntegrationSettings;
+use App\Domain\Integrations\Application\ManageProviderSettings;
 use App\Http\Controllers\Controller;
 use App\Models\IntegrationSetting;
-use App\Models\TelegramConversation;
 use App\Models\TelegramDelivery;
 use App\Models\TelegramIntegrationProfile;
-use App\Models\UserExternalIdentity;
 use App\Services\Ai\ModelCatalog;
 use App\Services\Ai\ModelRuntimeCatalog;
 use App\Services\Integrations\IntegrationAccountResolver;
@@ -17,7 +17,6 @@ use App\Services\Integrations\IntegrationConfigResolver;
 use App\Services\Integrations\IntegrationConnectionTester;
 use App\Services\Integrations\IntegrationDirectory;
 use App\Services\Integrations\IntegrationIdentity;
-use App\Services\TelegramService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -268,68 +267,27 @@ class IntegrationController extends Controller
      */
     public function sendTelegramTestMessage(Request $request): JsonResponse
     {
-        $setting = $this->telegramSetting();
-        $target = $this->telegramTestTarget($request, $setting);
+        $result = app(TelegramAdministration::class)->sendTest($request->user(), $this->telegramSetting());
 
-        if (! $target) {
+        if ($result === null) {
             return response()->json([
                 'success' => false,
                 'error' => 'No linked Telegram identity or private Telegram conversation is available for a test send.',
             ], 422);
         }
 
-        $text = 'OpenCompany Telegram test '.now()->format('Y-m-d H:i:s T');
-        $delivery = TelegramDelivery::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => $setting->workspace_id,
-            'integration_setting_id' => $setting->id,
-            'chat_id' => $target['chat_id'],
-            'topic_id' => $target['topic_id'],
-            'direct_messages_topic_id' => $target['direct_messages_topic_id'],
-            'parse_mode' => 'HTML',
-            'renderer_version' => 'telegram-admin-test-send:v1',
-            'status' => 'pending',
-            'request_payload' => [
-                'method' => 'sendMessage',
-                'text' => $text,
-                'target' => $target['kind'],
-            ],
-        ]);
-
-        try {
-            $result = app(TelegramService::class)->sendMessage(
-                $target['chat_id'],
-                htmlspecialchars($text, ENT_QUOTES, 'UTF-8'),
-                messageThreadId: TelegramService::messageThreadIdForTopic($target['topic_id']),
-                directMessagesTopicId: TelegramService::directMessagesTopicId($target['direct_messages_topic_id']),
-            );
-
-            $delivery->update([
-                'status' => 'sent',
-                'telegram_message_id' => isset($result['message_id']) ? (string) $result['message_id'] : null,
-                'response_payload' => $result,
-                'attempts' => 1,
-                'sent_at' => now(),
-            ]);
-        } catch (\Throwable $e) {
-            $delivery->update([
-                'status' => 'failed',
-                'provider_error_code' => $e::class,
-                'provider_error_message' => Str::limit($e->getMessage(), 2000),
-                'attempts' => 1,
-            ]);
-
+        if ($result['error'] !== null) {
             return response()->json([
                 'success' => false,
-                'error' => Str::limit($e->getMessage(), 300),
-                'delivery' => $this->serializeTelegramDelivery($delivery->fresh()),
+                'error' => $result['error'],
+                'delivery' => $this->serializeTelegramDelivery($result['delivery']),
             ], 422);
         }
 
         return response()->json([
             'success' => true,
-            'target' => $target['label'],
-            'delivery' => $this->serializeTelegramDelivery($delivery->fresh()),
+            'target' => $result['target'],
+            'delivery' => $this->serializeTelegramDelivery($result['delivery']),
         ]);
     }
 
@@ -412,60 +370,7 @@ class IntegrationController extends Controller
 
     private function telegramSetting(): IntegrationSetting
     {
-        return IntegrationSetting::forWorkspace()
-            ->where('integration_id', 'telegram')
-            ->where('enabled', true)
-            ->firstOrFail();
-    }
-
-    /**
-     * @return array{kind: string, label: string, chat_id: string, topic_id: ?string, direct_messages_topic_id: ?string}|null
-     */
-    private function telegramTestTarget(Request $request, IntegrationSetting $setting): ?array
-    {
-        $user = $request->user();
-
-        if ($user) {
-            $identity = UserExternalIdentity::query()
-                ->where('provider', 'telegram')
-                ->where('user_id', $user->id)
-                ->first();
-
-            if ($identity) {
-                $conversation = TelegramConversation::where('workspace_id', $setting->workspace_id)
-                    ->where('integration_setting_id', $setting->id)
-                    ->where('chat_type', 'private')
-                    ->where('chat_id', $identity->external_id)
-                    ->first();
-
-                return [
-                    'kind' => 'linked_identity',
-                    'label' => $identity->display_name ?: 'linked Telegram identity',
-                    'chat_id' => $identity->external_id,
-                    'topic_id' => $conversation?->topic_id,
-                    'direct_messages_topic_id' => $conversation?->direct_messages_topic_id,
-                ];
-            }
-        }
-
-        $conversation = TelegramConversation::where('workspace_id', $setting->workspace_id)
-            ->where('integration_setting_id', $setting->id)
-            ->where('chat_type', 'private')
-            ->latest('last_seen_at')
-            ->latest()
-            ->first();
-
-        if (! $conversation) {
-            return null;
-        }
-
-        return [
-            'kind' => 'recent_private_conversation',
-            'label' => $conversation->title ?: 'recent private conversation',
-            'chat_id' => $conversation->chat_id,
-            'topic_id' => $conversation->topic_id,
-            'direct_messages_topic_id' => $conversation->direct_messages_topic_id,
-        ];
+        return app(TelegramAdministration::class)->setting();
     }
 
     /**
@@ -577,22 +482,13 @@ class IntegrationController extends Controller
         $id = IntegrationIdentity::rawId($id);
 
         try {
-            $models = app(ModelRuntimeCatalog::class)->fetchProviderModels($id);
+            $models = app(ManageProviderSettings::class)->refreshModels($id);
 
             if (empty($models)) {
                 return response()->json([
                     'success' => false,
                     'error' => 'No models returned from provider',
                 ], 400);
-            }
-
-            // Persist fetched model names as a workspace override so dropdowns
-            // can show the provider's current model set without refetching on
-            // every page load.
-            $setting = app(IntegrationAccountResolver::class)->findSetting($id);
-            if ($setting) {
-                $setting->setConfigValue('models', $models);
-                $setting->save();
             }
 
             return response()->json([

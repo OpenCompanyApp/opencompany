@@ -87,7 +87,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import Icon from '@/Components/shared/Icon.vue'
+import Icon from '@/components/shared/Icon.vue'
 
 export interface Integration {
   id: string
@@ -96,14 +96,9 @@ export interface Integration {
   description: string
   category?: string
   configId?: string
-  cardKey?: string
-  entryType?: 'ai_provider' | 'integration' | 'chat' | 'static' | 'mcp'
-  source?: string
   installed: boolean
   badge?: string
   configured?: boolean
-  enabled?: boolean
-  runnable?: boolean
   configurable?: boolean
   type?: 'native' | 'mcp'
   url?: string
@@ -117,10 +112,9 @@ export interface Integration {
   }
 }
 
-// IntegrationCard is intentionally action-oriented: AI providers, static
-// config entries (chat adapters, web providers) and MCP servers all share the
-// same card shell but emit different page-level actions. Entries come from the
-// app-owned /api/integrations directory only; the package catalog is gone.
+// The page maps v1 provider and MCP resources to this shared card view.
+// Configuration behavior stays with the page because each resource has a
+// different edit flow.
 const props = defineProps<{
   integration: Integration
 }>()

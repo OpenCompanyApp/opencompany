@@ -26,8 +26,9 @@ class WorkspaceSettings
         // Detect if the embedding model is being changed
         $embeddingModelChanged = false;
         if ($category === 'memory' && isset($filtered['memory_embedding_model'])) {
-            $currentModel = AppSetting::getValue('memory_embedding_model');
-            if ($currentModel !== null && $currentModel !== $filtered['memory_embedding_model']) {
+            // Documents may already have vectors from the default before anyone saves an override.
+            $currentModel = AppSetting::getValue('memory_embedding_model') ?? $defaults['memory']['memory_embedding_model'];
+            if ($currentModel !== $filtered['memory_embedding_model']) {
                 $embeddingModelChanged = true;
             }
         }

@@ -3,7 +3,9 @@
 namespace App\Services\Integrations;
 
 use App\Models\IntegrationSetting;
+use App\Models\Workspace;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reads and writes workspace integration configuration.
@@ -175,43 +177,37 @@ class IntegrationConfigResolver
      */
     private function updateStatic(Request $request, string $id, array $info, ?string $account): array
     {
-        $setting = $this->accounts->findOrNewSetting($id, $account);
-        $config = $setting->config ?? [];
-
         if ($configFields = ($info['config_fields'] ?? null)) {
-            $setting->config = $this->writeSchemaConfig($request, self::buildStaticConfigSchema($configFields), $config);
-            $setting->enabled = $request->input('enabled', true);
-            $setting->save();
+            $data = $request->only(array_keys($configFields));
+            foreach ($configFields as $key => $field) {
+                if ($field['type'] === 'oauth_connect'
+                    || ($field['type'] === 'secret' && (empty($data[$key]) || str_contains($data[$key], '*')))) {
+                    unset($data[$key]);
+                }
+            }
 
-            return [
-                'success' => true,
-                'enabled' => $setting->enabled,
-                'configured' => $setting->hasValidConfig(),
-            ];
-        }
+            $setting = $this->save($id, $account, $request->boolean('enabled', true), $data);
+        } else {
+            $request->validate([
+                'apiKey' => 'nullable|string',
+                'url' => 'nullable|string|url',
+                'defaultModel' => 'nullable|string',
+                'enabled' => 'nullable|boolean',
+            ]);
 
-        $request->validate([
-            'apiKey' => 'nullable|string',
-            'url' => 'nullable|string|url',
-            'defaultModel' => 'nullable|string',
-            'enabled' => 'nullable|boolean',
-        ]);
+            $data = [];
+            if ($request->input('apiKey') && ! str_contains($request->input('apiKey'), '*')) {
+                $data['api_key'] = $request->input('apiKey');
+            }
+            if ($request->has('url')) {
+                $data['url'] = $request->input('url') ?: ($info['default_url'] ?? '');
+            }
+            if ($request->has('defaultModel')) {
+                $data['default_model'] = $request->input('defaultModel');
+            }
 
-        if ($request->has('apiKey') && $request->input('apiKey') && ! str_contains($request->input('apiKey'), '*')) {
-            $config['api_key'] = $request->input('apiKey');
+            $setting = $this->save($id, $account, $request->has('enabled') ? $request->boolean('enabled') : null, $data);
         }
-        if ($request->has('url')) {
-            $config['url'] = $request->input('url') ?: ($info['default_url'] ?? '');
-        }
-        if ($request->has('defaultModel')) {
-            $config['default_model'] = $request->input('defaultModel');
-        }
-
-        $setting->config = $config;
-        if ($request->has('enabled')) {
-            $setting->enabled = $request->input('enabled');
-        }
-        $setting->save();
 
         return [
             'success' => true,
@@ -221,35 +217,26 @@ class IntegrationConfigResolver
     }
 
     /**
-     * @param  list<array<string, mixed>>  $schema
-     * @param  array<string, mixed>  $config
-     * @return array<string, mixed>
+     * Merge validated fields into a workspace account. Omitted credentials stay
+     * in place. An explicit null removes the override and restores defaults.
+     *
+     * @param  array<string, mixed>  $data
      */
-    private function writeSchemaConfig(Request $request, array $schema, array $config): array
+    public function save(string $id, ?string $account, ?bool $enabled, array $data, bool $requireExisting = false): IntegrationSetting
     {
-        foreach ($schema as $field) {
-            $key = $field['key'];
-            if (! $request->has($key)) {
-                continue;
+        return DB::transaction(function () use ($id, $account, $enabled, $data, $requireExisting): IntegrationSetting {
+            // Alias creation and default selection share this lock with v1
+            // account commands, so a save cannot recreate a stale default.
+            Workspace::query()->lockForUpdate()->findOrFail(workspace()->id);
+            $setting = $this->accounts->findOrNewSetting($id, $account);
+            abort_if($requireExisting && ! $setting->exists, 404);
+            $setting->config = array_replace($setting->config ?? [], $data);
+            if ($enabled !== null) {
+                $setting->enabled = $enabled;
             }
+            $setting->save();
 
-            if ($field['type'] === 'oauth_connect') {
-                continue;
-            }
-
-            if ($field['type'] === 'secret') {
-                $value = $request->input($key);
-                if (! $value || str_contains($value, '*')) {
-                    // Masked/blank secrets mean "keep the stored value." This
-                    // avoids overwriting working credentials with UI masks.
-                    continue;
-                }
-            }
-
-            $config[$key] = $request->input($key, $field['default'] ?? null);
-        }
-
-        return $config;
+            return $setting;
+        });
     }
-
 }

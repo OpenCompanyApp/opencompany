@@ -4,7 +4,6 @@ namespace App\Services\Ai;
 
 use App\Domain\Ai\Codex\CodexOAuthService;
 use App\Models\IntegrationSetting;
-use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -170,63 +169,74 @@ class ModelRuntimeCatalog
         }
     }
 
-    public function pullOllamaModel(string $model): StreamedResponse
+    /**
+     * Relay Ollama's newline-delimited progress as SSE. The stream terminates
+     * only on explicit provider success or failure, including premature EOF.
+     */
+    public function pullOllamaModel(string $model, bool $redactErrors = false): StreamedResponse
     {
         $url = config('ai.providers.ollama.url', 'http://localhost:11434');
 
-        return response()->stream(function () use ($model, $url) {
+        return response()->stream(function () use ($model, $url, $redactErrors): void {
             try {
-                $response = (new Client)->post($url.'/api/pull', [
-                    'json' => ['model' => $model, 'stream' => true],
-                    'stream' => true,
-                    'timeout' => 600,
-                    'connect_timeout' => 10,
-                ]);
-
-                $body = $response->getBody();
+                $body = Http::connectTimeout(10)->timeout(600)->withOptions(['stream' => true])
+                    ->post($url.'/api/pull', ['model' => $model, 'stream' => true])
+                    ->throw()->toPsrResponse()->getBody();
                 $buffer = '';
 
-                while (! $body->eof()) {
+                while (! connection_aborted()) {
                     $buffer .= $body->read(8192);
+                    $finished = $body->eof();
+                    // The final upstream record may end at EOF without a newline.
+                    if ($finished && $buffer !== '' && ! str_ends_with($buffer, "\n")) {
+                        $buffer .= "\n";
+                    }
 
-                    while (($newlinePos = strpos($buffer, "\n")) !== false) {
-                        $line = trim(substr($buffer, 0, $newlinePos));
-                        $buffer = substr($buffer, $newlinePos + 1);
-
+                    while (($newline = strpos($buffer, "\n")) !== false) {
+                        $line = trim(substr($buffer, 0, $newline));
+                        $buffer = substr($buffer, $newline + 1);
                         if ($line === '') {
                             continue;
                         }
 
-                        $data = json_decode($line, true);
-                        if (! is_array($data)) {
-                            continue;
+                        $data = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                        if (isset($data['error'])) {
+                            throw new \RuntimeException((string) $data['error']);
+                        }
+                        if (! is_string($data['status'] ?? null)) {
+                            throw new \RuntimeException('Ollama returned an invalid progress frame.');
                         }
 
-                        $event = ['status' => $data['status'] ?? ''];
-                        if (isset($data['completed'], $data['total']) && $data['total'] > 0) {
+                        $event = ['status' => $data['status']];
+                        if (is_int($data['completed'] ?? null) && is_int($data['total'] ?? null)
+                            && $data['completed'] >= 0 && $data['total'] > 0) {
                             $event['completed'] = $data['completed'];
                             $event['total'] = $data['total'];
                             $event['percent'] = min(100, (int) round($data['completed'] / $data['total'] * 100));
                         }
 
-                        if (($data['status'] ?? '') === 'success') {
-                            $event['done'] = true;
-                            $event['success'] = true;
-                        }
+                        if ($data['status'] === 'success') {
+                            $this->sendOllamaEvent($event + ['done' => true, 'success' => true]);
 
-                        echo 'data: '.json_encode($event)."\n\n";
-                        ob_flush();
-                        flush();
+                            return;
+                        }
+                        $this->sendOllamaEvent($event);
+                    }
+
+                    if (strlen($buffer) > 65536) {
+                        throw new \RuntimeException('Ollama returned an oversized progress frame.');
+                    }
+                    if ($finished) {
+                        break;
                     }
                 }
 
-                echo 'data: '.json_encode(['done' => true, 'success' => true])."\n\n";
-                ob_flush();
-                flush();
+                if (! connection_aborted()) {
+                    throw new \RuntimeException('The Ollama model pull closed before completion.');
+                }
             } catch (\Throwable $e) {
-                echo 'data: '.json_encode(['done' => true, 'success' => false, 'error' => $e->getMessage()])."\n\n";
-                ob_flush();
-                flush();
+                $message = $redactErrors ? 'Ollama could not complete the model pull.' : $e->getMessage();
+                $this->sendOllamaEvent(['done' => true, 'success' => false, 'error' => $message]);
             }
         }, 200, [
             'Content-Type' => 'text/event-stream',
@@ -234,6 +244,16 @@ class ModelRuntimeCatalog
             'Connection' => 'keep-alive',
             'X-Accel-Buffering' => 'no',
         ]);
+    }
+
+    /** @param  array<string, string|int|bool>  $event */
+    private function sendOllamaEvent(array $event): void
+    {
+        echo 'data: '.json_encode($event, JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)."\n\n";
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+        flush();
     }
 
     /**

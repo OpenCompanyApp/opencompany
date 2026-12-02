@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Ai\Codex\CodexOAuthService;
 use App\Domain\Ai\Codex\CodexTokenStore;
+use App\Domain\Integrations\Application\ManageCodexConnection;
 use App\Http\Controllers\Controller;
 use App\Models\IntegrationSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
 
 class CodexAuthController extends Controller
 {
@@ -101,11 +101,9 @@ class CodexAuthController extends Controller
     /**
      * Test the Codex connection by sending a minimal request.
      */
-    public function test(CodexOAuthService $oauthService): JsonResponse
+    public function test(CodexOAuthService $oauthService, ManageCodexConnection $connection): JsonResponse
     {
-        $token = $oauthService->getAccessToken();
-
-        if (! $token) {
+        if (! $oauthService->getAccessToken()) {
             return response()->json([
                 'success' => false,
                 'error' => 'Not authenticated. Please log in first.',
@@ -113,19 +111,8 @@ class CodexAuthController extends Controller
         }
 
         try {
-            $available = IntegrationSetting::getAvailableIntegrations();
-            $model = array_key_first($available['codex']['models'] ?? []) ?? 'gpt-5.3-codex';
-
-            $response = Http::withToken($token)
-                ->withHeaders(array_filter([
-                    'ChatGPT-Account-Id' => $oauthService->getAccountId(),
-                ]))
-                ->timeout(30)
-                ->post(config('codex.url', 'https://chatgpt.com/backend-api/codex').'/responses', [
-                    'model' => $model,
-                    'input' => 'Say "Connection successful" in exactly those two words.',
-                    'max_output_tokens' => 20,
-                ]);
+            $response = $connection->probe();
+            $model = $connection->probeModel();
 
             if ($response->successful()) {
                 return response()->json([

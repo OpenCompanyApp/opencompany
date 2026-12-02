@@ -6,10 +6,9 @@ use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Authorization\Engine\PolicyEngine;
 use App\Http\Controllers\Controller;
 use App\Models\AiGatewayApiKey;
-use App\Models\IntegrationSetting;
+use App\Domain\Integrations\Application\ManageAiGateway;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /**
@@ -30,17 +29,16 @@ use Illuminate\Validation\Rule;
  */
 class AiGatewayController extends Controller
 {
-    public function __construct(private readonly AuthorizationService $authorization) {}
+    public function __construct(
+        private readonly AuthorizationService $authorization,
+        private readonly ManageAiGateway $gateway,
+    ) {}
 
     public function config(Request $request): JsonResponse
     {
         $this->authorization->authorize($request->user(), 'ai_gateway.manage', workspace());
-        $setting = IntegrationSetting::forWorkspace()->where('integration_id', 'ai-gateway')->first();
 
-        return response()->json([
-            'enabled' => $setting->enabled ?? false,
-            'enabled_models' => $setting?->getConfigValue('enabled_models', []) ?? [],
-        ]);
+        return response()->json($this->gateway->settings());
     }
 
     public function updateConfig(Request $request): JsonResponse
@@ -52,39 +50,14 @@ class AiGatewayController extends Controller
             'enabled_models.*' => 'string',
         ]);
 
-        $setting = IntegrationSetting::forWorkspace()->where('integration_id', 'ai-gateway')->first();
-
-        if (! $setting) {
-            $setting = IntegrationSetting::create([
-                'id' => Str::uuid()->toString(),
-                'workspace_id' => workspace()->id,
-                'integration_id' => 'ai-gateway',
-                'enabled' => $validated['enabled'],
-                'config' => ['enabled_models' => $validated['enabled_models']],
-            ]);
-        } else {
-            $setting->update([
-                'enabled' => $validated['enabled'],
-                'config' => array_merge($setting->config ?? [], [
-                    'enabled_models' => $validated['enabled_models'],
-                ]),
-            ]);
-        }
-
-        return response()->json([
-            'enabled' => $setting->enabled,
-            'enabled_models' => $setting->getConfigValue('enabled_models', []),
-        ]);
+        return response()->json($this->gateway->updateSettings($validated));
     }
 
     public function apiKeys(Request $request): JsonResponse
     {
         $this->authorization->authorize($request->user(), 'ai_gateway.manage', workspace());
 
-        $keys = AiGatewayApiKey::forWorkspace()
-            ->when(! $request->boolean('include_revoked'), fn ($query) => $query->whereNull('revoked_at'))
-            ->orderByDesc('created_at')
-            ->get();
+        $keys = $this->gateway->keys($request->boolean('include_revoked'))->get();
 
         return response()->json($keys->map(fn (AiGatewayApiKey $key) => $this->present($key)));
     }
@@ -111,36 +84,7 @@ class AiGatewayController extends Controller
             'scopes.models.*' => 'string|max:255',
         ]);
 
-        $expiresAt = isset($validated['expires_at'])
-            ? \Illuminate\Support\Carbon::parse($validated['expires_at'])
-            : now()->addDays((int) ($validated['expires_in_days'] ?? config('authorization.ai_gateway.default_key_days', 90)));
-        if ($expiresAt->greaterThan(now()->addDays($maxDays))) {
-            return response()->json([
-                'message' => "API keys can live at most {$maxDays} days.",
-                'errors' => ['expires_at' => ["API keys can live at most {$maxDays} days."]],
-            ], 422);
-        }
-
-        $full = AiGatewayApiKey::fullScopes();
-        $scopes = [
-            'actions' => array_values(array_unique($validated['scopes']['actions'] ?? $full['actions'])),
-            'models' => array_values(array_unique($validated['scopes']['models'] ?? $full['models'])),
-        ];
-
-        $result = AiGatewayApiKey::generateKey(
-            $validated['name'],
-            expiresAt: $expiresAt,
-            scopes: $scopes,
-            createdByUserId: (string) $request->user()->id,
-        );
-
-        // Ledger: identifiers and scopes only; never the plaintext key.
-        $this->authorization->recordChange($request->user(), workspace(), 'ai_gateway.key.create', ['type' => 'ai_gateway_key', 'id' => $result['key']->id], [
-            'key_name' => $result['key']->name,
-            'key_prefix' => $result['key']->key_prefix,
-            'expires_at' => $result['key']->expires_at?->toIso8601String(),
-            'scopes' => $scopes,
-        ]);
+        $result = $this->gateway->issue($request->user(), $validated);
 
         return response()->json([
             ...$this->present($result['key']),
@@ -153,13 +97,7 @@ class AiGatewayController extends Controller
     {
         $this->authorization->authorize($request->user(), 'ai_gateway.manage', workspace());
 
-        $key = AiGatewayApiKey::forWorkspace()->whereNull('revoked_at')->findOrFail($id);
-        $key->update(['revoked_at' => now()]);
-
-        $this->authorization->recordChange($request->user(), workspace(), 'ai_gateway.key.revoke', ['type' => 'ai_gateway_key', 'id' => $key->id], [
-            'key_name' => $key->name,
-            'key_prefix' => $key->key_prefix,
-        ]);
+        $this->gateway->revoke($request->user(), $id);
 
         return response()->json(['message' => 'API key revoked.']);
     }

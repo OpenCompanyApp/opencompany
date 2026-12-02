@@ -1,25 +1,29 @@
 <template>
-  <div class="h-full overflow-hidden flex flex-col">
+  <div v-if="!isAdmin" class="max-w-6xl mx-auto w-full p-4 md:p-6">
+    <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
+    <p class="mt-1 text-sm text-neutral-500 dark:text-neutral-400">Workspace admins manage integration settings.</p>
+  </div>
+  <div v-else class="h-full overflow-hidden flex flex-col">
     <div class="max-w-6xl mx-auto w-full p-4 md:p-6 flex flex-col flex-1 min-h-0">
       <!-- Header -->
       <header class="mb-4 md:mb-6 shrink-0">
         <div class="flex items-center justify-between">
           <h1 class="text-xl font-semibold text-neutral-900 dark:text-white">Integrations</h1>
           <div class="flex items-center gap-1">
-            <Link
-              :href="developerToolsUrl()"
+            <RouterLink
+              :to="{ name: 'developer-tools' }"
               class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
             >
               <Icon name="ph:code" class="w-3.5 h-3.5" />
               Tool Catalog
-            </Link>
-            <Link
-              :href="developerCodeConsoleUrl()"
+            </RouterLink>
+            <RouterLink
+              :to="{ name: 'developer-code-console' }"
               class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md transition-colors"
             >
               <Icon name="ph:terminal" class="w-3.5 h-3.5" />
               Code Console
-            </Link>
+            </RouterLink>
           </div>
         </div>
         <p class="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
@@ -111,6 +115,21 @@
               <Icon name="ph:plugs-connected" class="w-3.5 h-3.5" />
               MCP
             </button>
+            <button
+              type="button"
+              :aria-pressed="activeCategory === 'memory' && !searchQuery"
+              :class="[
+                'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-full whitespace-nowrap shrink-0',
+                activeCategory === 'memory' && !searchQuery
+                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+              ]"
+              @click="setCategory('memory')"
+            >
+              <Icon name="ph:brain" class="w-4 h-4 shrink-0" />
+              Memory
+            </button>
+
             <button
               type="button"
               class="ai-gateway-btn flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0"
@@ -219,6 +238,21 @@
             <span v-if="mcpCategory" class="ml-auto text-[10px] opacity-60">{{ mcpCategory.integrations.length }}</span>
           </button>
 
+          <button
+            type="button"
+            :aria-pressed="activeCategory === 'memory' && !searchQuery"
+            :class="[
+              'flex items-center gap-2 px-3 py-1.5 text-xs font-medium transition-colors rounded-md w-full text-left',
+              activeCategory === 'memory' && !searchQuery
+                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-900'
+                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800',
+            ]"
+            @click="setCategory('memory')"
+          >
+            <Icon name="ph:brain" class="w-4 h-4 shrink-0" />
+            Memory
+          </button>
+
           <!-- AI Gateway -->
           <button
             type="button"
@@ -243,6 +277,18 @@
 
         <!-- Main Content -->
         <main class="flex-1 min-w-0 overflow-y-auto">
+          <div
+            v-if="integrationStatusError && activeCategory !== 'memory'"
+            role="alert"
+            class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
+          >
+            {{ integrationStatusError }}
+            <button type="button" class="shrink-0 underline" @click="loadIntegrationStatus">Retry</button>
+          </div>
+          <p v-if="loadingDirectory && activeCategory !== 'memory'" role="status" class="mb-4 text-sm text-neutral-500 dark:text-neutral-400">
+            Loading integrations…
+          </p>
+
           <!-- Search Results -->
           <template v-if="searchQuery">
             <div class="mb-4">
@@ -265,11 +311,13 @@
               />
             </div>
 
-            <div v-else class="text-center py-16">
+            <div v-else-if="!loadingDirectory && !integrationStatusError" class="text-center py-16">
               <Icon name="ph:magnifying-glass" class="w-10 h-10 text-neutral-300 dark:text-neutral-600 mx-auto mb-3" />
               <p class="text-sm text-neutral-500 dark:text-neutral-400">No integrations match your search</p>
             </div>
           </template>
+
+          <MemoryPanel v-else-if="activeCategory === 'memory'" />
 
           <!-- Installed View -->
           <template v-else-if="activeCategory === 'installed'">
@@ -277,14 +325,7 @@
             <section class="mb-8">
               <h2 class="text-sm font-medium text-neutral-900 dark:text-white mb-3">Connected Services</h2>
 
-              <div
-                v-if="integrationStatusError"
-                class="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800/70 dark:bg-red-950/30 dark:text-red-300"
-              >
-                {{ integrationStatusError }}
-              </div>
-
-              <div v-if="!integrationStatusError && connectedServices.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+              <div v-if="connectedServices.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
                 <IntegrationCard
                   v-for="service in installedIntegrations"
                   :key="service.id"
@@ -295,7 +336,7 @@
                 />
               </div>
 
-              <div v-else-if="!integrationStatusError" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center mb-6">
+              <div v-else-if="!loadingDirectory && !integrationStatusError" class="rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-8 text-center mb-6">
                 <Icon name="ph:plugs-connected" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
                 <p class="text-sm text-neutral-500 dark:text-neutral-400">No connected services</p>
                 <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
@@ -502,15 +543,16 @@
                     <div class="flex-1 min-w-0">
                       <p class="text-sm font-medium text-neutral-900 dark:text-white">{{ key.name }}</p>
                       <p class="text-xs text-neutral-500 dark:text-neutral-400 mt-1 font-mono">
-                        {{ key.maskedKey }}
+                        {{ key.masked_key }}
                       </p>
                       <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">
-                        Created {{ key.createdAt }} · Last used {{ key.lastUsed || 'Never' }}
+                        Created {{ formatRelativeDate(key.created_at) }} · Last used {{ key.last_used_at ? formatRelativeDate(key.last_used_at) : 'Never' }}
                       </p>
                     </div>
                     <button
                       type="button"
                       class="p-1.5 text-neutral-400 hover:text-red-500 transition-colors shrink-0"
+                      :aria-label="`Revoke ${key.name}`"
                       @click="revokeApiKey(key.id)"
                     >
                       <Icon name="ph:trash" class="w-4 h-4" />
@@ -628,113 +670,77 @@
     <ProviderConfigModal
       v-model:open="showProviderConfigModal"
       :integration-id="activeProviderId"
-      @saved="handleProviderSaved"
+      @saved="loadIntegrationStatus"
     />
 
     <!-- Codex Config Modal -->
     <CodexConfigModal
       v-model:open="showCodexConfigModal"
-      @saved="handleCodexSaved"
+      @saved="loadIntegrationStatus"
     />
 
     <!-- Dynamic Config Modal (static config_fields entries: chat platforms, web providers) -->
     <DynamicConfigModal
       v-model:open="showDynamicConfigModal"
       :integration-id="dynamicIntegrationId"
+      :kind="dynamicKind"
       :schema="dynamicConfigSchema"
       :meta="dynamicIntegrationMeta"
-      @saved="handleDynamicSaved"
+      @saved="loadIntegrationStatus"
     />
 
     <!-- AI Gateway Config Modal -->
     <AiGatewayConfigModal
       v-model:open="showAiGatewayConfigModal"
-      @saved="handleAiGatewaySaved"
+      @keys-changed="loadApiKeys"
     />
 
     <!-- MCP Server Config Modal -->
     <McpConfigModal
       v-model:open="showMcpConfigModal"
       :server-id="activeMcpServerId"
-      @saved="handleMcpSaved"
-      @deleted="handleMcpDeleted"
+      @saved="loadMcpServers"
+      @deleted="loadMcpServers"
     />
 
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import { apiKeys as aiGatewayApiKeys, deleteApiKey } from '@/actions/App/Http/Controllers/Api/AiGatewayController'
-import {
-  index as integrationsIndex,
-  rotateTelegramWebhookSecret,
-  sendTelegramTestMessage,
-  showConfig as showIntegrationConfig,
-  setupWebhook as setupIntegrationWebhook,
-  syncTelegramBotProfile as syncTelegramBotProfileAction,
-  telegramHealthCheck,
-  toggle as toggleIntegration,
-} from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import {
-  index as telegramOperationsIndex,
-  repair as repairTelegramOperations,
-  replayReceipt as replayTelegramReceiptAction,
-  retryDelivery as retryTelegramDeliveryAction,
-} from '@/actions/App/Http/Controllers/Api/TelegramOperationsController'
-import { destroy as destroyMcpServer, store as storeMcpServer } from '@/actions/App/Http/Controllers/Api/McpServerController'
-import Icon from '@/Components/shared/Icon.vue'
-import { useWorkspace } from '@/composables/useWorkspace'
-import Modal from '@/Components/shared/Modal.vue'
-import IntegrationCard from '@/Components/integrations/IntegrationCard.vue'
-import ProviderConfigModal from '@/Components/integrations/ProviderConfigModal.vue'
-import CodexConfigModal from '@/Components/integrations/CodexConfigModal.vue'
-import DynamicConfigModal from '@/Components/integrations/DynamicConfigModal.vue'
-import McpConfigModal from '@/Components/integrations/McpConfigModal.vue'
-import AiGatewayConfigModal from '@/Components/integrations/AiGatewayConfigModal.vue'
-import { wayfinderRequest } from '@/utils/wayfinder'
-import type { Integration } from '@/Components/integrations/IntegrationCard.vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { components } from '@/api/schema'
+import Icon from '@/components/shared/Icon.vue'
+import Modal from '@/components/shared/Modal.vue'
+import { useToast } from '@/composables/useToast'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import IntegrationCard, { type Integration } from './IntegrationCard.vue'
+import ProviderConfigModal from './ProviderConfigModal.vue'
+import CodexConfigModal from './CodexConfigModal.vue'
+import DynamicConfigModal from './DynamicConfigModal.vue'
+import McpConfigModal from './McpConfigModal.vue'
+import MemoryPanel from './MemoryPanel.vue'
+import AiGatewayConfigModal from './AiGatewayConfigModal.vue'
+import { providerKind, useIntegrationQueries, type Provider, type ProviderKind } from './queries'
+import { useIntegrationMutations } from './mutations'
 
-const { developerCodeConsoleUrl, developerToolsUrl } = useWorkspace()
+const route = useRoute()
+const router = useRouter()
+const toasts = useToast()
+const { isAdmin } = useCurrentWorkspace()
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
 
-const initialQuery = new URLSearchParams(window.location.search)
-
-// Page contract: everything listed here comes from the app-owned
-// /api/integrations directory (AI providers incl. Codex, chat adapters such as
-// Telegram, web providers, enabled MCP servers) plus the suggested MCP servers
-// below. The integration package catalog was deleted (2026-11); external
-// systems return as Connections (docs/planning/connections-events-routines.md).
-// Do not reintroduce catalog browsing/pagination here.
-//
-// Sidebar state. Start on installed services (Telegram ops, API keys);
-// direct query params still allow deep links to a search or category.
-const activeCategory = ref<string>(initialQuery.get('category') || (initialQuery.get('q') ? 'all' : 'installed'))
-const searchQuery = ref(initialQuery.get('q') || '')
+const activeCategory = ref(typeof route.query.category === 'string' ? route.query.category : route.query.q ? 'all' : 'installed')
+const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const integrationStatusError = ref<string | null>(null)
 const apiKeysError = ref<string | null>(null)
 const telegramError = ref<string | null>(null)
 const telegramNotice = ref<string | null>(null)
 const telegramAction = ref<'health' | 'sync' | 'test' | 'webhook' | 'rotate' | 'repair' | 'retry' | 'replay' | null>(null)
-const telegramOperations = ref<TelegramOperations | null>(null)
-const telegramProfile = ref<Record<string, any> | null>(null)
-
-// Interfaces
-interface ApiKey {
-  id: string
-  name: string
-  maskedKey: string
-  createdAt: string
-  lastUsed?: string
-}
-
-interface Service {
-  id: string
-  name: string
-  icon: string
-  description: string
-  connected: boolean
-}
+const telegramOperations = ref<Awaited<ReturnType<typeof queries.telegram>> | null>(null)
+const telegramProfile = ref<components['schemas']['TelegramBotProfile'] | null>(null)
+const loadingDirectory = ref(true)
 
 interface IntegrationCategory {
   id: string
@@ -743,290 +749,150 @@ interface IntegrationCategory {
   integrations: Integration[]
 }
 
-interface TelegramOperations {
-  metrics?: Record<string, any>
-  logs?: {
-    receipts?: Record<string, any>[]
-    deliveries?: Record<string, any>[]
-  }
-  repairCandidates?: Record<string, any>
-}
-
-// AI Provider Config modal
 const showProviderConfigModal = ref(false)
-const activeProviderId = ref('glm-coding')
-
-// Codex Config modal
+const activeProviderId = ref('')
 const showCodexConfigModal = ref(false)
-
-// Dynamic Config modal (static config_fields entries: chat platforms, web providers)
 const showDynamicConfigModal = ref(false)
 const dynamicIntegrationId = ref('')
-const dynamicIntegrationCardId = ref('')
-const dynamicConfigSchema = ref<any[]>([])
-const dynamicIntegrationMeta = ref<any>({ name: '', description: '', icon: 'ph:gear' })
-
-// AI Gateway Config modal
+const dynamicKind = ref<ProviderKind>('chat')
+const dynamicConfigSchema = ref<Provider['fields']>([])
+const dynamicIntegrationMeta = ref({ name: '', description: '', icon: 'ph:gear' })
 const showAiGatewayConfigModal = ref(false)
-
-// MCP Config modal
 const showMcpConfigModal = ref(false)
-const activeMcpServerId = ref<string | undefined>(undefined)
+const activeMcpServerId = ref<string>()
+const installingMcpId = ref<string | null>(null)
+const apiKeys = ref<components['schemas']['GatewayKey'][]>([])
+const directory = ref<Record<ProviderKind, Provider[]>>({ ai: [], chat: [], web: [] })
+const mcpServers = ref<components['schemas']['McpServer'][]>([])
 
-// Type filter
-// Track which integrations are configurable (loaded from API)
-const configurableIntegrations = ref<Record<string, any>>({})
-
-// Load integration status from backend
-onMounted(async () => {
-  await Promise.all([loadStatusThenTelegram(), loadApiKeys()])
-})
-
-// Telegram operations depend on the directory saying Telegram is installed,
-// so they load strictly after the status call.
-const loadStatusThenTelegram = async () => {
-  await loadIntegrationStatus()
-  if (telegramIntegrationInstalled.value) {
-    await loadTelegramOperations()
-  }
+const formatRelativeDate = (date: string | null): string => {
+  if (!date) return 'Unknown'
+  const value = new Date(date)
+  const minutes = Math.floor((Date.now() - value.getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`
+  if (minutes < 43_200) return `${Math.floor(minutes / 1440)}d ago`
+  return value.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-// Known categories are pre-declared in integrationCategories; this fallback
-// only covers a new static category added to config before the UI knows it.
-const categoryFor = (id: string, icon = 'ph:puzzle-piece'): IntegrationCategory => {
-  let category = integrationCategories.value.find(c => c.id === id)
-  if (!category) {
-    const name = id.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
-    category = { id, name, icon, integrations: [] }
-    integrationCategories.value.push(category)
-  }
-  return category
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof Error ? error.message : fallback
 }
 
-const mcpIdentityFor = (integration: Integration): string | null => {
-  if (integration.type !== 'mcp') return null
-
-  const url = integration.url || integration.suggestedMcpConfig?.url
-  if (integration.mcpServerId) return `mcp:id:${integration.mcpServerId}`
-  if (url) return `mcp:url:${url}`
-  return null
-}
-
-const integrationCardKey = (integration: Integration): string => {
-  return integration.cardKey || mcpIdentityFor(integration) || `${integration.entryType || 'integration'}:${integration.configId || integration.id}`
-}
-
-const integrationApiId = (integration: Integration | string): string => {
-  if (typeof integration === 'string') return integration.includes(':') ? integration.split(':').slice(1).join(':') : integration
-  return integration.configId || (integration.id.includes(':') ? integration.id.split(':').slice(1).join(':') : integration.id)
-}
-
-const dedupeIntegrations = <T extends Integration>(integrations: T[]): T[] => {
-  const seen = new Set<string>()
-  const deduped: T[] = []
-
-  for (const integration of integrations) {
-    const identity = integrationCardKey(integration)
-    if (seen.has(identity)) continue
-    seen.add(identity)
-    deduped.push(integration)
-  }
-
-  return deduped
-}
-
-const mergeIntegrationCard = (incoming: Integration) => {
-  const category = categoryFor(incoming.category || 'other', incoming.icon)
-  const incomingMcpIdentity = mcpIdentityFor(incoming)
-  const incomingKey = integrationCardKey(incoming)
-  const existing = integrationCategories.value
-    .flatMap(c => c.integrations)
-    .find(i => integrationCardKey(i) === incomingKey || (incomingMcpIdentity && mcpIdentityFor(i) === incomingMcpIdentity))
-
-  if (existing) {
-    Object.assign(existing, {
-      ...incoming,
-      installed: incoming.installed ?? existing.installed,
-      enabled: incoming.enabled ?? existing.enabled,
-      configured: incoming.configured ?? existing.configured,
-      runnable: incoming.runnable ?? existing.runnable,
-      configurable: incoming.configurable ?? existing.configurable,
-      badge: incoming.badge || existing.badge,
-      url: incoming.url || existing.url,
-      mcpServerId: incoming.mcpServerId || existing.mcpServerId,
-      toolCount: incoming.toolCount ?? existing.toolCount,
-    })
-    return existing
-  }
-
-  category.integrations.push(incoming)
-  return incoming
-}
-
-const loadApiKeys = async () => {
+async function loadApiKeys() {
   apiKeysError.value = null
-
   try {
-    const { data } = await wayfinderRequest<any[]>(aiGatewayApiKeys())
-    apiKeys.value = data.map((key: any) => ({
-      id: key.id,
-      name: key.name,
-      maskedKey: key.masked_key,
-      createdAt: key.created_at ? formatRelativeDate(key.created_at) : 'Unknown',
-      lastUsed: key.last_used_at ? formatRelativeDate(key.last_used_at) : undefined,
-    }))
+    apiKeys.value = await queries.gatewayKeys()
   } catch (error) {
-    console.error('Failed to load API keys:', error)
-    apiKeysError.value = 'Could not load API keys. Refresh the page or try again later.'
+    apiKeysError.value = errorMessage(error, 'Could not load API keys.')
   }
 }
 
-const formatRelativeDate = (dateStr: string): string => {
+async function loadMcpServers() {
   try {
-    const date = new Date(dateStr)
-    const now = new Date()
-    const diffMs = now.getTime() - date.getTime()
-    const diffMins = Math.floor(diffMs / 60000)
-    if (diffMins < 1) return 'just now'
-    if (diffMins < 60) return `${diffMins}m ago`
-    const diffHours = Math.floor(diffMins / 60)
-    if (diffHours < 24) return `${diffHours}h ago`
-    const diffDays = Math.floor(diffHours / 24)
-    if (diffDays < 30) return `${diffDays}d ago`
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  } catch {
-    return dateStr
+    mcpServers.value = await queries.mcpServers()
+  } catch (error) {
+    toasts.error('Could not reload MCP servers', errorMessage(error, 'Try again.'))
   }
 }
 
-const loadIntegrationStatus = async () => {
+async function loadIntegrationStatus() {
+  loadingDirectory.value = true
   integrationStatusError.value = null
 
-  try {
-    const response = await wayfinderRequest<any[]>(integrationsIndex())
-    if (response.status === 200) {
-      const integrations = response.data
-      for (const integration of integrations) {
-        // Store configurable integration data for dynamic modals
-        if (integration.configurable) {
-          configurableIntegrations.value[integration.id] = integration
-        }
-
-        if (integration.type === 'mcp') {
-          const mcpCat = integrationCategories.value.find(c => c.id === 'mcp-servers')
-          const suggested = mcpCat?.integrations.find(
-            i => i.suggestedMcpConfig && i.suggestedMcpConfig.url === integration.url
-          )
-
-          if (suggested) {
-            Object.assign(suggested, {
-              ...integration,
-              id: suggested.id,
-              installed: integration.enabled,
-              enabled: integration.enabled,
-              configured: integration.configured,
-              runnable: true,
-              badge: suggested.badge || integration.badge || 'mcp',
-              configurable: integration.configurable ?? false,
-              type: 'mcp' as const,
-              url: integration.url,
-              mcpServerId: integration.mcpServerId,
-              toolCount: integration.toolCount,
-            })
-            continue
-          }
-        }
-
-        mergeIntegrationCard({
-          id: integration.id,
-          configId: integration.configId || integration.id,
-          cardKey: integration.cardKey,
-          entryType: integration.entryType,
-          source: integration.source,
-          name: integration.name,
-          icon: integration.icon || 'ph:puzzle-piece',
-          description: integration.description,
-          category: integration.type === 'mcp' ? 'mcp-servers' : (integration.category || 'other'),
-          installed: integration.enabled,
-          enabled: integration.enabled,
-          configured: integration.configured,
-          runnable: true,
-          badge: integration.badge || undefined,
-          configurable: integration.configurable ?? false,
-          type: integration.type || 'native',
-          url: integration.url,
-          mcpServerId: integration.mcpServerId,
-          toolCount: integration.toolCount,
-        })
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load integration status:', error)
-    integrationStatusError.value = 'Could not load connected services. Refresh the page or try again later.'
+  // Each category can render as soon as its request finishes. A failed
+  // Telegram or MCP request must not hide usable AI and web providers.
+  const results = await Promise.allSettled([
+    ...(['ai', 'chat', 'web'] as const).map(async kind => {
+      directory.value[kind] = await queries.providers(kind)
+      if (kind === 'chat' && telegramIntegrationInstalled.value) void loadTelegramOperations()
+    }),
+    queries.mcpServers().then(servers => { mcpServers.value = servers }),
+  ])
+  if (results.some(result => result.status === 'rejected')) {
+    integrationStatusError.value = 'Some integrations could not load.'
   }
+  loadingDirectory.value = false
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
-
-const replaceIntegrationUrl = () => {
-  const params = new URLSearchParams()
-  if (activeCategory.value !== 'installed') {
-    params.set('category', activeCategory.value)
+function replaceIntegrationUrl() {
+  const category = activeCategory.value === 'installed' ? undefined : activeCategory.value
+  const q = searchQuery.value.trim() || undefined
+  if (route.query.category !== category || route.query.q !== q) {
+    void router.replace({ query: { category, q } })
   }
-  if (searchQuery.value.trim()) {
-    params.set('q', searchQuery.value.trim())
-  }
-
-  const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`
-  window.history.replaceState(window.history.state, '', next)
 }
-
-const setCategory = (category: string) => {
+function setCategory(category: string) {
   activeCategory.value = category
   searchQuery.value = ''
 }
-
-// Search and category filtering are purely client-side over the directory
-// payload; these watchers only keep the URL deep-linkable.
 watch(searchQuery, () => {
-  if (searchTimer) {
-    clearTimeout(searchTimer)
-  }
-
+  if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(replaceIntegrationUrl, 250)
 })
-
 watch(activeCategory, replaceIntegrationUrl)
+watch(() => route.query, query => {
+  activeCategory.value = typeof query.category === 'string' ? query.category : query.q ? 'all' : 'installed'
+  searchQuery.value = typeof query.q === 'string' ? query.q : ''
+})
+onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 
-// API Keys (loaded from backend)
-const apiKeys = ref<ApiKey[]>([])
+onMounted(() => {
+  if (route.query.linked === '1') toasts.success('Telegram linked to your OpenCompany account.')
+  if (typeof route.query.link_error === 'string') {
+    const errors: Record<string, string> = {
+      expired: 'That Telegram link expired. Send /link again in Telegram.',
+      invalid: 'That Telegram link is no longer valid. Send /link again in Telegram.',
+      conflict: 'That Telegram account is already linked to another user.',
+    }
+    toasts.error(errors[route.query.link_error] ?? 'Could not link the Telegram account.')
+  }
+  if (route.query.linked || route.query.link_error) replaceIntegrationUrlAfterLink()
+  if (isAdmin.value) {
+    void loadIntegrationStatus()
+    void loadApiKeys()
+  }
+})
+function replaceIntegrationUrlAfterLink() {
+  const { linked: _linked, link_error: _error, ...query } = route.query
+  void router.replace({ query })
+}
 
-// Integration categories. These mirror the static `category` values in
-// config/integrations.php and config/chat_integrations.php, plus MCP servers.
-const integrationCategories = ref<IntegrationCategory[]>([
-  {
-    id: 'ai-models',
-    name: 'AI Models',
-    icon: 'ph:brain',
-    integrations: [],  // populated from backend
-  },
-  {
-    id: 'chat-platforms',
-    name: 'Chat Platforms',
-    icon: 'ph:chat-dots',
-    integrations: [],
-  },
-  {
-    id: 'web-providers',
-    name: 'Web Providers',
-    icon: 'ph:globe',
-    integrations: [],
-  },
-  {
-    id: 'mcp-servers',
-    name: 'MCP Servers',
-    icon: 'ph:plugs-connected',
-    integrations: [
+function providerCards(kind: ProviderKind, category: string): Integration[] {
+  return directory.value[kind].map(provider => ({
+    id: `${kind}:${provider.id}`,
+    configId: provider.id,
+    name: provider.name,
+    icon: provider.icon,
+    description: provider.description,
+    category,
+    type: 'native',
+    installed: provider.enabled,
+    configured: provider.configured,
+    configurable: true,
+  }))
+}
+
+function serverCards(): Integration[] {
+  return mcpServers.value.map(server => ({
+    id: `mcp:${server.id}`,
+    name: server.name,
+    icon: server.icon || 'ph:plugs-connected',
+    description: server.description || 'Remote MCP server',
+    category: 'mcp-servers',
+    type: 'mcp',
+    installed: server.enabled,
+    configured: true,
+    mcpServerId: server.id,
+    toolCount: server.tools.length,
+    url: server.url ?? undefined,
+    badge: 'mcp',
+  }))
+}
+
+const suggestions: Integration[] = [
       {
         id: 'mcp-suggested-deepwiki',
         name: 'DeepWiki',
@@ -1087,468 +953,203 @@ const integrationCategories = ref<IntegrationCategory[]>([
           description: 'Web search, company research & code discovery',
         },
       },
-    ],
-  },
-])
+    ]
 
-// Computed - Native categories (exclude MCP)
-const nativeCategories = computed(() => {
-  return integrationCategories.value.filter(c => c.id !== 'mcp-servers')
+function mcpCards(): Integration[] {
+  const servers = serverCards()
+  const used = new Set<string>()
+  const recommended = suggestions.map(suggestion => {
+    const server = servers.find(item => item.url === suggestion.suggestedMcpConfig?.url && !used.has(item.id))
+    if (!server) return suggestion
+    used.add(server.id)
+
+    return { ...suggestion, ...server }
+  })
+  return [...recommended, ...servers.filter(server => !used.has(server.id))]
+}
+
+const integrationCategories = computed<IntegrationCategory[]>(() => {
+  return [
+    { id: 'ai-models', name: 'AI Models', icon: 'ph:brain', integrations: providerCards('ai', 'ai-models') },
+    { id: 'chat-platforms', name: 'Chat Platforms', icon: 'ph:chat-dots', integrations: providerCards('chat', 'chat-platforms') },
+    { id: 'web-providers', name: 'Web Providers', icon: 'ph:globe', integrations: providerCards('web', 'web-providers') },
+    {
+      id: 'mcp-servers', name: 'MCP Servers', icon: 'ph:plugs-connected',
+      integrations: mcpCards(),
+    },
+  ]
 })
 
-const visibleNativeCategories = computed(() => {
-  return nativeCategories.value.filter(category => category.integrations.length > 0)
-})
-
-// Computed - MCP category
-const mcpCategory = computed(() => {
-  const category = integrationCategories.value.find(c => c.id === 'mcp-servers')
-  if (!category) return undefined
-
-  return {
-    ...category,
-    integrations: dedupeIntegrations(category.integrations),
-  }
-})
-
-// Computed - Selected category
-const selectedCategory = computed(() => {
-  if (activeCategory.value === 'mcp-servers') {
-    return mcpCategory.value
-  }
-
-  return integrationCategories.value.find(c => c.id === activeCategory.value)
-})
-
-// Computed - Total integration count
-const totalIntegrationCount = computed(() => {
-  return integrationCategories.value.reduce((sum, cat) => sum + cat.integrations.length, 0)
-})
-
-// Computed - Connected services (installed integrations)
-const connectedServices = computed<Service[]>(() => {
-  const installed: Integration[] = []
-  for (const category of integrationCategories.value) {
-    for (const integration of category.integrations) {
-      if (integration.installed) {
-        installed.push(integration)
-      }
-    }
-  }
-  return dedupeIntegrations(installed).map(integration => ({
-    id: integration.id,
-    name: integration.name,
-    icon: integration.icon,
-    description: integration.description,
-    connected: true,
-  }))
-})
-
-// Computed - Installed integrations as Integration objects (for cards)
-const installedIntegrations = computed(() => {
-  const installed: Integration[] = []
-  for (const category of integrationCategories.value) {
-    for (const integration of category.integrations) {
-      if (integration.installed) {
-        installed.push(integration)
-      }
-    }
-  }
-  return dedupeIntegrations(installed)
-})
-
-// Computed - Installed count
-const installedCount = computed(() => {
-  return connectedServices.value.length
-})
-
-const telegramIntegrationInstalled = computed(() => {
-  return installedIntegrations.value.some(integration => integrationApiId(integration) === 'telegram')
-})
-
-const telegramMetrics = computed(() => telegramOperations.value?.metrics || {})
-
-const telegramDeliveryLogs = computed(() => telegramOperations.value?.logs?.deliveries || [])
-
-const telegramReceiptLogs = computed(() => telegramOperations.value?.logs?.receipts || [])
-
-const telegramRepairCount = computed(() => {
-  const candidates = telegramOperations.value?.repairCandidates || {}
-  let count = 0
-  for (const value of Object.values(candidates)) {
-    if (Array.isArray(value)) {
-      count += value.length
-    } else if (value) {
-      count += 1
-    }
-  }
-  return count
-})
-
+const integrationCardKey = (integration: Integration) => integration.id
+const visibleNativeCategories = computed(() => integrationCategories.value.filter(category => category.id !== 'mcp-servers' && category.integrations.length > 0))
+const mcpCategory = computed(() => integrationCategories.value.find(category => category.id === 'mcp-servers'))
+const selectedCategory = computed(() => integrationCategories.value.find(category => category.id === activeCategory.value))
+const allCards = computed(() => integrationCategories.value.flatMap(category => category.integrations))
+const totalIntegrationCount = computed(() => allCards.value.length)
+const installedIntegrations = computed(() => allCards.value.filter(integration => integration.installed))
+const connectedServices = installedIntegrations
+const installedCount = computed(() => installedIntegrations.value.length)
+const telegramIntegrationInstalled = computed(() => installedIntegrations.value.some(integration => integration.configId === 'telegram'))
+const telegramDeliveryLogs = computed(() => telegramOperations.value?.deliveries ?? [])
+const telegramReceiptLogs = computed(() => telegramOperations.value?.receipts ?? [])
 const telegramStats = computed(() => [
-  { label: 'Health', value: telegramProfile.value?.health_status || (telegramMetrics.value.stale_health_profile ? 'stale' : 'unknown') },
-  { label: 'Failed receipts', value: telegramMetrics.value.failed_receipts_24h ?? 0 },
-  { label: 'Failed deliveries', value: telegramMetrics.value.failed_deliveries_24h ?? 0 },
-  { label: 'Repair candidates', value: telegramRepairCount.value },
+  { label: 'Health', value: telegramProfile.value?.health_status || (telegramOperations.value?.stale_health_profile ? 'stale' : 'unknown') },
+  { label: 'Failed receipts', value: telegramOperations.value?.failed_receipts_24h ?? 0 },
+  { label: 'Failed deliveries', value: telegramOperations.value?.failed_deliveries_24h ?? 0 },
+  { label: 'Repair candidates', value: telegramOperations.value?.repair_candidate_count ?? 0 },
 ])
-
-// Computed - Search results
 const searchResults = computed(() => {
-  if (!searchQuery.value) return []
-  const query = searchQuery.value.toLowerCase()
-  const results: Integration[] = []
-  for (const category of integrationCategories.value) {
-    for (const integration of category.integrations) {
-      if (
-        integration.name.toLowerCase().includes(query) ||
-        integration.description.toLowerCase().includes(query)
-      ) {
-        results.push(integration)
-      }
-    }
-  }
-  return dedupeIntegrations(results)
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return []
+  return allCards.value.filter(card => card.name.toLowerCase().includes(query) || card.description.toLowerCase().includes(query))
 })
 
-const resetTelegramMessages = () => {
+async function loadTelegramOperations() {
+  if (!telegramIntegrationInstalled.value) return
+  try {
+    telegramOperations.value = await queries.telegram()
+    telegramProfile.value = telegramOperations.value.profile
+  } catch (error) {
+    telegramError.value = errorMessage(error, 'Could not load Telegram operations.')
+  }
+}
+
+async function runTelegramAction(action: NonNullable<typeof telegramAction.value>, run: () => Promise<string>) {
+  if (telegramAction.value) return
+  telegramAction.value = action
   telegramError.value = null
   telegramNotice.value = null
-}
-
-const loadTelegramOperations = async () => {
-  if (!telegramIntegrationInstalled.value) return
-
   try {
-    const { data } = await wayfinderRequest<TelegramOperations & { success?: boolean }>(telegramOperationsIndex({
-      query: { limit: 5 },
-    }))
-    telegramOperations.value = data
-  } catch (error) {
-    console.error('Failed to load Telegram operations:', error)
-    telegramError.value = 'Could not load Telegram operations.'
-  }
-}
-
-const runTelegramAction = async (
-  action: typeof telegramAction.value,
-  handler: () => Promise<string>,
-) => {
-  if (!action || telegramAction.value) return
-
-  telegramAction.value = action
-  resetTelegramMessages()
-  try {
-    telegramNotice.value = await handler()
+    telegramNotice.value = await run()
     await loadTelegramOperations()
-  } catch (error: any) {
-    console.error(`Telegram ${action} action failed:`, error)
-    telegramError.value = error.response?.data?.error || error.message || 'Telegram action failed.'
+  } catch (error) {
+    telegramError.value = errorMessage(error, 'Telegram action failed.')
+    await loadTelegramOperations()
   } finally {
     telegramAction.value = null
   }
 }
 
 const runTelegramHealthCheck = () => runTelegramAction('health', async () => {
-  const { data } = await wayfinderRequest<any>(telegramHealthCheck())
-  telegramProfile.value = data.profile || null
-
-  return `Telegram health is ${data.status || data.profile?.health_status || 'unknown'}.`
+  const profile = await mutations.telegramProfile('health-check')
+  return `Telegram health is ${profile.health_status || 'unknown'}.`
 })
-
 const syncTelegramBotProfile = () => runTelegramAction('sync', async () => {
-  const { data } = await wayfinderRequest<any>(syncTelegramBotProfileAction())
-  telegramProfile.value = data.profile || null
-  const commandStatus = data.commands?.status || data.profile?.command_sync_status || 'synced'
-  const profileStatus = data.profile_sync?.status || data.profile?.profile_sync_status || 'synced'
-
-  return `Telegram commands ${commandStatus}; profile ${profileStatus}.`
+  const profile = await mutations.telegramProfile('profile-sync')
+  return `Telegram commands ${profile.command_sync_status || 'synced'}; profile ${profile.profile_sync_status || 'synced'}.`
 })
-
 const sendTelegramTest = () => runTelegramAction('test', async () => {
-  const { data } = await wayfinderRequest<any>(sendTelegramTestMessage())
-
-  return data.target ? `Telegram test sent to ${data.target}.` : 'Telegram test sent.'
+  const { delivery, target } = await mutations.testTelegram()
+  if (delivery.status === 'failed') throw new Error('Telegram rejected the test message.')
+  return `Telegram test sent to ${target}.`
 })
-
-const setupTelegramWebhook = () => runTelegramAction('webhook', async () => {
-  if (!window.confirm('Reset the live Telegram webhook to this OpenCompany URL?')) {
-    return 'Telegram webhook reset cancelled.'
-  }
-
-  const { data } = await wayfinderRequest<any>(setupIntegrationWebhook('telegram'))
-  telegramProfile.value = data.profile || null
-
-  return data.webhookUrl ? `Telegram webhook reset to ${data.webhookUrl}.` : 'Telegram webhook reset.'
-})
-
-const rotateTelegramSecret = () => runTelegramAction('rotate', async () => {
-  if (!window.confirm('Rotate the live Telegram webhook secret and re-register the webhook now?')) {
-    return 'Telegram webhook secret rotation cancelled.'
-  }
-
-  const { data } = await wayfinderRequest<any>(rotateTelegramWebhookSecret())
-  telegramProfile.value = data.profile || null
-
-  return 'Telegram webhook secret rotated and registered.'
-})
-
-const repairTelegramLocalState = () => runTelegramAction('repair', async () => {
-  const { data } = await wayfinderRequest<any>(repairTelegramOperations(), {
-    data: {
-      actions: ['expire_interactions', 'repair_conversations'],
-    },
+const setupTelegramWebhook = () => {
+  if (!window.confirm('Reset the live Telegram webhook to this OpenCompany URL?')) return
+  return runTelegramAction('webhook', async () => {
+    const profile = await mutations.telegramProfile('webhook')
+    return profile.webhook_url ? `Telegram webhook reset to ${profile.webhook_url}.` : 'Telegram webhook reset.'
   })
-  telegramOperations.value = {
-    metrics: data.metrics,
-    repairCandidates: data.repairCandidates,
-    logs: telegramOperations.value?.logs,
-  }
-
+}
+const rotateTelegramSecret = () => {
+  if (!window.confirm('Rotate the live Telegram webhook secret and re-register the webhook now?')) return
+  return runTelegramAction('rotate', async () => {
+    await mutations.telegramProfile('webhook/secret-rotation')
+    return 'Telegram webhook secret rotated and registered.'
+  })
+}
+const repairTelegramLocalState = () => runTelegramAction('repair', async () => {
+  await mutations.repairTelegram({ actions: ['expire_interactions', 'repair_conversations'] })
   return 'Telegram local state repair completed.'
 })
-
-const retryTelegramDelivery = (deliveryId: string) => runTelegramAction('retry', async () => {
-  await wayfinderRequest<any>(retryTelegramDeliveryAction(deliveryId))
-
+const retryTelegramDelivery = (delivery: string) => runTelegramAction('retry', async () => {
+  await mutations.retryTelegram(delivery)
   return 'Telegram delivery retried.'
 })
-
-const replayTelegramReceipt = (receiptId: string) => runTelegramAction('replay', async () => {
-  await wayfinderRequest<any>(replayTelegramReceiptAction(receiptId))
-
+const replayTelegramReceipt = (receipt: string) => runTelegramAction('replay', async () => {
+  await mutations.replayTelegram(receipt)
   return 'Telegram webhook receipt replayed.'
 })
 
-// API Key handlers
-const generateApiKey = () => {
-  // Open AI Gateway modal for key management
-  showAiGatewayConfigModal.value = true
-}
-
-const revokeApiKey = async (id: string) => {
+const generateApiKey = () => { showAiGatewayConfigModal.value = true }
+async function revokeApiKey(id: string) {
   try {
-    await wayfinderRequest(deleteApiKey(id))
-    apiKeys.value = apiKeys.value.filter(k => k.id !== id)
+    await mutations.revokeKey(id)
+    await loadApiKeys()
   } catch (error) {
-    console.error('Failed to revoke API key:', error)
+    apiKeysError.value = errorMessage(error, 'Could not revoke the API key.')
   }
 }
 
-// Open the dynamic config modal for a configurable static integration.
-// Fetch by id so the modal always shows the current per-account config.
-const openDynamicModal = async (integrationOrId: Integration | string) => {
-  const integrationId = integrationApiId(integrationOrId)
-  const cardId = typeof integrationOrId === 'string' ? integrationOrId : integrationOrId.id
-  const fallback = typeof integrationOrId === 'string'
-    ? configurableIntegrations.value[integrationOrId] || configurableIntegrations.value[`chat:${integrationId}`] || configurableIntegrations.value[`static:${integrationId}`]
-    : integrationOrId
-
+async function openDynamicModal(integration: Integration | string) {
+  const provider = typeof integration === 'string' ? integration : integration.configId
+  if (!provider) return
+  const kind = providerKind(typeof integration === 'string' ? undefined : integration.category)
   try {
-    const { data } = await wayfinderRequest<any>(showIntegrationConfig(integrationId))
-    const schema = data.configSchema || fallback?.configSchema || []
-    const merged = {
-      ...fallback,
-      ...data,
-      id: cardId,
-      configId: integrationId,
-      configSchema: schema,
-      icon: data.icon || fallback?.icon || 'ph:gear',
-    }
-
-    configurableIntegrations.value[cardId] = merged
-    dynamicIntegrationId.value = integrationId
-    dynamicIntegrationCardId.value = cardId
-    dynamicConfigSchema.value = schema
-    dynamicIntegrationMeta.value = {
-      name: merged.name || fallback?.name || integrationId,
-      description: merged.description || fallback?.description || '',
-      icon: merged.icon,
-    }
+    const data = await queries.provider(kind, provider)
+    dynamicIntegrationId.value = provider
+    dynamicKind.value = kind
+    dynamicConfigSchema.value = data.fields
+    dynamicIntegrationMeta.value = { name: data.name, description: data.description, icon: data.icon }
     showDynamicConfigModal.value = true
   } catch (error) {
-    console.error(`Failed to load config for ${integrationId}:`, error)
-    alert(`Failed to load ${fallback?.name || integrationId} configuration.`)
+    toasts.error('Could not load configuration', errorMessage(error, 'Try again.'))
   }
 }
 
-// Quick install for suggested MCP servers (one-click)
-const installingMcpId = ref<string | null>(null)
-
-const handleQuickInstallMcp = async (integration: Integration) => {
-  if (!integration.suggestedMcpConfig || installingMcpId.value) return
-
+async function handleInstall(integration: Integration) {
+  const config = integration.suggestedMcpConfig
+  if (!config || integration.mcpServerId) return handleConfigure(integration)
+  if (installingMcpId.value) return
   installingMcpId.value = integration.id
   try {
-    const { data } = await wayfinderRequest<any>(storeMcpServer(), {
-      data: {
-        name: integration.name,
-        url: integration.suggestedMcpConfig.url,
-        auth_type: integration.suggestedMcpConfig.auth_type,
-        icon: integration.suggestedMcpConfig.icon,
-        description: integration.suggestedMcpConfig.description,
-      },
-    })
-
-    // Update the suggested entry to show as installed
-    integration.installed = true
-    integration.mcpServerId = data.server?.id || data.id
-    integration.toolCount = data.server?.discovered_tools?.length || data.toolCount || 0
-    if (data.warning) {
-      console.warn(`MCP install warning for ${integration.name}:`, data.warning)
-    }
-  } catch (error: any) {
-    console.error(`Failed to install MCP server ${integration.name}:`, error)
-    const message = error.response?.data?.message || error.message || 'Unknown error'
-    alert(`Failed to install ${integration.name}: ${message}`)
+    const server = await mutations.createMcp({ ...config, name: integration.name })
+    if (!server.enabled) toasts.error('MCP server saved', 'Tool discovery failed. Open its settings to check the connection.')
+    await loadMcpServers()
+  } catch (error) {
+    toasts.error('Could not register MCP server', errorMessage(error, 'Try again.'))
   } finally {
     installingMcpId.value = null
   }
 }
 
-// Integration handlers
-const handleInstall = async (integration: Integration) => {
-  // Suggested MCP server — one-click install
-  if (integration.suggestedMcpConfig && !integration.mcpServerId) {
-    handleQuickInstallMcp(integration)
-    return
-  }
-
-  // MCP integrations go to MCP modal
-  if (integration.type === 'mcp' && integration.mcpServerId) {
+function handleConfigure(integration: Integration) {
+  if (integration.mcpServerId) {
     activeMcpServerId.value = integration.mcpServerId
     showMcpConfigModal.value = true
-    return
-  }
-
-  if (integration.configId === 'codex' || integration.id === 'codex' || integration.id === 'ai_provider:codex') {
+  } else if (integration.configId === 'codex') {
     showCodexConfigModal.value = true
-    return
-  }
-
-  // AI providers with API key config (category driven from backend)
-  if (integration.category === 'ai-models') {
-    activeProviderId.value = integrationApiId(integration)
+  } else if (integration.category === 'ai-models' && integration.configId) {
+    activeProviderId.value = integration.configId
     showProviderConfigModal.value = true
-    return
+  } else if (integration.configurable) {
+    return openDynamicModal(integration)
   }
+}
 
-  // Configurable static integrations (chat platforms, web providers)
-  if (integration.configurable || configurableIntegrations.value[integration.id]) {
-    await openDynamicModal(integration)
-    return
-  }
-
-  // Non-configurable integration — toggle via API
+async function handleUninstall(integration: Integration) {
   try {
-    await wayfinderRequest(toggleIntegration(integrationApiId(integration)), { data: { enabled: true } })
-    for (const category of integrationCategories.value) {
-      const found = category.integrations.find(i => i.id === integration.id)
-      if (found) {
-        found.installed = true
-        break
-      }
-    }
-  } catch (error) {
-    console.error(`Failed to install ${integration.id}:`, error)
-  }
-}
-
-const handleProviderSaved = (result: { enabled: boolean; configured: boolean }) => {
-  for (const category of integrationCategories.value) {
-    const found = category.integrations.find(i => integrationApiId(i) === activeProviderId.value && i.category === 'ai-models')
-    if (found) {
-      found.installed = result.enabled
-      found.enabled = result.enabled
-      found.configured = result.configured
-      break
-    }
-  }
-}
-
-const handleCodexSaved = (result: { enabled: boolean; configured: boolean }) => {
-  for (const category of integrationCategories.value) {
-    const found = category.integrations.find(i => integrationApiId(i) === 'codex')
-    if (found) {
-      found.installed = result.enabled
-      break
-    }
-  }
-}
-
-const handleConfigure = async (integration: Integration) => {
-  if (integration.type === 'mcp' && integration.mcpServerId) {
-    activeMcpServerId.value = integration.mcpServerId
-    showMcpConfigModal.value = true
-  } else if (integration.configId === 'codex' || integration.id === 'codex' || integration.id === 'ai_provider:codex') {
-    showCodexConfigModal.value = true
-  } else if (integration.category === 'ai-models') {
-    activeProviderId.value = integrationApiId(integration)
-    showProviderConfigModal.value = true
-  } else if (integration.configurable || configurableIntegrations.value[integration.id]) {
-    await openDynamicModal(integration)
-  }
-}
-
-const handleDynamicSaved = (result: { enabled: boolean; configured: boolean }) => {
-  const id = dynamicIntegrationCardId.value
-  for (const category of integrationCategories.value) {
-    const found = category.integrations.find(i => i.id === id)
-    if (found) {
-      found.installed = result.enabled
-      break
-    }
-  }
-}
-
-const handleUninstall = async (integration: Integration) => {
-  if (integration.type === 'mcp' && integration.mcpServerId) {
-    // For MCP, delete via API
-    wayfinderRequest(destroyMcpServer(integration.mcpServerId))
-      .then(() => {
-        // If it's a suggested entry, reset it back to uninstalled
-        if (integration.suggestedMcpConfig) {
-          integration.installed = false
-          integration.mcpServerId = undefined
-          integration.toolCount = undefined
-        } else {
-          // Dynamic MCP server — remove from list entirely
-          loadIntegrationStatus()
-        }
+    if (integration.mcpServerId) {
+      if (!window.confirm('Delete this MCP server and its associated permissions?')) return
+      await mutations.deleteMcp(integration.mcpServerId)
+      return loadMcpServers()
+    } else if (integration.configId === 'codex') {
+      if (!window.confirm('Disconnect the installation Codex account?')) return
+      await mutations.disconnectCodex()
+    } else if (integration.configId) {
+      await mutations.updateProvider({
+        kind: providerKind(integration.category),
+        provider: integration.configId,
+        body: { enabled: false },
       })
-      .catch(console.error)
-    return
-  }
-
-  // Disable via toggle API, then update local state
-  try {
-    await wayfinderRequest(toggleIntegration(integrationApiId(integration)), { data: { enabled: false } })
-  } catch (error) {
-    console.error(`Failed to uninstall ${integration.id}:`, error)
-  }
-
-  for (const category of integrationCategories.value) {
-    const found = category.integrations.find(i => i.id === integration.id)
-    if (found) {
-      found.installed = false
-      break
     }
+    await loadIntegrationStatus()
+  } catch (error) {
+    toasts.error('Could not remove integration', errorMessage(error, 'Try again.'))
   }
 }
 
-const openAddMcpServer = () => {
+function openAddMcpServer() {
   activeMcpServerId.value = undefined
   showMcpConfigModal.value = true
-}
-
-const handleMcpSaved = () => {
-  loadIntegrationStatus()
-}
-
-const handleAiGatewaySaved = () => {
-  loadApiKeys()
-}
-
-const handleMcpDeleted = () => {
-  loadIntegrationStatus()
 }
 </script>

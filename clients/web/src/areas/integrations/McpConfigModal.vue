@@ -6,7 +6,9 @@
     icon="ph:plugs-connected"
     size="lg"
   >
+    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading server…</p>
     <form class="space-y-5" @submit.prevent="handleSave">
+      <fieldset :disabled="loading" class="space-y-5">
       <!-- Name -->
       <div class="space-y-2">
         <label class="block text-sm font-medium text-neutral-900 dark:text-white">Name</label>
@@ -24,7 +26,7 @@
         <input
           v-model="form.url"
           type="url"
-          placeholder="https://mcp.example.com/sse"
+          :placeholder="storedUrl ? 'Private URL saved' : 'https://mcp.example.com/sse'"
           class="w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors text-sm font-mono"
         />
         <p class="text-xs text-neutral-500 dark:text-neutral-400">
@@ -52,7 +54,7 @@
           <input
             v-model="form.auth_token"
             :type="showToken ? 'text' : 'password'"
-            placeholder="Enter token..."
+            :placeholder="storedCredential ? 'Credential saved' : 'Enter token...'"
             class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
@@ -153,7 +155,7 @@
           type="button"
           variant="secondary"
           :loading="isTesting"
-          :disabled="!form.name || !form.url"
+          :disabled="loading || !form.name || (!form.url && !storedUrl)"
           icon-left="ph:plugs-connected"
           @click="testConnection"
         >
@@ -242,6 +244,7 @@
           />
         </button>
       </div>
+      </fieldset>
     </form>
 
     <template #footer>
@@ -265,7 +268,7 @@
           <Button
             variant="primary"
             :loading="isSaving"
-            :disabled="!form.name || !form.url"
+            :disabled="loading || !form.name || (!form.url && !storedUrl)"
             @click="handleSave"
           >
             {{ isEditing ? 'Save Changes' : 'Add Server' }}
@@ -278,19 +281,17 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, computed } from 'vue'
-import {
-  destroy,
-  discoverTools,
-  show,
-  store,
-  testConnection as testSavedConnection,
-  testNewConnection,
-  update,
-} from '@/actions/App/Http/Controllers/Api/McpServerController'
-import Modal from '@/Components/shared/Modal.vue'
-import Button from '@/Components/shared/Button.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import { wayfinderRequest } from '@/utils/wayfinder'
+import Modal from '@/components/shared/Modal.vue'
+import Button from '@/components/shared/Button.vue'
+import Icon from '@/components/shared/Icon.vue'
+import { useToast } from '@/composables/useToast'
+import type { components } from '@/api/schema'
+import { useIntegrationQueries } from './queries'
+import { useIntegrationMutations } from './mutations'
+
+const toasts = useToast()
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
 
 interface McpTool {
   name: string
@@ -325,6 +326,10 @@ const form = reactive({
 })
 
 const showToken = ref(false)
+const storedCredential = ref(false)
+const storedUrl = ref(false)
+const initialUrl = ref('')
+const loading = ref(false)
 const discoveredTools = ref<McpTool[]>([])
 
 // UI state
@@ -335,6 +340,9 @@ const isDeleting = ref(false)
 const resultMessage = ref<{ success: boolean; message: string } | null>(null)
 
 const resetForm = () => {
+  storedCredential.value = false
+  storedUrl.value = false
+  initialUrl.value = ''
   form.name = ''
   form.url = ''
   form.auth_type = 'none'
@@ -355,51 +363,58 @@ watch(isOpen, async (open) => {
   if (open) {
     resultMessage.value = null
     if (props.serverId) {
+      resetForm()
       await loadServer()
     } else {
       resetForm()
     }
+  } else {
+    form.auth_token = ''
+    form.header_value = ''
   }
 }, { immediate: true })
 
 const loadServer = async () => {
   if (!props.serverId) return
 
+  loading.value = true
   try {
-    const { data } = await wayfinderRequest<any>(show(props.serverId))
-    form.name = data.name || ''
+    const data = await queries.mcpServer(props.serverId)
+    form.name = data.name
     form.url = data.url || ''
-    form.auth_type = data.auth_type || 'none'
-    form.timeout = data.timeout || 30
+    initialUrl.value = form.url
+    storedUrl.value = data.url === null
+    form.auth_type = data.auth_type
+    form.timeout = data.timeout
     form.icon = data.icon || 'ph:plug'
     form.description = data.description || ''
-    form.enabled = data.enabled ?? true
-
-    // Auth config (masked)
-    if (data.auth_type === 'bearer') {
-      form.auth_token = data.maskedAuth || ''
-    } else if (data.auth_type === 'header') {
-      form.header_name = data.auth_config?.header_name || ''
-      form.header_value = data.maskedAuth || ''
-    }
-
-    // Discovered tools
-    discoveredTools.value = (data.tools || data.discovered_tools || []).map((t: any) => ({
-      name: t.name,
-      description: t.description,
-    }))
+    form.enabled = data.enabled
+    storedCredential.value = data.auth_configured
+    form.header_name = data.header_name || ''
+    discoveredTools.value = data.tools
   } catch (error) {
-    console.error('Failed to load MCP server:', error)
+    failure(error, 'Failed to load MCP server.')
+  } finally {
+    loading.value = false
   }
 }
 
-const buildAuthConfig = () => {
-  if (form.auth_type === 'bearer') {
-    return { token: form.auth_token }
-  } else if (form.auth_type === 'header') {
-    return { header_name: form.header_name, header_value: form.header_value }
+function failure(error: unknown, fallback: string) {
+  resultMessage.value = { success: false, message: error instanceof Error ? error.message : fallback }
+}
+
+function connectionInput(): components['schemas']['McpConnectionOverrides'] {
+  const auth_config = form.auth_type === 'bearer' && form.auth_token
+    ? { token: form.auth_token }
+    : form.auth_type === 'header' && form.header_value
+      ? { header_name: form.header_name, header_value: form.header_value }
+      : undefined
+  return {
+    ...(form.url && form.url !== initialUrl.value ? { url: form.url } : {}),
+    auth_type: form.auth_type,
+    timeout: form.timeout,
+    ...(auth_config ? { auth_config } : {}),
   }
-  return null
 }
 
 const testConnection = async () => {
@@ -407,34 +422,10 @@ const testConnection = async () => {
   resultMessage.value = null
 
   try {
-    const payload: Record<string, any> = {
-      url: form.url,
-      auth_type: form.auth_type,
-      auth_config: buildAuthConfig(),
-      timeout: form.timeout,
-    }
-
-    // For existing servers, only send URL/auth if changed
-    if (props.serverId) {
-      payload.url_override = form.url
-      payload.auth_type_override = form.auth_type
-      payload.auth_config_override = buildAuthConfig()
-    }
-
-    const { data } = await wayfinderRequest<any>(
-      props.serverId ? testSavedConnection(props.serverId) : testNewConnection(),
-      { data: payload },
-    )
-    resultMessage.value = {
-      success: data.success ?? true,
-      message: data.success ? (data.message || 'Connection successful') : (data.error || data.message || 'Connection failed'),
-    }
-  } catch (error: any) {
-    const errData = error.response?.data
-    resultMessage.value = {
-      success: false,
-      message: errData?.error || errData?.message || 'Failed to test connection. Please check your network.',
-    }
+    await mutations.testMcp({ server: props.serverId, body: connectionInput() })
+    resultMessage.value = { success: true, message: 'Connection successful' }
+  } catch (error) {
+    failure(error, 'Failed to test connection.')
   } finally {
     isTesting.value = false
   }
@@ -446,21 +437,11 @@ const refreshTools = async () => {
   resultMessage.value = null
 
   try {
-    const { data } = await wayfinderRequest<any>(discoverTools(props.serverId))
-    discoveredTools.value = (data.tools || data.discovered_tools || []).map((t: any) => ({
-      name: t.name,
-      description: t.description,
-    }))
-    resultMessage.value = {
-      success: true,
-      message: `Discovered ${discoveredTools.value.length} tool${discoveredTools.value.length === 1 ? '' : 's'}`,
-    }
-  } catch (error: any) {
-    const errData = error.response?.data
-    resultMessage.value = {
-      success: false,
-      message: errData?.error || errData?.message || 'Failed to refresh tools. Please try again.',
-    }
+    const { tools } = await mutations.discoverMcp(props.serverId)
+    discoveredTools.value = tools
+    resultMessage.value = { success: true, message: `Discovered ${tools.length} tool(s)` }
+  } catch (error) {
+    failure(error, 'Failed to discover tools.')
   } finally {
     isRefreshing.value = false
   }
@@ -470,52 +451,32 @@ const handleSave = async () => {
   isSaving.value = true
 
   try {
-    const payload: Record<string, any> = {
-      name: form.name,
-      url: form.url,
-      auth_type: form.auth_type,
-      auth_config: buildAuthConfig(),
-      timeout: form.timeout,
-      icon: form.icon,
-      description: form.description,
-      enabled: form.enabled,
-    }
-
+    const body = { ...connectionInput(), name: form.name, icon: form.icon, description: form.description || null }
     if (props.serverId) {
-      await wayfinderRequest(update(props.serverId), { data: payload })
+      await mutations.updateMcp({ server: props.serverId, body: { ...body, enabled: form.enabled } })
     } else {
-      await wayfinderRequest(store(), { data: payload })
+      const server = await mutations.createMcp({ ...body, url: form.url })
+      if (server.tools_stale) toasts.error('MCP server saved', 'Tool discovery failed. Reopen the server to check the connection.')
     }
-
     emit('saved')
     isOpen.value = false
-  } catch (error: any) {
-    const errData = error.response?.data
-    resultMessage.value = {
-      success: false,
-      message: errData?.error || errData?.message || 'Failed to save server. Please try again.',
-    }
+  } catch (error) {
+    failure(error, 'Failed to save server.')
   } finally {
     isSaving.value = false
   }
 }
 
 const handleDelete = async () => {
-  if (!props.serverId) return
-  if (!confirm('Delete this MCP server? This will remove all associated permissions.')) return
-
+  if (!props.serverId || !confirm('Delete this MCP server? This will remove all associated permissions.')) return
   isDeleting.value = true
 
   try {
-    await wayfinderRequest(destroy(props.serverId))
+    await mutations.deleteMcp(props.serverId)
     emit('deleted')
     isOpen.value = false
-  } catch (error: any) {
-    const errData = error.response?.data
-    resultMessage.value = {
-      success: false,
-      message: errData?.error || errData?.message || 'Failed to delete server. Please try again.',
-    }
+  } catch (error) {
+    failure(error, 'Failed to delete server.')
   } finally {
     isDeleting.value = false
   }

@@ -1729,7 +1729,7 @@ class ChatWebhookControllerTest extends TestCase
 
         $this->actingAs($user)
             ->get($claimUrl)
-            ->assertRedirect('/w/test/integrations');
+            ->assertRedirect('/next/w/test/integrations?linked=1');
 
         $this->assertDatabaseHas('user_external_identities', [
             'user_id' => $user->id,
@@ -1767,7 +1767,7 @@ class ChatWebhookControllerTest extends TestCase
 
         $this->actingAs($user)
             ->get($claimUrl)
-            ->assertRedirect('/w/test/integrations');
+            ->assertRedirect('/next/w/test/integrations?link_error=invalid');
 
         $this->assertDatabaseMissing('user_external_identities', [
             'user_id' => $user->id,

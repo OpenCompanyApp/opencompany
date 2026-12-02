@@ -8,7 +8,7 @@
   >
     <div class="space-y-5">
       <!-- Authenticated State -->
-      <template v-if="authStatus.authenticated && !authStatus.is_expired">
+      <template v-if="authStatus.authenticated && !authStatus.expired">
         <!-- Status -->
         <div class="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg space-y-2">
           <div class="flex items-center gap-2 text-green-700 dark:text-green-400">
@@ -19,7 +19,7 @@
             <span class="text-neutral-500 dark:text-neutral-400">Email</span>
             <span class="text-neutral-900 dark:text-white font-mono">{{ authStatus.email || 'N/A' }}</span>
             <span class="text-neutral-500 dark:text-neutral-400">Account</span>
-            <span class="text-neutral-900 dark:text-white font-mono truncate" :title="authStatus.account_id">{{ truncateId(authStatus.account_id) }}</span>
+            <span class="text-neutral-900 dark:text-white font-mono truncate" :title="authStatus.account_id ?? undefined">{{ truncateId(authStatus.account_id) }}</span>
             <span class="text-neutral-500 dark:text-neutral-400">Token Expires</span>
             <span class="text-neutral-900 dark:text-white">{{ formatDate(authStatus.expires_at) }}</span>
           </div>
@@ -189,13 +189,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
-import { device, devicePoll, logout, status, test } from '@/actions/App/Http/Controllers/Api/CodexAuthController'
-import { fetchModels } from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import Modal from '@/Components/shared/Modal.vue'
-import Button from '@/Components/shared/Button.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import { wayfinderRequest } from '@/utils/wayfinder'
+import { onBeforeUnmount, ref, reactive, watch } from 'vue'
+import Modal from '@/components/shared/Modal.vue'
+import Button from '@/components/shared/Button.vue'
+import Icon from '@/components/shared/Icon.vue'
+import { useIntegrationQueries } from './queries'
+import { useIntegrationMutations } from './mutations'
+
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
 
 const isOpen = defineModel<boolean>('open', { default: false })
 
@@ -209,14 +211,14 @@ const authStatus = reactive<{
   email: string | null
   account_id: string | null
   expires_at: string | null
-  is_expired: boolean
+  expired: boolean
   models: Record<string, string>
 }>({
   authenticated: false,
   email: null,
   account_id: null,
   expires_at: null,
-  is_expired: true,
+  expired: true,
   models: {},
 })
 
@@ -240,7 +242,7 @@ const deviceFlow = reactive({
   deviceAuthId: '',
   polling: false,
   pollInterval: 8,
-  pollTimer: null as ReturnType<typeof setInterval> | null,
+  pollTimer: null as ReturnType<typeof setTimeout> | null,
 })
 
 // Load status when modal opens
@@ -256,13 +258,11 @@ watch(isOpen, async (open) => {
 
 const loadStatus = async () => {
   try {
-    const { data } = await wayfinderRequest<any>(status())
+    const data = await queries.codex()
     Object.assign(authStatus, data)
-    if (data.models && Object.keys(data.models).length > 0 && !selectedModel.value) {
-      selectedModel.value = Object.keys(data.models)[0]
-    }
+    if (!selectedModel.value) selectedModel.value = Object.keys(data.models)[0] || ''
   } catch (error) {
-    console.error('Failed to load Codex status:', error)
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to load Codex status.'
   }
 }
 
@@ -271,116 +271,93 @@ const refreshModels = async () => {
   fetchResult.value = null
 
   try {
-    const { data } = await wayfinderRequest<any>(fetchModels['/api/integrations/{id}/fetch-models']('codex'))
-    if (data.success) {
-      authStatus.models = data.models
-      if (!selectedModel.value && data.models) {
-        selectedModel.value = Object.keys(data.models)[0] || ''
-      }
-      fetchResult.value = { success: true, message: `Found ${data.count} model(s)` }
-    } else {
-      fetchResult.value = { success: false, message: data.error || 'Failed to fetch models' }
-    }
-  } catch (error: any) {
-    fetchResult.value = { success: false, message: error.response?.data?.error || 'Failed to fetch models' }
+    const { models } = await mutations.discoverModels('codex')
+    authStatus.models = models
+    if (!selectedModel.value) selectedModel.value = Object.keys(models)[0] || ''
+    fetchResult.value = { success: true, message: `Found ${Object.keys(models).length} model(s)` }
+  } catch (error) {
+    fetchResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to fetch models.' }
   } finally {
     isFetchingModels.value = false
   }
 }
 
-// Device Code Auth
 const startDeviceFlow = async () => {
   isStartingDevice.value = true
   errorMessage.value = ''
 
   try {
-    const { data } = await wayfinderRequest<any>(device())
+    const attempt = await mutations.startCodex()
+    if (!isOpen.value) return
     deviceFlow.active = true
-    deviceFlow.userCode = data.user_code
-    deviceFlow.verificationUrl = data.verification_url
-    deviceFlow.deviceAuthId = data.device_auth_id
-    deviceFlow.pollInterval = data.interval || 8
-
-    // Start polling
-    startDevicePolling()
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.error || 'Failed to start device authorization'
+    deviceFlow.userCode = attempt.user_code
+    deviceFlow.verificationUrl = attempt.verification_url
+    deviceFlow.deviceAuthId = attempt.id
+    deviceFlow.pollInterval = attempt.poll_interval_seconds
+    deviceFlow.polling = true
+    schedulePoll(attempt.id)
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to start device authorization.'
   } finally {
     isStartingDevice.value = false
   }
 }
 
-const startDevicePolling = () => {
-  deviceFlow.polling = true
-  deviceFlow.pollTimer = setInterval(async () => {
+/** Poll serially so a slow request cannot overlap the next provider check. */
+function schedulePoll(attempt: string) {
+  deviceFlow.pollTimer = setTimeout(async () => {
     try {
-      const { data } = await wayfinderRequest<any>(devicePoll(), {
-        data: {
-          device_auth_id: deviceFlow.deviceAuthId,
-          user_code: deviceFlow.userCode,
-        },
-      })
-
-      if (data.status === 'complete') {
-        cancelDeviceFlow()
-        await loadStatus()
-        emit('saved', { enabled: true, configured: true })
+      const data = await mutations.pollCodex(attempt)
+      if (deviceFlow.deviceAuthId !== attempt) return
+      if (data.status === 'pending') {
+        schedulePoll(attempt)
+        return
       }
-      // 'pending' — keep polling
-    } catch (error: any) {
-      if (error.response?.data?.status === 'error') {
-        cancelDeviceFlow()
-        errorMessage.value = error.response.data.error || 'Device authorization failed'
-      }
+      cancelDeviceFlow()
+      await loadStatus()
+      emit('saved', { enabled: true, configured: true })
+    } catch (error) {
+      if (deviceFlow.deviceAuthId !== attempt) return
+      cancelDeviceFlow()
+      errorMessage.value = error instanceof Error ? error.message : 'Device authorization failed.'
     }
   }, deviceFlow.pollInterval * 1000)
 }
 
 const cancelDeviceFlow = () => {
-  if (deviceFlow.pollTimer) {
-    clearInterval(deviceFlow.pollTimer)
-    deviceFlow.pollTimer = null
-  }
+  if (deviceFlow.pollTimer) clearTimeout(deviceFlow.pollTimer)
+  deviceFlow.pollTimer = null
   deviceFlow.active = false
   deviceFlow.polling = false
   deviceFlow.userCode = ''
   deviceFlow.verificationUrl = ''
   deviceFlow.deviceAuthId = ''
 }
+onBeforeUnmount(cancelDeviceFlow)
 
-// Test Connection
 const testConnection = async () => {
   isTesting.value = true
   testResult.value = null
 
   try {
-    const { data } = await wayfinderRequest<any>(test())
-    testResult.value = {
-      success: data.success,
-      message: data.success
-        ? `Connection successful! Model: ${data.model}`
-        : (data.error || 'Connection failed'),
-    }
-  } catch (error: any) {
-    testResult.value = {
-      success: false,
-      message: error.response?.data?.error || 'Failed to test connection',
-    }
+    await mutations.checkCodex()
+    testResult.value = { success: true, message: 'Connection successful!' }
+  } catch (error) {
+    testResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to test connection.' }
   } finally {
     isTesting.value = false
   }
 }
 
-// Disconnect
 const disconnect = async () => {
   isDisconnecting.value = true
 
   try {
-    await wayfinderRequest(logout())
+    await mutations.disconnectCodex()
     await loadStatus()
     emit('saved', { enabled: false, configured: false })
-  } catch (error: any) {
-    errorMessage.value = error.response?.data?.error || 'Failed to disconnect'
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : 'Failed to disconnect.'
   } finally {
     isDisconnecting.value = false
   }

@@ -15,8 +15,8 @@
         <div class="relative">
           <input
             v-model="apiKey"
+            :placeholder="hasStoredKey ? 'Credential saved' : 'Enter API key'"
             :type="showApiKey ? 'text' : 'password'"
-            :placeholder="`Enter your ${providerMeta.name} API key`"
             class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
@@ -60,7 +60,7 @@
           <button
             type="button"
             class="flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200 transition-colors"
-            :disabled="isFetchingModels || (!apiKey && providerMeta.apiFormat !== 'ollama')"
+            :disabled="isFetchingModels || (!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama')"
             @click="refreshModels"
           >
             <Icon name="ph:arrow-clockwise" :class="['w-3.5 h-3.5', isFetchingModels && 'animate-spin']" />
@@ -92,7 +92,7 @@
           type="button"
           variant="secondary"
           :loading="isTesting"
-          :disabled="!apiKey && providerMeta.apiFormat !== 'ollama'"
+          :disabled="!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama'"
           icon-left="ph:plugs-connected"
           @click="testConnection"
         >
@@ -151,7 +151,7 @@
         <Button
           variant="primary"
           :loading="isSaving"
-          :disabled="!apiKey && providerMeta.apiFormat !== 'ollama'"
+          :disabled="!apiKey && !hasStoredKey && providerMeta.apiFormat !== 'ollama'"
           @click="handleSave"
         >
           Save Configuration
@@ -163,16 +163,15 @@
 
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
-import {
-  fetchModels,
-  showAiProviderConfig,
-  testAiProviderConnection,
-  updateAiProviderConfig,
-} from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import Modal from '@/Components/shared/Modal.vue'
-import Button from '@/Components/shared/Button.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import { wayfinderFetch } from '@/utils/wayfinder'
+import Modal from '@/components/shared/Modal.vue'
+import Button from '@/components/shared/Button.vue'
+import Icon from '@/components/shared/Icon.vue'
+import type { components } from '@/api/schema'
+import { useIntegrationQueries } from './queries'
+import { useIntegrationMutations } from './mutations'
+
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
 
 const props = defineProps<{
   integrationId: string
@@ -214,6 +213,7 @@ const fetchResult = ref<{ success: boolean; message: string } | null>(null)
 
 // Form state
 const apiKey = ref('')
+const hasStoredKey = ref(false)
 const apiUrl = ref('')
 const defaultModel = ref('')
 const enabled = ref(false)
@@ -228,12 +228,14 @@ const testResult = ref<{ success: boolean; message: string } | null>(null)
 watch([isOpen, () => props.integrationId], async ([open]) => {
   if (open) {
     await loadConfig()
+  } else {
+    apiKey.value = ''
   }
 }, { immediate: true })
 
 const loadConfig = async () => {
-  // Reset
   apiKey.value = ''
+  hasStoredKey.value = false
   apiUrl.value = ''
   defaultModel.value = ''
   availableModels.value = null
@@ -242,32 +244,24 @@ const loadConfig = async () => {
   enabled.value = false
 
   try {
-    const response = await wayfinderFetch(showAiProviderConfig(props.integrationId))
-    if (response.ok) {
-      const data = await response.json()
-
-      // Set metadata
-      providerMeta.value = {
-        name: data.name || props.integrationId,
-        description: data.description || '',
-        icon: data.icon || 'ph:gear',
-        defaultUrl: data.defaultUrl || '',
-        apiFormat: data.apiFormat || null,
-        apiKeyUrl: data.apiKeyUrl || null,
-      }
-
-      // Set form values
-      apiKey.value = data.config?.apiKey || ''
-      apiUrl.value = data.config?.url || data.defaultUrl || ''
-      enabled.value = data.enabled || false
-
-      if (data.models && Object.keys(data.models).length > 0) {
-        availableModels.value = data.models
-      }
-      defaultModel.value = data.config?.defaultModel || Object.keys(data.models || {})[0] || ''
+    const data = await queries.provider('ai', props.integrationId)
+    providerMeta.value = {
+      name: data.name,
+      description: data.description,
+      icon: data.icon,
+      defaultUrl: typeof data.config.url === 'string' ? data.config.url : '',
+      apiFormat: data.api_format,
+      apiKeyUrl: data.api_key_url,
     }
+    hasStoredKey.value = data.credentials.api_key ?? false
+    apiUrl.value = typeof data.config.url === 'string' ? data.config.url : ''
+    enabled.value = data.enabled
+    availableModels.value = data.models
+    defaultModel.value = typeof data.config.default_model === 'string'
+      ? data.config.default_model
+      : Object.keys(data.models)[0] || ''
   } catch (error) {
-    console.error('Failed to load config:', error)
+    testResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to load configuration.' }
   }
 }
 
@@ -276,24 +270,25 @@ const refreshModels = async () => {
   fetchResult.value = null
 
   try {
-    const response = await wayfinderFetch(fetchModels['/api/ai/providers/{id}/fetch-models'](props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-    })
-    const data = await response.json()
-
-    if (data.success) {
-      availableModels.value = data.models
-      if (!defaultModel.value && data.models) {
-        defaultModel.value = Object.keys(data.models)[0] || ''
-      }
-      fetchResult.value = { success: true, message: `Found ${data.count} model(s)` }
-    } else {
-      fetchResult.value = { success: false, message: data.error || 'Failed to fetch models' }
-    }
+    const { models } = await mutations.discoverModels(props.integrationId)
+    availableModels.value = models
+    if (!defaultModel.value) defaultModel.value = Object.keys(models)[0] || ''
+    fetchResult.value = { success: true, message: `Found ${Object.keys(models).length} model(s)` }
   } catch (error) {
-    fetchResult.value = { success: false, message: 'Failed to fetch models. Check your network.' }
+    fetchResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to fetch models.' }
   } finally {
     isFetchingModels.value = false
+  }
+}
+
+function providerInput(): components['schemas']['ProviderSettingsInput'] {
+  return {
+    enabled: enabled.value,
+    config: {
+      ...(apiKey.value ? { api_key: apiKey.value } : {}),
+      ...(apiUrl.value ? { url: apiUrl.value } : {}),
+      ...(defaultModel.value ? { default_model: defaultModel.value } : {}),
+    },
   }
 }
 
@@ -302,33 +297,10 @@ const testConnection = async () => {
   testResult.value = null
 
   try {
-    const response = await wayfinderFetch(testAiProviderConnection(props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        apiKey: apiKey.value,
-        url: apiUrl.value,
-        defaultModel: defaultModel.value,
-      }),
-    })
-
-    const data = await response.json()
-
-    if (data.success) {
-      testResult.value = {
-        success: true,
-        message: `Connection successful${data.model ? ` — model: ${data.model}` : ''}`,
-      }
-    } else {
-      testResult.value = {
-        success: false,
-        message: data.error || 'Connection failed',
-      }
-    }
+    await mutations.checkProvider({ kind: 'ai', provider: props.integrationId, body: providerInput() })
+    testResult.value = { success: true, message: 'Connection successful' }
   } catch (error) {
-    testResult.value = {
-      success: false,
-      message: 'Failed to test connection. Please check your network.',
-    }
+    testResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to test connection.' }
   } finally {
     isTesting.value = false
   }
@@ -338,32 +310,13 @@ const handleSave = async () => {
   isSaving.value = true
 
   try {
-    const response = await wayfinderFetch(updateAiProviderConfig(props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        apiKey: apiKey.value,
-        url: apiUrl.value,
-        defaultModel: defaultModel.value,
-        enabled: enabled.value,
-      }),
+    const { enabled, configured } = await mutations.updateProvider({
+      kind: 'ai', provider: props.integrationId, body: providerInput(),
     })
-
-    if (response.ok) {
-      const data = await response.json()
-      emit('saved', { enabled: data.enabled, configured: data.configured })
-      isOpen.value = false
-    } else {
-      const error = await response.json()
-      testResult.value = {
-        success: false,
-        message: error.error || 'Failed to save configuration',
-      }
-    }
+    emit('saved', { enabled, configured })
+    isOpen.value = false
   } catch (error) {
-    testResult.value = {
-      success: false,
-      message: 'Failed to save configuration. Please try again.',
-    }
+    testResult.value = { success: false, message: error instanceof Error ? error.message : 'Failed to save configuration.' }
   } finally {
     isSaving.value = false
   }

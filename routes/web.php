@@ -192,10 +192,7 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             return Inertia::location(SpaLinks::path(request()->getRequestUri()));
         })->withoutMiddleware(HandleInertiaRequests::class)->name('settings');
 
-        // Integrations (admin-only enforced in frontend + API)
-        Route::get('/integrations', function () {
-            return Inertia::render('Integrations');
-        })->name('integrations');
+        Route::get('/integrations', fn () => $redirectToSpa('integrations'))->name('integrations');
 
         Route::get('/developer/tools', $redirectRoutinesDev)->name('developer.tools');
         Route::get('/developer/code-console', $redirectRoutinesDev)->name('developer.code-console');

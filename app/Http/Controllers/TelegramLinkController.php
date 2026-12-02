@@ -36,8 +36,11 @@ class TelegramLinkController extends Controller
         abort_unless($this->belongsToWorkspace($user, $workspace), 403);
 
         if ($interaction->resolved_at) {
-            return redirect("/w/{$workspace->slug}/integrations")
-                ->with('status', 'Telegram is already linked for this request.');
+            return $this->integrations($workspace, match ($interaction->final_status) {
+                'linked' => ['linked' => '1'],
+                'expired' => ['link_error' => 'expired'],
+                default => ['link_error' => 'invalid'],
+            });
         }
 
         if (! $interaction->hasValidPayloadChecksum()) {
@@ -47,8 +50,7 @@ class TelegramLinkController extends Controller
                 'final_status' => 'tampered',
             ]);
 
-            return redirect("/w/{$workspace->slug}/integrations")
-                ->with('error', 'That Telegram link is no longer valid. Send /link again in Telegram.');
+            return $this->integrations($workspace, ['link_error' => 'invalid']);
         }
 
         if ($interaction->expires_at && $interaction->expires_at->isPast()) {
@@ -58,8 +60,7 @@ class TelegramLinkController extends Controller
                 'final_status' => 'expired',
             ]);
 
-            return redirect("/w/{$workspace->slug}/integrations")
-                ->with('error', 'That Telegram link expired. Send /link again in Telegram.');
+            return $this->integrations($workspace, ['link_error' => 'expired']);
         }
 
         $payload = $interaction->payload ?? [];
@@ -74,8 +75,7 @@ class TelegramLinkController extends Controller
         ]);
 
         if (isset($result['conflict'])) {
-            return redirect("/w/{$workspace->slug}/integrations")
-                ->with('error', $result['conflict']);
+            return $this->integrations($workspace, ['link_error' => 'conflict']);
         }
 
         $interaction->update([
@@ -84,8 +84,16 @@ class TelegramLinkController extends Controller
             'final_status' => 'linked',
         ]);
 
-        return redirect("/w/{$workspace->slug}/integrations")
-            ->with('status', 'Telegram linked to your OpenCompany account.');
+        return $this->integrations($workspace, ['linked' => '1']);
+    }
+
+    /** @param array<string, string> $result */
+    private function integrations(Workspace $workspace, array $result): RedirectResponse
+    {
+        $base = rtrim((string) config('app.spa_base_path'), '/');
+        $slug = rawurlencode($workspace->slug);
+
+        return redirect($base."/w/{$slug}/integrations?".http_build_query($result));
     }
 
     private function belongsToWorkspace(User $user, Workspace $workspace): bool

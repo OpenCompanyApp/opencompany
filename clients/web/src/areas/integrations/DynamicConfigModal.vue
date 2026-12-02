@@ -6,7 +6,9 @@
     :icon="meta?.icon || 'ph:gear'"
     size="md"
   >
+    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading configuration…</p>
     <form class="space-y-5" data-test="dynamic-config-form" @submit.prevent="handleSave">
+      <fieldset :disabled="loading" class="space-y-5">
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-3">
           <div>
@@ -83,7 +85,7 @@
             :data-test="`integration-field-${field.key}`"
             :name="field.key"
             :type="showSecrets[field.key] ? 'text' : 'password'"
-            :placeholder="field.placeholder || ''"
+            :placeholder="savedCredentials[field.key] ? 'Credential saved' : field.placeholder || ''"
             class="w-full px-4 py-2.5 pr-10 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-neutral-900 dark:focus:border-white focus:ring-1 focus:ring-neutral-900 dark:focus:ring-white outline-none transition-colors font-mono text-sm"
           />
           <button
@@ -168,7 +170,7 @@
           type="button"
           variant="secondary"
           :loading="isTesting"
-          :disabled="!hasRequiredFields"
+          :disabled="loading || !hasRequiredFields"
           icon-left="ph:plugs-connected"
           @click="testConnection"
         >
@@ -194,6 +196,7 @@
         </div>
       </div>
 
+      </fieldset>
     </form>
 
     <template #footer>
@@ -205,7 +208,7 @@
           variant="primary"
           data-test="save-integration-config"
           :loading="isSaving"
-          :disabled="!hasRequiredFields"
+          :disabled="loading || !hasRequiredFields"
           @click="handleSave"
         >
           Save Configuration
@@ -231,27 +234,17 @@
  * (docs/planning/connections-events-routines.md), not through this modal.
  */
 import { ref, reactive, watch, computed } from 'vue'
-import {
-  createAccount as createIntegrationAccount,
-  listAccounts,
-  setDefaultAccount as setDefaultIntegrationAccount,
-  showConfig,
-  testConnection as testIntegrationConnection,
-  updateConfig,
-} from '@/actions/App/Http/Controllers/Api/IntegrationController'
-import Modal from '@/Components/shared/Modal.vue'
-import Button from '@/Components/shared/Button.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import { wayfinderFetch } from '@/utils/wayfinder'
+import Modal from '@/components/shared/Modal.vue'
+import Button from '@/components/shared/Button.vue'
+import Icon from '@/components/shared/Icon.vue'
+import type { components } from '@/api/schema'
+import { useIntegrationQueries, type ProviderKind } from './queries'
+import { useIntegrationMutations } from './mutations'
 
-interface ConfigField {
-  key: string
-  type: 'secret' | 'url' | 'text' | 'string_list'
-  label: string
-  placeholder?: string
-  hint?: string
-  required?: boolean
-}
+const queries = useIntegrationQueries()
+const mutations = useIntegrationMutations()
+
+type ConfigField = components['schemas']['ProviderField']
 
 interface IntegrationMeta {
   name: string
@@ -259,15 +252,9 @@ interface IntegrationMeta {
   icon: string
 }
 
-interface Account {
-  alias: string
-  is_default: boolean
-  enabled: boolean
-  configured: boolean
-}
-
 const props = defineProps<{
   integrationId: string
+  kind: ProviderKind
   schema: ConfigField[]
   meta: IntegrationMeta
 }>()
@@ -282,13 +269,16 @@ const emit = defineEmits<{
 const formValues = reactive<Record<string, any>>({})
 const listInputs = reactive<Record<string, string>>({})
 const showSecrets = reactive<Record<string, boolean>>({})
-const accounts = ref<Account[]>([])
+const accounts = ref<components['schemas']['ProviderAccount'][]>([])
+const savedCredentials = ref<Record<string, boolean>>({})
 const selectedAccount = ref('')
 const newAccountAlias = ref('')
 
 // UI state
 const isTesting = ref(false)
 const isSaving = ref(false)
+const loading = ref(false)
+let loadVersion = 0
 const resultMessage = ref<{ success: boolean; message: string } | null>(null)
 
 const namedAccounts = computed(() => accounts.value.filter(account => account.alias))
@@ -298,14 +288,16 @@ const selectedAccountInfo = computed(() => {
     || null
 })
 
-const accountRouteOptions = () => {
-  return selectedAccount.value ? { query: { account: selectedAccount.value } } : undefined
-}
+const target = () => ({
+  kind: props.kind,
+  provider: props.integrationId,
+  account: selectedAccount.value || undefined,
+})
 
 // Check if required fields are filled
 const hasRequiredFields = computed(() => {
   for (const field of props.schema) {
-    if (field.required && !formValues[field.key]) {
+    if (field.required && !formValues[field.key] && !savedCredentials.value[field.key]) {
       return false
     }
   }
@@ -338,40 +330,45 @@ const initForm = () => {
 // Load config when modal opens
 watch(isOpen, async (open) => {
   if (open) {
+    loading.value = true
     resultMessage.value = null
     initForm()
     await loadAccounts()
     await loadConfig()
+  } else {
+    loadVersion++
+    initForm()
   }
 }, { immediate: true })
 
 const loadAccounts = async () => {
   try {
-    const response = await wayfinderFetch(listAccounts(props.integrationId))
-    if (!response.ok) return
-
-    const data = await response.json()
-    accounts.value = data.accounts || []
-    const defaultAccount = accounts.value.find(account => account.is_default)
-    selectedAccount.value = defaultAccount?.alias || ''
+    accounts.value = await queries.accounts(props.kind, props.integrationId)
+    selectedAccount.value = accounts.value.find(account => account.is_default)?.alias || ''
   } catch (error) {
-    console.error('Failed to load accounts:', error)
+    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to load accounts.' }
   }
 }
 
 const loadConfig = async () => {
+  const version = ++loadVersion
+  loading.value = true
+  initForm()
+  savedCredentials.value = {}
   try {
-    const response = await wayfinderFetch(showConfig(props.integrationId, accountRouteOptions()))
-    if (response.ok) {
-      const data = await response.json()
-      for (const field of props.schema) {
-        if (data.config?.[field.key] !== undefined) {
-          formValues[field.key] = data.config[field.key]
-        }
-      }
+    const { kind, provider, account } = target()
+    const { config, credentials } = await queries.provider(kind, provider, account)
+    if (version !== loadVersion) return
+    savedCredentials.value = credentials
+    for (const [key, value] of Object.entries(config)) {
+      if (value !== null) formValues[key] = value
     }
   } catch (error) {
-    console.error('Failed to load config:', error)
+    if (version === loadVersion) {
+      resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to load configuration.' }
+    }
+  } finally {
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -380,42 +377,25 @@ const createAccount = async () => {
   if (!alias) return
 
   try {
-    const response = await wayfinderFetch(createIntegrationAccount(props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ alias, config: {} }),
-    })
-
-    const data = await response.json()
-    if (!response.ok) {
-      resultMessage.value = { success: false, message: data.error || 'Failed to create account' }
-      return
-    }
-
+    await mutations.addAccount({ ...target(), alias })
     newAccountAlias.value = ''
-    selectedAccount.value = data.alias || alias
     await loadAccounts()
-    selectedAccount.value = data.alias || alias
+    selectedAccount.value = alias
     await loadConfig()
   } catch (error) {
-    resultMessage.value = { success: false, message: 'Failed to create account.' }
+    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to create account.' }
   }
 }
 
 const setDefaultAccount = async () => {
-  if (!selectedAccount.value) return
+  const alias = selectedAccount.value
+  if (!alias) return
 
   try {
-    const response = await wayfinderFetch(setDefaultIntegrationAccount({
-      id: props.integrationId,
-      alias: selectedAccount.value,
-    }))
-
-    if (response.ok) {
-      await loadAccounts()
-      selectedAccount.value = selectedAccountInfo.value?.alias || selectedAccount.value
-    }
+    await mutations.setDefaultAccount({ ...target(), alias })
+    await loadAccounts()
   } catch (error) {
-    resultMessage.value = { success: false, message: 'Failed to update default account.' }
+    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to set the default account.' }
   }
 }
 
@@ -435,31 +415,26 @@ const removeListItem = (key: string, index: number) => {
   formValues[key]?.splice(index, 1)
 }
 
+function configInput(): components['schemas']['ProviderSettingsInput'] {
+  const config: NonNullable<components['schemas']['ProviderSettingsInput']['config']> = {}
+  for (const field of props.schema) {
+    if (field.type === 'oauth_connect') continue
+    const value = formValues[field.key]
+    if (field.type === 'secret' && !value) continue
+    config[field.key] = value === '' ? null : value
+  }
+  return { enabled: true, config }
+}
+
 const testConnection = async () => {
   isTesting.value = true
   resultMessage.value = null
 
   try {
-    const payload: Record<string, any> = {}
-    for (const field of props.schema) {
-      payload[field.key] = formValues[field.key]
-    }
-
-    const response = await wayfinderFetch(testIntegrationConnection(props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, account: selectedAccount.value || null }),
-    })
-
-    const data = await response.json()
-    resultMessage.value = {
-      success: data.success,
-      message: data.success ? data.message : data.error || 'Connection failed',
-    }
+    await mutations.checkProvider({ ...target(), body: configInput() })
+    resultMessage.value = { success: true, message: 'Connection successful' }
   } catch (error) {
-    resultMessage.value = {
-      success: false,
-      message: 'Failed to test connection. Please check your network.',
-    }
+    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to test connection.' }
   } finally {
     isTesting.value = false
   }
@@ -469,32 +444,11 @@ const handleSave = async () => {
   isSaving.value = true
 
   try {
-    const payload: Record<string, any> = { enabled: true }
-    for (const field of props.schema) {
-      payload[field.key] = formValues[field.key]
-    }
-
-    const response = await wayfinderFetch(updateConfig(props.integrationId), {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, account: selectedAccount.value || null }),
-    })
-
-    if (response.ok) {
-      const data = await response.json()
-      emit('saved', { enabled: data.enabled, configured: data.configured })
-      isOpen.value = false
-    } else {
-      const error = await response.json()
-      resultMessage.value = {
-        success: false,
-        message: error.error || 'Failed to save configuration',
-      }
-    }
+    const { enabled, configured } = await mutations.updateProvider({ ...target(), body: configInput() })
+    emit('saved', { enabled, configured })
+    isOpen.value = false
   } catch (error) {
-    resultMessage.value = {
-      success: false,
-      message: 'Failed to save configuration. Please try again.',
-    }
+    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to save configuration.' }
   } finally {
     isSaving.value = false
   }
