@@ -6,6 +6,7 @@ pub(crate) mod approvals;
 pub mod batch;
 pub mod deliver;
 pub mod digest;
+mod docs_panel;
 pub(crate) mod drafts;
 pub(crate) mod link;
 mod media;

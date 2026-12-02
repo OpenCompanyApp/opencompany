@@ -110,7 +110,7 @@ async fn context_resource(session: &Session) -> laravel::Result<Value> {
         "user": user(session).await?,
         "telegram": {"user_id": session.external, "username": session.verified["user"]["username"].as_str(),
             "start_param": session.verified["start_param"].as_str(), "chat_type": session.verified["chat_type"].as_str()},
-        "panels": ["identity", "approvals"]
+        "panels": ["identity", "approvals", "docs"]
     }))
 }
 
@@ -137,6 +137,9 @@ async fn panel_resource(
     }
     if panel == Some("approvals") {
         return mini_app::approvals(session, target).await;
+    }
+    if panel == Some("docs") {
+        return mini_app::documents(session, target).await;
     }
     if panel != Some("identity") || target.is_some() {
         return Err(laravel::abort(404));

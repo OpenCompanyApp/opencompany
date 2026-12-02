@@ -109,3 +109,8 @@ pub(crate) fn unlinked() -> laravel::Error {
 pub(crate) async fn approvals(session: &Session, target: Option<&str>) -> laravel::Result<Value> {
     super::approval_panel::panel(session, target).await
 }
+
+/// Read a document preview through the signed actor's Docs policy.
+pub(crate) async fn documents(session: &Session, target: Option<&str>) -> laravel::Result<Value> {
+    super::docs_panel::panel(session, target).await
+}
