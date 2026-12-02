@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Routine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -36,8 +37,13 @@ class MrubyScriptHistoryTest extends TestCase
         $url = "/api/v1/workspaces/{$this->workspace->id}/routines/{$routine->id}/script-revisions";
         $page = $this->actingAs(User::factory()->create())->getJson($url.'?limit=20')->assertOk()
             ->assertJsonCount(20, 'data')->assertJsonMissingPath('data.0.source');
-        $this->getJson($url.'?limit=20&cursor='.urlencode($page->json('meta.next_cursor')))
-            ->assertOk()->assertJsonCount(3, 'data');
+        $lastPage = $this->getJson($url.'?limit=20&cursor='.urlencode($page->json('meta.next_cursor')))
+            ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('meta.has_more', false);
+        $revisions = [...$page->json('data'), ...$lastPage->json('data')];
+        $this->assertCount(23, array_unique(array_column($revisions, 'id')));
+        foreach ($revisions as $revision) {
+            $this->assertArrayNotHasKey('source', $revision);
+        }
         $original = DB::table('routine_script_revisions')->where('routine_id', $routine->id)
             ->where('source_digest', hash('sha256', "  local legacy = true\n"))->first();
 
@@ -52,12 +58,12 @@ class MrubyScriptHistoryTest extends TestCase
         $revision = DB::table('routine_script_revisions')->where('routine_id', $routine->id)->first();
         $user = User::factory()->create();
         $other = Workspace::create(['name' => 'Other', 'slug' => 'other', 'owner_id' => $user->id]);
-        \App\Models\WorkspaceMember::create([
+        WorkspaceMember::create([
             'workspace_id' => $other->id, 'user_id' => $user->id, 'role' => 'owner',
         ]);
         $url = "/api/v1/workspaces/{$other->id}/routines/{$routine->id}/script-revisions";
 
-        $this->actingAs($user)->getJson($url)->assertNotFound();
-        $this->getJson($url.'/'.$revision->id)->assertNotFound();
+        $this->actingAs($user)->getJson($url)->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->getJson($url.'/'.$revision->id)->assertNotFound()->assertJsonPath('code', 'not_found');
     }
 }

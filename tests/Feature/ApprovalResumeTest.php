@@ -110,12 +110,72 @@ class ApprovalResumeTest extends TestCase
 
         $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
             'decision' => 'approved',
-        ])->assertConflict();
+        ])->assertConflict()->assertJsonPath('code', 'conflict');
 
         $this->assertSame(1, Message::where('channel_id', $channel->id)
             ->where('content', 'Hello from the approved tool!')
             ->where('author_id', $agent->id)
             ->count());
+    }
+
+    public function test_approval_store_rejects_client_supplied_execution_context_and_scopes_records(): void
+    {
+        $human = User::factory()->create(['type' => 'human']);
+        $url = "/api/v1/workspaces/{$this->workspace->id}/approvals";
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id]);
+
+        $this->actingAs($human)->postJson($url, [
+            'type' => 'action',
+            'title' => 'Forged VFS write',
+            'description' => 'Needs approval',
+            'requester_id' => $agent->id,
+            'channel_id' => $channel->id,
+            'tool_execution_context' => [
+                'tool_slug' => 'vfs_write',
+                'parameters' => ['path' => '/files/a.txt', 'content' => 'x'],
+            ],
+        ], ['Idempotency-Key' => 'forged-approval'])->assertUnprocessable()->assertJsonPath('code', 'validation_failed')
+            ->assertJsonValidationErrors('tool_execution_context');
+
+        $this->assertDatabaseMissing('approval_requests', ['title' => 'Forged VFS write']);
+
+        $this->actingAs($human)->postJson($url, [
+            'type' => 'action',
+            'title' => 'Manual review',
+            'description' => 'Needs a human decision but has no executable payload',
+            'requester_id' => $agent->id,
+            'channel_id' => $channel->id,
+        ], ['Idempotency-Key' => 'manual-approval'])->assertCreated();
+
+        $approval = ApprovalRequest::where('title', 'Manual review')->firstOrFail();
+        $this->assertSame($agent->id, $approval->requester_id);
+        $this->assertSame($channel->id, $approval->channel_id);
+        $this->assertNull($approval->tool_execution_context);
+
+        $otherWorkspace = Workspace::create(['name' => 'Other Workspace', 'slug' => 'other-approvals']);
+        $otherAgent = User::factory()->agent()->create(['workspace_id' => $otherWorkspace->id]);
+        $otherChannel = Channel::factory()->create(['workspace_id' => $otherWorkspace->id]);
+
+        $this->actingAs($human)->postJson($url, [
+            'type' => 'action',
+            'title' => 'Cross workspace requester',
+            'requester_id' => $otherAgent->id,
+            'channel_id' => $channel->id,
+        ], ['Idempotency-Key' => 'foreign-requester'])->assertNotFound()->assertJsonPath('code', 'not_found');
+
+        $this->actingAs($human)->postJson($url, [
+            'type' => 'action',
+            'title' => 'Cross workspace channel',
+            'requester_id' => $agent->id,
+            'channel_id' => $otherChannel->id,
+        ], ['Idempotency-Key' => 'foreign-channel'])->assertNotFound()->assertJsonPath('code', 'not_found');
+
+        $this->actingAs($human)->postJson($url, [
+            'type' => 'action',
+            'title' => 'No channel',
+            'requester_id' => $agent->id,
+        ], ['Idempotency-Key' => 'missing-channel'])->assertUnprocessable()->assertJsonValidationErrors('channel_id');
     }
 
     public function test_approval_update_accepts_only_final_decision_statuses(): void
@@ -124,7 +184,7 @@ class ApprovalResumeTest extends TestCase
 
         $this->actingAs($human)->postJson("/api/v1/workspaces/{$this->workspace->id}/approvals/{$approval->id}/decision", [
             'decision' => 'pending',
-        ])->assertUnprocessable()
+        ])->assertUnprocessable()->assertJsonPath('code', 'validation_failed')
             ->assertJsonValidationErrors('decision');
 
         $this->assertSame('pending', $approval->fresh()->status);

@@ -313,6 +313,22 @@ class FilesCalendarContractTest extends TestCase
         $this->contract('DELETE', '/calendar/events/{event}', 204, actual: "/calendar/events/{$event}");
     }
 
+    public function test_new_calendar_event_is_visible_to_its_creator_in_the_window_and_ics_export(): void
+    {
+        $creator = $this->actAsOwner();
+        $id = $this->contract('POST', '/calendar/events', 201, [
+            'title' => 'API planning', 'start_at' => '2026-05-19T09:00:00Z', 'end_at' => '2026-05-19T10:00:00Z',
+            'all_day' => false, 'location' => 'Remote',
+        ])->assertJsonPath('title', 'API planning')->assertJsonPath('all_day', false)
+            ->assertJsonPath('creator_id', $creator->id)->json('id');
+        $query = '?starts_at=2026-05-19T00:00:00Z&ends_at=2026-05-20T00:00:00Z';
+        $this->contract('GET', '/calendar/events', 200, actual: '/calendar/events'.$query)->assertJsonPath('data.0.id', $id);
+        $this->contract('GET', '/calendar/events/{event}', 200, actual: "/calendar/events/{$id}")
+            ->assertJsonPath('title', 'API planning')->assertJsonPath('creator_id', $creator->id);
+        $this->contract('GET', '/calendar/export', 200, actual: '/calendar/export'.$query)
+            ->assertHeader('Content-Type', 'text/calendar; charset=utf-8')->assertSee('SUMMARY:API planning', false);
+    }
+
     public function test_ics_transfer_and_input_errors(): void
     {
         $this->actAsOwner();

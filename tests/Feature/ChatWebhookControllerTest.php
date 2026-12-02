@@ -7,6 +7,7 @@ use App\Agents\Tools\Files\ListFiles;
 use App\Ai\Agents\OneShotTextAgent;
 use App\Domain\Chat\Telegram\Application\TelegramCardRenderer;
 use App\Domain\Chat\Telegram\Application\TelegramNotificationRouter;
+use App\Domain\Chat\Telegram\Application\TelegramOperationsService;
 use App\Domain\Chat\Telegram\Application\TelegramRateLimitException;
 use App\Domain\Chat\Telegram\Application\TelegramSetupService;
 use App\Domain\Routines\Builtins\TelegramDigestRoutine;
@@ -18,6 +19,7 @@ use App\Events\MessageSent;
 use App\Events\TaskUpdated;
 use App\Jobs\AgentRespondJob;
 use App\Jobs\EnrichTelegramMediaJob;
+use App\Jobs\RecoverTelegramOperation;
 use App\Jobs\RunRoutineJob;
 use App\Jobs\SendApprovalToTelegramJob;
 use App\Listeners\SyncToChat;
@@ -5715,6 +5717,726 @@ class ChatWebhookControllerTest extends TestCase
             && str_contains((string) ($request->data()['text'] ?? ''), 'Link your Telegram account'));
     }
 
+    public function test_telegram_setup_webhook_syncs_profile_commands_and_allowed_updates(): void
+    {
+        config(['app.url' => 'https://local-ngrok.example']);
+
+        Http::fake([
+            'api.telegram.org/*/getMe' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'id' => 999,
+                    'username' => 'OpenCompanyBot',
+                    'can_read_all_group_messages' => true,
+                    'supports_inline_queries' => false,
+                ],
+            ]),
+            'api.telegram.org/*/setWebhook' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setMyCommands' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setChatMenuButton' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/getWebhookInfo' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'url' => 'https://local-ngrok.example/api/webhooks/chat/telegram',
+                    'allowed_updates' => ['message', 'callback_query'],
+                    'pending_update_count' => 0,
+                ],
+            ]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting();
+
+        $response = $this->actingAs($admin)
+            ->putJson($this->telegramAdminPath('webhook'), [], ['Idempotency-Key' => 'register-webhook'])
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('https://local-ngrok.example/api/webhooks/chat/telegram', $response['webhook_url']);
+        $this->assertSame('degraded', $response['health_status']);
+
+        $setting->refresh();
+        $this->assertSame('OpenCompanyBot', $setting->getConfigValue('bot_username'));
+        $this->assertContains('inline_query', $setting->getConfigValue('allowed_updates'));
+        $this->assertContains('chosen_inline_result', $setting->getConfigValue('allowed_updates'));
+        $this->assertContains('message_reaction', $setting->getConfigValue('allowed_updates'));
+        $this->assertContains('purchased_paid_media', $setting->getConfigValue('allowed_updates'));
+        $this->assertNotContains('guest_message', $setting->getConfigValue('allowed_updates'));
+
+        $profile = TelegramIntegrationProfile::where('integration_setting_id', $setting->id)->firstOrFail();
+        $this->assertSame('999', $profile->bot_id);
+        $this->assertSame('degraded', $profile->health_status);
+        $this->assertSame('synced', $profile->command_sync_status);
+        $this->assertSame('synced', $profile->profile_sync_status);
+        $this->assertEqualsCanonicalizing(['default', 'private', 'groups', 'chat_admins'], $profile->capabilities['command_scopes']);
+        $this->assertSame('missing_allowed_updates', $profile->capabilities['diagnostics'][0]['code']);
+        $this->assertStringContainsString('message_reaction', $profile->capabilities['diagnostics'][0]['message']);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setWebhook')
+            && $request['url'] === 'https://local-ngrok.example/api/webhooks/chat/telegram'
+            && in_array('inline_query', json_decode($request['allowed_updates'], true), true)
+            && in_array('chosen_inline_result', json_decode($request['allowed_updates'], true), true)
+            && in_array('message_reaction', json_decode($request['allowed_updates'], true), true)
+            && in_array('purchased_paid_media', json_decode($request['allowed_updates'], true), true));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setMyCommands')
+            && str_contains($request['commands'], '"approvals"')
+            && str_contains($request['commands'], '"agents"')
+            && str_contains($request['commands'], '"topic"')
+            && ! str_contains($request['commands'], '"digest"')
+            && ! str_contains($request['commands'], '"lists"')
+            && ! str_contains($request['commands'], '"tables"')
+            && ! str_contains($request['commands'], '"files"')
+            && ! str_contains($request['commands'], '"docs"'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setMyCommands')
+            && json_decode((string) ($request->data()['scope'] ?? ''), true) === ['type' => 'all_private_chats']
+            && str_contains($request['commands'], '"agents"')
+            && str_contains($request['commands'], '"topic"')
+            && str_contains($request['commands'], '"link"')
+            && ! str_contains($request['commands'], '"health"')
+            && ! str_contains($request['commands'], '"cancel"')
+            && ! str_contains($request['commands'], '"routine"'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setMyCommands')
+            && json_decode((string) ($request->data()['scope'] ?? ''), true) === ['type' => 'all_group_chats']
+            && str_contains($request['commands'], '"topic"')
+            && ! str_contains($request['commands'], '"tables"'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setMyCommands')
+            && json_decode((string) ($request->data()['scope'] ?? ''), true) === ['type' => 'all_chat_administrators']
+            && str_contains($request['commands'], '"health"')
+            && str_contains($request['commands'], '"settings"'));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setChatMenuButton')
+            && json_decode($request['menu_button'], true) === ['type' => 'commands']);
+    }
+
+    public function test_telegram_admin_setup_actions_refresh_health_and_sync_bot_ux_without_exposing_secrets(): void
+    {
+        config([
+            'app.url' => 'https://local-ngrok.example',
+            'telegram.mini_app_enabled' => true,
+        ]);
+
+        Http::fake([
+            'api.telegram.org/*/getMe' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'id' => 999,
+                    'username' => 'OpenCompanyBot',
+                    'can_join_groups' => true,
+                    'can_read_all_group_messages' => true,
+                    'supports_inline_queries' => true,
+                ],
+            ]),
+            'api.telegram.org/*/getWebhookInfo' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'url' => 'https://local-ngrok.example/api/webhooks/chat/telegram',
+                    'allowed_updates' => app(TelegramSetupService::class)->allowedUpdates(),
+                    'pending_update_count' => 0,
+                ],
+            ]),
+            'api.telegram.org/*/setMyCommands' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setChatMenuButton' => Http::response(['ok' => true, 'result' => true]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting([
+            'webhook_url' => 'https://local-ngrok.example/api/webhooks/chat/telegram',
+            'allowed_updates' => app(TelegramSetupService::class)->allowedUpdates(),
+            'mini_app_url' => 'https://local-ngrok.example/telegram/mini-app',
+        ]);
+
+        $health = $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath('health-check'))
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('healthy', $health['health_status']);
+        $this->assertSame('OpenCompanyBot', $health['bot_username']);
+        $this->assertSame('https://local-ngrok.example/api/webhooks/chat/telegram', $health['webhook_url']);
+        $this->assertStringNotContainsString('telegram-token', json_encode($health, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('telegram-secret', json_encode($health, JSON_THROW_ON_ERROR));
+
+        $sync = $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath('profile-sync'), [], ['Idempotency-Key' => 'sync-bot-profile'])
+            ->assertOk()
+            ->json();
+
+        $this->assertSame('synced', $sync['command_sync_status']);
+        $this->assertSame('synced', $sync['profile_sync_status']);
+        $this->assertStringNotContainsString('telegram-token', json_encode($sync, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('telegram-secret', json_encode($sync, JSON_THROW_ON_ERROR));
+
+        $profile = TelegramIntegrationProfile::where('integration_setting_id', $setting->id)->firstOrFail();
+        $this->assertSame('healthy', $profile->health_status);
+        $this->assertSame('synced', $profile->command_sync_status);
+        $this->assertSame('synced', $profile->profile_sync_status);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/getWebhookInfo'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setMyCommands')
+            && str_contains($request['commands'], '"settings"'));
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/setChatMenuButton')) {
+                return false;
+            }
+
+            $button = json_decode((string) $request['menu_button'], true);
+
+            return $button['type'] === 'web_app'
+            && $button['web_app']['url'] === 'https://local-ngrok.example/telegram/mini-app';
+        });
+    }
+
+    public function test_telegram_admin_test_send_targets_linked_identity_and_records_delivery(): void
+    {
+        Queue::fake([RecoverTelegramOperation::class]);
+        Http::fake([
+            'api.telegram.org/*/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 2026],
+            ]),
+        ]);
+
+        $admin = User::factory()->create(['name' => 'Telegram Admin']);
+        UserExternalIdentity::create([
+            'id' => Str::uuid()->toString(),
+            'user_id' => $admin->id,
+            'provider' => 'telegram',
+            'external_id' => '12345',
+            'display_name' => 'Telegram Admin',
+        ]);
+        $this->telegramSetting();
+
+        $response = $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath('test-deliveries'), [], ['Idempotency-Key' => 'test-telegram-delivery'])
+            ->assertCreated()
+            ->json();
+
+        $this->assertSame('Telegram Admin', $response['target']);
+        $this->assertSame('pending', $response['delivery']['status']);
+        $this->assertNull($response['delivery']['telegram_message_id']);
+        Http::assertNothingSent();
+        $this->runTelegramRecovery();
+        $this->assertStringNotContainsString('telegram-token', json_encode($response, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('telegram-secret', json_encode($response, JSON_THROW_ON_ERROR));
+
+        $this->assertDatabaseHas('telegram_deliveries', [
+            'chat_id' => '12345',
+            'renderer_version' => 'telegram-admin-test-send:v1',
+            'status' => 'sent',
+            'telegram_message_id' => '2026',
+        ]);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/sendMessage')
+            && $request['chat_id'] === '12345'
+            && str_contains($request['text'], 'OpenCompany Telegram test'));
+    }
+
+    public function test_telegram_admin_rotate_secret_registers_new_webhook_without_returning_raw_secret(): void
+    {
+        config(['app.url' => 'https://local-ngrok.example']);
+
+        Http::fake([
+            'api.telegram.org/*/getMe' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'id' => 999,
+                    'username' => 'OpenCompanyBot',
+                    'can_read_all_group_messages' => true,
+                ],
+            ]),
+            'api.telegram.org/*/setWebhook' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setMyCommands' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setChatMenuButton' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/getWebhookInfo' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'url' => 'https://local-ngrok.example/api/webhooks/chat/telegram',
+                    'allowed_updates' => app(TelegramSetupService::class)->allowedUpdates(),
+                    'pending_update_count' => 0,
+                ],
+            ]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting(['webhook_secret' => 'old-secret']);
+
+        $response = $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath('webhook/secret-rotation'), [], ['Idempotency-Key' => 'rotate-webhook-secret'])
+            ->assertOk()
+            ->json();
+
+        $setting->refresh();
+        $newSecret = $setting->getConfigValue('webhook_secret');
+
+        $this->assertNotSame('old-secret', $newSecret);
+        $profile = TelegramIntegrationProfile::where('integration_setting_id', $setting->id)->firstOrFail();
+        $this->assertSame(hash('sha256', $newSecret), $profile->webhook_secret_fingerprint);
+        $this->assertArrayNotHasKey('webhook_secret_fingerprint', $response);
+        $this->assertStringNotContainsString($newSecret, json_encode($response, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('telegram-token', json_encode($response, JSON_THROW_ON_ERROR));
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setWebhook')
+            && $request['secret_token'] === $newSecret
+            && $request['url'] === 'https://local-ngrok.example/api/webhooks/chat/telegram');
+    }
+
+    public function test_telegram_operations_metrics_and_delivery_retry_use_stored_delivery_payloads(): void
+    {
+        Queue::fake([RecoverTelegramOperation::class]);
+        Http::fake([
+            'api.telegram.org/*/sendMessage' => Http::sequence()
+                ->push([
+                    'ok' => false,
+                    'error_code' => 400,
+                    'description' => "Bad Request: can't parse entities: malformed HTML",
+                ], 400)
+                ->push([
+                    'ok' => true,
+                    'result' => ['message_id' => 777],
+                ]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting();
+        $receipt = TelegramUpdateReceipt::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'update_id' => 'ops-1',
+            'update_type' => 'message',
+            'payload_hash' => hash('sha256', '{}'),
+            'payload' => ['message' => ['text' => 'secret-ish operator payload']],
+            'diagnostics' => [
+                'media_capture_failures' => [[
+                    'telegram_file_id' => 'bad-file',
+                    'telegram_kind' => 'photo',
+                    'error_message' => 'download failed',
+                ]],
+            ],
+            'status' => 'failed',
+            'error_class' => 'RuntimeException',
+            'error_message' => 'Processing failed',
+            'retry_count' => 1,
+            'received_at' => now(),
+        ]);
+        TelegramUpdateReceipt::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'update_id' => 'ops-processed',
+            'update_type' => 'callback_query',
+            'payload_hash' => hash('sha256', '{"callback_query":true}'),
+            'payload' => ['callback_query' => true],
+            'status' => 'processed',
+            'duplicate_count' => 2,
+            'last_duplicate_at' => now(),
+            'received_at' => now()->subMinutes(5),
+            'processed_at' => now()->subMinutes(5)->addSecond(),
+        ]);
+        TelegramInteraction::create(TelegramInteraction::withPayloadChecksum([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'token' => TelegramInteraction::newToken(),
+            'interaction_type' => 'approval',
+            'target_type' => ApprovalRequest::class,
+            'target_id' => Str::uuid()->toString(),
+            'payload' => ['action' => 'approve'],
+            'allowed_actor_rule' => ['type' => 'linked_workspace_member'],
+            'resolved_at' => now(),
+            'final_status' => 'tampered',
+            'expires_at' => now()->addHour(),
+        ]));
+        WorkspaceFile::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'name' => 'failed-telegram-description.jpg',
+            'is_folder' => false,
+            'storage_disk' => 'local',
+            'storage_path' => 'workspaces/failed-telegram-description.jpg',
+            'mime_type' => 'image/jpeg',
+            'size' => 10,
+            'owner_id' => $admin->id,
+            'metadata' => [
+                'source' => 'telegram',
+                'telegram_enrichment' => [
+                    'status' => 'failed',
+                    'type' => 'description',
+                    'error_message' => 'provider unavailable',
+                ],
+            ],
+        ]);
+        $delivery = TelegramDelivery::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'chat_id' => '12345',
+            'topic_id' => '55',
+            'parse_mode' => 'HTML',
+            'renderer_version' => 'telegram-command-card:v1',
+            'status' => 'failed',
+            'request_payload' => [
+                'method' => 'sendMessage',
+                'text' => 'Retryable command card',
+                'reply_markup' => [
+                    'inline_keyboard' => [
+                        [['text' => 'Open', 'callback_data' => 'opaque-token']],
+                    ],
+                ],
+            ],
+            'response_payload' => [
+                'retry_after' => 30,
+                'retry_at' => now()->addSeconds(30)->toIso8601String(),
+            ],
+            'provider_error_code' => TelegramRateLimitException::class,
+            'provider_error_message' => 'retry later',
+            'attempts' => 1,
+        ]);
+
+        $this->actingAs($admin)->getJson($this->telegramAdminPath('diagnostics'))
+            ->assertOk()->assertJsonPath('failed_receipts_24h', 1)->assertJsonPath('failed_deliveries_24h', 1);
+        $this->getJson($this->telegramAdminPath('receipts'))->assertOk()
+            ->assertJsonPath('data.0.id', $receipt->id)->assertJsonPath('data.0.update_id', 'ops-1')
+            ->assertJsonMissingPath('data.0.payload')->assertDontSee('secret-ish operator payload');
+        $this->getJson($this->telegramAdminPath('deliveries'))->assertOk()
+            ->assertJsonPath('data.0.id', $delivery->id)->assertJsonPath('data.0.method', 'sendMessage')
+            ->assertJsonMissingPath('data.0.request_payload')->assertDontSee('opaque-token');
+
+        // The richer counters and log summaries still back the Mini App diagnostics.
+        $operations = app(TelegramOperationsService::class);
+        $metrics = $operations->metrics($setting);
+
+        $this->assertSame(1, $metrics['retryable_deliveries']);
+        $this->assertSame(0, $metrics['plain_text_fallback_deliveries_24h']);
+        $this->assertSame(1, $metrics['rate_limited_deliveries']);
+        $this->assertNotEmpty($metrics['next_rate_limit_retry_at']);
+        $this->assertSame(1, $metrics['delivery_failures_by_error'][TelegramRateLimitException::class]);
+        $this->assertSame(2, $metrics['duplicate_update_hits']);
+        $this->assertSame(2, $metrics['duplicate_update_hits_24h']);
+        $this->assertSame(1, $metrics['deduped_receipts_24h']);
+        $this->assertSame(1, $metrics['update_type_counts_24h']['message']);
+        $this->assertSame(1, $metrics['update_type_counts_24h']['callback_query']);
+        $this->assertSame(1000, $metrics['average_processing_delay_ms_24h']);
+        $this->assertSame(1000, $metrics['p95_processing_delay_ms_24h']);
+        $this->assertSame(1, $metrics['callback_failures_24h']);
+        $this->assertSame(1, $metrics['media_capture_failures_24h']);
+        $this->assertSame(1, $metrics['media_enrichment_failures_24h']);
+        $logs = $operations->logs($setting);
+        $this->assertSame($receipt->id, $logs['receipts'][0]['id']);
+        $this->assertSame('ops-1', $logs['receipts'][0]['update_id']);
+        $this->assertSame(1, $logs['receipts'][0]['diagnostic_counts']['media_capture_failures']);
+        $this->assertNull($logs['receipts'][0]['processing_duration_ms']);
+        $this->assertArrayNotHasKey('payload', $logs['receipts'][0]);
+        $this->assertSame($delivery->id, $logs['deliveries'][0]['id']);
+        $this->assertSame('sendMessage', $logs['deliveries'][0]['method']);
+        $this->assertSame('HTML', $logs['deliveries'][0]['parse_mode']);
+        $this->assertArrayNotHasKey('request_payload', $logs['deliveries'][0]);
+
+        $this->postJson($this->telegramAdminPath("deliveries/{$delivery->id}/retry"), [], ['Idempotency-Key' => 'retry-stored-delivery'])
+            ->assertNoContent(202);
+        Http::assertNothingSent();
+        $this->runTelegramRecovery();
+
+        $this->assertSame(1, $operations->metrics($setting)['plain_text_fallback_deliveries_24h']);
+        $this->assertSame('plain_text_fallback', $operations->logs($setting)['deliveries'][0]['parse_mode']);
+        $this->assertDatabaseHas('telegram_deliveries', [
+            'id' => $delivery->id,
+            'status' => 'sent',
+            'telegram_message_id' => '777',
+            'parse_mode' => 'plain_text_fallback',
+            'attempts' => 2,
+        ]);
+
+        Http::assertSentCount(2);
+        Http::assertSent(function ($request) {
+            $replyMarkup = json_decode((string) $request['reply_markup'], true);
+
+            return str_contains($request->url(), '/sendMessage')
+                && $request['chat_id'] === '12345'
+                && $request['message_thread_id'] === 55
+                && $request['text'] === 'Retryable command card'
+                && $replyMarkup['inline_keyboard'][0][0]['callback_data'] === 'opaque-token';
+        });
+    }
+
+    public function test_telegram_operations_retry_preserves_rate_limit_metadata_on_failure(): void
+    {
+        Queue::fake([RecoverTelegramOperation::class]);
+        Http::fake([
+            'api.telegram.org/*/sendMessage' => Http::response([
+                'ok' => false,
+                'error_code' => 429,
+                'description' => 'Too Many Requests: retry after 21',
+                'parameters' => ['retry_after' => 21],
+            ], 429),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting();
+        $delivery = TelegramDelivery::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'chat_id' => '12345',
+            'parse_mode' => 'HTML',
+            'renderer_version' => 'telegram-command-card:v1',
+            'status' => 'failed',
+            'request_payload' => [
+                'method' => 'sendMessage',
+                'text' => 'Retry hits Telegram flood control',
+            ],
+            'provider_error_code' => 'PreviousError',
+            'provider_error_message' => 'previous failure',
+            'attempts' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath("deliveries/{$delivery->id}/retry"), [], ['Idempotency-Key' => 'retry-rate-limited-delivery'])
+            ->assertNoContent(202);
+        Http::assertNothingSent();
+
+        try {
+            $this->runTelegramRecovery();
+            $this->fail('The provider rate limit should fail the recovery job.');
+        } catch (TelegramRateLimitException $error) {
+            $this->assertStringContainsString('rate limit', strtolower($error->getMessage()));
+        }
+
+        $delivery->refresh();
+        $this->assertSame('failed', $delivery->status);
+        $this->assertSame(TelegramRateLimitException::class, $delivery->provider_error_code);
+        $this->assertSame(21, $delivery->response_payload['retry_after']);
+        $this->assertNotEmpty($delivery->response_payload['retry_at']);
+        $this->assertSame(2, $delivery->attempts);
+    }
+
+    public function test_telegram_operations_repair_expires_tokens_and_repairs_conversation_mappings(): void
+    {
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting();
+
+        $expired = TelegramInteraction::create(TelegramInteraction::withPayloadChecksum([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'token' => TelegramInteraction::newToken(),
+            'interaction_type' => 'identity_link',
+            'payload' => ['telegram_user_id' => '111'],
+            'expires_at' => now()->subMinute(),
+        ]));
+        $orphaned = TelegramConversation::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'chat_id' => '12345',
+            'chat_type' => 'supergroup',
+            'title' => 'Product',
+            'topic_id' => '88',
+        ]);
+        $driftedChannel = Channel::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'name' => 'Wrong external channel',
+            'type' => 'external',
+            'external_provider' => 'slack',
+            'external_id' => 'T123:C456',
+        ]);
+        $drifted = TelegramConversation::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'chat_id' => '555',
+            'chat_type' => 'private',
+            'title' => 'Rutger',
+            'channel_id' => $driftedChannel->id,
+        ]);
+
+        $this->actingAs($admin)->getJson($this->telegramAdminPath('diagnostics'))
+            ->assertOk()->assertJsonPath('repair_candidate_count', 4)
+            ->assertJsonPath('stale_health_profile', true);
+        $operations = app(TelegramOperationsService::class);
+        $metrics = $operations->metrics($setting);
+        $this->assertSame(1, $metrics['expired_open_interactions']);
+        $this->assertSame(1, $metrics['orphaned_conversations']);
+        $this->assertSame(1, $metrics['broken_conversation_mappings']);
+        $candidates = $operations->repairCandidates($setting);
+        $this->assertSame($expired->id, $candidates['expired_open_interactions'][0]['id']);
+        $this->assertSame($orphaned->id, $candidates['orphaned_conversations'][0]['id']);
+        $this->assertSame($drifted->id, $candidates['broken_conversation_mappings'][0]['id']);
+
+        $this->postJson($this->telegramAdminPath('repairs'), [
+            'actions' => ['expire_interactions', 'repair_conversations'],
+        ], ['Idempotency-Key' => 'repair-expired-and-conversations'])->assertOk()
+            // The missing health profile still needs a separate webhook repair.
+            ->assertJsonPath('repair_candidate_count', 1)->assertJsonPath('stale_health_profile', true);
+        $metrics = $operations->metrics($setting);
+        $this->assertSame(0, $metrics['expired_open_interactions']);
+        $this->assertSame(0, $metrics['orphaned_conversations']);
+        $this->assertSame(0, $metrics['broken_conversation_mappings']);
+
+        $expired->refresh();
+        $this->assertSame('expired', $expired->final_status);
+        $this->assertNotNull($expired->resolved_at);
+
+        $orphaned->refresh();
+        $this->assertNotNull($orphaned->channel_id);
+        $this->assertDatabaseHas('channels', [
+            'id' => $orphaned->channel_id,
+            'workspace_id' => $this->workspace->id,
+            'type' => 'external',
+            'external_provider' => 'telegram',
+            'external_id' => '12345:88',
+        ]);
+
+        $driftedChannel->refresh();
+        $this->assertSame('Telegram: Rutger', $driftedChannel->name);
+        $this->assertSame('telegram', $driftedChannel->external_provider);
+        $this->assertSame('555', $driftedChannel->external_id);
+    }
+
+    public function test_telegram_operations_repair_webhook_resyncs_stale_profile_state(): void
+    {
+        config(['app.url' => 'https://local-ngrok.example']);
+
+        Http::fake([
+            'api.telegram.org/*/getMe' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'id' => 999,
+                    'username' => 'OpenCompanyBot',
+                    'can_join_groups' => true,
+                    'supports_inline_queries' => true,
+                ],
+            ]),
+            'api.telegram.org/*/setWebhook' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setMyCommands' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/setChatMenuButton' => Http::response(['ok' => true, 'result' => true]),
+            'api.telegram.org/*/getWebhookInfo' => Http::response([
+                'ok' => true,
+                'result' => [
+                    'url' => 'https://local-ngrok.example/api/webhooks/chat/telegram',
+                    'allowed_updates' => app(TelegramSetupService::class)->allowedUpdates(),
+                    'pending_update_count' => 0,
+                ],
+            ]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting([
+            'webhook_url' => 'https://old.example/api/webhooks/telegram',
+            'allowed_updates' => ['message'],
+        ]);
+
+        TelegramIntegrationProfile::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'bot_id' => '999',
+            'bot_username' => 'OldBot',
+            'webhook_url' => 'https://old.example/api/webhooks/telegram',
+            'allowed_updates' => ['message'],
+            'command_sync_status' => 'unknown',
+            'profile_sync_status' => 'unknown',
+            'health_status' => 'webhook_mismatch',
+            'last_health_checked_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($admin)->getJson($this->telegramAdminPath('diagnostics'))
+            ->assertOk()->assertJsonPath('stale_health_profile', true);
+        $operations = app(TelegramOperationsService::class);
+        $this->assertSame(
+            'https://local-ngrok.example/api/webhooks/chat/telegram',
+            $operations->repairCandidates($setting)['stale_health_profile']['expected_webhook_url'],
+        );
+
+        $this->postJson($this->telegramAdminPath('repairs'), ['actions' => ['repair_webhook']], ['Idempotency-Key' => 'repair-webhook'])
+            ->assertOk()->assertJsonPath('stale_health_profile', false)
+            ->assertJsonPath('profile.health_status', 'healthy')
+            ->assertJsonPath('profile.webhook_url', 'https://local-ngrok.example/api/webhooks/chat/telegram');
+        $this->assertNull($operations->repairCandidates($setting)['stale_health_profile']);
+
+        $profile = TelegramIntegrationProfile::where('integration_setting_id', $setting->id)->firstOrFail();
+        $this->assertSame('OpenCompanyBot', $profile->bot_username);
+        $this->assertSame('https://local-ngrok.example/api/webhooks/chat/telegram', $profile->webhook_url);
+        $this->assertSame('synced', $profile->command_sync_status);
+        $this->assertSame('healthy', $profile->health_status);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/setWebhook')
+            && $request['url'] === 'https://local-ngrok.example/api/webhooks/chat/telegram'
+            && in_array('inline_query', json_decode((string) $request['allowed_updates'], true), true));
+    }
+
+    public function test_telegram_operations_replay_failed_receipt_from_stored_payload(): void
+    {
+        Queue::fake();
+        Http::fake([
+            'api.telegram.org/*/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 778],
+            ]),
+        ]);
+
+        $admin = User::factory()->create();
+        $setting = $this->telegramSetting();
+        $payload = [
+            'update_id' => 2501,
+            'message' => [
+                'message_id' => 501,
+                'date' => now()->timestamp,
+                'chat' => ['id' => 12345, 'type' => 'private', 'first_name' => 'Rutger'],
+                'from' => ['id' => 111, 'is_bot' => false, 'first_name' => 'Rutger', 'username' => 'rutger'],
+                'text' => '/status',
+                'entities' => [
+                    ['offset' => 0, 'length' => 7, 'type' => 'bot_command'],
+                ],
+            ],
+        ];
+        $encoded = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $receipt = TelegramUpdateReceipt::create([
+            'id' => Str::uuid()->toString(),
+            'workspace_id' => $this->workspace->id,
+            'integration_setting_id' => $setting->id,
+            'update_id' => '2501',
+            'update_type' => 'message',
+            'payload_hash' => hash('sha256', $encoded ?: ''),
+            'payload' => $payload,
+            'status' => 'failed',
+            'error_class' => 'RuntimeException',
+            'error_message' => 'transient failure',
+            'retry_count' => 0,
+            'received_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson($this->telegramAdminPath("receipts/{$receipt->id}/replay"), [], ['Idempotency-Key' => 'replay-stored-receipt'])
+            ->assertNoContent(202);
+        Http::assertNothingSent();
+        $this->runTelegramRecovery();
+        $this->assertDatabaseHas('telegram_update_receipts', [
+            'id' => $receipt->id,
+            'status' => 'processed',
+            'retry_count' => 1,
+            'error_class' => null,
+            'error_message' => null,
+        ]);
+        $this->assertDatabaseHas('telegram_deliveries', [
+            'chat_id' => '12345',
+            'telegram_message_id' => '778',
+            'renderer_version' => 'telegram-status-card:v1',
+            'status' => 'sent',
+        ]);
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/sendMessage')
+            && str_contains($request['text'], 'Status')
+            && str_contains($request['text'], 'is active')
+            && str_contains($request['text'], 'Now'));
+    }
+
     public function test_telegram_setup_syncs_bot_profile_and_mini_app_menu_button(): void
     {
         config([
@@ -7833,6 +8555,18 @@ class ChatWebhookControllerTest extends TestCase
         return http_build_query($params);
     }
     /** Inspect shared Mini App workflow results without the removed HTTP adapter. */
+    private function telegramAdminPath(string $resource): string
+    {
+        return "/api/v1/workspaces/{$this->workspace->id}/telegram/{$resource}";
+    }
+
+    /** Execute the one accepted job in-process to verify its stored inputs and side effects. */
+    private function runTelegramRecovery(): void
+    {
+        Queue::assertPushed(RecoverTelegramOperation::class, 1);
+        Queue::pushed(RecoverTelegramOperation::class)->sole()->handle(app(TelegramOperationsService::class));
+    }
+
     private function miniAppResponse(string $operation, array $data): \Illuminate\Testing\TestResponse
     {
         $app = app(\App\Domain\Chat\Telegram\Application\TelegramMiniApp::class);

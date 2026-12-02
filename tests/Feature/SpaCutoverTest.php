@@ -21,6 +21,7 @@ class SpaCutoverTest extends TestCase
         $public = sys_get_temp_dir().'/oc-spa-'.bin2hex(random_bytes(6));
         mkdir($public);
         file_put_contents($public.'/spa.html', '<div id="app"></div>');
+        file_put_contents($public.'/telegram.html', '<div id="telegram"></div>');
         $this->app->usePublicPath($public);
         // Upgrades can retain the old example setting in their local env.
         config(['app.spa_base_path' => '/next/']);
@@ -37,12 +38,15 @@ class SpaCutoverTest extends TestCase
                 '/broadcasting/missing', '/email/verify/missing', '/sanctum/missing'] as $path) {
                 $this->get($path)->assertNotFound();
             }
+            $this->get('/telegram/mini-app?panel=settings&target_id=lane-123')
+                ->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
             $this->get('/storage/missing')->assertForbidden();
             $this->head('/w/example/chat')->assertOk();
             $this->post('/login')->assertMethodNotAllowed();
             $this->post('/api/example')->assertNotFound();
         } finally {
             unlink($public.'/spa.html');
+            unlink($public.'/telegram.html');
             rmdir($public);
         }
     }

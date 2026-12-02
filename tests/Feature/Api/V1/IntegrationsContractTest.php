@@ -186,6 +186,48 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('DELETE', "$provider/accounts/example", 204, template: "$template/accounts/{alias}");
     }
 
+    public function test_static_chat_provider_accounts_store_distinct_credentials_and_use_aliases(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $path = '/chat-providers/slack';
+        $template = '/chat-providers/{provider}';
+        $this->requestContract('PATCH', $path, 200, [
+            'enabled' => true, 'config' => ['api_key' => 'fixture-slack-main', 'signing_secret' => 'fixture-main-signature'],
+        ], $template)->assertJsonMissingPath('config.api_key')->assertJsonMissingPath('config.signing_secret');
+
+        $this->withHeader('Idempotency-Key', 'create-slack-ops');
+        $this->requestContract('POST', "$path/accounts", 201, ['alias' => 'ops'], "$template/accounts");
+        $this->requestContract('PATCH', "$path?account=ops", 200, [
+            'enabled' => true, 'config' => ['api_key' => 'fixture-slack-ops', 'signing_secret' => 'fixture-ops-signature'],
+        ], $template)->assertDontSee('fixture-slack-ops')->assertDontSee('fixture-ops-signature');
+
+        $accounts = IntegrationSetting::query()->where('workspace_id', $this->workspace->id)
+            ->where('integration_id', 'slack')->get()->keyBy('account_alias');
+        $this->assertSame('fixture-slack-main', $accounts['']->getConfigValue('api_key'));
+        $this->assertSame('fixture-slack-ops', $accounts['ops']->getConfigValue('api_key'));
+        $this->assertTrue($accounts['']->is_default);
+        $this->assertFalse($accounts['ops']->is_default);
+
+        $this->requestContract('PUT', "$path/accounts/ops/default", 204, template: "$template/accounts/{alias}/default");
+        $listed = $this->requestContract('GET', "$path/accounts", 200, template: "$template/accounts")
+            ->assertJsonCount(2, 'data')->assertDontSee('fixture-slack-main')->assertDontSee('fixture-slack-ops')->json('data');
+        $this->assertTrue(collect($listed)->firstWhere('alias', 'ops')['is_default']);
+        $this->assertFalse(collect($listed)->firstWhere('alias', '')['is_default']);
+    }
+
+    public function test_provider_configuration_rejects_invalid_account_aliases_before_storage(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach (['Ops-Team', str_repeat('a', 33)] as $alias) {
+            $this->requestContract('PATCH', '/chat-providers/slack?account='.$alias, 422, [
+                'enabled' => true, 'config' => ['api_key' => 'fixture-slack-invalid'],
+            ], '/chat-providers/{provider}')->assertJsonPath('code', 'validation_failed')->assertJsonValidationErrors(['account']);
+        }
+
+        $this->assertDatabaseMissing('integration_settings', ['workspace_id' => $this->workspace->id, 'integration_id' => 'slack']);
+    }
+
     public function test_memory_catalog_settings_and_stream_validation(): void
     {
         $this->actingAs(User::factory()->create());

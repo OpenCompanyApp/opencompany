@@ -46,7 +46,7 @@ class MessageControllerAgentTest extends TestCase
             'content' => 'Can you help me?',
         ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
 
-        $response->assertSuccessful();
+        $response->assertCreated()->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
 
         // The agent should have responded (sync queue)
         $agentMessages = Message::where('author_id', $agent->id)->get();
@@ -64,7 +64,7 @@ class MessageControllerAgentTest extends TestCase
             'content' => 'Hello everyone',
         ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
 
-        $response->assertSuccessful();
+        $response->assertCreated()->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
 
         // Only the human's message should exist
         $this->assertEquals(1, Message::count());
@@ -89,7 +89,7 @@ class MessageControllerAgentTest extends TestCase
             'content' => 'Hey, how are you?',
         ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
 
-        $response->assertSuccessful();
+        $response->assertCreated()->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
         $this->assertEquals(1, Message::count());
     }
 
@@ -114,7 +114,7 @@ class MessageControllerAgentTest extends TestCase
 
         $response = $this->actingAs($human)->putJson("/api/v1/workspaces/{$this->workspace->id}/direct-messages/{$agent->id}");
 
-        $response->assertSuccessful()
+        $response->assertOk()
             ->assertJsonPath('id', $channel->id);
 
         $this->assertDatabaseHas('direct_messages', [
@@ -155,7 +155,7 @@ class MessageControllerAgentTest extends TestCase
 
         $response = $this->actingAs($human)->putJson("/api/v1/workspaces/{$this->workspace->id}/direct-messages/{$agent->id}");
 
-        $response->assertSuccessful()
+        $response->assertOk()
             ->assertJsonPath('id', $canonicalChannel->id);
 
         $this->assertSame(1, DirectMessage::query()
@@ -189,7 +189,7 @@ class MessageControllerAgentTest extends TestCase
             'content' => 'Run an accessibility audit.',
         ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
 
-        $response->assertSuccessful();
+        $response->assertCreated()->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
 
         $messageId = $response->json('id');
 
@@ -221,7 +221,8 @@ class MessageControllerAgentTest extends TestCase
             ->assertOk()->json('id');
         $this->postJson("/api/v1/workspaces/{$this->workspace->id}/channels/{$channel}/messages", [
             'content' => 'Start from a fresh DM endpoint call.',
-        ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()])->assertCreated();
+        ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()])->assertCreated()
+            ->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
 
         $dm = DirectMessage::query()
             ->where('user1_id', $human->id)
@@ -260,7 +261,7 @@ class MessageControllerAgentTest extends TestCase
             'content' => 'Run an accessibility audit.',
         ], ['Idempotency-Key' => (string) \Illuminate\Support\Str::uuid()]);
 
-        $response->assertSuccessful();
+        $response->assertCreated()->assertJsonMissingPath('agent_message')->assertJsonMissingPath('agentMessage');
 
         $this->assertDatabaseMissing('direct_messages', [
             'channel_id' => $channel->id,
