@@ -39,6 +39,21 @@ impl<K: DeserializeOwned, I: DeserializeOwned> PageRequest<K, I> {
             cursor,
         })
     }
+
+    /// Require a non-null cursor key for collections without nullable ordering.
+    pub(crate) fn parse_required(limit: u32, encoded: Option<&str>) -> Result<Self> {
+        let request = Self::parse(limit, encoded)?;
+        if request
+            .cursor
+            .as_ref()
+            .is_some_and(|cursor| cursor.key.is_none())
+        {
+            return Err(InvalidInput::new()
+                .with("cursor", "The cursor is invalid.")
+                .into());
+        }
+        Ok(request)
+    }
 }
 
 /// One bounded repository page with backward navigation and a lookahead.

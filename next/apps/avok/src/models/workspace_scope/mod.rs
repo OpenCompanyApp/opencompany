@@ -257,6 +257,15 @@ impl WorkspaceScope {
             .await
     }
 
+    /// Delete a set selected by a typed predicate under this workspace.
+    /// Callers must authorize the destructive command before using this primitive.
+    pub(crate) async fn delete_matching<M: ScopedModel>(
+        &self,
+        condition: Condition,
+    ) -> laravel::Result<u64> {
+        self.query::<M>().inner.filter(condition).delete().await
+    }
+
     /// Physically delete a matching record. Domain policies decide whether to
     /// use this primitive or to write to trash. Foreign and missing both return zero.
     pub async fn delete<M: ScopedModel>(&self, key: M::Key) -> laravel::Result<u64> {

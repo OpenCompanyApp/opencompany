@@ -47,6 +47,8 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let vault = config::vault::Vault::from_env(&env);
     let spa = http::handlers::spa::Spa::from_env(&env)?;
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
+    let admin_settings =
+        crate::domains::workspace_admin::settings::SettingsDefaults::from_env(&env)?;
 
     env.set(vec![
         ("DATABASE_URL".into(), database.into()),
@@ -80,6 +82,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(vault)
                 .instance(spa)
                 .instance(client_settings)
+                .instance(admin_settings)
                 .instance(event_log)
                 .instance(agent_catalog)
                 .instance(stream_gateway)

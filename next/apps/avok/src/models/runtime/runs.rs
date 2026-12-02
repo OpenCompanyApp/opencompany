@@ -458,16 +458,15 @@ pub async fn admit(scope: &WorkspaceScope, id: Uuid) -> laravel::Result<Admissio
                 return Ok(Admission::Inactive);
             };
             let now = Timestamp::now();
-            if record.status == "offline" {
-                finish(
-                    scope,
-                    &run,
-                    &task,
-                    RunState::Waiting,
-                    Some("Agent is offline."),
-                    now,
-                )
-                .await?;
+            // New work remains queued visibly as paused until the workspace
+            // operator resumes the agent. Do not admit it on a fresh delivery.
+            if matches!(record.status.as_str(), "offline" | "paused") {
+                let reason = if record.status == "paused" {
+                    "Agent is paused."
+                } else {
+                    "Agent is offline."
+                };
+                finish(scope, &run, &task, RunState::Waiting, Some(reason), now).await?;
                 return Ok(Admission::Inactive);
             }
             if let Some(deadline) = record.sleeping_until.filter(|until| *until > now) {
