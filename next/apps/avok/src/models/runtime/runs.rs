@@ -712,22 +712,43 @@ pub(crate) async fn finish_from_work(
     success: bool,
     result: Option<serde_json::Value>,
 ) -> laravel::Result<bool> {
-    scope.serialize(async || {
-        let Some(run) = find_run(scope, id).await? else { return Ok(false); };
-        if !matches!(run.status.as_str(), "queued" | "retrying" | "waiting")
-            || run.cancel_requested_at.is_some()
-        {
-            return Ok(false);
-        }
-        let task = task_for(scope, &run).await?;
-        if terminal(&task.status) { return Ok(false); }
-        let state = if success { RunState::Completed } else { RunState::Failed };
-        finish(scope, &run, &task, state, (!success).then_some("task_failed"), Timestamp::now()).await?;
-        WorkspaceScope::update::<RunTask>(
-            scope, task.id, ScopedChanges::default().set(RunTask::result, result)?,
-        ).await?;
-        Ok(true)
-    }).await
+    scope
+        .serialize(async || {
+            let Some(run) = find_run(scope, id).await? else {
+                return Ok(false);
+            };
+            if !matches!(run.status.as_str(), "queued" | "retrying" | "waiting")
+                || run.cancel_requested_at.is_some()
+            {
+                return Ok(false);
+            }
+            let task = task_for(scope, &run).await?;
+            if terminal(&task.status) {
+                return Ok(false);
+            }
+            let state = if success {
+                RunState::Completed
+            } else {
+                RunState::Failed
+            };
+            finish(
+                scope,
+                &run,
+                &task,
+                state,
+                (!success).then_some("task_failed"),
+                Timestamp::now(),
+            )
+            .await?;
+            WorkspaceScope::update::<RunTask>(
+                scope,
+                task.id,
+                ScopedChanges::default().set(RunTask::result, result)?,
+            )
+            .await?;
+            Ok(true)
+        })
+        .await
 }
 
 /// Finalize a live lease. Cancellation and externally changed task state take

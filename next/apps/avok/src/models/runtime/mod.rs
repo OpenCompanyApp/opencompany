@@ -32,6 +32,7 @@ pub(crate) use super::agents::grants::tool_permission;
 
 mod journal;
 pub(crate) use journal::record_compaction_usage;
+pub(crate) use journal::UsageRow;
 pub use journal::{TurnUsage, save_journal};
 
 mod compaction;
@@ -49,3 +50,4 @@ mod events;
 mod approvals;
 pub use approvals::{RuntimeApproval, approval_cards};
 pub(crate) use approvals::{find_approval, request_approval};
+pub(crate) use runs::seed_fixture_agent;

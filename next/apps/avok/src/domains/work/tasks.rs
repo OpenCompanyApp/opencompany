@@ -1,7 +1,6 @@
 //! Task summaries, manual lifecycle, and read-only views of runtime evidence.
 
-use laravel::str::Uuid;
-use serde_json::{Value, json};
+use super::{WorkAccess, approvals::redact, conflict, resolve_actor, timestamp};
 use crate::{
     domains::{chat::not_found, events::EventRoute},
     models::{
@@ -10,11 +9,14 @@ use crate::{
         workspaces::participant,
     },
 };
-use super::{WorkAccess, approvals::redact, conflict, resolve_actor, timestamp};
+use laravel::str::Uuid;
+use serde_json::{Value, json};
 
 /// Resolve a Work task through both tenant and channel policy.
 pub(crate) async fn visible(access: &WorkAccess<'_>, task: Uuid) -> laravel::Result<RunTask> {
-    let row = repository::find_task(access.scope(), task).await?.ok_or_else(not_found)?;
+    let row = repository::find_task(access.scope(), task)
+        .await?
+        .ok_or_else(not_found)?;
     access.require_visible(row.channel_id.as_deref()).await?;
     Ok(row)
 }
@@ -23,56 +25,80 @@ pub(crate) async fn visible(access: &WorkAccess<'_>, task: Uuid) -> laravel::Res
 pub(crate) async fn references(access: &WorkAccess<'_>, draft: &TaskDraft) -> laravel::Result<()> {
     let scope = access.scope();
     if let Some(Some(agent)) = draft.agent.as_ref()
-        && !participant(scope, agent).await?.is_some_and(|p| p.kind == "agent")
+        && !participant(scope, agent)
+            .await?
+            .is_some_and(|p| p.kind == "agent")
     {
         return Err(not_found());
     }
-    access.require_visible(draft.channel.as_ref().and_then(|id| id.as_deref())).await?;
-    if let Some(parent) = draft.parent { visible(access, parent).await?; }
+    access
+        .require_visible(draft.channel.as_ref().and_then(|id| id.as_deref()))
+        .await?;
+    if let Some(parent) = draft.parent {
+        visible(access, parent).await?;
+    }
     if let Some(id) = draft.item.as_deref() {
-        let item = repository::list_item(scope, id).await?.ok_or_else(not_found)?;
+        let item = repository::list_item(scope, id)
+            .await?
+            .ok_or_else(not_found)?;
         access.require_visible(item.channel_id.as_deref()).await?;
     }
     Ok(())
 }
 
 /// Apply reassignment fences under the workspace's runtime lock.
-pub(crate) async fn edit_task(access: &WorkAccess<'_>, id: Uuid, draft: &TaskDraft) -> laravel::Result<RunTask> {
+pub(crate) async fn edit_task(
+    access: &WorkAccess<'_>,
+    id: Uuid,
+    draft: &TaskDraft,
+) -> laravel::Result<RunTask> {
     let scope = access.scope();
-    scope.serialize(async || {
-        let row = visible(access, id).await?;
-        references(access, draft).await?;
-        if (draft.agent.is_some() || draft.channel.is_some()) && (
-            row.source.as_deref() != Some("manual") || row.status != "pending" ||
-                repository::task_run(scope, id).await?.is_some())
-        {
-            return Err(conflict("Only a pending manual task without a run may be reassigned."));
-        }
-        let row = repository::update_task(scope, id, draft).await?;
-        emit(access, &row, "updated").await?;
-        Ok(row)
-    }).await
+    scope
+        .serialize(async || {
+            let row = visible(access, id).await?;
+            references(access, draft).await?;
+            if (draft.agent.is_some() || draft.channel.is_some())
+                && (row.source.as_deref() != Some("manual")
+                    || row.status != "pending"
+                    || repository::task_run(scope, id).await?.is_some())
+            {
+                return Err(conflict(
+                    "Only a pending manual task without a run may be reassigned.",
+                ));
+            }
+            let row = repository::update_task(scope, id, draft).await?;
+            emit(access, &row, "updated").await?;
+            Ok(row)
+        })
+        .await
 }
 
 /// Delete only when no live or queueable run can be lost.
 pub(crate) async fn remove_task(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<()> {
     let scope = access.scope();
-    scope.serialize(async || {
-        let row = visible(access, id).await?;
-        if let Some(run) = repository::task_run(scope, id).await?
-            && !terminal(&run.status)
-        {
-            return Err(conflict("Running or queued agent tasks must be cancelled before deletion."));
-        }
-        repository::delete_task(scope, id).await?;
-        emit(access, &row, "deleted").await
-    }).await
+    scope
+        .serialize(async || {
+            let row = visible(access, id).await?;
+            if let Some(run) = repository::task_run(scope, id).await?
+                && !terminal(&run.status)
+            {
+                return Err(conflict(
+                    "Running or queued agent tasks must be cancelled before deletion.",
+                ));
+            }
+            repository::delete_task(scope, id).await?;
+            emit(access, &row, "deleted").await
+        })
+        .await
 }
 
 /// Apply the Work transition inside a serialized repository transaction.
 /// Return a run to publish only after the caller commits this mutation.
 pub(crate) async fn transition(
-    access: &WorkAccess<'_>, id: Uuid, action: &str, result: Option<Value>,
+    access: &WorkAccess<'_>,
+    id: Uuid,
+    action: &str,
+    result: Option<Value>,
 ) -> laravel::Result<(RunTask, Option<Uuid>)> {
     let scope = access.scope();
     let task = visible(access, id).await?;
@@ -91,7 +117,9 @@ pub(crate) async fn transition(
         || (action == "start" && task.status != "pending")
         || (action == "resume" && !matches!(task.status.as_str(), "pending" | "paused"))
     {
-        return Err(conflict("This transition is unavailable in the current task state."));
+        return Err(conflict(
+            "This transition is unavailable in the current task state.",
+        ));
     }
     let run = repository::task_run(scope, id).await?;
     let mut dispatch = None;
@@ -104,7 +132,9 @@ pub(crate) async fn transition(
         ("cancel", _) => cancel_tree(access, task.id).await?,
         ("complete" | "fail", Some(run)) => {
             if !runtime::finish_from_work(scope, run.id, action == "complete", result).await? {
-                return Err(conflict("The run has an active lease or is already terminal."));
+                return Err(conflict(
+                    "The run has an active lease or is already terminal.",
+                ));
             }
         }
         ("start" | "resume", Some(run)) => {
@@ -120,11 +150,19 @@ pub(crate) async fn transition(
             if task.source.as_deref() != Some("manual") {
                 return Err(conflict("This task has no resumable execution context."));
             }
-            references(access, &TaskDraft {
-                agent: Some(task.agent_id.clone()), channel: Some(task.channel_id.clone()),
-                parent: task.parent_task_id, item: task.list_item_id.clone(), ..Default::default()
-            }).await?;
-            dispatch = Some(runtime::ensure_run(scope, id, RunKind::AssignedTask, Uuid::new_v4()).await?);
+            references(
+                access,
+                &TaskDraft {
+                    agent: Some(task.agent_id.clone()),
+                    channel: Some(task.channel_id.clone()),
+                    parent: task.parent_task_id,
+                    item: task.list_item_id.clone(),
+                    ..Default::default()
+                },
+            )
+            .await?;
+            dispatch =
+                Some(runtime::ensure_run(scope, id, RunKind::AssignedTask, Uuid::new_v4()).await?);
             repository::set_state(scope, &task, state, result).await?;
         }
         _ => repository::set_state(scope, &task, state, result).await?,
@@ -142,16 +180,26 @@ async fn cancel_tree(access: &WorkAccess<'_>, id: Uuid) -> laravel::Result<()> {
     let mut pending = vec![id];
     let mut seen = std::collections::BTreeSet::new();
     while let Some(id) = pending.pop() {
-        if !seen.insert(id) { continue; }
+        if !seen.insert(id) {
+            continue;
+        }
         let row = visible(access, id).await?;
-        if terminal(&row.status) { continue; }
+        if terminal(&row.status) {
+            continue;
+        }
         if let Some(run) = repository::task_run(scope, id).await? {
             runtime::cancel(scope, run.id).await?;
         } else {
             repository::set_state(scope, &row, "cancelled", None).await?;
         }
-        pending.extend(repository::tasks(scope, &readable).filter(RunTask::parent_task_id.eq(id))
-            .get().await?.into_iter().map(|child| child.id));
+        pending.extend(
+            repository::tasks(scope, &readable)
+                .filter(RunTask::parent_task_id.eq(id))
+                .get()
+                .await?
+                .into_iter()
+                .map(|child| child.id),
+        );
     }
     Ok(())
 }
@@ -161,8 +209,16 @@ fn terminal(status: &str) -> bool {
 }
 
 /// Publish only task metadata. A channel-bound task retains its channel scope.
-pub(crate) async fn emit(access: &WorkAccess<'_>, row: &RunTask, action: &str) -> laravel::Result<()> {
-    let event_type = if action == "deleted" { "task.deleted" } else { "task.updated" };
+pub(crate) async fn emit(
+    access: &WorkAccess<'_>,
+    row: &RunTask,
+    action: &str,
+) -> laravel::Result<()> {
+    let event_type = if action == "deleted" {
+        "task.deleted"
+    } else {
+        "task.updated"
+    };
     access.append(event_type, EventRoute::Task {task_id: row.id.to_string().parse()?},
         row.channel_id.as_deref(), json!({
             "action": action,
@@ -171,7 +227,11 @@ pub(crate) async fn emit(access: &WorkAccess<'_>, row: &RunTask, action: &str) -
 }
 
 /// Project progress and related actors through the same visibility boundary.
-pub(crate) async fn summary(access: &WorkAccess<'_>, readable: &[String], task: &RunTask) -> laravel::Result<Value> {
+pub(crate) async fn summary(
+    access: &WorkAccess<'_>,
+    readable: &[String],
+    task: &RunTask,
+) -> laravel::Result<Value> {
     let scope = access.scope();
     let steps = || repository::steps(scope, task.id);
     Ok(json!({
@@ -196,17 +256,27 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
     let mut value = summary(access, &readable, &task).await?;
     let visible_tasks = || repository::tasks(scope, &readable);
     let mut subtasks = Vec::new();
-    for child in visible_tasks().filter(RunTask::parent_task_id.eq(task.id))
-        .order_by(RunTask::created_at.asc()).order_by(RunTask::id.asc()).get().await?
+    for child in visible_tasks()
+        .filter(RunTask::parent_task_id.eq(task.id))
+        .order_by(RunTask::created_at.asc())
+        .order_by(RunTask::id.asc())
+        .get()
+        .await?
     {
         subtasks.push(summary(access, &readable, &child).await?);
     }
     let parent = if let Some(parent) = task.parent_task_id {
-        match visible_tasks().filter(RunTask::id.eq(parent)).first().await? {
+        match visible_tasks()
+            .filter(RunTask::id.eq(parent))
+            .first()
+            .await?
+        {
             Some(row) => summary(access, &readable, &row).await?,
             None => Value::Null,
         }
-    } else { Value::Null };
+    } else {
+        Value::Null
+    };
     let channel = match task.channel_id.as_deref() {
         Some(id) => {
             let channel = access.chat.readable_channel(id).await?;
@@ -217,9 +287,17 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
     let item = match task.list_item_id.as_deref() {
         Some(id) => repository::list_item(scope, id).await?,
         None => None,
-    }.filter(|item| item.channel_id.as_ref().is_none_or(|id| readable.contains(id)))
-        .map(|item| json!({"id":item.id,"title":item.title}));
-    let run = repository::runs(scope, &readable).filter(AgentRun::task_id.eq(task.id)).first().await?;
+    }
+    .filter(|item| {
+        item.channel_id
+            .as_ref()
+            .is_none_or(|id| readable.contains(id))
+    })
+    .map(|item| json!({"id":item.id,"title":item.title}));
+    let run = repository::runs(scope, &readable)
+        .filter(AgentRun::task_id.eq(task.id))
+        .first()
+        .await?;
     let steps = runtime::response_steps(scope, task.id).await?;
     value["channel"] = channel;
     value["list_item"] = json!(item);
@@ -227,34 +305,16 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
     value["subtasks"] = json!(subtasks);
     value["steps"] = json!(steps.iter().map(step_resource).collect::<Vec<_>>());
     value["run"] = json!(run.as_ref().map(run_resource));
-    value["context"] = trace(task.context);
-    value["result"] = trace(task.result);
+    value["context"] = super::trace::context(task.context);
+    value["result"] = super::trace::result(task.result);
     Ok(value)
-}
-
-/// Redact opaque execution JSON recursively. Provider and tool payloads keep
-/// their original keys and numeric values.
-fn trace(value: Option<Value>) -> Value {
-    fn clean(value: Value) -> Value {
-        match value {
-            Value::String(value) => Value::String(redact(&value)),
-            Value::Array(values) => Value::Array(values.into_iter().map(clean).collect()),
-            Value::Object(values) => Value::Object(values.into_iter().map(|(key, value)| {
-                let redacted = opencompany_authz::ledger::redact_details(&json!({key.clone():value.clone()}));
-                let value = if redacted[&key] == "[redacted]" { Value::String("[redacted]".into()) } else { clean(value) };
-                (key, value)
-            }).collect()),
-            value => value,
-        }
-    }
-    value.filter(|value| value.is_object() || value.is_array()).map(clean).unwrap_or(Value::Null)
 }
 
 /// Public task step fields. Ownership and execution bindings stay server-side.
 pub(crate) fn step_resource(step: &ToolStep) -> Value {
     json!({
         "id": step.id, "task_id": step.task_id, "description": redact(&step.description),
-        "status": step.status, "step_type": step.step_type, "metadata": trace(step.metadata.clone()),
+        "status": step.status, "step_type": step.step_type, "metadata": super::trace::step(step.metadata.clone()),
         "created_at": timestamp(step.created_at), "updated_at": timestamp(step.updated_at),
         "started_at": timestamp(step.started_at), "completed_at": timestamp(step.completed_at),
     })

@@ -8,12 +8,20 @@ use crate::{
         chat::ChatAccess,
         events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog, EventRoute},
     },
-    http::{api_v1::{ErrorCode, problem}, auth::{AuthorizedWorkspace, Principal}},
-    models::{workspace_scope::WorkspaceScope, workspaces::{Participant, participant}},
+    http::{
+        api_v1::{ErrorCode, problem},
+        auth::{AuthorizedWorkspace, Principal},
+    },
+    models::{
+        workspace_scope::WorkspaceScope,
+        workspaces::{Participant, participant},
+    },
 };
 
-pub(crate) mod approvals;
 pub(crate) mod activity;
+pub(crate) mod approvals;
+pub(crate) mod reports;
+pub(crate) mod runs;
 pub(crate) mod tasks;
 
 /// The current caller and scoped conversation policy for Work records.
@@ -26,7 +34,11 @@ pub(crate) struct WorkAccess<'a> {
 impl<'a> WorkAccess<'a> {
     /// Bind the workspace policy snapshot to the authenticated caller.
     pub(crate) fn new(workspace: &'a AuthorizedWorkspace, principal: &'a Principal) -> Self {
-        Self {workspace, principal, chat: ChatAccess::human(workspace, principal.id())}
+        Self {
+            workspace,
+            principal,
+            chat: ChatAccess::human(workspace, principal.id()),
+        }
     }
 
     /// The tenant scope established by identity extraction.
@@ -44,25 +56,45 @@ impl<'a> WorkAccess<'a> {
 
     /// Resolve authorized channel IDs before applying list and aggregate filters.
     pub(crate) async fn readable(&self) -> laravel::Result<Vec<String>> {
-        Ok(self.chat.readable_channels(None, None).await?.into_iter().map(|row| row.id).collect())
+        Ok(self
+            .chat
+            .readable_channels(None, None)
+            .await?
+            .into_iter()
+            .map(|row| row.id)
+            .collect())
     }
 
     /// Persist only the public fields of a Work invalidation. The Work write
     /// and event log entry commit together.
     pub(crate) async fn append(
-        &self, kind: &str, route: EventRoute, channel: Option<&str>, body: Value,
+        &self,
+        kind: &str,
+        route: EventRoute,
+        channel: Option<&str>,
+        body: Value,
     ) -> laravel::Result<()> {
         let audience = match channel {
-            Some(id) => EventAudience::Channel {channel_id: id.parse()?},
+            Some(id) => EventAudience::Channel {
+                channel_id: id.parse()?,
+            },
             None => EventAudience::Workspace,
         };
         let mut event = EventEnvelope::new(
-            kind.parse()?, "work".parse()?,
-            Actor {kind: ActorType::Human, id: Some(self.principal.id().parse()?)}, audience,
+            kind.parse()?,
+            "work".parse()?,
+            Actor {
+                kind: ActorType::Human,
+                id: Some(self.principal.id().parse()?),
+            },
+            audience,
         );
         event.route = Some(route);
         event.public_payload = Some(body);
-        laravel::resolve::<EventLog>().await?.append_current(self.scope(), event).await?;
+        laravel::resolve::<EventLog>()
+            .await?
+            .append_current(self.scope(), event)
+            .await?;
         Ok(())
     }
 }
@@ -81,9 +113,16 @@ pub(crate) fn actor(person: &Participant) -> Value {
 }
 
 /// Resolve an embedded actor through workspace membership or agent ownership.
-pub(crate) async fn resolve_actor(scope: &WorkspaceScope, id: Option<&str>) -> laravel::Result<Value> {
+pub(crate) async fn resolve_actor(
+    scope: &WorkspaceScope,
+    id: Option<&str>,
+) -> laravel::Result<Value> {
     match id {
-        Some(id) => Ok(participant(scope, id).await?.as_ref().map(actor).unwrap_or(Value::Null)),
+        Some(id) => Ok(participant(scope, id)
+            .await?
+            .as_ref()
+            .map(actor)
+            .unwrap_or(Value::Null)),
         None => Ok(Value::Null),
     }
 }
@@ -92,3 +131,5 @@ pub(crate) async fn resolve_actor(scope: &WorkspaceScope, id: Option<&str>) -> l
 pub(crate) fn timestamp(value: Option<Timestamp>) -> Option<String> {
     value.map(|time| time.to_string())
 }
+
+mod trace;

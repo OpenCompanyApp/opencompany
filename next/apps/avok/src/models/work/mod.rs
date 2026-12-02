@@ -1,8 +1,8 @@
 //! Repositories composing the runtime's Work records with tenant visibility.
 
 use laravel::{db::Condition, str::Uuid, time::Timestamp};
-use sha2::{Digest, Sha256};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 
 use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
@@ -50,28 +50,39 @@ pub(crate) async fn replay(
     let identity = serde_json::to_vec(&(scope.id(), actor, operation, key))?;
     let id = hex::encode(Sha256::digest(identity));
     let fingerprint = hex::encode(Sha256::digest(serde_json::to_vec(payload)?));
-    scope.serialize(async || {
-        let now = Timestamp::now();
-        if let Some(record) = scope.find::<WorkReplay>(id.clone()).await? {
-            if record.expires_at > now {
-                return if record.fingerprint == fingerprint {
-                    Ok(record.body)
-                } else {
-                    Err(crate::domains::work::conflict("This idempotency key already has a different request."))
-                };
+    scope
+        .serialize(async || {
+            let now = Timestamp::now();
+            if let Some(record) = scope.find::<WorkReplay>(id.clone()).await? {
+                if record.expires_at > now {
+                    return if record.fingerprint == fingerprint {
+                        Ok(record.body)
+                    } else {
+                        Err(crate::domains::work::conflict(
+                            "This idempotency key already has a different request.",
+                        ))
+                    };
+                }
+                WorkspaceScope::delete::<WorkReplay>(scope, id.clone()).await?;
             }
-            WorkspaceScope::delete::<WorkReplay>(scope, id.clone()).await?;
-        }
-        let body = create().await?;
-        let expires_at = Timestamp::from_second(now.as_second() + 86_400)?;
-        WorkspaceScope::create::<WorkReplay>(
-            scope, id, (), ScopedChanges::default()
-                .set(WorkReplay::fingerprint, fingerprint)?
-                .set(WorkReplay::body, body.clone())?
-                .set(WorkReplay::expires_at, expires_at)?,
-        ).await?;
-        Ok(body)
-    }).await
+            let body = create().await?;
+            let expires_at = Timestamp::from_second(now.as_second() + 86_400)?;
+            WorkspaceScope::create::<WorkReplay>(
+                scope,
+                id,
+                (),
+                ScopedChanges::default()
+                    .set(WorkReplay::fingerprint, fingerprint)?
+                    .set(WorkReplay::body, body.clone())?
+                    .set(WorkReplay::expires_at, expires_at)?,
+            )
+            .await?;
+            Ok(body)
+        })
+        .await
 }
-pub(crate) mod tasks;
 pub(crate) mod activity;
+pub(crate) mod tasks;
+
+pub(crate) mod changes;
+pub(crate) mod usage;

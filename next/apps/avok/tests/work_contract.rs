@@ -1,6 +1,9 @@
 //! Work API contract and state-transition scenarios shared with the PHP SPA.
 
-use laravel::{foundation::Application, testing::{MakesHttpRequests, TestRequest}};
+use laravel::{
+    foundation::Application,
+    testing::{MakesHttpRequests, TestRequest},
+};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -22,10 +25,18 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
     // approver must preserve the engine's first-denial reason.
     let workspace = Uuid::new_v4();
     let other = Uuid::new_v4();
-    for (actor, role) in [("requester", "admin"), ("member", "member"), ("approver", "approver")] {
-        identity::actor_in_workspace(actor, workspace, role).await.unwrap();
+    for (actor, role) in [
+        ("requester", "admin"),
+        ("member", "member"),
+        ("approver", "approver"),
+    ] {
+        identity::actor_in_workspace(actor, workspace, role)
+            .await
+            .unwrap();
     }
-    identity::actor_in_workspace("approver", other, "admin").await.unwrap();
+    identity::actor_in_workspace("approver", other, "admin")
+        .await
+        .unwrap();
     let id = Uuid::new_v4().to_string();
     laravel::db::query!(
         "INSERT INTO approval_requests (id, workspace_id, title, description, type, status, requester_id, created_at)
@@ -33,20 +44,352 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
     ).insert().await.unwrap();
 
     let other_record = format!("/api/v1/workspaces/{other}/approvals/{id}/decision");
-    acting(app.post(other_record), "approver").json(json!({"decision":"approved"})).await.assert_status(404);
+    acting(app.post(other_record), "approver")
+        .json(json!({"decision":"approved"}))
+        .await
+        .assert_status(404);
 
     const PATH: &str = "/workspaces/{workspace}/approvals/{approval}/decision";
     let record = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decision");
-    for (actor, code) in [("requester", "approval_self_resolution_forbidden"), ("member", "approval_role_required")] {
-        let response = acting(app.post(&record), actor).json(json!({"decision":"approved"})).await;
+    for (actor, code) in [
+        ("requester", "approval_self_resolution_forbidden"),
+        ("member", "approval_role_required"),
+    ] {
+        let response = acting(app.post(&record), actor)
+            .json(json!({"decision":"approved"}))
+            .await;
         openapi::assert_response(&response, "post", PATH, 403);
         assert_eq!(response.json()["code"], code);
     }
 
-    let response = acting(app.post(&record), "approver").json(json!({"decision":"rejected"})).await;
+    let response = acting(app.post(&record), "approver")
+        .json(json!({"decision":"rejected"}))
+        .await;
     openapi::assert_response(&response, "post", PATH, 200);
     assert_eq!(response.json()["responder_id"], "approver");
     assert_eq!(response.json()["can_resolve"], false);
-    let response = acting(app.post(&record), "approver").json(json!({"decision":"approved"})).await;
+    let response = acting(app.post(&record), "approver")
+        .json(json!({"decision":"approved"}))
+        .await;
     openapi::assert_response(&response, "post", PATH, 409);
+}
+
+const BASE: &str = "/workspaces/{workspace}";
+const TASK: &str = "/workspaces/{workspace}/tasks/{task}";
+const STEP: &str = "/workspaces/{workspace}/tasks/{task}/steps/{step}";
+
+fn assert_work(response: &laravel::testing::TestResponse, method: &str, suffix: &str, status: u16) {
+    openapi::assert_response(response, method, &format!("{BASE}{suffix}"), status);
+}
+
+fn resource_id(response: &laravel::testing::TestResponse) -> String {
+    response.json()["id"]
+        .as_str()
+        .expect("resource ID")
+        .to_owned()
+}
+
+#[laravel::test]
+async fn tasks_steps_replay_and_emit_into_the_activity_log(app: Application) {
+    let workspace = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let actor = "work-editor";
+    for scope in [workspace, other] {
+        identity::actor_in_workspace(actor, scope, "admin")
+            .await
+            .unwrap();
+    }
+
+    // The creation receipt survives normalized field ordering, and a
+    // different payload cannot reuse it.
+    let task_body = json!({"title":"Draft","priority":"high"});
+    let created = acting(app.post(format!("{base}/tasks")), actor)
+        .header("Idempotency-Key", "new-task")
+        .json(task_body.clone())
+        .await;
+    assert_work(&created, "post", "/tasks", 201);
+    assert_eq!(created.json()["requester_id"], actor);
+    let same = acting(app.post(format!("{base}/tasks")), actor)
+        .header("Idempotency-Key", "new-task")
+        .json(task_body)
+        .await;
+    assert_eq!(same.json(), created.json());
+    acting(app.post(format!("{base}/tasks")), actor)
+        .header("Idempotency-Key", "new-task")
+        .json(json!({"title":"Changed"}))
+        .await
+        .assert_status(409);
+    let task = resource_id(&created);
+    let path = format!("{base}/tasks/{task}");
+    let patched = acting(app.patch(&path), actor)
+        .json(json!({"title":"Expanded draft"}))
+        .await;
+    openapi::assert_response(&patched, "patch", TASK, 200);
+    let child = acting(app.post(format!("{base}/tasks")), actor)
+        .header("Idempotency-Key", "child")
+        .json(json!({"title":"Child","parent_task_id":task}))
+        .await;
+    assert_work(&child, "post", "/tasks", 201);
+    let detail = acting(app.get(format!("{path}/subtasks")), actor).await;
+    assert_work(&detail, "get", "/tasks/{task}/subtasks", 200);
+    assert_eq!(detail.json()["data"][0]["id"], resource_id(&child));
+    let counts = acting(app.get(format!("{base}/tasks/counts")), actor).await;
+    assert_work(&counts, "get", "/tasks/counts", 200);
+    assert_eq!(counts.json()["total"], 1);
+    let tasks = acting(
+        app.get(format!("{base}/tasks?status=pending&search=draft")),
+        actor,
+    )
+    .await;
+    assert_work(&tasks, "get", "/tasks", 200);
+    assert_eq!(tasks.json()["data"][0]["id"], task);
+    acting(app.get(format!("{base}/tasks?cursor=invalid")), actor)
+        .await
+        .assert_status(422);
+    acting(app.get(format!("{base}/tasks?status=unknown")), actor)
+        .await
+        .assert_status(422);
+
+    let step = acting(app.post(format!("{path}/steps")), actor)
+        .header("Idempotency-Key", "new-step")
+        .json(json!({"description":"Collect notes"}))
+        .await;
+    assert_work(&step, "post", "/tasks/{task}/steps", 201);
+    let step_id = resource_id(&step);
+    let step_path = format!("{path}/steps/{step_id}");
+    let steps = acting(app.get(format!("{path}/steps")), actor).await;
+    assert_work(&steps, "get", "/tasks/{task}/steps", 200);
+    assert_eq!(steps.json()["data"][0]["id"], step_id);
+    let shown = acting(app.get(&step_path), actor).await;
+    openapi::assert_response(&shown, "get", STEP, 200);
+    let updated = acting(app.patch(&step_path), actor)
+        .json(json!({"step_type":"decision"}))
+        .await;
+    openapi::assert_response(&updated, "patch", STEP, 200);
+    let complete = acting(app.post(format!("{step_path}/complete")), actor).await;
+    assert_work(
+        &complete,
+        "post",
+        "/tasks/{task}/steps/{step}/complete",
+        200,
+    );
+    assert_eq!(complete.json()["status"], "completed");
+
+    for (action, state) in [
+        ("start", "active"),
+        ("pause", "paused"),
+        ("resume", "active"),
+        ("complete", "completed"),
+    ] {
+        let response = acting(app.post(format!("{path}/transitions")), actor)
+            .json(json!({"action":action}))
+            .await;
+        assert_work(&response, "post", "/tasks/{task}/transitions", 200);
+        assert_eq!(response.json()["status"], state);
+    }
+    let shown = acting(app.get(&path), actor).await;
+    openapi::assert_response(&shown, "get", TASK, 200);
+    assert_eq!(shown.json()["steps"][0]["id"], step_id);
+    assert_eq!(shown.json()["completed_step_count"], 1);
+
+    // Activity is emitted transactionally and retains both start transitions.
+    let completion = acting(
+        app.get(format!("{base}/activity?type=task_completed")),
+        actor,
+    )
+    .await;
+    assert_work(&completion, "get", "/activity", 200);
+    assert_eq!(completion.json()["data"][0]["subject"]["id"], task);
+    let starts = acting(
+        app.get(format!("{base}/activity?type=task_started&limit=1")),
+        actor,
+    )
+    .await;
+    assert_work(&starts, "get", "/activity", 200);
+    let cursor = starts.json()["meta"]["next_cursor"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let second = acting(
+        app.get(format!(
+            "{base}/activity?type=task_started&limit=1&cursor={cursor}"
+        )),
+        actor,
+    )
+    .await;
+    assert_work(&second, "get", "/activity", 200);
+    assert_ne!(
+        second.json()["data"][0]["id"],
+        starts.json()["data"][0]["id"]
+    );
+
+    // Scope the step by its parent as well as by its workspace.
+    let wrong = format!("{base}/tasks/{}/steps/{step_id}", resource_id(&child));
+    acting(app.get(wrong), actor).await.assert_status(404);
+    let foreign = format!("/api/v1/workspaces/{other}/tasks");
+    acting(app.get(format!("{foreign}/{task}/steps/{step_id}")), actor)
+        .await
+        .assert_status(404);
+    acting(app.post(foreign), actor)
+        .header("Idempotency-Key", "foreign-child")
+        .json(json!({"title":"Cross tenant child","parent_task_id":task}))
+        .await
+        .assert_status(404);
+    let deleted = acting(app.delete(&path), actor).await;
+    openapi::assert_response(&deleted, "delete", TASK, 204);
+}
+
+#[laravel::test]
+async fn approval_creation_preview_and_private_channel_filters(app: Application) {
+    let workspace = Uuid::new_v4();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let actor = "approval-editor";
+    let outsider = "approval-viewer";
+    identity::actor_in_workspace(actor, workspace, "admin")
+        .await
+        .unwrap();
+    identity::actor_in_workspace(outsider, workspace, "approver")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, workspace_id) VALUES ('approval-agent', 'Test Agent', 'agent', {workspace})"
+    ).insert().await.unwrap();
+
+    let channel = acting(app.post(format!("{base}/channels")), actor)
+        .json(json!({"name":"Private approval","type":"private"}))
+        .await;
+    let channel_id = resource_id(&channel);
+    let body = json!({"type":"access","title":"Read file","requester_id":"approval-agent","channel_id":channel_id});
+    let created = acting(app.post(format!("{base}/approvals")), actor)
+        .header("Idempotency-Key", "approval")
+        .json(body.clone())
+        .await;
+    assert_work(&created, "post", "/approvals", 201);
+    let id = resource_id(&created);
+    let path = format!("{base}/approvals/{id}");
+    let updated = json!({"vfs_approval":{"subject":"files/report","approval_tool":"read","preview":{"password":"secret"}}}).to_string();
+    laravel::db::query!(
+        "UPDATE approval_requests SET tool_execution_context = CAST({updated} AS JSON) WHERE id = {id}"
+    ).update().await.unwrap();
+    let shown = acting(app.get(&path), actor).await;
+    assert_work(&shown, "get", "/approvals/{approval}", 200);
+    assert_eq!(shown.json()["scope"], "read");
+    assert!(shown.json().get("tool_execution_context").is_none());
+    let lists = acting(
+        app.get(format!("{base}/approvals?status=pending&search=Test")),
+        actor,
+    )
+    .await;
+    assert_work(&lists, "get", "/approvals", 200);
+    assert_eq!(lists.json()["data"][0]["id"], id);
+    let counts = acting(app.get(format!("{base}/approvals/counts")), outsider).await;
+    assert_work(&counts, "get", "/approvals/counts", 200);
+    assert_eq!(counts.json()["total"], 0);
+    acting(app.get(&path), outsider).await.assert_status(404);
+    acting(app.post(format!("{path}/decision")), outsider)
+        .json(json!({"decision":"approved"}))
+        .await
+        .assert_status(404);
+    let events = acting(
+        app.get(format!("{base}/activity?type=approval_needed")),
+        outsider,
+    )
+    .await;
+    assert_eq!(events.json()["data"], json!([]));
+    let events = acting(
+        app.get(format!("{base}/activity?type=approval_needed")),
+        actor,
+    )
+    .await;
+    assert_eq!(events.json()["data"][0]["subject"]["id"], id);
+    // Losing the channel means the original receipt cannot be obtained.
+    laravel::db::query!(
+        "DELETE FROM channel_members WHERE channel_id = {channel_id} AND user_id = {actor}"
+    )
+    .delete()
+    .await
+    .unwrap();
+    acting(app.post(format!("{base}/approvals")), actor)
+        .header("Idempotency-Key", "approval")
+        .json(body)
+        .await
+        .assert_status(404);
+}
+
+#[laravel::test]
+async fn runtime_views_and_reports_use_durable_records(app: Application) {
+    let workspace = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let actor = "runtime-reporter";
+    let base = format!("/api/v1/workspaces/{workspace}");
+    identity::actor_in_workspace(actor, workspace, "admin")
+        .await
+        .unwrap();
+    identity::actor_in_workspace(actor, other, "admin")
+        .await
+        .unwrap();
+    let task = Uuid::new_v4();
+    let run = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO tasks (id, workspace_id, title, requester_id, created_at)
+         VALUES ({task}, {workspace}, 'Run summary', {actor}, CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO agent_runs (id, workspace_id, task_id, kind, created_at)
+         VALUES ({run}, {workspace}, {task}, 'assigned_task', CURRENT_TIMESTAMP)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    for (scope, usage) in [(workspace, 3i64), (other, 100i64)] {
+        let id = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO llm_usage_events (id, workspace_id, purpose, prompt_tokens, occurred_at)
+             VALUES ({id}, {scope}, 'assigned_task', {usage}, CURRENT_TIMESTAMP)"
+        )
+        .insert()
+        .await
+        .unwrap();
+    }
+
+    let path = format!("{base}/agent-runs/{run}");
+    let list = acting(app.get(format!("{base}/agent-runs")), actor).await;
+    assert_work(&list, "get", "/agent-runs", 200);
+    assert_eq!(list.json()["data"][0]["id"], run.to_string());
+    let shown = acting(app.get(&path), actor).await;
+    assert_work(&shown, "get", "/agent-runs/{run}", 200);
+    assert_eq!(shown.json()["task_id"], task.to_string());
+    let details = acting(app.get(format!("{base}/tasks/{task}")), actor).await;
+    assert_eq!(details.json()["run"]["id"], run.to_string());
+    acting(
+        app.get(format!("/api/v1/workspaces/{other}/agent-runs/{run}")),
+        actor,
+    )
+    .await
+    .assert_status(404);
+    let undo = acting(app.post(format!("{path}/revert")), actor)
+        .header("Idempotency-Key", "undo")
+        .await;
+    assert_work(&undo, "post", "/agent-runs/{run}/revert", 200);
+    assert_eq!(undo.json(), json!({"reverted":0, "conflicts":[]}));
+
+    let people = acting(app.get(format!("{base}/work-participants")), actor).await;
+    assert_work(&people, "get", "/work-participants", 200);
+    assert_eq!(people.json()["data"][0]["id"], actor);
+    let status = acting(app.get(format!("{base}/work-status")), actor).await;
+    assert_work(&status, "get", "/work-status", 200);
+
+    let usage = acting(app.get(format!("{base}/token-usage?period=all")), actor).await;
+    assert_work(&usage, "get", "/token-usage", 200);
+    assert_eq!(usage.json()["summary"]["prompt_tokens"], 3);
+    acting(
+        app.get(format!("{base}/token-usage?period=yesterday")),
+        actor,
+    )
+    .await
+    .assert_status(422);
 }
