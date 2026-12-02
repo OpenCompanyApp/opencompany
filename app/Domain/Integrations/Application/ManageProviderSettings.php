@@ -28,6 +28,20 @@ class ManageProviderSettings
         );
     }
 
+    /** @return list<array{id: string, definition: array<string, mixed>, setting: IntegrationSetting|null}> */
+    public function list(string $category): array
+    {
+        $definitions = $this->definitions($category);
+        $settings = IntegrationSetting::forWorkspace()->whereIn('integration_id', array_keys($definitions))
+            ->default()->get()->keyBy('integration_id');
+
+        return array_map(fn (string $id): array => [
+            'id' => $id,
+            'definition' => $definitions[$id],
+            'setting' => $settings->get($id),
+        ], array_keys($definitions));
+    }
+
     /** @return array<string, mixed> */
     public function definition(string $category, string $provider): array
     {
@@ -53,17 +67,17 @@ class ManageProviderSettings
     /** @return array<string, mixed> */
     public function describe(string $category, string $provider, ?string $account = null): array
     {
-        return [
-            'id' => $provider,
-            'definition' => $this->definition($category, $provider),
-            'setting' => $this->accounts->findSetting($provider, $account),
-        ];
+        $definition = $this->definition($category, $provider);
+        $setting = $this->accounts->findSetting($provider, $account);
+        abort_if($account !== null && $setting === null, 404);
+
+        return ['id' => $provider, 'definition' => $definition, 'setting' => $setting];
     }
 
     /** @param array<string, mixed> $config */
     public function save(string $provider, ?bool $enabled, array $config, ?string $account = null): IntegrationSetting
     {
-        return $this->config->save($provider, $account, $enabled, $config);
+        return $this->config->save($provider, $account, $enabled, $config, requireExisting: $account !== null);
     }
 
     /**

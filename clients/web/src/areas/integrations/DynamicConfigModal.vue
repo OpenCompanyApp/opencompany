@@ -6,7 +6,9 @@
     :icon="meta?.icon || 'ph:gear'"
     size="md"
   >
+    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading configuration…</p>
     <form class="space-y-5" data-test="dynamic-config-form" @submit.prevent="handleSave">
+      <fieldset :disabled="loading" class="space-y-5">
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-3">
           <div>
@@ -168,7 +170,7 @@
           type="button"
           variant="secondary"
           :loading="isTesting"
-          :disabled="!hasRequiredFields"
+          :disabled="loading || !hasRequiredFields"
           icon-left="ph:plugs-connected"
           @click="testConnection"
         >
@@ -194,6 +196,7 @@
         </div>
       </div>
 
+      </fieldset>
     </form>
 
     <template #footer>
@@ -205,7 +208,7 @@
           variant="primary"
           data-test="save-integration-config"
           :loading="isSaving"
-          :disabled="!hasRequiredFields"
+          :disabled="loading || !hasRequiredFields"
           @click="handleSave"
         >
           Save Configuration
@@ -274,6 +277,8 @@ const newAccountAlias = ref('')
 // UI state
 const isTesting = ref(false)
 const isSaving = ref(false)
+const loading = ref(false)
+let loadVersion = 0
 const resultMessage = ref<{ success: boolean; message: string } | null>(null)
 
 const namedAccounts = computed(() => accounts.value.filter(account => account.alias))
@@ -325,10 +330,14 @@ const initForm = () => {
 // Load config when modal opens
 watch(isOpen, async (open) => {
   if (open) {
+    loading.value = true
     resultMessage.value = null
     initForm()
     await loadAccounts()
     await loadConfig()
+  } else {
+    loadVersion++
+    initForm()
   }
 }, { immediate: true })
 
@@ -342,17 +351,24 @@ const loadAccounts = async () => {
 }
 
 const loadConfig = async () => {
+  const version = ++loadVersion
+  loading.value = true
   initForm()
   savedCredentials.value = {}
   try {
     const { kind, provider, account } = target()
     const { config, credentials } = await queries.provider(kind, provider, account)
+    if (version !== loadVersion) return
     savedCredentials.value = credentials
     for (const [key, value] of Object.entries(config)) {
       if (value !== null) formValues[key] = value
     }
   } catch (error) {
-    resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to load configuration.' }
+    if (version === loadVersion) {
+      resultMessage.value = { success: false, message: error instanceof Error ? error.message : 'Failed to load configuration.' }
+    }
+  } finally {
+    if (version === loadVersion) loading.value = false
   }
 }
 

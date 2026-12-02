@@ -6,7 +6,9 @@
     icon="ph:plugs-connected"
     size="lg"
   >
+    <p v-if="loading" role="status" class="mb-3 text-sm text-neutral-500 dark:text-neutral-400">Loading server…</p>
     <form class="space-y-5" @submit.prevent="handleSave">
+      <fieldset :disabled="loading" class="space-y-5">
       <!-- Name -->
       <div class="space-y-2">
         <label class="block text-sm font-medium text-neutral-900 dark:text-white">Name</label>
@@ -242,6 +244,7 @@
           />
         </button>
       </div>
+      </fieldset>
     </form>
 
     <template #footer>

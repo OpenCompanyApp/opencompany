@@ -222,13 +222,14 @@ class IntegrationConfigResolver
      *
      * @param  array<string, mixed>  $data
      */
-    public function save(string $id, ?string $account, ?bool $enabled, array $data): IntegrationSetting
+    public function save(string $id, ?string $account, ?bool $enabled, array $data, bool $requireExisting = false): IntegrationSetting
     {
-        return DB::transaction(function () use ($id, $account, $enabled, $data): IntegrationSetting {
+        return DB::transaction(function () use ($id, $account, $enabled, $data, $requireExisting): IntegrationSetting {
             // Alias creation and default selection share this lock with v1
             // account commands, so a save cannot recreate a stale default.
             Workspace::query()->lockForUpdate()->findOrFail(workspace()->id);
             $setting = $this->accounts->findOrNewSetting($id, $account);
+            abort_if($requireExisting && ! $setting->exists, 404);
             $setting->config = array_replace($setting->config ?? [], $data);
             if ($enabled !== null) {
                 $setting->enabled = $enabled;

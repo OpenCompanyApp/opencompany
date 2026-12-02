@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from './fixtures'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
 
-test('edits an MCP server and issues and revokes an AI Gateway key', async ({ page }, testInfo) => {
-  await page.goto(base.replace(/\/$/, '') + '/w/test-workspace/integrations')
+async function openIntegrations(page: Page, query = '') {
+  await page.goto(base.replace(/\/$/, '') + '/w/test-workspace/integrations' + query)
   await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
   await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
   await page.getByRole('button', { name: 'Log in', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeVisible()
+}
+
+test('edits an MCP server and issues and revokes an AI Gateway key', async ({ page }, testInfo) => {
+  await openIntegrations(page)
   if (testInfo.project.name === 'dark') await expect(page.locator('html')).toHaveClass('dark')
   else await expect(page.locator('html')).not.toHaveClass(/dark/)
 
@@ -18,7 +22,9 @@ test('edits an MCP server and issues and revokes an AI Gateway key', async ({ pa
   await page.getByText(serverName).first().click()
   const server = page.getByRole('dialog', { name: 'Configure MCP Server' })
   const newName = `Reference MCP ${randomUUID().slice(0, 8)}`
-  await server.getByPlaceholder('e.g., Brave Search').fill(newName)
+  const serverNameInput = server.getByPlaceholder('e.g., Brave Search')
+  await expect(serverNameInput).toHaveValue(serverName)
+  await serverNameInput.fill(newName)
   await server.getByRole('button', { name: 'Save Changes' }).click()
   await expect(server).toBeHidden()
   await expect(page.getByText(newName, { exact: true })).toBeVisible()
@@ -37,4 +43,27 @@ test('edits an MCP server and issues and revokes an AI Gateway key', async ({ pa
   await expect(page.getByText(keyName, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: `Revoke ${keyName}` }).click()
   await expect(page.getByText(keyName, { exact: true })).toBeHidden()
+})
+
+test('opens a provider from a search link and saves its write-only credential on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openIntegrations(page, '?q=tavily')
+  await expect(page.getByRole('heading', { name: 'Search results for "tavily"' })).toBeVisible()
+
+  const card = page.locator('[data-test="integration-card"]').filter({ hasText: 'Tavily Web' })
+  await card.click()
+  const modal = page.getByRole('dialog', { name: 'Configure Tavily Web' })
+  await expect(modal.getByText('Integration Account', { exact: true })).toBeVisible()
+  const credential = modal.locator('[data-test="integration-field-api_key"]')
+  const token = 'fixture-web-provider-key'
+  await credential.fill(token)
+  await modal.getByRole('button', { name: 'Test Connection' }).click()
+  await expect(modal.getByText('Connection successful', { exact: true })).toBeVisible()
+  await modal.locator('[data-test="save-integration-config"]').click()
+  await expect(modal).toBeHidden()
+
+  await page.reload()
+  await card.click()
+  await expect(credential).toHaveAttribute('placeholder', 'Credential saved')
+  await expect(credential).toHaveValue('')
 })

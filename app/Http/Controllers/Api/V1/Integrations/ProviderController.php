@@ -29,10 +29,7 @@ class ProviderController
     public function index(CatalogCursorRequest $request, string $workspace, string $provider_category): CursorResourceCollection
     {
         $this->authorize($request);
-        $definitions = $this->providers->definitions($provider_category);
-        $items = array_map(fn (string $id) => $this->providers->describe($provider_category, $id), array_keys($definitions));
-
-        return new CursorResourceCollection($request->page($items), ProviderResource::class);
+        return new CursorResourceCollection($request->page($this->providers->list($provider_category)), ProviderResource::class);
     }
 
     public function show(ProviderAccountRequest $request, string $workspace, string $provider, string $provider_category): ProviderResource
@@ -57,7 +54,9 @@ class ProviderController
     public function check(ProviderSettingsRequest $request, string $workspace, string $provider, string $provider_category): Response
     {
         $config = $request->validated('config', []);
-        $data = $config + ['account' => $request->validated('account')];
+        $account = $request->validated('account');
+        $this->providers->describe($provider_category, $provider, $account);
+        $data = $config + ['account' => $account];
         if ($provider_category === 'ai-models') {
             $data['apiKey'] = $config['api_key'] ?? null;
             $data['defaultModel'] = $config['default_model'] ?? null;
