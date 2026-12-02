@@ -7,6 +7,7 @@ pub use comments::{CreateComment, EditComment};
 pub(crate) mod overlay;
 mod policy;
 mod purge;
+pub(crate) mod run_changes;
 
 use std::collections::BTreeMap;
 

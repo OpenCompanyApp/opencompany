@@ -773,9 +773,11 @@ mod loop_tests {
                     // A read from another mount is valid input to the write
                     // overlay. Subsequent reads see append and rename effects.
                     json!({"command": concat!(
-                        "cat /channels/by-id/shared-room/messages/2026-01-03.md > /docs/knowledge/draft; ",
-                        "echo staged >> /docs/knowledge/draft; ",
-                        "mv /docs/knowledge/draft /docs/knowledge/published; ",
+                        "mkdir -p /docs/knowledge/undo-folder > /dev/null; ",
+                        "cat /channels/by-id/shared-room/messages/2026-01-03.md > /docs/knowledge/undo-folder/draft; ",
+                        "echo staged >> /docs/knowledge/undo-folder/draft; ",
+                        "mv /docs/knowledge/undo-folder/draft /docs/knowledge/published; ",
+                        "echo 'edited by the agent' >> /docs/knowledge/guide; ",
                         "cat /docs/knowledge/published"
                     )})
                 }
@@ -883,9 +885,10 @@ mod loop_tests {
 
     #[laravel::test]
     async fn model_can_use_a_scoped_vfs_shell_across_turns(
-        _app: Application,
+        app: Application,
     ) -> laravel::Result<()> {
         use app::domains::{events::EventLog, vfs::register_tools};
+        use laravel::testing::MakesHttpRequests;
 
         let (scope, foreign, task, _) = fixtures().await?;
         let workspace = scope.id();
@@ -1031,7 +1034,7 @@ mod loop_tests {
         assert_eq!(writes, 2);
         let rows = laravel::db::query!(
             "SELECT title, content, deleted_at IS NOT NULL AS trashed
-               FROM public.documents WHERE workspace_id = {workspace} AND parent_id = 'vfs-knowledge' AND id NOT IN ('vfs-guide', 'live-vfs-doc') AND title != 'replay-note'
+               FROM public.documents WHERE workspace_id = {workspace} AND parent_id = 'vfs-knowledge' AND id NOT IN ('vfs-guide', 'live-vfs-doc') AND title NOT IN ('replay-note', 'undo-folder')
                ORDER BY title"
         ).select().await?;
         assert_eq!(rows.len(), 2);
@@ -1101,6 +1104,46 @@ mod loop_tests {
         .expect("note version");
         assert_eq!(version.try_get::<String>("previous")?, "My working note");
         assert_eq!(version.try_get::<String>("current")?, "Edited working note");
+        // A later human edit defeats exactly that inverse. The same request
+        // still unwinds the earlier folder, document, row and item drafts.
+        laravel::db::query!(
+            "UPDATE public.documents SET content = 'Preserve human guide'
+             WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
+        )
+        .statement()
+        .await?;
+        let revert_path = format!("/api/v1/workspaces/{workspace}/agent-runs/{run}/revert");
+        let undone = app
+            .post(&revert_path)
+            .with_session(app::testing::acting_as("runtime-human"))
+            .with_session(json!({"_token":"vfs-revert-xsrf"}))
+            .header("x-xsrf-token", "vfs-revert-xsrf")
+            .header("Idempotency-Key", "vfs-revert")
+            .await;
+        undone.assert_status(200);
+        assert_eq!(undone.json()["reverted"], 7, "{}", undone.json());
+        assert_eq!(
+            undone.json()["conflicts"]
+                .as_array()
+                .expect("conflicts")
+                .len(),
+            1
+        );
+        assert_eq!(undone.json()["conflicts"][0]["subject_id"], "vfs-guide");
+        let durable = laravel::db::query!(
+            "SELECT
+                (SELECT content FROM public.documents WHERE workspace_id = {workspace} AND id = 'vfs-guide') AS guide,
+                (SELECT count(*) FROM public.documents WHERE workspace_id = {workspace}
+                   AND (title IN ('published', 'draft', 'undo-folder')) AND deleted_at IS NULL) AS live_docs,
+                (SELECT count(*) FROM public.data_table_rows WHERE table_id = {table}
+                   AND deleted_at IS NULL) AS live_rows,
+                (SELECT count(*) FROM public.list_items WHERE workspace_id = {workspace}
+                   AND title = 'Overlay note' AND deleted_at IS NULL) AS live_items"
+        ).select_one().await?.expect("revert result");
+        assert_eq!(durable.try_get::<String>("guide")?, "Preserve human guide");
+        for key in ["live_docs", "live_rows", "live_items"] {
+            assert_eq!(durable.try_get::<i64>(key)?, 0, "{key}");
+        }
         Ok(())
     }
 

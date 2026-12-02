@@ -4,7 +4,7 @@ use super::WorkAccess;
 use crate::{
     domains::{
         chat::not_found,
-        docs::{Documents, Edit, Save, version_token},
+        docs::{Documents, Edit, Save, run_changes, version_token},
         events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog, EventRoute},
         tables_lists::{self, Editor},
     },
@@ -32,9 +32,17 @@ pub(crate) async fn visible(access: &WorkAccess<'_>, id: Uuid) -> laravel::Resul
 /// and receipt writes. Preserve unknown or changed content as a conflict.
 pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Result<Value> {
     let scope = access.scope();
+    scope
+        .serialize(async || Box::pin(revert_locked(access, run)).await)
+        .await
+}
+
+async fn revert_locked(access: &WorkAccess<'_>, run: AgentRun) -> laravel::Result<Value> {
+    let scope = access.scope();
     let service = Documents::for_human(access.workspace, access.principal.id());
     let log = laravel::resolve::<EventLog>().await?;
     let editor = Editor::human(access.workspace, access.principal.id(), &log);
+    tables_lists::revert::lock_run_tables(scope, run.id).await?;
     let list_table = tables_lists::revert::revert_records(&editor, run.id).await?;
     let mut reverted = list_table.reverted;
     let mut conflicts = list_table
@@ -42,7 +50,14 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
         .into_iter()
         .map(|conflict| json!(conflict))
         .collect::<Vec<_>>();
-    for candidate in changes::pending(scope, run.id, &[r"App\Models\Document"]).await? {
+    let mut inverse_chain = run_changes::InverseChain::default();
+    for candidate in changes::pending(
+        scope,
+        run.id,
+        &[r"App\Models\Document", run_changes::SUBJECT],
+    )
+    .await?
+    {
         let Some(change) = changes::lock(scope, candidate.id).await? else {
             continue;
         };
@@ -55,20 +70,22 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
             .next()
             .unwrap_or(&change.subject_type);
         let applied = match subject {
-            "Document" => match undo_document(scope, &service, &change).await {
-                Err(error)
-                    if matches!(
-                        error.status(),
-                        StatusCode::NOT_FOUND
-                            | StatusCode::FORBIDDEN
-                            | StatusCode::CONFLICT
-                            | StatusCode::UNPROCESSABLE_ENTITY
-                    ) =>
-                {
-                    false
+            "Document" => {
+                match undo_for_subject(scope, &service, &change, &mut inverse_chain).await {
+                    Err(error)
+                        if matches!(
+                            error.status(),
+                            StatusCode::NOT_FOUND
+                                | StatusCode::FORBIDDEN
+                                | StatusCode::CONFLICT
+                                | StatusCode::UNPROCESSABLE_ENTITY
+                        ) =>
+                    {
+                        false
+                    }
+                    result => result?,
                 }
-                result => result?,
-            },
+            }
             _ => false,
         };
         if applied {
@@ -109,6 +126,22 @@ pub(crate) async fn revert(access: &WorkAccess<'_>, run: AgentRun) -> laravel::R
     event.public_payload = event.payload.clone();
     log.append_current(scope, event).await?;
     Ok(json!({"reverted":reverted,"conflicts":conflicts}))
+}
+
+async fn undo_for_subject(
+    scope: &crate::models::workspace_scope::WorkspaceScope,
+    service: &Documents,
+    record: &ChangeRecord,
+    chain: &mut run_changes::InverseChain,
+) -> laravel::Result<bool> {
+    if record.subject_type == run_changes::SUBJECT {
+        crate::models::workspace_scope::WorkspaceScope::transaction(|| {
+            Box::pin(service.undo_shell_change(record, chain))
+        })
+        .await
+    } else {
+        Box::pin(undo_document(scope, service, record)).await
+    }
 }
 
 /// Use the Docs policy and trash/edit APIs for inverses. A recorded folder
