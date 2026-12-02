@@ -1,0 +1,90 @@
+{
+  "about": "Kimi (Moonshot): reasoning_content before tool calls, cache write usage in prompt_tokens_details and the legacy top-level cached_tokens. Sources: platform.moonshot.ai/docs/api/chat (streaming response, usage fields, function calling), the OpenAI-compatible error envelope.",
+  "provider": "kimi",
+  "model": "kimi-k2.5",
+  "cases": [
+    {
+      "name": "reasoning-content-and-cache-write",
+      "about": "Non-stream reply from the Kimi chat reference: reasoning_content, reasoning tokens and a cache write that is part of prompt_tokens. Kimi is not sent stream options, so a collected call omits them.",
+      "call": "generate",
+      "reply": {
+        "content_type": "application/json",
+        "body": {"id": "chatcmpl-kimi-1", "object": "chat.completion", "created": 1792741110, "model": "kimi-k2.5", "choices": [{"index": 0, "message": {"role": "assistant", "content": "The answer is 2.", "reasoning_content": "The user is asking a very simple math question: \"What is 1+1?\""}, "finish_reason": "stop"}], "usage": {"completion_tokens": 112, "prompt_tokens": 373, "total_tokens": 485, "completion_tokens_details": {"reasoning_tokens": 90}, "prompt_tokens_details": {"cache_write_tokens": 256}}}
+      },
+      "expect": {
+        "request": {"model": "kimi-k2.5", "messages": [{"role": "user", "content": "fixture"}], "stream": false},
+        "response": {
+          "content": [
+            {"type": "reasoning", "block": {"text": "The user is asking a very simple math question: \"What is 1+1?\""}},
+            {"type": "text", "text": "The answer is 2."}
+          ],
+          "usage": {"input": 373, "output": 112, "reasoning": 90, "cache_read": 0, "cache_write": 256},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "chatcmpl-kimi-1"}
+        }
+      }
+    },
+    {
+      "name": "stream-reasoning-tool-call-and-usage",
+      "about": "Streaming per the Kimi reference: reasoning_content deltas precede content, the final usage chunk has empty choices, and tool call ids are provider-generated strings.",
+      "turn": {"tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}]},
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-kimi-2", "object": "chat.completion.chunk", "created": 1792741114, "model": "kimi-k2.5", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null}], "system_fingerprint": "fpv0_fixture"},
+          {"id": "chatcmpl-kimi-2", "object": "chat.completion.chunk", "created": 1792741114, "model": "kimi-k2.5", "choices": [{"index": 0, "delta": {"reasoning_content": "The user asks about Beijing weather; "}, "finish_reason": null}], "system_fingerprint": "fpv0_fixture"},
+          {"id": "chatcmpl-kimi-2", "object": "chat.completion.chunk", "created": 1792741114, "model": "kimi-k2.5", "choices": [{"index": 0, "delta": {"reasoning_content": "I should call get_weather."}, "finish_reason": null}], "system_fingerprint": "fpv0_fixture"},
+          {"id": "chatcmpl-kimi-2", "object": "chat.completion.chunk", "created": 1792741114, "model": "kimi-k2.5", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": "get_weather_0_4d9e2559", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Beijing\"}"}}]}, "finish_reason": "tool_calls"}], "system_fingerprint": "fpv0_fixture"},
+          {"id": "chatcmpl-kimi-2", "object": "chat.completion.chunk", "created": 1792741114, "model": "kimi-k2.5", "choices": [], "usage": {"prompt_tokens": 373, "completion_tokens": 93, "total_tokens": 466, "completion_tokens_details": {"reasoning_tokens": 71}, "prompt_tokens_details": {"cache_write_tokens": 256}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "The user asks about Beijing weather; "},
+          {"type": "reasoning_delta", "index": 0, "delta": "I should call get_weather."},
+          {"type": "tool_call_start", "index": 2, "id": "get_weather_0_4d9e2559", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":\"Beijing\"}"},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "The user asks about Beijing weather; I should call get_weather."}},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "get_weather_0_4d9e2559", "name": "get_weather", "arguments": {"city": "Beijing"}}},
+          {"type": "usage", "usage": {"input": 373, "output": 93, "reasoning": 71, "cache_read": 0, "cache_write": 256}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-kimi-2"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ]
+      }
+    },
+    {
+      "name": "legacy-top-level-cached-tokens",
+      "about": "Older Kimi responses report cache reads at the top level of usage instead of prompt_tokens_details.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-kimi-3", "choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 90, "completion_tokens": 11, "total_tokens": 101, "cached_tokens": 64, "completion_tokens_details": {"reasoning_tokens": 7}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Hi"},
+          {"type": "usage", "usage": {"input": 90, "output": 11, "reasoning": 7, "cache_read": 64, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-kimi-3"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "http-429-quota-exhausted",
+      "about": "A trial or plan quota that ran out is a billing state, not a transient rate limit.",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"message": "Your free trial has ended. Please add a payment method to continue.", "type": "exceeded_current_quota_error"}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-429-rate-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 7\r\n", "body": {"error": {"message": "Your account request reached max request: 3, please upgrade your account.", "type": "rate_limit_reached_error"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 7}}}
+    },
+    {
+      "name": "http-400-invalid-request",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"message": "Invalid request: your request is invalid.", "type": "invalid_request_error"}}},
+      "expect": {"error": "invalid_request"}
+    }
+  ]
+}

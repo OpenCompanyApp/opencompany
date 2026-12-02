@@ -1,0 +1,59 @@
+{
+  "about": "Groq: reasoning in `reasoning`, usage under x_groq, and the error envelope shared by OpenAI-compatible gateways. Sources: console.groq.com/docs/errors, Laravel AI 0.6.8 Groq streaming tests.",
+  "provider": "groq",
+  "model": "llama-3.3-70b-versatile",
+  "cases": [
+    {
+      "name": "reasoning-and-x-groq-usage",
+      "about": "Reasoning models on Groq stream `reasoning` instead of reasoning_content; usage rides on the final chunk under x_groq.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-groq-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "deepseek-r1-distill-llama-70b", "system_fingerprint": "fp_fixture", "choices": [{"index": 0, "delta": {"role": "assistant", "reasoning": "<think>I need to multiply 17 by 19."}, "finish_reason": null}]},
+          {"id": "chatcmpl-groq-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "deepseek-r1-distill-llama-70b", "system_fingerprint": "fp_fixture", "choices": [{"index": 0, "delta": {"content": "323"}, "finish_reason": "stop"}], "x_groq": {"usage": {"prompt_tokens": 9, "completion_tokens": 40, "prompt_time": 0.012, "completion_time": 0.21, "total_time": 0.222}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "<think>I need to multiply 17 by 19."},
+          {"type": "text_delta", "index": 1, "delta": "323"},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "<think>I need to multiply 17 by 19."}},
+          {"type": "usage", "usage": {"input": 9, "output": 40, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-groq-1"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "reasoning-tokens-and-cached-tokens",
+      "about": "OpenAI-style usage details on the final OpenAI-shaped usage chunk take precedence over x_groq.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-groq-2", "choices": [{"index": 0, "delta": {"content": "Answer"}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70, "prompt_tokens_details": {"cached_tokens": 20}, "completion_tokens_details": {"reasoning_tokens": 6}}, "x_groq": {"usage": {"prompt_tokens": 1, "completion_tokens": 1}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {"events": [{"type": "text_delta", "index": 1, "delta": "Answer"}, {"type": "usage", "usage": {"input": 50, "output": 20, "reasoning": 6, "cache_read": 20, "cache_write": 0}}, {"type": "metadata", "metadata": {"response_id": "chatcmpl-groq-2"}}, {"type": "stop", "reason": "stop"}]}
+    },
+    {
+      "name": "http-429-rate-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 10\r\n", "body": {"error": {"message": "Rate limit reached for model llama-3.3-70b-versatile in organization org-fixture on tokens per minute (TPM): Limit 6000, Used 6000, Requested 500. Please try again in 10s.", "type": "tokens", "code": "rate_limit_exceeded"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 10}}}
+    },
+    {
+      "name": "http-413-request-too-large",
+      "reply": {"status": "413 Request Entity Too Large", "content_type": "application/json", "body": {"error": {"message": "Request too large for model llama-3.3-70b-versatile in organization org-fixture. Please reduce the length of the messages or completion.", "type": "request_too_large", "code": "request_too_large"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-503-service-unavailable",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "body": {"error": {"message": "Service unavailable. Please try again later.", "type": "service_unavailable", "code": "service_unavailable"}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-400-invalid-request",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"message": "tool_choice is only allowed when tools are specified.", "type": "invalid_request_error", "code": "invalid_request_error"}}},
+      "expect": {"error": "invalid_request"}
+    }
+  ]
+}

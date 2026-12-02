@@ -1,0 +1,274 @@
+{
+  "about": "OpenAI Chat Completions: documented chunk and error shapes. Sources: OpenAI API reference (chat stream chunks, structured refusal), platform.openai.com/docs/guides/error-codes, Laravel AI 0.6.8 OpenRouter streaming tests.",
+  "provider": "openai",
+  "model": "gpt-4o",
+  "cases": [
+    {
+      "name": "parallel-tool-call-without-index",
+      "about": "A missing index is tolerated for a single call. Parallel calls need indexes, otherwise later fragments would merge.",
+      "reply": {"lines": [{"choices": [{"index": 0, "delta": {"tool_calls": [{"id": "call_one", "type": "function", "function": {"name": "weather", "arguments": "{}"}}, {"id": "call_two", "type": "function", "function": {"name": "clock", "arguments": "{}"}}]}}]}]},
+      "expect": {"error": "protocol", "before_error": []}
+    },
+    {
+      "name": "parallel-tool-calls",
+      "about": "Each parallel function call has its own index. The id and name arrive once and string argument fragments follow. Both calls end with their own parsed arguments, in index order.",
+      "turn": {
+        "messages": [{"role": "user", "content": [{"type": "text", "text": "What is the weather in Paris and Rome?"}]}],
+        "tools": [{"name": "weather", "description": "Current temperature in Celsius", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}]
+      },
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"role": "assistant", "content": null, "tool_calls": [{"index": 0, "id": "call_paris", "type": "function", "function": {"name": "weather", "arguments": ""}}]}, "finish_reason": null}]},
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": "{\"city\":\"Paris\"}"}}]}, "finish_reason": null}]},
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "id": "call_rome", "type": "function", "function": {"name": "weather", "arguments": ""}}]}, "finish_reason": null}]},
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 1, "function": {"arguments": "{\"city\":\"Rome\"}"}}]}, "finish_reason": null}]},
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]},
+          {"id": "chatcmpl-parallel", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [], "usage": {"prompt_tokens": 48, "completion_tokens": 22, "total_tokens": 70}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "request": {
+          "model": "gpt-4o",
+          "messages": [{"role": "user", "content": "What is the weather in Paris and Rome?"}],
+          "stream": true,
+          "stream_options": {"include_usage": true},
+          "tools": [{"type": "function", "function": {"name": "weather", "description": "Current temperature in Celsius", "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]}}}]
+        },
+        "request_headers": ["authorization: Bearer local-test"],
+        "events": [
+          {"type": "tool_call_start", "index": 2, "id": "call_paris", "name": "weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":\"Paris\"}"},
+          {"type": "tool_call_start", "index": 3, "id": "call_rome", "name": "weather"},
+          {"type": "tool_call_delta", "index": 3, "delta": "{\"city\":\"Rome\"}"},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "call_paris", "name": "weather", "arguments": {"city": "Paris"}}},
+          {"type": "tool_call_end", "index": 3, "call": {"id": "call_rome", "name": "weather", "arguments": {"city": "Rome"}}},
+          {"type": "usage", "usage": {"input": 48, "output": 22, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-parallel"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ],
+        "response": {
+          "content": [
+            {"type": "tool_call", "call": {"id": "call_paris", "name": "weather", "arguments": {"city": "Paris"}}},
+            {"type": "tool_call", "call": {"id": "call_rome", "name": "weather", "arguments": {"city": "Rome"}}}
+          ],
+          "usage": {"input": 48, "output": 22, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "tool_calls",
+          "metadata": {"response_id": "chatcmpl-parallel"}
+        }
+      }
+    },
+    {
+      "name": "reasoning-model-usage",
+      "about": "Reasoning models bill hidden reasoning as output tokens and report cached input separately; input stays the total prompt size.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-reason", "object": "chat.completion.chunk", "created": 1700000000, "model": "o3-mini", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null}]},
+          {"id": "chatcmpl-reason", "object": "chat.completion.chunk", "created": 1700000000, "model": "o3-mini", "choices": [{"index": 0, "delta": {"content": "323"}, "finish_reason": null}]},
+          {"id": "chatcmpl-reason", "object": "chat.completion.chunk", "created": 1700000000, "model": "o3-mini", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+          {"id": "chatcmpl-reason", "object": "chat.completion.chunk", "created": 1700000000, "model": "o3-mini", "choices": [], "usage": {"prompt_tokens": 1048, "completion_tokens": 212, "total_tokens": 1260, "completion_tokens_details": {"reasoning_tokens": 192}, "prompt_tokens_details": {"cached_tokens": 960}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "323"},
+          {"type": "usage", "usage": {"input": 1048, "output": 212, "reasoning": 192, "cache_read": 960, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-reason"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "keep-alive-and-empty-deltas",
+      "about": "Role-only chunks, empty deltas, empty content and SSE comment lines carry nothing. Only real text, the usage frame and the stop are emitted.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "logprobs": null, "finish_reason": null}]},
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {}, "logprobs": null, "finish_reason": null}]},
+          ": keep-alive",
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"content": "Hi"}, "logprobs": null, "finish_reason": null}]},
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"content": ""}, "logprobs": null, "finish_reason": null}]},
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"content": " there 🌍"}, "logprobs": null, "finish_reason": null}]},
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {}, "logprobs": null, "finish_reason": "stop"}]},
+          {"id": "chatcmpl-keep", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [], "usage": {"prompt_tokens": 9, "completion_tokens": 4, "total_tokens": 13}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Hi"},
+          {"type": "text_delta", "index": 1, "delta": " there 🌍"},
+          {"type": "usage", "usage": {"input": 9, "output": 4, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-keep"}},
+          {"type": "stop", "reason": "stop"}
+        ],
+        "response": {
+          "content": [{"type": "text", "text": "Hi there 🌍"}],
+          "usage": {"input": 9, "output": 4, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "chatcmpl-keep"}
+        }
+      }
+    },
+    {
+      "name": "structured-refusal",
+      "about": "A structured-output refusal arrives in `delta.refusal` with finish_reason content_filter. The refusal text is visible output, not a transport failure.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-refusal", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"role": "assistant", "refusal": "I'm "}, "finish_reason": null}]},
+          {"id": "chatcmpl-refusal", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {"refusal": "sorry, I can't help with that."}, "finish_reason": null}]},
+          {"id": "chatcmpl-refusal", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [{"index": 0, "delta": {}, "finish_reason": "content_filter"}]},
+          {"id": "chatcmpl-refusal", "object": "chat.completion.chunk", "created": 1700000000, "model": "gpt-4o", "choices": [], "usage": {"prompt_tokens": 21, "completion_tokens": 10, "total_tokens": 31}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "I'm "},
+          {"type": "text_delta", "index": 1, "delta": "sorry, I can't help with that."},
+          {"type": "usage", "usage": {"input": 21, "output": 10, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-refusal"}},
+          {"type": "stop", "reason": "content_filter"}
+        ],
+        "response": {
+          "content": [{"type": "text", "text": "I'm sorry, I can't help with that."}],
+          "usage": {"input": 21, "output": 10, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "content_filter",
+          "metadata": {"response_id": "chatcmpl-refusal"}
+        }
+      }
+    },
+    {
+      "name": "finish-eof-without-done-sentinel",
+      "about": "Compatible servers may close after the finish chunk without `[DONE]`. A finish reason at EOF completes the turn.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-eof", "choices": [{"index": 0, "delta": {"content": "Done"}, "finish_reason": "stop"}]}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Done"},
+          {"type": "metadata", "metadata": {"response_id": "chatcmpl-eof"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "truncated-before-finish",
+      "about": "A stream that ends after text but before any finish reason is interrupted; the partial text is never a completed turn.",
+      "reply": {"lines": [{"id": "chatcmpl-cut", "choices": [{"index": 0, "delta": {"content": "Partial"}, "finish_reason": null}]}]},
+      "expect": {"error": "interrupted", "before_error": [{"type": "text_delta", "index": 1, "delta": "Partial"}]}
+    },
+    {
+      "name": "non-stream-reply",
+      "about": "A collected call asks for JSON: `stream` is false and no stream options are sent. The non-stream message uses the same decoder.",
+      "call": "generate",
+      "reply": {
+        "content_type": "application/json",
+        "body": {
+          "id": "chatcmpl-json",
+          "object": "chat.completion",
+          "created": 1700000000,
+          "model": "gpt-4o",
+          "choices": [{"index": 0, "message": {"role": "assistant", "content": "Hello!"}, "finish_reason": "stop"}],
+          "usage": {"prompt_tokens": 8, "completion_tokens": 2, "total_tokens": 10, "prompt_tokens_details": {"cached_tokens": 5}}
+        }
+      },
+      "expect": {
+        "request": {"model": "gpt-4o", "messages": [{"role": "user", "content": "fixture"}], "stream": false},
+        "response": {
+          "content": [{"type": "text", "text": "Hello!"}],
+          "usage": {"input": 8, "output": 2, "reasoning": 0, "cache_read": 5, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "chatcmpl-json"}
+        }
+      }
+    },
+    {
+      "name": "non-stream-error-in-200",
+      "about": "An error envelope with HTTP 200 is still a provider failure, classified by its type.",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"error": {"message": "The server had an error while processing your request.", "type": "server_error", "param": null, "code": null}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-429-retry-after-seconds",
+      "about": "Rate limits are retryable and honour Retry-After in seconds. The provider message is never surfaced.",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 6\r\n", "body": {"error": {"message": "Rate limit reached for gpt-4o in organization org-fixture on requests per min (RPM): Limit 500, Used 500, Requested 1. Please try again in 120ms.", "type": "requests", "param": null, "code": "rate_limit_exceeded"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 6}}}
+    },
+    {
+      "name": "http-429-slow-down-without-retry-after",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"message": "Request rate exceeded. Please try again later.", "type": "rate_limit_error", "param": null, "code": "slow_down"}}},
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "http-429-insufficient-quota-is-not-retryable",
+      "about": "Billing and spend limits share the 429 status with rate limits but never recover on retry, so they are reported as exhausted credits.",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"message": "You exceeded your current quota, please check your plan and billing details.", "type": "insufficient_quota", "param": null, "code": "insufficient_quota"}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-429-spend-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"error": {"message": "The organization has exceeded its enforced monthly spend limit.", "type": "rate_limit_error", "param": null, "code": "organization_spend_limit_exceeded"}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-503-retry-after-http-date",
+      "about": "Retry-After may be an HTTP-date. A date already in the past advises no wait.",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "headers": "Retry-After: Wed, 21 Oct 2015 07:28:00 GMT\r\n", "body": {"error": {"message": "The engine is currently overloaded, please try again later.", "type": "service_unavailable_error", "param": null, "code": "server_is_overloaded"}}},
+      "expect": {"error": {"kind": "overloaded", "retry_after": {"seconds": 0}}}
+    },
+    {
+      "name": "http-503-retry-after-future-http-date",
+      "about": "A future HTTP-date is converted into the remaining wait from now.",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "headers": "Retry-After: Thu, 01 Jan 2043 00:00:00 GMT\r\n", "body": {"error": {"message": "The engine is currently overloaded, please try again later.", "type": "service_unavailable_error", "param": null, "code": "server_is_overloaded"}}},
+      "expect": {"error": {"kind": "overloaded", "retry_after": {"http_date": "Thu, 01 Jan 2043 00:00:00 GMT"}}}
+    },
+    {
+      "name": "http-500",
+      "reply": {"status": "500 Internal Server Error", "content_type": "application/json", "body": {"error": {"message": "The server had an error while processing your request. Sorry about that!", "type": "server_error", "param": null, "code": null}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-408",
+      "reply": {"status": "408 Request Timeout", "content_type": "application/json", "body": {"error": {"message": "Request timed out.", "type": "timeout_error", "param": null, "code": null}}},
+      "expect": {"error": "timeout"}
+    },
+    {
+      "name": "http-401",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"error": {"message": "Incorrect API key provided: sk-fixture. You can find your API key at https://platform.openai.com/account/api-keys.", "type": "invalid_request_error", "param": null, "code": "invalid_api_key"}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "http-400-context-length",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"message": "This model's maximum context length is 128000 tokens. However, your messages resulted in 130000 tokens. Reduce the length of the messages.", "type": "invalid_request_error", "param": "messages", "code": "context_length_exceeded"}}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-400-invalid-request",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": {"message": "Invalid value for 'max_completion_tokens': must be at least 1.", "type": "invalid_request_error", "param": "max_completion_tokens", "code": "invalid_value"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-error-with-non-json-body",
+      "about": "The HTTP status stays authoritative when the error body is not JSON, for example from a gateway.",
+      "reply": {"status": "502 Bad Gateway", "content_type": "text/html", "body": "<html><body>502 Bad Gateway</body></html>"},
+      "expect": {"error": {"kind": "overloaded"}}
+    },
+    {
+      "name": "stream-error-event",
+      "about": "OpenAI-compatible servers can report an error inside a successful HTTP stream.",
+      "reply": {"lines": [{"error": {"message": "The server had an error while processing your request.", "type": "server_error", "param": null, "code": null}}]},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "finish-legacy-function-call-without-call",
+      "about": "The legacy function_call finish reason names a call the decoder never saw. It cannot become a tool turn, so it is a protocol failure rather than a reply that looks complete.",
+      "reply": {"lines": [{"id": "chatcmpl-fn", "choices": [{"index": 0, "delta": {"function_call": {"name": "weather", "arguments": "{}"}}, "finish_reason": "function_call"}]}, "data: [DONE]"]},
+      "expect": {"error": "protocol"}
+    }
+  ]
+}

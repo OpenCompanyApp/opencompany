@@ -1,0 +1,31 @@
+{
+  "about": "MiniMax speaks the Anthropic Messages format without Anthropic's prompt-cache options. Thinking blocks without a signature are display-only and are not replayed.",
+  "provider": "minimax",
+  "model": "MiniMax-M2.7",
+  "cases": [
+    {
+      "name": "no-cache-markers-and-unsigned-thinking-not-replayed",
+      "call": "conversation",
+      "turn": {"messages": [{"role": "system", "text": "Be brief."}, {"role": "user", "content": [{"type": "text", "text": "fixture"}]}], "tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}}}], "options": {"max_output_tokens": 512}},
+      "turns": [
+        {
+          "user": "And now?",
+          "reply": {"content_type": "application/json", "body": {"id": "msg_minimax_1", "type": "message", "role": "assistant", "model": "MiniMax-M2.7", "content": [{"type": "thinking", "thinking": "A greeting is enough."}, {"type": "text", "text": "Hello!"}], "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 9, "total_tokens": 21}}},
+          "expect": {
+            "request": {"model": "MiniMax-M2.7", "messages": [{"role": "user", "content": [{"type": "text", "text": "fixture"}]}], "stream": false, "max_tokens": 512, "system": [{"type": "text", "text": "Be brief."}], "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}}}]},
+            "response": {"content": [{"type": "reasoning", "block": {"text": "A greeting is enough."}}, {"type": "text", "text": "Hello!"}], "usage": {"input": 12, "output": 9, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "stop", "metadata": {"response_id": "msg_minimax_1"}}
+          }
+        },
+        {
+          "reply": {"content_type": "application/json", "body": {"id": "msg_minimax_2", "type": "message", "role": "assistant", "model": "MiniMax-M2.7", "content": [{"type": "text", "text": "Still brief."}], "stop_reason": "end_turn", "usage": {"input_tokens": 18, "output_tokens": 4, "total_tokens": 22}}},
+          "expect": {"request": {"model": "MiniMax-M2.7", "messages": [{"role": "user", "content": [{"type": "text", "text": "fixture"}]}, {"role": "assistant", "content": [{"type": "text", "text": "Hello!"}]}, {"role": "user", "content": [{"type": "text", "text": "And now?"}]}], "stream": false, "max_tokens": 512, "system": [{"type": "text", "text": "Be brief."}], "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}}}]}}
+        }
+      ]
+    },
+    {
+      "name": "http-429-rate-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 5\r\n", "body": {"type": "error", "error": {"type": "rate_limit_error", "message": "Requests rate limit exceeded"}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 5}}}
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "about": "OpenAI-compatible extensions OpenRouter adds to Chat Completions. Sources: openrouter.ai/docs/api-reference/errors-and-debugging (mid-stream errors, typed error codes, Retry-After), openrouter.ai/docs/api-reference/streaming (keep-alive comments, final usage chunk, X-Generation-Id), openrouter.ai/docs/guides/best-practices/reasoning-tokens (reasoning_details), Laravel AI 0.6.8 OpenRouter streaming tests.",
+  "provider": "openrouter",
+  "model": "openai/gpt-4o",
+  "cases": [
+    {
+      "name": "keep-alive-comment-and-final-usage-chunk",
+      "about": "OpenRouter emits `: OPENROUTER PROCESSING` comments and repeats the finish reason on a final chunk that carries usage and cost. The comment is skipped and the usage frame is accounting, not a second stop.",
+      "reply": {
+        "headers": "X-Generation-Id: gen-fixture-1\r\n",
+        "lines": [
+          ": OPENROUTER PROCESSING",
+          {"id": "gen-fixture-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null, "native_finish_reason": null}]},
+          ": OPENROUTER PROCESSING",
+          {"id": "gen-fixture-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "choices": [{"index": 0, "delta": {"content": "Hello"}, "finish_reason": null, "native_finish_reason": null}]},
+          {"id": "gen-fixture-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "choices": [{"index": 0, "delta": {"content": " world"}, "finish_reason": null, "native_finish_reason": null}]},
+          {"id": "gen-fixture-1", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "choices": [{"index": 0, "delta": {"content": "", "role": "assistant"}, "finish_reason": "stop", "native_finish_reason": "stop"}], "usage": {"prompt_tokens": 27, "completion_tokens": 6, "total_tokens": 33, "cached_tokens": 0, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0}, "cost": 0.000195}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Hello"},
+          {"type": "text_delta", "index": 1, "delta": " world"},
+          {"type": "usage", "usage": {"input": 27, "output": 6, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "gen-fixture-1", "actual_cost_usd": 0.000195}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "generation-id-from-response-header",
+      "about": "The generation ID is also returned in the X-Generation-Id header. It is the fallback when chunks carry no id, and is what OpenRouter billing reconciliation needs.",
+      "reply": {
+        "headers": "X-Generation-Id: gen-header-fixture\r\n",
+        "lines": [
+          {"object": "chat.completion.chunk", "model": "openai/gpt-4o", "choices": [{"index": 0, "delta": {"content": "Hi"}, "finish_reason": null}]},
+          {"object": "chat.completion.chunk", "model": "openai/gpt-4o", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "stop"}]},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Hi"},
+          {"type": "metadata", "metadata": {"response_id": "gen-header-fixture"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "reasoning-details-merge-and-cost",
+      "about": "OpenRouter normalizes provider reasoning into `reasoning` text and `reasoning_details`. Chunks for the same detail are joined; a later signature replaces the initial null so the replay block is complete.",
+      "reply": {
+        "lines": [
+          {"id": "gen-reason", "model": "anthropic/claude-sonnet-4-5-20250929", "choices": [{"index": 0, "delta": {"reasoning": "Let me check", "reasoning_details": [{"type": "reasoning.text", "text": "Let me check", "signature": null, "id": "reasoning-text-1", "format": "anthropic-claude-v1", "index": 0}]}, "finish_reason": null}]},
+          {"id": "gen-reason", "model": "anthropic/claude-sonnet-4-5-20250929", "choices": [{"index": 0, "delta": {"reasoning": " the weather.", "reasoning_details": [{"type": "reasoning.text", "text": " the weather.", "signature": null, "id": "reasoning-text-1", "format": "anthropic-claude-v1", "index": 0}]}, "finish_reason": null}]},
+          {"id": "gen-reason", "model": "anthropic/claude-sonnet-4-5-20250929", "choices": [{"index": 0, "delta": {"reasoning": "", "reasoning_details": [{"type": "reasoning.text", "text": "", "signature": "sha256:fixture", "id": "reasoning-text-1", "format": "anthropic-claude-v1", "index": 0}]}, "finish_reason": null}]},
+          {"id": "gen-reason", "model": "anthropic/claude-sonnet-4-5-20250929", "choices": [{"index": 0, "delta": {"content": "It is 21C."}, "finish_reason": null}]},
+          {"id": "gen-reason", "model": "anthropic/claude-sonnet-4-5-20250929", "choices": [{"index": 0, "delta": {"content": "", "role": "assistant"}, "finish_reason": "stop", "native_finish_reason": "end_turn"}], "usage": {"prompt_tokens": 1725, "completion_tokens": 38, "total_tokens": 1763, "cached_tokens": 0, "prompt_tokens_details": {"cached_tokens": 1536}, "completion_tokens_details": {"reasoning_tokens": 17}, "cost": 0.000741}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "Let me check"},
+          {"type": "reasoning_delta", "index": 0, "delta": " the weather."},
+          {"type": "text_delta", "index": 1, "delta": "It is 21C."},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "Let me check the weather.", "replay": {"type": "chat_details", "data": [{"type": "reasoning.text", "text": "Let me check the weather.", "signature": "sha256:fixture", "id": "reasoning-text-1", "format": "anthropic-claude-v1", "index": 0}]}}},
+          {"type": "usage", "usage": {"input": 1725, "output": 38, "reasoning": 17, "cache_read": 1536, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "gen-reason", "actual_cost_usd": 0.000741}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "reasoning-summary-and-encrypted-details",
+      "about": "Summary details stream through `summary`; encrypted details carry opaque data and no display text. Neither produces duplicate reasoning when `reasoning` text is present in the same chunk.",
+      "reply": {
+        "lines": [
+          {"id": "gen-mixed", "model": "openai/o3", "choices": [{"index": 0, "delta": {"reasoning": "**Thinking**", "reasoning_details": [{"type": "reasoning.summary", "summary": "**Thinking**", "id": "reasoning-summary-1", "format": "openai-responses-v1", "index": 0}]}, "finish_reason": null}]},
+          {"id": "gen-mixed", "model": "openai/o3", "choices": [{"index": 0, "delta": {"reasoning_details": [{"type": "reasoning.encrypted", "data": "[REDACTED]", "id": "reasoning-encrypted-1", "format": "openai-responses-v1", "index": 1}]}, "finish_reason": null}]},
+          {"id": "gen-mixed", "model": "openai/o3", "choices": [{"index": 0, "delta": {"content": "Answer"}, "finish_reason": null}]},
+          {"id": "gen-mixed", "model": "openai/o3", "choices": [{"index": 0, "delta": {"content": "", "role": "assistant"}, "finish_reason": "stop", "native_finish_reason": "stop"}]},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "**Thinking**"},
+          {"type": "text_delta", "index": 1, "delta": "Answer"},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "**Thinking**", "replay": {"type": "chat_details", "data": [{"type": "reasoning.summary", "summary": "**Thinking**", "id": "reasoning-summary-1", "format": "openai-responses-v1", "index": 0}, {"type": "reasoning.encrypted", "data": "[REDACTED]", "id": "reasoning-encrypted-1", "format": "openai-responses-v1", "index": 1}]}}},
+          {"type": "metadata", "metadata": {"response_id": "gen-mixed"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "x-groq-usage",
+      "about": "Groq behind OpenRouter reports usage under `x_groq.usage` on the last content chunk. It is used when no top-level usage frame follows.",
+      "reply": {
+        "lines": [
+          {"id": "gen-groq", "model": "groq/llama-3.3-70b-versatile", "choices": [{"index": 0, "delta": {"content": "Sure"}, "finish_reason": null}]},
+          {"id": "gen-groq", "model": "groq/llama-3.3-70b-versatile", "choices": [{"index": 0, "delta": {"content": " thing."}, "finish_reason": "stop"}], "x_groq": {"usage": {"prompt_tokens": 31, "completion_tokens": 4, "prompt_time": 0.006, "completion_time": 0.016, "total_time": 0.022}, "system_fingerprint": {"id": "fp_fixture"}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 1, "delta": "Sure"},
+          {"type": "text_delta", "index": 1, "delta": " thing."},
+          {"type": "usage", "usage": {"input": 31, "output": 4, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "gen-groq"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "mid-stream-error-rate-limit",
+      "about": "Once the 200 is committed, provider failures arrive as a chunk with a top-level error and finish_reason error. The numeric code classifies it; partial output is never a completed turn.",
+      "reply": {
+        "lines": [
+          {"id": "gen-err", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "error": {"code": 429, "message": "Rate limit exceeded", "metadata": {"error_type": "rate_limit_exceeded"}}, "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}]}
+        ]
+      },
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "mid-stream-error-after-partial-text",
+      "reply": {
+        "lines": [
+          {"id": "gen-err-partial", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "choices": [{"index": 0, "delta": {"content": "Partial"}, "finish_reason": null}]},
+          {"id": "gen-err-partial", "object": "chat.completion.chunk", "created": 1700000000, "model": "openai/gpt-4o", "provider": "OpenAI", "error": {"code": 502, "message": "Provider disconnected unexpectedly", "metadata": {"error_type": "provider_unavailable"}}, "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}]}
+        ]
+      },
+      "expect": {"error": "overloaded", "before_error": [{"type": "text_delta", "index": 1, "delta": "Partial"}]}
+    },
+    {
+      "name": "mid-stream-error-typed-codes",
+      "about": "`error.metadata.error_type` is the stable classification; the numeric code alone cannot tell a context overflow from a malformed request, both 400.",
+      "reply": {"lines": [{"id": "gen-err-ctx", "object": "chat.completion.chunk", "error": {"code": 400, "message": "Provider returned error: prompt is too long", "metadata": {"error_type": "context_length_exceeded", "provider_name": "Anthropic", "provider_code": "invalid_request_error"}}, "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}]}]},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "mid-stream-error-payment-required",
+      "reply": {"lines": [{"id": "gen-err-pay", "object": "chat.completion.chunk", "error": {"code": 402, "message": "Insufficient credits. Add more credits and retry the request.", "metadata": {"error_type": "payment_required"}}, "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}]}]},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "finish-reason-error-on-choice",
+      "about": "The Laravel AI OpenRouter gateway also handles the error placed on the choice next to partial content. It must fail the turn instead of ending with an unknown stop reason.",
+      "reply": {
+        "lines": [
+          {"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "anthropic/claude-sonnet-4-6", "choices": [{"index": 0, "delta": {"role": "assistant", "content": "Partial"}, "finish_reason": null}]},
+          {"id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "anthropic/claude-sonnet-4-6", "choices": [{"index": 0, "delta": {}, "finish_reason": "error", "error": {"code": 502, "message": "Provider returned error"}}]}
+        ]
+      },
+      "expect": {"error": "overloaded", "before_error": [{"type": "text_delta", "index": 1, "delta": "Partial"}]}
+    },
+    {
+      "name": "non-stream-error-in-200",
+      "about": "A provider that fails after sending headers yields HTTP 200 with only an error object.",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "gen-failed", "error": {"code": 502, "message": "Provider disconnected mid-stream"}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "non-stream-error-next-to-partial-content",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "gen-failed-partial", "choices": [{"index": 0, "message": {"role": "assistant", "content": "partial output..."}, "finish_reason": "error", "error": {"code": 502, "message": "Provider disconnected mid-stream", "metadata": {"error_type": "provider_unavailable"}}}]}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-402-insufficient-credits",
+      "reply": {"status": "402 Payment Required", "content_type": "application/json", "body": {"error": {"message": "Insufficient credits. Please add more credits to your account.", "code": 402}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-429-retry-after-milliseconds",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 2\r\nretry-after-ms: 1200\r\n", "body": {"error": {"message": "Rate limit exceeded: free-tier requests. Add credits and retry.", "code": 429}}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"millis": 1200}}}
+    },
+    {
+      "name": "http-503-retry-after",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "headers": "Retry-After: 60\r\n", "body": {"error": {"message": "No endpoints found for the selected model and provider.", "code": 503}}},
+      "expect": {"error": {"kind": "overloaded", "retry_after": {"seconds": 60}}}
+    },
+    {
+      "name": "http-403-content-policy",
+      "about": "A content-policy refusal is a 403 but not a credential problem; treating it as Auth would mark a valid key as broken.",
+      "reply": {"status": "403 Forbidden", "content_type": "application/json", "body": {"error": {"message": "Output blocked by content filter", "code": 403, "metadata": {"error_type": "content_policy_violation", "provider_name": "OpenAI"}}}},
+      "expect": {"error": "content_filter"}
+    },
+    {
+      "name": "http-404-no-endpoints",
+      "reply": {"status": "404 Not Found", "content_type": "application/json", "body": {"error": {"message": "No endpoints found for 'fixture/model'. To learn more about provider routing, visit our docs.", "code": 404}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-401",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"error": {"message": "No auth credentials found", "code": 401}}},
+      "expect": {"error": "auth"}
+    }
+  ]
+}

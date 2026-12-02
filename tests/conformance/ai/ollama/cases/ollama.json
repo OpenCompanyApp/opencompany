@@ -1,0 +1,115 @@
+{
+  "about": "Native Ollama chat over NDJSON. Sources: docs.ollama.com/api/chat (ChatResponse and ChatStreamEvent), ollama/server/routes.go error strings, Laravel AI 0.6.8 Ollama StreamingTest (fragmented arguments, fallback ids, string and structured errors).",
+  "provider": "ollama",
+  "model": "llama3.2",
+  "cases": [
+    {
+      "name": "parallel-tool-calls-in-separate-records",
+      "about": "Ollama publishes each complete tool call in its own record as a single-element array without an index. Two records are two calls, not one call whose fields were merged.",
+      "reply": {
+        "lines": [
+          {"model": "llama3.2", "created_at": "2026-01-01T00:00:00Z", "message": {"role": "assistant", "content": ""}, "done": false},
+          {"model": "llama3.2", "created_at": "2026-01-01T00:00:01Z", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "get_weather", "arguments": {}}}]}, "done": false},
+          {"model": "llama3.2", "created_at": "2026-01-01T00:00:02Z", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "get_time", "arguments": {"timezone": "Europe/Paris"}}}]}, "done": false},
+          {"model": "llama3.2", "created_at": "2026-01-01T00:00:03Z", "message": {"role": "assistant", "content": ""}, "done_reason": "tool_calls", "done": true, "total_duration": 1000, "load_duration": 0, "prompt_eval_count": 25, "eval_count": 12}
+        ]
+      },
+      "expect": {
+        "request_path": "POST /api/chat",
+        "request_headers": ["content-type: application/json"],
+        "events": [
+          {"type": "tool_call_start", "index": 2, "id": "local-ollama-call:0", "name": "get_weather"},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "local-ollama-call:0", "name": "get_weather", "arguments": {}}},
+          {"type": "tool_call_start", "index": 3, "id": "local-ollama-call:1", "name": "get_time"},
+          {"type": "tool_call_delta", "index": 3, "delta": "{\"timezone\":\"Europe/Paris\"}"},
+          {"type": "tool_call_end", "index": 3, "call": {"id": "local-ollama-call:1", "name": "get_time", "arguments": {"timezone": "Europe/Paris"}}},
+          {"type": "usage", "usage": {"input": 25, "output": 12, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "stop", "reason": "tool_calls"}
+        ]
+      }
+    },
+    {
+      "name": "parallel-tool-calls-in-one-record",
+      "reply": {"lines": [{"model": "llama3.2", "created_at": "2026-01-01T00:00:00Z", "message": {"role": "assistant", "content": "", "tool_calls": [{"id": "call_a", "function": {"name": "get_weather", "arguments": {"city": "Paris"}}}, {"id": "call_b", "function": {"name": "get_time", "arguments": {"timezone": "Europe/Paris"}}}]}, "done_reason": "tool_calls", "done": true, "prompt_eval_count": 25, "eval_count": 12}]},
+      "expect": {"events": [{"type": "tool_call_start", "index": 2, "id": "call_a", "name": "get_weather"}, {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":\"Paris\"}"}, {"type": "tool_call_end", "index": 2, "call": {"id": "call_a", "name": "get_weather", "arguments": {"city": "Paris"}}}, {"type": "tool_call_start", "index": 3, "id": "call_b", "name": "get_time"}, {"type": "tool_call_delta", "index": 3, "delta": "{\"timezone\":\"Europe/Paris\"}"}, {"type": "tool_call_end", "index": 3, "call": {"id": "call_b", "name": "get_time", "arguments": {"timezone": "Europe/Paris"}}}, {"type": "usage", "usage": {"input": 25, "output": 12, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "tool_calls"}]}
+    },
+    {
+      "name": "fragmented-call-followed-by-a-complete-call",
+      "about": "Laravel AI's fragmented case: the first call streams its arguments as string fragments across records, then a second complete call arrives in a later record without an index.",
+      "reply": {
+        "lines": [
+          {"model": "llama3.1:8b", "message": {"role": "assistant", "content": "", "tool_calls": [{"id": "call_1", "function": {"name": "FixedNumberGenerator"}}]}, "done": false},
+          {"model": "llama3.1:8b", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"arguments": "{\"foo\":"}}]}, "done": false},
+          {"model": "llama3.1:8b", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"arguments": "\"bar\"}"}}]}, "done": false},
+          {"model": "llama3.1:8b", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "FixedLetterGenerator", "arguments": {"letter": "z"}}}]}, "done_reason": "tool_calls", "done": true, "prompt_eval_count": 1, "eval_count": 1}
+        ]
+      },
+      "expect": {"events": [{"type": "tool_call_start", "index": 2, "id": "call_1", "name": "FixedNumberGenerator"}, {"type": "tool_call_delta", "index": 2, "delta": "{\"foo\":"}, {"type": "tool_call_delta", "index": 2, "delta": "\"bar\"}"}, {"type": "tool_call_end", "index": 2, "call": {"id": "call_1", "name": "FixedNumberGenerator", "arguments": {"foo": "bar"}}}, {"type": "tool_call_start", "index": 3, "id": "local-ollama-call:1", "name": "FixedLetterGenerator"}, {"type": "tool_call_delta", "index": 3, "delta": "{\"letter\":\"z\"}"}, {"type": "tool_call_end", "index": 3, "call": {"id": "local-ollama-call:1", "name": "FixedLetterGenerator", "arguments": {"letter": "z"}}}, {"type": "usage", "usage": {"input": 1, "output": 1, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "tool_calls"}]}
+    },
+    {
+      "name": "indexed-fragments-merge-by-index",
+      "about": "Newer Ollama versions stream partial arguments under function.index; fragments with the same index join.",
+      "reply": {"lines": [{"model": "llama3.2", "message": {"role": "assistant", "content": "", "tool_calls": [{"id": "call_x", "function": {"index": 0, "name": "get_weather", "arguments": ""}}]}, "done": false}, {"model": "llama3.2", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"index": 0, "arguments": "{\"city\":"}}]}, "done": false}, {"model": "llama3.2", "message": {"role": "assistant", "content": "", "tool_calls": [{"function": {"index": 0, "arguments": "\"Paris\"}"}}]}, "done_reason": "tool_calls", "done": true, "prompt_eval_count": 7, "eval_count": 5}]},
+      "expect": {"events": [{"type": "tool_call_start", "index": 2, "id": "call_x", "name": "get_weather"}, {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":"}, {"type": "tool_call_delta", "index": 2, "delta": "\"Paris\"}"}, {"type": "tool_call_end", "index": 2, "call": {"id": "call_x", "name": "get_weather", "arguments": {"city": "Paris"}}}, {"type": "usage", "usage": {"input": 7, "output": 5, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "stop", "reason": "tool_calls"}]}
+    },
+    {
+      "name": "blank-rows-and-empty-content",
+      "about": "Blank NDJSON rows, role-only records and empty content are skipped. Thinking is reasoning at its own index.",
+      "reply": {"body": "{\"model\":\"llama3.2\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":false}\n\n{\"model\":\"llama3.2\",\"message\":{\"role\":\"assistant\",\"thinking\":\"Let me think.\",\"content\":\"\"},\"done\":false}\n\n{\"model\":\"llama3.2\",\"message\":{\"role\":\"assistant\",\"content\":\"Hello\"},\"done\":false}\n{\"model\":\"llama3.2\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":10,\"prompt_eval_cached_count\":4,\"eval_count\":3}\n"},
+      "expect": {"events": [{"type": "reasoning_delta", "index": 0, "delta": "Let me think."}, {"type": "text_delta", "index": 1, "delta": "Hello"}, {"type": "reasoning_end", "index": 0, "block": {"text": "Let me think."}}, {"type": "usage", "usage": {"input": 10, "output": 3, "reasoning": 0, "cache_read": 4, "cache_write": 0}}, {"type": "stop", "reason": "stop"}]}
+    },
+    {
+      "name": "done-reason-length",
+      "reply": {"lines": [{"model": "llama3.2", "message": {"role": "assistant", "content": "Truncated"}, "done_reason": "length", "done": true}]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "done-reason-load-is-preserved",
+      "reply": {"lines": [{"model": "llama3.2", "message": {"role": "assistant", "content": ""}, "done_reason": "load", "done": true}]},
+      "expect": {"stop": {"unknown": "load"}}
+    },
+    {
+      "name": "done-without-reason",
+      "reply": {"lines": [{"model": "llama3.2", "message": {"role": "assistant", "content": "Hi"}, "done": true}]},
+      "expect": {"stop": "stop"}
+    },
+    {
+      "name": "stream-ends-without-done",
+      "reply": {"lines": [{"model": "llama3.2", "message": {"role": "assistant", "content": "Partial"}, "done": false}]},
+      "expect": {"error": "interrupted"}
+    },
+    {
+      "name": "non-stream-reply",
+      "call": "generate",
+      "turn": {"messages": [{"role": "system", "text": "Be brief."}, {"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"max_output_tokens": 50, "temperature": 0.2, "top_p": 0.8, "thinking": {"type": "enabled", "budget_tokens": null}}},
+      "reply": {"content_type": "application/json", "body": {"model": "llama3.2", "created_at": "2026-01-01T00:00:00Z", "message": {"role": "assistant", "content": "Hi!"}, "done_reason": "stop", "done": true, "total_duration": 1000, "load_duration": 0, "prompt_eval_count": 8, "prompt_eval_duration": 100, "eval_count": 2, "eval_duration": 200}},
+      "expect": {"request": {"model": "llama3.2", "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "Hi"}], "stream": false, "options": {"num_predict": 50, "temperature": 0.2, "top_p": 0.8}, "think": true}, "response": {"content": [{"type": "text", "text": "Hi!"}], "usage": {"input": 8, "output": 2, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "stop", "metadata": {}}}
+    },
+    {
+      "name": "http-404-model-not-found",
+      "reply": {"status": "404 Not Found", "content_type": "application/json", "body": {"error": "model 'unknown-model' not found"}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-400-tools-unsupported",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": "\"llama3.2\" does not support tools"}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-400-input-exceeds-context",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"error": "input after truncation exceeds maximum context length"}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "stream-error-string-after-partial-text",
+      "about": "Ollama writes a plain error string as an NDJSON row with HTTP 200. A missing model is a request problem, not a protocol violation.",
+      "reply": {"lines": [{"model": "unknown-model", "message": {"role": "assistant", "content": "Partial"}, "done": false}, {"error": "model \"unknown-model\" not found"}]},
+      "expect": {"error": "invalid_request", "before_error": [{"type": "text_delta", "index": 1, "delta": "Partial"}]}
+    },
+    {
+      "name": "stream-error-context-length",
+      "reply": {"lines": [{"error": "input exceeds maximum context length and cannot be truncated further"}]},
+      "expect": {"error": "context_length"}
+    }
+  ]
+}

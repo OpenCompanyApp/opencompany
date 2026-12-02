@@ -154,6 +154,17 @@ impl Decoder {
             .iter()
             .find(|candidate| tokens(&candidate["index"]) == 0)
         {
+            // The provider can reject a tool turn with a finish reason instead
+            // of an error envelope. Do not expose malformed calls as a reply.
+            match string(&candidate["finishReason"]) {
+                "MISSING_THOUGHT_SIGNATURE" => {
+                    return Err(AiError::InvalidRequest("missing Gemini thought signature"));
+                }
+                "MALFORMED_FUNCTION_CALL" | "UNEXPECTED_TOOL_CALL" | "MALFORMED_RESPONSE" => {
+                    return Err(AiError::Protocol("invalid Gemini response"));
+                }
+                _ => (),
+            }
             for part in items(&candidate["content"]["parts"]) {
                 self.gemini_part(part)?;
             }

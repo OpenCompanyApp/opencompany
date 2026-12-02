@@ -55,6 +55,7 @@
         },
         "id": "anthropic",
         "auth": "api_key",
+        "cheap_model": "claude-haiku-4-5-20251001",
         "alias_model_replacements": {}
     },
     "openai": {
@@ -129,6 +130,7 @@
         },
         "id": "openai",
         "auth": "api_key",
+        "cheap_model": "gpt-4.1-nano",
         "alias_model_replacements": {},
         "cache_options": {},
         "chat_options": {
@@ -177,6 +179,7 @@
         },
         "id": "gemini",
         "auth": "api_key",
+        "cheap_model": "gemini-2.0-flash-lite",
         "alias_model_replacements": {},
         "cache_options": {}
     },

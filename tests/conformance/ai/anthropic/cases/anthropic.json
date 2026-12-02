@@ -1,0 +1,311 @@
+{
+  "about": "Anthropic Messages: parallel tool use with interleaved thinking, server tools, every stop reason, cache usage and documented error shapes. Sources: platform.claude.com/docs/en/build-with-claude/streaming (tool use and web search streams), handling-stop-reasons, refusals-and-fallback (refusal response), api/errors, api/rate-limits (retry-after), prompt-caching (cache_creation breakdown).",
+  "provider": "anthropic",
+  "model": "claude-sonnet-4-5-20250929",
+  "cases": [
+    {
+      "name": "parallel-tool-use-with-interleaved-thinking",
+      "about": "Claude thinks before each tool call. Blocks keep their indexes so thinking, text and calls replay in the original order with their signatures. Usage in message_delta is cumulative and input is the sum of uncached, cache write and cache read tokens.",
+      "reply": {
+        "lines": [
+          {"type": "message_start", "message": {"id": "msg_014p7gG3", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "stop_sequence": null, "stop_reason": null, "usage": {"input_tokens": 472, "output_tokens": 2, "cache_creation_input_tokens": 1024, "cache_read_input_tokens": 2093}, "content": []}},
+          {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+          {"type": "ping"},
+          {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Okay, let me check"}},
+          {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": " the weather."}},
+          {"type": "content_block_stop", "index": 0},
+          {"type": "content_block_start", "index": 1, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
+          {"type": "content_block_delta", "index": 1, "delta": {"type": "thinking_delta", "thinking": "Paris first."}},
+          {"type": "content_block_delta", "index": 1, "delta": {"type": "signature_delta", "signature": "sig-fixture-1"}},
+          {"type": "content_block_stop", "index": 1},
+          {"type": "content_block_start", "index": 2, "content_block": {"type": "tool_use", "id": "toolu_paris", "name": "get_weather", "input": {}}},
+          {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": ""}},
+          {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": "{\"location\":"}},
+          {"type": "content_block_delta", "index": 2, "delta": {"type": "input_json_delta", "partial_json": " \"Paris\"}"}},
+          {"type": "content_block_stop", "index": 2},
+          {"type": "content_block_start", "index": 3, "content_block": {"type": "thinking", "thinking": "", "signature": ""}},
+          {"type": "content_block_delta", "index": 3, "delta": {"type": "thinking_delta", "thinking": "Now Rome."}},
+          {"type": "content_block_delta", "index": 3, "delta": {"type": "signature_delta", "signature": "sig-fixture-2"}},
+          {"type": "content_block_stop", "index": 3},
+          {"type": "content_block_start", "index": 4, "content_block": {"type": "tool_use", "id": "toolu_rome", "name": "get_weather", "input": {}}},
+          {"type": "content_block_delta", "index": 4, "delta": {"type": "input_json_delta", "partial_json": "{\"location\":\"Rome\"}"}},
+          {"type": "content_block_stop", "index": 4},
+          {"type": "message_delta", "delta": {"stop_reason": "tool_use", "stop_sequence": null}, "usage": {"input_tokens": 472, "cache_creation_input_tokens": 1024, "cache_read_input_tokens": 2093, "output_tokens": 89}},
+          {"type": "message_stop"}
+        ]
+      },
+      "expect": {
+        "request_headers": ["x-api-key: local-test", "anthropic-version: 2023-06-01"],
+        "events": [
+          {"type": "text_delta", "index": 0, "delta": "Okay, let me check"},
+          {"type": "text_delta", "index": 0, "delta": " the weather."},
+          {"type": "reasoning_delta", "index": 1, "delta": "Paris first."},
+          {"type": "reasoning_end", "index": 1, "block": {"text": "Paris first.", "replay": {"type": "anthropic_signature", "data": "sig-fixture-1"}}},
+          {"type": "tool_call_start", "index": 2, "id": "toolu_paris", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"location\":"},
+          {"type": "tool_call_delta", "index": 2, "delta": " \"Paris\"}"},
+          {"type": "reasoning_delta", "index": 3, "delta": "Now Rome."},
+          {"type": "reasoning_end", "index": 3, "block": {"text": "Now Rome.", "replay": {"type": "anthropic_signature", "data": "sig-fixture-2"}}},
+          {"type": "tool_call_start", "index": 4, "id": "toolu_rome", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 4, "delta": "{\"location\":\"Rome\"}"},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "toolu_paris", "name": "get_weather", "arguments": {"location": "Paris"}}},
+          {"type": "tool_call_end", "index": 4, "call": {"id": "toolu_rome", "name": "get_weather", "arguments": {"location": "Rome"}}},
+          {"type": "usage", "usage": {"input": 3589, "output": 89, "reasoning": 0, "cache_read": 2093, "cache_write": 1024}},
+          {"type": "metadata", "metadata": {"response_id": "msg_014p7gG3"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ],
+        "response": {
+          "content": [
+            {"type": "text", "text": "Okay, let me check the weather."},
+            {"type": "reasoning", "block": {"text": "Paris first.", "replay": {"type": "anthropic_signature", "data": "sig-fixture-1"}}},
+            {"type": "tool_call", "call": {"id": "toolu_paris", "name": "get_weather", "arguments": {"location": "Paris"}}},
+            {"type": "reasoning", "block": {"text": "Now Rome.", "replay": {"type": "anthropic_signature", "data": "sig-fixture-2"}}},
+            {"type": "tool_call", "call": {"id": "toolu_rome", "name": "get_weather", "arguments": {"location": "Rome"}}}
+          ],
+          "usage": {"input": 3589, "output": 89, "reasoning": 0, "cache_read": 2093, "cache_write": 1024},
+          "stop_reason": "tool_calls",
+          "metadata": {"response_id": "msg_014p7gG3"}
+        }
+      }
+    },
+    {
+      "name": "server-web-search-blocks-are-not-client-calls",
+      "about": "The documented web search stream: server_tool_use and web_search_tool_result blocks with input_json_delta on their own indexes. They run on the provider and must not fail the turn as calls with a missing id.",
+      "reply": {
+        "lines": [
+          {"type": "message_start", "message": {"id": "msg_01G", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 2679, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 3}}},
+          {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+          {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "I'll check the current weather in New York City for you"}},
+          {"type": "content_block_stop", "index": 0},
+          {"type": "content_block_start", "index": 1, "content_block": {"type": "server_tool_use", "id": "srvtoolu_014hJH82", "name": "web_search", "input": {}}},
+          {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": ""}},
+          {"type": "content_block_delta", "index": 1, "delta": {"type": "input_json_delta", "partial_json": "{\"query\": \"weather NYC today\"}"}},
+          {"type": "content_block_stop", "index": 1},
+          {"type": "content_block_start", "index": 2, "content_block": {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_014hJH82", "content": [{"type": "web_search_result", "title": "Weather in New York City", "url": "https://example.com/nyc-weather", "encrypted_content": "Ev0DCioI", "page_age": null}]}},
+          {"type": "content_block_stop", "index": 2},
+          {"type": "content_block_start", "index": 3, "content_block": {"type": "text", "text": ""}},
+          {"type": "content_block_delta", "index": 3, "delta": {"type": "text_delta", "text": "Here's the current weather information for New York City:"}},
+          {"type": "content_block_delta", "index": 3, "delta": {"type": "text_delta", "text": "\n\n# Weather in New York City\n\nIt is 21C."}},
+          {"type": "content_block_stop", "index": 3},
+          {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": null}, "usage": {"input_tokens": 10682, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 510, "server_tool_use": {"web_search_requests": 1}}},
+          {"type": "message_stop"}
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "text_delta", "index": 0, "delta": "I'll check the current weather in New York City for you"},
+          {"type": "text_delta", "index": 3, "delta": "Here's the current weather information for New York City:"},
+          {"type": "text_delta", "index": 3, "delta": "\n\n# Weather in New York City\n\nIt is 21C."},
+          {"type": "usage", "usage": {"input": 10682, "output": 510, "reasoning": 0, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "msg_01G"}},
+          {"type": "stop", "reason": "stop"}
+        ],
+        "response": {
+          "content": [{"type": "text", "text": "I'll check the current weather in New York City for you"}, {"type": "text", "text": "Here's the current weather information for New York City:\n\n# Weather in New York City\n\nIt is 21C."}],
+          "usage": {"input": 10682, "output": 510, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "msg_01G"}
+        }
+      }
+    },
+    {
+      "name": "usage-without-usage-frames",
+      "about": "The streaming reference shows message_start without usage and message_delta without usage. The turn completes with zero usage.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_01", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "content": [], "stop_reason": null, "stop_sequence": null}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hello"}}, {"type": "content_block_stop", "index": 0}, {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": null}}, {"type": "message_stop"}]},
+      "expect": {"events": [{"type": "text_delta", "index": 0, "delta": "Hello"}, {"type": "metadata", "metadata": {"response_id": "msg_01"}}, {"type": "stop", "reason": "stop"}]}
+    },
+    {
+      "name": "tool-arguments-cut-by-max-tokens",
+      "about": "A token limit can land halfway through tool arguments. The call stays pending and is never emitted; the reply is a truncated turn.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_cut", "usage": {"input_tokens": 10, "output_tokens": 1}}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "id": "toolu_cut", "name": "get_weather", "input": {}}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": "{\"location\":"}}, {"type": "content_block_stop", "index": 0}, {"type": "message_delta", "delta": {"stop_reason": "max_tokens"}, "usage": {"output_tokens": 64}}, {"type": "message_stop"}]},
+      "expect": {"events": [{"type": "tool_call_start", "index": 0, "id": "toolu_cut", "name": "get_weather"}, {"type": "tool_call_delta", "index": 0, "delta": "{\"location\":"}, {"type": "usage", "usage": {"input": 10, "output": 64, "reasoning": 0, "cache_read": 0, "cache_write": 0}}, {"type": "metadata", "metadata": {"response_id": "msg_cut"}}, {"type": "stop", "reason": "max_tokens"}], "response": {"content": [], "usage": {"input": 10, "output": 64, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "max_tokens", "metadata": {"response_id": "msg_cut"}}}
+    },
+    {
+      "name": "stop-end-turn",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_stop_1"}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hello"}}, {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": null}, "usage": {"output_tokens": 10}}, {"type": "message_stop"}]},
+      "expect": {"stop": "stop"}
+    },
+    {
+      "name": "stop-max-tokens",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_stop_2"}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hello"}}, {"type": "message_delta", "delta": {"stop_reason": "max_tokens", "stop_sequence": null}, "usage": {"output_tokens": 10}}, {"type": "message_stop"}]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "stop-stop-sequence",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_stop_3"}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Hello"}}, {"type": "message_delta", "delta": {"stop_reason": "stop_sequence", "stop_sequence": "\n\nUSER:"}, "usage": {"output_tokens": 10}}, {"type": "message_stop"}]},
+      "expect": {"stop": "stop"}
+    },
+    {
+      "name": "stop-pause-turn",
+      "about": "A paused server-tool loop is reported as its own stop reason so the caller can continue the turn.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_stop_4"}}, {"type": "content_block_start", "index": 0, "content_block": {"type": "server_tool_use", "id": "srvtoolu_pause", "name": "web_search", "input": {}}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": "{\"query\":\"laravel ai\"}"}}, {"type": "content_block_stop", "index": 0}, {"type": "message_delta", "delta": {"stop_reason": "pause_turn", "stop_sequence": null}, "usage": {"output_tokens": 5}}, {"type": "message_stop"}]},
+      "expect": {"stop": "pause"}
+    },
+    {
+      "name": "stop-refusal",
+      "about": "A refusal is a successful response with an empty body. stop_details carries the policy category.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_refusal", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "content": [], "stop_reason": null, "stop_sequence": null, "usage": {"input_tokens": 412, "output_tokens": 0}}}, {"type": "message_delta", "delta": {"stop_reason": "refusal", "stop_sequence": null, "stop_details": {"type": "refusal", "category": "cyber", "explanation": "This request was declined because it could enable cyber harm."}}}, {"type": "message_stop"}]},
+      "expect": {"stop": "content_filter", "response": {"content": [], "usage": {"input": 412, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "content_filter", "metadata": {"response_id": "msg_refusal"}}}
+    },
+    {
+      "name": "stop-model-context-window-exceeded",
+      "about": "The response filled the model's context window; Anthropic documents it as truncated, like max_tokens.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_stop_5"}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Large input that uses most of context window..."}}, {"type": "message_delta", "delta": {"stop_reason": "model_context_window_exceeded", "stop_sequence": null}, "usage": {"output_tokens": 10}}, {"type": "message_stop"}]},
+      "expect": {"stop": "max_tokens"}
+    },
+    {
+      "name": "refusal-before-output-non-stream",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_01XFUDYJgAACzvnptvVoYEL", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "content": [], "stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber", "explanation": "This request was declined because it could enable cyber harm."}, "usage": {"input_tokens": 412, "output_tokens": 0}}},
+      "expect": {"response": {"content": [], "usage": {"input": 412, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0}, "stop_reason": "content_filter", "metadata": {"response_id": "msg_01XFUDYJgAACzvnptvVoYEL"}}}
+    },
+    {
+      "name": "non-stream-cache-breakdown",
+      "about": "cache_creation_input_tokens equals the sum of the 5-minute and 1-hour write tiers; the total is what the ledger needs.",
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_cache", "type": "message", "role": "assistant", "model": "claude-sonnet-4-5-20250929", "content": [{"type": "text", "text": "Done."}], "stop_reason": "end_turn", "stop_sequence": null, "usage": {"input_tokens": 4106, "cache_creation_input_tokens": 248, "cache_read_input_tokens": 1800, "cache_creation": {"ephemeral_5m_input_tokens": 148, "ephemeral_1h_input_tokens": 100}, "output_tokens": 40, "service_tier": "standard"}}},
+      "expect": {"response": {"content": [{"type": "text", "text": "Done."}], "usage": {"input": 6154, "output": 40, "reasoning": 0, "cache_read": 1800, "cache_write": 248}, "stop_reason": "stop", "metadata": {"response_id": "msg_cache"}}}
+    },
+    {
+      "name": "stream-error-after-partial-text",
+      "about": "overloaded_error can arrive after HTTP 200 once text was streamed.",
+      "reply": {"lines": [{"type": "message_start", "message": {"id": "msg_err", "usage": {"input_tokens": 10, "output_tokens": 1}}}, {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "Partial"}}, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}]},
+      "expect": {"error": "overloaded", "before_error": [{"type": "text_delta", "index": 0, "delta": "Partial"}]}
+    },
+    {
+      "name": "stream-error-rate-limit",
+      "reply": {"lines": [{"type": "error", "error": {"type": "rate_limit_error", "message": "Number of requests has exceeded your rate limit"}}]},
+      "expect": {"error": "rate_limited"}
+    },
+    {
+      "name": "stream-error-prompt-too-long",
+      "reply": {"lines": [{"type": "error", "error": {"type": "invalid_request_error", "message": "prompt is too long: 213492 tokens > 200000 maximum"}}]},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-429-retry-after",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 8\r\nanthropic-ratelimit-unified-reset: 2026-03-01T00:00:00Z\r\n", "body": {"type": "error", "error": {"type": "rate_limit_error", "message": "Number of requests has exceeded your rate limit."}, "request_id": "req_fixture"}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 8}}}
+    },
+    {
+      "name": "http-529-overloaded-unified-retry-after",
+      "about": "Anthropic's 529 carries the advised wait in anthropic-ratelimit-unified-retry-after when Retry-After is absent.",
+      "reply": {"status": "529 Overloaded", "content_type": "application/json", "headers": "anthropic-ratelimit-unified-status: allowed\r\nanthropic-ratelimit-unified-retry-after: 30\r\n", "body": {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}}},
+      "expect": {"error": {"kind": "overloaded", "retry_after": {"seconds": 30}}}
+    },
+    {
+      "name": "http-429-spend-cap",
+      "about": "A spend-cap 429 has no retry-after and keeps failing until the spend cap resets; it is an exhausted-credits state, not a rate limit.",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "body": {"type": "error", "error": {"type": "rate_limit_error", "message": "You have reached your API usage limits: your organization has crossed its monthly API usage threshold.", "details": {"error_code": "enforced_spend_limit_reached"}}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-402-billing-error",
+      "reply": {"status": "402 Payment Required", "content_type": "application/json", "body": {"type": "error", "error": {"type": "billing_error", "message": "Your credit balance is too low to access the Claude API."}}},
+      "expect": {"error": "insufficient_credits"}
+    },
+    {
+      "name": "http-400-prompt-too-long",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"type": "error", "error": {"type": "invalid_request_error", "message": "prompt is too long: 213492 tokens > 200000 maximum"}}},
+      "expect": {"error": "context_length"}
+    },
+    {
+      "name": "http-400-invalid-request",
+      "reply": {"status": "400 Bad Request", "content_type": "application/json", "body": {"type": "error", "error": {"type": "invalid_request_error", "message": "messages: text content blocks must be non-empty"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-401",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}},
+      "expect": {"error": "auth"}
+    },
+    {
+      "name": "http-404",
+      "reply": {"status": "404 Not Found", "content_type": "application/json", "body": {"type": "error", "error": {"type": "not_found_error", "message": "model: claude-fixture"}}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-500",
+      "reply": {"status": "500 Internal Server Error", "content_type": "application/json", "body": {"type": "error", "error": {"type": "api_error", "message": "Internal server error"}}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-504-timeout",
+      "about": "timeout_error names a timed-out request even though 504 is a server-error status.",
+      "reply": {"status": "504 Gateway Timeout", "content_type": "application/json", "body": {"type": "error", "error": {"type": "timeout_error", "message": "Request timed out."}}},
+      "expect": {"error": "timeout"}
+    },
+    {
+      "name": "cache-markers-default-policy",
+      "about": "With the default policy, the catalog's cache_control marks the last system block and the last tool definition. Volatile input after the breakpoint stays uncached.",
+      "turn": {
+        "messages": [{"role": "system", "text": "Stable instructions"}, {"role": "system", "text": "Volatile instructions"}, {"role": "user", "content": [{"type": "text", "text": "Hi"}]}],
+        "tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}}],
+        "options": {"max_output_tokens": 256}
+      },
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_cache_req", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn", "usage": {"input_tokens": 20, "output_tokens": 2}}},
+      "expect": {
+        "request_path": "POST /messages",
+        "request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "stream": false, "max_tokens": 256, "system": [{"type": "text", "text": "Stable instructions"}, {"type": "text", "text": "Volatile instructions", "cache_control": {"type": "ephemeral"}}], "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}, "cache_control": {"type": "ephemeral"}}]}
+      }
+    },
+    {
+      "name": "cache-markers-stable-prefix",
+      "about": "system_prefix limits the breakpoint to the stable system blocks and conversation_prefix marks the last cacheable block of the stable conversation prefix, before volatile input.",
+      "turn": {
+        "messages": [{"role": "system", "text": "A"}, {"role": "system", "text": "B"}, {"role": "user", "content": [{"type": "text", "text": "One"}]}, {"role": "assistant", "content": [{"type": "text", "text": "Two"}]}, {"role": "user", "content": [{"type": "text", "text": "Three"}]}],
+        "options": {"max_output_tokens": 256, "cache": {"tools": true, "system_prefix": 1, "conversation_prefix": 2}}
+      },
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_cache_req_2", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn", "usage": {"input_tokens": 20, "output_tokens": 2}}},
+      "expect": {"request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "One"}]}, {"role": "assistant", "content": [{"type": "text", "text": "Two", "cache_control": {"type": "ephemeral"}}]}, {"role": "user", "content": [{"type": "text", "text": "Three"}]}], "stream": false, "max_tokens": 256, "system": [{"type": "text", "text": "A", "cache_control": {"type": "ephemeral"}}, {"type": "text", "text": "B"}]}}
+    },
+    {
+      "name": "cache-markers-disabled",
+      "about": "Zero prefixes and tools=false remove every breakpoint.",
+      "turn": {
+        "messages": [{"role": "system", "text": "A"}, {"role": "user", "content": [{"type": "text", "text": "Hi"}]}],
+        "tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {}}}],
+        "options": {"max_output_tokens": 256, "cache": {"tools": false, "system_prefix": 0, "conversation_prefix": 0}}
+      },
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_cache_req_3", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn", "usage": {"input_tokens": 20, "output_tokens": 2}}},
+      "expect": {"request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "stream": false, "max_tokens": 256, "system": [{"type": "text", "text": "A"}], "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {}}}]}}
+    },
+    {
+      "name": "thinking-options",
+      "about": "A budget enables extended thinking; no budget selects adaptive thinking; disabled is explicit.",
+      "turn": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"thinking": {"type": "enabled", "budget_tokens": 1024}}},
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_think", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn", "usage": {"input_tokens": 20, "output_tokens": 2}}},
+      "expect": {"request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "stream": false, "max_tokens": 64000, "thinking": {"type": "enabled", "budget_tokens": 1024}}}
+    },
+    {
+      "name": "thinking-adaptive",
+      "turn": {"messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "options": {"thinking": {"type": "enabled", "budget_tokens": null}}},
+      "call": "generate",
+      "reply": {"content_type": "application/json", "body": {"id": "msg_think_2", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Hi."}], "stop_reason": "end_turn", "usage": {"input_tokens": 20, "output_tokens": 2}}},
+      "expect": {"request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "Hi"}]}], "stream": false, "max_tokens": 64000, "thinking": {"type": "adaptive"}}}
+    },
+    {
+      "name": "thinking-replayed-between-tool-calls",
+      "about": "Signed thinking blocks are replayed at their original position between the tool calls so the signature stays valid. Tool results become a user turn and max_tokens defaults to the model's limit.",
+      "call": "conversation",
+      "turn": {"tools": [{"name": "get_weather", "description": "Current weather", "parameters": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}}]},
+      "turns": [
+        {
+          "results": [{"call_id": "toolu_paris", "name": "get_weather", "output": "17C", "is_error": false}, {"call_id": "toolu_rome", "name": "get_weather", "output": "21C", "is_error": true}],
+          "reply": {"content_type": "application/json", "body": {"id": "msg_turn_1", "type": "message", "role": "assistant", "content": [{"type": "thinking", "thinking": "Paris first.", "signature": "sig-1"}, {"type": "tool_use", "id": "toolu_paris", "name": "get_weather", "input": {"location": "Paris"}}, {"type": "thinking", "thinking": "Now Rome.", "signature": "sig-2"}, {"type": "tool_use", "id": "toolu_rome", "name": "get_weather", "input": {"location": "Rome"}}], "stop_reason": "tool_use", "usage": {"input_tokens": 10, "output_tokens": 20}}},
+          "expect": {"request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "fixture"}]}], "stream": false, "max_tokens": 64000, "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}, "cache_control": {"type": "ephemeral"}}]}}
+        },
+        {
+          "reply": {"content_type": "application/json", "body": {"id": "msg_turn_2", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "Paris 17C, Rome unavailable."}], "stop_reason": "end_turn", "usage": {"input_tokens": 30, "output_tokens": 5}}},
+          "expect": {
+            "request": {"model": "claude-sonnet-4-5-20250929", "messages": [{"role": "user", "content": [{"type": "text", "text": "fixture"}]}, {"role": "assistant", "content": [{"type": "thinking", "thinking": "Paris first.", "signature": "sig-1"}, {"type": "tool_use", "id": "toolu_paris", "name": "get_weather", "input": {"location": "Paris"}}, {"type": "thinking", "thinking": "Now Rome.", "signature": "sig-2"}, {"type": "tool_use", "id": "toolu_rome", "name": "get_weather", "input": {"location": "Rome"}}]}, {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_paris", "content": "17C", "is_error": false}, {"type": "tool_result", "tool_use_id": "toolu_rome", "content": "21C", "is_error": true}]}], "stream": false, "max_tokens": 64000, "tools": [{"name": "get_weather", "description": "Current weather", "input_schema": {"type": "object", "properties": {"location": {"type": "string"}}, "required": ["location"]}, "cache_control": {"type": "ephemeral"}}]}
+          }
+        }
+      ]
+    }
+  ]
+}

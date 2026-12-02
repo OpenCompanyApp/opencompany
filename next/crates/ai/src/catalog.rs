@@ -42,6 +42,7 @@ pub struct ProviderInfo {
     pub auth: AuthMode,
     pub default_url: Option<String>,
     pub default_model: Option<String>,
+    pub cheap_model: Option<String>,
     #[serde(default)]
     pub aliases: Vec<String>,
     #[serde(default)]
@@ -128,7 +129,11 @@ pub struct Pricing {
 }
 
 impl Pricing {
-    /// Estimate USD to eight decimal places, matching the ledger's PHP arithmetic.
+    /// Estimate USD to eight decimals with the ledger's exact PHP arithmetic
+    /// (`App\Domain\Ai\Usage\CostCalculator`): each token bucket is priced per
+    /// million, the four amounts are summed in order, and the total is rounded by
+    /// PHP's `round()`. Free and included models cost nothing; unknown kinds and
+    /// missing prices have no estimate.
     pub fn estimate(&self, usage: Usage) -> Option<f64> {
         match self.kind.as_str() {
             "free" | "included" => return Some(0.0),
@@ -141,12 +146,49 @@ impl Pricing {
             .input
             .saturating_sub(usage.cache_read)
             .saturating_sub(usage.cache_write);
-        let micro_usd = uncached as f64 * input
-            + usage.cache_read as f64 * self.cache_read_usd_per_million.unwrap_or(input)
-            + usage.cache_write as f64 * self.cache_write_usd_per_million.unwrap_or(input)
-            + usage.output as f64 * output;
-        Some((micro_usd * 100.0).round() / 100_000_000.0)
+        // Invariant: the per-bucket divisions and the sum order are part of the
+        // contract. Computing in micro-dollars first changes which side of a
+        // rounding tie a total lands on, for example 3 tokens at $0.075.
+        let input_cost = uncached as f64 * input / 1_000_000.0;
+        let output_cost = usage.output as f64 * output / 1_000_000.0;
+        let cache_read_cost = usage.cache_read as f64
+            * self.cache_read_usd_per_million.unwrap_or(input)
+            / 1_000_000.0;
+        let cache_write_cost = usage.cache_write as f64
+            * self.cache_write_usd_per_million.unwrap_or(input)
+            / 1_000_000.0;
+        Some(php_round(
+            ((input_cost + output_cost) + cache_read_cost) + cache_write_cost,
+        ))
     }
+}
+
+/// PHP's `round($value, 8)` for the non-negative ledger totals, as implemented in
+/// php-src `ext/standard/math.c`: scale, truncate toward zero, repair a truncation
+/// that lost an integer, then compare the value against the half point in value
+/// space. A plain `(value * 1e8).round()` rounds the other way on exact ties.
+fn php_round(value: f64) -> f64 {
+    if !value.is_finite() || value == 0.0 {
+        return value;
+    }
+    const EXPONENT: f64 = 100_000_000.0;
+    let truncated = (value * EXPONENT).floor();
+    let integral = if (truncated + 1.0) / EXPONENT == value {
+        truncated + 1.0
+    } else {
+        truncated
+    };
+    // Beyond this magnitude the eight-decimal rounding is a no-op.
+    if integral >= 1e16 {
+        return value;
+    }
+    let half = (integral + 0.5) / EXPONENT;
+    let rounded = if value >= half {
+        integral + 1.0
+    } else {
+        integral
+    };
+    rounded / EXPONENT
 }
 
 /// Committed provider catalog. Loading performs no file I/O or network requests.
@@ -175,6 +217,23 @@ impl Catalog {
                     .any(|alias| alias.eq_ignore_ascii_case(&name))
             })
         })
+    }
+
+    /// Resolve the workspace's cheap-model alias for this provider. The caller
+    /// supplies the setting for the canonical provider, if configured. Otherwise
+    /// use the catalog's cheap choice or its provider default.
+    pub fn resolve_cheap<'a>(
+        &'a self,
+        provider: &str,
+        workspace_model: Option<&str>,
+    ) -> Option<(&'a ProviderInfo, String, ModelInfo)> {
+        let info = self.provider(provider)?;
+        let model = workspace_model
+            .map(str::trim)
+            .filter(|model| !model.is_empty())
+            .or(info.cheap_model.as_deref())
+            .or(info.default_model.as_deref())?;
+        self.resolve(provider, model)
     }
 
     /// Resolve a provider and apply alias-scoped model upgrades before lookup.

@@ -178,7 +178,12 @@ impl Decoder {
                 self.anthropic_usage(&value["message"]["usage"]);
             }
             "content_block_start" => {
-                self.anthropic_block(block_index(&value["index"])?, &value["content_block"], true)?
+                let index = block_index(&value["index"])?;
+                // Remember the block type so later argument deltas can tell client
+                // tool_use blocks from server tools.
+                self.anthropic_blocks
+                    .insert(index, string(&value["content_block"]["type"]).to_owned());
+                self.anthropic_block(index, &value["content_block"], true)?;
             }
             "content_block_delta" => {
                 let index = block_index(&value["index"])?;
@@ -195,7 +200,14 @@ impl Decoder {
                             signature.push_str(string(&delta["signature"]));
                         }
                     }
-                    "input_json_delta" => {
+                    // Only client tool_use blocks produce calls. Server tools
+                    // (web search) stream their own input fragments the same way.
+                    "input_json_delta"
+                        if self
+                            .anthropic_blocks
+                            .get(&index)
+                            .is_none_or(|kind| kind == "tool_use") =>
+                    {
                         self.call_delta(index, "", "", string(&delta["partial_json"]))
                     }
                     _ => (),

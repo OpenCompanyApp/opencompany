@@ -96,14 +96,29 @@ impl Decoder {
         self.text(1, &message["content"]);
         for (position, call) in items(&message["tool_calls"]).iter().enumerate() {
             let function = &call["function"];
-            let position = if streamed && function["index"].is_u64() {
+            let indexed = streamed && function.get("index").is_some();
+            let id = string(&call["id"]);
+            let position = if indexed {
                 block_index(&function["index"])?
             } else {
                 position
             };
-            let index = position
+            let mut index = position
                 .checked_add(2)
                 .ok_or(AiError::Protocol("invalid Ollama tool index"))?;
+            // Ollama publishes each complete call in its own record without an index,
+            // so a new named record starts a separate call, including calls with
+            // empty argument maps. Unnamed fragments still extend the pending call.
+            while !indexed
+                && !string(&function["name"]).is_empty()
+                && self.calls.get(&index).is_some_and(|pending| {
+                    !pending.name.is_empty() && (id.is_empty() || pending.id != id)
+                })
+            {
+                index = index
+                    .checked_add(1)
+                    .ok_or(AiError::Protocol("invalid Ollama tool index"))?;
+            }
             let arguments = &function["arguments"];
             // Indexed objects merge by field. String chunks accumulate as raw JSON,
             // so their contents cannot be interpreted until the terminal record.
@@ -112,12 +127,7 @@ impl Decoder {
             } else {
                 argument_string(arguments)?
             };
-            self.call_delta(
-                index,
-                string(&call["id"]),
-                string(&function["name"]),
-                &delta,
-            );
+            self.call_delta(index, id, string(&function["name"]), &delta);
             if let Some(fields) = arguments.as_object()
                 && let Some(pending) = self.calls.get_mut(&index)
             {

@@ -1,0 +1,99 @@
+{
+  "about": "Mistral Chat Completions: typed content chunks from reasoning models, un-indexed tool call chunks, cached tokens and the `object: error` envelope. Sources: docs.mistral.ai/inference/conversations/reasoning (thinking chunks, streaming phases), Laravel AI 0.6.8 MistralGateway validation of `object === 'error'`.",
+  "provider": "mistral",
+  "model": "mistral-large-latest",
+  "cases": [
+    {
+      "name": "thinking-chunks-stream",
+      "about": "With reasoning enabled, delta.content is a list of typed chunks: thinking chunks, then a transition list with a closing thinking chunk and the first text chunk, then plain strings. The transcript is reasoning followed by text.",
+      "reply": {
+        "lines": [
+          {"id": "0d93cd053f4c4b3ca627ccd07cf2f18c", "object": "chat.completion.chunk", "created": 1773842038, "model": "mistral-large-4-0", "choices": [{"index": 0, "delta": {"role": "assistant", "content": [{"type": "thinking", "thinking": [{"type": "text", "text": "Okay, let's figure out "}, {"type": "text", "text": "John's age."}], "closed": false}]}, "finish_reason": null}]},
+          {"id": "0d93cd053f4c4b3ca627ccd07cf2f18c", "object": "chat.completion.chunk", "created": 1773842038, "model": "mistral-large-4-0", "choices": [{"index": 0, "delta": {"content": [{"type": "thinking", "thinking": [], "closed": true}, {"type": "text", "text": "John is "}]}, "finish_reason": null}]},
+          {"id": "0d93cd053f4c4b3ca627ccd07cf2f18c", "object": "chat.completion.chunk", "created": 1773842038, "model": "mistral-large-4-0", "choices": [{"index": 0, "delta": {"content": "10 years old."}, "finish_reason": null}]},
+          {"id": "0d93cd053f4c4b3ca627ccd07cf2f18c", "object": "chat.completion.chunk", "created": 1773842038, "model": "mistral-large-4-0", "choices": [{"index": 0, "delta": {"content": ""}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 77, "total_tokens": 114, "completion_tokens": 37, "prompt_tokens_details": {"cached_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 12}}},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "reasoning_delta", "index": 0, "delta": "Okay, let's figure out "},
+          {"type": "reasoning_delta", "index": 0, "delta": "John's age."},
+          {"type": "text_delta", "index": 1, "delta": "John is "},
+          {"type": "text_delta", "index": 1, "delta": "10 years old."},
+          {"type": "reasoning_end", "index": 0, "block": {"text": "Okay, let's figure out John's age."}},
+          {"type": "usage", "usage": {"input": 77, "output": 37, "reasoning": 12, "cache_read": 0, "cache_write": 0}},
+          {"type": "metadata", "metadata": {"response_id": "0d93cd053f4c4b3ca627ccd07cf2f18c"}},
+          {"type": "stop", "reason": "stop"}
+        ]
+      }
+    },
+    {
+      "name": "thinking-chunks-non-stream",
+      "about": "The same typed list appears in message.content of a collected reply.",
+      "call": "generate",
+      "reply": {
+        "content_type": "application/json",
+        "body": {"id": "0d93cd053f4c4b3ca627ccd07cf2f18c", "created": 1773842038, "model": "mistral-large-4-0", "usage": {"prompt_tokens": 77, "total_tokens": 1191, "completion_tokens": 1114, "prompt_tokens_details": {"cached_tokens": 0}}, "object": "chat.completion", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "tool_calls": null, "content": [{"type": "thinking", "thinking": [{"type": "text", "text": "Okay, let's try to figure out John's age."}]}, {"type": "text", "text": "John is 10 years old."}]}}]}
+      },
+      "expect": {
+        "response": {
+          "content": [
+            {"type": "reasoning", "block": {"text": "Okay, let's try to figure out John's age."}},
+            {"type": "text", "text": "John is 10 years old."}
+          ],
+          "usage": {"input": 77, "output": 1114, "reasoning": 0, "cache_read": 0, "cache_write": 0},
+          "stop_reason": "stop",
+          "metadata": {"response_id": "0d93cd053f4c4b3ca627ccd07cf2f18c"}
+        }
+      }
+    },
+    {
+      "name": "typed-text-parts",
+      "about": "A plain text list of typed parts decodes to text in stream order.",
+      "reply": {"lines": [{"id": "mistral-text", "choices": [{"index": 0, "delta": {"content": [{"type": "text", "text": "Hi "}]}, "finish_reason": null}]}, {"id": "mistral-text", "choices": [{"index": 0, "delta": {"content": [{"type": "text", "text": "there."}]}, "finish_reason": "stop"}]}]},
+      "expect": {"events": [{"type": "text_delta", "index": 1, "delta": "Hi "}, {"type": "text_delta", "index": 1, "delta": "there."}, {"type": "metadata", "metadata": {"response_id": "mistral-text"}}, {"type": "stop", "reason": "stop"}]}
+    },
+    {
+      "name": "tool-call-stream-without-index",
+      "about": "Mistral streams a single tool call as name and argument chunks without an index. The call still completes.",
+      "reply": {
+        "lines": [
+          {"id": "mistral-tool", "choices": [{"index": 0, "delta": {"tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "get_weather", "arguments": ""}}]}, "finish_reason": null}]},
+          {"id": "mistral-tool", "choices": [{"index": 0, "delta": {"tool_calls": [{"function": {"arguments": "{\"city\":\"Paris\"}"}}]}, "finish_reason": "tool_calls"}]},
+          "data: [DONE]"
+        ]
+      },
+      "expect": {
+        "events": [
+          {"type": "tool_call_start", "index": 2, "id": "call_1", "name": "get_weather"},
+          {"type": "tool_call_delta", "index": 2, "delta": "{\"city\":\"Paris\"}"},
+          {"type": "tool_call_end", "index": 2, "call": {"id": "call_1", "name": "get_weather", "arguments": {"city": "Paris"}}},
+          {"type": "metadata", "metadata": {"response_id": "mistral-tool"}},
+          {"type": "stop", "reason": "tool_calls"}
+        ]
+      }
+    },
+    {
+      "name": "http-503-unavailable-envelope",
+      "about": "Mistral errors use `object: error` with the message at the top level, not nested under `error`.",
+      "reply": {"status": "503 Service Unavailable", "content_type": "application/json", "body": {"object": "error", "message": "Service temporarily unavailable. Please try again later.", "type": "unavailable", "code": 503}},
+      "expect": {"error": "overloaded"}
+    },
+    {
+      "name": "http-422-invalid-parameters",
+      "reply": {"status": "422 Unprocessable Entity", "content_type": "application/json", "body": {"object": "error", "message": "Invalid parameter: temperature must be between 0 and 1.", "type": "invalid_request_error", "code": 400}},
+      "expect": {"error": "invalid_request"}
+    },
+    {
+      "name": "http-429-rate-limit",
+      "reply": {"status": "429 Too Many Requests", "content_type": "application/json", "headers": "Retry-After: 3\r\n", "body": {"object": "error", "message": "Requests rate limit exceeded", "type": "too_many_requests", "code": 429}},
+      "expect": {"error": {"kind": "rate_limited", "retry_after": {"seconds": 3}}}
+    },
+    {
+      "name": "http-401-unauthorized",
+      "reply": {"status": "401 Unauthorized", "content_type": "application/json", "body": {"object": "error", "message": "Unauthorized", "type": "unauthorized", "code": 401}},
+      "expect": {"error": "auth"}
+    }
+  ]
+}
