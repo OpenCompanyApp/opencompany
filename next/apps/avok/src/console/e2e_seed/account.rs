@@ -1,13 +1,13 @@
-//! Browser fixtures for the account profile and workspace palette.
+//! Browser fixtures for the account profile, palette and Telegram Mini App.
 
 use crate::{
     domains::chat::{ChatAccess, create_channel},
     http::auth::AuthorizedWorkspace,
-    models::{chat::ChannelKind, global_tables},
+    models::{account::fixtures, agents, chat::ChannelKind, global_tables},
 };
 
-/// Install the profile fixtures for both themes. The Telegram integration,
-/// linked identity and approval fixtures belong to the app-side adapter.
+/// Install the PHP AccountSeeder fixtures for both themes. Reuse the owner
+/// and Test Agent created by the base fixture runner.
 pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> laravel::Result<()> {
     let scope = workspace.scope();
     scope
@@ -19,15 +19,24 @@ pub(super) async fn seed(workspace: &AuthorizedWorkspace, owner: &str) -> larave
                     .await?;
             }
             let access = ChatAccess::human(workspace, owner);
-            if !access
+            let channel = match access
                 .readable_channels(Some(ChannelKind::Public), None)
                 .await?
-                .iter()
-                .any(|channel| channel.name == "Account Fixtures")
+                .into_iter()
+                .find(|channel| channel.name == "Account Fixtures")
             {
-                create_channel(&access, "Account Fixtures", ChannelKind::Public, None, &[]).await?;
-            }
-            Ok(())
+                Some(channel) => channel,
+                None => {
+                    create_channel(&access, "Account Fixtures", ChannelKind::Public, None, &[])
+                        .await?
+                }
+            };
+            let agent = agents::fixture_agent(scope, "Test Agent")
+                .await?
+                .ok_or_else(|| {
+                    laravel::Error::msg("Account fixtures require the base fixture agent.")
+                })?;
+            fixtures::seed_telegram(scope, owner, &agent.id, &channel.id).await
         })
         .await
 }

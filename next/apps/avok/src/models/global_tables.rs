@@ -1199,3 +1199,16 @@ pub(crate) async fn revoke_account_session(
     })
     .await
 }
+
+/// Seed the same installation-wide Telegram identity as the PHP browser suite.
+/// The caller runs only against the fixture database.
+pub(crate) async fn seed_telegram_identity(user: &str) -> laravel::Result<()> {
+    let id = Uuid::new_v4().to_string();
+    db::query!(
+        "INSERT INTO public.user_external_identities (id, provider, external_id, user_id)
+         VALUES ({id}, 'telegram', '7742', {user}) ON CONFLICT (provider, external_id) DO NOTHING"
+    )
+    .insert()
+    .await?;
+    Ok(())
+}
