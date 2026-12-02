@@ -122,6 +122,7 @@ pub(crate) async fn transition(
         ));
     }
     let run = repository::task_run(scope, id).await?;
+    let runtime_settles = run.is_some() && matches!(action, "complete" | "fail");
     let mut dispatch = None;
     match (action, run) {
         ("pause", Some(run)) => {
@@ -138,7 +139,9 @@ pub(crate) async fn transition(
             }
         }
         ("start" | "resume", Some(run)) => {
-            if !runtime::resume(scope, run.id).await? {
+            let queued = matches!(run.status.as_str(), "queued" | "retrying")
+                && run.cancel_requested_at.is_none();
+            if !queued && !runtime::resume(scope, run.id).await? {
                 return Err(conflict("This run cannot resume."));
             }
             dispatch = Some(run.id);
@@ -168,7 +171,16 @@ pub(crate) async fn transition(
         _ => repository::set_state(scope, &task, state, result).await?,
     }
     let row = visible(access, id).await?;
-    emit(access, &row, event).await?;
+    // The runtime records the start at admission and terminal events when it
+    // settles a run. Keep one activity entry for each actual transition.
+    if !runtime_settles {
+        emit(
+            access,
+            &row,
+            if dispatch.is_some() { "queued" } else { event },
+        )
+        .await?;
+    }
     Ok((row, dispatch))
 }
 
