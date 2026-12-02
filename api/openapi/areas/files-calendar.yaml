@@ -1,0 +1,1958 @@
+tags:
+  - name: Files
+    description: Workspace file metadata, private content and storage disks.
+  - name: Calendar
+    description: Workspace events, personal subscriptions and iCalendar transfers.
+paths:
+  /workspaces/{workspace}/files:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: listWorkspaceFiles
+      summary: List directory items or search workspace file metadata
+      tags:
+        - Files
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Cursor
+        - $ref: ../shared.yaml#/components/parameters/Limit
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum:
+              - directory
+              - workspace
+            default: directory
+          description: Browse immediate children or search across the workspace.
+        - name: folder_id
+          in: query
+          schema:
+            $ref: ../shared.yaml#/components/schemas/Id
+          description: Directory to browse. Omit for root. Accepted only in directory scope.
+        - name: disk_id
+          in: query
+          schema:
+            $ref: ../shared.yaml#/components/schemas/Id
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - file
+              - folder
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 255
+            minLength: 1
+          description: Match a name or description.
+        - name: mime_type
+          in: query
+          schema:
+            type: string
+            maxLength: 255
+            minLength: 1
+          description: MIME type prefix.
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFilePage"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    post:
+      operationId: uploadWorkspaceFile
+      summary: Upload a file
+      tags:
+        - Files
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/FileUploadInput"
+      responses:
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFile"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "413":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/folders:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    post:
+      operationId: createWorkspaceFolder
+      summary: Create a folder
+      tags:
+        - Files
+      description: If the directory already contains a folder with this name, return
+        the existing folder.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFolderInput"
+      responses:
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFile"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/files/{file}:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: getWorkspaceFile
+      summary: Read a file or folder
+      tags:
+        - Files
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFile"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    patch:
+      operationId: updateWorkspaceFile
+      summary: Edit file metadata or move within the workspace
+      tags:
+        - Files
+      description: Set folder_id to null to move to root.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFileInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFile"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    delete:
+      operationId: purgeWorkspaceFile
+      summary: Permanently remove a file or folder
+      tags:
+        - Files
+      description: Purges bytes and metadata, including descendants of a folder.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/files/{file}/copy:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    post:
+      operationId: copyWorkspaceFile
+      summary: Copy a file
+      tags:
+        - Files
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CopyWorkspaceFileInput"
+      responses:
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFile"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/files/{file}/download:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: downloadWorkspaceFile
+      summary: Download with an authorized session
+      tags:
+        - Files
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+              description: Attachment and suggested filename.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching private bytes.
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+              description: Prevents content sniffing.
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/files/{file}/download-url:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    post:
+      operationId: createWorkspaceFileDownloadUrl
+      summary: Issue a five-minute URL for the authorized file bytes
+      tags:
+        - Files
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching the download credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceFileDownloadUrl"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /file-downloads/{tenant}/{file}/{version}:
+    parameters:
+      - name: tenant
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+      - name: file
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+      - name: version
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: redeemWorkspaceFileDownloadUrl
+      summary: Download using a server-issued signed URL
+      tags:
+        - Files
+      security: []
+      description: Use the entire issued URL. An expired or invalid signature returns
+        403. A removed file or changed content returns 404.
+      parameters:
+        - name: expires
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+          description: Expiry time in epoch seconds.
+          required: true
+        - name: signature
+          in: query
+          schema:
+            type: string
+          description: Server-issued signature.
+          required: true
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+              description: Attachment and suggested filename.
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching private bytes.
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+              description: Prevents content sniffing.
+          content:
+            text/plain:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/storage-disks:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: listWorkspaceStorageDisks
+      summary: List storage disk summaries
+      tags:
+        - Files
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Cursor
+        - $ref: ../shared.yaml#/components/parameters/Limit
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceStorageDiskPage"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    post:
+      operationId: createWorkspaceStorageDisk
+      summary: Create a storage disk
+      tags:
+        - Files
+      description: Requires settings.update. Configuration is write-only. S3 requires
+        key, secret, region and bucket. SFTP requires host and username.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStorageDiskInput"
+      responses:
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceStorageDisk"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/storage-disks/{disk}:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: disk
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: getWorkspaceStorageDisk
+      summary: Read storage disk summary
+      tags:
+        - Files
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceStorageDisk"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    patch:
+      operationId: updateWorkspaceStorageDisk
+      summary: Edit a storage disk
+      tags:
+        - Files
+      description: Requires settings.update. Supplied settings merge with existing
+        configuration.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStorageDiskInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceStorageDisk"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    delete:
+      operationId: deleteWorkspaceStorageDisk
+      summary: Remove an empty non-default disk
+      tags:
+        - Files
+      description: Requires settings.update.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/storage-disks/{disk}/make-default:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: disk
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    post:
+      operationId: setDefaultWorkspaceStorageDisk
+      summary: Make an enabled disk the default
+      tags:
+        - Files
+      description: Requires settings.update.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "409":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/storage-disks/{disk}/test-connection:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: disk
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    post:
+      operationId: testWorkspaceStorageDisk
+      summary: Check connectivity to the disk
+      tags:
+        - Files
+      description: Requires settings.update.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/events:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: listCalendarEvents
+      summary: List event records or occurrences in a window
+      tags:
+        - Calendar
+      description: Without a window, returns event records in ID order. A window
+        returns scheduled starts, including up to 366 occurrences per series,
+        ordered by start and series ID. Each occurrence retains the series ID.
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Cursor
+        - $ref: ../shared.yaml#/components/parameters/Limit
+        - name: starts_at
+          in: query
+          schema:
+            type: string
+            format: date-time
+            pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+          description: Inclusive start of a window of up to 366 days. Supply with ends_at.
+        - name: ends_at
+          in: query
+          schema:
+            type: string
+            format: date-time
+            pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+          description: Inclusive end of the window. Supply with starts_at.
+        - name: participant_id
+          in: query
+          schema:
+            $ref: ../shared.yaml#/components/schemas/Id
+          description: Restrict to events created by or attended by a workspace participant.
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventPage"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    post:
+      operationId: createCalendarEvent
+      summary: Create an event or recurring series
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCalendarEventInput"
+      responses:
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEvent"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/events/{event}:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: event
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: getCalendarEvent
+      summary: Read an event or recurring series
+      tags:
+        - Calendar
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEvent"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    patch:
+      operationId: updateCalendarEvent
+      summary: Edit an event or recurring series
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCalendarEventInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEvent"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    delete:
+      operationId: deleteCalendarEvent
+      summary: Delete an event or recurring series
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/events/{event}/attendees:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: event
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: listCalendarAttendees
+      summary: List event attendees
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Cursor
+        - $ref: ../shared.yaml#/components/parameters/Limit
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendeePage"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    post:
+      operationId: addCalendarAttendee
+      summary: Add a workspace participant
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCalendarAttendeeInput"
+      responses:
+        "200":
+          description: Existing attendee returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendee"
+        "201":
+          description: Resource created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendee"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/events/{event}/attendees/{attendee}:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: event
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+      - name: attendee
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: getCalendarAttendee
+      summary: Read an event attendee
+      tags:
+        - Calendar
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendee"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    patch:
+      operationId: updateCalendarAttendee
+      summary: Set a participant RSVP
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCalendarAttendeeInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarAttendee"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    delete:
+      operationId: removeCalendarAttendee
+      summary: Remove a participant from an event
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/feeds:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: listCalendarSubscriptions
+      summary: List personal calendar subscriptions
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Cursor
+        - $ref: ../shared.yaml#/components/parameters/Limit
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching the subscription credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSubscriptionPage"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    post:
+      operationId: createCalendarSubscription
+      summary: Issue a personal subscription URL
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarSubscriptionInput"
+      responses:
+        "201":
+          description: Resource created.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching the subscription credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSubscription"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/feeds/{feed}:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+      - name: feed
+        in: path
+        required: true
+        schema:
+          $ref: ../shared.yaml#/components/schemas/Id
+    get:
+      operationId: getCalendarSubscription
+      summary: Read a personal subscription
+      tags:
+        - Calendar
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching the subscription credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSubscription"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    patch:
+      operationId: updateCalendarSubscription
+      summary: Rename a personal subscription
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarSubscriptionInput"
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+              description: Prevents caching the subscription credential.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarSubscription"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+    delete:
+      operationId: deleteCalendarSubscription
+      summary: Revoke a personal subscription
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      responses:
+        "204":
+          description: Operation completed.
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/export:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: exportWorkspaceCalendar
+      summary: Download calendar events as iCalendar
+      tags:
+        - Calendar
+      parameters:
+        - name: starts_at
+          in: query
+          schema:
+            type: string
+            format: date-time
+            pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+          description: Inclusive start of a window of up to 366 days. Supply with ends_at.
+        - name: ends_at
+          in: query
+          schema:
+            type: string
+            format: date-time
+            pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+          description: Inclusive end of the window. Supply with starts_at.
+      responses:
+        "200":
+          description: The requested result.
+          headers:
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+              description: Attachment with an .ics filename.
+          content:
+            text/calendar:
+              schema:
+                type: string
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/import-file:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    post:
+      operationId: importWorkspaceCalendarFile
+      summary: Import events from an iCalendar file
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/ImportCalendarFileInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarImportResult"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "413":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+  /workspaces/{workspace}/calendar/import-url:
+    parameters:
+      - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    post:
+      operationId: importWorkspaceCalendarUrl
+      summary: Import events from a public iCalendar URL
+      tags:
+        - Calendar
+      parameters:
+        - $ref: ../shared.yaml#/components/parameters/Csrf
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportCalendarUrlInput"
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarImportResult"
+        "401":
+          $ref: ../shared.yaml#/components/responses/Error
+        "403":
+          $ref: ../shared.yaml#/components/responses/Error
+        "404":
+          $ref: ../shared.yaml#/components/responses/Error
+        "419":
+          $ref: ../shared.yaml#/components/responses/Error
+        "422":
+          $ref: ../shared.yaml#/components/responses/Error
+        "429":
+          $ref: ../shared.yaml#/components/responses/RateLimited
+        default:
+          $ref: ../shared.yaml#/components/responses/Error
+components:
+  schemas:
+    FileCalendarPerson:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - avatar_url
+        - type
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        name:
+          type: string
+        avatar_url:
+          anyOf:
+            - type: string
+            - type: "null"
+        type:
+          type: string
+          enum:
+            - human
+            - agent
+    WorkspaceFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - kind
+        - folder_id
+        - disk_id
+        - mime_type
+        - size_bytes
+        - child_count
+        - owner
+        - created_at
+        - updated_at
+        - download_url
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        name:
+          type: string
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        kind:
+          type: string
+          enum:
+            - file
+            - folder
+        folder_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+        disk_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+        mime_type:
+          anyOf:
+            - type: string
+            - type: "null"
+        size_bytes:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: "null"
+        child_count:
+          anyOf:
+            - type: integer
+              minimum: 0
+            - type: "null"
+        owner:
+          anyOf:
+            - $ref: "#/components/schemas/FileCalendarPerson"
+            - type: "null"
+        created_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+        updated_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+        download_url:
+          anyOf:
+            - type: string
+              format: uri-reference
+            - type: "null"
+    CreateFolderInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          pattern: ^(?!\.{1,2}$)[^/\\]+$
+        folder_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+        disk_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+    FileUploadInput:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Binary file, up to 100 MiB and the installation upload cap.
+        folder_id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        disk_id:
+          $ref: ../shared.yaml#/components/schemas/Id
+    UpdateFileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          pattern: ^(?!\.{1,2}$)[^/\\]+$
+        folder_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+    CopyWorkspaceFileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          anyOf:
+            - type: string
+              maxLength: 255
+              minLength: 1
+              pattern: ^(?!\.{1,2}$)[^/\\]+$
+            - type: "null"
+        folder_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+    WorkspaceFileDownloadUrl:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - expires_at
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          $ref: ../shared.yaml#/components/schemas/Timestamp
+    WorkspaceStorageDisk:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - driver
+        - is_default
+        - enabled
+        - created_at
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        name:
+          type: string
+        driver:
+          type: string
+        is_default:
+          type: boolean
+        enabled:
+          type: boolean
+        created_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+    StorageDiskOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        key:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        secret:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        region:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        bucket:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        endpoint:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        host:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        port:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        username:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        password:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        private_key:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        passphrase:
+          type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+    CreateStorageDiskInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - driver
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+        driver:
+          type: string
+          enum:
+            - local
+            - s3
+            - sftp
+        config:
+          $ref: "#/components/schemas/StorageDiskOptions"
+    UpdateStorageDiskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+        enabled:
+          type: boolean
+        config:
+          $ref: "#/components/schemas/StorageDiskOptions"
+    CalendarAttendee:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - user_id
+        - status
+        - user
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        user_id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        status:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - declined
+            - tentative
+        user:
+          anyOf:
+            - $ref: "#/components/schemas/FileCalendarPerson"
+            - type: "null"
+    AddCalendarAttendeeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+      properties:
+        user_id:
+          $ref: ../shared.yaml#/components/schemas/Id
+    UpdateCalendarAttendeeInput:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - accepted
+            - declined
+            - tentative
+    CreateCalendarEventInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - start_at
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        start_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+        end_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+            - type: "null"
+        all_day:
+          type: boolean
+        location:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        color:
+          anyOf:
+            - type: string
+              enum:
+                - blue
+                - green
+                - red
+                - purple
+                - yellow
+                - orange
+                - pink
+                - indigo
+            - type: "null"
+        recurrence_rule:
+          anyOf:
+            - type: string
+              maxLength: 100
+              description: Cron expression evaluated in UTC.
+            - type: "null"
+        recurrence_end:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+            - type: "null"
+        attendee_ids:
+          type: array
+          items:
+            $ref: ../shared.yaml#/components/schemas/Id
+          maxItems: 100
+          uniqueItems: true
+    UpdateCalendarEventInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        start_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+        end_at:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+            - type: "null"
+        all_day:
+          type: boolean
+        location:
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: "null"
+        color:
+          anyOf:
+            - type: string
+              enum:
+                - blue
+                - green
+                - red
+                - purple
+                - yellow
+                - orange
+                - pink
+                - indigo
+            - type: "null"
+        recurrence_rule:
+          anyOf:
+            - type: string
+              maxLength: 100
+              description: Cron expression evaluated in UTC.
+            - type: "null"
+        recurrence_end:
+          anyOf:
+            - type: string
+              format: date-time
+              pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$
+            - type: "null"
+        attendee_ids:
+          type: array
+          items:
+            $ref: ../shared.yaml#/components/schemas/Id
+          maxItems: 100
+          uniqueItems: true
+    CalendarEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - start_at
+        - end_at
+        - all_day
+        - location
+        - color
+        - recurrence_rule
+        - recurrence_end
+        - is_occurrence
+        - creator_id
+        - creator
+        - attendees
+        - created_at
+        - updated_at
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        title:
+          type: string
+        description:
+          anyOf:
+            - type: string
+            - type: "null"
+        start_at:
+          $ref: ../shared.yaml#/components/schemas/Timestamp
+        end_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+        all_day:
+          type: boolean
+        location:
+          anyOf:
+            - type: string
+            - type: "null"
+        color:
+          anyOf:
+            - type: string
+            - type: "null"
+        recurrence_rule:
+          anyOf:
+            - type: string
+            - type: "null"
+        recurrence_end:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+        is_occurrence:
+          type: boolean
+        creator_id:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Id
+            - type: "null"
+        creator:
+          anyOf:
+            - $ref: "#/components/schemas/FileCalendarPerson"
+            - type: "null"
+        attendees:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarAttendee"
+        created_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+        updated_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+    CalendarSubscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - url
+        - created_at
+      properties:
+        id:
+          $ref: ../shared.yaml#/components/schemas/Id
+        name:
+          anyOf:
+            - type: string
+            - type: "null"
+        url:
+          type: string
+          format: uri
+        created_at:
+          anyOf:
+            - $ref: ../shared.yaml#/components/schemas/Timestamp
+            - type: "null"
+    CalendarSubscriptionInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+    CalendarImportResult:
+      type: object
+      additionalProperties: false
+      required:
+        - imported_count
+      properties:
+        imported_count:
+          type: integer
+          minimum: 0
+    ImportCalendarFileInput:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: iCalendar text file, up to 2 MiB.
+    ImportCalendarUrlInput:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          format: uri
+          pattern: ^https?://
+          description: Public HTTP or HTTPS iCalendar URL. Maximum 2 MiB.
+    WorkspaceFilePage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspaceFile"
+        meta:
+          $ref: ../shared.yaml#/components/schemas/CursorMeta
+    WorkspaceStorageDiskPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspaceStorageDisk"
+        meta:
+          $ref: ../shared.yaml#/components/schemas/CursorMeta
+    CalendarEventPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEvent"
+        meta:
+          $ref: ../shared.yaml#/components/schemas/CursorMeta
+    CalendarAttendeePage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarAttendee"
+        meta:
+          $ref: ../shared.yaml#/components/schemas/CursorMeta
+    CalendarSubscriptionPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarSubscription"
+        meta:
+          $ref: ../shared.yaml#/components/schemas/CursorMeta

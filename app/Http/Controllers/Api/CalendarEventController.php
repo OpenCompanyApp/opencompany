@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Calendar\Application\FetchCalendarIcs;
 use App\Domain\Calendar\Application\ManageCalendarEvents;
 use App\Http\Controllers\Controller;
 use App\Models\CalendarEvent;
@@ -10,7 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Http;
+
 
 /**
  * HTTP adapter for workspace calendar events.
@@ -100,19 +101,13 @@ class CalendarEventController extends Controller
         return $this->importIcsContent($calendar, $request->user(), $content ?: '');
     }
 
-    public function importFromUrl(Request $request, ManageCalendarEvents $calendar): JsonResponse
+    public function importFromUrl(Request $request, ManageCalendarEvents $calendar, FetchCalendarIcs $fetcher): JsonResponse
     {
         $request->validate([
             'url' => 'required|url|max:2048',
         ]);
 
-        $response = Http::timeout(15)->get($request->input('url'));
-
-        if (! $response->successful()) {
-            return response()->json(['message' => 'Failed to fetch ICS from the provided URL.'], 422);
-        }
-
-        return $this->importIcsContent($calendar, $request->user(), $response->body());
+        return $this->importIcsContent($calendar, $request->user(), $fetcher->fetch($request->input('url')));
     }
 
     private function importIcsContent(ManageCalendarEvents $calendar, User $user, string $content): JsonResponse

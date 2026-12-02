@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Http\Controllers\Controller;
 use App\Models\WorkspaceFile;
 use App\Services\FileSystemService;
@@ -176,7 +177,7 @@ class FileController extends Controller
     /**
      * Update (rename/move) a file or folder.
      */
-    public function update(Request $request, string $id): JsonResponse
+    public function update(Request $request, string $id, ManageWorkspaceFiles $files): JsonResponse
     {
         $file = WorkspaceFile::forWorkspace()->findOrFail($id);
 
@@ -186,16 +187,12 @@ class FileController extends Controller
             'parent_id' => 'sometimes|nullable|string',
         ]);
 
-        if ($request->has('description')) {
-            $file->update(['description' => $request->input('description')]);
+        $fields = $request->only(['name', 'description']);
+        if ($request->has('parent_id')) {
+            $fields['folder_id'] = $request->input('parent_id');
         }
 
-        // Move/rename is metadata-only. The physical storage path does not need
-        // to change because WorkspaceFile represents the virtual tree.
-        $newParentId = $request->has('parent_id') ? $request->input('parent_id') : $file->parent_id;
-        $newName = $request->input('name');
-
-        $updated = $this->fileSystemService->moveFile($file, $newParentId, $newName);
+        $updated = $files->update($file, $fields);
 
         return response()->json($this->formatFile($updated->load('owner')));
     }
