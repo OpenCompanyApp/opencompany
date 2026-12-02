@@ -59,90 +59,17 @@ unsupported user function
 while break continue
 
 # binary-archive
-gzip binary output refused
-gzip gunzip flags
-gzip level 2
-gzip level 3
-gzip level 4
-gzip level 5
-gzip level 6
-gzip level 7
-gzip level 8
-gzip round trip
 iconv UTF-8 output
 iconv discard invalid bytes
 strings minimum bytes
-tar gzip archive
-tar invalid input
-tar list and extraction
-tar stdout and stderr
-unzip creation is required
-unzip extraction flags
 xxd hex view
 xxd plain and offset
 xxd reverse plain
 xxd reverse unsupported format
-zcat stdin
 zgrep counts and invert
 zgrep file and line
 zgrep modes
 zgrep quiet and without filename
-zip round trip
-
-# browse
-basename suffix
-date ISO
-date RFC
-date components
-date invalid
-dir alias
-dirname relative
-dirname root
-env filtered values
-file mime brief
-file mime long
-file type
-find age and bytes
-find aliases and negation
-find binary output
-find case-insensitive name
-find depth and empty
-find explicit or
-find long depth
-find mutating predicate rejected
-find name and type
-find null-delimited input
-find path and ipath
-ll alias
-ls default cwd
-ls includes dot entries
-ls includes hidden only
-ls literal names
-ls long with human sizes
-ls multiple directories and files
-ls operand directories not opened
-ls recursive
-ls time order reversed
-printenv absent variable
-printenv stable metadata
-readlink flags
-realpath existing required
-realpath missing allowed
-stat JSON
-stat filesystem format alias
-stat long format
-stat short format
-test implicit nonempty
-test integer comparisons
-test invalid integer
-test missing path
-test path predicates
-test string comparisons
-test string predicates
-test unmatched bracket
-tree all and ignored names
-tree directories only
-tree pattern
 
 # compare
 checksum alias
@@ -248,175 +175,16 @@ unsupported definition
 unsupported variables
 wide cartesian expansion bounded
 
-# limits-paging
-archive prechecks file count
-du walk bounded by files
-find cursor binds flags
-find file scan cap
-find first page
-find piped skip truncation text
-find second page
-first pageable command owns cursor
-grep file scan budget
-grep line display budget
-grep match count budget
-gunzip expansion cap
-ls cursor cannot cross paths
-ls first page
-ls second page
-malformed cursor
-split prechecks output part count
-tree depth and entries
-xargs item budget
-zip expansion cap
-
-# long-options
-base64 wrap long
-grep --after-context
-grep --before-context
-grep --context
-grep --count
-grep --extended-regexp
-grep --files-with-matches
-grep --files-without-match
-grep --fixed-strings
-grep --ignore-case
-grep --invert-match
-grep --line-number
-grep --line-regexp
-grep --max-count
-grep --no-filename
-grep --no-messages
-grep --only-matching
-grep --quiet
-grep --recursive
-grep --regexp
-grep --silent
-grep --with-filename
-grep --word-regexp
-rg --after-context
-rg --before-context
-rg --context
-rg --count
-rg --files-with-matches
-rg --fixed-strings
-rg --ignore-case
-rg --invert-match
-rg --line-number
-rg --line-regexp
-rg --max-count
-rg --no-filename
-rg --no-messages
-rg --only-matching
-rg --quiet
-rg --regexp
-rg --silent
-rg --with-filename
-rg --word-regexp
-sort aliases
-xargs maximum and delimiter long
-xargs null long
-xargs skip empty long
-
-# mutation
-cp force
-cp multi source
-cp multi source error
-cp noclobber
-cp recursive
-cp recursive aliases
-csplit by line
-csplit by pattern
-ln copies content
-ln forced replacement
-ln symbolic unsupported
-mkdir aliases
-mkdir missing parent
-mkdir parents
-mktemp collision
-mktemp file and directory
-mv force verbose
-mv into directory
-mv noclobber
-rm directory
-rm force absent
-rm recursive
-rm recursive uppercase
-rm regular
-rmdir alias
-rmdir nonempty
-split bytes decimal
-split chunks
-split lines
-tee append
-tee independent destinations
-touch files
-touch no create
-truncate alias
-truncate nonzero
-
 # printf
 escape bytes piped
-quote literal tabs
 
 # read-search
-du default
-du flags
-du summary
-egrep alias
-fgrep alias
-grep combined context
-grep default literal
-grep entire line
-grep file counts
-grep fixed invert
-grep ignore case and basename
-grep invalid regex
-grep matching paths
-grep multiple expressions
-grep no filename
-grep nonmatching paths
-grep only matching
-grep only text
-grep quiet short circuit
-grep recursive include exclude
-grep recursive uppercase
-grep regex contexts and max count
-grep regex empty match
-grep silent missing
-grep whole word
 rg ambiguous replacement
-rg default regex
-rg files (hidden, glob, type)
-rg fixed only match plus labels
-rg ignore case and line numbers
-rg invert count
-rg no labels
-rg only matched path
-rg pattern and contexts
-rg quiet max count
 rg recursive compatibility flag
 rg recursive compatibility uppercase
 rg suppress missing errors
-rg whole word and line
-search alias
-
-# shell
-approval stops disjunction and remaining commands
-declared delete wins line classification
-policy denial is handled like a command error
-preflight bad flag prevents an earlier mutation
-preflight bad inner command
-preflight malformed env
-status negation and pipeline
-truncated glob write refused before authorization
 
 # text
-base64 control wrap
-base64 decode
-base64 decode invalid
-base64 decode uppercase
-base64 default
 bc division by zero
 bc literals and precedence
 column custom separators
@@ -449,13 +217,7 @@ seq output bound
 shuf line count with one input
 shuf null output to pipe
 shuf replacement from one input
-sort default
-sort human
-sort ignore case stable
-sort keys and separators
-sort month and blanks
 sort natural version
-sort reverse numeric unique
 tac final newline
 tac missing newline
 tr complement short
@@ -471,9 +233,3 @@ uniq compare fields and chars
 uniq counts
 uniq duplicates
 uniq unique
-xargs batching
-xargs custom separator and replacement
-xargs nested policy
-xargs no input
-xargs passes literals
-xargs without a command

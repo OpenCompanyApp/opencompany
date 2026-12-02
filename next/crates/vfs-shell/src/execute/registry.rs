@@ -9,13 +9,16 @@ use std::collections::BTreeMap;
 pub struct CommandContext<'r, 'run> {
     pub(super) run: &'r mut super::Run<'run>,
     pub(super) commands: &'r CommandRegistry<'r>,
+    pub(super) invocation: &'r str,
     pub(super) name: &'r str,
     pub(super) spec: Option<&'r CommandSpec>,
     pub(super) argv: &'r [String],
     pub(super) literal: &'r [bool],
     pub(super) glob: &'r [bool],
     pub(super) stdin: &'r [u8],
+    pub(super) has_stdin: bool,
     pub(super) displaying: bool,
+    pub(super) stage: (usize, usize),
 }
 
 impl CommandContext<'_, '_> {
@@ -245,7 +248,7 @@ pub(super) fn builtin(name: &str) -> Option<&'static dyn Command> {
         .map(|(_, builtin)| builtin as &dyn Command)
 }
 
-fn args<'a>(
+pub(super) fn args<'a>(
     name: &str,
     spec: Option<&'a CommandSpec>,
     argv: &'a [String],
@@ -291,6 +294,42 @@ macro_rules! file_builtin {
 }
 
 static BUILTINS: &[(&str, Builtin)] = &[
+    ("gzip", Builtin(super::archive::dispatch)),
+    ("gunzip", Builtin(super::archive::dispatch)),
+    ("zcat", Builtin(super::archive::dispatch)),
+    ("zip", Builtin(super::archive::dispatch)),
+    ("unzip", Builtin(super::archive::dispatch)),
+    ("tar", Builtin(super::archive::dispatch)),
+    ("base64", Builtin(super::filters::dispatch)),
+    ("sort", Builtin(super::filters::dispatch)),
+    ("xargs", Builtin(super::batch::dispatch)),
+    ("grep", Builtin(super::search::dispatch)),
+    ("rg", Builtin(super::search::dispatch)),
+    ("stat", Builtin(super::metadata::dispatch)),
+    ("file", Builtin(super::metadata::dispatch)),
+    ("du", Builtin(super::metadata::dispatch)),
+    ("find", Builtin(super::find::dispatch)),
+    ("date", Builtin(super::path_commands::dispatch)),
+    ("env", Builtin(super::path_commands::dispatch)),
+    ("printenv", Builtin(super::path_commands::dispatch)),
+    ("test", Builtin(super::path_commands::dispatch)),
+    ("basename", Builtin(super::path_commands::dispatch)),
+    ("dirname", Builtin(super::path_commands::dispatch)),
+    ("realpath", Builtin(super::path_commands::dispatch)),
+    ("readlink", Builtin(super::path_commands::dispatch)),
+    ("ls", Builtin(super::browse::dispatch)),
+    ("tree", Builtin(super::browse::dispatch)),
+    ("mkdir", Builtin(super::mutation::dispatch)),
+    ("touch", Builtin(super::mutation::dispatch)),
+    ("cp", Builtin(super::mutation::dispatch)),
+    ("mv", Builtin(super::mutation::dispatch)),
+    ("rm", Builtin(super::mutation::dispatch)),
+    ("ln", Builtin(super::mutation::dispatch)),
+    ("mktemp", Builtin(super::mutation::dispatch)),
+    ("tee", Builtin(super::mutation::dispatch)),
+    ("truncate", Builtin(super::mutation::dispatch)),
+    ("split", Builtin(super::mutation::dispatch)),
+    ("csplit", Builtin(super::mutation::dispatch)),
     (
         "pwd",
         Builtin(|cx| {

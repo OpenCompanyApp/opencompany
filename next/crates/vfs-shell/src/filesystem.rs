@@ -50,6 +50,8 @@ pub struct WriteAuthorization<'a> {
     pub command: &'a str,
     /// Trimmed line used as the replay subject.
     pub subject: &'a str,
+    /// Strictest class declared by the commands in the line.
+    pub action_class: &'a str,
     /// Normalized target of this mutation.
     pub path: &'a str,
 }
@@ -61,6 +63,16 @@ pub enum FileKind {
     Directory,
     /// File or file-like record.
     File,
+}
+
+/// Mount-owned listing continuation, after access filtering.
+pub struct ListPage {
+    /// Entries in the mount's stable paging order.
+    pub entries: Vec<Entry>,
+    /// Authenticated continuation, if the mount has another page.
+    pub next_cursor: Option<String>,
+    /// Number of visible entries before this page.
+    pub seen_before: usize,
 }
 
 /// Permission-filtered result from a mount listing or stat.
@@ -75,8 +87,57 @@ pub struct Entry {
     pub size: Option<usize>,
     /// Canonical path used to deduplicate aliases representing one object.
     pub canonical_path: Option<String>,
+    /// Current version from the authorized stat.
+    pub version: Option<String>,
+    /// Capability names exposed by the mount.
+    pub capabilities: Vec<String>,
+    /// Mount metadata, including MIME type and RFC 3339 modification time.
+    pub metadata: serde_json::Map<String, serde_json::Value>,
     /// Recursive scans must not descend into an alias entry they encounter.
     pub alias: bool,
+}
+
+/// A virtual mutation staged by the host in the current workspace view.
+pub enum Mutation<'a> {
+    /// Create a directory and any missing ancestors.
+    Directory(&'a str),
+    /// Create an empty file without replacing an existing entry.
+    Create(&'a str),
+    /// Update metadata or create an empty file.
+    Touch(&'a str),
+    /// Copy an entry to an unoccupied destination.
+    Copy {
+        /// Authorized source path.
+        source: &'a str,
+        /// Authorized destination path.
+        destination: &'a str,
+    },
+    /// Move an entry and optionally replace an existing file atomically.
+    Move {
+        /// Authorized source path.
+        source: &'a str,
+        /// Authorized destination path.
+        destination: &'a str,
+        /// Allow replacement of a file at the destination.
+        replace: bool,
+    },
+    /// Remove an entry through the mount's governed deletion path.
+    Remove {
+        /// Authorized path.
+        path: &'a str,
+        /// Allow removal of a nonempty directory.
+        recursive: bool,
+    },
+    /// Empty the contents of an existing file.
+    Truncate(&'a str),
+}
+
+/// Status and canonical path reported by a mount after staging a mutation.
+pub struct MutationResult {
+    /// Mount status, for example "created" or "trashed".
+    pub status: String,
+    /// Path reported by the mount.
+    pub path: String,
 }
 
 /// A workspace-bound view of the VFS. The app resolves mounts and authorizes
@@ -132,6 +193,46 @@ pub trait Filesystem {
         max_scanned: usize,
     ) -> Result<Vec<Entry>, ShellError>;
 
+    /// Return a listing page. Mounts with continuations authenticate and
+    /// bind the token before using any offset or backend state.
+    fn list_page(
+        &mut self,
+        path: &str,
+        limits: PageLimits,
+        cursor: Option<&str>,
+    ) -> Result<ListPage, ShellError> {
+        if cursor.is_some() {
+            return Err(crate::paging::invalid_cursor());
+        }
+        Ok(ListPage {
+            entries: self.list_bounded(path, limits.entries.saturating_add(1), limits.scanned)?,
+            next_cursor: None,
+            seen_before: 0,
+        })
+    }
+
+    /// The host's current clock, injectable for deterministic shell replay.
+    fn now(&self) -> std::time::SystemTime {
+        std::time::SystemTime::now()
+    }
+
+    /// Identifiers exposed by the virtual environment within this binding.
+    fn shell_identity(&self) -> Option<(&str, &str)> {
+        None
+    }
+
+    /// Authenticate and decode shell-owned continuation state.
+    fn open_cursor(&mut self, _cursor: &str) -> Result<crate::CursorPayload, ShellError> {
+        Err(crate::paging::invalid_cursor())
+    }
+
+    /// Authenticate shell-owned continuation state before giving it to a caller.
+    fn seal_cursor(&mut self, _payload: &crate::CursorPayload) -> Result<String, ShellError> {
+        Err(ShellError::unsupported(
+            "This filesystem cannot issue shell continuation tokens.",
+        ))
+    }
+
     /// Read full, permission-filtered content within the hard byte ceiling.
     fn read_content(&mut self, path: &str, ceiling: usize) -> Result<Content, ShellError>;
 
@@ -161,6 +262,22 @@ pub trait Filesystem {
 
     /// Evaluate the composed permission gate. A pending approval stops the line.
     fn authorize_write(&mut self, request: WriteAuthorization<'_>) -> Result<(), ShellError>;
+
+    /// Stage a structural mutation in the active overlay. The mount rechecks
+    /// source and destination permissions and enforces preconditions
+    /// atomically. Remove uses the mount's trash semantics where supported.
+    fn mutate(&mut self, _operation: Mutation<'_>) -> Result<MutationResult, ShellError> {
+        Err(ShellError::unsupported(
+            "This mount does not support this mutation.",
+        ))
+    }
+
+    /// Supply an unpredictable temporary-name component from the host.
+    fn temporary_name_component(&mut self, _length: usize) -> Result<String, ShellError> {
+        Err(ShellError::unsupported(
+            "This mount cannot allocate temporary names.",
+        ))
+    }
 
     /// Write or stage exact bytes after the shell/write gate passes. The mount still
     /// applies resource permissions and atomically checks the version.

@@ -9,9 +9,9 @@ use std::{
     path::Path,
 };
 use vfs_shell::{
-    Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, PageLimits,
-    ReadPage, Session, ShellError, WriteAuthorization, classify_effect, execute,
-    execute_with_cursor, parse,
+    Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, ListPage, Mutation,
+    MutationResult, PageLimits, ReadPage, Session, ShellError, WriteAuthorization, classify_effect,
+    execute, execute_with_cursor, parse,
 };
 
 #[derive(Default)]
@@ -44,6 +44,32 @@ impl Memory {
             memory.nodes.insert(path.to_owned(), bytes);
         }
         memory
+    }
+
+    fn subtree(&self, path: &str) -> Vec<String> {
+        let prefix = format!("{}/", path.trim_end_matches('/'));
+        self.nodes
+            .keys()
+            .filter(|key| **key == path || key.starts_with(&prefix))
+            .cloned()
+            .collect()
+    }
+
+    fn stage_node(&mut self, path: &str, node: Option<Option<Vec<u8>>>, operation: &str) {
+        let new = node.clone().flatten();
+        let old = match node {
+            Some(node) => self.nodes.insert(path.into(), node),
+            None => self.nodes.remove(path),
+        }
+        .flatten();
+        if self.preview_base.is_some() {
+            self.preview_changes.push(vfs_shell::IntendedChange {
+                path: path.into(),
+                operation: operation.into(),
+                item_key: self.item_key.clone(),
+                detail: vfs_shell::ChangeDetail::BeforeAfter { old, new },
+            });
+        }
     }
 
     fn version(&self, path: &str) -> Option<String> {
@@ -98,6 +124,25 @@ impl Filesystem for Memory {
             },
             size: node.as_ref().map(Vec::len),
             canonical_path: Some(path.to_owned()),
+            version: self.version(path),
+            capabilities: if node.is_some() {
+                vec!["read".into(), "write".into()]
+            } else {
+                vec!["browse".into(), "read".into()]
+            },
+            metadata: if let Some(bytes) = node {
+                let mime = match path.rsplit_once('.').map(|(_, ext)| ext) {
+                    Some("bin") => "application/octet-stream",
+                    Some("json") => "application/json",
+                    Some("csv") => "text/csv",
+                    Some("ndjson") => "application/x-ndjson",
+                    _ => "text/plain",
+                };
+                json!({"size":bytes.len(),"mime_type":mime,"updated_at":"2026-01-02T03:04:05+00:00"})
+                    .as_object().cloned().expect("metadata object")
+            } else {
+                Default::default()
+            },
             alias: false,
         })
     }
@@ -123,6 +168,69 @@ impl Filesystem for Memory {
             .cloned()
             .collect();
         paths.iter().map(|name| self.stat(name)).collect()
+    }
+
+    fn now(&self) -> std::time::SystemTime {
+        std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_767_409_445)
+    }
+
+    fn shell_identity(&self) -> Option<(&str, &str)> {
+        Some(("workspace-1", "agent-1"))
+    }
+
+    fn open_cursor(&mut self, token: &str) -> Result<CursorPayload, ShellError> {
+        CursorPayload::decode(serde_json::from_str(token).map_err(|_| invalid_fixture_cursor())?)
+    }
+
+    fn seal_cursor(&mut self, payload: &CursorPayload) -> Result<String, ShellError> {
+        Ok(serde_json::to_string(payload).expect("fixture token"))
+    }
+
+    fn list_page(
+        &mut self,
+        path: &str,
+        limits: PageLimits,
+        cursor: Option<&str>,
+    ) -> Result<ListPage, ShellError> {
+        let binding = CursorBinding {
+            path,
+            adapter: "compatibility-offset-v1",
+            scope: "9aade1bc3d4a939e232d3b676ac5477e89d49a64dcf68ddc6469450d8b102d48",
+        };
+        let (offset, seen_before) = if let Some(token) = cursor {
+            let payload = self.open_cursor(token)?;
+            let (state, seen) = payload.bind(&binding)?;
+            (
+                state["offset"]
+                    .as_u64()
+                    .ok_or_else(invalid_fixture_cursor)? as usize,
+                seen as usize,
+            )
+        } else {
+            (0, 0)
+        };
+        let request = offset.saturating_add(limits.entries).saturating_add(1);
+        let mut entries: Vec<_> = self
+            .list_bounded(path, request, request)?
+            .into_iter()
+            .skip(offset)
+            .collect();
+        let next_cursor = if entries.len() > limits.entries {
+            entries.truncate(limits.entries);
+            let next = CursorPayload::new(
+                &binding,
+                json!({"offset":offset+entries.len()}),
+                (seen_before + entries.len()) as u64,
+            )?;
+            Some(self.seal_cursor(&next)?)
+        } else {
+            None
+        };
+        Ok(ListPage {
+            entries,
+            next_cursor,
+            seen_before,
+        })
     }
 
     fn read_content(&mut self, path: &str, _: usize) -> Result<Content, ShellError> {
@@ -237,7 +345,7 @@ impl Filesystem for Memory {
         self.events.push(json!({
             "operation": "authorize", "tool": "vfs_exec", "action": "exec_write",
             "subject": request.subject, "required_tools": ["vfs_exec", "vfs_write"],
-            "action_class": "reversible_edit",
+            "action_class": request.action_class,
         }));
         if self.denied {
             let reason = "fixture policy denied this operation";
@@ -256,6 +364,129 @@ impl Filesystem for Memory {
             ));
         }
         Ok(())
+    }
+
+    // Structural operations use the same staged view as regular writes.
+    fn mutate(&mut self, operation: Mutation<'_>) -> Result<MutationResult, ShellError> {
+        let (path, status, event) = match operation {
+            Mutation::Directory(path) => {
+                let mut missing_parents = Vec::new();
+                let mut parent = path;
+                while !self.nodes.contains_key(parent) {
+                    missing_parents.push(parent);
+                    parent = parent_path(parent);
+                }
+                self.check_directory(parent)?;
+                for directory in missing_parents.into_iter().rev() {
+                    self.stage_node(directory, Some(None), "mkdir");
+                }
+                (path, "created", json!({"operation":"mkdir", "path":path}))
+            }
+            Mutation::Create(path) => {
+                self.check_directory(parent_path(path))?;
+                if self.nodes.contains_key(path) {
+                    return Err(ShellError::new(
+                        "conflict",
+                        "Path already exists.",
+                        json!({"path": path}),
+                    ));
+                }
+                self.stage_node(path, Some(Some(Vec::new())), "create");
+                (
+                    path,
+                    "created",
+                    json!({"operation":"write", "path":path, "mode":"create", "version":null,
+                    "permission_already_checked":true, "content":""}),
+                )
+            }
+            Mutation::Touch(path) => {
+                self.check_directory(parent_path(path))?;
+                let old = self.nodes.get(path).cloned();
+                self.stage_node(path, old.clone().or(Some(Some(Vec::new()))), "touch");
+                (
+                    path,
+                    if old.is_some() { "touched" } else { "created" },
+                    json!({"operation":"touch","path":path}),
+                )
+            }
+            Mutation::Copy {
+                source,
+                destination,
+            } => {
+                let node = self
+                    .nodes
+                    .get(source)
+                    .cloned()
+                    .ok_or_else(|| missing(source))?;
+                self.check_directory(parent_path(destination))?;
+                self.stage_node(destination, Some(node), "copy");
+                (
+                    destination,
+                    "copied",
+                    json!({"operation":"copy","source":source,"destination":destination}),
+                )
+            }
+            Mutation::Move {
+                source,
+                destination,
+                replace,
+            } => {
+                self.stat(source)?;
+                if source == destination {
+                    return Ok(MutationResult {
+                        status: "unchanged".into(),
+                        path: source.into(),
+                    });
+                }
+                self.check_directory(parent_path(destination))?;
+                if replace && self.nodes.contains_key(destination) {
+                    self.stage_node(destination, None, "remove");
+                    if self.preview_base.is_none() {
+                        self.events
+                            .push(json!({"operation":"remove","path":destination}));
+                    }
+                }
+                for path in self.subtree(source) {
+                    let node = self.nodes.get(&path).cloned();
+                    self.stage_node(
+                        &format!("{destination}{}", &path[source.len()..]),
+                        node,
+                        "move",
+                    );
+                    self.stage_node(&path, None, "move");
+                }
+                (
+                    destination,
+                    "moved",
+                    json!({"operation":"move","source":source,"destination":destination}),
+                )
+            }
+            Mutation::Remove { path, recursive } => {
+                self.stat(path)?;
+                let subtree = self.subtree(path);
+                assert!(recursive || subtree.len() == 1);
+                for node in subtree {
+                    self.stage_node(&node, None, "remove");
+                }
+                (path, "deleted", json!({"operation":"remove","path":path}))
+            }
+            Mutation::Truncate(path) => {
+                self.stat(path)?;
+                self.stage_node(path, Some(Some(Vec::new())), "truncate");
+                (path, "updated", json!({"operation":"truncate","path":path}))
+            }
+        };
+        if self.preview_base.is_none() {
+            self.events.push(event);
+        }
+        Ok(MutationResult {
+            status: status.into(),
+            path: path.into(),
+        })
+    }
+
+    fn temporary_name_component(&mut self, length: usize) -> Result<String, ShellError> {
+        Ok("r".repeat(length))
     }
 
     fn overwrite(
@@ -301,6 +532,13 @@ impl Filesystem for Memory {
         }
         self.write_items.push(self.item_key.clone());
         let content = match std::str::from_utf8(bytes) {
+            _ if matches!(
+                path,
+                "/files/fixture.tar" | "/files/fixture.tgz" | "/files/fixture.zip"
+            ) =>
+            {
+                json!({"archive":path.rsplit('.').next()})
+            }
             Ok(text) if !text.contains('\0') => json!(text),
             _ => json!({"base64": STANDARD.encode(bytes)}),
         };
@@ -354,6 +592,13 @@ impl Filesystem for Memory {
 
 fn invalid_fixture_cursor() -> ShellError {
     CursorPayload::decode(Value::Null).expect_err("invalid cursor")
+}
+
+fn parent_path(path: &str) -> &str {
+    path.rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .filter(|parent| !parent.is_empty())
+        .unwrap_or("/")
 }
 
 fn missing(path: &str) -> ShellError {
@@ -467,6 +712,7 @@ fn replay_case(fixture: &Value, case: &Value) -> Vec<String> {
         ("maxEntries", &mut limits.max_entries),
         ("maxDepth", &mut limits.max_depth),
         ("maxFiles", &mut limits.max_files),
+        ("maxMatches", &mut limits.max_matches),
     ] {
         if let Some(value) = budget[key].as_u64() {
             *limit = usize::try_from(value).expect("fixture budget fits usize");
@@ -582,17 +828,37 @@ fn normalize_cursor(output: &mut serde_json::Map<String, Value>) {
         .and_then(Value::as_str)
         .map(str::to_owned)
     {
-        for key in ["stdout", "stderr"] {
-            if let Some(text) = output.get_mut(key)
-                && let Some(previous) = text.as_str()
+        output.insert("next_cursor".into(), decode_fixture_cursor(&token));
+    }
+    for key in ["stdout", "stderr"] {
+        let Some(text) = output.get_mut(key) else {
+            continue;
+        };
+        let Some(mut remaining) = text.as_str() else {
+            continue;
+        };
+        // A script can display more than one continuation, even though its
+        // envelope only returns the first token.
+        let mut normalized = String::new();
+        const PREFIX: &str = "pass cursor \"";
+        while let Some((before, after)) = remaining.split_once(PREFIX) {
+            normalized.push_str(before);
+            let mut parser = serde_json::Deserializer::from_str(after).into_iter::<Value>();
+            let value = parser.next().and_then(Result::ok);
+            let end = parser.byte_offset();
+            if value.is_some_and(|value| CursorPayload::decode(value).is_ok())
+                && after.as_bytes().get(end) == Some(&b'"')
             {
-                *text = json!(previous.replace(
-                    &format!("pass cursor \"{token}\""),
-                    &format!("pass cursor {token}")
-                ));
+                normalized.push_str("pass cursor ");
+                normalized.push_str(&after[..end]);
+                remaining = &after[end + 1..];
+            } else {
+                normalized.push_str(PREFIX);
+                remaining = after;
             }
         }
-        output.insert("next_cursor".into(), decode_fixture_cursor(&token));
+        normalized.push_str(remaining);
+        *text = json!(normalized);
     }
 }
 
@@ -872,4 +1138,75 @@ fn receipts_skip_only_prior_successes_and_survive_approval() {
     );
     assert_eq!(fs.write_items, [Some("preview".into())]);
     assert!(fs.item_key.is_none());
+}
+
+#[test]
+fn xargs_mutations_stage_and_resume_with_item_receipts() {
+    // Both the structural write and the following listing use the same
+    // overlay. Preview evidence is isolated and only durable apply receipts
+    // are eligible to skip the corresponding virtual command.
+    use vfs_shell::{ExecutionMode, ExecutionOptions, ItemOutcome, execute_with_options};
+    let mut fs = Memory::new(&json!({"/files":null}));
+    fs.preview_enabled = true;
+    let script = "printf 'one\\ntwo\\n' | xargs -n1 mkdir; ls";
+    let registry = Default::default();
+    let mut session = Session::new("/files");
+    let preview = execute_with_options(
+        &mut fs,
+        script,
+        &mut session,
+        Limits::default(),
+        &registry,
+        ExecutionOptions {
+            mode: ExecutionMode::DryRun,
+            ..ExecutionOptions::default()
+        },
+    )
+    .expect("preview sees staged directories");
+    assert_eq!(
+        preview.stdout,
+        "created /files/one\ncreated /files/two\none/\ntwo/\n"
+    );
+    let changes = preview.intended_changes.expect("staged directories");
+    assert_eq!(changes.len(), 2);
+    assert_eq!(preview.receipts.len(), 2);
+    for (change, receipt) in changes.iter().zip(&preview.receipts) {
+        assert_eq!(change.item_key.as_deref(), Some(receipt.key.as_str()));
+        assert_eq!(receipt.outcome, ItemOutcome::Ok);
+        assert!(!fs.nodes.contains_key(&change.path));
+    }
+    let apply = execute_with_options(
+        &mut fs,
+        script,
+        &mut session,
+        Limits::default(),
+        &registry,
+        ExecutionOptions {
+            resume: &preview.receipts,
+            ..ExecutionOptions::default()
+        },
+    )
+    .expect("preview receipts do not skip apply");
+    assert_eq!(apply.stdout, preview.stdout);
+    let events = fs.events.len();
+    let replay = execute_with_options(
+        &mut fs,
+        script,
+        &mut session,
+        Limits::default(),
+        &registry,
+        ExecutionOptions {
+            resume: &apply.receipts,
+            ..ExecutionOptions::default()
+        },
+    )
+    .expect("resume skips successful items");
+    assert_eq!(replay.stdout, "one/\ntwo/\n");
+    assert_eq!(fs.events.len(), events);
+    assert!(replay.receipts.iter().all(|receipt| matches!(
+        receipt.outcome,
+        ItemOutcome::Skipped {
+            previously_succeeded: true
+        }
+    )));
 }

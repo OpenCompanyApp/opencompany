@@ -139,7 +139,7 @@ fn has_glob(path: &str) -> bool {
     path.bytes().any(|byte| matches!(byte, b'*' | b'?' | b'['))
 }
 
-struct Pattern {
+pub(super) struct Pattern {
     dot_ok: bool,
     tokens: Vec<Token>,
 }
@@ -155,7 +155,7 @@ enum Token {
 }
 
 impl Pattern {
-    fn parse(pattern: &str) -> Self {
+    pub(super) fn parse(pattern: &str) -> Self {
         let chars: Vec<_> = pattern.chars().collect();
         let mut tokens = Vec::new();
         let mut at = 0;
@@ -187,7 +187,7 @@ impl Pattern {
 
     /// Iterate over token/name prefixes instead of backtracking on repeated
     /// stars. Literal leading dots are required for hidden entries.
-    fn matches(&self, name: &str) -> bool {
+    pub(super) fn matches(&self, name: &str) -> bool {
         if name.starts_with('.') && !self.dot_ok {
             return false;
         }
