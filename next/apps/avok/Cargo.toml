@@ -19,7 +19,7 @@ async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["ws"] }
 base64 = "0.22"
 csv = "1.4"
-bowerbird-ruby-engine = { git = "https://github.com/OpenCompanyApp/bowerbird-ruby-engine", rev = "273870ad4bd21e4274644ba1061dd55384aa825d", features = ["tokio"] }
+bowerbird-ruby-engine = { git = "https://github.com/OpenCompanyApp/bowerbird-ruby-engine", rev = "60d1f5d5ce67b3fdd089b07b35907180ecfcee5f", features = ["tokio"] }
 calendar = { path = "../../crates/calendar" }
 jiff = "1.0"
 deunicode = "1"
