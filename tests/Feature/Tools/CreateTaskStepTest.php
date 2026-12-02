@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Models\TaskStep;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Laravel\Ai\Tools\Request;
 use Tests\TestCase;
 
@@ -20,7 +21,7 @@ class CreateTaskStepTest extends TestCase
         $requester = User::factory()->create(['type' => 'human']);
 
         $task = Task::create([
-            'id' => 'task-1',
+            'id' => (string) Str::uuid(),
             'title' => 'Test task',
             'type' => 'custom',
             'status' => 'active',
@@ -56,7 +57,7 @@ class CreateTaskStepTest extends TestCase
         $requester = User::factory()->create(['type' => 'human']);
 
         $task = Task::create([
-            'id' => 'task-1',
+            'id' => (string) Str::uuid(),
             'title' => 'Other agent task',
             'type' => 'custom',
             'status' => 'active',
@@ -99,7 +100,7 @@ class CreateTaskStepTest extends TestCase
         $requester = User::factory()->create(['type' => 'human']);
 
         $task = Task::create([
-            'id' => 'task-1',
+            'id' => (string) Str::uuid(),
             'title' => 'Test task',
             'type' => 'custom',
             'status' => 'active',

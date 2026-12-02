@@ -1526,6 +1526,7 @@ class ChatWebhookControllerTest extends TestCase
             'external_provider' => 'telegram',
             'external_id' => '555:44',
         ]);
+        $approvalChannel->members()->create(['user_id' => $responder->id, 'role' => 'member']);
         $approval = ApprovalRequest::factory()->pending()->create([
             'requester_id' => $agent->id,
             'title' => 'Deploy production fix',

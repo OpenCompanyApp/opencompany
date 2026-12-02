@@ -178,14 +178,15 @@ class ManageTasks
      * @param  Builder<Task>  $query
      * @return Builder<Task>
      */
-    public function summaries(User $actor, Builder $query): Builder
+    public function summaries(User $actor, Builder $query, ?Workspace $tenant = null): Builder
     {
+        $tenant ??= workspace();
         $actors = app(WorkspaceActors::class);
 
-        return $this->visibility->withVisibleParent($actor, $query, workspace())->with([
-            'agent' => fn ($relation) => $actors->constrain($relation->getQuery()),
-            'requester' => fn ($relation) => $actors->constrain($relation->getQuery()),
-        ])->withCount($this->progressCounts($actor));
+        return $this->visibility->withVisibleParent($actor, $query, $tenant)->with([
+            'agent' => fn ($relation) => $actors->constrain($relation->getQuery(), $tenant),
+            'requester' => fn ($relation) => $actors->constrain($relation->getQuery(), $tenant),
+        ])->withCount($this->progressCounts($actor, $tenant));
     }
 
     public function detail(User $actor, string $id): Task
@@ -203,16 +204,19 @@ class ManageTasks
         ])->findOrFail($id);
     }
 
+    /** Re-read the result in its workspace even when a synchronous job reset the binding. */
     public function refreshSummary(User $actor, Task $task): Task
     {
-        return $this->summaries($actor, $this->visible($actor))->findOrFail($task->id);
+        $tenant = $task->workspace()->firstOrFail();
+
+        return $this->summaries($actor, $this->visible($actor, $tenant), $tenant)->findOrFail($task->id);
     }
 
     /** @return array<string|int, mixed> */
-    private function progressCounts(User $actor): array
+    private function progressCounts(User $actor, Workspace $tenant): array
     {
         return [
-            'subtasks' => fn ($query) => $query->whereIn($query->qualifyColumn('id'), $this->visible($actor)->select('id')),
+            'subtasks' => fn ($query) => $query->whereIn($query->qualifyColumn('id'), $this->visible($actor, $tenant)->select('id')),
             'steps',
             'steps as completed_steps_count' => fn ($query) => $query->where('status', TaskStep::STATUS_COMPLETED),
         ];
@@ -300,8 +304,10 @@ class ManageTasks
 
     public function start(User $actor, string $id): Task
     {
-        $task = DB::transaction(function () use ($actor, $id): Task {
-            $task = $this->visible($actor)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
+        // Sync queue adapters can reset the workspace binding while dispatching.
+        $tenant = workspace();
+        $task = DB::transaction(function () use ($actor, $id, $tenant): Task {
+            $task = $this->visible($actor, $tenant)->lockForUpdate()->findOrFail(Str::isUuid($id) ? $id : null);
 
             if (! $task->isPending()) {
                 throw new \DomainException("Only pending tasks can be started; task [{$task->id}] is [{$task->status}].");
@@ -329,16 +335,16 @@ class ManageTasks
 
         DB::afterCommit(fn () => safeBroadcast(new TaskUpdated($task, 'started'), 'task started'));
 
-        return $this->mutationProjection($actor, $task);
+        return $this->mutationProjection($actor, $task, $tenant);
     }
 
     /** The Mini App supplies its signed workspace explicitly because it has no browser session. */
     public function transition(User $actor, string $id, string $action, mixed $payload = null, ?Workspace $workspace = null): Task
     {
-        $visible = $this->visible($actor, $workspace);
-        $task = $this->applyTransition($visible, $id, $action, $payload);
+        $tenant = $workspace ?? workspace();
+        $task = $this->applyTransition($this->visible($actor, $tenant), $id, $action, $payload);
 
-        return $this->mutationProjection($actor, $task, $workspace);
+        return $this->mutationProjection($actor, $task, $tenant);
     }
 
     /**
