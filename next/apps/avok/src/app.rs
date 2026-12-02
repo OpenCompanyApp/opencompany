@@ -1,0 +1,70 @@
+//! Compose the same migrations, ingress rules and routes for HTTP, CLI and tests.
+
+use std::error::Error;
+
+use laravel::config::{Env, cors::{Allowed, Cors}};
+use laravel::foundation::{Application, ApplicationBuilder};
+
+use crate::{config, http, routes};
+
+/// Validate database and ingress settings before Laravel or sqlx sees the environment.
+/// The framework runs each migration plus its history insert in a single transaction.
+pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
+    let testing = env
+        .get::<String>("APP_ENV")
+        .is_some_and(|value| value.eq_ignore_ascii_case("testing"));
+    let database = config::database::source(&env, testing)?;
+    let ingress = http::middleware::Ingress::from_env(&env)?;
+    let vault = config::vault::Vault::from_env(&env);
+    let spa = http::handlers::spa::Spa::from_env(&env)?;
+    let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
+
+    env.set(vec![
+        ("DATABASE_URL".into(), database.into()),
+        ("DB_CONNECTION".into(), "pgsql".into()),
+    ]);
+    for (key, value) in [
+        ("APP_NAME", "OpenCompany"),
+        ("SESSION_DRIVER", "database"),
+        ("FEATURE_STORE", "memory"),
+        ("SESSION_COOKIE", "avok_session"),
+        ("CACHE_STORE", "database"),
+        ("QUEUE_CONNECTION", "database"),
+    ] {
+        if env.get::<String>(key).is_none() {
+            env.set(vec![(key.into(), value.into())]);
+        }
+    }
+
+    Ok(Application::configure()
+        .replace_env(env)
+        .with_config(move |config, env| {
+            config::apply(config, env);
+            config.cors = Cors {
+                paths: vec!["api/v1".into(), "api/v1/*".into()],
+                origins: Allowed::Only(ingress.cors_origins),
+                ..Cors::default()
+            };
+        })
+        .with_services(|services| {
+            services
+                .instance(vault)
+                .instance(spa)
+                .instance(client_settings);
+        })
+        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_routing(|routing, _| {
+            routing
+                .health("/up")
+                .api(routes::api_v1::register)
+                .routes(|router| {
+                    router.fallback(http::handlers::spa::serve);
+                });
+        })
+        .with_middleware(move |middleware, _| {
+            middleware.trust_hosts(ingress.hosts);
+            // The identical IP/CIDR list was checked before constructing the builder.
+            let _ = middleware.try_trust_proxies(ingress.proxies);
+        })
+        .with_errors(|errors, _| http::api_v1::register_errors(errors)))
+}
