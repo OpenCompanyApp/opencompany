@@ -9,6 +9,7 @@ class ApprovalListRequest extends WorkCursorRequest
     {
         return parent::rules() + [
             'status' => ['sometimes', 'required', 'in:pending,approved,rejected'],
+            'type' => ['sometimes', 'required', 'in:action,budget,spawn,access'],
             'search' => ['sometimes', 'required', 'string', 'max:255'],
         ];
     }

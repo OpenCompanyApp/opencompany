@@ -31,6 +31,7 @@ Route::prefix('tasks/{task}')->where(['task' => '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[
 
 Route::get('approvals', [ApprovalController::class, 'index']);
 Route::post('approvals', [ApprovalController::class, 'store']);
+Route::get('approvals/counts', [ApprovalController::class, 'counts']);
 Route::get('approvals/{approval}', [ApprovalController::class, 'show']);
 Route::post('approvals/{approval}/decision', [ApprovalController::class, 'decide']);
 

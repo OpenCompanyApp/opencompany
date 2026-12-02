@@ -1127,6 +1127,15 @@ paths:
               - pending
               - approved
               - rejected
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - budget
+              - action
+              - spawn
+              - access
         - name: search
           in: query
           schema:
@@ -1191,6 +1200,29 @@ paths:
         '419':
           $ref: '#/components/responses/Error'
         '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/approvals/counts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkApprovalCounts
+      summary: Get approval counts by status
+      tags:
+        - Work
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApprovalCounts'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -3221,6 +3253,27 @@ components:
             - 'null'
           minimum: -99999999.99
           maximum: 99999999.99
+    WorkApprovalCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - pending
+        - approved
+        - rejected
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+        approved:
+          type: integer
+          minimum: 0
+        rejected:
+          type: integer
+          minimum: 0
     WorkApprovalDecision:
       type: object
       additionalProperties: false

@@ -1,0 +1,45 @@
+import { useMutation } from '@tanstack/vue-query'
+import { requireData } from '@/api/client'
+import type { components } from '@/api/schema'
+import { useRuntime } from '@/session/runtime'
+import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
+import { workKeys } from './queries'
+
+export function useTaskTransition() {
+  const { api, queries } = useRuntime()
+  const { id } = useCurrentWorkspace()
+  return useMutation({
+    mutationFn: ({ task, body }: { task: string; body: components['schemas']['WorkTaskTransition'] }) => {
+      const workspace = id.value
+      if (!workspace) throw new Error('No workspace selected.')
+      return api.POST('/workspaces/{workspace}/tasks/{task}/transitions', {
+        params: { path: { workspace, task } }, body,
+      }).then(response => ({ workspace, task: requireData(response) }))
+    },
+    onSuccess: ({ workspace }) => Promise.all([
+      queries.invalidateQueries({ queryKey: workKeys.tasks(workspace) }),
+      queries.invalidateQueries({ queryKey: workKeys.activity(workspace) }),
+    ]),
+  })
+}
+
+export function useApprovalDecision() {
+  const { api, queries } = useRuntime()
+  const { id } = useCurrentWorkspace()
+  return useMutation({
+    mutationFn: ({ approval, decision }: { approval: string; decision: 'approved' | 'rejected' }) => {
+      const workspace = id.value
+      if (!workspace) throw new Error('No workspace selected.')
+      return api.POST('/workspaces/{workspace}/approvals/{approval}/decision', {
+        params: { path: { workspace, approval } }, body: { decision },
+      }).then(response => ({ workspace, approval: requireData(response) }))
+    },
+    onSuccess: ({ workspace, approval }) => {
+      queries.setQueryData([...workKeys.approvals(workspace), 'detail', approval.id], approval)
+      return Promise.all([
+        queries.invalidateQueries({ queryKey: workKeys.approvals(workspace) }),
+        queries.invalidateQueries({ queryKey: workKeys.activity(workspace) }),
+      ])
+    },
+  })
+}

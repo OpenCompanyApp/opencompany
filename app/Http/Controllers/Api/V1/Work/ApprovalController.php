@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Work\ApprovalDecisionRequest;
 use App\Http\Requests\V1\Work\ApprovalListRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Work\ApprovalResource;
+use App\Http\Resources\V1\Work\ApprovalCountsResource;
 use App\Services\ApprovalExecutionService;
 use Illuminate\Http\JsonResponse;
 
@@ -22,11 +23,18 @@ class ApprovalController
     public function index(ApprovalListRequest $request): CursorResourceCollection
     {
         return new CursorResourceCollection(
-            $this->approvals->query($request->validated('status'), $request->validated('search'))
+            $this->approvals->query(
+                $request->validated('status'), $request->validated('search'), $request->validated('type'),
+            )
                 ->whereNotNull('created_at')->orderByDesc('created_at')->orderByDesc('id')
                 ->cursorPaginate($request->limit(), cursor: $request->position()),
             ApprovalResource::class,
         );
+    }
+
+    public function counts(EmptyRequest $request): ApprovalCountsResource
+    {
+        return new ApprovalCountsResource($this->approvals->counts());
     }
 
     public function show(EmptyRequest $request, string $workspace, string $approval): ApprovalResource

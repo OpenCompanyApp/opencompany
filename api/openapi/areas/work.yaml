@@ -486,6 +486,9 @@ paths:
       - name: status
         in: query
         schema: {type: string, enum: [pending, approved, rejected]}
+      - name: type
+        in: query
+        schema: {type: string, enum: [budget, action, spawn, access]}
       - name: search
         in: query
         schema: {type: string, minLength: 1, maxLength: 255}
@@ -544,6 +547,29 @@ paths:
         '419':
           $ref: ../shared.yaml#/components/responses/Error
         '422':
+          $ref: ../shared.yaml#/components/responses/Error
+        '429':
+          $ref: ../shared.yaml#/components/responses/RateLimited
+  /workspaces/{workspace}/approvals/counts:
+    parameters:
+    - $ref: ../shared.yaml#/components/parameters/WorkspaceId
+    get:
+      operationId: getWorkApprovalCounts
+      summary: Get approval counts by status
+      tags:
+      - Work
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: Operation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkApprovalCounts'
+        '401':
+          $ref: ../shared.yaml#/components/responses/Error
+        '404':
           $ref: ../shared.yaml#/components/responses/Error
         '429':
           $ref: ../shared.yaml#/components/responses/RateLimited
@@ -1181,6 +1207,15 @@ components:
               subject_id:
                 $ref: ../shared.yaml#/components/schemas/Id
               operation: {type: string, enum: [created, updated, deleted, restored]}
+    WorkApprovalCounts:
+      type: object
+      additionalProperties: false
+      required: [total, pending, approved, rejected]
+      properties:
+        total: {type: integer, minimum: 0}
+        pending: {type: integer, minimum: 0}
+        approved: {type: integer, minimum: 0}
+        rejected: {type: integer, minimum: 0}
     WorkApproval:
       type: object
       additionalProperties: false

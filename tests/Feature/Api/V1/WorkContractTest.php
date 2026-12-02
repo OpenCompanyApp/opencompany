@@ -44,7 +44,7 @@ class WorkContractTest extends TestCase
         foreach ([
             'GET' => ['/tasks', '/tasks/counts', '/tasks/{task}', '/tasks/{task}/subtasks',
                 '/tasks/{task}/steps', '/tasks/{task}/steps/{step}', '/agent-runs', '/agent-runs/{run}',
-                '/approvals', '/approvals/{approval}', '/activity', '/work-participants', '/work-status', '/token-usage'],
+                '/approvals', '/approvals/counts', '/approvals/{approval}', '/activity', '/work-participants', '/work-status', '/token-usage'],
             'POST' => ['/tasks', '/tasks/{task}/transitions', '/tasks/{task}/steps',
                 '/tasks/{task}/steps/{step}/complete', '/agent-runs/{run}/revert',
                 '/approvals', '/approvals/{approval}/decision'],
@@ -181,7 +181,8 @@ class WorkContractTest extends TestCase
         ApprovalRequest::findOrFail($approval)->update([
             'tool_execution_context' => ['vfs_approval' => ['subject' => 'files/report', 'approval_tool' => 'read']],
         ]);
-        $this->callWork('GET', '/approvals?status=pending', 200)->assertJsonCount(2, 'data');
+        $this->callWork('GET', '/approvals?status=pending&type=access', 200)->assertJsonCount(2, 'data');
+        $this->callWork('GET', '/approvals/counts', 200)->assertJsonPath('pending', 2);
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: $path)
             ->assertJsonPath('scope', 'read')->assertJsonMissingPath('tool_execution_context');
         $this->callWork('POST', '/approvals/{approval}/decision', 422, ['decision' => 'rejected', 'scope' => 'broader'], $path)

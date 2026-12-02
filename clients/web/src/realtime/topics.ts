@@ -20,7 +20,12 @@ export interface AgentStatusEvent {
 
 interface TaskEvent {
     action: string
-    task: { id: string; status: string; title: string; parentTaskId: string | null }
+    task: { id: string; status: string; title: string; parent_task_id: string | null }
+}
+
+interface ApprovalEvent {
+    action: 'created' | 'resolved'
+    approval: { id: string; workspace_id: string; status: 'pending' | 'approved' | 'rejected' }
 }
 
 function privateTopic<Params, Event>(channel: (params: Params) => string, event: string) {
@@ -32,10 +37,13 @@ export const topics = {
         ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.AgentStatusUpdated',
     ),
     'workspace.task.updated': privateTopic<{ workspaceId: string }, TaskEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.TaskUpdated',
+        ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.task.updated',
     ),
     'task.updated': privateTopic<{ taskId: string }, TaskEvent>(
-        ({ taskId }) => `task.${taskId}`, '.TaskUpdated',
+        ({ taskId }) => `task.${taskId}`, '.task.updated',
+    ),
+    'workspace.approval.updated': privateTopic<{ workspaceId: string }, ApprovalEvent>(
+        ({ workspaceId }) => `workspace.${workspaceId}.approvals`, '.approval.updated',
     ),
     'workspace.presence': {
         kind: 'presence' as const,
