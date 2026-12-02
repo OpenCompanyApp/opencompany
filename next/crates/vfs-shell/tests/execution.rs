@@ -1,11 +1,17 @@
-//! Exercise the executor entry point with already-ported PHP shell scenarios.
+//! Replay the PHP shell corpus against the executor and its filesystem boundary.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 use vfs_shell::{
     Content, CursorBinding, CursorPayload, Entry, FileKind, Filesystem, Limits, PageLimits,
-    ReadPage, Session, ShellError, WriteAuthorization, execute, execute_with_cursor, parse,
-    reference,
+    ReadPage, Session, ShellError, WriteAuthorization, classify_effect, execute,
+    execute_with_cursor, parse,
 };
 
 #[derive(Default)]
@@ -13,6 +19,7 @@ struct Memory {
     nodes: BTreeMap<String, Option<Vec<u8>>>,
     events: Vec<Value>,
     needs_approval: bool,
+    denied: bool,
     preview_enabled: bool,
     preview_base: Option<BTreeMap<String, Option<Vec<u8>>>>,
     preview_changes: Vec<vfs_shell::IntendedChange>,
@@ -25,14 +32,39 @@ impl Memory {
         let mut memory = Self::default();
         memory.nodes.insert("/".to_owned(), None);
         for (path, node) in fixture.as_object().expect("fixture paths") {
-            if node.is_null() || node.is_string() {
-                memory.nodes.insert(
-                    path.to_owned(),
-                    node.as_str().map(|body| body.as_bytes().to_vec()),
-                );
-            }
+            let bytes = match node {
+                Value::Null => None,
+                Value::String(body) => Some(body.as_bytes().to_vec()),
+                binary => Some(
+                    STANDARD
+                        .decode(binary["base64"].as_str().expect("binary fixture"))
+                        .expect("base64"),
+                ),
+            };
+            memory.nodes.insert(path.to_owned(), bytes);
         }
         memory
+    }
+
+    fn version(&self, path: &str) -> Option<String> {
+        self.nodes
+            .get(path)
+            .and_then(Option::as_ref)
+            .map(|bytes| format!("{:x}", Sha256::digest(bytes)))
+    }
+
+    fn check_version(&self, path: &str, given: Option<&str>) -> Result<(), ShellError> {
+        if let Some(given) = given {
+            let current = self.version(path);
+            if current.as_deref() != Some(given) {
+                return Err(ShellError::new(
+                    "conflict",
+                    format!("Version conflict for {path}: it changed since your read."),
+                    json!({"path": path, "current_version": current, "given_version": given}),
+                ));
+            }
+        }
+        Ok(())
     }
 }
 
@@ -46,7 +78,7 @@ impl Filesystem for Memory {
             Some(None) => Ok(()),
             Some(Some(_)) => Err(ShellError::new(
                 "not_readable",
-                "Fixture path is not a directory.",
+                format!("Path is not readable as text: {path}"),
                 json!({ "path": path }),
             )),
             None => Err(missing(path)),
@@ -97,7 +129,7 @@ impl Filesystem for Memory {
         match self.nodes.get(path) {
             Some(Some(bytes)) => Ok(Content {
                 bytes: bytes.clone(),
-                version: Some("example-version".to_owned()),
+                version: self.version(path),
             }),
             Some(None) => Err(ShellError::new(
                 "not_readable",
@@ -207,6 +239,15 @@ impl Filesystem for Memory {
             "subject": request.subject, "required_tools": ["vfs_exec", "vfs_write"],
             "action_class": "reversible_edit",
         }));
+        if self.denied {
+            let reason = "fixture policy denied this operation";
+            let subject = request.subject;
+            return Err(ShellError::new(
+                "permission_denied",
+                format!("Permission denied for {subject}: {reason}"),
+                json!({"path": subject, "reason": reason}),
+            ));
+        }
         if self.needs_approval {
             return Err(ShellError::new(
                 "approval_required",
@@ -223,6 +264,25 @@ impl Filesystem for Memory {
         bytes: &[u8],
         version: Option<&str>,
     ) -> Result<(), ShellError> {
+        let parent =
+            path.rsplit_once('/').map_or(
+                "/",
+                |(parent, _)| {
+                    if parent.is_empty() { "/" } else { parent }
+                },
+            );
+        match self.nodes.get(parent) {
+            Some(None) => {}
+            Some(Some(_)) => {
+                return Err(ShellError::new(
+                    "not_writable",
+                    format!("Path is not writable through VFS: {path}"),
+                    json!({"path": path}),
+                ));
+            }
+            None => return Err(missing(parent)),
+        }
+        self.check_version(path, version)?;
         let old = self
             .nodes
             .insert(path.into(), Some(bytes.to_vec()))
@@ -240,9 +300,13 @@ impl Filesystem for Memory {
             return Ok(());
         }
         self.write_items.push(self.item_key.clone());
+        let content = match std::str::from_utf8(bytes) {
+            Ok(text) if !text.contains('\0') => json!(text),
+            _ => json!({"base64": STANDARD.encode(bytes)}),
+        };
         self.events.push(json!({
             "operation": "write", "path": path, "mode": "overwrite", "version": version,
-            "permission_already_checked": true, "content": String::from_utf8_lossy(bytes),
+            "permission_already_checked": true, "content": content,
         }));
         Ok(())
     }
@@ -252,6 +316,7 @@ impl Filesystem for Memory {
         patch: &str,
         version: Option<&str>,
     ) -> Result<(), ShellError> {
+        self.check_version(path, version)?;
         let changes: Value = serde_json::from_str(patch).expect("patch JSON");
         let entry = self
             .nodes
@@ -300,31 +365,77 @@ fn missing(path: &str) -> ShellError {
 }
 
 #[test]
-fn runs_implemented_shell_vectors_through_the_filesystem_boundary() {
-    // Match full shell results and verify that failed preflight produces no
-    // writes. The fixture's version token is opaque to the executor.
-    let suites = [
-        include_str!("../../../../tests/conformance/vfs-shell/shell.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/browse.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/read-search.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/diff.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/sed.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/printf.json"),
-        include_str!("../../../../tests/conformance/vfs-shell/limits-paging.json"),
-    ];
-    let mut matched = 0;
-    for source in suites {
-        let suite: Value = serde_json::from_str(source).expect("vectors");
-        for case in suite["cases"].as_array().expect("cases") {
-            if run_case(&suite["fixture_fs"], case) {
-                matched += 1;
-            }
+fn shell_conformance_ratchet() {
+    // Every command case is replayed. A new failure or a stale pending entry
+    // fails the test, so the baseline cannot drift in either direction.
+    let directory =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance/vfs-shell");
+    let mut suites: Vec<_> = fs::read_dir(&directory)
+        .expect("conformance directory")
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .collect();
+    suites.sort_unstable();
+    let mut pending = BTreeSet::new();
+    let pending_file = fs::read_to_string(directory.join("pending.txt")).expect("pending vectors");
+    for line in pending_file.lines() {
+        let line = line.trim();
+        if !line.is_empty() && !line.starts_with('#') {
+            assert!(pending.insert(line), "duplicate pending vector {line}");
         }
     }
-    assert!(matched > 180, "checked {matched} implemented shell vectors");
+
+    let mut problems = Vec::new();
+    let mut identities = BTreeSet::new();
+    let mut total_pass = 0;
+    let mut total_pending = 0;
+    for path in suites {
+        let family = path
+            .file_stem()
+            .and_then(|name| name.to_str())
+            .expect("suite name");
+        let suite: Value = serde_json::from_slice(&fs::read(path.as_path()).expect("vectors file"))
+            .expect("vectors JSON");
+        if suite["format"] == "opencompany.vfs-reference/v1" {
+            continue;
+        }
+        assert_eq!(
+            suite["format"], "opencompany.vfs-shell/v1",
+            "{family} format"
+        );
+        let mut pass = 0;
+        let mut known = 0;
+        for case in suite["cases"].as_array().expect("cases") {
+            let name = case["name"].as_str().expect("name");
+            let id = format!("{family}: {name}");
+            assert!(identities.insert(id.clone()), "duplicate vector {id}");
+            let listed = pending.remove(id.as_str());
+            let differences = replay_case(&suite["fixture_fs"], case);
+            if differences.is_empty() {
+                pass += 1;
+                if listed {
+                    problems.push(format!("REMOVE {id}"));
+                }
+            } else if listed && case["expected_fix"].is_null() {
+                known += 1;
+            } else {
+                problems.push(format!("MISMATCH {id} | {}", differences.join(", ")));
+            }
+        }
+        println!("{family}: {pass} pass, {known} pending");
+        total_pass += pass;
+        total_pending += known;
+    }
+    problems.extend(pending.into_iter().map(|id| format!("UNKNOWN {id}")));
+    println!("total: {total_pass} pass, {total_pending} pending");
+    assert!(
+        problems.is_empty(),
+        "conformance ratchet changes:\n{}",
+        problems.join("\n")
+    );
 }
 
-fn run_case(fixture: &Value, case: &Value) -> bool {
+fn replay_case(fixture: &Value, case: &Value) -> Vec<String> {
     let mut expected = case.clone();
     if let Some(overrides) = case["expected_fix"]["expected"].as_object() {
         let target = expected.as_object_mut().expect("case object");
@@ -333,126 +444,149 @@ fn run_case(fixture: &Value, case: &Value) -> bool {
         }
     }
     let case = &expected;
-    let registry = reference().expect("reference");
-    let name = case["name"].as_str().expect("name");
+    let cwd = case["cwd"].as_str().expect("cwd");
     let command = case["command"].as_str().expect("command");
-    if name == "binary content" {
-        return false;
-    }
-    if let Ok(groups) = parse(command)
-        && groups
-            .iter()
-            .flat_map(|group| &group.pipeline)
-            .any(|segment| {
-                registry
-                    .resolve(&segment.words[0])
-                    .is_some_and(|(name, spec)| {
-                        spec.status == "implemented"
-                            && !matches!(
-                                name,
-                                "pwd"
-                                    | "cd"
-                                    | "echo"
-                                    | "printf"
-                                    | "cat"
-                                    | "wc"
-                                    | "head"
-                                    | "tail"
-                                    | "sed"
-                                    | "diff"
-                                    | "true"
-                                    | "false"
-                                    | "which"
-                                    | "type"
-                                    | "help"
-                                    | "man"
-                                    | "command"
-                            )
-                    })
-            })
-    {
-        return false;
-    }
     let mut fs = Memory::new(fixture);
     if case["fixture_fs"].is_object() {
         fs.nodes.extend(Memory::new(&case["fixture_fs"]).nodes);
     }
+    fs.needs_approval = case["policy"] == "approval";
+    fs.denied = case["policy"] == "deny";
+
+    let budget = &case["budget"];
     let mut limits = Limits::default();
-    if let Some(bytes) = case["budget"]["maxBytes"].as_u64() {
-        limits.read_bytes = bytes as usize;
+    for (key, limit) in [
+        ("maxBytes", &mut limits.read_bytes),
+        ("maxEntries", &mut limits.max_entries),
+        ("maxDepth", &mut limits.max_depth),
+        ("maxFiles", &mut limits.max_files),
+    ] {
+        if let Some(value) = budget[key].as_u64() {
+            *limit = usize::try_from(value).expect("fixture budget fits usize");
+        }
     }
-    if let Some(entries) = case["budget"]["maxEntries"].as_u64() {
-        limits.max_entries = entries as usize;
-    }
-    if let Some(bytes) = case["budget"]["maxOutputBytes"].as_i64() {
-        limits.output_bytes = Some(bytes);
-    }
-    let cursor = match &case["cursor"] {
-        Value::String(token) => Some(token.clone()),
-        token @ Value::Object(_) => Some(token.to_string()),
-        _ => None,
+    limits.output_bytes = budget["maxOutputBytes"].as_i64();
+    let mut differences = Vec::new();
+    let cursor = if let Some(command) = case["cursor_from"].as_str() {
+        match execute(&mut fs, command, &mut Session::new(cwd), limits) {
+            Ok(first) if first.next_cursor.is_some() => {
+                let cursor = first.next_cursor.expect("cursor");
+                if decode_fixture_cursor(&cursor) != case["cursor"] {
+                    differences.push("cursor_from payload".into());
+                }
+                Some(cursor)
+            }
+            _ => {
+                differences.push("cursor_from did not produce a cursor".into());
+                None
+            }
+        }
+    } else {
+        match &case["cursor"] {
+            Value::String(token) => Some(token.clone()),
+            token @ Value::Object(_) => Some(token.to_string()),
+            _ => None,
+        }
     };
+
     let result = execute_with_cursor(
         &mut fs,
         command,
-        &mut Session::new(case["cwd"].as_str().expect("cwd")),
+        &mut Session::new(cwd),
         limits,
         cursor.as_deref(),
     );
-    match result {
+    let mut actual = match result {
         Ok(execution) => {
             let mut actual = serde_json::to_value(execution).expect("result JSON");
-            if let Some(token) = actual["next_cursor"].as_str() {
-                let stdout = actual["stdout"].as_str().expect("stdout").replace(
-                    &format!("pass cursor \"{token}\""),
-                    &format!("pass cursor {token}"),
-                );
-                actual["next_cursor"] = serde_json::from_str(token).expect("decoded fixture token");
-                actual["stdout"] = json!(stdout);
-            }
-            assert_eq!(actual["next_cursor"], case["next_cursor"], "{name}, cursor");
-            assert_eq!(actual["cwd"], case["final_cwd"], "{name}, cwd");
-            for key in [
-                "ok",
-                "exit_code",
-                "class",
-                "stdout",
-                "stderr",
-                "truncated",
-                "output_truncated",
-                "result",
-            ] {
-                assert_eq!(actual[key], case[key], "{name}, {key}");
-            }
+            let output = actual.as_object_mut().expect("execution object");
+            let cwd = output.remove("cwd").expect("execution cwd");
+            output.insert("final_cwd".into(), cwd);
+            normalize_cursor(output);
+            actual
         }
         Err(error) => {
-            assert_eq!(case["ok"], false, "{name}");
-            assert_eq!(error.code, case["error"]["code"], "{name}");
-            assert_eq!(error.message, case["error"]["message"], "{name}");
             let mut context = error.context;
+            let mut stdout = json!("");
+            let mut stderr = json!(error.message);
+            let mut exit = if error.code == "approval_required" {
+                Value::Null
+            } else {
+                json!(2)
+            };
             if let Some(map) = context.as_object_mut() {
-                let stdout = map.remove("stdout").unwrap_or(json!(""));
-                let stderr = map.remove("stderr").unwrap_or(json!(error.message));
-                assert_eq!(stdout, case["stdout"], "{name}");
-                assert_eq!(stderr, case["stderr"], "{name}");
-                map.remove("exit_code");
+                normalize_cursor(map);
+                stdout = map.remove("stdout").unwrap_or(stdout);
+                stderr = map.remove("stderr").unwrap_or(stderr);
+                exit = map.remove("exit_code").unwrap_or(exit);
+                if map.is_empty() {
+                    context = json!([]);
+                }
             }
-            if context.as_object().is_some_and(serde_json::Map::is_empty)
-                && case["error"]["context"] == json!([])
+            json!({
+                "ok": false,
+                "stdout": stdout,
+                "stderr": stderr,
+                "exit_code": exit,
+                "error": {"code": error.code, "message": error.message, "context": context}
+            })
+        }
+    };
+
+    if case.get("syntax").is_some() || case.get("syntax_error").is_some() {
+        match parse(command) {
+            Ok(groups) => actual["syntax"] = json!(groups),
+            Err(error) => actual["syntax_error"] = json!(error),
+        }
+    }
+    actual["effect"] = json!(classify_effect(command));
+    actual["events"] = json!(fs.events);
+    for key in [
+        "ok",
+        "exit_code",
+        "class",
+        "final_cwd",
+        "stdout",
+        "stderr",
+        "truncated",
+        "output_truncated",
+        "next_cursor",
+        "result",
+        "error",
+        "syntax",
+        "syntax_error",
+        "effect",
+        "events",
+    ] {
+        if actual.get(key) != case.get(key) {
+            differences.push(key.to_owned());
+        }
+    }
+    differences
+}
+
+fn decode_fixture_cursor(token: &str) -> Value {
+    serde_json::from_str(token).expect("fixture-produced cursor JSON")
+}
+
+fn normalize_cursor(output: &mut serde_json::Map<String, Value>) {
+    if let Some(token) = output
+        .get("next_cursor")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    {
+        for key in ["stdout", "stderr"] {
+            if let Some(text) = output.get_mut(key)
+                && let Some(previous) = text.as_str()
             {
-                context = json!([]);
+                *text = json!(previous.replace(
+                    &format!("pass cursor \"{token}\""),
+                    &format!("pass cursor {token}")
+                ));
             }
-            assert_eq!(context, case["error"]["context"], "{name}");
         }
+        output.insert("next_cursor".into(), decode_fixture_cursor(&token));
     }
-    let mut expected = case["events"].as_array().expect("events").clone();
-    for event in &mut expected {
-        if event["version"].is_string() {
-            event["version"] = json!("example-version");
-        }
-    }
-    assert_eq!(fs.events, expected, "{name}, trace");
-    true
 }
 
 #[test]

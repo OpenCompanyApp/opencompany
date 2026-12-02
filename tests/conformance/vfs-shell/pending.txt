@@ -1,0 +1,457 @@
+# Rust conformance gaps, keyed by JSON family and case name.
+awk: arithmetic and power
+awk: array count
+awk: array delete all
+awk: array membership
+awk: assign and increment value
+awk: assignments and aggregate
+awk: awk printf and sprintf
+awk: begin end and fields
+awk: boolean and comparison
+awk: case conversion
+awk: default action for pattern
+awk: division by zero
+awk: do while
+awk: empty input begin end
+awk: explicit exit
+awk: field 0
+awk: field capacity guard
+awk: field compound assignment
+awk: field extension
+awk: for in and delete
+awk: for increment
+awk: if else branches
+awk: implicit whole record
+awk: invalid executable redirection
+awk: invalid getline
+awk: invalid regex
+awk: invalid system call
+awk: length index substr
+awk: match metadata
+awk: math builtins
+awk: missing program
+awk: multidimensional array
+awk: numeric and string comparisons
+awk: operation cap
+awk: parse error
+awk: random bounds
+awk: range inclusive and repeat
+awk: record counters across files
+awk: record replacement updates fields
+awk: record separator
+awk: regex inside expression
+awk: regex match operators
+awk: runtime separator
+awk: separator empty
+awk: separator regex
+awk: skip file
+awk: skip record
+awk: split
+awk: split regex
+awk: string capacity guard
+awk: sub and gsub
+awk: sub with target
+awk: substr negative offset
+awk: ternary and concat
+awk: truthiness
+awk: unknown function
+awk: unsupported user function
+awk: while break continue
+binary-archive: gzip binary output refused
+binary-archive: gzip gunzip flags
+binary-archive: gzip level 2
+binary-archive: gzip level 3
+binary-archive: gzip level 4
+binary-archive: gzip level 5
+binary-archive: gzip level 6
+binary-archive: gzip level 7
+binary-archive: gzip level 8
+binary-archive: gzip round trip
+binary-archive: iconv UTF-8 output
+binary-archive: iconv discard invalid bytes
+binary-archive: strings minimum bytes
+binary-archive: tar gzip archive
+binary-archive: tar invalid input
+binary-archive: tar list and extraction
+binary-archive: tar stdout and stderr
+binary-archive: unzip creation is required
+binary-archive: unzip extraction flags
+binary-archive: xxd hex view
+binary-archive: xxd plain and offset
+binary-archive: xxd reverse plain
+binary-archive: xxd reverse unsupported format
+binary-archive: zcat stdin
+binary-archive: zgrep counts and invert
+binary-archive: zgrep file and line
+binary-archive: zgrep modes
+binary-archive: zgrep quiet and without filename
+binary-archive: zip round trip
+browse: basename suffix
+browse: date ISO
+browse: date RFC
+browse: date components
+browse: date invalid
+browse: dir alias
+browse: dirname relative
+browse: dirname root
+browse: env filtered values
+browse: file mime brief
+browse: file mime long
+browse: file type
+browse: find age and bytes
+browse: find aliases and negation
+browse: find binary output
+browse: find case-insensitive name
+browse: find depth and empty
+browse: find explicit or
+browse: find long depth
+browse: find mutating predicate rejected
+browse: find name and type
+browse: find null-delimited input
+browse: find path and ipath
+browse: ll alias
+browse: ls default cwd
+browse: ls includes dot entries
+browse: ls includes hidden only
+browse: ls literal names
+browse: ls long with human sizes
+browse: ls multiple directories and files
+browse: ls operand directories not opened
+browse: ls recursive
+browse: ls time order reversed
+browse: printenv absent variable
+browse: printenv stable metadata
+browse: readlink flags
+browse: realpath existing required
+browse: realpath missing allowed
+browse: stat JSON
+browse: stat filesystem format alias
+browse: stat long format
+browse: stat short format
+browse: test implicit nonempty
+browse: test integer comparisons
+browse: test invalid integer
+browse: test missing path
+browse: test path predicates
+browse: test string comparisons
+browse: test string predicates
+browse: test unmatched bracket
+browse: tree all and ignored names
+browse: tree directories only
+browse: tree pattern
+compare: checksum alias
+compare: checksum mismatch
+compare: cmp identical
+compare: cmp octal byte listing
+compare: cmp printable bytes
+compare: cmp quiet
+compare: cmp short differences
+compare: cmp skip both inputs
+compare: cmp stdin
+compare: comm allows unsorted input
+compare: comm default
+compare: comm only common
+compare: comm only first
+compare: comm only second
+compare: comm verifies input order
+compare: md5 alias
+compare: md5sum file
+compare: sha1 file
+compare: sha256 file
+compare: verify md5
+compare: verify sha1
+compare: verify sha256
+jq: alternate falsy and null
+jq: any/all predicates
+jq: arithmetic
+jq: array construction
+jq: array slicing
+jq: base64 reverse format
+jq: boolean not
+jq: compact
+jq: comparisons
+jq: computed keys
+jq: conditional and boolean
+jq: contains recursive structures
+jq: csv formatting
+jq: division by zero
+jq: else on falsy exit
+jq: empty JSON input
+jq: empty stream
+jq: entries roundtrip
+jq: field quoting
+jq: first last generators
+jq: flatten depth
+jq: has array and key
+jq: identity pretty with insertion order
+jq: invalid JSON
+jq: invalid program
+jq: invalid regex
+jq: keys and values
+jq: long join
+jq: long null input
+jq: long option raw
+jq: long output compact
+jq: long slurp
+jq: long status
+jq: lowercase and uppercase
+jq: min max by
+jq: nested indexing
+jq: no result exit
+jq: null and missing
+jq: object construction
+jq: object shallow and deep merge
+jq: object shorthand
+jq: optional access
+jq: pipe select map
+jq: quoted key index
+jq: range descending is empty
+jq: range expansion cap
+jq: range step unsupported
+jq: range with one and two arguments
+jq: raw no newline join
+jq: raw strings
+jq: reduction
+jq: representation formats
+jq: single quoted jq strings
+jq: slurp JSON lines
+jq: sort and unique
+jq: sort_by and group_by
+jq: split and join
+jq: starts ends and trim
+jq: stream JSON lines
+jq: string and array arithmetic
+jq: string concatenation bounded
+jq: string indexing and slicing
+jq: string interpolation
+jq: string multiplication unsupported
+jq: test with flags
+jq: to numeric and to string
+jq: transform entries by construction
+jq: transform entries with unsupported update
+jq: truthy zero exit
+jq: tsv formatting
+jq: type all shapes
+jq: type error
+jq: unexpected trailing bytes
+jq: unsupported assignment
+jq: unsupported bindings
+jq: unsupported definition
+jq: unsupported variables
+jq: wide cartesian expansion bounded
+limits-paging: archive prechecks file count
+limits-paging: du walk bounded by files
+limits-paging: find cursor binds flags
+limits-paging: find file scan cap
+limits-paging: find first page
+limits-paging: find piped skip truncation text
+limits-paging: find second page
+limits-paging: first pageable command owns cursor
+limits-paging: grep file scan budget
+limits-paging: grep line display budget
+limits-paging: grep match count budget
+limits-paging: gunzip expansion cap
+limits-paging: ls cursor cannot cross paths
+limits-paging: ls first page
+limits-paging: ls second page
+limits-paging: malformed cursor
+limits-paging: split prechecks output part count
+limits-paging: tree depth and entries
+limits-paging: xargs item budget
+limits-paging: zip expansion cap
+long-options: base64 wrap long
+long-options: grep --after-context
+long-options: grep --before-context
+long-options: grep --context
+long-options: grep --count
+long-options: grep --extended-regexp
+long-options: grep --files-with-matches
+long-options: grep --files-without-match
+long-options: grep --fixed-strings
+long-options: grep --ignore-case
+long-options: grep --invert-match
+long-options: grep --line-number
+long-options: grep --line-regexp
+long-options: grep --max-count
+long-options: grep --no-filename
+long-options: grep --no-messages
+long-options: grep --only-matching
+long-options: grep --quiet
+long-options: grep --recursive
+long-options: grep --regexp
+long-options: grep --silent
+long-options: grep --with-filename
+long-options: grep --word-regexp
+long-options: rg --after-context
+long-options: rg --before-context
+long-options: rg --context
+long-options: rg --count
+long-options: rg --files-with-matches
+long-options: rg --fixed-strings
+long-options: rg --ignore-case
+long-options: rg --invert-match
+long-options: rg --line-number
+long-options: rg --line-regexp
+long-options: rg --max-count
+long-options: rg --no-filename
+long-options: rg --no-messages
+long-options: rg --only-matching
+long-options: rg --quiet
+long-options: rg --regexp
+long-options: rg --silent
+long-options: rg --with-filename
+long-options: rg --word-regexp
+long-options: sort aliases
+long-options: xargs maximum and delimiter long
+long-options: xargs null long
+long-options: xargs skip empty long
+mutation: cp force
+mutation: cp multi source
+mutation: cp multi source error
+mutation: cp noclobber
+mutation: cp recursive
+mutation: cp recursive aliases
+mutation: csplit by line
+mutation: csplit by pattern
+mutation: ln copies content
+mutation: ln forced replacement
+mutation: ln symbolic unsupported
+mutation: mkdir aliases
+mutation: mkdir missing parent
+mutation: mkdir parents
+mutation: mktemp collision
+mutation: mktemp file and directory
+mutation: mv force verbose
+mutation: mv into directory
+mutation: mv noclobber
+mutation: rm directory
+mutation: rm force absent
+mutation: rm recursive
+mutation: rm recursive uppercase
+mutation: rm regular
+mutation: rmdir alias
+mutation: rmdir nonempty
+mutation: split bytes decimal
+mutation: split chunks
+mutation: split lines
+mutation: tee append
+mutation: tee independent destinations
+mutation: touch files
+mutation: touch no create
+mutation: truncate alias
+mutation: truncate nonzero
+printf: escape bytes piped
+printf: quote literal tabs
+read-search: du default
+read-search: du flags
+read-search: du summary
+read-search: egrep alias
+read-search: fgrep alias
+read-search: grep combined context
+read-search: grep default literal
+read-search: grep entire line
+read-search: grep file counts
+read-search: grep fixed invert
+read-search: grep ignore case and basename
+read-search: grep invalid regex
+read-search: grep matching paths
+read-search: grep multiple expressions
+read-search: grep no filename
+read-search: grep nonmatching paths
+read-search: grep only matching
+read-search: grep only text
+read-search: grep quiet short circuit
+read-search: grep recursive include exclude
+read-search: grep recursive uppercase
+read-search: grep regex contexts and max count
+read-search: grep regex empty match
+read-search: grep silent missing
+read-search: grep whole word
+read-search: rg ambiguous replacement
+read-search: rg default regex
+read-search: rg files (hidden, glob, type)
+read-search: rg fixed only match plus labels
+read-search: rg ignore case and line numbers
+read-search: rg invert count
+read-search: rg no labels
+read-search: rg only matched path
+read-search: rg pattern and contexts
+read-search: rg quiet max count
+read-search: rg recursive compatibility flag
+read-search: rg recursive compatibility uppercase
+read-search: rg suppress missing errors
+read-search: rg whole word and line
+read-search: search alias
+shell: approval stops disjunction and remaining commands
+shell: declared delete wins line classification
+shell: policy denial is handled like a command error
+shell: preflight bad flag prevents an earlier mutation
+shell: preflight bad inner command
+shell: preflight malformed env
+shell: status negation and pipeline
+shell: truncated glob write refused before authorization
+text: base64 control wrap
+text: base64 decode
+text: base64 decode invalid
+text: base64 decode uppercase
+text: base64 default
+text: bc division by zero
+text: bc literals and precedence
+text: column custom separators
+text: cut byte open ranges
+text: cut char range
+text: cut complement
+text: cut fields and delimiter
+text: cut malformed range
+text: expand initial tabs
+text: expand tabs
+text: expr arithmetic
+text: expr zero is false
+text: fmt paragraph
+text: fold wrap by words
+text: join delimiter
+text: join fields
+text: look prefix
+text: nl default
+text: nl empty lines
+text: paste ordinary
+text: paste serial
+text: paste stdin operand
+text: rev code points
+text: seq default
+text: seq descending
+text: seq equal widths
+text: seq formatted
+text: seq invalid step
+text: seq output bound
+text: shuf line count with one input
+text: shuf null output to pipe
+text: shuf replacement from one input
+text: sort default
+text: sort human
+text: sort ignore case stable
+text: sort keys and separators
+text: sort month and blanks
+text: sort natural version
+text: sort reverse numeric unique
+text: tac final newline
+text: tac missing newline
+text: tr complement short
+text: tr complement uppercase
+text: tr delete
+text: tr squeeze
+text: tr translate range
+text: tsort cycle
+text: tsort topology
+text: unexpand all spaces
+text: unexpand initial spaces
+text: uniq compare fields and chars
+text: uniq counts
+text: uniq duplicates
+text: uniq unique
+text: xargs batching
+text: xargs custom separator and replacement
+text: xargs nested policy
+text: xargs no input
+text: xargs passes literals
+text: xargs without a command
