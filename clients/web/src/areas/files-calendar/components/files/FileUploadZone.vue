@@ -12,7 +12,7 @@
     <Transition name="fade">
       <div
         v-if="dragOver"
-        class="absolute inset-0 z-20 flex items-center justify-center bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm border-2 border-dashed border-neutral-400 dark:border-neutral-500 rounded-lg"
+        class="absolute inset-0 z-20 flex items-center justify-center bg-olympus-surface/90 backdrop-blur-sm border-2 border-dashed border-neutral-400 dark:border-neutral-500 rounded-lg"
       >
         <div class="text-center">
           <Icon name="ph:upload-simple" class="w-10 h-10 text-neutral-400 dark:text-neutral-500 mx-auto mb-2" />

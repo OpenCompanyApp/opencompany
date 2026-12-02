@@ -153,7 +153,7 @@
               >
                 Compare
               </button>
-              <span class="text-neutral-300 dark:text-neutral-600">|</span>
+              <span class="text-olympus-border">|</span>
               <button
                 class="text-xs text-olympus-text-muted hover:text-olympus-text transition-colors"
                 :disabled="readOnly || selectedDoc?.isSystem"

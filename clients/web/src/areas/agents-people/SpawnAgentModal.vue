@@ -27,7 +27,7 @@
             :class="[
               'w-5 h-5 rounded-full flex items-center justify-center text-xs',
               currentStep === index
-                ? 'bg-white/20 dark:bg-neutral-900/20'
+                ? 'bg-olympus-surface/20'
                 : index < currentStep
                   ? 'bg-green-100 dark:bg-green-900/30'
                   : 'bg-neutral-100 dark:bg-neutral-800',

@@ -6,7 +6,7 @@
         <span class="font-semibold">{{ author.name }}</span>
         <span class="text-xs text-neutral-500 dark:text-neutral-300">{{ timestamp }}</span>
       </div>
-      <article class="max-w-md overflow-hidden rounded-lg border border-neutral-200 bg-white transition-colors hover:border-neutral-300 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600">
+      <article class="max-w-md overflow-hidden rounded-lg border border-neutral-200 bg-olympus-surface transition-colors hover:border-neutral-300 dark:border-neutral-700 dark:hover:border-neutral-600">
         <header class="flex items-center gap-3 border-b border-neutral-200 bg-neutral-50 px-4 py-3 dark:border-neutral-700 dark:bg-neutral-800">
           <div class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-neutral-100 dark:bg-neutral-700">
             <Icon name="ph:warning-circle-fill" data-testid="approval-warning-icon" class="h-4 w-4 text-neutral-600 dark:text-neutral-200" />

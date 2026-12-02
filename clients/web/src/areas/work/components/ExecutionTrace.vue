@@ -85,7 +85,7 @@
               <label class="text-xs font-medium text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1.5 block">Arguments</label>
               <dl
                 v-if="friendlyToolFields(step).length"
-                class="mb-2 grid gap-2 rounded-md border border-neutral-200 bg-white p-3 text-xs dark:border-neutral-700 dark:bg-neutral-900"
+                class="mb-2 grid gap-2 rounded-md border border-neutral-200 bg-olympus-surface p-3 text-xs dark:border-neutral-700"
               >
                 <div v-for="field in friendlyToolFields(step)" :key="field.label" class="grid gap-1 sm:grid-cols-[8rem_1fr]">
                   <dt class="font-medium text-neutral-500 dark:text-neutral-400">{{ field.label }}</dt>

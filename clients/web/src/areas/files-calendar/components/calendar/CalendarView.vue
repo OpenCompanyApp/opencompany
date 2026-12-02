@@ -296,7 +296,7 @@
             <div
               v-for="event in group.events"
               :key="`${event.id}:${event.start_at}`"
-              class="flex items-start gap-3 p-2.5 md:p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800/50 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors"
+              class="flex items-start gap-3 p-2.5 md:p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-olympus-elevated dark:bg-olympus-elevated/50 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors"
               @click="handleEventClick(event)"
             >
               <div

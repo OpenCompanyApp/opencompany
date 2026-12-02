@@ -30,7 +30,7 @@
         v-for="suggestion in suggestions"
         :key="suggestion.title"
         type="button"
-        class="rounded-2xl border border-neutral-200 bg-white p-4 transition-colors hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:border-neutral-600 dark:hover:bg-neutral-800"
+        class="rounded-2xl border border-neutral-200 bg-olympus-surface p-4 transition-colors hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:hover:border-neutral-600 dark:hover:bg-neutral-800"
         @click="$emit('prompt', suggestion.prompt)"
       >
         <div class="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">

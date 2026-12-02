@@ -49,7 +49,7 @@
                   :class="[
                     embeddingSource === 'self-hosted' && selectedOllamaModel === model.model
                       ? 'bg-olympus-elevated border-neutral-900 dark:border-white'
-                      : 'bg-white/50 dark:bg-neutral-800/50 border-olympus-border hover:border-olympus-border',
+                      : 'bg-olympus-elevated/50 border-olympus-border hover:border-olympus-border',
                     expandedOllamaModel === model.model && 'rounded-b-none',
                   ]"
                   @click="model.downloaded && ollamaStatus.online ? selectOllamaModel(model.model) : undefined"
@@ -339,7 +339,7 @@
                       :class="[
                         rerankingSource === 'self-hosted' && selectedOllamaRerankModel === model.model
                           ? 'bg-olympus-elevated border-neutral-900 dark:border-white'
-                          : 'bg-white/50 dark:bg-neutral-800/50 border-olympus-border hover:border-olympus-border',
+                          : 'bg-olympus-elevated/50 border-olympus-border hover:border-olympus-border',
                         expandedOllamaRerankModel === model.model && 'rounded-b-none',
                       ]"
                       @click="model.downloaded && ollamaStatus.online ? selectOllamaRerankModel(model.model) : undefined"

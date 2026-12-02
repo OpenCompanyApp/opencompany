@@ -121,7 +121,7 @@
     >
       <div
         v-if="loading"
-        class="absolute inset-0 bg-white/80 dark:bg-neutral-900/80 flex items-center justify-center z-20"
+        class="absolute inset-0 bg-olympus-surface/80 flex items-center justify-center z-20"
       >
         <div class="flex flex-col items-center gap-3">
           <div class="relative">
