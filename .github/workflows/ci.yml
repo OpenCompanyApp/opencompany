@@ -13,9 +13,11 @@ on:
 permissions:
   contents: read
 
+# Every main commit gets a completed run (merges must not cancel the run verifying the
+# previous main commit); branches still cancel superseded runs.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CHATOGRATOR_REF: a2fe13415f5d1229a6c06a8ea04ddc3663c58b01
