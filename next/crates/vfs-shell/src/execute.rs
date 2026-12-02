@@ -14,6 +14,7 @@ mod path_commands;
 mod read;
 mod registry;
 mod search;
+mod transforms;
 
 pub use registry::{Command as RuntimeCommand, CommandContext, CommandHelp, CommandRegistry};
 

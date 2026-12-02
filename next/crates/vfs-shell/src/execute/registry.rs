@@ -374,6 +374,8 @@ static BUILTINS: &[(&str, Builtin)] = &[
     ("tail", Builtin(|cx| file_builtin!(cx, head_tail, false))),
     ("diff", Builtin(|cx| file_builtin!(cx, diff))),
     ("sed", Builtin(|cx| file_builtin!(cx, sed))),
+    ("awk", Builtin(|cx| file_builtin!(cx, awk))),
+    ("jq", Builtin(|cx| file_builtin!(cx, jq))),
     (
         "help",
         Builtin(|cx| discovery::dispatch(cx.commands, cx.name, cx.argv, false)),

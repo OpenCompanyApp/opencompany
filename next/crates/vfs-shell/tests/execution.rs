@@ -610,6 +610,55 @@ fn missing(path: &str) -> ShellError {
 }
 
 #[test]
+fn transform_programs_share_shell_limits() {
+    // An empty awk loop and a jq generator both consume the script budget.
+    for command in ["awk 'BEGIN { for (;;) {} }'", "jq -n '[range(100000)?]'"] {
+        let limits = Limits {
+            max_steps: 10,
+            ..Limits::default()
+        };
+        let error = execute(
+            &mut Memory::new(&json!({})),
+            command,
+            &mut Session::new("/"),
+            limits,
+        )
+        .expect_err("engine work must debit the shell meter");
+        assert!(error.message.contains("step budget"), "{error}");
+    }
+}
+
+#[test]
+fn jq_select_combines_comparisons_and_booleans() {
+    // Exercise comparisons inside select, including not on a piped predicate.
+    let result = execute(
+        &mut Memory::new(&json!({})),
+        "jq -nc '[range(6) | select(. >= 1 and . <= 4 and (. == 2 | not) or . > 4)]'",
+        &mut Session::new("/"),
+        Limits::default(),
+    )
+    .expect("valid jq filter");
+    assert_eq!(result.stdout, "[1,3,4,5]\n");
+}
+
+#[test]
+fn jq_preserves_integer_precision_and_large_integer_inputs() {
+    // Preserve PHP's signed integers and bigint-as-string behavior with
+    // either serde_json number representation in the workspace.
+    let result = execute(
+        &mut Memory::new(&json!({})),
+        r#"jq -c '[.a + 1, .b, .c, .d]' <<< '{"a":9007199254740993,"b":18446744073709551616,"c":-9223372036854775809,"d":{"$serde_json::private::Number":"5"}}'"#,
+        &mut Session::new("/"),
+        Limits::default(),
+    )
+    .expect("valid JSON");
+    assert_eq!(
+        result.stdout,
+        "[9007199254740994,\"18446744073709551616\",\"-9223372036854775809\",{\"$serde_json::private::Number\":\"5\"}]\n"
+    );
+}
+
+#[test]
 fn shell_conformance_ratchet() {
     // Every command case is replayed. A new failure or a stale pending entry
     // fails the test, so the baseline cannot drift in either direction.

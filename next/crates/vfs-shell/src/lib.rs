@@ -3,12 +3,14 @@
 //! The parser consumes a virtual command line and emits inert pipeline values.
 //! It does not consult the host environment, spawn processes, or resolve paths.
 
+mod awk;
 mod budget;
 mod diff;
 mod effect;
 mod error;
 mod execute;
 mod filesystem;
+mod jq;
 mod lexer;
 mod options;
 mod paging;
@@ -20,6 +22,7 @@ mod run_options;
 mod sed;
 mod session;
 mod syntax;
+mod transform;
 
 pub use budget::DisplayBudget;
 pub use diff::{DiffOptions, LineDiff};
