@@ -6,6 +6,7 @@ use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\OpenCompany\OpenCompanyVfs;
 use App\Models\AgentPermission;
 use App\Models\Document;
+use App\Models\DocumentChunk;
 use App\Models\DocumentPermission;
 use App\Models\User;
 use App\Models\Workspace;
@@ -99,6 +100,35 @@ class DocsContractTest extends TestCase
         }
         $this->assertOpenApi($this->getJson($this->base.'/search?query=s'), 'GET', self::COLLECTION.'/search', 422)
             ->assertJsonValidationErrors('query');
+    }
+
+    public function test_document_search_keeps_unindexed_text_matches_alongside_ranked_hits(): void
+    {
+        $author = User::factory()->create();
+        $reader = User::factory()->create();
+        $this->actingAs($author);
+        $literal = $this->createDocument(['title' => 'Draft', 'content' => 'Notes about the lighthouse.'])->json('id');
+        $ranked = $this->createDocument(['title' => 'Harbor navigation'])->json('id');
+        $this->createDocument(['title' => 'Private lighthouse', 'editor_ids' => [$author->id]]);
+
+        // A live index can rank related records before the exact match has
+        // been indexed. Keep both sources and collapse overlapping hits.
+        $index = $this->mock(DocumentIndexingService::class);
+        $index->shouldReceive('search')->andReturn(
+            collect([(new DocumentChunk(['document_id' => $ranked]))->forceFill(['similarity' => 0.9])]),
+            collect([
+                (new DocumentChunk(['document_id' => $ranked]))->forceFill(['similarity' => 0.9]),
+                (new DocumentChunk(['document_id' => $literal]))->forceFill(['similarity' => 0.8]),
+            ]),
+        );
+        $this->actingAs($reader);
+        $url = $this->base.'/search?query=lighthouse';
+        foreach (range(1, 2) as $_) {
+            $this->assertOpenApi($this->getJson($url), 'GET', self::COLLECTION.'/search', 200)
+                ->assertJsonCount(2, 'data')
+                ->assertJsonPath('data.0.id', $literal)
+                ->assertJsonPath('data.1.id', $ranked);
+        }
     }
 
     public function test_content_preconditions_and_version_history_preserve_html(): void

@@ -71,7 +71,8 @@ class Documents
     }
 
     /**
-     * Search the workspace index, with a text-search fallback if embeddings are unavailable.
+     * Return readable literal matches first, then supplement them from the workspace
+     * index. Index lag or an unrelated semantic hit must not hide a text match.
      *
      * @return Collection<int, Document>
      */
@@ -100,22 +101,20 @@ class Documents
             $chunks = collect();
         }
 
+        // Over-fetch before policy filtering so hidden text hits do not
+        // occupy the slots reserved for readable literal matches.
+        $matches = Document::forWorkspace()
+            ->where('is_folder', false)
+            ->where(function ($q) use ($query) {
+                $q->whereLike('title', '%'.$query.'%')
+                    ->orWhereLike('content', '%'.$query.'%');
+            })
+            ->orderByDesc('updated_at')->orderBy('id')
+            ->limit(50)
+            ->get();
+        $literal = $this->readable($actor, $matches)->take(10)->values();
         if ($chunks->isEmpty()) {
-            // Fallback query stays workspace-scoped and excludes folders because
-            // only document content should appear as text search results.
-            // Over-fetch, then drop what the actor may not read: titles and
-            // snippets of unshared documents never leave the server.
-            $matches = Document::forWorkspace()
-                ->where('is_folder', false)
-                ->where(function ($q) use ($query) {
-                    $q->whereLike('title', '%'.$query.'%')
-                        ->orWhereLike('content', '%'.$query.'%');
-                })
-                ->orderByDesc('updated_at')->orderBy('id')
-                ->limit(50)
-                ->get();
-
-            return $this->readable($actor, $matches)->take(10)->values();
+            return $literal;
         }
 
         $docScores = $chunks->groupBy('document_id')
@@ -128,7 +127,10 @@ class Documents
             ->sort(fn (Document $left, Document $right): int => ($docScores->get($right->id, 0) <=> $docScores->get($left->id, 0)) ?: strcmp($left->id, $right->id))
             ->values();
 
-        return $documents->each(fn (Document $doc) => $doc->setAttribute('relevance', (int) round($docScores->get($doc->id, 0) * 100)));
+        $documents->each(fn (Document $doc) => $doc->setAttribute('relevance', (int) round($docScores->get($doc->id, 0) * 100)));
+
+        // Eloquent merges by document ID, retaining literal order for overlaps.
+        return $literal->merge($documents)->take(20)->values();
     }
 
     /**

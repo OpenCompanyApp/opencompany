@@ -1010,7 +1010,7 @@ export interface paths {
         };
         /**
          * Search readable documents by title and content
-         * @description The semantic index ranks up to 20 results. If the index is unavailable or finds no matches, text search returns up to 10 readable results.
+         * @description Up to 10 readable title or content text matches appear first, followed by ranked matches from the semantic index, for up to 20 distinct documents. Text matches remain available when the index is incomplete or unavailable.
          */
         get: operations["searchDocuments"];
         put?: never;
