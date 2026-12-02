@@ -102,7 +102,7 @@ final class GovernedPurge
         assert($responder !== null);
         $result = DB::transaction(function () use ($approval, $status, $responder): bool|string|AuthorizationDenied {
             $workspace = $this->lockWorkspace((string) $approval->workspace_id);
-            $locked = ApprovalRequest::forWorkspace($workspace)->lockForUpdate()->findOrFail($approval->id);
+            $locked = ApprovalRequest::forWorkspace($workspace)->where('type', 'purge')->lockForUpdate()->findOrFail($approval->id);
             if ($locked->status !== 'pending') {
                 return $status === 'approved' && $locked->status === 'approved' && $locked->purge_completed_at === null
                     ? self::FINISH_FILE
@@ -180,7 +180,7 @@ final class GovernedPurge
     {
         $result = DB::transaction(function () use ($approval): bool|AuthorizationDenied {
             $workspace = $this->lockWorkspace((string) $approval->workspace_id);
-            $locked = ApprovalRequest::forWorkspace($workspace)->lockForUpdate()->findOrFail($approval->id);
+            $locked = ApprovalRequest::forWorkspace($workspace)->where('type', 'purge')->lockForUpdate()->findOrFail($approval->id);
             if ($locked->status !== 'approved' || $locked->purge_completed_at !== null) {
                 return false;
             }

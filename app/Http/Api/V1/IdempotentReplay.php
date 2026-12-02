@@ -50,10 +50,7 @@ class IdempotentReplay
      */
     public function runForActor(V1Request $request, string $actorId, string $workspaceId, array $payload, callable $operation, bool $sensitive = false, int $ttlMinutes = 1440): HttpResponse
     {
-        $response = $this->process($request, $actorId, $workspaceId, $payload, $operation, $sensitive, $ttlMinutes);
-        assert($response instanceof HttpResponse);
-
-        return $response;
+        return $this->process($request, $actorId, $workspaceId, $payload, $operation, $sensitive, $ttlMinutes);
     }
 
     /**
@@ -131,7 +128,7 @@ class IdempotentReplay
                     ? Crypt::decryptString($existing->body)
                     : $existing->body;
 
-                /** @var TResponse $response */
+                /** @var TResponse&(JsonResponse|Response) $response */
                 $response = $body === ''
                     ? new Response('', $status, $headers)
                     : new JsonResponse($body, $status, $headers, json: true);

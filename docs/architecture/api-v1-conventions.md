@@ -99,7 +99,7 @@ SPA code that reads download bytes, such as a file preview, calls the typed API 
 
 For files, tables and routines, ordinary DELETE returns 204 after moving the live resource to trash. Normal reads and mutations no longer resolve the trashed resource. The workspace-scoped `GET …/{collection}/trash` returns cursor-paginated trash metadata. `POST …/{id}/restore` restores the same ID and returns 204. `DELETE …/{id}/purge` permanently removes a trash entry and returns 204. The trash commands resolve only trash roots. A folder restore or purge operates on its batch, and separately trashed children retain their own entries.
 
-Files restore to their original folder or to the workspace root if that folder was purged. An original folder still in trash, a name collision, or an unfinished permanent removal yields 409. A failed storage purge can be retried through the same endpoint. Trash lists never issue download capabilities.
+Files restore to their original folder or to the workspace root if that folder was purged. An original folder still in trash, a name collision, or an unfinished permanent removal yields 409. A failed direct storage purge can be retried through the same endpoint. Trash lists never issue download capabilities.
 
 The workspace write permission and preset both apply. Personal and Team allow trash. Company requires approval to move an item to trash. Personal allows direct purge. Team and Company return `202` with `{approval, approval_url, decision_url, approver_roles, watch_channel}`. Send an `Idempotency-Key`. The committed response replays for 24 hours with the same key. Requests for the same trash entry coalesce on one active approval. A direct 204 completes synchronously. A new request for the removed entry receives 404.
 

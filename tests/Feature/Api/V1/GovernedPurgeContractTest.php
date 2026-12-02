@@ -9,6 +9,7 @@ use App\Models\DataTable;
 use App\Models\Routine;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceEvent;
 use App\Models\WorkspaceFile;
 use App\Services\ApprovalExecutionService;
 use App\Services\FileSystemService;
@@ -95,7 +96,7 @@ final class GovernedPurgeContractTest extends TestCase
 
         $this->assertDatabaseMissing($record->getTable(), ['id' => $record->id]);
         $this->assertDatabaseHas('workspace_events', ['type' => $subject.'.purge', 'subject' => $record->id, 'actor_id' => $this->requester->id]);
-        $this->assertSame(1, \App\Models\WorkspaceEvent::where('type', $subject.'.purge')->where('subject', $record->id)->count());
+        $this->assertSame(1, WorkspaceEvent::where('type', $subject.'.purge')->where('subject', $record->id)->count());
         $this->assertDatabaseHas('authorization_ledger_entries', ['action' => 'trash.purged', 'resource_id' => $record->id, 'actor_id' => $this->requester->id]);
     }
 
@@ -162,8 +163,8 @@ final class GovernedPurgeContractTest extends TestCase
             'action' => 'trash.purged', 'resource_id' => $table->id,
             'actor_id' => $this->requester->id, 'on_behalf_of_id' => $principal->id,
         ]);
-        $event = \App\Models\WorkspaceEvent::where('type', 'table.purge')->where('subject', $table->id)->sole();
-        $this->assertSame(['approval_id' => $approval, 'on_behalf_of_id' => $principal->id], $event->payload);
+        $event = WorkspaceEvent::where('type', 'table.purge')->where('subject', $table->id)->sole();
+        $this->assertEquals(['approval_id' => $approval, 'on_behalf_of_id' => $principal->id], $event->payload);
     }
 
     public function test_approval_and_target_are_workspace_scoped_and_stale_after_retrash(): void
@@ -203,6 +204,34 @@ final class GovernedPurgeContractTest extends TestCase
 
         $this->assertSoftDeleted($table);
         $this->readApproval($id)->assertJsonPath('status', 'pending');
+    }
+
+    public function test_approval_counts_and_removes_only_the_folder_trash_batch(): void
+    {
+        $this->workspace->update(['governance_preset' => 'team']);
+        $folder = WorkspaceFile::create([
+            'id' => (string) Str::uuid(), 'workspace_id' => $this->workspace->id,
+            'name' => 'Quarterly files', 'is_folder' => true, 'owner_id' => $this->requester->id,
+        ]);
+        $child = $this->trashed('files');
+        $child->restore();
+        $child->update(['parent_id' => $folder->id]);
+        $independent = $this->trashed('files');
+        $independent->forceFill(['parent_id' => $folder->id])->save();
+        $this->deleteJson($this->url('/files/'.$folder->id))->assertNoContent();
+
+        // The independently trashed child must be preserved, including
+        // its bytes, even though its former parent is in the batch.
+        $approval = $this->purge($folder, 'files', 202)
+            ->assertJsonPath('approval.purge.item_name', 'Quarterly files')
+            ->assertJsonPath('approval.purge.item_count', 2)
+            ->json('approval.id');
+        $this->actingAs(User::factory()->create());
+        $this->decide($approval, 'approved', 200);
+        $this->assertDatabaseMissing('workspace_files', ['id' => $child->id]);
+        $this->assertSoftDeleted($independent);
+        Storage::disk('local')->assertMissing($child->storage_path);
+        Storage::disk('local')->assertExists($independent->storage_path);
     }
 
     public function test_team_file_retry_keeps_the_approved_claim_and_blocks_restore(): void
@@ -248,7 +277,7 @@ final class GovernedPurgeContractTest extends TestCase
         $this->assertFalse($entries[$recent->id]['expired_awaiting_purge_approval']);
         if ($preset === 'personal') {
             $this->assertDatabaseMissing($old->getTable(), ['id' => $old->id]);
-            $this->assertSame(1, \App\Models\WorkspaceEvent::where('type', $subject.'.purge')->where('subject', $old->id)->where('actor_type', 'system')->count());
+            $this->assertSame(1, WorkspaceEvent::where('type', $subject.'.purge')->where('subject', $old->id)->where('actor_type', 'system')->count());
         } else {
             $this->assertSoftDeleted($old);
             $this->assertTrue($entries[$old->id]['expired_awaiting_purge_approval']);

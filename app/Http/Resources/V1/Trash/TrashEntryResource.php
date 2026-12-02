@@ -4,6 +4,8 @@ namespace App\Http\Resources\V1\Trash;
 
 use App\Domain\Trash\Application\TrashPolicy;
 use App\Http\Resources\V1\V1Resource;
+use App\Models\DataTable;
+use App\Models\Routine;
 use App\Models\Workspace;
 use App\Models\WorkspaceFile;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +23,7 @@ final class TrashEntryResource extends V1Resource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        /** @var DataTable|Routine|WorkspaceFile $record */
         $record = $this->resource;
         $approval = $record->purgeApproval;
         $status = $approval?->effectiveStatus();
@@ -34,8 +37,8 @@ final class TrashEntryResource extends V1Resource
             'deleted_at' => self::timestamp($record->deleted_at),
             'purge_in_progress' => $purgeInProgress,
             'expired_awaiting_purge_approval' => $awaitsApproval,
-            'purge_approval_id' => $status === 'pending' || ($status === 'approved' && $approval?->purge_completed_at === null)
-                ? $approval?->id
+            'purge_approval_id' => $approval !== null && ($status === 'pending' || ($status === 'approved' && $approval->purge_completed_at === null))
+                ? $approval->id
                 : null,
         ];
     }
