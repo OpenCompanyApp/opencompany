@@ -2,20 +2,10 @@
 
 use laravel::{http::Method, routing::Router};
 
-use crate::http::handlers::api_v1::integrations::{
-    codex, gateway, mcp, memory, providers, telegram,
-};
+use crate::http::handlers::api_v1::integrations::{codex, gateway, mcp, memory, providers};
 
 /// Register integration routes beneath the authorized workspace prefix.
 pub(super) fn register(router: &mut Router) {
-    router
-        .prefix("/workspaces/{workspace}/telegram")
-        .group(|router| {
-            router.get("/diagnostics", telegram::diagnostics);
-            router.post("/check-health", telegram::health);
-            router.get("/receipts", telegram::receipts);
-            router.get("/deliveries", telegram::deliveries);
-        });
     router.prefix("/workspaces/{workspace}").group(|router| {
         router.get("/memory/settings", memory::show);
         router.patch("/memory/settings", memory::patch);

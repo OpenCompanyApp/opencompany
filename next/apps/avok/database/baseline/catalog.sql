@@ -43,14 +43,18 @@ objects(category, namespace, relation, definition) AS (
     UNION ALL
     SELECT 'constraint', c.namespace, c.relname,
         jsonb_build_array(k.conname,
-            -- A dump/load moves the array cast into each element for this one
-            -- historical check. Compare the two exact equivalent definitions.
-            CASE WHEN c.relname = 'channel_members' AND k.conname = 'channel_members_v2_role_check'
-                THEN replace(
-                    pg_get_constraintdef(k.oid),
-                    $$((ARRAY['admin'::character varying, 'member'::character varying])::text[])$$,
-                    $$(ARRAY[('admin'::character varying)::text, ('member'::character varying)::text])$$
-                )
+            -- Dump/restore can move a cast to text[] into each constant
+            -- array element. Normalize these equivalent forms for known checks.
+            CASE WHEN (c.relname, k.conname) IN (
+                ('channel_members', 'channel_members_v2_role_check'),
+                ('approval_requests', 'approval_requests_status_check'),
+                ('approval_requests', 'approval_requests_type_check'),
+                ('users', 'users_status_check')
+            ) THEN regexp_replace(
+                regexp_replace(pg_get_constraintdef(k.oid),
+                    $$\(\((ARRAY\['[a-z_]+'::character varying(?:, '[a-z_]+'::character varying)*\])\)::text\[\]\)$$,
+                    $$(\1)$$),
+                $$\(('[a-z_]+'::character varying)\)::text$$, $$\1$$, 'g')
                 ELSE pg_get_constraintdef(k.oid)
             END,
             k.convalidated)

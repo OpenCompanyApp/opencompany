@@ -255,8 +255,10 @@ CREATE TABLE public.approval_requests (
     tool_execution_context jsonb,
     channel_id character varying(255),
     workspace_id uuid,
-    CONSTRAINT approval_requests_status_check CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text]))),
-    CONSTRAINT approval_requests_type_check CHECK (((type)::text = ANY (ARRAY[('budget'::character varying)::text, ('action'::character varying)::text, ('spawn'::character varying)::text, ('access'::character varying)::text])))
+    expires_at timestamp(0) without time zone,
+    purge_completed_at timestamp(0) without time zone,
+    CONSTRAINT approval_requests_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'expired'::character varying])::text[]))),
+    CONSTRAINT approval_requests_type_check CHECK (((type)::text = ANY ((ARRAY['budget'::character varying, 'action'::character varying, 'spawn'::character varying, 'access'::character varying, 'purge'::character varying])::text[])))
 );
 
 
@@ -603,7 +605,9 @@ CREATE TABLE public.data_tables (
     created_by character varying(255),
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
-    workspace_id uuid NOT NULL
+    workspace_id uuid NOT NULL,
+    deleted_at timestamp(0) without time zone,
+    purge_approval_id character varying(255)
 );
 
 
@@ -735,7 +739,8 @@ CREATE TABLE public.documents (
     content_format character varying(10) DEFAULT 'markdown'::character varying NOT NULL,
     deleted_at timestamp(0) without time zone,
     deleted_by character varying(255),
-    trash_batch_id character varying(36)
+    trash_batch_id character varying(36),
+    revision uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL
 );
 
 
@@ -951,6 +956,7 @@ CREATE TABLE public.list_templates (
     created_at timestamp(0) without time zone,
     updated_at timestamp(0) without time zone,
     workspace_id uuid NOT NULL,
+    usage_count integer DEFAULT 0 NOT NULL,
     CONSTRAINT task_templates_default_priority_check CHECK (((default_priority)::text = ANY (ARRAY[('low'::character varying)::text, ('medium'::character varying)::text, ('high'::character varying)::text, ('urgent'::character varying)::text])))
 );
 
@@ -1020,7 +1026,7 @@ CREATE TABLE public.mcp_servers (
 
 CREATE TABLE public.message_attachments (
     id character varying(255) NOT NULL,
-    message_id character varying(255) NOT NULL,
+    message_id character varying(255),
     filename character varying(255) NOT NULL,
     original_name character varying(255) NOT NULL,
     mime_type character varying(255) NOT NULL,
@@ -1028,7 +1034,8 @@ CREATE TABLE public.message_attachments (
     url character varying(255) NOT NULL,
     uploaded_by_id character varying(255) NOT NULL,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    channel_id character varying(255)
 );
 
 
@@ -1151,7 +1158,9 @@ CREATE TABLE public.policy_grants (
     granted_by_id character varying(255),
     reason character varying(500),
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    exact_call character varying(64),
+    CONSTRAINT policy_grants_exact_call_check CHECK (((exact_call)::text ~ '^[0-9a-f]{64}$'::text))
 );
 
 
@@ -1206,7 +1215,9 @@ CREATE TABLE public.routines (
     created_by_id character varying(255),
     last_result json,
     created_at timestamp(0) without time zone,
-    updated_at timestamp(0) without time zone
+    updated_at timestamp(0) without time zone,
+    deleted_at timestamp(0) without time zone,
+    purge_approval_id character varying(255)
 );
 
 
@@ -1552,7 +1563,7 @@ CREATE TABLE public.users (
     awaiting_delegation_ids json,
     workspace_id uuid,
     CONSTRAINT users_presence_check CHECK (((presence)::text = ANY (ARRAY[('online'::character varying)::text, ('away'::character varying)::text, ('busy'::character varying)::text, ('offline'::character varying)::text]))),
-    CONSTRAINT users_status_check CHECK (((status)::text = ANY (ARRAY[('idle'::character varying)::text, ('working'::character varying)::text, ('offline'::character varying)::text, ('sleeping'::character varying)::text, ('awaiting_approval'::character varying)::text, ('awaiting_delegation'::character varying)::text]))),
+    CONSTRAINT users_status_check CHECK ((((status)::text = ANY ((ARRAY['idle'::character varying, 'working'::character varying, 'offline'::character varying, 'sleeping'::character varying, 'awaiting_approval'::character varying, 'awaiting_delegation'::character varying])::text[])) OR (((type)::text = 'agent'::text) AND ((status)::text = 'paused'::text)))),
     CONSTRAINT users_type_check CHECK (((type)::text = ANY (ARRAY[('human'::character varying)::text, ('agent'::character varying)::text])))
 );
 
@@ -1660,6 +1671,21 @@ CREATE TABLE public.web_usage_events (
 
 
 --
+-- Name: work_request_replays; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.work_request_replays (
+    scope_hash character varying(64) NOT NULL,
+    payload_hash character varying(64) NOT NULL,
+    body text NOT NULL,
+    expires_at timestamp(0) without time zone NOT NULL,
+    status smallint DEFAULT '201'::smallint NOT NULL,
+    headers json,
+    encrypted_body boolean DEFAULT false NOT NULL
+);
+
+
+--
 -- Name: workspace_disks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1747,7 +1773,9 @@ CREATE TABLE public.workspace_files (
     content_hash character varying(64),
     deleted_at timestamp(0) without time zone,
     deleted_by character varying(255),
-    trash_batch_id character varying(36)
+    trash_batch_id character varying(36),
+    purge_started_at timestamp(0) without time zone,
+    purge_approval_id character varying(255)
 );
 
 
@@ -2739,6 +2767,14 @@ ALTER TABLE ONLY public.workspace_files
 
 
 --
+-- Name: work_request_replays work_request_replays_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.work_request_replays
+    ADD CONSTRAINT work_request_replays_pkey PRIMARY KEY (scope_hash);
+
+
+--
 -- Name: workspace_disks workspace_disks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2962,6 +2998,13 @@ CREATE INDEX app_settings_workspace_id_index ON public.app_settings USING btree 
 
 
 --
+-- Name: approval_expiry; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX approval_expiry ON public.approval_requests USING btree (status, expires_at);
+
+
+--
 -- Name: approval_requests_workspace_id_status_created_at_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3099,6 +3142,13 @@ CREATE INDEX data_table_rows_deleted_at_index ON public.data_table_rows USING bt
 --
 
 CREATE INDEX data_tables_name_trgm_idx ON public.data_tables USING gin (name public.gin_trgm_ops);
+
+
+--
+-- Name: data_tables_workspace_id_deleted_at_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX data_tables_workspace_id_deleted_at_id_index ON public.data_tables USING btree (workspace_id, deleted_at, id);
 
 
 --
@@ -3347,10 +3397,24 @@ CREATE INDEX mcp_servers_workspace_id_index ON public.mcp_servers USING btree (w
 
 
 --
+-- Name: message_attachments_channel_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX message_attachments_channel_id_index ON public.message_attachments USING btree (channel_id);
+
+
+--
 -- Name: messages_content_trgm_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX messages_content_trgm_idx ON public.messages USING gin (content public.gin_trgm_ops);
+
+
+--
+-- Name: messages_effective_time_page_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX messages_effective_time_page_idx ON public.messages USING btree (channel_id, COALESCE(created_at, "timestamp"), id);
 
 
 --
@@ -3400,6 +3464,13 @@ CREATE INDEX routine_script_revisions_workspace_id_index ON public.routine_scrip
 --
 
 CREATE INDEX routines_is_active_next_run_at_index ON public.routines USING btree (is_active, next_run_at);
+
+
+--
+-- Name: routines_workspace_id_deleted_at_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX routines_workspace_id_deleted_at_id_index ON public.routines USING btree (workspace_id, deleted_at, id);
 
 
 --
@@ -3893,6 +3964,41 @@ CREATE INDEX web_usage_events_workspace_id_index ON public.web_usage_events USIN
 
 
 --
+-- Name: work_agent_runs_page; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_agent_runs_page ON public.agent_runs USING btree (workspace_id, created_at, id);
+
+
+--
+-- Name: work_approvals_page; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_approvals_page ON public.approval_requests USING btree (workspace_id, created_at, id);
+
+
+--
+-- Name: work_request_replays_expires_at_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_request_replays_expires_at_index ON public.work_request_replays USING btree (expires_at);
+
+
+--
+-- Name: work_task_steps_page; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_task_steps_page ON public.task_steps USING btree (task_id, created_at);
+
+
+--
+-- Name: work_tasks_page; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX work_tasks_page ON public.tasks USING btree (workspace_id, parent_task_id, created_at, id);
+
+
+--
 -- Name: workspace_disks_workspace_id_is_default_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -3960,6 +4066,13 @@ CREATE INDEX workspace_files_trash_batch_id_index ON public.workspace_files USIN
 --
 
 CREATE INDEX workspace_files_workspace_disk_id_index ON public.workspace_files USING btree (workspace_disk_id);
+
+
+--
+-- Name: workspace_files_workspace_id_deleted_at_id_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX workspace_files_workspace_id_deleted_at_id_index ON public.workspace_files USING btree (workspace_id, deleted_at, id);
 
 
 --
@@ -4555,6 +4668,14 @@ ALTER TABLE ONLY public.llm_usage_events
 
 ALTER TABLE ONLY public.mcp_servers
     ADD CONSTRAINT mcp_servers_workspace_id_foreign FOREIGN KEY (workspace_id) REFERENCES public.workspaces(id) ON DELETE CASCADE;
+
+
+--
+-- Name: message_attachments message_attachments_channel_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.message_attachments
+    ADD CONSTRAINT message_attachments_channel_id_foreign FOREIGN KEY (channel_id) REFERENCES public.channels(id) ON DELETE CASCADE;
 
 
 --

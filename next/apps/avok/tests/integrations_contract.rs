@@ -638,7 +638,7 @@ async fn telegram_log_summaries_exclude_provider_payloads(app: Application) {
         &health,
         "post",
         "/workspaces/{workspace}/telegram/check-health",
-        422,
+        404,
     );
 }
 

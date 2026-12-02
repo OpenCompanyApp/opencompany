@@ -1,10 +1,12 @@
 //! Workspace documents routed through sharing, ancestry and version checks in
 //! the Docs domain. System documents are excluded from this mount.
 
+use std::collections::BTreeMap;
+
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::json;
-use vfs_shell::{Content, Entry, FileKind, ShellError};
+use vfs_shell::{Content, Entry, FileKind, LiteralSearch, ShellError};
 
 use crate::{
     domains::docs::{Create, Documents, Edit, Format, Save, version_token},
@@ -194,6 +196,83 @@ impl Mount for DocsMount {
         let version = version_token(&doc);
         content(path, doc.content.into_bytes(), Some(version), ceiling)
     }
+
+    async fn literal_candidates(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        search: &LiteralSearch,
+    ) -> Result<Vec<Entry>, ShellError> {
+        if matches!(relative, "by-id" | ".trash")
+            || relative.starts_with(".trash/")
+            || search.pattern.trim().chars().count() < 3
+            || search.pattern.len() > 255
+            || search.pattern.contains(['\n', '\r', '\0'])
+        {
+            return Ok(Vec::new());
+        }
+        let docs = service(actor, path).await?;
+        let folder = if relative.is_empty() {
+            None
+        } else {
+            let folder = resolve(&docs, path, relative).await?;
+            if !folder.is_folder {
+                return Ok(Vec::new());
+            }
+            Some(folder.id)
+        };
+        let view = docs
+            .vfs_literal_candidates(
+                folder.as_deref(),
+                &search.pattern,
+                search.ignore_case,
+                search.max_depth,
+                search.max_files,
+            )
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        if view.matching.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut children = BTreeMap::<_, Vec<_>>::new();
+        for doc in &view.headers {
+            children
+                .entry(doc.parent_id.as_deref())
+                .or_default()
+                .push(doc);
+        }
+        let named: BTreeMap<_, _> = children
+            .values()
+            .flat_map(|siblings| siblings.iter().zip(tokens(siblings.iter().copied())))
+            .map(|(doc, token)| (doc.id.as_str(), (*doc, token)))
+            .collect();
+        Ok(view
+            .matching
+            .iter()
+            .filter_map(|id| {
+                let (doc, _) = named.get(id.as_str())?;
+                let mut tail = Vec::new();
+                let mut current = Some(id.as_str());
+                while current != folder.as_deref() {
+                    let (node, token) = named.get(current?)?;
+                    if tail.len() == search.max_depth
+                        || (!search.hidden && node.title.starts_with('.'))
+                    {
+                        return None;
+                    }
+                    tail.push(token.as_str());
+                    current = node.parent_id.as_deref();
+                }
+                let friendly = tail.into_iter().rev().collect::<Vec<_>>().join("/");
+                let mut entry =
+                    document_entry(&format!("{path}/{friendly}"), id, &doc.title, false);
+                entry.name.clone_from(&doc.title);
+                Some(entry)
+            })
+            .collect())
+    }
+
     async fn write(
         &self,
         actor: &Binding<'_>,
@@ -536,7 +615,8 @@ async fn resolve(docs: &Documents, path: &str, relative: &str) -> Result<Documen
     }
 }
 
-fn tokens(rows: &[DocumentHeader]) -> Vec<String> {
+fn tokens<'a>(rows: impl IntoIterator<Item = &'a DocumentHeader>) -> Vec<String> {
+    let rows: Vec<_> = rows.into_iter().collect();
     let slugs: Vec<_> = rows.iter().map(|doc| slug(&doc.title)).collect();
     let mut counts = std::collections::BTreeMap::new();
     for slug in &slugs {
@@ -677,7 +757,7 @@ fn changed(path: &str, doc: Document, status: &'static str) -> Changed {
     }
 }
 
-fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellError> {
+pub(super) fn apply_patch(path: &str, text: &str, source: &str) -> Result<String, ShellError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Patch {
@@ -721,12 +801,36 @@ async fn edit_text(
     edits: &[Anchor],
     preview: bool,
 ) -> Result<Changed, ShellError> {
+    let version = version_token(&doc);
+    let (text, mut summary) = plan_anchors(path, &doc.content, &version, base, edits)?;
+    let mut result = if preview {
+        actor.require_domain_tool("update_document", path).await?;
+        let diff =
+            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
+        summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
+        changed(path, doc, "dry_run")
+    } else if text == doc.content {
+        changed(path, doc, "unchanged")
+    } else {
+        replace(actor, docs, path, doc, text, Some(&version)).await?
+    };
+    result.detail = summary;
+    Ok(result)
+}
+
+/// Resolve ordered exact anchors against the currently authorized bytes.
+pub(super) fn plan_anchors(
+    path: &str,
+    text: &str,
+    version: &str,
+    base: Option<&str>,
+    edits: &[Anchor],
+) -> Result<(String, serde_json::Value), ShellError> {
     if edits.is_empty() || edits.len() > 100 {
         return Err(ShellError::invalid("Supply between 1 and 100 edits."));
     }
-    let version = version_token(&doc);
     let stale = base.is_some_and(|base| base != version);
-    let mut text = doc.content.clone();
+    let mut text = text.to_owned();
     let mut replacements = 0;
     for edit in edits {
         if edit.old_text.is_empty() {
@@ -761,19 +865,7 @@ async fn edit_text(
     if stale {
         summary["stale_base"] = json!(true);
     }
-    let mut result = if preview {
-        actor.require_domain_tool("update_document", path).await?;
-        let diff =
-            vfs_shell::LineDiff::new(doc.content.as_bytes(), text.as_bytes(), Default::default())?;
-        summary["diff"] = json!(String::from_utf8_lossy(&diff.unified(path, path, 3)));
-        changed(path, doc, "dry_run")
-    } else if text == doc.content {
-        changed(path, doc, "unchanged")
-    } else {
-        replace(actor, docs, path, doc, text, Some(&version)).await?
-    };
-    result.detail = summary;
-    Ok(result)
+    Ok((text, summary))
 }
 
 /// Canonical trash IDs remain behind the document read policy. Nested paths

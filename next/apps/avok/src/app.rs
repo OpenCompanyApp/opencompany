@@ -20,11 +20,13 @@ use crate::{
             peer::{PEER_PATH, Peer},
         },
         memory::Defaults as MemoryDefaults,
+        routines::builtins::{BuiltinRegistry, BuiltinRoutine},
         runtime::{
             app_host::{AppHost, DisconnectedCodex, RuntimeDefaults},
             prompt::MemorySource,
             providers::CodexCredentials,
         },
+        telegram::digest,
     },
     http,
     models::accounts::Accounts,
@@ -58,6 +60,8 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let mcp = crate::domains::integrations::mcp::Mcp::from_env(&env)?;
     let memory = crate::domains::integrations::memory::Memory::from_env(&env)?;
     let spa = http::handlers::spa::Spa::from_env(&env)?;
+    let telegram = crate::domains::telegram::settings::TelegramSettings::from_env(&env)?;
+    let telegram_digest: Arc<dyn BuiltinRoutine> = Arc::new(digest::TelegramDigest);
     let client_settings = http::handlers::api_v1::client_config::ClientSettings::from_env(&env);
     let admin_settings =
         crate::domains::workspace_admin::settings::SettingsDefaults::from_env(&env)?;
@@ -94,6 +98,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(memory_defaults)
                 .instance(vault)
                 .instance(file_settings)
+                .instance(telegram)
                 .instance(spa)
                 .instance(client_settings)
                 .instance(admin_settings)
@@ -105,7 +110,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(event_log)
                 .instance(agent_catalog)
                 .instance(code)
-                .instance(crate::domains::routines::builtins::BuiltinRegistry::new([]))
+                .instance(BuiltinRegistry::new([(digest::ROUTINE, telegram_digest)]))
                 .instance(stream_gateway)
                 .instance(Accounts);
             services.singleton(move |_| {
@@ -159,6 +164,17 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                             );
                         });
                     router
+                        .middleware((
+                            laravel::cookie::EncryptCookies::default(),
+                            laravel::session::StartSession,
+                        ))
+                        .group(|router| {
+                            router.get(
+                                "/telegram/link/{token}",
+                                crate::domains::telegram::link::claim,
+                            );
+                        });
+                    router
                         .prefix(crate::domains::agents::avatar::PREFIX)
                         .group(|router| {
                             router.get("/{avatar}", http::handlers::api_v1::agents::avatar);
@@ -184,6 +200,10 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .without_overlapping();
             schedule
                 .command("agent-runs:reconcile")
+                .every_minute()
+                .without_overlapping();
+            schedule
+                .command("telegram:reconcile")
                 .every_minute()
                 .without_overlapping();
             schedule

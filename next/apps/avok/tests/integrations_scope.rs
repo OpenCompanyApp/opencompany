@@ -3,11 +3,7 @@
 use app::models::{
     api_replays::RequestReceipt,
     integrations::{
-        codex::DeviceAttempt,
-        gateway::GatewayKey,
-        mcp::McpServer,
-        settings::ProviderSettings,
-        telegram::{Conversation, Delivery, Interaction, Profile, Receipt},
+        codex::DeviceAttempt, gateway::GatewayKey, mcp::McpServer, settings::ProviderSettings,
     },
     workspace_admin::{
         operations::{Chunk, EmbeddingCache},
@@ -44,11 +40,6 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     let chunk = Uuid::new_v4();
     let document = "scope-document";
     let cache = "scope-cache";
-    let profile = Uuid::new_v4();
-    let receipt = Uuid::new_v4();
-    let delivery = Uuid::new_v4();
-    let conversation = Uuid::new_v4();
-    let interaction = Uuid::new_v4();
 
     laravel::db::query!(
         "INSERT INTO integration_settings (id, workspace_id, integration_id, config)
@@ -103,38 +94,6 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     .insert()
     .await
     .unwrap();
-    laravel::db::query!(
-        "INSERT INTO telegram_integration_profiles (id, workspace_id, integration_setting_id)
-        VALUES ({profile}, {foreign}, {setting})"
-    )
-    .insert()
-    .await
-    .unwrap();
-    laravel::db::query!(
-        "INSERT INTO telegram_update_receipts
-        (id, workspace_id, integration_setting_id, update_id, payload_hash, payload, received_at)
-        VALUES ({receipt}, {foreign}, {setting}, '1', 'hash', '[]'::json, now())"
-    )
-    .insert()
-    .await
-    .unwrap();
-    laravel::db::query!(
-        "INSERT INTO telegram_deliveries (id, workspace_id, integration_setting_id, chat_id)
-        VALUES ({delivery}, {foreign}, {setting}, '1')"
-    )
-    .insert()
-    .await
-    .unwrap();
-    laravel::db::query!(
-        "INSERT INTO telegram_conversations (id, workspace_id, integration_setting_id, chat_id)
-        VALUES ({conversation}, {foreign}, {setting}, '1')"
-    )
-    .insert()
-    .await
-    .unwrap();
-    laravel::db::query!("INSERT INTO telegram_interactions (id, workspace_id, integration_setting_id, token, interaction_type)
-        VALUES ({interaction}, {foreign}, {setting}, 'proof', 'test')").insert().await.unwrap();
-
     let scope = WorkspaceScope::new(local);
     let owner = WorkspaceScope::new(foreign);
     macro_rules! deny {
@@ -170,9 +129,4 @@ async fn integration_models_reject_known_foreign_ids(_app: Application) {
     deny!(Setting, memory.to_string());
     deny!(Chunk, chunk);
     deny!(EmbeddingCache, cache.to_string());
-    deny!(Profile, profile, Profile::health_status, "forged");
-    deny!(Receipt, receipt);
-    deny!(Delivery, delivery);
-    deny!(Conversation, conversation);
-    deny!(Interaction, interaction);
 }

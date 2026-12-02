@@ -6,7 +6,6 @@ pub(crate) mod mcp;
 pub(crate) mod memory;
 mod page;
 pub(crate) mod providers;
-pub(crate) mod telegram;
 
 use laravel::http::Request;
 use serde::de::DeserializeOwned;

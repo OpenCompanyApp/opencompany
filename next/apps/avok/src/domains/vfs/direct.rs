@@ -94,6 +94,21 @@ impl Tool for DirectTool {
     }
 
     fn composed_policy(&self, arguments: &Value) -> Option<ComposedPolicy> {
+        if matches!(self.definition.name.as_str(), "vfs_patch" | "vfs_edit")
+            && let Ok(path) = path_arg(arguments, "path", false)
+            && let Some(area) = super::agents::profile_path(&path)
+        {
+            return Some(ComposedPolicy {
+                name: if area == "identity" {
+                    "update_agent_identity_file"
+                } else {
+                    "vfs_patch"
+                },
+                class: ActionClass::Governance,
+                preview: self.definition.name == "vfs_edit"
+                    && arguments["dry_run"].as_bool() == Some(true),
+            });
+        }
         let class = self.spec().action_class;
         (class != ActionClass::Read && self.definition.name != "vfs_write").then_some(
             ComposedPolicy {
@@ -286,14 +301,16 @@ impl DirectTool {
                 .ok_or_else(|| not_readable(path))?;
             let text = std::str::from_utf8(&page.bytes)
                 .map_err(|_| ShellError::invalid("Expected UTF-8 collection content."))?;
+            let truncated = page.next.is_some();
             let next = page
                 .next
+                .or(page.poll)
                 .map(|next| tokens.seal(next, seen + page.returned))
                 .transpose()?;
             return Ok(json!({
                 "content": text, "bytes": page.bytes.len(), "version": stat.version,
                 "paged_collection": true, "returned": page.returned, "seen_before": seen,
-                "truncated": next.is_some(), "next_cursor": next,
+                "truncated": truncated, "next_cursor": next,
             }));
         }
         if cursor.is_some() {
@@ -366,7 +383,7 @@ impl DirectTool {
                 ""
             };
             command = format!(
-                "{command_name} -rn{insensitive} -- {} {targets}",
+                "{command_name} -Hrn{insensitive} -- {} {targets}",
                 quote(pattern)
             );
         }
@@ -418,22 +435,35 @@ impl DirectTool {
                 "max_files": limits.max_files, "skipped": result.result["skipped"], "truncated": result.truncated,
             }));
         }
-        let matches: Vec<_> = lines.take(limits.max_matches).map(|line| {
-            let mut tail = line;
-            while let Some((_, rest)) = tail.split_once(':') {
-                if let Some((number, text)) = rest.split_once(':')
-                    && let Ok(number) = number.parse::<u64>()
-                {
-                    return json!({"path": &line[..line.len() - rest.len() - 1], "line": number, "text": text});
+        let backend = if result.result["indexed"] == true {
+            "source_index+live"
+        } else {
+            "live"
+        };
+        let matches: Vec<_> = lines
+            .take(limits.max_matches)
+            .map(|line| {
+                let mut tail = line;
+                while let Some((_, rest)) = tail.split_once(':') {
+                    if let Some((number, text)) = rest.split_once(':')
+                        && let Ok(number) = number.parse::<u64>()
+                    {
+                        let path = &line[..line.len() - rest.len() - 1];
+                        let canonical = result.result["canonical_paths"][path]
+                            .as_str()
+                            .unwrap_or(path);
+                        return json!({"path": path, "canonical_path": canonical, "line": number,
+                                  "text": text, "snippet": text, "backend": backend});
+                    }
+                    tail = rest;
                 }
-                tail = rest;
-            }
-            json!({"text": line})
-        }).collect();
+                json!({"text": line})
+            })
+            .collect();
         Ok(json!({
             "pattern": args["pattern"], "paths": paths, "matches": matches, "count": matches.len(),
             "returned": matches.len(), "limit": limits.max_matches, "max_files": limits.max_files,
-            "backend": "shell_walk", "truncated": result.truncated || result.output_truncated,
+            "backend": backend, "truncated": result.truncated || result.output_truncated,
         }))
     }
 
@@ -446,7 +476,7 @@ impl DirectTool {
     ) -> laravel::Result<Value> {
         let start = Instant::now();
         let (path, operation) = operation(&self.definition.name, args).map_err(shell_abort)?;
-        let class = self.spec().action_class.as_str();
+        let class = actor.context.authorized_class().as_str();
         let mode = if args["dry_run"].as_bool() == Some(true) {
             ExecutionMode::DryRun
         } else {

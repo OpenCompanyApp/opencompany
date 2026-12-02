@@ -5,7 +5,7 @@ use std::{io, path::PathBuf};
 use laravel::{
     config::{Env, app::App},
     container::Inject,
-    http::{File, Method, Request, Response, StatusCode},
+    http::{File, Method, Redirect, Request, Response, StatusCode},
 };
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
@@ -84,7 +84,28 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
     {
         return Ok(Response::new(StatusCode::NOT_FOUND));
     }
+    if path == "/telegram/mini-app"
+        && spa.base_path() != "/"
+        && matches!(*request.method(), Method::GET | Method::HEAD)
+    {
+        let query = request
+            .uri()
+            .query()
+            .map(|query| format!("?{query}"))
+            .unwrap_or_default();
+        return Ok(Response::new(Redirect::to(format!(
+            "{}/telegram/mini-app{query}",
+            spa.base_path()
+        ))));
+    }
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
+    // Telegram has its own Vite entry and establishes a signed launch before
+    // opening workspace data. Do not serve the ordinary SPA shell here.
+    let path = if path == "/telegram/mini-app" {
+        "/telegram.html"
+    } else {
+        path
+    };
     let html_navigation = is_navigation(path, request.header("accept"));
     if !matches!(*request.method(), Method::GET | Method::HEAD) {
         return Err(laravel::abort(404));

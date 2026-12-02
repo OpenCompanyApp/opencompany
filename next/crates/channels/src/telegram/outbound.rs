@@ -69,12 +69,13 @@ pub struct BotApiCall {
     pub payload: Value,
 }
 
-/// Webhook health metadata. Raw provider error messages are not retained.
+/// Safe webhook metadata for connection checks and setup. Telegram's error
+/// text and other provider fields never cross the adapter boundary.
 pub struct WebhookStatus {
-    pub url: String,
-    pub pending: u32,
-    pub has_recent_error: bool,
-    pub allowed_updates: Value,
+    /// Valid endpoint URL without credentials, a query, or a fragment.
+    pub url: Option<String>,
+    /// Telegram's reported pending count, when available and in range.
+    pub pending: Option<i32>,
 }
 
 impl Telegram {
@@ -143,21 +144,81 @@ impl Telegram {
         }
     }
 
-    /// Read only the metadata needed to diagnose an existing webhook.
+    /// Return the fields needed to compare and display the registered endpoint.
     pub async fn webhook_status(&self) -> Result<WebhookStatus, Error> {
-        let response = self.api.get_webhook_info().await.map_err(classify_sdk)?;
-        if !response.ok {
+        let info = self
+            .send_json(&BotApiCall {
+                method: "getWebhookInfo",
+                payload: json!({}),
+            })
+            .await
+            .map_err(Failure::into_error)?;
+        if !info.is_object() {
             return Err(Error::InvalidResponse);
         }
-        let info = response.result;
+        let token = self
+            .file_url
+            .path_segments()
+            .and_then(|mut segments| segments.next_back())
+            .and_then(|segment| segment.strip_prefix("bot"));
+        let url = info["url"].as_str().filter(|value| {
+            Url::parse(value).is_ok_and(|url| {
+                matches!(url.scheme(), "http" | "https")
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.query().is_none()
+                    && url.fragment().is_none()
+                    && !value.contains(&self.webhook_secret)
+                    && !token.is_some_and(|token| value.contains(token))
+            })
+        });
         Ok(WebhookStatus {
-            url: info.url,
-            pending: info.pending_update_count,
-            has_recent_error: info
-                .last_error_message
-                .is_some_and(|message| !message.is_empty()),
-            allowed_updates: serde_json::to_value(info.allowed_updates).unwrap_or(Value::Null),
+            url: url.map(str::to_owned),
+            pending: info["pending_update_count"]
+                .as_u64()
+                .and_then(|count| count.try_into().ok()),
         })
+    }
+
+    /// Register the installation's webhook with the configured shared secret.
+    /// The caller authorizes this provider change and selects the public URL.
+    pub async fn register_webhook(&self, url: &Url, updates: &[&str]) -> Result<(), Error> {
+        self.apply_setting(
+            "setWebhook",
+            json!({
+                "url": url.as_str(),
+                "allowed_updates": updates,
+                "secret_token": self.webhook_secret,
+            }),
+        )
+        .await
+    }
+
+    /// Synchronize the application's own command names and help text.
+    pub async fn sync_commands(&self, commands: &[(&str, &str)]) -> Result<(), Error> {
+        let commands: Vec<Value> = commands
+            .iter()
+            .map(|(command, description)| {
+                json!({
+                    "command": command,
+                    "description": description,
+                })
+            })
+            .collect();
+        self.apply_setting("setMyCommands", json!({"commands": commands}))
+            .await
+    }
+
+    async fn apply_setting(&self, method: &'static str, payload: Value) -> Result<(), Error> {
+        let result = self
+            .send_json(&BotApiCall { method, payload })
+            .await
+            .map_err(Failure::into_error)?;
+        if result == Value::Bool(true) {
+            Ok(())
+        } else {
+            Err(Error::InvalidResponse)
+        }
     }
 
     /// Construct the same JSON payload used for delivery. Byte uploads expose

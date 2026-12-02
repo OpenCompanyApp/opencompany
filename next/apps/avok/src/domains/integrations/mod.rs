@@ -6,7 +6,6 @@ pub(crate) mod mcp;
 pub(crate) mod memory;
 pub(crate) mod other_providers;
 pub(crate) mod providers;
-pub(crate) mod telegram;
 
 use laravel::{crypt::Encrypter, http::StatusCode, validation::InvalidInput};
 use opencompany_authz::{Effect, Request};
