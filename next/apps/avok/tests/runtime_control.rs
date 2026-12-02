@@ -697,7 +697,7 @@ mod loop_tests {
                     let receipts = result["receipts"].as_array().expect("batch receipts");
                     assert_eq!(receipts[0]["error_code"], "change_set_aborted");
                     assert_eq!(receipts[1]["error_code"], "permission_denied");
-                    json!({"command": "rm /docs/knowledge/published; ls /docs/knowledge"})
+                    json!({"command": "rm /docs/knowledge/published > /dev/null; ls /docs/knowledge"})
                 }
                 19 => {
                     let result = answers.expect("same-script trash");
