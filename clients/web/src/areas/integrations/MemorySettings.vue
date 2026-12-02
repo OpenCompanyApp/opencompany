@@ -45,7 +45,7 @@
               >
                 <!-- Row (always visible) -->
                 <div
-                  class="flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer"
+                  class="flex items-center gap-1.5 px-2 py-2 rounded-lg border transition-colors cursor-pointer sm:gap-2.5 sm:px-3"
                   :class="[
                     embeddingSource === 'self-hosted' && selectedOllamaModel === model.model
                       ? 'bg-white dark:bg-neutral-800 border-neutral-900 dark:border-white'
@@ -89,8 +89,10 @@
                       class="w-1.5 h-1.5 rounded-full bg-neutral-900 dark:bg-white"
                     />
                   </div>
-                  <span class="flex-1 text-sm font-mono text-neutral-900 dark:text-white truncate">{{ model.model }}</span>
-                  <span v-if="model.model === 'snowflake-arctic-embed2'" class="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 whitespace-nowrap">Recommended</span>
+                  <div class="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2.5">
+                    <span class="max-w-full truncate text-sm font-mono text-neutral-900 dark:text-white sm:flex-1" :title="model.model">{{ model.model }}</span>
+                    <span v-if="model.model === 'snowflake-arctic-embed2'" class="max-w-full truncate rounded bg-amber-100 px-1 py-0.5 text-[9px] font-medium uppercase text-amber-700 sm:px-1.5 sm:text-[10px] sm:tracking-wider dark:bg-amber-900/40 dark:text-amber-400">Recommended</span>
+                  </div>
                   <span class="text-xs text-neutral-400 dark:text-neutral-500 whitespace-nowrap">{{ model.size }}</span>
                   <!-- Downloaded / Ready -->
                   <span v-if="model.downloaded" class="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 whitespace-nowrap">
@@ -98,7 +100,7 @@
                     Ready
                   </span>
                   <!-- Downloading with progress -->
-                  <div v-else-if="pullingModel === model.model" class="flex items-center gap-2 min-w-[140px]">
+                  <div v-else-if="pullingModel === model.model" class="flex items-center gap-2 min-w-[64px] sm:min-w-[140px]">
                     <div class="flex-1 h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full overflow-hidden">
                       <div
                         class="h-full bg-indigo-500 rounded-full transition-all duration-300 ease-out"
@@ -333,7 +335,7 @@
                   >
                     <!-- Row -->
                     <div
-                      class="flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-colors cursor-pointer"
+                      class="flex items-center gap-1.5 px-2 py-2 rounded-lg border transition-colors cursor-pointer sm:gap-2.5 sm:px-3"
                       :class="[
                         rerankingSource === 'self-hosted' && selectedOllamaRerankModel === model.model
                           ? 'bg-white dark:bg-neutral-800 border-neutral-900 dark:border-white'
@@ -377,8 +379,10 @@
                           class="w-1.5 h-1.5 rounded-full bg-neutral-900 dark:bg-white"
                         />
                       </div>
-                      <span class="flex-1 text-sm font-mono text-neutral-900 dark:text-white truncate">{{ model.model }}</span>
-                      <span v-if="model.model.startsWith('dengcao/Qwen3-Reranker-0.6B')" class="text-[10px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 whitespace-nowrap">Recommended</span>
+                      <div class="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2.5">
+                        <span class="max-w-full truncate text-sm font-mono text-neutral-900 dark:text-white sm:flex-1" :title="model.model">{{ model.model }}</span>
+                        <span v-if="model.model.startsWith('dengcao/Qwen3-Reranker-0.6B')" class="max-w-full truncate rounded bg-amber-100 px-1 py-0.5 text-[9px] font-medium uppercase text-amber-700 sm:px-1.5 sm:text-[10px] sm:tracking-wider dark:bg-amber-900/40 dark:text-amber-400">Recommended</span>
+                      </div>
                       <span class="text-xs text-neutral-400 dark:text-neutral-500 whitespace-nowrap">{{ model.size }}</span>
                       <!-- Downloaded / Ready -->
                       <span v-if="model.downloaded" class="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 whitespace-nowrap">
@@ -386,7 +390,7 @@
                         Ready
                       </span>
                       <!-- Downloading with progress -->
-                      <div v-else-if="pullingRerankModel === model.model" class="flex items-center gap-2 min-w-[140px]">
+                      <div v-else-if="pullingRerankModel === model.model" class="flex items-center gap-2 min-w-[64px] sm:min-w-[140px]">
                         <div class="flex-1 h-1.5 bg-neutral-200 dark:bg-neutral-700 rounded-full overflow-hidden">
                           <div
                             class="h-full bg-indigo-500 rounded-full transition-all duration-300 ease-out"
