@@ -1,9 +1,9 @@
 //! Area-owned models and the database access boundary.
 
 pub(crate) mod accounts;
+pub(crate) mod agents;
 pub mod api_replays;
 pub mod changes;
-pub(crate) mod agents;
 pub mod chat;
 pub(crate) mod client_config;
 pub(crate) mod directory_page;

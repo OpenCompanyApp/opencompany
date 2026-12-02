@@ -5,10 +5,13 @@ use std::fmt::Write as _;
 
 use sha2::{Digest, Sha256};
 
+/// Public asset namespace, reserved ahead of SPA navigation.
+pub(crate) const PREFIX: &str = "/agent-avatars";
+
 /// Give a new agent a stable, cacheable asset URL without a filesystem write.
 pub(crate) fn url(seed: &str) -> String {
     format!(
-        "/agent-avatars/{}.svg",
+        "{PREFIX}/{}.svg",
         hex::encode(Sha256::digest(seed.as_bytes()))
     )
 }
@@ -19,7 +22,7 @@ pub(crate) fn svg(asset: &str) -> Option<String> {
         .ok()?
         .try_into()
         .ok()?;
-    let hue = u16::from(digest[0]) * 360 / 256;
+    let hue = u32::from(digest[0]) * 360 / 256;
     let mut svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="22" fill="hsl({hue},35%,14%)"/><g fill="hsl({hue},75%,66%)">"#
     );

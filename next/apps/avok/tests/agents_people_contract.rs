@@ -180,7 +180,9 @@ async fn agent_management_and_replay_use_current_policy_and_scoped_records(app: 
 
     let avatar = created.json()["avatar_url"].as_str().unwrap().to_owned();
     let avatar = app.get(&avatar).await;
-    assert_eq!(avatar.header("content-type").unwrap(), "image/svg+xml");
+    avatar.assert_ok();
+    assert_eq!(avatar.header("content-type"), Some("image/svg+xml"));
+    assert!(avatar.text().starts_with("<svg "));
 
     for (path, template) in [
         (url.clone(), AGENT),

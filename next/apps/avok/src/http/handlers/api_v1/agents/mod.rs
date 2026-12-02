@@ -8,7 +8,7 @@ use axum::{
 };
 use laravel::{
     container::Inject,
-    http::{Created, HeaderMap, IntoResponse, Json, NoContent},
+    http::{Created, HeaderMap, Json, NoContent, Response, StatusCode},
     routing::Params,
 };
 use opencompany_authz::facts::Context;
@@ -297,15 +297,15 @@ pub(crate) async fn overview(
     ))
 }
 
-/// Serve a generated immutable avatar. The asset name contains only a digest.
-pub(crate) async fn avatar(Params(path): Params<AvatarPath>) -> laravel::Result<impl IntoResponse> {
-    let svg = agents::avatar::svg(&path.avatar).ok_or_else(not_found)?;
-    Ok((
-        [
-            ("content-type", "image/svg+xml"),
-            ("x-content-type-options", "nosniff"),
-            ("cache-control", "public, max-age=31536000, immutable"),
-        ],
-        svg,
-    ))
+/// Serve a generated immutable avatar with an explicit media type. Malformed
+/// assets have an empty 404 response, independent of the Accept header.
+pub(crate) async fn avatar(Params(path): Params<AvatarPath>) -> Response {
+    let Some(svg) = agents::avatar::svg(&path.avatar) else {
+        return Response::new(StatusCode::NOT_FOUND);
+    };
+    Response::new(svg).with_headers([
+        ("content-type", "image/svg+xml"),
+        ("x-content-type-options", "nosniff"),
+        ("cache-control", "public, max-age=31536000, immutable"),
+    ])
 }

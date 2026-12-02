@@ -128,10 +128,11 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                                 http::handlers::api_v1::auth::verify_email,
                             );
                         });
-                    router.get(
-                        "/agent-avatars/{avatar}",
-                        http::handlers::api_v1::agents::avatar,
-                    );
+                    router
+                        .prefix(crate::domains::agents::avatar::PREFIX)
+                        .group(|router| {
+                            router.get("/{avatar}", http::handlers::api_v1::agents::avatar);
+                        });
                     router.post(PEER_PATH, http::handlers::api_v1::realtime::peer);
                     router.fallback(http::handlers::spa::serve);
                 });
