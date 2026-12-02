@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Logical agent run state without internal delivery or credential metadata. */
 class AgentRunResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var AgentRunRecord $row */

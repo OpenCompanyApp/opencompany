@@ -50,6 +50,7 @@ class ActivityController extends Controller
                     'channel' => 'chat',
                     'approval' => 'approvals',
                     'agent' => 'agent',
+                    default => throw new \LogicException('Unknown workspace activity subject.'),
                 }.'/'.$row->subject_id,
             ]),
             'total' => $total,

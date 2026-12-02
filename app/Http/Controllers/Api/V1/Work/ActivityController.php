@@ -7,6 +7,8 @@ use App\Domain\Work\Application\WorkspaceActors;
 use App\Http\Requests\V1\Work\ActivityListRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
 use App\Http\Resources\V1\Work\ActivityResource;
+use Illuminate\Pagination\CursorPaginator;
+use stdClass;
 
 /** Reads the workspace timeline with cursor pagination. */
 class ActivityController
@@ -18,6 +20,7 @@ class ActivityController
             $actors->query()->findOrFail($actorId);
         }
 
+        /** @var CursorPaginator<int, stdClass> $page */
         $page = $activity->query($request->actor(), $request->validated())
             ->orderByDesc('occurred_at')->orderByDesc('id')
             ->cursorPaginate($request->limit(), cursor: $request->position('occurred_at'));

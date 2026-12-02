@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Public identity fields used by work lists and detail pages. */
 class WorkActorResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var User $row */

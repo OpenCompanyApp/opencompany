@@ -10,6 +10,7 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 /** Identifies an approval to refresh through the viewer's authorized API. */
 class WorkApprovalChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
+    /** @var array{id: string, workspace_id: string|null, status: string} */
     private array $approval;
 
     public function __construct(ApprovalRequest $approval, private string $action)
@@ -21,6 +22,7 @@ class WorkApprovalChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         ];
     }
 
+    /** @return list<PrivateChannel> */
     public function broadcastOn(): array
     {
         return [new PrivateChannel('workspace.'.$this->approval['workspace_id'].'.approvals')];
@@ -31,6 +33,7 @@ class WorkApprovalChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         return 'approval.updated';
     }
 
+    /** @return array{action: string, approval: array{id: string, workspace_id: string|null, status: string}} */
     public function broadcastWith(): array
     {
         return ['action' => $this->action, 'approval' => $this->approval];

@@ -25,7 +25,7 @@ class ManageApprovals
             ->when($search !== null, fn ($query) => $query->where(fn ($match) => $match
                 ->whereLike('title', '%'.$search.'%')
                 ->orWhereLike('description', '%'.$search.'%')
-                ->orWhereHas('requester', fn ($actor) => $this->actors->constrain($actor)->whereLike('name', '%'.$search.'%'))));
+                ->orWhereIn('requester_id', $this->actors->query()->whereLike('name', '%'.$search.'%')->select('users.id'))));
     }
 
     /** @return array{total: int, pending: int, approved: int, rejected: int} */

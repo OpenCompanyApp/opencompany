@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 /** A single event projected from workspace work records. */
 class ActivityResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $row = $this->resource;

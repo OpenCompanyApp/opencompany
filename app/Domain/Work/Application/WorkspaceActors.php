@@ -14,7 +14,10 @@ class WorkspaceActors
         return $this->constrain(User::query());
     }
 
-    /** @param Builder<User> $query */
+    /**
+     * @param  Builder<User>  $query
+     * @return Builder<User>
+     */
     public function constrain(Builder $query): Builder
     {
         return $query->where(fn ($visible) => $visible

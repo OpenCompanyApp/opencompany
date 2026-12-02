@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** A step and its redacted execution trace. */
 class TaskStepResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var TaskStep $row */

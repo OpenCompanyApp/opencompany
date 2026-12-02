@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Canonical numeric usage metrics independent of the SQL driver's decimal casts. */
 class TokenUsageResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
@@ -27,7 +28,11 @@ class TokenUsageResource extends V1Resource
         ];
     }
 
-    /** Usage rows have the same metric names across every grouping. */
+    /**
+     * Usage rows have the same metric names across every grouping.
+     *
+     * @return array<string, int|float|null>
+     */
     private function bucket(object $row): array
     {
         return [

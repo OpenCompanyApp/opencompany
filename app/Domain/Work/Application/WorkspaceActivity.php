@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Projects historical work records into a workspace timeline. Each lifecycle
@@ -68,7 +69,7 @@ class WorkspaceActivity
         return DB::query()->fromSub($timeline, 'activity');
     }
 
-    /** @param Collection<int, object> $rows */
+    /** @param Collection<int, stdClass> $rows */
     public function addActors(Collection $rows): void
     {
         $actors = $this->actors->query()
@@ -89,6 +90,7 @@ class WorkspaceActivity
                 'approval_rejected' => 'Rejected: ',
                 'message' => 'Sent message in #',
                 'agent_spawned' => 'Agent ',
+                default => throw new \LogicException('Unknown workspace activity type.'),
             };
             $row->description = $prefix.$row->label.($row->type === 'agent_spawned' ? ' was created' : '');
         }

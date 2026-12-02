@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 /** Exposes an approval and its redacted scope preview without its executable context. */
 class ApprovalResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var ApprovalRequest $approval */

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Extends the summary with the trace, runtime context and related work. */
 class TaskDetailResource extends TaskResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Task $task */

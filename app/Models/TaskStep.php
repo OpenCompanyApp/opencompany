@@ -6,11 +6,16 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * TaskStep - Individual steps/actions within a Task
  *
  * Tracks the progress and activity of an agent working on a task.
+ *
+ * @property Carbon|null $started_at
+ * @property Carbon|null $completed_at
+ * @property array<string, mixed>|null $metadata
  */
 class TaskStep extends Model
 {

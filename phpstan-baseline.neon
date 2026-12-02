@@ -1730,12 +1730,6 @@ parameters:
 			path: app/Events/UserPresenceUpdated.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\ActivityController\:\:buildTaskActivity\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/ActivityController.php
-
-		-
 			message: '#^Method App\\Http\\Controllers\\Api\\CalendarEventController\:\:index\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1

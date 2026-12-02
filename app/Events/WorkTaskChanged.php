@@ -18,6 +18,7 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
 
     private string $workspaceId;
 
+    /** @var array{id: string, status: string, title: string, parent_task_id: string|null} */
     private array $task;
 
     public function __construct(Task $task, private string $action)
@@ -31,6 +32,7 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         ];
     }
 
+    /** @return list<PrivateChannel> */
     public function broadcastOn(): array
     {
         return [
@@ -44,6 +46,7 @@ class WorkTaskChanged implements ShouldBroadcast, ShouldDispatchAfterCommit
         return 'task.updated';
     }
 
+    /** @return array{action: string, task: array{id: string, status: string, title: string, parent_task_id: string|null}} */
     public function broadcastWith(): array
     {
         return ['action' => $this->action, 'task' => $this->task];

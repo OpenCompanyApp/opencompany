@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** A task summary suitable for workspace lists and subtask lists. */
 class TaskResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         /** @var Task $row */
@@ -24,7 +25,7 @@ class TaskResource extends V1Resource
             'source' => $row->source,
             'subtask_count' => (int) $row->subtasks_count,
             'step_count' => (int) $row->steps_count,
-            'completed_step_count' => (int) $row->completed_steps_count,
+            'completed_step_count' => (int) $row->getAttribute('completed_steps_count'),
             'agent_id' => $row->agent_id,
             'requester_id' => $row->requester_id,
             'channel_id' => $row->channel_id,

@@ -108,6 +108,9 @@ class TaskController
     /**
      * Translate the older service input keys at one boundary. Runtime jobs and
      * the unversioned API still use those keys until cutover.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
      */
     private function taskInput(array $input): array
     {
@@ -128,7 +131,15 @@ class TaskController
         return $values;
     }
 
-    /** Map domain refusals without disguising unexpected queue/storage errors. */
+    /**
+     * Map domain refusals without disguising unexpected queue/storage errors.
+     *
+     * @template TResult
+     *
+     * @param  callable(): TResult  $operation
+     * @param  array<string, mixed>  $references
+     * @return TResult
+     */
     private function apply(callable $operation, array $references = []): mixed
     {
         try {

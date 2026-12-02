@@ -12,7 +12,10 @@ use Illuminate\Support\Str;
  */
 final class TaskTrace
 {
-    /** @param array<string, mixed>|null $metadata */
+    /**
+     * @param  array<string, mixed>|null  $metadata
+     * @return array<string, mixed>|null
+     */
     public static function step(?array $metadata): ?array
     {
         if (is_array($metadata['code_meta'] ?? null)) {
@@ -36,7 +39,10 @@ final class TaskTrace
         return VfsSecretRedactor::redact($metadata);
     }
 
-    /** @param array<string, mixed>|null $result */
+    /**
+     * @param  array<string, mixed>|null  $result
+     * @return array<string, mixed>|null
+     */
     public static function result(?array $result): ?array
     {
         if (is_array($result['bridge_calls'] ?? null)) {
@@ -61,7 +67,10 @@ final class TaskTrace
         return array_values(array_map(self::snakeKeys(...), array_filter($calls, is_array(...))));
     }
 
-    /** @param array<string, mixed> $record */
+    /**
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
     private static function snakeKeys(array $record): array
     {
         $normalized = [];
