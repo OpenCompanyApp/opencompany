@@ -1,0 +1,73 @@
+# CI for the Laravel for Rust rewrite in next/ (GIN-2776).
+#
+# GitHub-hosted runners on purpose: this repository is public, so Actions minutes are free
+# (owner decision, 2026-12-02; see docs/planning/laravel-rust-rewrite.md, "CI").
+# Actions are pinned by full SHA with a version comment. The toolchain comes from
+# next/rust-toolchain.toml through rustup, which the runner image ships.
+name: Rust (next)
+
+on:
+  push:
+    branches: [main]
+    paths: ['next/**', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
+  pull_request:
+    paths: ['next/**', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: 1
+
+jobs:
+  check:
+    name: fmt, clippy and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        # pgvector on the PostgreSQL major the app targets.
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: avok_ci_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Test databases are numbered copies of this base; the base name ends in _test on purpose.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/avok_ci_test
+    defaults:
+      run:
+        working-directory: next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Detect workspace members
+        id: members
+        run: |
+          if ls -d apps/*/ crates/*/ >/dev/null 2>&1; then echo "any=true" >> "$GITHUB_OUTPUT"; else echo "any=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Toolchain
+        if: steps.members.outputs.any == 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.members.outputs.any == 'true'
+        with:
+          workspaces: next
+      - name: cargo fmt
+        if: steps.members.outputs.any == 'true'
+        run: cargo fmt --all --check
+      - name: cargo clippy
+        if: steps.members.outputs.any == 'true'
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: cargo test
+        if: steps.members.outputs.any == 'true'
+        run: cargo test --workspace --all-targets --locked
