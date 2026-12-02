@@ -1,0 +1,22 @@
+{
+    "id": "1200000000000000004",
+    "application_id": "1100000000000000001",
+    "channel_id": "3400000000000000001",
+    "user": {
+        "id": "3750000000000000001",
+        "username": "iris",
+        "global_name": "Iris & Forge",
+        "avatar": null,
+        "discriminator": "0",
+        "public_flags": 0
+    },
+    "token": "fixture-interaction-token",
+    "version": 1,
+    "locale": "en-US",
+    "type": 2,
+    "data": {
+        "id": "1000000000000000001",
+        "name": "status",
+        "type": 1
+    }
+}

@@ -11,9 +11,10 @@ repository.workspace = true
 workspace = true
 
 [features]
-default = ["telegram", "slack"]
+default = ["telegram", "slack", "discord"]
 slack = ["dep:form_urlencoded", "dep:hex", "dep:hmac", "dep:reqwest", "dep:sha2", "dep:url"]
 telegram = ["dep:base64", "dep:ed25519-dalek", "dep:form_urlencoded", "dep:frankenstein", "dep:hex", "dep:hmac", "dep:pulldown-cmark", "dep:reqwest", "dep:sha2", "dep:subtle", "dep:time", "dep:unicode-width", "dep:url"]
+discord = ["dep:ed25519-dalek", "dep:hex", "dep:reqwest", "dep:subtle", "dep:time", "dep:url"]
 
 [dependencies]
 async-trait = "0.1"

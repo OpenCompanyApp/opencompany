@@ -1,0 +1,65 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_CREATE",
+    "data": {
+        "id": "1300000000000000001",
+        "channel_id": "3100000000000000001",
+        "guild_id": "2900000000000000001",
+        "author": {
+            "id": "3750000000000000001",
+            "username": "iris",
+            "global_name": "Iris & Forge",
+            "avatar": null,
+            "discriminator": "0",
+            "public_flags": 0,
+            "member": {
+                "user": {
+                    "id": "3750000000000000001",
+                    "username": "iris",
+                    "global_name": "Iris & Forge",
+                    "avatar": null,
+                    "discriminator": "0",
+                    "public_flags": 0
+                },
+                "roles": [],
+                "premium_since": null,
+                "pending": false,
+                "nick": null,
+                "mute": false,
+                "deaf": false,
+                "joined_at": "2026-11-02T15:00:00.000000+00:00",
+                "flags": 0
+            }
+        },
+        "content": "Please review **PR #42** ~~today~~ and ping <@!1100000000000000002> in <#3100000000000000001> about ||the delay|| at <t:1796223600:F>",
+        "timestamp": "2026-12-02T15:00:00.000000+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [
+            {
+                "id": "1100000000000000002",
+                "username": "OpenCompany",
+                "global_name": null,
+                "bot": true,
+                "avatar": null,
+                "discriminator": "0",
+                "public_flags": 0
+            }
+        ],
+        "mention_roles": [],
+        "attachments": [],
+        "components": [],
+        "embeds": [],
+        "nonce": "1300000000000000000",
+        "pinned": false,
+        "type": 0,
+        "flags": 0,
+        "message_reference": {
+            "type": 0,
+            "message_id": "1300000000000000000",
+            "channel_id": "3100000000000000001",
+            "guild_id": "2900000000000000001"
+        }
+    }
+}

@@ -1,7 +1,7 @@
 # Channel adapters
 
-`opencompany-channels` is framework-free. The `telegram` feature is enabled
-by default so workspace CI exercises the adapter. Use
+`opencompany-channels` is framework-free. The `telegram`, `slack` and `discord`
+features are enabled by default so workspace CI exercises the adapters. Use
 `default-features = false` for the shared types and trait alone. Construct one
 `Adapter` per selected connection and store every provider ID under that
 connection's namespace.
@@ -92,6 +92,104 @@ into a read-only `auth.test` smoke test.
 [Slack request verification](https://docs.slack.dev/authentication/verifying-requests-from-slack/)
 [Interaction acknowledgements](https://docs.slack.dev/interactivity/handling-user-interaction/)
 [Slack file transfers](https://docs.slack.dev/messaging/working-with-files/)
+## Discord
+
+The adapter is gateway-free by itself: it receives Discord's signed
+interactions over HTTP and sends through the Bot REST API. Regular messages
+and reactions never arrive over HTTP. An app that needs them hosts a gateway
+connection and posts each dispatch back to the webhook endpoint (see
+[Gateway bridge](#discord-gateway-bridge)). Chatogrator ships that bridge as a
+PHP command, so this module implements only its receiving contract.
+
+**Inbound.** Nothing is parsed before `X-Signature-Ed25519` is verified with
+the application's Ed25519 public key over `X-Signature-Timestamp` plus the raw
+body, and the timestamp is within five minutes of the receiving clock. PHP had
+no replay window. The returned response is the acknowledgement Discord expects
+within three seconds: `PING` gets `PONG`, slash commands are deferred with type
+5, components with type 6, and autocomplete gets an empty choice list. Modal
+submits defer with type 6 when attached to a message and type 5 otherwise. Persist the returned events, then send that response.
+
+Slash commands become `Command` events whose text is the typed line, nested
+subcommands included. Buttons and select menus become `Button` events:
+`interaction_id` is the interaction token, the handle follow-ups are
+authorized by; `action` is the `custom_id`; selected values stay in the
+payload. The app must protect the token as a credential in persisted events
+and exclude it from logs. Modal submits have no neutral event and survive as `Provider` events
+with the provider kind `modal_submit`. Attachments become file references
+whose `file_id` is the signed CDN URL. `download` follows only that origin and
+never sends the bot token there.
+
+**Follow-ups.** Deferring a command leaves Discord's "thinking" message. Answer
+it through the token within fifteen minutes: `Outbound::Acknowledge` with the
+token and plain text replaces that message, `edit_original` replaces it with
+any content, and `follow_up` posts a new message. PHP deferred every command
+and then replied with a normal channel message, which left Discord's
+"application did not respond" state behind.
+
+**Outbound.** Calls use `Authorization: Bot …`; follow-up webhooks use the
+interaction token alone. A thread is a channel of its own, so a `Destination`
+that names a `thread` sends to the thread; PHP posted to the parent channel.
+`start_thread` and `create_thread` return such a destination. Reactions
+address a Unicode emoji or `name:id`. Files go up as multipart with a
+`payload_json` part. Text is rendered from semantic content with every
+markup, mention, timestamp and link opener escaped, and every text send
+carries `allowed_mentions` with an empty parse list, so echoed user text
+cannot ping anyone. Cards become one embed with inline fields plus action
+rows: callback buttons use the secondary style and the fallback URL becomes a
+link button. Every embed, button and length limit is checked when the
+operation is prepared, before any request. Link previews are suppressed unless
+`show_link_preview` is set. `Stream` is unsupported.
+
+**Rate limits.** The adapter never sleeps or retries. A 429 becomes
+`Error::RateLimited` with the body's `retry_after`, falling back to
+`Retry-After` or `X-RateLimit-Reset-After`. The latest typed `RateLimit`
+per bucket identifier is available through `rate_limits()`. A bucket
+identifier can be shared across resources. `global_rate_limit()` reports
+the last global 429, including its scope and delay, even without a bucket. An invalid bot token surfaces as `Error::Unauthorized`, so the queue
+can stop: each 401 counts against Discord's invalid-request limit.
+
+### Gateway bridge
+
+The bridge is an app process, one per bot application. It opens
+`wss://gateway.discord.gg/?v=10&encoding=json` and sends `IDENTIFY` with the
+bot token and its intents: `GUILD_MESSAGES` (1 << 9),
+`GUILD_MESSAGE_REACTIONS` (1 << 10) and the privileged `MESSAGE_CONTENT`
+(1 << 15), which must also be enabled in the developer portal. It heartbeats
+at the interval from `HELLO`, with jitter on the first beat. When a heartbeat
+goes unacknowledged or Discord asks it to, it reconnects and `RESUME`s with
+the session id from `READY` and the last sequence number, so Discord replays
+what was missed; after `INVALID_SESSION` it waits one to five seconds. The
+session id and sequence live in memory, so the process restarts cleanly.
+
+For each dispatch it is configured to forward, the bridge posts to the app's
+own webhook endpoint:
+
+```text
+POST <webhook URL>
+X-Gateway-Source: discord-gateway
+X-Gateway-Secret: <the connection's gateway secret>
+
+{ "type": "gateway_event", "event": "MESSAGE_CREATE", "data": { … } }
+```
+
+The adapter checks the secret in constant time and normalizes
+`MESSAGE_CREATE`, `MESSAGE_UPDATE`, `MESSAGE_DELETE`,
+`MESSAGE_REACTION_ADD` and `MESSAGE_REACTION_REMOVE`. Other events are
+acknowledged without events, and a connection without a gateway secret
+rejects every forwarded event. Run the bridge as a trusted internal caller: it
+vouches for having seen real Discord traffic, and the webhook route must stay
+unreachable without the secret.
+
+A gateway dispatch has no delivery id, so receipt keys are derived from the
+content: the message id for creates and deletes, the edit timestamp for edits,
+and message, user and emoji for reactions. They survive the replay after a
+`RESUME`. A reaction key repeats when the same user re-applies the same emoji, so
+callers using these fallback keys should scope reaction receipts to their
+replay window.
+
+[Discord interactions](https://docs.discord.com/developers/interactions/overview)
+[Discord gateway](https://docs.discord.com/developers/events/gateway)
+[Discord rate limits](https://docs.discord.com/developers/topics/rate-limits)
 
 ## Additional modules
 
@@ -101,7 +199,6 @@ required by each provider.
 
 | Module | Inbound verification and acknowledgement | Outbound and capabilities |
 | --- | --- | --- |
-| Discord | Validate the Ed25519 signature from `X-Signature-Ed25519` over `X-Signature-Timestamp` plus the original body. Handle interaction ping and return the appropriate acknowledgement or deferred response within three seconds. Regular messages and reactions arrive over Gateway v10. Authenticate forwarded Gateway events separately and deduplicate by originating event or stable dispatch ID. | Use `Authorization: Bot …` for channel-message, thread, typing and multipart attachment REST calls. Use the interaction token only for follow-up responses. Render text with mention settings and action cards with embeds and components. Preserve snowflakes as strings. |
 | Microsoft Teams | Verify Bot Framework JWTs using the provider's OpenID metadata and rotating signing keys. Validate signature, issuer, app-ID audience, lifetime, channel endorsements and the signed service URL binding before accepting activities. Return synchronous invoke responses where the protocol requires them. Chatogrator's JWT-shaped-token check was a placeholder. | Acquire OAuth client-credentials tokens for `https://api.botframework.com/.default`. Send activities to the verified connector service URL under `/v3/conversations/{id}/activities`. Update with PUT and delete with DELETE on the activity ID. Use Adaptive Cards, including the `application/vnd.microsoft.card.adaptive` attachment type. |
 | Google Chat | Verify Google-signed bearer tokens for the configured audience and sender. For Workspace Events, authenticate the Pub/Sub push identity separately, decode its envelope, and deduplicate by delivery/event ID. Chatogrator's Chat event dispatch and Pub/Sub decoder provide the payload mappings. | Use service-account OAuth with the Chat scope. Address spaces and message/thread resource names as opaque identifiers, and use Chat API create/patch/delete plus `cardsV2` and text fallback. Register for event types that the chosen Chat or Workspace Events integration actually emits. |
 | GitHub | Verify `X-Hub-Signature-256` over raw bytes and deduplicate with `X-GitHub-Delivery`. Normalize issue/PR comments and other events as source events. | The event-source connection may disable sends. Where comment writes are enabled, Chatogrator uses REST issue-comment endpoints with bearer credentials, repo identity plus issue/PR number, and Markdown fallback. |
@@ -119,8 +216,22 @@ under `tests/conformance/telegram/`. Regenerate explicitly with
 The recorder stops at the wire boundary before PHP receipt writes, agent
 dispatch, policy decisions, notification routing, and VFS capture.
 
-Run the suite from `next/` with
-`cargo test -p opencompany-channels --features telegram --locked` and
-`cargo test -p opencompany-channels --features telegram,serde_json/arbitrary_precision --locked`.
-Setting `OPENCOMPANY_TELEGRAM_TEST_BOT_TOKEN` opts into a read-only `getMe`
-smoke test. The standard test suite uses fixture tokens and local responses.
+`tests/Feature/Conformance/DiscordWireTest.php` does the same for
+Chatogrator's Discord adapter, with payloads shaped like Discord's API
+reference: the sodium signature verifier, the webhook entrypoint through a
+real unqueued `Chat`, the text and card renderers, and the Bot REST calls. It
+checks the snapshots under `tests/conformance/discord/`, whose README lists
+the recorded defects and the fixed behavior. Regenerate explicitly with
+`RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`.
+This recorder also stops before PHP dispatch jobs and ChatBridge routing.
+
+Run each adapter's suite from `next/` with
+`cargo test -p opencompany-channels --features telegram --locked`,
+`cargo test -p opencompany-channels --features discord --locked` and the same
+commands with `,serde_json/arbitrary_precision` added. Default features also
+exercise Slack. Setting
+`OPENCOMPANY_TELEGRAM_TEST_BOT_TOKEN`, or `OPENCOMPANY_DISCORD_TEST_BOT_TOKEN`,
+`OPENCOMPANY_DISCORD_TEST_APPLICATION_ID` and
+`OPENCOMPANY_DISCORD_TEST_PUBLIC_KEY`, opts into a read-only `getMe` or
+`GET /users/@me` smoke test. The standard test suite uses fixture tokens and
+local responses.

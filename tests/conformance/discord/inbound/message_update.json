@@ -1,0 +1,49 @@
+{
+    "type": "gateway_event",
+    "event": "MESSAGE_UPDATE",
+    "data": {
+        "id": "1300000000000000001",
+        "channel_id": "3100000000000000001",
+        "guild_id": "2900000000000000001",
+        "author": {
+            "id": "3750000000000000001",
+            "username": "iris",
+            "global_name": "Iris & Forge",
+            "avatar": null,
+            "discriminator": "0",
+            "public_flags": 0,
+            "member": {
+                "user": {
+                    "id": "3750000000000000001",
+                    "username": "iris",
+                    "global_name": "Iris & Forge",
+                    "avatar": null,
+                    "discriminator": "0",
+                    "public_flags": 0
+                },
+                "roles": [],
+                "premium_since": null,
+                "pending": false,
+                "nick": null,
+                "mute": false,
+                "deaf": false,
+                "joined_at": "2026-11-02T15:00:00.000000+00:00",
+                "flags": 0
+            }
+        },
+        "content": "Please review PR #42 **today**",
+        "timestamp": "2026-12-02T15:00:00.000000+00:00",
+        "edited_timestamp": "2026-12-02T15:20:00.000000+00:00",
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "components": [],
+        "embeds": [],
+        "nonce": "1300000000000000000",
+        "pinned": false,
+        "type": 0,
+        "flags": 8
+    }
+}
