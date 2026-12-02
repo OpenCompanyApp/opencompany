@@ -81,6 +81,7 @@ jobs:
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
+      LOG_CHANNEL: stderr
       BROADCAST_CONNECTION: reverb
       REVERB_APP_ID: e2e
       REVERB_APP_KEY: e2e-key
@@ -127,4 +128,7 @@ jobs:
         run: |
           for log in spa-server.log reverb.log; do
             if [[ -f "$log" ]]; then tail -80 "$log"; fi
+          done
+          for context in clients/web/test-results/*/error-context.md; do
+            if [[ -f "$context" ]]; then tail -50 "$context"; fi
           done

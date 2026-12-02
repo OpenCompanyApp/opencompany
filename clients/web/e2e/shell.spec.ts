@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
 const spa = (path: string) => base.replace(/\/$/, '') + path
 
 test('loads the workspace shell, switches workspaces, changes theme and signs out', async ({ page }, testInfo) => {
-    await page.goto(spa('/w/test-workspace/shell'))
+    const entry = await page.goto(spa('/w/test-workspace/shell'))
+    expect(entry?.ok(), `SPA entry returned HTTP ${entry?.status()}`).toBe(true)
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
     await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
     await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
@@ -18,7 +20,7 @@ test('loads the workspace shell, switches workspaces, changes theme and signs ou
     // verify membership refresh before exercising the API-independent switcher.
     await page.getByRole('button', { name: 'Test Workspace' }).click()
     await page.getByRole('link', { name: 'New workspace' }).click()
-    const name = `Second Workspace ${testInfo.project.name}`
+    const name = `Second Workspace ${testInfo.project.name} ${randomUUID().slice(0, 8)}`
     await page.getByLabel('Workspace name').fill(name)
     await page.getByRole('button', { name: 'Create Workspace' }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()

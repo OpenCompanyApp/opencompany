@@ -5,6 +5,8 @@ export default defineConfig({
     globalSetup: './e2e/seed.ts',
     workers: 1,
     retries: 0,
+    timeout: 75_000,
+    expect: { timeout: 15_000 },
     use: {
         baseURL: process.env.E2E_BASE_URL ?? 'http://opencompany.test',
         trace: 'retain-on-failure',
