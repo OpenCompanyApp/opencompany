@@ -2,29 +2,12 @@
 
 namespace Tests\Browser;
 
-use App\Models\Activity;
 use App\Models\User;
 use Laravel\Dusk\Browser;
 use Tests\DuskTestCase;
 
 class AdditionalPagesTest extends DuskTestCase
 {
-
-    /**
-     * Test that the activity page displays.
-     */
-    public function test_activity_page_displays(): void
-    {
-        $user = User::factory()->create();
-        Activity::factory()->count(5)->create(['actor_id' => $user->id]);
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/activity')
-                ->assertSee('Activity');
-        });
-    }
-
     /**
      * Test that the settings page displays.
      */
@@ -106,13 +89,7 @@ class AdditionalPagesTest extends DuskTestCase
             $browser->visit('/chat')
                 ->assertPathIs('/login');
 
-            $browser->visit('/tasks')
-                ->assertPathIs('/login');
-
             $browser->visit('/docs')
-                ->assertPathIs('/login');
-
-            $browser->visit('/approvals')
                 ->assertPathIs('/login');
 
             $browser->visit('/settings')

@@ -12,11 +12,13 @@ import { workspaceLanding } from '@/session/guards'
 import { useWorkspaceRealtime } from '@/realtime/useWorkspaceRealtime'
 import { useAgentRoster } from './useAgentRoster'
 import { navigateToArea } from './nav'
+import { useWorkRealtime } from '@/areas/work/useWorkRealtime'
 
 const route = useRoute()
 const router = useRouter()
 const { workspace, id } = useCurrentWorkspace()
 const { realtime, currentPresence } = useWorkspaceRealtime(id)
+useWorkRealtime(id, realtime)
 const { agents, loading, loadError } = useAgentRoster(id, realtime)
 const { commandPaletteOpen } = useKeyboardShortcuts()
 
@@ -32,7 +34,6 @@ function handlePaletteAction(action: string) {
     const slug = workspace.value.slug
     switch (action) {
         case 'spawn-agent': return navigateToArea(router, 'org', slug)
-        case 'new-task': return navigateToArea(router, 'tasks', slug, { action: 'new' })
         case 'new-channel': return navigateToArea(router, 'chat', slug, { action: 'new-channel' })
         case 'new-document': return navigateToArea(router, 'docs', slug, { action: 'new' })
     }

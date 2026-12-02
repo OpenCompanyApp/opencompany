@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsSecretRedactor;
+use App\Events\WorkApprovalChanged;
 use App\Models\Concerns\BelongsToWorkspace;
 use Database\Factories\ApprovalRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Human approval record for tool execution or access expansion.
@@ -27,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property array<string, mixed>|null $tool_execution_context
  * @property-read User|null $requester
  * @property-read User|null $respondedBy
+ * @property Carbon|null $responded_at
  */
 class ApprovalRequest extends Model
 {
@@ -95,6 +98,12 @@ class ApprovalRequest extends Model
 
             if (! $approval->workspace_id && app()->bound('currentWorkspace')) {
                 $approval->workspace_id = app('currentWorkspace')->id;
+            }
+        });
+
+        static::created(function (self $approval): void {
+            if ($approval->workspace_id !== null) {
+                safeBroadcast(new WorkApprovalChanged($approval, 'created'), 'public approval creation');
             }
         });
     }

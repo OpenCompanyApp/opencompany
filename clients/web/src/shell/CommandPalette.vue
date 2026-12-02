@@ -515,15 +515,6 @@ const commandGroups = computed<CommandGroup[]>(() => {
       icon: 'ph:lightning',
       items: [
         {
-          id: 'action-task',
-          label: 'New Task',
-          description: 'Create a new task',
-          icon: 'ph:plus-circle',
-          iconColor: 'text-neutral-600 dark:text-neutral-200',
-          shortcut: 'N T',
-          action: () => emit('action', 'new-task'),
-        },
-        {
           id: 'action-agent',
           label: 'Spawn Agent',
           description: 'Deploy a new AI agent',

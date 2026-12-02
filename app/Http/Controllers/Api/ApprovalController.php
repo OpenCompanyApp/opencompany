@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
+use App\Domain\Work\Application\ManageApprovals;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovalRequest;
-use App\Models\Channel;
 use App\Models\User;
 use App\Services\ApprovalExecutionService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * Web/API surface for human approval requests in the active workspace.
@@ -70,31 +69,11 @@ class ApprovalController extends Controller
             'toolExecutionContext' => ['prohibited'],
         ]);
 
-        $requester = User::query()
-            ->where('id', $data['requesterId'])
-            ->where('type', 'agent')
-            ->where('workspace_id', workspace()->id)
-            ->firstOrFail();
-
-        $channel = Channel::query()
-            ->where('id', $data['channelId'])
-            ->where('workspace_id', workspace()->id)
-            ->firstOrFail();
-
-        $approval = ApprovalRequest::create([
-            'id' => Str::uuid()->toString(),
-            'workspace_id' => workspace()->id,
-            'type' => $data['type'],
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'requester_id' => $requester->id,
-            'channel_id' => $channel->id,
-            'amount' => $data['amount'] ?? null,
-            'status' => 'pending',
-            'tool_execution_context' => null,
+        return app(ManageApprovals::class)->create([
+            ...$data,
+            'requester_id' => $data['requesterId'],
+            'channel_id' => $data['channelId'],
         ]);
-
-        return $approval->load(['requester', 'channel']);
     }
 
     public function update(Request $request, string $id): mixed

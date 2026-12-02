@@ -37,8 +37,8 @@ class WorkspaceStatusService
         $agentsOnline = $agents->whereIn('status', ['working', 'idle'])->count();
 
         // Current task for each agent
-        $agentList = $agents->map(function (User $agent) {
-            $currentTask = Task::where('agent_id', $agent->id)
+        $agentList = $agents->map(function (User $agent) use ($workspaceId) {
+            $currentTask = Task::where('workspace_id', $workspaceId)->where('agent_id', $agent->id)
                 ->where('status', Task::STATUS_ACTIVE)
                 ->latest('started_at')
                 ->value('title');
@@ -68,10 +68,7 @@ class WorkspaceStatusService
             ->where('status', Task::STATUS_FAILED)
             ->count();
 
-        $pendingApprovals = ApprovalRequest::where('status', 'pending')
-            ->whereHas('channel', function ($q) use ($workspaceId) {
-                $q->where('workspace_id', $workspaceId);
-            })
+        $pendingApprovals = ApprovalRequest::where('workspace_id', $workspaceId)->where('status', 'pending')
             ->count();
 
         $messagesTotal = Message::whereHas('channel', function ($q) use ($workspaceId) {

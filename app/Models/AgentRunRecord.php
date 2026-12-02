@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -21,6 +22,10 @@ use Illuminate\Support\Str;
  * @property string|null $causality_id Workspace causality chain (Domain\Events\Causality)
  * @property int $causality_depth
  * @property string|null $on_behalf_of_user_id Human principal (Domain\Authorization\Application\OnBehalfOf)
+ * @property Carbon|null $started_at
+ * @property Carbon|null $finished_at
+ * @property Carbon|null $cancel_requested_at
+ * @property Carbon|null $heartbeat_at
  */
 class AgentRunRecord extends Model
 {

@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
-use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Agents\Runtime\ApprovedToolReplay;
 use App\Agents\Support\UntrustedContent;
+use App\Agents\Tools\External\Tool as IntegrationTool;
 use App\Agents\Tools\ToolRegistry;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
+use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\Core\VfsTextPatch;
 use App\Domain\Vfs\Events\VfsOperationContext;
@@ -16,6 +17,7 @@ use App\Domain\Vfs\OpenCompany\Approvals\VfsApprovedExecutionContext;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsDirectToolOperation;
 use App\Domain\Vfs\OpenCompany\Approvals\VfsPendingApproval;
 use App\Domain\Vfs\OpenCompany\OpenCompanyVfs;
+use App\Events\WorkApprovalChanged;
 use App\Jobs\AgentRespondJob;
 use App\Models\AgentPermission;
 use App\Models\ApprovalRequest;
@@ -28,7 +30,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Ai\Tools\Request as ToolRequest;
-use App\Agents\Tools\External\Tool as IntegrationTool;
 
 /**
  * Applies approval decisions to pending tool/access requests.
@@ -91,6 +92,7 @@ class ApprovalExecutionService
         }
 
         $approval->refresh();
+        safeBroadcast(new WorkApprovalChanged($approval, 'resolved'), 'public approval resolution');
 
         /** @var User|null $agent */
         $agent = $approval->requester;

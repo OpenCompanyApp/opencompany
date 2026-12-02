@@ -291,6 +291,431 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List root tasks */
+        get: operations["listWorkTasks"];
+        put?: never;
+        /**
+         * Create a manual task
+         * @description The authenticated human is the requester. Runtime source and execution context are server-owned.
+         */
+        post: operations["createWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Get root task counts */
+        get: operations["getWorkTaskCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a task and its execution trace */
+        get: operations["getWorkTask"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a task
+         * @description A queued or running task must be cancelled before it can be deleted.
+         */
+        delete: operations["deleteWorkTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit task metadata
+         * @description Only an unstarted manual task without a run can be reassigned to another agent or channel.
+         */
+        patch: operations["updateWorkTask"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the task lifecycle state
+         * @description A start or resume may queue agent work. Invalid state transitions return conflict.
+         */
+        post: operations["transitionWorkTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List direct subtasks */
+        get: operations["listWorkSubtasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List task steps in execution order */
+        get: operations["listWorkTaskSteps"];
+        put?: never;
+        /** Add a task step */
+        post: operations["createWorkTaskStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}/steps/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+                step: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a task step */
+        get: operations["getWorkTaskStep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a task step */
+        patch: operations["updateWorkTaskStep"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/tasks/{task}/steps/{step}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+                step: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a task step complete */
+        post: operations["completeWorkTaskStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List approval requests */
+        get: operations["listWorkApprovals"];
+        put?: never;
+        /**
+         * Create a descriptive approval request
+         * @description Executable context can only be produced by the trusted runtime.
+         */
+        post: operations["createWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/approvals/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Get approval counts by status */
+        get: operations["getWorkApprovalCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/approvals/{approval}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                approval: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read an approval request */
+        get: operations["getWorkApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/approvals/{approval}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                approval: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject the recorded scope
+         * @description Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. A second decision returns conflict.
+         */
+        post: operations["decideWorkApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List workspace activity
+         * @description Ordered newest first by event time and ID. The since filter includes events at the start of the supplied UTC date. Message activity is limited to channels the caller can read.
+         */
+        get: operations["listWorkActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agent-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List durable agent runs */
+        get: operations["listWorkAgentRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agent-runs/{run}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                run: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a durable agent run */
+        get: operations["getWorkAgentRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agent-runs/{run}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                run: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo changes made by an agent run
+         * @description Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts.
+         */
+        post: operations["revertWorkAgentRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/work-participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List workspace task and activity actors */
+        get: operations["listWorkParticipants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/work-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read workspace work counters and current agent activity */
+        get: operations["getWorkStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/token-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read aggregate workspace token usage
+         * @description The period is a rolling day count ending now, or all available usage. Nullable metrics are unavailable for that grouping.
+         */
+        get: operations["getWorkTokenUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces": {
         parameters: {
             query?: never;
@@ -534,6 +959,406 @@ export interface components {
             password: components["schemas"]["NewPassword"];
             password_confirmation: components["schemas"]["PasswordInput"];
             workspace_name: components["schemas"]["PersonName"];
+        };
+        WorkActor: {
+            id: components["schemas"]["Id"];
+            name: string;
+            avatar: string | null;
+            /** @enum {string} */
+            type: "agent" | "human";
+            status: string | null;
+            agent_type: string | null;
+        };
+        WorkTask: {
+            id: components["schemas"]["Id"];
+            title: string;
+            description: string | null;
+            /** @enum {string} */
+            type: "ticket" | "request" | "analysis" | "content" | "research" | "custom";
+            /** @enum {string} */
+            status: "pending" | "active" | "paused" | "completed" | "failed" | "cancelled";
+            /** @enum {string} */
+            priority: "low" | "normal" | "high" | "urgent";
+            source: string | null;
+            agent_id: components["schemas"]["Id"] | null;
+            requester_id: components["schemas"]["Id"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            list_item_id: components["schemas"]["Id"] | null;
+            parent_task_id: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            due_at: components["schemas"]["Timestamp"] | null;
+            agent: components["schemas"]["WorkActor"] | null;
+            requester: components["schemas"]["WorkActor"] | null;
+            subtask_count: number;
+            step_count: number;
+            completed_step_count: number;
+        };
+        WorkTaskPage: {
+            data: components["schemas"]["WorkTask"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkTaskCreate: {
+            title: string;
+            description?: string | null;
+            /** @enum {string} */
+            type?: "ticket" | "request" | "analysis" | "content" | "research" | "custom";
+            /** @enum {string} */
+            priority?: "low" | "normal" | "high" | "urgent";
+            agent_id?: string | null;
+            channel_id?: string | null;
+            due_at?: components["schemas"]["Timestamp"] | null;
+            parent_task_id?: string | null;
+            list_item_id?: string | null;
+        };
+        WorkTaskCounts: {
+            total: number;
+            pending: number;
+            active: number;
+            completed: number;
+        };
+        WorkCodeError: {
+            type?: string;
+            message?: string;
+            line?: number | null;
+            column?: number | null;
+            suggestion?: string | null;
+            retryable?: boolean;
+            effect_status?: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        WorkBridgeCall: {
+            path?: string;
+            duration_ms?: number;
+            status?: string;
+            error?: string | null;
+            icon?: string | null;
+            name?: string | null;
+            group?: string | null;
+            effect?: string | null;
+            effect_status?: string | null;
+            retryable?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        WorkCodeTrace: {
+            execution_id?: string;
+            profile?: string;
+            output?: string;
+            error?: components["schemas"]["WorkCodeError"] | null;
+            result?: unknown;
+            execution_time_ms?: number | null;
+            cpu_time_ms?: number | null;
+            memory_usage?: number | null;
+            peak_memory_usage?: number | null;
+            bridge_calls?: components["schemas"]["WorkBridgeCall"][];
+        } & {
+            [key: string]: unknown;
+        };
+        WorkStepMetadata: {
+            tool?: string;
+            tool_name?: string;
+            tool_call_id?: string;
+            icon?: string;
+            arguments?: unknown;
+            result?: unknown;
+            code_meta?: components["schemas"]["WorkCodeTrace"] | null;
+            checkpointed?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        WorkTaskStep: {
+            id: components["schemas"]["Id"];
+            task_id: components["schemas"]["Id"];
+            description: string;
+            /** @enum {string} */
+            status: "pending" | "in_progress" | "completed" | "skipped";
+            /** @enum {string} */
+            step_type: "action" | "decision" | "approval" | "sub_task" | "message";
+            metadata: components["schemas"]["WorkStepMetadata"] | unknown[] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+        };
+        WorkAgentRun: {
+            id: components["schemas"]["Id"];
+            task_id: components["schemas"]["Id"];
+            agent_id: components["schemas"]["Id"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            kind: "chat" | "assigned_task" | "routine_agent" | "routine_script" | "subagent";
+            /** @enum {string} */
+            status: "queued" | "running" | "waiting" | "retrying" | "completed" | "failed" | "cancelled";
+            attempt_count: number;
+            max_attempts: number;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            finished_at: components["schemas"]["Timestamp"] | null;
+            cancel_requested_at: components["schemas"]["Timestamp"] | null;
+            heartbeat_at: components["schemas"]["Timestamp"] | null;
+        };
+        WorkTaskDetail: {
+            id: components["schemas"]["Id"];
+            title: string;
+            description: string | null;
+            /** @enum {string} */
+            type: "ticket" | "request" | "analysis" | "content" | "research" | "custom";
+            /** @enum {string} */
+            status: "pending" | "active" | "paused" | "completed" | "failed" | "cancelled";
+            /** @enum {string} */
+            priority: "low" | "normal" | "high" | "urgent";
+            source: string | null;
+            agent_id: components["schemas"]["Id"] | null;
+            requester_id: components["schemas"]["Id"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            list_item_id: components["schemas"]["Id"] | null;
+            parent_task_id: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            updated_at: components["schemas"]["Timestamp"] | null;
+            started_at: components["schemas"]["Timestamp"] | null;
+            completed_at: components["schemas"]["Timestamp"] | null;
+            due_at: components["schemas"]["Timestamp"] | null;
+            agent: components["schemas"]["WorkActor"] | null;
+            requester: components["schemas"]["WorkActor"] | null;
+            subtask_count: number;
+            step_count: number;
+            completed_step_count: number;
+            /** @description Redacted runtime JSON. Shape varies with the tool, run kind or provider. */
+            context: {
+                [key: string]: unknown;
+            } | unknown[] | null;
+            /** @description Redacted runtime JSON. Shape varies with the tool, run kind or provider. */
+            result: {
+                [key: string]: unknown;
+            } | unknown[] | null;
+            channel: {
+                id: components["schemas"]["Id"];
+                name: string;
+            } | null;
+            list_item: {
+                id: components["schemas"]["Id"];
+                title: string;
+            } | null;
+            parent_task: components["schemas"]["WorkTask"] | null;
+            subtasks: components["schemas"]["WorkTask"][];
+            steps: components["schemas"]["WorkTaskStep"][];
+            run: components["schemas"]["WorkAgentRun"] | null;
+        };
+        WorkTaskUpdate: {
+            title?: string;
+            description?: string | null;
+            /** @enum {string} */
+            type?: "ticket" | "request" | "analysis" | "content" | "research" | "custom";
+            /** @enum {string} */
+            priority?: "low" | "normal" | "high" | "urgent";
+            agent_id?: string | null;
+            channel_id?: string | null;
+            due_at?: components["schemas"]["Timestamp"] | null;
+        };
+        WorkTaskTransition: {
+            /** @enum {string} */
+            action: "start" | "pause" | "resume" | "cancel";
+        } | {
+            /** @enum {string} */
+            action: "complete";
+            /** @description Redacted runtime JSON. Shape varies with the tool, run kind or provider. */
+            result?: {
+                [key: string]: unknown;
+            } | unknown[] | null;
+        } | {
+            /** @enum {string} */
+            action: "fail";
+            reason?: string | null;
+        };
+        WorkTaskStepPage: {
+            data: components["schemas"]["WorkTaskStep"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkStepCreate: {
+            description: string;
+            /** @enum {string} */
+            step_type?: "action" | "decision" | "approval" | "sub_task" | "message";
+        };
+        WorkStepUpdate: {
+            description?: string;
+            /** @enum {string} */
+            step_type?: "action" | "decision" | "approval" | "sub_task" | "message";
+        };
+        WorkApproval: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "budget" | "action" | "spawn" | "access";
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected";
+            title: string;
+            description: string | null;
+            amount: number | null;
+            requester_id: components["schemas"]["Id"];
+            requester: components["schemas"]["WorkActor"] | null;
+            responder_id: components["schemas"]["Id"] | null;
+            responder: components["schemas"]["WorkActor"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["Timestamp"] | null;
+            responded_at: components["schemas"]["Timestamp"] | null;
+            source: string | null;
+            subject: string | null;
+            scope: string | null;
+            details: string | null;
+            can_resolve: boolean;
+        };
+        WorkApprovalPage: {
+            data: components["schemas"]["WorkApproval"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkApprovalCreate: {
+            /** @enum {string} */
+            type: "budget" | "action" | "spawn" | "access";
+            title: string;
+            description?: string | null;
+            requester_id: string;
+            channel_id: string;
+            amount?: number | null;
+        };
+        WorkApprovalCounts: {
+            total: number;
+            pending: number;
+            approved: number;
+            rejected: number;
+        };
+        WorkApprovalDecision: {
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+        };
+        WorkActivity: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "message" | "task_completed" | "task_started" | "task_failed" | "approval_needed" | "approval_granted" | "approval_rejected" | "agent_spawned";
+            description: string;
+            actor_id: components["schemas"]["Id"] | null;
+            actor: components["schemas"]["WorkActor"] | null;
+            occurred_at: components["schemas"]["Timestamp"];
+            subject: {
+                /** @enum {string} */
+                type: "task" | "approval" | "channel" | "agent";
+                id: components["schemas"]["Id"];
+                label: string;
+            };
+            amount: number | null;
+        };
+        WorkActivityPage: {
+            data: components["schemas"]["WorkActivity"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkAgentRunPage: {
+            data: components["schemas"]["WorkAgentRun"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkRunReversion: {
+            reverted: number;
+            conflicts: {
+                subject_type: string;
+                subject_id: components["schemas"]["Id"];
+                /** @enum {string} */
+                operation: "created" | "updated" | "deleted" | "restored";
+            }[];
+        };
+        WorkActorPage: {
+            data: components["schemas"]["WorkActor"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkStatus: {
+            agents: {
+                id: components["schemas"]["Id"];
+                name: string;
+                status: string;
+                current_task: string | null;
+            }[];
+            agents_online: number;
+            agents_total: number;
+            tasks_active: number;
+            tasks_completed: number;
+            tasks_today: number;
+            tasks_failed: number;
+            pending_approvals: number;
+            messages_total: number;
+            messages_today: number;
+        };
+        WorkUsageMetrics: {
+            count: number;
+            prompt_tokens: number;
+            completion_tokens: number;
+            cache_read_tokens: number | null;
+            cache_write_tokens: number | null;
+            tool_calls: number | null;
+            avg_generation_time_ms: number | null;
+            avg_tokens_per_second: number | null;
+            estimated_cost_usd: number | null;
+            actual_cost_usd: number | null;
+        };
+        WorkTokenUsage: {
+            summary: components["schemas"]["WorkUsageMetrics"];
+            daily: {
+                /** Format: date */
+                date: string;
+                count: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+                cache_read_tokens: number | null;
+                cache_write_tokens: number | null;
+                tool_calls: number | null;
+                avg_generation_time_ms: number | null;
+                avg_tokens_per_second: number | null;
+                estimated_cost_usd: number | null;
+                actual_cost_usd: number | null;
+            }[];
+            agents: {
+                agent_id: components["schemas"]["Id"];
+                agent_name: string;
+                agent_avatar: string | null;
+                agent_type: string | null;
+                count: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+                cache_read_tokens: number | null;
+                cache_write_tokens: number | null;
+                tool_calls: number | null;
+                avg_generation_time_ms: number | null;
+                avg_tokens_per_second: number | null;
+                estimated_cost_usd: number | null;
+                actual_cost_usd: number | null;
+            }[];
+            models: {
+                model: string | null;
+                provider: string | null;
+                count: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+                cache_read_tokens: number | null;
+                cache_write_tokens: number | null;
+                tool_calls: number | null;
+                avg_generation_time_ms: number | null;
+                avg_tokens_per_second: number | null;
+                estimated_cost_usd: number | null;
+                actual_cost_usd: number | null;
+            }[];
+            sources: {
+                source: string;
+                count: number;
+                prompt_tokens: number;
+                completion_tokens: number;
+                cache_read_tokens: number | null;
+                cache_write_tokens: number | null;
+                tool_calls: number | null;
+                avg_generation_time_ms: number | null;
+                avg_tokens_per_second: number | null;
+                estimated_cost_usd: number | null;
+                actual_cost_usd: number | null;
+            }[];
         };
         WorkspacePage: {
             data: components["schemas"]["WorkspaceSummary"][];
@@ -1157,6 +1982,822 @@ export interface operations {
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
+        };
+    };
+    listWorkTasks: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                /** @description Comma-separated statuses. */
+                status?: string;
+                agent_id?: string;
+                requester_id?: string;
+                channel_id?: string;
+                type?: "ticket" | "request" | "analysis" | "content" | "research" | "custom";
+                priority?: "low" | "normal" | "high" | "urgent";
+                source?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Resource created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTask"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkTaskCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskCounts"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    deleteWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resource deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updateWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTask"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    transitionWorkTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkTaskTransition"];
+            };
+        };
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTask"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkSubtasks: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkTaskSteps: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskStepPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createWorkTaskStep: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkStepCreate"];
+            };
+        };
+        responses: {
+            /** @description Resource created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskStep"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkTaskStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+                step: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskStep"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updateWorkTaskStep: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+                step: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkStepUpdate"];
+            };
+        };
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskStep"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    completeWorkTaskStep: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                task: components["schemas"]["Id"];
+                step: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTaskStep"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkApprovals: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                status?: "pending" | "approved" | "rejected";
+                type?: "budget" | "action" | "spawn" | "access";
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkApprovalPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createWorkApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkApprovalCreate"];
+            };
+        };
+        responses: {
+            /** @description Resource created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkApprovalCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkApprovalCounts"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                approval: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    decideWorkApproval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                approval: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkApproval"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkActivity: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                type?: "message" | "task_completed" | "task_started" | "task_failed" | "approval_needed" | "approval_granted" | "approval_rejected" | "agent_spawned";
+                actor_id?: string;
+                since?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkActivityPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkAgentRuns: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAgentRunPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkAgentRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                run: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAgentRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    revertWorkAgentRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                run: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkRunReversion"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listWorkParticipants: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkActorPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkTokenUsage: {
+        parameters: {
+            query?: {
+                period?: "7" | "30" | "90" | "all";
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkTokenUsage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
         };
     };
     listWorkspaces: {

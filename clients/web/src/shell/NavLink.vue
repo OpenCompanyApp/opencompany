@@ -6,7 +6,8 @@ import { legacyHref, navTarget, type NavItem } from './nav'
 
 const props = defineProps<{ item: NavItem; slug: string; collapsed?: boolean }>()
 const route = useRoute()
-const active = computed(() => route.matched.some(record => record.name === props.item.route && !!props.item.route))
+const active = computed(() => !!props.item.route
+    && (route.meta.navId === props.item.id || route.matched.some(record => record.name === props.item.route)))
 const link = computed(() => props.item.legacy_href !== undefined
     ? { href: legacyHref(props.slug, props.item.legacy_href) }
     : { to: navTarget(props.item, props.slug) })

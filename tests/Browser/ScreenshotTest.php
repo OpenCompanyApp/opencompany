@@ -21,21 +21,9 @@ class ScreenshotTest extends DuskTestCase
                 ->pause(1000)
                 ->screenshot('02_chat')
 
-                ->visit('/tasks')
-                ->pause(1000)
-                ->screenshot('03_tasks')
-
                 ->visit('/docs')
                 ->pause(1000)
                 ->screenshot('04_docs')
-
-                ->visit('/activity')
-                ->pause(1000)
-                ->screenshot('05_activity')
-
-                ->visit('/approvals')
-                ->pause(1000)
-                ->screenshot('06_approvals')
 
                 ->visit('/settings')
                 ->pause(1000)
