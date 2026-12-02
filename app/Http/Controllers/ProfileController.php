@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Accounts\Application\AccountSessions;
+use App\Domain\Accounts\Application\HumanAccounts;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,22 +28,9 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, HumanAccounts $accounts): RedirectResponse
     {
-        $user = $request->user();
-        $nameChanging = ($request->validated()['name'] ?? $user->name) !== $user->name;
-
-        $user->fill($request->validated());
-
-        if ($user->isDirty('email')) {
-            $user->email_verified_at = null;
-        }
-
-        $user->save();
-
-        if ($nameChanging) {
-            app(\App\Services\HumanAvatarService::class)->generate($user);
-        }
+        $accounts->updateProfile($request->user(), $request->validated());
 
         $workspace = app('currentWorkspace');
 
@@ -52,7 +40,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AccountSessions $sessions): RedirectResponse
     {
         $request->validate([
             'password' => ['required', 'current_password'],
@@ -60,12 +48,10 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
-        Auth::logout();
+        $sessions->logout($request);
 
         $user->delete();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
 
         return Redirect::to('/');
     }

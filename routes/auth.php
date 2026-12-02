@@ -47,8 +47,13 @@ Route::middleware('auth')->group(function () {
         ->middleware(['signed', 'throttle:6,1'])
         ->name('verification.verify');
 
+    // Keep already-issued legacy links working while new mail targets the SPA.
+    Route::get('email/verify/{id}/{hash}', [VerifyEmailController::class, 'forSpa'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('spa.verification.verify');
+
     Route::post('email/verification-notification', [EmailVerificationNotificationController::class, 'store'])
-        ->middleware('throttle:6,1')
+        ->middleware('throttle:verification-mail')
         ->name('verification.send');
 
     Route::get('confirm-password', [ConfirmablePasswordController::class, 'show'])

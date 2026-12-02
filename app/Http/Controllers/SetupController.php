@@ -2,70 +2,41 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Accounts\Application\AccountSessions;
+use App\Domain\Accounts\Application\HumanAccounts;
+use App\Domain\Collaboration\Application\BootstrapWorkspace;
 use App\Domain\Collaboration\Application\ProvisionWorkspace;
 use App\Models\User;
-use App\Services\HumanAvatarService;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules;
 
+/** Adapts the account/workspace setup services to the legacy web setup screen. */
 class SetupController extends Controller
 {
-    public function store(Request $request, ProvisionWorkspace $workspaces): RedirectResponse
-    {
-        $isLoggedIn = Auth::check();
+    public function store(
+        Request $request, ProvisionWorkspace $workspaces, BootstrapWorkspace $bootstrap,
+        HumanAccounts $accounts, AccountSessions $sessions,
+    ): RedirectResponse {
+        $user = $request->user();
 
-        // If already logged in, only validate workspace name
-        if ($isLoggedIn) {
-            $request->validate([
-                'workspace_name' => 'required|string|max:255',
-            ]);
+        if ($user !== null) {
+            $validated = $request->validate(['workspace_name' => 'required|string|max:255']);
+            $workspace = $workspaces->create($user, $validated['workspace_name'], Str::slug($validated['workspace_name']));
         } else {
-            // Guard: only allow if no human users exist yet
-            if (User::where('type', 'human')->exists()) {
-                abort(403, 'Setup has already been completed.');
-            }
-
-            $request->validate([
+            abort_unless($accounts->setupRequired(), 403, 'Setup has already been completed.');
+            $validated = $request->validate([
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
                 'password' => ['required', 'confirmed', Rules\Password::defaults()],
                 'workspace_name' => 'required|string|max:255',
             ]);
-        }
 
-        $slug = Str::slug($request->workspace_name);
-        [$user, $workspace] = DB::transaction(function () use ($isLoggedIn, $request, $slug, $workspaces): array {
-            /** @var User $user */
-            $user = $isLoggedIn
-                ? $request->user()
-                : User::create([
-                    'id' => 'h'.Str::random(8),
-                    'name' => $request->name,
-                    'email' => $request->email,
-                    'password' => $request->password,
-                    'type' => 'human',
-                ]);
-
-            $workspace = $workspaces->create(
-                owner: $user,
-                name: $request->workspace_name,
-                slug: $slug,
+            [$user, $workspace] = $bootstrap->create(
+                $validated['name'], $validated['email'], $validated['password'], $validated['workspace_name'],
             );
-
-            return [$user, $workspace];
-        });
-
-        if (! $isLoggedIn) {
-            // Non-database side effects run only after the complete tenant
-            // record set commits successfully.
-            app(HumanAvatarService::class)->generate($user);
-            event(new Registered($user));
-            Auth::login($user);
+            $sessions->start($request, $user);
         }
 
         session(['current_workspace_id' => $workspace->id]);

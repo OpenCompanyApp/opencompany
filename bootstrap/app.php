@@ -1,9 +1,17 @@
 <?php
 
+use App\Http\Api\V1\ApiErrors;
+use App\Http\Middleware\EnsureWorkspaceAdmin;
+use App\Http\Middleware\EnsureWorkspaceWriteAccess;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveWorkspace;
+use App\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
+        then: static function (): void {
+            Route::prefix('api/v1')->middleware(['api', 'throttle:api'])->group(base_path('routes/api_v1.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Invariant: no hard-wired proxy list here. TrustProxies (global
@@ -23,22 +34,22 @@ return Application::configure(basePath: dirname(__DIR__))
         // X-Forwarded-For and dodge IP-keyed rate limits.
 
         $middleware->web(append: [
-            \App\Http\Middleware\HandleInertiaRequests::class,
-            \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+            HandleInertiaRequests::class,
+            AddLinkHeadersForPreloadedAssets::class,
         ], replace: [
-            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class => \App\Http\Middleware\ValidateCsrfToken::class,
+            Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class => ValidateCsrfToken::class,
         ]);
 
         $middleware->statefulApi();
 
         $middleware->alias([
-            'resolve.workspace' => \App\Http\Middleware\ResolveWorkspace::class,
-            'workspace.admin' => \App\Http\Middleware\EnsureWorkspaceAdmin::class,
-            'workspace.writer' => \App\Http\Middleware\EnsureWorkspaceWriteAccess::class,
+            'resolve.workspace' => ResolveWorkspace::class,
+            'workspace.admin' => EnsureWorkspaceAdmin::class,
+            'workspace.writer' => EnsureWorkspaceWriteAccess::class,
         ]);
 
         RedirectIfAuthenticated::redirectUsing(fn () => route('home'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(ApiErrors::render(...));
     })->create();

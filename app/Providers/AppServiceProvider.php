@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Agents\Tools\Providers as ToolProviders;
 use App\Agents\Tools\ToolRegistry;
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Ai\Codex\CodexOAuthService;
 use App\Domain\Ai\Codex\Contracts\CodexTokenStore as CodexTokenStoreContract;
 use App\Domain\Ai\Codex\Stores\EloquentCodexTokenStore;
@@ -30,6 +31,8 @@ use App\Services\Chat\ChatManager;
 use App\Services\CodeExecutionBudget;
 use App\Services\Mcp\McpServerRegistrar;
 use Closure;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
@@ -103,6 +106,8 @@ class AppServiceProvider extends ServiceProvider
         Vite::prefetch(concurrency: 3);
 
         $this->configureRateLimiting();
+        ResetPassword::createUrlUsing(SpaLinks::passwordReset(...));
+        VerifyEmail::createUrlUsing(SpaLinks::emailVerification(...));
 
         $this->app->afterResolving(HttpFactory::class, function (HttpFactory $http): void {
             $this->codeExecutionBudgetFactories ??= new \WeakMap;
@@ -195,6 +200,10 @@ class AppServiceProvider extends ServiceProvider
                 ? Limit::perMinute(max(1, (int) config('rate_limits.api.per_minute')))->by('user:'.$user->getAuthIdentifier())
                 : Limit::perMinute(max(1, (int) config('rate_limits.api.guest_per_minute')))->by('ip:'.$request->ip());
         });
+
+        RateLimiter::for('verification-mail', fn (Request $request): Limit => Limit::perMinute(
+            max(1, (int) config('rate_limits.verification_mail_per_minute')),
+        )->by((string) $request->user()?->getAuthIdentifier()));
 
         // Chat provider webhooks: IP + adapter, so a noisy Slack source cannot
         // exhaust Telegram's budget (and vice versa). Deliberately not keyed by

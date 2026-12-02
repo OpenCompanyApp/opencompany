@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Authorization\Application\AuthorizationService;
+use App\Http\Api\V1\ApiErrors;
 use App\Models\Workspace;
 use Closure;
 use Illuminate\Http\Request;
@@ -55,6 +57,10 @@ class EnsureWorkspaceWriteAccess
             'route' => (string) $request->route()?->uri(),
         ]);
         if (! $decision->allowed()) {
+            if (ApiErrors::applies($request)) {
+                throw new AuthorizationDenied('workspace.write', $decision);
+            }
+
             return response()->json(['message' => $decision->reason, 'error' => $decision->reasonCode], 403);
         }
 

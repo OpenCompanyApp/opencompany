@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,12 @@ class WorkspaceInvitation extends Model
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'inviter_id');
+    }
+
+    /** Return the SPA acceptance link for an invitation notification. */
+    public function acceptanceUrl(): string
+    {
+        return SpaLinks::invitation($this->token);
     }
 
     public function isPending(): bool

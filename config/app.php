@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'version' => env('APP_VERSION', 'dev'),
+
+    'spa_base_path' => env('SPA_BASE_PATH', '/next'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
