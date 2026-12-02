@@ -17,7 +17,7 @@ return [
 
     'version' => env('APP_VERSION', 'dev'),
 
-    'spa_base_path' => env('SPA_BASE_PATH', '/next'),
+    'spa_base_path' => env('SPA_BASE_PATH', '/'),
 
     /*
     |--------------------------------------------------------------------------

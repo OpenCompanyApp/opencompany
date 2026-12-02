@@ -353,7 +353,6 @@ import type { components } from '@/api/schema'
 import Icon from '@/components/shared/Icon.vue'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { useMarkdown } from '@/composables/useMarkdown'
-import { legacyHref, nav } from '@/shell/nav'
 import { useToolCatalog } from '../queries'
 
 type ToolEntry = components['schemas']['DeveloperTool']
@@ -363,10 +362,7 @@ const { renderMarkdown } = useMarkdown()
 const integrationsHref = computed(() => {
   const slug = workspace.value?.slug
   if (!slug) return undefined
-  const destination = nav.find(item => item.id === 'integrations')
-  return destination?.route
-    ? router.resolve({ name: destination.route, params: { ws: slug } }).href
-    : legacyHref(slug, destination?.legacy_href ?? 'integrations')
+  return router.resolve({ name: 'integrations', params: { ws: slug } }).href
 })
 
 interface SidebarItem {

@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Log;
  *   versions and the backend id; parent folders a write created implicitly
  *   get their own `vfs.directory.created`), denied, approval_required (`vfs.approval_requested`) or failed
  *   (`vfs.operation.failed` with the error code). A committed write also
- *   broadcasts VfsObjectChanged.
+ *   dispatches VfsObjectChanged.
  * - Auditing never changes the outcome: sink failures are logged by the sink
  *   and exceptions from the operation are rethrown unchanged.
  */

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const spa = (path: string) => base.replace(/\/$/, '') + path
 
 test('loads the workspace shell, switches workspaces, changes theme and signs out', async ({ page }, testInfo) => {
@@ -58,4 +58,30 @@ test('renders shell and area icons while third-party requests are blocked', asyn
     await expect(page.getByRole('heading', { name: 'Tables', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Tables', exact: true }).locator('svg path')).toBeVisible()
     await expect(page.getByRole('button', { name: 'New Table', exact: true }).locator('svg path')).toBeVisible()
+})
+
+test('root and protected bookmarks use SPA auth and retain the intended page', async ({ page }) => {
+    await page.goto(spa('/'))
+    await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+    await expect(page).toHaveURL(url => url.pathname === spa('/login'))
+
+    // Fixture already has a human and a workspace, so setup and public
+    // registration are closed while existing members can still sign in.
+    for (const path of ['/setup', '/register']) {
+        await page.goto(spa(path))
+        await expect(page).toHaveURL(url => url.pathname === spa('/login'))
+    }
+
+    await page.goto(spa('/w/test-workspace/docs'))
+    await expect(page).toHaveURL(url => url.searchParams.get('redirect') === '/w/test-workspace/docs')
+    await expect(page.getByText('Remember me', { exact: true })).toBeVisible()
+    await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+    await page.getByLabel('Password', { exact: true }).fill('Invalid-fixture-password')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+    await expect(page.getByText(/credentials.*match/i)).toBeVisible()
+
+    await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+    await expect(page).toHaveURL(url => url.pathname === spa('/w/test-workspace/docs'))
+    await expect(page.getByRole('complementary', { name: 'Document list' })).toBeVisible()
 })

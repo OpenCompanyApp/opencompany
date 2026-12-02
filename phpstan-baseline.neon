@@ -780,7 +780,6 @@ parameters:
 			count: 1
 			path: app/Domain/Authorization/Application/AgentPermissionResolver.php
 
-
 		-
 			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
@@ -1604,61 +1603,6 @@ parameters:
 			path: app/Domain/Work/Application/ManageTasks.php
 
 		-
-			message: '#^Method App\\Http\\Controllers\\Api\\CalendarEventController\:\:index\(\) has no return type specified\.$#'
-			identifier: missingType.return
-			count: 1
-			path: app/Http/Controllers/Api/CalendarEventController.php
-
-
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\FileController\:\:formatFile\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Http/Controllers/Api/FileController.php
-
-		-
-			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
-			identifier: method.nonObject
-			count: 2
-			path: app/Http/Controllers/Api/IntegrationController.php
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-		-
-			message: '#^Method App\\Http\\Controllers\\Api\\UserController\:\:findWorkspaceUser\(\) should return App\\Models\\User but returns Illuminate\\Database\\Eloquent\\Model&object\{pivot\: Illuminate\\Database\\Eloquent\\Relations\\Pivot\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Http/Controllers/Api/UserController.php
-
-		-
-			message: '#^Parameter \#1 \$items of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\User\>\:\:merge\(\) expects iterable\<\(int\|string\), App\\Models\\User\>, Illuminate\\Database\\Eloquent\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Http/Controllers/Api/UserController.php
-
-		-
 			message: '#^Call to function abort_if\(\) with true and 404 will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -1687,18 +1631,6 @@ parameters:
 			identifier: identical.alwaysTrue
 			count: 1
 			path: app/Http/Controllers/TelegramLinkController.php
-
-		-
-			message: '#^Method App\\Http\\Middleware\\ResolveWorkspace\:\:resolve\(\) has parameter \$user with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Http/Middleware/ResolveWorkspace.php
-
-		-
-			message: '#^Method App\\Http\\Middleware\\ValidateCsrfToken\:\:shouldSkipLocalNgrokLogin\(\) has parameter \$request with no type specified\.$#'
-			identifier: missingType.parameter
-			count: 1
-			path: app/Http/Middleware/ValidateCsrfToken.php
 
 		-
 			message: '#^Method App\\Jobs\\AgentRespondJob\:\:middleware\(\) return type has no value type specified in iterable type array\.$#'
@@ -1879,7 +1811,6 @@ parameters:
 			identifier: missingType.generics
 			count: 1
 			path: app/Models/Workspace.php
-
 
 		-
 			message: '#^Method App\\Models\\WorkspaceDisk\:\:toSafeArray\(\) return type has no value type specified in iterable type array\.$#'

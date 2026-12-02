@@ -3,7 +3,6 @@
 namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
-use App\Events\TaskUpdated;
 use App\Events\WorkApprovalChanged;
 use App\Models\DirectMessage;
 use App\Events\WorkTaskChanged;
@@ -416,7 +415,7 @@ class WorkContractTest extends TestCase
         $this->actingAs($participant);
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id]);
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: ['{approval}' => $approval->id]);
-        foreach ([new TaskUpdated($task), new WorkTaskChanged($task), new WorkApprovalChanged($approval)] as $event) {
+        foreach ([new WorkTaskChanged($task), new WorkApprovalChanged($approval)] as $event) {
             $this->assertSame(['refresh' => true], $event->broadcastWith());
         }
     }

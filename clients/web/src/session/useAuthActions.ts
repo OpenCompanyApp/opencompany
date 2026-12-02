@@ -12,7 +12,15 @@ export function useAuthActions() {
     async function signedIn(session: components['schemas']['Me'], workspace?: string) {
         await runtime.queries.cancelQueries({ queryKey: sessionKey })
         runtime.queries.setQueryData(sessionKey, session)
-        await router.replace(workspace ? workspaceLanding(workspace) : safeRedirect(route.query.redirect) ?? sessionLanding(session))
+        const target = safeRedirect(route.query.redirect)
+        // These handoffs are server endpoints. The browser must issue the HTTP
+        // request after sign-in so the server can authorize the action.
+        if (!workspace && target && (/^\/(?:email\/verify|verify-email|telegram\/link)\//.test(target)
+            || /^\/api\/files\/[^/]+\/download(?:\?|$)/.test(target))) {
+            window.location.replace(target)
+            return
+        }
+        await router.replace(workspace ? workspaceLanding(workspace) : target ?? sessionLanding(session))
     }
 
     async function signedOut() {

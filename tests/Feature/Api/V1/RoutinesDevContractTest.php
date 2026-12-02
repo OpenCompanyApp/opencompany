@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Api\V1;
 
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Jobs\RunRoutineJob;
 use App\Models\Routine;
 use App\Models\Task;
@@ -10,7 +9,6 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -70,26 +68,6 @@ class RoutinesDevContractTest extends TestCase
             WorkspaceMember::where('workspace_id', $this->workspace->id)
                 ->where('user_id', $human->id)->update(['role' => 'viewer']);
             $this->contract($method, $template, $path, 403)->assertJsonPath('code', 'role_read_only');
-        }
-    }
-
-    public function test_legacy_pages_redirect_to_the_configured_spa_and_keep_bookmark_queries(): void
-    {
-        $this->actingAs(User::factory()->create());
-        config(['app.spa_base_path' => '/preview/']);
-        $version = app(HandleInertiaRequests::class)->version(Request::create('/'));
-
-        foreach ([
-            '/routines',
-            '/routines/create',
-            '/routines/example/edit',
-            '/developer/tools',
-            '/developer/code-console',
-        ] as $path) {
-            $bookmark = '/w/'.$this->workspace->slug.$path.'?source=old%2Fbookmark&tag=one&tag=two';
-            $this->get($bookmark)->assertStatus(302)->assertHeader('Location', '/preview'.$bookmark);
-            $this->get($bookmark, ['X-Inertia' => 'true', 'X-Inertia-Version' => $version ?? ''])
-                ->assertStatus(409)->assertHeader('X-Inertia-Location', '/preview'.$bookmark);
         }
     }
 

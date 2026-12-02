@@ -29,7 +29,7 @@ trait BelongsToWorkspace
     public function scopeForWorkspace(Builder $query, ?Workspace $workspace = null): Builder
     {
         if (! $workspace && ! app()->bound('currentWorkspace')) {
-            throw new \RuntimeException('No workspace context. Ensure ResolveWorkspace middleware is active.');
+            throw new \RuntimeException('No workspace context. Provide the workspace explicitly or bind it for this request.');
         }
 
         $ws = $workspace ?? app('currentWorkspace');

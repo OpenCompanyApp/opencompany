@@ -74,6 +74,189 @@ async fn approval_decisions_are_scoped_and_claimed_once(app: Application) {
     openapi::assert_response(&response, "post", PATH, 409);
 }
 
+/// A wider exception is created in the same commit as the human answer and
+/// uses only the server's pinned call, even when the approval is raced or retried.
+#[laravel::test]
+async fn approval_scope_pins_one_call_and_denies_widening_for_purge(app: Application) {
+    let workspace = Uuid::new_v4();
+    identity::actor_in_workspace("scope-approver", workspace, "approver")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO users (id, name, type, workspace_id) VALUES ('scope-agent', 'Agent', 'agent', {workspace})"
+    ).insert().await.unwrap();
+
+    let task = Uuid::new_v4();
+    let run = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO tasks (id, workspace_id, title, requester_id) VALUES ({task}, {workspace}, 'Task', 'scope-approver')"
+    ).insert().await.unwrap();
+    laravel::db::query!(
+        "INSERT INTO agent_runs (id, workspace_id, task_id, kind, agent_id)
+         VALUES ({run}, {workspace}, {task}, 'assigned_task', 'scope-agent')"
+    )
+    .insert()
+    .await
+    .unwrap();
+
+    let pin = "a".repeat(64);
+    let expired = "2001-01-01T00:00:00Z";
+    let future = "2099-01-01T00:00:00Z";
+    for (class, choice, expiry, expected) in [
+        ("purge", "always", None, 422),
+        ("exposure_widening", "always", None, 422),
+        ("structural", "always", None, 422),
+        ("external_send", "until", Some(expired), 422),
+        ("external_send", "once", None, 200),
+        ("external_send", "run", None, 200),
+        ("external_send", "task", None, 200),
+        ("external_send", "until", Some(future), 200),
+        ("external_send", "always", None, 200),
+    ] {
+        let id = Uuid::new_v4().to_string();
+        let data = json!({
+            "runtime": {"run_id":run, "surface":"provider", "sequence":"1", "signature":"old"},
+            "pin": {"tool":"scope_tool","action_class":class,"digest":pin},
+        })
+        .to_string();
+        laravel::db::query!(
+            "INSERT INTO approval_requests (id, workspace_id, title, description, type, requester_id, tool_execution_context, created_at)
+             VALUES ({id}, {workspace}, 'Review', '', 'action', 'scope-agent', CAST({data} AS JSON), now())"
+        ).insert().await.unwrap();
+        let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
+        let mut body = json!({"decision":"approved","scope":choice});
+        if let Some(expiry) = expiry {
+            body["expires_at"] = json!(expiry);
+        }
+        let answer = acting(app.post(&path), "scope-approver")
+            .json(body.clone())
+            .await;
+        assert_work(&answer, "post", "/approvals/{approval}/decide", expected);
+        if expected == 200 {
+            assert_eq!(answer.json()["scope"], choice);
+            acting(app.post(&path), "scope-approver")
+                .json(body)
+                .await
+                .assert_status(409);
+        }
+    }
+
+    // GIN-2877 parity: a time-limited exception needs a UTC `Z` expiry. Missing, numeric
+    // offset and lowercase-z values all fail on `expires_at` with the shared message, and
+    // the approval stays pending so a corrected request can still resolve it.
+    let id = Uuid::new_v4().to_string();
+    let data = json!({
+        "runtime": {"run_id":run, "surface":"provider", "sequence":"1", "signature":"old"},
+        "pin": {"tool":"scope_tool","action_class":"external_send","digest":pin},
+    })
+    .to_string();
+    laravel::db::query!(
+        "INSERT INTO approval_requests (id, workspace_id, title, description, type, requester_id, tool_execution_context, created_at)
+         VALUES ({id}, {workspace}, 'Review', '', 'action', 'scope-agent', CAST({data} AS JSON), now())"
+    ).insert().await.unwrap();
+    let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
+    for expiry in [
+        None,
+        Some(json!("2099-01-01T02:00:00+02:00")),
+        Some(json!("2099-01-01T00:00:00z")),
+        Some(json!(4_102_444_800_u64)),
+    ] {
+        let mut body = json!({"decision":"approved","scope":"until"});
+        if let Some(expiry) = expiry {
+            body["expires_at"] = expiry;
+        }
+        let answer = acting(app.post(&path), "scope-approver").json(body).await;
+        assert_work(&answer, "post", "/approvals/{approval}/decide", 422);
+        assert_eq!(
+            answer.json()["errors"]["expires_at"][0],
+            "Enter an RFC 3339 expiry."
+        );
+    }
+
+    let grants = laravel::db::query!(
+        "SELECT COUNT(*) FROM policy_grants WHERE workspace_id = {workspace} AND agent_id = 'scope-agent' AND exact_call = {pin}
+         AND ((scope = 'run' AND run_id = {run}) OR (scope = 'task' AND task_id = {task})
+           OR (scope = 'until' AND expires_at > now()) OR scope = 'always')"
+    ).scalar::<i64>().await.unwrap();
+    assert_eq!(grants, Some(4));
+}
+
+/// Imported sends must pass both the current tool rule and the current
+/// channel policy for the stamped human. A duplicate answer cannot post twice.
+#[laravel::test]
+async fn imported_php_approval_rechecks_the_tool_and_represented_human(app: Application) {
+    let workspace = Uuid::new_v4();
+    let foreign = Uuid::new_v4();
+    for (actor, tenant, role) in [
+        ("import-approver", workspace, "approver"),
+        ("import-human", workspace, "member"),
+        ("import-former", foreign, "member"),
+    ] {
+        identity::actor_in_workspace(actor, tenant, role)
+            .await
+            .unwrap();
+    }
+    let agent = Uuid::new_v4().to_string();
+    let channel = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO users (id,name,type,workspace_id) VALUES ({agent},'Agent','agent',{workspace})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO channels (id,workspace_id,name,type) VALUES ({channel},{workspace},'Imported','public')"
+    ).insert().await.unwrap();
+    for (principal, deny, expected) in [
+        ("import-human", false, "posted"),
+        ("import-former", false, "denied"),
+        ("import-human", true, "denied"),
+    ] {
+        if deny {
+            let rule = Uuid::new_v4().to_string();
+            laravel::db::query!(
+                "INSERT INTO agent_permissions (id,agent_id,scope_type,scope_key,permission)
+                 VALUES ({rule},{agent},'tool','send_channel_message','deny')"
+            )
+            .insert()
+            .await
+            .unwrap();
+        }
+        let id = Uuid::new_v4().to_string();
+        let data = json!({
+            "tool_slug":"send_channel_message",
+            "parameters":{"channelId":channel, "content":id},
+            "on_behalf_of_user_id":principal,
+        })
+        .to_string();
+        laravel::db::query!(
+            "INSERT INTO approval_requests (id,workspace_id,type,title,description,requester_id,channel_id,tool_execution_context)
+             VALUES ({id},{workspace},'action','Imported review','',{agent},{channel},CAST({data} AS JSON))"
+        ).insert().await.unwrap();
+        let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}/decide");
+        let body = json!({"decision":"approved"});
+        let first = acting(app.post(&path), "import-approver")
+            .json(body.clone())
+            .await;
+        assert_work(&first, "post", "/approvals/{approval}/decide", 200);
+        let disposition = laravel::db::query!(
+            "SELECT tool_execution_context->'execution'->>'disposition' FROM approval_requests WHERE id = {id}"
+        ).scalar::<String>().await.unwrap();
+        assert_eq!(disposition.as_deref(), Some(expected));
+        acting(app.post(&path), "import-approver")
+            .json(body)
+            .await
+            .assert_status(409);
+        let posts = laravel::db::query!(
+            "SELECT COUNT(*) FROM messages WHERE channel_id = {channel} AND content = {id}"
+        )
+        .scalar::<i64>()
+        .await
+        .unwrap();
+        assert_eq!(posts, Some(i64::from(expected == "posted")));
+    }
+}
+
 const BASE: &str = "/workspaces/{workspace}";
 const TASK: &str = "/workspaces/{workspace}/tasks/{task}";
 const STEP: &str = "/workspaces/{workspace}/tasks/{task}/steps/{step}";
@@ -390,11 +573,14 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     .insert()
     .await
     .unwrap();
+    // `occurred_at` is timestamp(0): PostgreSQL rounds CURRENT_TIMESTAMP to the nearest
+    // second, which can land after the report's `now` upper bound and drop the row. Record
+    // the usage a minute ago so the period=all sum is deterministic.
     for (scope, usage) in [(workspace, 3i64), (other, 100i64)] {
         let id = Uuid::new_v4();
         laravel::db::query!(
             "INSERT INTO llm_usage_events (id, workspace_id, purpose, prompt_tokens, occurred_at)
-             VALUES ({id}, {scope}, 'assigned_task', {usage}, CURRENT_TIMESTAMP)"
+             VALUES ({id}, {scope}, 'assigned_task', {usage}, CURRENT_TIMESTAMP - INTERVAL '1 minute')"
         )
         .insert()
         .await

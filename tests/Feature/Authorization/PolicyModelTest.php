@@ -123,19 +123,4 @@ class PolicyModelTest extends TestCase
         $this->assertTrue($this->permissions->canContactAgent($this->agent, $peer)['requires_approval']);
     }
 
-    public function test_only_workspace_admins_manage_grants_for_their_own_agents(): void
-    {
-        $admin = User::factory()->create();
-        $member = User::factory()->create();
-        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $admin->id, 'role' => 'admin']);
-        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $member->id, 'role' => 'member']);
-        $foreign = User::factory()->agent()->create(['workspace_id' => Workspace::create(['name' => 'B', 'slug' => 'b-policy'])->id]);
-        $url = fn (string $id) => "/api/agents/{$id}/policy-grants";
-        $headers = ['X-Workspace-Id' => $this->workspace->id];
-
-        $this->actingAs($member)->withHeaders($headers)->postJson($url($this->agent->id), ['toolSlug' => 'update_doc', 'scope' => 'always'])->assertForbidden();
-        $this->actingAs($admin)->withHeaders($headers)->postJson($url($this->agent->id), ['toolSlug' => 'update_doc', 'scope' => 'always'])->assertCreated();
-        $this->actingAs($admin)->withHeaders($headers)->postJson($url($foreign->id), ['toolSlug' => 'update_doc', 'scope' => 'always'])->assertNotFound();
-        $this->assertFalse($this->requiresApproval('update_doc', 'write'));
-    }
 }

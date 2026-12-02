@@ -185,7 +185,7 @@ class RespondToChatMessage
         try {
             // Update agent status to working
             $this->agent->update(['status' => 'working']);
-            broadcast(new AgentStatusUpdated($this->agent));
+            event(new AgentStatusUpdated($this->agent));
 
             // Start periodic typing indicator for Telegram channels
             $this->startTypingIndicator();
@@ -548,23 +548,21 @@ class RespondToChatMessage
             $frame['delta'] = $payload['delta'];
         }
 
-        // Send the small v1 frame with the same ordering as the legacy stream.
-        // Backend provider metadata and diagnostics stay in the task timeline.
-        foreach ([$v1Name => $frame, $type => $payload] as $name => $eventPayload) {
-            try {
-                Broadcast::on(new PrivateChannel('chat.'.$this->channelId))
-                    ->as($name)
-                    ->with($eventPayload)
-                    ->sendNow();
-            } catch (\Throwable $e) {
-                Log::warning('Failed to broadcast agent stream event', [
-                    'agent' => $this->agent->name,
-                    'channel' => $this->channelId,
-                    'task' => $this->taskId,
-                    'type' => $name,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+        // Provider metadata and tool diagnostics stay in the durable task
+        // timeline. Realtime carries only the small versioned chat frame.
+        try {
+            Broadcast::on(new PrivateChannel('chat.'.$this->channelId))
+                ->as($v1Name)
+                ->with($frame)
+                ->sendNow();
+        } catch (\Throwable $e) {
+            Log::warning('Failed to broadcast agent stream event', [
+                'agent' => $this->agent->name,
+                'channel' => $this->channelId,
+                'task' => $this->taskId,
+                'type' => $v1Name,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
@@ -778,7 +776,7 @@ class RespondToChatMessage
                 'agent_run_id' => $run->id,
             ]);
 
-            broadcast(new MessageSent($errorMessage));
+            event(new MessageSent($errorMessage));
         } catch (\Throwable $broadcastError) {
             Log::error('Failed to send agent error message', [
                 'error' => $broadcastError->getMessage(),

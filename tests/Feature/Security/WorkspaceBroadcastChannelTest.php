@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Security;
 
-use App\Events\AgentStatusUpdated;
+use App\Events\VersionedAgentStatusUpdated;
 use App\Events\WorkApprovalChanged;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
@@ -50,8 +50,9 @@ class WorkspaceBroadcastChannelTest extends TestCase
         $changed = new WorkApprovalChanged($approval);
         $this->assertSame(['refresh' => true], $changed->broadcastWith());
 
-        foreach ([new AgentStatusUpdated($agent), $changed] as $event) {
-            foreach ($event->broadcastOn() as $channel) {
+        foreach ([new VersionedAgentStatusUpdated($agent), $changed] as $event) {
+            $channels = $event->broadcastOn();
+            foreach (is_array($channels) ? $channels : [$channels] as $channel) {
                 $this->assertInstanceOf(PrivateChannel::class, $channel, $event::class);
             }
         }

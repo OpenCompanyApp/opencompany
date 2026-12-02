@@ -4517,8 +4517,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve or reject the recorded scope
-         * @description Only an eligible human may resolve a request. The scope is immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict.
+         * Approve or reject the recorded call
+         * @description Only an eligible human may resolve a request. The recorded tool, definition and arguments are immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
          */
         post: operations["decideWorkApproval"];
         delete?: never;
@@ -8036,6 +8036,13 @@ export interface components {
         WorkApprovalDecision: {
             /** @enum {string} */
             decision: "approved" | "rejected";
+            /**
+             * @description Optional for approved decisions on native pinned calls. Omit to approve the recorded call once.
+             * @enum {string}
+             */
+            scope?: "once" | "run" | "task" | "until" | "always";
+            /** @description Required for until and forbidden for other scopes. Must be in the future. */
+            expires_at?: components["schemas"]["Timestamp"];
         };
         WorkActivity: {
             id: components["schemas"]["Id"];

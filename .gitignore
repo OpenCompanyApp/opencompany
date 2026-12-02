@@ -3,7 +3,6 @@
 .env
 .env.backup
 .env.production
-.env.dusk.local
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -60,3 +59,9 @@ frankenphp-worker.php
 /clients/web/test-results/
 
 /clients/web/node_modules/
+
+# Generated standalone SPA
+clients/web/.build/
+public/app-assets/
+public/spa.html
+public/telegram.html

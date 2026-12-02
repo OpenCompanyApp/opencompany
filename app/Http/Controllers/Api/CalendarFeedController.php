@@ -4,64 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Domain\Calendar\Application\ManageCalendarFeeds;
 use App\Http\Controllers\Controller;
-use App\Models\CalendarFeed;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Collection;
 
+/** Serves the external calendar subscription using its opaque feed token. */
 class CalendarFeedController extends Controller
 {
-    /**
-     * @return Collection<int, mixed>
-     */
-    public function index(ManageCalendarFeeds $feeds): Collection
-    {
-        return $feeds->query(workspace(), auth()->user())
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function (CalendarFeed $feed) use ($feeds) {
-                return [
-                    'id' => $feed->id,
-                    'name' => $feed->name,
-                    'token' => $feed->token,
-                    'url' => $feeds->url($feed),
-                    'createdAt' => $feed->created_at,
-                ];
-            });
-    }
+    public function __construct(private readonly ManageCalendarFeeds $feeds) {}
 
-    public function store(Request $request, ManageCalendarFeeds $feeds): JsonResponse
-    {
-        $request->validate([
-            'name' => 'nullable|string|max:255',
-        ]);
-
-        $feed = $feeds->create(workspace(), $request->user(), $request->input('name'));
-
-        return response()->json([
-            'id' => $feed->id,
-            'name' => $feed->name,
-            'token' => $feed->token,
-            'url' => $feeds->url($feed),
-            'createdAt' => $feed->created_at,
-        ], 201);
-    }
-
-    public function destroy(string $id, ManageCalendarFeeds $feeds): JsonResponse
-    {
-        $feed = $feeds->find(workspace(), auth()->user(), $id);
-        $feed->delete();
-
-        return response()->json(['success' => true]);
-    }
-
-    /**
-     * Public ICS feed endpoint — no auth required, uses token.
-     */
     public function feed(string $token): Response
     {
-        return response(app(ManageCalendarFeeds::class)->render($token), 200, [
+        return response($this->feeds->render($token), 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
         ]);
     }

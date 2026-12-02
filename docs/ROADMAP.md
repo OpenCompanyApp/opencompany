@@ -20,16 +20,17 @@ priority over new surfaces.
 | Phase | Focus | Design docs |
 |---|---|---|
 | 0 · Foundation (in progress) | Audit fixes and P0 security, land run control plane and VFS, mruby-only Code Mode, AGPL licensing, honest public copy, tests in CI, nuclear cleanup, Connections model with vault and credential broker, event log with causality chain, policy model, artifacts groundwork, `oc` groundwork, `.ocarchive` format design and no-telemetry CI check | This file; [artifacts-and-forms.md](planning/artifacts-and-forms.md); [connections-events-routines.md](planning/connections-events-routines.md); [governance-model.md](architecture/governance-model.md); [mruby plan](planning/mruby-only-code-mode-implementation.md) |
-| 1 · Messenger | New Vue 3 + Reka SPA client on the API and realtime stream: one rail, Home, three panes, inline approvals, typed run activity, mobile bottom bar; Inertia pages deleted at parity; activity from the event log, routines from chat, rebuilt MCP client, Google Drive mount; Artifacts v1 (Pages and interactive artifacts with read bindings); `oc` v0 with `oc mcp serve`; object downloads and `oc export` | [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md), [messenger-ui.md](planning/messenger-ui.md), [api-first-client-split.md](architecture/api-first-client-split.md), [connections-events-routines.md](planning/connections-events-routines.md) |
+| 1 · Messenger | New Vue 3 + Reka SPA client on the API and realtime stream: one rail, Home, three panes, inline approvals, typed run activity, mobile bottom bar; activity from the event log, routines from chat, rebuilt MCP client, Google Drive mount; Artifacts v1 (Pages and interactive artifacts with read bindings); `oc` v0 with `oc mcp serve`; object downloads and `oc export` | [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md), [messenger-ui.md](planning/messenger-ui.md), [api-first-client-split.md](architecture/api-first-client-split.md), [connections-events-routines.md](planning/connections-events-routines.md) |
 | 2 · Computer v1 | `ComputerProvider` with local Docker and boat, takeover, secure forms, VFS projection, Gmail and agent inbox, Mail app, webhooks, script/hybrid routines, API manifests, skills and plugin import, first hard-deny entries, compute cap; artifact endpoints and write bindings; Forms v1; Connected hosts v1 (`oc host`), `oc artifact dev`, `oc code run`; workspace archive export/import, `oc admin backup/restore`; agent connections (ACP runner, Copilot coding agent) | [computer-provider-contract.md](architecture/computer-provider-contract.md), [agent-primitives-catalog.md](planning/agent-primitives-catalog.md) |
 | 3 · Governance | Roles and approver policies, full hard-deny floor, budgets, replay and audit, password managers, scoped and non-blocking approvals, heartbeats/monitors/daily briefs, OneDrive/SharePoint and calendars, Calendar & Scheduling app; signed and public artifact publishing; Forms v2; host MCP bridge and event source, `oc mount`, bwrap sandbox, `oc` eval gate, `oc admin`; encrypted backups to customer storage, Git mirror, export governance, GDPR export; hosted agent connections (Cursor, Codex, Jules, Claude Code as APIs allow) | [governance-model.md](architecture/governance-model.md) |
 | 4 · Work apps and apps platform | Agent-native Tables, Issues and Docs with record-change events and triggers, change sets for every object, Spaces and anti-mess rules, app manifest runtime with CRM first; artifacts as app custom views, artifact-to-app packaging, templates; `oc app`, plugin tooling, `oc forms` | [agent-native-work-apps.md](planning/agent-native-work-apps.md), [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md) |
 | 5 · Cloud | Hosted Cloud on boat then Bowerbird, OpenCompany as MCP server, MCP Apps cards, A2A; custom domains, MCP Apps export of artifacts, Git export, payments in forms and artifacts; Cloud contexts in `oc`, Windows host support; Cloud exit guarantees, region choice, verified deletion | [opencompany-cloud.md](planning/opencompany-cloud.md) |
 | Bowerbird track | Shared CLI crates and one mruby engine and dialect (now); Bowerbird computer driver (Phase 2, once Bowerbird's agent sandboxes launch); Bowerbird deep connection and pipeline graduation (Phases 3–4) | [bowerbird-boundary.md](planning/bowerbird-boundary.md) |
 
-**API-first is the rule now, not a separate track.** Inertia is frozen: no new Inertia pages or page
-props. New UI, starting with the Phase 1 messenger, is a client of the versioned public API and the
-realtime stream ([api-first-client-split.md](architecture/api-first-client-split.md)).
+**The SPA cutover is complete (GIN-2774).** The Vue client at `/` talks to
+`/api/v1` and the realtime adapter. The messenger redesign builds on this
+client. [API-first client split](architecture/api-first-client-split.md) owns
+the API and client architecture.
 
 ## Phase 0 — Foundation (in progress)
 
@@ -64,8 +65,7 @@ These items block credible enterprise positioning and should precede broad new p
    **Done 2026-11-02:** scoped by `workspace_id` in the API and agent tools, with tests.
 5. Route all direct-message creation through the workspace-validating resolver and reject self-DMs.
    **Done 2026-11-02**, with tests.
-   The legacy `POST /api/direct-messages` now uses the resolver too, and DM listing and reads are
-   limited to participants (2026-11-23, GIN-1146).
+   The versioned Direct Messages API uses the same resolver and limits reads to participants.
 6. Add explicit agent-management and approval capabilities, including no self-approval for high-risk actions.
    **Partly done 2026-11-02:** `approver` role, no self-approval, agents never resolve, full
    permission re-check on execution, workspace-owned approvals. Open: agent-management capability
@@ -81,7 +81,7 @@ These items block credible enterprise positioning and should precede broad new p
    commands are owner-only), ledgered; the shared log tail needs a platform operator.
 9. Add an append-only authorization decision ledger.
    **Done 2026-11-23 (GIN-1204):** `authorization_ledger_entries`, hash-chained per workspace,
-   redacted, readable with `audit.read` (`GET /api/authorization/ledger`). Open: retention pruning.
+   redacted, readable with `audit.read` (`GET /api/v1/workspaces/{workspace}/authorization-ledger`). Open: retention pruning.
 10. Keep public README, website copy, demos, and feature catalogs limited to claims in [CURRENT_STATE.md](CURRENT_STATE.md).
     **Website aligned 2026-11-02** (uncommitted in `opencompany-website`, awaiting owner review).
 11. Before publishing the AGPL transition, verify copyright and contributor authority, review the
@@ -222,7 +222,7 @@ Design: [connections-events-routines.md](planning/connections-events-routines.md
     table does not phase the presets themselves; the engine they configure is Phase 0 and roles and
     approver policies are Phase 3.
 - **API-first groundwork:** the first versioned API endpoints and the realtime stream the Phase 1
-  messenger needs. Inertia is frozen from now on.
+  messenger needs.
 
 ### Other Phase 0 workstreams
 
@@ -581,7 +581,6 @@ These former items are not on the roadmap. See the supersede table in
   (pillar 7; [modular-platform-and-allbase-lab.md](planning/modular-platform-and-allbase-lab.md)).
 - **Dashboard, Activity, Workload, Lists, Org and the Automation page:** replaced by Home, Issues,
   Team and Routines.
-- **New Inertia pages and page props:** frozen.
 
 These remain plans until code, tests, operator behavior, and user-facing surfaces exist.
 

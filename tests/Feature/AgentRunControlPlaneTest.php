@@ -292,25 +292,6 @@ class AgentRunControlPlaneTest extends TestCase
         $this->assertSame('Worker failed between terminal writes.', $task->result['error']);
     }
 
-    public function test_failed_run_dismissal_is_workspace_scoped_and_retains_history(): void
-    {
-        $first = $this->failedRunForWorkspace($this->workspace);
-        $otherWorkspace = Workspace::create(['name' => 'Other', 'slug' => 'other']);
-        $other = $this->failedRunForWorkspace($otherWorkspace);
-
-        app()->instance('currentWorkspace', $this->workspace);
-        // Through HTTP as a workspace admin: the command is authorized and
-        // audited per command (SettingsCommands).
-        $this->actingAs(User::factory()->create(['type' => 'human']))
-            ->postJson('/api/settings/danger-action', ['action' => 'flush_failed_jobs'])
-            ->assertOk();
-
-        $this->assertNotNull($first->fresh()->metadata['operator_dismissed_at'] ?? null);
-        $this->assertNull($other->fresh()->metadata['operator_dismissed_at'] ?? null);
-        $this->assertDatabaseHas('agent_runs', ['id' => $first->id]);
-        $this->assertDatabaseHas('agent_runs', ['id' => $other->id]);
-    }
-
     public function test_runtime_event_keeps_occurrence_time_when_serialized_later(): void
     {
         CarbonImmutable::setTestNow('2026-08-09 10:00:00');

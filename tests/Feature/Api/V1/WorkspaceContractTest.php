@@ -154,7 +154,7 @@ class WorkspaceContractTest extends TestCase
         $this->assertOpenApi($this->getJson('/api/v1/invitations/'.$expired->token), 'GET', '/invitations/{token}', 404);
     }
 
-    public function test_unsupported_method_preserves_allow_and_legacy_errors_keep_their_shape(): void
+    public function test_unsupported_method_preserves_allow_and_retired_api_never_serves_html(): void
     {
         $this->post('/api/v1/client-config')->assertStatus(405)->assertHeader('Allow')->assertJsonPath('code', 'method_not_allowed');
         $this->getJson('/api/missing')->assertNotFound()->assertJsonMissingPath('code');

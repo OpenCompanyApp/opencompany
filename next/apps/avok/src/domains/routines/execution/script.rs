@@ -21,13 +21,13 @@ use crate::{
     domains::{
         routines::ruby,
         runtime::tools::{
-            Approval, ApprovalHook, CallSlot, Invocation, RunBudgets, Surface, Tool, ToolContext,
-            ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
+            Approval, ApprovalHook, CallPin, CallSlot, Invocation, RunBudgets, Surface, Tool,
+            ToolContext, ToolGuard, ToolPolicy, ToolRegistry, ToolSource, ToolSpec,
         },
     },
     models::{
         routines::{self, RoutineWrite},
-        runtime::{self, AgentRun, Lease, RunState},
+        runtime::{self, AgentRun, Lease, RunState, ToolPosition},
         workspace_scope::WorkspaceScope,
     },
 };
@@ -215,11 +215,12 @@ impl ApprovalHook for ScriptPolicy {
     async fn resolve(
         &self,
         _: &ToolContext<'_>,
-        _: &CallSlot,
         _: &ToolCall,
-        _: &str,
+        _: &ToolPosition<'_>,
+        _: &CallPin,
         _: &Decision,
     ) -> laravel::Result<Approval> {
+        // A script has no human in the loop, so it never waits for an approval.
         Ok(Approval::Denied)
     }
 }

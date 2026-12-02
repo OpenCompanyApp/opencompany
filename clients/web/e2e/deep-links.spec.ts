@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const spa = base.replace(/\/$/, '')
 const workspace = '/w/test-workspace'
 const missingId = '93e8d303-a1e8-415b-89b8-3d66fbbd73b6'
@@ -212,4 +212,12 @@ test('the verified-email handoff lands in the authenticated workspace', async ({
   await expect(page.getByRole('link', { name: 'Chat', exact: true })).toBeVisible()
   const unsigned = await page.goto('/email/verify/' + missingId + '/invalid')
   expect(unsigned?.status()).toBe(403)
+})
+
+test('the retired mount redirects to the root and preserves the raw query', async ({ request }) => {
+  test.skip(base !== '/', 'The old mount redirects to the root install.')
+  const response = await request.get('/next/w/test-workspace/docs?tag=a%2Bb&tag=a%20b', { maxRedirects: 0 })
+  expect(response.status()).toBe(301)
+  const destination = new URL(response.headers().location, response.url())
+  expect(destination.pathname + destination.search).toBe('/w/test-workspace/docs?tag=a%2Bb&tag=a%20b')
 })

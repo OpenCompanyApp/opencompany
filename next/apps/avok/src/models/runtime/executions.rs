@@ -80,6 +80,7 @@ pub async fn response_steps(scope: &WorkspaceScope, task: Uuid) -> laravel::Resu
 
 /// Ordered call metadata from the trusted runtime. Raw arguments are omitted
 /// so the ledger never needs to hold their unencrypted contents.
+#[derive(Clone, Copy)]
 pub struct ToolPosition<'a> {
     pub surface: &'a str,
     pub sequence: i32,
@@ -110,23 +111,8 @@ pub async fn claim_tool(
             let Some((run, _)) = live_task(scope, lease, now).await? else {
                 return Ok(Claim::Inactive);
             };
-            if let Some(previous) = scope
-                .query::<Execution>()
-                .filter(Execution::agent_run_id.eq(run.id))
-                .filter(Execution::surface.eq(call.surface))
-                .filter(Execution::sequence.eq(call.sequence))
-                .first()
-                .await?
-            {
-                if previous.signature == call.signature
-                    && previous.tool_name == call.name
-                    && previous.status == "completed"
-                    && let Some(result) = previous.result_payload
-                {
-                    return Ok(Claim::Replay(result));
-                }
-                mark_ambiguous(scope, previous.id, now).await?;
-                return Ok(Claim::Ambiguous);
+            if let Some(previous) = existing_tool(scope, run.id, &call).await? {
+                return Ok(previous);
             }
             let id = Uuid::new_v4();
             WorkspaceScope::create::<Execution>(
@@ -148,6 +134,34 @@ pub async fn claim_tool(
             Ok(Claim::Fresh(id))
         })
         .await
+}
+
+/// Recover an earlier claim without creating a new one. The caller must
+/// check its lease and hold the workspace transition lock.
+pub(crate) async fn existing_tool(
+    scope: &WorkspaceScope,
+    run: Uuid,
+    call: &ToolPosition<'_>,
+) -> laravel::Result<Option<Claim>> {
+    let Some(previous) = scope
+        .query::<Execution>()
+        .filter(Execution::agent_run_id.eq(run))
+        .filter(Execution::surface.eq(call.surface))
+        .filter(Execution::sequence.eq(call.sequence))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    if previous.signature == call.signature
+        && previous.tool_name == call.name
+        && previous.status == "completed"
+        && let Some(result) = previous.result_payload
+    {
+        return Ok(Some(Claim::Replay(result)));
+    }
+    mark_ambiguous(scope, previous.id, Timestamp::now()).await?;
+    Ok(Some(Claim::Ambiguous))
 }
 
 /// Commit encrypted replay data and human-visible evidence together, or flag an
@@ -222,7 +236,7 @@ pub async fn finish_tool(
 }
 
 /// Recheck the run and its task while the caller owns the workspace lock.
-pub(super) async fn live_task(
+pub(crate) async fn live_task(
     scope: &WorkspaceScope,
     lease: Lease,
     now: Timestamp,

@@ -498,7 +498,7 @@ class TelegramWebhookPipeline
         }
 
         if ($createdLogicalMessage) {
-            broadcast(new MessageSent($internalMessage));
+            event(new MessageSent($internalMessage));
         }
         $channel->update(['last_message_at' => now()]);
 

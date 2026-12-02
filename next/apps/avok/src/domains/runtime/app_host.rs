@@ -19,7 +19,7 @@ use crate::{
     http::auth::{AuthorizedWorkspace, Identity, Principal},
     models::{
         chat as chat_store,
-        runtime::{self, ChatTrigger},
+        runtime::{self, ChatTrigger, ToolPosition},
         workspace_scope::WorkspaceScope,
         workspaces::list_participants,
     },
@@ -31,7 +31,7 @@ use super::{
     prompt::{FrameBudget, FrameInput, MemorySource},
     providers::{CodexCredentials, ProviderDefaults, ProviderResolver},
     tools::{
-        Approval, ApprovalHook, CallSlot, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
+        Approval, ApprovalHook, CallPin, RunBudgets, ToolContext, ToolPolicy, ToolRegistry,
         ToolSpec,
     },
     turns::{DeltaKind, DeltaSink},
@@ -286,13 +286,13 @@ impl ApprovalHook for AppHost {
     async fn resolve(
         &self,
         context: &ToolContext<'_>,
-        slot: &CallSlot,
         call: &ToolCall,
-        signature: &str,
+        position: &ToolPosition<'_>,
+        pin: &CallPin,
         decision: &Decision,
     ) -> laravel::Result<Approval> {
         WorkApprovalHook
-            .resolve(context, slot, call, signature, decision)
+            .resolve(context, call, position, pin, decision)
             .await
     }
 }

@@ -20,7 +20,7 @@ if (! function_exists('safeBroadcast')) {
     function safeBroadcast(object $event, string $label = 'event'): void
     {
         try {
-            broadcast($event);
+            event($event);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Failed to broadcast {$label}", ['error' => $e->getMessage()]);
         }

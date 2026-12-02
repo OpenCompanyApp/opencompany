@@ -62,7 +62,7 @@ class RunRevertTest extends TestCase
         });
         $this->assertSame(3, ChangeRecord::query()->where('run_id', $this->run->id)->count(), 'update, trash, create');
 
-        $this->actingAs($this->human)->postJson("/api/agent-runs/{$this->run->id}/revert")
+        $this->actingAs($this->human)->postJson("/api/v1/workspaces/{$this->workspace->id}/agent-runs/{$this->run->id}/revert", [], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertOk()->assertJson(['conflicts' => []]);
 
         $this->assertSame('human v1', $edited->fresh()->content);
@@ -76,7 +76,7 @@ class RunRevertTest extends TestCase
         $this->asAgentRun(fn () => $doc->update(['content' => 'agent v2']));
         $doc->fresh()->update(['content' => 'human v3']);
 
-        $this->actingAs($this->human)->postJson("/api/agent-runs/{$this->run->id}/revert")
+        $this->actingAs($this->human)->postJson("/api/v1/workspaces/{$this->workspace->id}/agent-runs/{$this->run->id}/revert", [], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertOk()->assertJsonCount(1, 'conflicts');
 
         $this->assertSame('human v3', $doc->fresh()->content);
@@ -87,6 +87,6 @@ class RunRevertTest extends TestCase
         $other = Workspace::create(['name' => 'Other', 'slug' => 'other-revert']);
         $this->run->forceFill(['workspace_id' => $other->id])->save();
 
-        $this->actingAs($this->human)->postJson("/api/agent-runs/{$this->run->id}/revert")->assertNotFound();
+        $this->actingAs($this->human)->postJson("/api/v1/workspaces/{$this->workspace->id}/agent-runs/{$this->run->id}/revert", [], ['Idempotency-Key' => (string) Str::uuid()])->assertNotFound();
     }
 }

@@ -107,7 +107,7 @@ class Messages
 
             DB::afterCommit(function () use ($message, $async): void {
                 try {
-                    broadcast(new MessageSent($message))->toOthers();
+                    event(new MessageSent($message));
                 } catch (\Throwable $failure) {
                     Log::warning('Failed to publish chat message.', ['message_id' => $message->id, 'error' => $failure->getMessage()]);
                 }
@@ -230,7 +230,7 @@ class Messages
 
         $dm->update(['last_message_at' => now()]);
 
-        broadcast(new MessageSent($agentMessage));
+        event(new MessageSent($agentMessage));
     }
 
     private function handleMentionedAgents(Message $message): void
