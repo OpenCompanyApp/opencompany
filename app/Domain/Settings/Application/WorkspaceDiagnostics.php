@@ -15,7 +15,11 @@ use Illuminate\Support\Str;
 /** Collects tenant health for an authorized reader, with opt-in platform log access. */
 class WorkspaceDiagnostics
 {
-    /** The caller must separately authorize platform logs, which span all workspaces. */
+    /**
+     * The caller must separately authorize platform logs, which span all workspaces.
+     *
+     * @return array<string, mixed>
+     */
     public function snapshot(bool $platform): array
     {
         return [

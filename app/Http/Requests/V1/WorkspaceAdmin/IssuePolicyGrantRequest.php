@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 /** Validates exact tool slugs and the identifiers needed by each grant scope. */
 class IssuePolicyGrantRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [

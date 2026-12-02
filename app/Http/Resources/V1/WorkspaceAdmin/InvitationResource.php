@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 /** Invitation metadata. The acceptance URL is available only in the issuance response. */
 class InvitationResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $invitation = $this->resource;

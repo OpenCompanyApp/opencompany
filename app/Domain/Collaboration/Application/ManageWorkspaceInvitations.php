@@ -37,7 +37,8 @@ class ManageWorkspaceInvitations
                 throw new ConflictHttpException('An invitation is already pending for this email.');
             }
 
-            $invitation = $workspace->invitations()->create([
+            $invitation = WorkspaceInvitation::query()->create([
+                'workspace_id' => $workspace->id,
                 'email' => $email,
                 'role' => $role,
                 'token' => Str::random(64),

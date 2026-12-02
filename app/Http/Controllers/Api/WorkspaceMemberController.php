@@ -6,6 +6,7 @@ use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Collaboration\Application\ManageWorkspaceInvitations;
 use App\Domain\Collaboration\Application\ManageWorkspaceMembers;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Models\WorkspaceInvitation;
 use App\Models\WorkspaceMember;
 use Illuminate\Http\JsonResponse;
@@ -33,26 +34,30 @@ class WorkspaceMemberController extends Controller
         private readonly ManageWorkspaceInvitations $invitations,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $workspace = workspace();
+        /** @var User $actor */
+        $actor = $request->user();
 
-        $members = $workspace->members()
-            ->withPivot('role', 'id')
-            ->get()
-            ->map(fn ($user) => [
-                'id' => $user->pivot->id,
-                'user_id' => $user->id,
+        $members = $this->members->query($workspace)->get()->map(static function (WorkspaceMember $member): array {
+            $user = $member->user;
+
+            return [
+                'id' => $member->id,
+                'user_id' => $member->user_id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'avatar' => $user->avatar,
-                'role' => $user->pivot->role,
-            ]);
+                'role' => $member->role,
+            ];
+        });
 
-        $invitations = $workspace->invitations()
-            ->whereNull('accepted_at')
-            ->with('inviter:id,name')
-            ->get();
+        // Legacy admin clients still use the raw invite to share its link. A
+        // human roster read must never grant access to pending credentials.
+        $invitations = $actor->isWorkspaceAdmin($workspace)
+            ? $this->invitations->pending($workspace)->with('inviter:id,name')->get()
+            : [];
 
         return response()->json([
             'members' => $members,

@@ -22,7 +22,11 @@ class ManageWorkspaceDisks
         return WorkspaceDisk::forWorkspace($workspace);
     }
 
-    /** Creates the disk and assigns a default only if this is the first disk. */
+    /**
+     * Creates the disk and assigns a default only if this is the first disk.
+     *
+     * @param  array<string, mixed>  $data  Validated disk metadata and secret configuration.
+     */
     public function create(Workspace $workspace, array $data): WorkspaceDisk
     {
         return $this->mutate($workspace, function () use ($workspace, $data): WorkspaceDisk {
@@ -47,7 +51,11 @@ class ManageWorkspaceDisks
         });
     }
 
-    /** Merges configuration. A legacy credential mask means keep the existing value. */
+    /**
+     * Merges configuration. A legacy credential mask means keep the existing value.
+     *
+     * @param  array<string, mixed>  $data  Validated disk metadata and configuration patch.
+     */
     public function update(Workspace $workspace, string $id, array $data): WorkspaceDisk
     {
         return $this->mutate($workspace, function () use ($workspace, $id, $data): WorkspaceDisk {

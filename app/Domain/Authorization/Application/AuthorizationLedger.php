@@ -6,6 +6,9 @@ use App\Agents\Runtime\ActiveAgentRun;
 use App\Domain\Authorization\Engine\Decision;
 use App\Domain\Authorization\Engine\PolicyEngine;
 use App\Models\AuthorizationLedgerEntry;
+use App\Models\Workspace;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -104,9 +107,10 @@ class AuthorizationLedger
      * Filter an authorized tenant's ledger. A trailing .* matches an action
      * namespace; all other characters in that prefix are literal.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<AuthorizationLedgerEntry>
+     * @param  array<string, mixed>  $validated
+     * @return Builder<AuthorizationLedgerEntry>
      */
-    public function query(\App\Models\Workspace $workspace, array $validated): \Illuminate\Database\Eloquent\Builder
+    public function query(Workspace $workspace, array $validated): Builder
     {
         $query = AuthorizationLedgerEntry::forWorkspace($workspace)->orderByDesc('sequence');
         foreach (['kind', 'effect', 'actor_id', 'resource_type', 'resource_id', 'correlation_id'] as $column) {
@@ -120,10 +124,10 @@ class AuthorizationLedger
                 : $query->where('action', $validated['action']);
         }
         if (isset($validated['since'])) {
-            $query->where('occurred_at', '>=', \Illuminate\Support\Carbon::parse($validated['since'])->utc());
+            $query->where('occurred_at', '>=', Carbon::parse($validated['since'])->utc());
         }
         if (isset($validated['until'])) {
-            $query->where('occurred_at', '<=', \Illuminate\Support\Carbon::parse($validated['until'])->utc());
+            $query->where('occurred_at', '<=', Carbon::parse($validated['until'])->utc());
         }
 
         return $query;

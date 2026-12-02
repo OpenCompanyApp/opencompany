@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 /** Validates the writable workspace profile and the nullable preset override. */
 class UpdateWorkspaceProfileRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [

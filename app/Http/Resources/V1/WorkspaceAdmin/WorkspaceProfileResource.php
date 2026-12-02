@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Shows the persisted preset override alongside the effective workspace preset. */
 class WorkspaceProfileResource extends WorkspaceResource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [

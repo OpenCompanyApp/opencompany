@@ -7,6 +7,7 @@ use App\Http\Requests\V1\V1Request;
 /** Disk inputs permit known adapter fields only. Credentials are write-only. */
 class WriteDiskRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         $creating = $this->isMethod('POST');

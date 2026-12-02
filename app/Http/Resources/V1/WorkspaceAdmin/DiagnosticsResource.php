@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 /** Normalizes timestamps in the diagnostics snapshot without changing the legacy API. */
 class DiagnosticsResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $snapshot = $this->resource;

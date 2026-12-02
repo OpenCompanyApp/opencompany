@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Disk metadata and editable public configuration. No part of a credential is serialized. */
 class DiskResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $disk = $this->resource;

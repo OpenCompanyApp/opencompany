@@ -10,7 +10,11 @@ use Illuminate\Support\Facades\Log;
 /** Stores settings in the already-authorized workspace bound by the caller. */
 class WorkspaceSettings
 {
-    /** Updates known keys and returns whether this workspace's embedding vectors were reset. */
+    /**
+     * Updates known keys and returns whether this workspace's embedding vectors were reset.
+     *
+     * @param  array<string, mixed>  $settings
+     */
     public function update(string $category, array $settings): bool
     {
         $defaults = AppSetting::defaults();
@@ -42,7 +46,12 @@ class WorkspaceSettings
         return $embeddingModelChanged;
     }
 
-    /** Apply a settings patch atomically so a failed category leaves the previous settings intact. */
+    /**
+     * Apply a settings patch atomically so a failed category leaves the previous settings intact.
+     *
+     * @param  array<string, array<string, mixed>>  $categories
+     * @return array<string, array<string, mixed>>
+     */
     public function patch(array $categories): array
     {
         return DB::transaction(function () use ($categories): array {

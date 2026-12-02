@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Projects legacy settings into the typed, integration-free admin contract. */
 class SettingsResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $settings = $this->resource;

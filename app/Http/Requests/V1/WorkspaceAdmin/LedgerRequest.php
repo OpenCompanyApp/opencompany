@@ -7,6 +7,7 @@ use App\Http\Requests\V1\CursorRequest;
 /** Filters the tenant's immutable authorization ledger before cursor pagination. */
 class LedgerRequest extends CursorRequest
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [

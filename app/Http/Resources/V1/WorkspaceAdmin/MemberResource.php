@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Human membership and display identity within the resolved workspace. */
 class MemberResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $member = $this->resource;
@@ -18,7 +19,7 @@ class MemberResource extends V1Resource
             'name' => $member->user->name,
             'email' => $member->user->email,
             'avatar' => $member->user->avatar,
-            'role' => $member->role,
+            'role' => (string) workspace()->owner_id === (string) $member->user_id ? 'owner' : $member->role,
         ];
     }
 }

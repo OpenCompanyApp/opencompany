@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 /** Validates a directed invitation and its optional role assignment. */
 class IssueInvitationRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [

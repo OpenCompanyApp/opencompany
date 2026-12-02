@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Result of a read-only authorization-ledger integrity check. */
 class LedgerVerificationResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return $this->resource;

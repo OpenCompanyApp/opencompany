@@ -12,7 +12,11 @@ class UpdateWorkspaceProfile
 {
     public function __construct(private readonly EventLog $events) {}
 
-    /** Serialize changes so the event always records the actual previous preset. */
+    /**
+     * Serialize changes so the event always records the actual previous preset.
+     *
+     * @param  array<string, mixed>  $fields  Validated profile attributes.
+     */
     public function update(User $actor, Workspace $workspace, array $fields): Workspace
     {
         return DB::transaction(function () use ($actor, $workspace, $fields): Workspace {

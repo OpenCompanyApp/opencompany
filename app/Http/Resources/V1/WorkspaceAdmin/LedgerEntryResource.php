@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Exposes the stored redacted ledger facts, including the fields used for chain verification. */
 class LedgerEntryResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $entry = $this->resource;

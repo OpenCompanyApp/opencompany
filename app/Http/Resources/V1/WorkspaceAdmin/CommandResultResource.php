@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** User-facing outcome of a workspace command. */
 class CommandResultResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return ['message' => $this->resource];

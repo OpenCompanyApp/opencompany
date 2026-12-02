@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 /** Stable representation of a grant, including consumption and revocation timestamps. */
 class PolicyGrantResource extends V1Resource
 {
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         $grant = $this->resource;

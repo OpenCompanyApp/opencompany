@@ -27,7 +27,11 @@ class ManagePolicyGrants
         return PolicyGrant::forWorkspace($workspace)->where('agent_id', $agent->id);
     }
 
-    /** Issues a scoped exception and audits its target, without persisting unrelated scope inputs. */
+    /**
+     * Issues a scoped exception and audits its target, without persisting unrelated scope inputs.
+     *
+     * @param  array<string, mixed>  $data  Validated grant scope and target fields.
+     */
     public function issue(User $actor, Workspace $workspace, User $agent, array $data): PolicyGrant
     {
         $this->authorization->authorize($actor, 'agent.update_grants', $agent, workspace: $workspace);

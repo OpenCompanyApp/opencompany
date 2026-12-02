@@ -7,6 +7,7 @@ use App\Http\Requests\V1\V1Request;
 /** Validates only the workspace-admin fields. Integration settings have their own contract. */
 class UpdateSettingsRequest extends V1Request
 {
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
