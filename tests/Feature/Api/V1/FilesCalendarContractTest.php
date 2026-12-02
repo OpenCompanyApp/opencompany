@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AssertsOpenApi;
@@ -272,7 +273,12 @@ class FilesCalendarContractTest extends TestCase
     private function contract(string $method, string $path, int $status, array $data = [], ?string $actual = null, ?Workspace $workspace = null): TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, $this->url($actual ?? $path, $workspace), $data),
+            $this->json(
+                $method,
+                $this->url($actual ?? $path, $workspace),
+                $data,
+                $method === 'POST' && $path === '/storage-disks' ? ['Idempotency-Key' => (string) Str::uuid()] : [],
+            ),
             $method, self::PREFIX.$path, $status,
         );
     }

@@ -490,9 +490,10 @@ paths:
       tags:
         - Files
       description: Requires settings.update. Configuration is write-only. S3 requires
-        key, secret, region and bucket. SFTP requires host and username.
+        key, secret, region and bucket. SFTP requires host and username. A committed request can be replayed for 24 hours.
       parameters:
         - $ref: ../shared.yaml#/components/parameters/Csrf
+        - $ref: ../shared.yaml#/components/parameters/IdempotencyKey
       requestBody:
         required: true
         content:
@@ -1481,6 +1482,7 @@ components:
         - driver
         - is_default
         - enabled
+        - file_count
         - created_at
       properties:
         id:
@@ -1493,6 +1495,9 @@ components:
           type: boolean
         enabled:
           type: boolean
+        file_count:
+          type: integer
+          minimum: 0
         created_at:
           anyOf:
             - $ref: ../shared.yaml#/components/schemas/Timestamp
@@ -1522,7 +1527,7 @@ components:
           minLength: 1
           writeOnly: true
         endpoint:
-          type: string
+          type: [string, "null"]
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -1532,7 +1537,7 @@ components:
           minLength: 1
           writeOnly: true
         port:
-          type: string
+          type: [string, "null"]
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -1553,6 +1558,11 @@ components:
           writeOnly: true
         passphrase:
           type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        root:
+          type: [string, "null"]
           maxLength: 16384
           minLength: 1
           writeOnly: true

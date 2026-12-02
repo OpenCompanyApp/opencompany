@@ -31,6 +31,7 @@
           <button
             type="button"
             class="p-1.5 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+            aria-label="Edit policy"
             @click="editPolicy(policy)"
           >
             <Icon name="ph:pencil-simple" class="w-4 h-4" />
@@ -38,6 +39,7 @@
           <button
             type="button"
             class="p-1.5 text-neutral-400 hover:text-red-500 transition-colors"
+            aria-label="Delete policy"
             @click="deletePolicy(policy.id)"
           >
             <Icon name="ph:trash" class="w-4 h-4" />
@@ -55,7 +57,7 @@
 
   <!-- Policy Modal -->
   <Modal v-model:open="showPolicyModal" :title="editingPolicy ? 'Edit Policy' : 'Add Policy'">
-    <template #body>
+    <template #default>
       <div class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Name</label>
@@ -98,7 +100,7 @@
           <div class="flex items-center gap-2">
             <span class="text-neutral-500">$</span>
             <input
-              v-model.number="policyForm.costThreshold"
+              v-model.number="policyForm.cost_threshold"
               type="number"
               class="flex-1 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white text-sm focus:outline-none focus:border-neutral-400"
               placeholder="0"
@@ -121,6 +123,7 @@
         <button
           type="button"
           class="px-3 py-1.5 text-sm font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100"
+          :disabled="!policyForm.name.trim() || !policyForm.pattern.trim()"
           @click="savePolicy"
         >
           {{ editingPolicy ? 'Save Changes' : 'Create Policy' }}
@@ -132,11 +135,11 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import type { ActionPolicy } from '@/Components/settings/types'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import SaveButton from '@/Components/settings/SaveButton.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import Modal from '@/Components/shared/Modal.vue'
+import type { ActionPolicy, SettingsPatch } from './types'
+import SettingsSection from './SettingsSection.vue'
+import SaveButton from './SaveButton.vue'
+import Icon from '@/components/shared/Icon.vue'
+import Modal from '@/components/shared/Modal.vue'
 
 const props = defineProps<{
   initialPolicies: ActionPolicy[]
@@ -145,7 +148,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  save: [category: string, settings: Record<string, unknown>]
+  save: [patch: SettingsPatch]
 }>()
 
 const actionPolicies = ref<ActionPolicy[]>([...props.initialPolicies])
@@ -156,13 +159,13 @@ const policyForm = reactive({
   name: '',
   pattern: '',
   level: 'require_approval' as 'allow' | 'require_approval' | 'block',
-  costThreshold: undefined as number | undefined,
+  cost_threshold: null as number | null,
 })
 
 function getPolicyLevelText(policy: ActionPolicy): string {
   if (policy.level === 'allow') return 'Allowed without approval'
   if (policy.level === 'block') return 'Blocked'
-  if (policy.costThreshold) return `Require approval above $${policy.costThreshold}`
+  if (policy.cost_threshold) return `Require approval above $${policy.cost_threshold}`
   return 'Require approval'
 }
 
@@ -171,7 +174,7 @@ function editPolicy(policy: ActionPolicy) {
   policyForm.name = policy.name
   policyForm.pattern = policy.pattern
   policyForm.level = policy.level
-  policyForm.costThreshold = policy.costThreshold
+  policyForm.cost_threshold = policy.cost_threshold
   showPolicyModal.value = true
 }
 
@@ -188,16 +191,16 @@ function savePolicy() {
         name: policyForm.name,
         pattern: policyForm.pattern,
         level: policyForm.level,
-        costThreshold: policyForm.costThreshold,
+        cost_threshold: Number.isFinite(policyForm.cost_threshold) ? policyForm.cost_threshold : null,
       }
     }
   } else {
     actionPolicies.value.push({
-      id: `policy-${Date.now()}`,
+      id: crypto.randomUUID(),
       name: policyForm.name,
       pattern: policyForm.pattern,
       level: policyForm.level,
-      costThreshold: policyForm.costThreshold,
+      cost_threshold: Number.isFinite(policyForm.cost_threshold) ? policyForm.cost_threshold : null,
     })
   }
   closePolicyModal()
@@ -209,10 +212,10 @@ function closePolicyModal() {
   policyForm.name = ''
   policyForm.pattern = ''
   policyForm.level = 'require_approval'
-  policyForm.costThreshold = undefined
+  policyForm.cost_threshold = null
 }
 
 function savePolicies() {
-  emit('save', 'policies', { action_policies: actionPolicies.value })
+  emit('save', { policies: { action_policies: actionPolicies.value } })
 }
 </script>

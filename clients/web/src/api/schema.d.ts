@@ -1271,7 +1271,7 @@ export interface paths {
         put?: never;
         /**
          * Create a storage disk
-         * @description Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username.
+         * @description Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username. A committed request can be replayed for 24 hours.
          */
         post: operations["createWorkspaceStorageDisk"];
         delete?: never;
@@ -3090,6 +3090,300 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspace}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read workspace settings */
+        get: operations["getWorkspaceSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update workspace settings */
+        patch: operations["updateWorkspaceSettings"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/settings/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read the workspace profile and preset override */
+        get: operations["getWorkspaceAdminProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update workspace metadata and governance preset */
+        patch: operations["updateWorkspaceAdminProfile"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/settings/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read workspace diagnostics
+         * @description The shared installation log tail is only included for a platform operator.
+         */
+        get: operations["getWorkspaceDiagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/settings/commands/{command}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run an audited settings command
+         * @description Owner-only commands are reset-memory, reset-embeddings, reindex-documents-fresh, and clear-conversation-summaries. Other commands require settings.operate. The response describes completed work or work queued by the command.
+         */
+        post: operations["runWorkspaceSettingsCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the human workspace roster */
+        get: operations["listWorkspaceMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/members/{member}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                member: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read a human workspace membership */
+        get: operations["getWorkspaceMember"];
+        put?: never;
+        post?: never;
+        /** Remove a workspace member */
+        delete: operations["removeWorkspaceMember"];
+        options?: never;
+        head?: never;
+        /** Change a workspace member role */
+        patch: operations["updateWorkspaceMember"];
+        trace?: never;
+    };
+    "/workspaces/{workspace}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List unaccepted workspace invitations */
+        get: operations["listWorkspaceInvitations"];
+        put?: never;
+        /**
+         * Issue a workspace invitation
+         * @description A committed request can be replayed for 24 hours.
+         */
+        post: operations["issueWorkspaceInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/invitations/{invitation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                invitation: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an unaccepted workspace invitation */
+        delete: operations["revokeWorkspaceInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/authorization-ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the authorization ledger
+         * @description Reverse sequence order. Requires audit.read.
+         */
+        get: operations["listWorkspaceAuthorizationLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/authorization-ledger/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Verify the authorization ledger hash chain
+         * @description Requires audit.read.
+         */
+        get: operations["verifyWorkspaceAuthorizationLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/policy-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** List agent policy grants */
+        get: operations["listAgentPolicyGrants"];
+        put?: never;
+        /**
+         * Issue an exact-match policy grant
+         * @description A committed request can be replayed for 24 hours.
+         */
+        post: operations["issueAgentPolicyGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/agents/{agent}/policy-grants/{grant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                grant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Read an agent policy grant */
+        get: operations["getAgentPolicyGrant"];
+        put?: never;
+        post?: never;
+        /** Revoke an agent policy grant */
+        delete: operations["revokeAgentPolicyGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspace}/storage-disks/{disk}/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                disk: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read editable storage connection fields
+         * @description Requires settings.read. Credentials and credential-bearing endpoint URLs are omitted.
+         */
+        get: operations["getWorkspaceStorageDiskConfiguration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces": {
         parameters: {
             query?: never;
@@ -3904,6 +4198,7 @@ export interface components {
             driver: string;
             is_default: boolean;
             enabled: boolean;
+            file_count: number;
             created_at: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceStorageDiskPage: {
@@ -3915,13 +4210,14 @@ export interface components {
             secret?: string;
             region?: string;
             bucket?: string;
-            endpoint?: string;
+            endpoint?: string | null;
             host?: string;
-            port?: string;
+            port?: string | null;
             username?: string;
             password?: string;
             private_key?: string;
             passphrase?: string;
+            root?: string | null;
         };
         CreateStorageDiskInput: {
             name: string;
@@ -5105,6 +5401,322 @@ export interface components {
                 estimated_cost_usd: number | null;
                 actual_cost_usd: number | null;
             }[];
+        };
+        WorkspaceActionPolicy: {
+            id: string;
+            name: string;
+            pattern: string;
+            /** @enum {string} */
+            level: "allow" | "require_approval" | "block";
+            cost_threshold: number | null;
+        };
+        WorkspaceSettings: {
+            organization: {
+                org_name: string;
+                org_email: string;
+                org_timezone: string;
+            };
+            agents: {
+                auto_spawn: boolean;
+                budget_approval_threshold: number;
+            };
+            notifications: {
+                email_notifications: boolean;
+                slack_notifications: boolean;
+                daily_summary: boolean;
+            };
+            policies: {
+                action_policies: components["schemas"]["WorkspaceActionPolicy"][];
+            };
+            /** @description Installation catalog IDs available to select for search and fetch. */
+            web_providers: {
+                search: string[];
+                fetch: string[];
+            };
+            web: {
+                web_search_default_provider: string;
+                web_search_fallback_providers: string[];
+                web_fetch_default_provider: string;
+                web_fetch_fallback_providers: string[];
+                web_fetch_allow_external: boolean;
+                web_cache_ttl_seconds: number;
+                web_search_max_results: number;
+                web_fetch_max_chars: number;
+                web_fetch_max_bytes: number;
+                web_allowed_domains: string[];
+                web_blocked_domains: string[];
+                web_language: string | null;
+                web_country: string | null;
+                web_recency: string | null;
+            };
+        };
+        WorkspaceActionPolicyInput: {
+            id: string;
+            name: string;
+            pattern: string;
+            /** @enum {string} */
+            level: "allow" | "require_approval" | "block";
+            cost_threshold?: number | null;
+        };
+        /** @description Omitted fields keep their values. Null removes an override for a nullable field and restores its default. */
+        WorkspaceSettingsPatch: {
+            organization?: {
+                org_name?: string | null;
+                org_email?: components["schemas"]["EmailInput"] | null;
+                org_timezone?: string;
+            };
+            agents?: {
+                auto_spawn?: boolean;
+                budget_approval_threshold?: number;
+            };
+            notifications?: {
+                email_notifications?: boolean;
+                slack_notifications?: boolean;
+                daily_summary?: boolean;
+            };
+            policies?: {
+                action_policies?: components["schemas"]["WorkspaceActionPolicyInput"][];
+            };
+            web?: {
+                web_search_default_provider?: string;
+                web_search_fallback_providers?: string[];
+                web_fetch_default_provider?: string;
+                web_fetch_fallback_providers?: string[];
+                web_fetch_allow_external?: boolean;
+                web_cache_ttl_seconds?: number;
+                web_search_max_results?: number;
+                web_fetch_max_chars?: number;
+                web_fetch_max_bytes?: number;
+                web_allowed_domains?: string[];
+                web_blocked_domains?: string[];
+                web_language?: string | null;
+                web_country?: string | null;
+                web_recency?: string | null;
+            };
+        };
+        WorkspaceAdminProfile: {
+            id: components["schemas"]["Id"];
+            name: string;
+            slug: string;
+            icon: string | null;
+            color: string | null;
+            owner_id: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            preset: "personal" | "team" | "company";
+            created_at: components["schemas"]["Timestamp"];
+            governance_preset: ("personal" | "team" | "company") | null;
+        };
+        WorkspaceAdminProfilePatch: {
+            name?: components["schemas"]["PersonName"];
+            slug?: string;
+            icon?: string;
+            color?: string;
+            /** @description Null restores the derived Personal or Team default. */
+            governance_preset?: ("personal" | "team" | "company") | null;
+        };
+        WorkspaceDiagnostics: {
+            compaction: {
+                summary_count: number;
+                latest_at: components["schemas"]["Timestamp"] | null;
+                avg_compression_pct: number | null;
+            };
+            embedding: {
+                total_chunks: number;
+                indexed_chunks: number;
+                unindexed_chunks: number;
+                cache_entries: number;
+            };
+            queue: {
+                pending_jobs: number;
+                failed_jobs: number;
+                running_jobs: number;
+                oldest_open_at: components["schemas"]["Timestamp"] | null;
+                worker_heartbeat: {
+                    at: components["schemas"]["Timestamp"];
+                    event: string;
+                    job: string | null;
+                    connection: string | null;
+                } | null;
+                recent_failures: {
+                    uuid: components["schemas"]["Id"];
+                    job: string;
+                    queue: string;
+                    exception: string;
+                    failed_at: components["schemas"]["Timestamp"] | null;
+                    task_id: components["schemas"]["Id"] | null;
+                    attempts: number;
+                }[];
+            };
+            routines: {
+                total: number;
+                active: number;
+                failing: number;
+                items: {
+                    name: string;
+                    is_active: boolean;
+                    last_run_at: components["schemas"]["Timestamp"] | null;
+                    next_run_at: components["schemas"]["Timestamp"] | null;
+                    run_count: number;
+                    consecutive_failures: number;
+                    last_error: string | null;
+                }[];
+            };
+            mcp_servers: {
+                total: number;
+                enabled: number;
+                stale: number;
+                items: {
+                    name: string;
+                    enabled: boolean;
+                    tool_count: number;
+                    tools_discovered_at: components["schemas"]["Timestamp"] | null;
+                    is_stale: boolean;
+                }[];
+            };
+            agents: {
+                total: number;
+                items: {
+                    name: string;
+                    status: string | null;
+                    last_active: components["schemas"]["Timestamp"] | null;
+                }[];
+            };
+            logs: {
+                timestamp: components["schemas"]["Timestamp"];
+                /** @enum {string} */
+                level: "ERROR" | "WARNING" | "CRITICAL" | "EMERGENCY";
+                message: string;
+            }[];
+            /** @enum {string} */
+            logs_scope: "platform" | "hidden";
+        };
+        WorkspaceCommandResult: {
+            message: string;
+        };
+        WorkspaceMember: {
+            id: components["schemas"]["Id"];
+            user_id: components["schemas"]["Id"];
+            name: string;
+            email: string | null;
+            avatar: string | null;
+            role: components["schemas"]["Role"];
+        };
+        WorkspaceMemberPage: {
+            data: components["schemas"]["WorkspaceMember"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkspaceMemberPatch: {
+            /** @enum {string} */
+            role: "admin" | "approver" | "member" | "viewer";
+        };
+        ManagedWorkspaceInvitation: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "admin" | "approver" | "member" | "viewer";
+            inviter_id: components["schemas"]["Id"];
+            expires_at: components["schemas"]["Timestamp"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ManagedWorkspaceInvitationPage: {
+            data: components["schemas"]["ManagedWorkspaceInvitation"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        IssueWorkspaceInvitation: {
+            email: components["schemas"]["EmailInput"];
+            /**
+             * @default member
+             * @enum {string}
+             */
+            role: "admin" | "approver" | "member" | "viewer";
+        };
+        IssuedWorkspaceInvitation: {
+            id: components["schemas"]["Id"];
+            /** Format: email */
+            email: string;
+            /** @enum {string} */
+            role: "admin" | "approver" | "member" | "viewer";
+            inviter_id: components["schemas"]["Id"];
+            expires_at: components["schemas"]["Timestamp"];
+            created_at: components["schemas"]["Timestamp"];
+            /** Format: uri */
+            acceptance_url: string;
+        };
+        WorkspaceLedgerEntry: {
+            id: components["schemas"]["Id"];
+            workspace_id: components["schemas"]["Id"];
+            sequence: number;
+            /** @enum {string} */
+            kind: "decision" | "security_change";
+            action: string;
+            /** @enum {string} */
+            effect: "allow" | "deny" | "approval_required";
+            reason_code: string;
+            reason: string | null;
+            actor_type: string;
+            actor_id: components["schemas"]["Id"] | null;
+            on_behalf_of_id: components["schemas"]["Id"] | null;
+            resource_type: string | null;
+            resource_id: components["schemas"]["Id"] | null;
+            policy_version: string;
+            policy_hash: string;
+            correlation_id: string | null;
+            run_id: components["schemas"]["Id"] | null;
+            details: Record<string, never> | null;
+            trace: string[] | null;
+            occurred_at: components["schemas"]["Timestamp"];
+            prev_hash: string | null;
+            entry_hash: string;
+        };
+        WorkspaceLedgerPage: {
+            data: components["schemas"]["WorkspaceLedgerEntry"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        WorkspaceLedgerIntegrity: {
+            ok: boolean;
+            checked: number;
+            broken_at: number | null;
+        };
+        AgentPolicyGrant: {
+            id: components["schemas"]["Id"];
+            agent_id: components["schemas"]["Id"];
+            tool_slug: string;
+            /** @enum {string} */
+            scope: "once" | "run" | "task" | "until" | "always";
+            run_id: components["schemas"]["Id"] | null;
+            task_id: components["schemas"]["Id"] | null;
+            expires_at: components["schemas"]["Timestamp"] | null;
+            consumed_at: components["schemas"]["Timestamp"] | null;
+            revoked_at: components["schemas"]["Timestamp"] | null;
+            granted_by_id: components["schemas"]["Id"] | null;
+            reason: string | null;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        AgentPolicyGrantPage: {
+            data: components["schemas"]["AgentPolicyGrant"][];
+            meta: components["schemas"]["CursorMeta"];
+        };
+        IssueAgentPolicyGrant: {
+            tool_slug: string;
+            /** @enum {string} */
+            scope: "once" | "run" | "task" | "until" | "always";
+            run_id?: string | null;
+            task_id?: string | null;
+            expires_at?: string | null;
+            reason?: string | null;
+        } & (unknown & unknown & unknown);
+        WorkspaceDiskConfiguration: {
+            region: string | null;
+            bucket: string | null;
+            endpoint: string | null;
+            host: string | null;
+            port: string | null;
+            username: string | null;
+            root: string | null;
+            has_key: boolean;
+            has_secret: boolean;
+            has_password: boolean;
         };
         WorkspacePage: {
             data: components["schemas"]["WorkspaceSummary"][];
@@ -7850,6 +8462,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -12241,6 +12855,671 @@ export interface operations {
             404: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    getWorkspaceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkspaceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspaceAdminProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceAdminProfile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkspaceAdminProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceAdminProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceAdminProfile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspaceDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDiagnostics"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    runWorkspaceSettingsCommand: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                command: "pause-agents" | "resume-agents" | "reset-agents" | "reset-memory" | "retry-failed-jobs" | "flush-failed-jobs" | "refresh-mcp-tools" | "test-telegram" | "reindex-documents" | "reindex-documents-fresh" | "reset-embeddings" | "clear-embedding-cache" | "clear-conversation-summaries";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCommandResult"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspaceMembers: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceMemberPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspaceMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                member: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceMember"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    removeWorkspaceMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                member: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkspaceMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                member: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceMemberPatch"];
+            };
+        };
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceMember"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspaceInvitations: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManagedWorkspaceInvitationPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    issueWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueWorkspaceInvitation"];
+            };
+        };
+        responses: {
+            /** @description A directed invitation with a seven-day acceptance link for the issuer to share. */
+            201: {
+                headers: {
+                    "Cache-Control": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedWorkspaceInvitation"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeWorkspaceInvitation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                invitation: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation completed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspaceAuthorizationLedger: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                kind?: "decision" | "security_change";
+                action?: string;
+                effect?: "allow" | "deny" | "approval_required";
+                actor_id?: string;
+                resource_type?: string;
+                resource_id?: string;
+                correlation_id?: string;
+                since?: string;
+                until?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceLedgerPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyWorkspaceAuthorizationLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceLedgerIntegrity"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAgentPolicyGrants: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor issued by this list and reused with the same filters and order. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPolicyGrantPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    issueAgentPolicyGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueAgentPolicyGrant"];
+            };
+        };
+        responses: {
+            /** @description The requested resource. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPolicyGrant"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgentPolicyGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                grant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested resource. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentPolicyGrant"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    revokeAgentPolicyGrant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
+                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+            };
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                agent: components["schemas"]["Id"];
+                grant: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revocation retains the grant with its first revocation time for audit. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            419: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspaceStorageDiskConfiguration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workspace ID from the caller's memberships. */
+                workspace: components["parameters"]["WorkspaceId"];
+                disk: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The authorized storage configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDiskConfiguration"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Error"];
         };
     };
     listWorkspaces: {

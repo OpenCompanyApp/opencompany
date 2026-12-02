@@ -42,25 +42,26 @@
     </div>
 
     <template #actions>
-      <SaveButton :saving="savingCategory === 'notifications'" :saved="savedCategory === 'notifications'" @click="$emit('save', 'notifications', { ...notificationSettings })" />
+      <SaveButton :saving="savingCategory === 'notifications'" :saved="savedCategory === 'notifications'" @click="$emit('save', { notifications: { ...notificationSettings } })" />
     </template>
   </SettingsSection>
 </template>
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import SettingsField from '@/Components/settings/SettingsField.vue'
-import SaveButton from '@/Components/settings/SaveButton.vue'
+import type { Settings, SettingsPatch } from './types'
+import SettingsSection from './SettingsSection.vue'
+import SettingsField from './SettingsField.vue'
+import SaveButton from './SaveButton.vue'
 
 const props = defineProps<{
-  initialSettings: { email_notifications: boolean; slack_notifications: boolean; daily_summary: boolean }
+  initialSettings: Settings['notifications']
   savingCategory: string | null
   savedCategory: string | null
 }>()
 
 defineEmits<{
-  save: [category: string, settings: Record<string, unknown>]
+  save: [patch: SettingsPatch]
 }>()
 
 const notificationSettings = reactive({ ...props.initialSettings })

@@ -47,6 +47,8 @@ tags:
     description: Workspace list projects, items, comments, statuses and templates.
   - name: Work
     description: Workspace tasks, approvals, agent runs, activity and usage.
+  - name: Workspace administration
+    description: Workspace settings, storage, memberships and governance.
 paths:
   /workspaces/{workspace}/agents:
     parameters:
@@ -2785,9 +2787,10 @@ paths:
       summary: Create a storage disk
       tags:
         - Files
-      description: Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username.
+      description: Requires settings.update. Configuration is write-only. S3 requires key, secret, region and bucket. SFTP requires host and username. A committed request can be replayed for 24 hours.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7352,6 +7355,705 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /workspaces/{workspace}/settings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkspaceSettings
+      summary: Read workspace settings
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateWorkspaceSettings
+      summary: Update workspace settings
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceSettingsPatch'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/settings/workspace:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkspaceAdminProfile
+      summary: Read the workspace profile and preset override
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceAdminProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateWorkspaceAdminProfile
+      summary: Update workspace metadata and governance preset
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceAdminProfilePatch'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceAdminProfile'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/settings/diagnostics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkspaceDiagnostics
+      summary: Read workspace diagnostics
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceDiagnostics'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      description: The shared installation log tail is only included for a platform operator.
+  /workspaces/{workspace}/settings/commands/{command}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: runWorkspaceSettingsCommand
+      summary: Run an audited settings command
+      tags:
+        - Workspace administration
+      parameters:
+        - name: command
+          in: path
+          schema:
+            type: string
+            enum:
+              - pause-agents
+              - resume-agents
+              - reset-agents
+              - reset-memory
+              - retry-failed-jobs
+              - flush-failed-jobs
+              - refresh-mcp-tools
+              - test-telegram
+              - reindex-documents
+              - reindex-documents-fresh
+              - reset-embeddings
+              - clear-embedding-cache
+              - clear-conversation-summaries
+          required: true
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceCommandResult'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      description: Owner-only commands are reset-memory, reset-embeddings, reindex-documents-fresh, and clear-conversation-summaries. Other commands require settings.operate. The response describes completed work or work queued by the command.
+  /workspaces/{workspace}/members:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkspaceMembers
+      summary: List the human workspace roster
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMemberPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/members/{member}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: member
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getWorkspaceMember
+      summary: Read a human workspace membership
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMember'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateWorkspaceMember
+      summary: Change a workspace member role
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceMemberPatch'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMember'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      x-error-codes:
+        - owner_protected
+        - role_read_only
+        - capability_required
+    delete:
+      operationId: removeWorkspaceMember
+      summary: Remove a workspace member
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Operation completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      x-error-codes:
+        - owner_protected
+        - role_read_only
+        - capability_required
+  /workspaces/{workspace}/invitations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkspaceInvitations
+      summary: List unaccepted workspace invitations
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedWorkspaceInvitationPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: issueWorkspaceInvitation
+      summary: Issue a workspace invitation
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueWorkspaceInvitation'
+      description: A committed request can be replayed for 24 hours.
+      responses:
+        '201':
+          description: A directed invitation with a seven-day acceptance link for the issuer to share.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                pattern: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedWorkspaceInvitation'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/invitations/{invitation}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: invitation
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    delete:
+      operationId: revokeWorkspaceInvitation
+      summary: Revoke an unaccepted workspace invitation
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Operation completed.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/authorization-ledger:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkspaceAuthorizationLedger
+      summary: Read the authorization ledger
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - decision
+              - security_change
+        - name: action
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            description: Exact action, or a namespace ending in .*.
+        - name: effect
+          in: query
+          schema:
+            type: string
+            enum:
+              - allow
+              - deny
+              - approval_required
+        - name: actor_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: resource_type
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: resource_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+        - name: correlation_id
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceLedgerPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      description: Reverse sequence order. Requires audit.read.
+  /workspaces/{workspace}/authorization-ledger/integrity:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: verifyWorkspaceAuthorizationLedger
+      summary: Verify the authorization ledger hash chain
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceLedgerIntegrity'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+      description: Requires audit.read.
+  /workspaces/{workspace}/agents/{agent}/policy-grants:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: agent
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: listAgentPolicyGrants
+      summary: List agent policy grants
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicyGrantPage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: issueAgentPolicyGrant
+      summary: Issue an exact-match policy grant
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueAgentPolicyGrant'
+      description: A committed request can be replayed for 24 hours.
+      responses:
+        '201':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicyGrant'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/agents/{agent}/policy-grants/{grant}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: agent
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+      - name: grant
+        in: path
+        schema:
+          $ref: '#/components/schemas/Id'
+        required: true
+    get:
+      operationId: getAgentPolicyGrant
+      summary: Read an agent policy grant
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentPolicyGrant'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: revokeAgentPolicyGrant
+      summary: Revoke an agent policy grant
+      tags:
+        - Workspace administration
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      responses:
+        '204':
+          description: Revocation retains the grant with its first revocation time for audit.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '419':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
+  /workspaces/{workspace}/storage-disks/{disk}/configuration:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - name: disk
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      operationId: getWorkspaceStorageDiskConfiguration
+      summary: Read editable storage connection fields
+      description: Requires settings.read. Credentials and credential-bearing endpoint URLs are omitted.
+      tags:
+        - Workspace administration
+      responses:
+        '200':
+          description: The authorized storage configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceDiskConfiguration'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Error'
   /workspaces:
     get:
       operationId: listWorkspaces
@@ -10104,6 +10806,7 @@ components:
         - driver
         - is_default
         - enabled
+        - file_count
         - created_at
       properties:
         id:
@@ -10116,6 +10819,9 @@ components:
           type: boolean
         enabled:
           type: boolean
+        file_count:
+          type: integer
+          minimum: 0
         created_at:
           anyOf:
             - $ref: '#/components/schemas/Timestamp'
@@ -10158,7 +10864,9 @@ components:
           minLength: 1
           writeOnly: true
         endpoint:
-          type: string
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -10168,7 +10876,9 @@ components:
           minLength: 1
           writeOnly: true
         port:
-          type: string
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -10189,6 +10899,13 @@ components:
           writeOnly: true
         passphrase:
           type: string
+          maxLength: 16384
+          minLength: 1
+          writeOnly: true
+        root:
+          type:
+            - string
+            - 'null'
           maxLength: 16384
           minLength: 1
           writeOnly: true
@@ -14475,6 +15192,1172 @@ components:
                 type:
                   - number
                   - 'null'
+    WorkspaceActionPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - pattern
+        - level
+        - cost_threshold
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        pattern:
+          type: string
+        level:
+          type: string
+          enum:
+            - allow
+            - require_approval
+            - block
+        cost_threshold:
+          anyOf:
+            - type: number
+              minimum: 0
+            - type: 'null'
+    WorkspaceSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - organization
+        - agents
+        - notifications
+        - policies
+        - web
+        - web_providers
+      properties:
+        organization:
+          type: object
+          additionalProperties: false
+          required:
+            - org_name
+            - org_email
+            - org_timezone
+          properties:
+            org_name:
+              type: string
+            org_email:
+              type: string
+            org_timezone:
+              type: string
+        agents:
+          type: object
+          additionalProperties: false
+          required:
+            - auto_spawn
+            - budget_approval_threshold
+          properties:
+            auto_spawn:
+              type: boolean
+            budget_approval_threshold:
+              type: number
+        notifications:
+          type: object
+          additionalProperties: false
+          required:
+            - email_notifications
+            - slack_notifications
+            - daily_summary
+          properties:
+            email_notifications:
+              type: boolean
+            slack_notifications:
+              type: boolean
+            daily_summary:
+              type: boolean
+        policies:
+          type: object
+          additionalProperties: false
+          required:
+            - action_policies
+          properties:
+            action_policies:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkspaceActionPolicy'
+        web_providers:
+          type: object
+          description: Installation catalog IDs available to select for search and fetch.
+          additionalProperties: false
+          required:
+            - search
+            - fetch
+          properties:
+            search:
+              type: array
+              items:
+                type: string
+            fetch:
+              type: array
+              items:
+                type: string
+        web:
+          type: object
+          additionalProperties: false
+          required:
+            - web_search_default_provider
+            - web_search_fallback_providers
+            - web_fetch_default_provider
+            - web_fetch_fallback_providers
+            - web_fetch_allow_external
+            - web_cache_ttl_seconds
+            - web_search_max_results
+            - web_fetch_max_chars
+            - web_fetch_max_bytes
+            - web_allowed_domains
+            - web_blocked_domains
+            - web_language
+            - web_country
+            - web_recency
+          properties:
+            web_search_default_provider:
+              type: string
+            web_search_fallback_providers:
+              type: array
+              items:
+                type: string
+            web_fetch_default_provider:
+              type: string
+            web_fetch_fallback_providers:
+              type: array
+              items:
+                type: string
+            web_fetch_allow_external:
+              type: boolean
+            web_cache_ttl_seconds:
+              type: integer
+            web_search_max_results:
+              type: integer
+            web_fetch_max_chars:
+              type: integer
+            web_fetch_max_bytes:
+              type: integer
+            web_allowed_domains:
+              type: array
+              items:
+                type: string
+            web_blocked_domains:
+              type: array
+              items:
+                type: string
+            web_language:
+              type:
+                - string
+                - 'null'
+            web_country:
+              type:
+                - string
+                - 'null'
+            web_recency:
+              type:
+                - string
+                - 'null'
+    WorkspaceActionPolicyInput:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - pattern
+        - level
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        pattern:
+          type: string
+          minLength: 1
+          maxLength: 255
+        level:
+          type: string
+          enum:
+            - allow
+            - require_approval
+            - block
+        cost_threshold:
+          anyOf:
+            - type: number
+              minimum: 0
+            - type: 'null'
+    WorkspaceSettingsPatch:
+      type: object
+      description: Omitted fields keep their values. Null removes an override for a nullable field and restores its default.
+      additionalProperties: false
+      properties:
+        organization:
+          type: object
+          additionalProperties: false
+          properties:
+            org_name:
+              anyOf:
+                - type: string
+                  maxLength: 255
+                - type: 'null'
+            org_email:
+              anyOf:
+                - $ref: '#/components/schemas/EmailInput'
+                - type: 'null'
+            org_timezone:
+              type: string
+              minLength: 1
+              maxLength: 255
+        agents:
+          type: object
+          additionalProperties: false
+          properties:
+            auto_spawn:
+              type: boolean
+            budget_approval_threshold:
+              type: number
+              minimum: 0
+        notifications:
+          type: object
+          additionalProperties: false
+          properties:
+            email_notifications:
+              type: boolean
+            slack_notifications:
+              type: boolean
+            daily_summary:
+              type: boolean
+        policies:
+          type: object
+          additionalProperties: false
+          properties:
+            action_policies:
+              type: array
+              items:
+                $ref: '#/components/schemas/WorkspaceActionPolicyInput'
+        web:
+          type: object
+          additionalProperties: false
+          properties:
+            web_search_default_provider:
+              type: string
+              minLength: 1
+              maxLength: 100
+            web_search_fallback_providers:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 100
+            web_fetch_default_provider:
+              type: string
+              minLength: 1
+              maxLength: 100
+            web_fetch_fallback_providers:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 100
+            web_fetch_allow_external:
+              type: boolean
+            web_cache_ttl_seconds:
+              type: integer
+              minimum: 0
+            web_search_max_results:
+              type: integer
+              minimum: 1
+              maximum: 20
+            web_fetch_max_chars:
+              type: integer
+              minimum: 50
+              maximum: 50000
+            web_fetch_max_bytes:
+              type: integer
+              minimum: 1000
+            web_allowed_domains:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 255
+            web_blocked_domains:
+              type: array
+              items:
+                type: string
+                minLength: 1
+                maxLength: 255
+            web_language:
+              anyOf:
+                - type: string
+                  minLength: 1
+                  maxLength: 35
+                - type: 'null'
+            web_country:
+              anyOf:
+                - type: string
+                  minLength: 1
+                  maxLength: 35
+                - type: 'null'
+            web_recency:
+              anyOf:
+                - type: string
+                  minLength: 1
+                  maxLength: 35
+                - type: 'null'
+    WorkspaceAdminProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+        - icon
+        - color
+        - owner_id
+        - preset
+        - created_at
+        - governance_preset
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type:
+            - string
+            - 'null'
+        color:
+          type:
+            - string
+            - 'null'
+        owner_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        preset:
+          type: string
+          enum:
+            - personal
+            - team
+            - company
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        governance_preset:
+          anyOf:
+            - type: string
+              enum:
+                - personal
+                - team
+                - company
+            - type: 'null'
+    WorkspaceAdminProfilePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        slug:
+          type: string
+          maxLength: 255
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        icon:
+          type: string
+          minLength: 1
+          maxLength: 100
+        color:
+          type: string
+          minLength: 1
+          maxLength: 100
+        governance_preset:
+          anyOf:
+            - type: string
+              enum:
+                - personal
+                - team
+                - company
+            - type: 'null'
+          description: Null restores the derived Personal or Team default.
+    WorkspaceDiagnostics:
+      type: object
+      additionalProperties: false
+      required:
+        - compaction
+        - embedding
+        - queue
+        - routines
+        - mcp_servers
+        - agents
+        - logs
+        - logs_scope
+      properties:
+        compaction:
+          type: object
+          additionalProperties: false
+          required:
+            - summary_count
+            - latest_at
+            - avg_compression_pct
+          properties:
+            summary_count:
+              type: integer
+              minimum: 0
+            latest_at:
+              anyOf:
+                - $ref: '#/components/schemas/Timestamp'
+                - type: 'null'
+            avg_compression_pct:
+              type:
+                - number
+                - 'null'
+        embedding:
+          type: object
+          additionalProperties: false
+          required:
+            - total_chunks
+            - indexed_chunks
+            - unindexed_chunks
+            - cache_entries
+          properties:
+            total_chunks:
+              type: integer
+              minimum: 0
+            indexed_chunks:
+              type: integer
+              minimum: 0
+            unindexed_chunks:
+              type: integer
+              minimum: 0
+            cache_entries:
+              type: integer
+              minimum: 0
+        queue:
+          type: object
+          additionalProperties: false
+          required:
+            - pending_jobs
+            - failed_jobs
+            - running_jobs
+            - oldest_open_at
+            - worker_heartbeat
+            - recent_failures
+          properties:
+            pending_jobs:
+              type: integer
+              minimum: 0
+            failed_jobs:
+              type: integer
+              minimum: 0
+            running_jobs:
+              type: integer
+              minimum: 0
+            oldest_open_at:
+              anyOf:
+                - $ref: '#/components/schemas/Timestamp'
+                - type: 'null'
+            worker_heartbeat:
+              anyOf:
+                - type: object
+                  additionalProperties: false
+                  required:
+                    - at
+                    - event
+                    - job
+                    - connection
+                  properties:
+                    at:
+                      $ref: '#/components/schemas/Timestamp'
+                    event:
+                      type: string
+                    job:
+                      type:
+                        - string
+                        - 'null'
+                    connection:
+                      type:
+                        - string
+                        - 'null'
+                - type: 'null'
+            recent_failures:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - uuid
+                  - job
+                  - queue
+                  - exception
+                  - failed_at
+                  - task_id
+                  - attempts
+                properties:
+                  uuid:
+                    $ref: '#/components/schemas/Id'
+                  job:
+                    type: string
+                  queue:
+                    type: string
+                  exception:
+                    type: string
+                  failed_at:
+                    anyOf:
+                      - $ref: '#/components/schemas/Timestamp'
+                      - type: 'null'
+                  task_id:
+                    anyOf:
+                      - $ref: '#/components/schemas/Id'
+                      - type: 'null'
+                  attempts:
+                    type: integer
+        routines:
+          type: object
+          additionalProperties: false
+          required:
+            - total
+            - active
+            - failing
+            - items
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            active:
+              type: integer
+              minimum: 0
+            failing:
+              type: integer
+              minimum: 0
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - name
+                  - is_active
+                  - last_run_at
+                  - next_run_at
+                  - run_count
+                  - consecutive_failures
+                  - last_error
+                properties:
+                  name:
+                    type: string
+                  is_active:
+                    type: boolean
+                  last_run_at:
+                    anyOf:
+                      - $ref: '#/components/schemas/Timestamp'
+                      - type: 'null'
+                  next_run_at:
+                    anyOf:
+                      - $ref: '#/components/schemas/Timestamp'
+                      - type: 'null'
+                  run_count:
+                    type: integer
+                    minimum: 0
+                  consecutive_failures:
+                    type: integer
+                    minimum: 0
+                  last_error:
+                    type:
+                      - string
+                      - 'null'
+        mcp_servers:
+          type: object
+          additionalProperties: false
+          required:
+            - total
+            - enabled
+            - stale
+            - items
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            enabled:
+              type: integer
+              minimum: 0
+            stale:
+              type: integer
+              minimum: 0
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - name
+                  - enabled
+                  - tool_count
+                  - tools_discovered_at
+                  - is_stale
+                properties:
+                  name:
+                    type: string
+                  enabled:
+                    type: boolean
+                  tool_count:
+                    type: integer
+                  tools_discovered_at:
+                    anyOf:
+                      - $ref: '#/components/schemas/Timestamp'
+                      - type: 'null'
+                  is_stale:
+                    type: boolean
+        agents:
+          type: object
+          additionalProperties: false
+          required:
+            - total
+            - items
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            items:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - name
+                  - status
+                  - last_active
+                properties:
+                  name:
+                    type: string
+                  status:
+                    type:
+                      - string
+                      - 'null'
+                  last_active:
+                    anyOf:
+                      - $ref: '#/components/schemas/Timestamp'
+                      - type: 'null'
+        logs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - timestamp
+              - level
+              - message
+            properties:
+              timestamp:
+                $ref: '#/components/schemas/Timestamp'
+              level:
+                type: string
+                enum:
+                  - ERROR
+                  - WARNING
+                  - CRITICAL
+                  - EMERGENCY
+              message:
+                type: string
+        logs_scope:
+          type: string
+          enum:
+            - platform
+            - hidden
+    WorkspaceCommandResult:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    WorkspaceMember:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - user_id
+        - name
+        - email
+        - avatar
+        - role
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        user_id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        email:
+          type:
+            - string
+            - 'null'
+        avatar:
+          type:
+            - string
+            - 'null'
+        role:
+          $ref: '#/components/schemas/Role'
+    WorkspaceMemberPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceMember'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkspaceMemberPatch:
+      type: object
+      additionalProperties: false
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum:
+            - admin
+            - approver
+            - member
+            - viewer
+    ManagedWorkspaceInvitation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - role
+        - inviter_id
+        - expires_at
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - admin
+            - approver
+            - member
+            - viewer
+        inviter_id:
+          $ref: '#/components/schemas/Id'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    ManagedWorkspaceInvitationPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagedWorkspaceInvitation'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    IssueWorkspaceInvitation:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          $ref: '#/components/schemas/EmailInput'
+        role:
+          type: string
+          enum:
+            - admin
+            - approver
+            - member
+            - viewer
+          default: member
+    IssuedWorkspaceInvitation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - role
+        - inviter_id
+        - expires_at
+        - created_at
+        - acceptance_url
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+            - admin
+            - approver
+            - member
+            - viewer
+        inviter_id:
+          $ref: '#/components/schemas/Id'
+        expires_at:
+          $ref: '#/components/schemas/Timestamp'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        acceptance_url:
+          type: string
+          format: uri
+    WorkspaceLedgerEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - workspace_id
+        - sequence
+        - kind
+        - action
+        - effect
+        - reason_code
+        - reason
+        - actor_type
+        - actor_id
+        - on_behalf_of_id
+        - resource_type
+        - resource_id
+        - policy_version
+        - policy_hash
+        - correlation_id
+        - run_id
+        - details
+        - trace
+        - occurred_at
+        - prev_hash
+        - entry_hash
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        workspace_id:
+          $ref: '#/components/schemas/Id'
+        sequence:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          enum:
+            - decision
+            - security_change
+        action:
+          type: string
+        effect:
+          type: string
+          enum:
+            - allow
+            - deny
+            - approval_required
+        reason_code:
+          type: string
+        reason:
+          type:
+            - string
+            - 'null'
+        actor_type:
+          type: string
+        actor_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        on_behalf_of_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        resource_type:
+          type:
+            - string
+            - 'null'
+        resource_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        policy_version:
+          type: string
+        policy_hash:
+          type: string
+        correlation_id:
+          type:
+            - string
+            - 'null'
+        run_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        details:
+          type:
+            - object
+            - 'null'
+        trace:
+          anyOf:
+            - type: array
+              items:
+                type: string
+            - type: 'null'
+        occurred_at:
+          $ref: '#/components/schemas/Timestamp'
+        prev_hash:
+          type:
+            - string
+            - 'null'
+        entry_hash:
+          type: string
+    WorkspaceLedgerPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceLedgerEntry'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    WorkspaceLedgerIntegrity:
+      type: object
+      additionalProperties: false
+      required:
+        - ok
+        - checked
+        - broken_at
+      properties:
+        ok:
+          type: boolean
+        checked:
+          type: integer
+          minimum: 0
+        broken_at:
+          type:
+            - integer
+            - 'null'
+    AgentPolicyGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - agent_id
+        - tool_slug
+        - scope
+        - run_id
+        - task_id
+        - expires_at
+        - consumed_at
+        - revoked_at
+        - granted_by_id
+        - reason
+        - created_at
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        agent_id:
+          $ref: '#/components/schemas/Id'
+        tool_slug:
+          type: string
+        scope:
+          type: string
+          enum:
+            - once
+            - run
+            - task
+            - until
+            - always
+        run_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        task_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        expires_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        consumed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        revoked_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        granted_by_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        reason:
+          type:
+            - string
+            - 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+    AgentPolicyGrantPage:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPolicyGrant'
+        meta:
+          $ref: '#/components/schemas/CursorMeta'
+    IssueAgentPolicyGrant:
+      type: object
+      additionalProperties: false
+      required:
+        - tool_slug
+        - scope
+      properties:
+        tool_slug:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: ^[^*]+$
+        scope:
+          type: string
+          enum:
+            - once
+            - run
+            - task
+            - until
+            - always
+        run_id:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        task_id:
+          anyOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        expires_at:
+          anyOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        reason:
+          anyOf:
+            - type: string
+              maxLength: 500
+            - type: 'null'
+      allOf:
+        - if:
+            properties:
+              scope:
+                const: run
+          then:
+            required:
+              - run_id
+            properties:
+              run_id:
+                type: string
+                format: uuid
+          else:
+            properties:
+              run_id:
+                type: 'null'
+        - if:
+            properties:
+              scope:
+                const: task
+          then:
+            required:
+              - task_id
+            properties:
+              task_id:
+                type: string
+                format: uuid
+          else:
+            properties:
+              task_id:
+                type: 'null'
+        - if:
+            properties:
+              scope:
+                const: until
+          then:
+            required:
+              - expires_at
+            properties:
+              expires_at:
+                type: string
+                format: date-time
+          else:
+            properties:
+              expires_at:
+                type: 'null'
+    WorkspaceDiskConfiguration:
+      type: object
+      additionalProperties: false
+      required:
+        - region
+        - bucket
+        - endpoint
+        - host
+        - port
+        - username
+        - root
+        - has_key
+        - has_secret
+        - has_password
+      properties:
+        region:
+          type:
+            - string
+            - 'null'
+        bucket:
+          type:
+            - string
+            - 'null'
+        endpoint:
+          type:
+            - string
+            - 'null'
+        host:
+          type:
+            - string
+            - 'null'
+        port:
+          type:
+            - string
+            - 'null'
+        username:
+          type:
+            - string
+            - 'null'
+        root:
+          type:
+            - string
+            - 'null'
+        has_key:
+          type: boolean
+        has_secret:
+          type: boolean
+        has_password:
+          type: boolean
     WorkspacePage:
       type: object
       additionalProperties: false

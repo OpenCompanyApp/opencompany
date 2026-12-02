@@ -9,12 +9,26 @@ class StorageDiskRequest extends V1Request
 {
     public function rules(): array
     {
+        $option = ['sometimes', 'required', 'string', 'max:16384'];
+        $clearable = ['sometimes', 'nullable', 'string', 'max:16384'];
+
         return [
             'name' => [$this->isMethod('POST') ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
             'driver' => [$this->isMethod('POST') ? 'required' : 'prohibited', 'in:local,s3,sftp'],
             'enabled' => $this->isMethod('POST') ? ['prohibited'] : ['sometimes', 'required', 'boolean:strict'],
-            'config' => ['sometimes', 'array:key,secret,region,bucket,endpoint,host,port,username,password,private_key,passphrase'],
-            'config.*' => ['required', 'string', 'max:16384'],
+            'config' => ['sometimes', 'array:key,secret,region,bucket,endpoint,host,port,username,password,private_key,passphrase,root'],
+            'config.key' => $option,
+            'config.secret' => $option,
+            'config.region' => $option,
+            'config.bucket' => $option,
+            'config.endpoint' => $clearable,
+            'config.host' => $option,
+            'config.port' => $clearable,
+            'config.username' => $option,
+            'config.password' => $option,
+            'config.private_key' => $option,
+            'config.passphrase' => $option,
+            'config.root' => $clearable,
         ];
     }
 

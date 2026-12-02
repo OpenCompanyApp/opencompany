@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Collaboration\Application\ProvisionWorkspace;
-use App\Domain\Events\EventLog;
+use App\Domain\Collaboration\Application\UpdateWorkspaceProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Workspace;
@@ -85,22 +85,8 @@ class WorkspaceController extends Controller
             $validated['governance_preset'] = $validated['governancePreset'];
             unset($validated['governancePreset']);
         }
-        $previousPreset = $workspace->governance_preset;
+        $updated = app(UpdateWorkspaceProfile::class)->update($request->user(), $workspace, $validated);
 
-        $workspace->update($validated);
-
-        // Governance changes are audited in the workspace event log.
-        if (array_key_exists('governance_preset', $validated) && $previousPreset !== $workspace->governance_preset) {
-            app(EventLog::class)->record(
-                (string) $workspace->id,
-                'workspace.governance_preset_changed',
-                'internal',
-                ['type' => 'human', 'id' => (string) $request->user()->id],
-                payload: ['from' => $previousPreset, 'to' => $workspace->governance_preset],
-                subject: 'workspace:'.$workspace->id,
-            );
-        }
-
-        return response()->json(['workspace' => $workspace->fresh()]);
+        return response()->json(['workspace' => $updated]);
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Accounts\Application\SpaLinks;
+use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\People\Application\WorkspacePeople;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\ProfileController;
@@ -176,10 +177,13 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         // Organization
         Route::get('/org', fn () => $redirectToSpa('org'))->name('org');
 
-        // Settings (admin-only enforced in frontend + API)
-        Route::get('/settings', function () {
-            return Inertia::render('Settings');
-        })->name('settings');
+        // A bookmark receives a 302. A legacy Inertia link must leave its
+        // shell even when it carries an older asset version.
+        Route::get('/settings', function (AuthorizationService $authorization) {
+            $authorization->authorize(request()->user(), 'settings.read', workspace());
+
+            return Inertia::location(SpaLinks::path(request()->getRequestUri()));
+        })->withoutMiddleware(HandleInertiaRequests::class)->name('settings');
 
         // Integrations (admin-only enforced in frontend + API)
         Route::get('/integrations', function () {

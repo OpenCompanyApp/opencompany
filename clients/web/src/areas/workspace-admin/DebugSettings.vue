@@ -6,7 +6,7 @@
           type="button"
           class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150"
           :disabled="debugLoading"
-          @click="loadDebugData"
+          @click="loadDebugData()"
         >
           <Icon name="ph:arrow-clockwise" :class="['w-3.5 h-3.5', debugLoading && 'animate-spin']" />
           Refresh
@@ -90,8 +90,8 @@
           <Icon name="ph:caret-right" class="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
           Embedding
           <span class="flex-1" />
-          <ActionButton label="Reindex" :loading="actionLoading === 'reindex_documents'" @click.stop="runAction('reindex_documents')" />
-          <ActionButton label="Reindex Fresh" :loading="actionLoading === 'reindex_documents_fresh'" variant="warning" @click.stop="confirmAction('reindex_documents_fresh', 'Reindex Fresh', 'This will delete all existing chunks and re-index all documents. Semantic search will be temporarily unavailable.')" />
+          <ActionButton label="Reindex" :loading="actionLoading === 'reindex-documents'" @click.stop="runAction('reindex-documents')" />
+          <ActionButton label="Reindex Fresh" :loading="actionLoading === 'reindex-documents-fresh'" variant="warning" @click.stop="confirmAction('reindex-documents-fresh', 'Reindex Fresh', 'This will delete all existing chunks and re-index all documents. Semantic search will be temporarily unavailable.')" />
         </summary>
         <div class="pl-5.5 pb-3">
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -121,8 +121,8 @@
           <Icon name="ph:caret-right" class="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
           Queue
           <span class="flex-1" />
-          <ActionButton v-if="debugData.queue.failed_jobs > 0" label="Retry Failed" :loading="actionLoading === 'retry_failed_jobs'" @click.stop="runAction('retry_failed_jobs')" />
-          <ActionButton v-if="debugData.queue.failed_jobs > 0" label="Flush Failed" :loading="actionLoading === 'flush_failed_jobs'" variant="warning" @click.stop="confirmAction('flush_failed_jobs', 'Flush Failed Jobs', 'This will permanently delete all failed jobs. They cannot be retried after flushing.')" />
+          <ActionButton v-if="debugData.queue.failed_jobs > 0" label="Retry Failed" :loading="actionLoading === 'retry-failed-jobs'" @click.stop="runAction('retry-failed-jobs')" />
+          <ActionButton v-if="debugData.queue.failed_jobs > 0" label="Flush Failed" :loading="actionLoading === 'flush-failed-jobs'" variant="warning" @click.stop="confirmAction('flush-failed-jobs', 'Flush Failed Jobs', 'This will dismiss failed workspace run alerts. The audit history will be retained.')" />
         </summary>
         <div class="pl-5.5 pb-3">
           <div class="grid grid-cols-2 gap-3 text-xs mb-3">
@@ -186,7 +186,7 @@
           MCP Servers
           <span class="text-[11px] text-neutral-400 dark:text-neutral-500 font-normal">{{ debugData.mcp_servers.enabled }}/{{ debugData.mcp_servers.total }} enabled</span>
           <span class="flex-1" />
-          <ActionButton v-if="debugData.mcp_servers.enabled > 0" label="Refresh Tools" :loading="actionLoading === 'refresh_mcp_tools'" @click.stop="runAction('refresh_mcp_tools')" />
+          <ActionButton v-if="debugData.mcp_servers.enabled > 0" label="Refresh Tools" :loading="actionLoading === 'refresh-mcp-tools'" @click.stop="runAction('refresh-mcp-tools')" />
         </summary>
         <div class="pl-5.5 pb-3">
           <div v-if="debugData.mcp_servers.items?.length" class="space-y-1.5">
@@ -211,9 +211,9 @@
           <Icon name="ph:caret-right" class="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
           Agents
           <span class="flex-1" />
-          <ActionButton label="Resume All" :loading="actionLoading === 'resume_agents'" @click.stop="runAction('resume_agents')" />
-          <ActionButton label="Reset All" :loading="actionLoading === 'reset_agents'" variant="warning" @click.stop="confirmAction('reset_agents', 'Reset All Agents', 'This will set all agents to idle, clear any blocking state, and cancel all active/pending tasks.')" />
-          <ActionButton label="Test Telegram" :loading="actionLoading === 'test_telegram'" @click.stop="runAction('test_telegram')" />
+          <ActionButton label="Resume All" :loading="actionLoading === 'resume-agents'" @click.stop="runAction('resume-agents')" />
+          <ActionButton label="Reset All" :loading="actionLoading === 'reset-agents'" variant="warning" @click.stop="confirmAction('reset-agents', 'Reset All Agents', 'This will set all agents to idle, clear any blocking state, and cancel all active/pending tasks.')" />
+          <ActionButton label="Test Telegram" :loading="actionLoading === 'test-telegram'" @click.stop="runAction('test-telegram')" />
         </summary>
         <div class="pl-5.5 pb-3">
           <div v-if="debugData.agents.items?.length" class="space-y-1.5">
@@ -268,11 +268,11 @@
     <!-- Empty state -->
     <div v-else class="py-8 text-center">
       <Icon name="ph:bug" class="w-8 h-8 text-neutral-300 dark:text-neutral-600 mx-auto mb-2" />
-      <p class="text-sm text-neutral-500 dark:text-neutral-400">Failed to load debug data</p>
+      <p class="text-sm text-neutral-500 dark:text-neutral-400">{{ debugError?.message ?? 'Could not load diagnostic data.' }}</p>
       <button
         type="button"
         class="mt-2 text-xs text-neutral-600 dark:text-neutral-400 underline hover:no-underline"
-        @click="loadDebugData"
+        @click="loadDebugData()"
       >
         Try again
       </button>
@@ -281,7 +281,7 @@
 
   <!-- Confirmation Modal -->
   <Modal v-model:open="showConfirmModal" :title="confirmTitle">
-    <template #body>
+    <template #default>
       <p class="text-sm text-neutral-600 dark:text-neutral-400">{{ confirmMessage }}</p>
     </template>
     <template #footer>
@@ -306,14 +306,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, h } from 'vue'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import Icon from '@/Components/shared/Icon.vue'
-import Modal from '@/Components/shared/Modal.vue'
-import { useApi } from '@/composables/useApi'
+import { ref, computed, onScopeDispose, h } from 'vue'
+import SettingsSection from './SettingsSection.vue'
+import Icon from '@/components/shared/Icon.vue'
+import Modal from '@/components/shared/Modal.vue'
+import { useSettingsCommand } from './mutations'
+import type { SettingsCommand } from './types'
+import { useWorkspaceDiagnostics } from './queries'
 
 // --- Inline ActionButton component ---
-const ActionButton = (props: { label: string, loading?: boolean, variant?: string }, { emit }: any) => {
+const ActionButton = (props: { label: string, loading?: boolean, variant?: string }) => {
   const isWarning = props.variant === 'warning'
   return h('button', {
     type: 'button',
@@ -333,10 +335,11 @@ const ActionButton = (props: { label: string, loading?: boolean, variant?: strin
 }
 ActionButton.props = ['label', 'loading', 'variant']
 
-const { fetchDebugInfo, dangerAction } = useApi()
-const debugData = ref<any>(null)
-const debugLoading = ref(false)
+const { data: debugData, isFetching: debugLoading, error: debugError, refetch: loadDebugData } = useWorkspaceDiagnostics()
+const command = useSettingsCommand()
 const debugCopied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+onScopeDispose(() => clearTimeout(copiedTimer))
 
 // Action state
 const actionLoading = ref<string | null>(null)
@@ -346,43 +349,25 @@ const actionResult = ref<{ message: string, error?: boolean } | null>(null)
 const showConfirmModal = ref(false)
 const confirmTitle = ref('')
 const confirmMessage = ref('')
-const pendingAction = ref('')
+const pendingAction = ref<SettingsCommand>()
 
-async function loadDebugData() {
-  debugLoading.value = true
-  try {
-    const result = fetchDebugInfo()
-    await result.promise
-    debugData.value = result.data.value
-  } catch (e) {
-    console.error('Failed to load debug data:', e)
-  } finally {
-    debugLoading.value = false
-  }
-}
-
-onMounted(() => {
-  loadDebugData()
-})
-
-async function runAction(action: string) {
+async function runAction(action: SettingsCommand) {
   if (actionLoading.value) return
   actionLoading.value = action
   actionResult.value = null
 
   try {
-    const response = await dangerAction(action)
-    actionResult.value = { message: response.data?.message || 'Action completed.' }
-    loadDebugData()
-  } catch (e: any) {
-    const msg = e?.response?.data?.message || e?.message || 'Action failed.'
-    actionResult.value = { message: msg, error: true }
+    const { result } = await command.mutateAsync(action)
+    actionResult.value = { message: result.message }
+
+  } catch (failure) {
+    actionResult.value = { message: failure instanceof Error ? failure.message : 'Action failed.', error: true }
   } finally {
     actionLoading.value = null
   }
 }
 
-function confirmAction(action: string, title: string, message: string) {
+function confirmAction(action: SettingsCommand, title: string, message: string) {
   pendingAction.value = action
   confirmTitle.value = title
   confirmMessage.value = message
@@ -391,7 +376,7 @@ function confirmAction(action: string, title: string, message: string) {
 
 function executeConfirmedAction() {
   showConfirmModal.value = false
-  runAction(pendingAction.value)
+  if (pendingAction.value) void runAction(pendingAction.value)
 }
 
 function formatRelative(dateStr: string | null): string {
@@ -537,7 +522,8 @@ function copyDebugMarkdown() {
 
   navigator.clipboard.writeText(md).then(() => {
     debugCopied.value = true
-    setTimeout(() => { debugCopied.value = false }, 2000)
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => { debugCopied.value = false }, 2000)
   })
 }
 </script>

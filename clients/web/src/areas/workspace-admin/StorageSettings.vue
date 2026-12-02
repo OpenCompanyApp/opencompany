@@ -14,6 +14,11 @@
       <Icon name="ph:spinner" class="w-5 h-5 animate-spin text-neutral-400" />
     </div>
 
+    <div v-else-if="error && !disks.length" class="py-8 text-center text-sm text-neutral-500">
+      <p role="alert">{{ error.message }}</p>
+      <button type="button" class="mt-2 underline" @click="refetch()">Try again</button>
+    </div>
+
     <div v-else-if="disks.length === 0" class="text-center py-8 text-sm text-neutral-500">
       No storage disks configured.
     </div>
@@ -31,32 +36,37 @@
             <span class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400">
               {{ disk.driver }}
             </span>
-            <span v-if="disk.isDefault" class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+            <span v-if="disk.is_default" class="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
               Default
             </span>
           </div>
-          <span class="text-xs text-neutral-400 dark:text-neutral-500">{{ disk.fileCount ?? 0 }} files</span>
+          <span class="text-xs text-neutral-400 dark:text-neutral-500">{{ disk.file_count }} files</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button
             class="p-1.5 rounded-md text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
             title="Edit"
+            :aria-label="`Edit ${disk.name}`"
             @click="openEdit(disk)"
           >
             <Icon name="ph:pencil-simple" class="w-4 h-4" />
           </button>
           <button
-            v-if="!disk.isDefault"
+            v-if="!disk.is_default"
             class="p-1.5 rounded-md text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
             title="Set as default"
+            :aria-label="`Set ${disk.name} as default`"
+            :disabled="pending"
             @click="handleSetDefault(disk)"
           >
             <Icon name="ph:star" class="w-4 h-4" />
           </button>
           <button
-            v-if="!disk.isDefault"
+            v-if="!disk.is_default"
             class="p-1.5 rounded-md text-neutral-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
             title="Delete"
+            :aria-label="`Delete ${disk.name}`"
+            :disabled="pending"
             @click="handleDelete(disk)"
           >
             <Icon name="ph:trash" class="w-4 h-4" />
@@ -64,6 +74,11 @@
         </div>
       </div>
     </div>
+
+    <button v-if="hasNextPage" type="button" class="mt-3 text-xs underline" :disabled="isFetchingNextPage" @click="fetchNextPage()">
+      {{ isFetchingNextPage ? 'Loading…' : 'Load more' }}
+    </button>
+    <p v-if="isFetchNextPageError" role="alert" class="mt-3 text-xs text-red-600 dark:text-red-400">{{ error?.message }}</p>
 
     <DiskConfigModal
       v-model:open="showModal"
@@ -77,6 +92,7 @@
       title="Delete Disk"
       :description="deleteDescription"
       confirm-label="Delete"
+      :loading="pending"
       @update:open="showDeleteDialog = $event"
       @confirm="executeDelete"
       @cancel="showDeleteDialog = false"
@@ -85,20 +101,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import Icon from '@/Components/shared/Icon.vue'
-import ConfirmDialog from '@/Components/shared/ConfirmDialog.vue'
+import { computed, ref } from 'vue'
+import Icon from '@/components/shared/Icon.vue'
+import ConfirmDialog from '@/components/shared/ConfirmDialog.vue'
 import SettingsSection from './SettingsSection.vue'
 import DiskConfigModal from './DiskConfigModal.vue'
-import { useApi } from '@/composables/useApi'
+import { useDiskChange } from './mutations'
+import { useStorageDisks } from './queries'
 import { useToast } from '@/composables/useToast'
-import type { WorkspaceDisk } from '@/types'
+import type { WorkspaceDisk } from './types'
 
-const { fetchDisks, setDefaultDisk, deleteDisk } = useApi()
+const { data, isPending: loading, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } = useStorageDisks()
+const { mutateAsync, isPending: pending } = useDiskChange()
 const toast = useToast()
 
-const loading = ref(true)
-const disks = ref<WorkspaceDisk[]>([])
+const disks = computed(() => (data.value?.pages.flatMap(page => page.data) ?? []).sort(
+  (a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name),
+))
 const showModal = ref(false)
 const editingDisk = ref<WorkspaceDisk | null>(null)
 const showDeleteDialog = ref(false)
@@ -114,14 +133,6 @@ const driverIcon = (driver: string) => {
   }
 }
 
-const loadDisks = async () => {
-  loading.value = true
-  const { promise } = fetchDisks()
-  const result = await promise
-  disks.value = result?.data ?? []
-  loading.value = false
-}
-
 const openCreate = () => {
   editingDisk.value = null
   showModal.value = true
@@ -134,16 +145,14 @@ const openEdit = (disk: WorkspaceDisk) => {
 
 const handleSaved = () => {
   showModal.value = false
-  loadDisks()
 }
 
 const handleSetDefault = async (disk: WorkspaceDisk) => {
   try {
-    await setDefaultDisk(disk.id)
+    await mutateAsync({ kind: 'default', disk: disk.id })
     toast.success(`${disk.name} is now the default disk.`)
-    loadDisks()
-  } catch {
-    toast.error('Failed to set default disk.')
+  } catch (failure) {
+    toast.error(failure instanceof Error ? failure.message : 'Failed to set default disk.')
   }
 }
 
@@ -156,15 +165,13 @@ const handleDelete = (disk: WorkspaceDisk) => {
 const executeDelete = async () => {
   if (!diskToDelete.value) return
   try {
-    await deleteDisk(diskToDelete.value.id)
+    await mutateAsync({ kind: 'delete', disk: diskToDelete.value.id })
     toast.success('Disk deleted.')
     showDeleteDialog.value = false
-    loadDisks()
-  } catch (e: any) {
-    toast.error(e.response?.data?.error || 'Failed to delete disk.')
+  } catch (failure) {
+    toast.error(failure instanceof Error ? failure.message : 'Failed to delete disk.')
     showDeleteDialog.value = false
   }
 }
 
-onMounted(loadDisks)
 </script>

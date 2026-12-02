@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\FilesCalendar;
 
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Files\Application\ManageWorkspaceDisks;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\StorageDiskRequest;
@@ -21,7 +22,7 @@ class StorageDiskController
 
     public function index(CursorRequest $request): CursorResourceCollection
     {
-        $page = WorkspaceDisk::forWorkspace()->orderBy('id')->cursorPaginate($request->limit(), cursor: $request->cursor([
+        $page = WorkspaceDisk::forWorkspace()->withCount('files')->orderBy('id')->cursorPaginate($request->limit(), cursor: $request->cursor([
             'id' => fn ($id) => is_string($id) && $id !== '' && strlen($id) <= 255,
         ]));
 
@@ -33,13 +34,17 @@ class StorageDiskController
         return new StorageDiskResource($this->disks->find(workspace(), $disk));
     }
 
-    public function store(StorageDiskRequest $request): JsonResponse
+    /** Authorize before replaying or committing a create. Receipts contain only the disk summary. */
+    public function store(StorageDiskRequest $request, IdempotentReplay $replay): JsonResponse
     {
         $this->authorize($request);
         $fields = $request->fields();
-        $disk = $this->disks->create(workspace(), $fields['name'], $fields['driver'], $fields['config'] ?? null);
 
-        return (new StorageDiskResource($disk))->response()->setStatusCode(201);
+        return $replay->run($request, function () use ($fields): JsonResponse {
+            $disk = $this->disks->create(workspace(), $fields['name'], $fields['driver'], $fields['config'] ?? null);
+
+            return (new StorageDiskResource($disk))->response()->setStatusCode(201);
+        });
     }
 
     public function update(StorageDiskRequest $request, string $workspace, string $disk): StorageDiskResource

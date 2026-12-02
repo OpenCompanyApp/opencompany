@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Authorization\Application\ManagePolicyGrants;
 use App\Http\Controllers\Controller;
 use App\Models\PolicyGrant;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -22,19 +22,20 @@ use Illuminate\Validation\Rule;
  */
 class PolicyGrantController extends Controller
 {
+    public function __construct(private readonly ManagePolicyGrants $grants) {}
+
     public function index(string $agentId): JsonResponse
     {
-        $agent = $this->agent($agentId);
+        $agent = $this->grants->agent(workspace(), $agentId);
 
-        return response()->json(PolicyGrant::forWorkspace()
-            ->where('agent_id', $agent->id)
+        return response()->json($this->grants->query(workspace(), $agent)
             ->orderByDesc('created_at')
             ->get());
     }
 
     public function store(Request $request, string $agentId): JsonResponse
     {
-        $agent = $this->agent($agentId);
+        $agent = $this->grants->agent(workspace(), $agentId);
         $data = $request->validate([
             'toolSlug' => ['required', 'string', 'max:200'],
             'scope' => ['required', Rule::in(PolicyGrant::SCOPES)],
@@ -44,35 +45,25 @@ class PolicyGrantController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $grant = PolicyGrant::create([
-            'workspace_id' => workspace()->id,
-            'agent_id' => $agent->id,
+        $grantData = [
             'tool_slug' => $data['toolSlug'],
             'scope' => $data['scope'],
-            'run_id' => $data['scope'] === 'run' ? $data['runId'] : null,
-            'task_id' => $data['scope'] === 'task' ? $data['taskId'] : null,
-            'expires_at' => $data['scope'] === 'until' ? $data['expiresAt'] : null,
-            'granted_by_id' => $request->user()->id,
+            'run_id' => $data['runId'] ?? null,
+            'task_id' => $data['taskId'] ?? null,
+            'expires_at' => $data['expiresAt'] ?? null,
             'reason' => $data['reason'] ?? null,
-        ]);
+        ];
+        $this->grants->authorizeIssuance($request->user(), workspace(), $agent, $grantData);
+        $grant = $this->grants->issue($request->user(), workspace(), $agent, $grantData);
 
         return response()->json($grant, 201);
     }
 
-    public function destroy(string $agentId, string $grantId): JsonResponse
+    public function destroy(Request $request, string $agentId, string $grantId): JsonResponse
     {
-        $agent = $this->agent($agentId);
-        $grant = PolicyGrant::forWorkspace()->where('agent_id', $agent->id)->findOrFail($grantId);
-        $grant->update(['revoked_at' => now()]);
+        $agent = $this->grants->agent(workspace(), $agentId);
+        $this->grants->revoke($request->user(), workspace(), $agent, $grantId);
 
         return response()->json(['revoked' => true]);
-    }
-
-    private function agent(string $agentId): User
-    {
-        return User::query()
-            ->where('type', 'agent')
-            ->where('workspace_id', workspace()->id)
-            ->findOrFail($agentId);
     }
 }

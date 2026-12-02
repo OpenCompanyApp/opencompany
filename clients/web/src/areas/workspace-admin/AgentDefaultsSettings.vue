@@ -41,32 +41,33 @@
     </div>
 
     <template #actions>
-      <SaveButton :saving="savingCategory === 'agents'" :saved="savedCategory === 'agents'" @click="$emit('save', 'agents', { ...agentSettings })" />
+      <SaveButton :saving="savingCategory === 'agents'" :saved="savedCategory === 'agents'" @click="$emit('save', { agents: { ...agentSettings } })" />
     </template>
   </SettingsSection>
 </template>
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import SettingsField from '@/Components/settings/SettingsField.vue'
-import SaveButton from '@/Components/settings/SaveButton.vue'
+import type { Settings, SettingsPatch } from './types'
+import SettingsSection from './SettingsSection.vue'
+import SettingsField from './SettingsField.vue'
+import SaveButton from './SaveButton.vue'
 
 const props = defineProps<{
-  initialSettings: { auto_spawn: boolean; budget_approval_threshold: number }
+  initialSettings: Settings['agents']
   savingCategory: string | null
   savedCategory: string | null
 }>()
 
 defineEmits<{
-  save: [category: string, settings: Record<string, unknown>]
+  save: [patch: SettingsPatch]
 }>()
 
 const agentSettings = reactive({ ...props.initialSettings })
 </script>
 
 <style scoped>
-@reference "tailwindcss";
+@reference "../../styles/app.css";
 
 .settings-input {
   @apply w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 outline-none transition-colors;

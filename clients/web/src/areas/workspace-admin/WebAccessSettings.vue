@@ -87,33 +87,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
-import SettingsSection from '@/Components/settings/SettingsSection.vue'
-import SettingsField from '@/Components/settings/SettingsField.vue'
-import SaveButton from '@/Components/settings/SaveButton.vue'
-import type { WebSettingsData } from '@/Components/settings/types'
+import { ref, reactive } from 'vue'
+import SettingsSection from './SettingsSection.vue'
+import SettingsField from './SettingsField.vue'
+import SaveButton from './SaveButton.vue'
+import type { Settings, SettingsPatch, WebSettingsData } from './types'
 
 const props = defineProps<{
   initialWeb: WebSettingsData
+  providers: Settings['web_providers']
   savingCategory: string | null
   savedCategory: string | null
 }>()
 
 const emit = defineEmits<{
-  save: [category: string, settings: Record<string, unknown>]
+  save: [patch: SettingsPatch]
 }>()
 
 const settings = reactive<WebSettingsData>({ ...props.initialWeb })
 
-const searchProviders = ['tavily', 'zai', 'exa', 'brave', 'firecrawl', 'parallel', 'jina', 'searxng', 'perplexity', 'openai_native', 'anthropic_native']
-const fetchProviders = ['direct', 'jina', 'firecrawl', 'tavily', 'exa', 'parallel', 'zai']
+const searchProviders = [...new Set([...props.providers.search, settings.web_search_default_provider])]
+const fetchProviders = [...new Set([...props.providers.fetch, settings.web_fetch_default_provider])]
 
-const listText = (key: keyof WebSettingsData) => computed({
-  get: () => (Array.isArray(settings[key]) ? (settings[key] as string[]).join(', ') : ''),
-  set: (value: string) => {
-    ;(settings as unknown as Record<string, unknown>)[key] = value.split(',').map(item => item.trim()).filter(Boolean)
-  },
-})
+type ListKey = 'web_search_fallback_providers' | 'web_fetch_fallback_providers' | 'web_allowed_domains' | 'web_blocked_domains'
+const listText = (key: ListKey) => {
+  const draft = ref(settings[key].join(', '))
+  return draft
+}
 
 const searchFallbacksText = listText('web_search_fallback_providers')
 const fetchFallbacksText = listText('web_fetch_fallback_providers')
@@ -121,12 +121,19 @@ const allowedDomainsText = listText('web_allowed_domains')
 const blockedDomainsText = listText('web_blocked_domains')
 
 function save() {
-  emit('save', 'web', { ...settings })
+  const list = (text: string) => text.split(',').map(item => item.trim()).filter(Boolean)
+  emit('save', { web: {
+    ...settings,
+    web_search_fallback_providers: list(searchFallbacksText.value),
+    web_fetch_fallback_providers: list(fetchFallbacksText.value),
+    web_allowed_domains: list(allowedDomainsText.value),
+    web_blocked_domains: list(blockedDomainsText.value),
+  } })
 }
 </script>
 
 <style scoped>
-@reference "tailwindcss";
+@reference "../../styles/app.css";
 
 .settings-input {
   @apply w-full px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white focus:border-neutral-400 dark:focus:border-neutral-500 focus:ring-1 focus:ring-neutral-400 dark:focus:ring-neutral-500 outline-none transition-colors;
