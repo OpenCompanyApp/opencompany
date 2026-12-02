@@ -1,0 +1,674 @@
+{
+    "format": "opencompany.mcp-schema/v1",
+    "cases": [
+        {
+            "name": "string required with description",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query"
+                    }
+                },
+                "required": [
+                    "query"
+                ]
+            },
+            "schema": {
+                "properties": {
+                    "query": {
+                        "description": "Search query",
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "query"
+                ]
+            }
+        },
+        {
+            "name": "optional and required siblings",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "required_field": {
+                        "type": "string"
+                    },
+                    "optional_field": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "required_field"
+                ]
+            },
+            "schema": {
+                "properties": {
+                    "required_field": {
+                        "type": "string"
+                    },
+                    "optional_field": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "required_field"
+                ]
+            }
+        },
+        {
+            "name": "string with enum",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "format": {
+                        "type": "string",
+                        "enum": [
+                            "json",
+                            "xml",
+                            "csv"
+                        ],
+                        "description": "Output format"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "format": {
+                        "description": "Output format",
+                        "enum": [
+                            "json",
+                            "xml",
+                            "csv"
+                        ],
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "scalar types",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "temperature": {
+                        "type": "number"
+                    },
+                    "verbose": {
+                        "type": "boolean"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "temperature": {
+                        "type": "number"
+                    },
+                    "verbose": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "array of strings",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Tags to filter by"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "tags": {
+                        "description": "Tags to filter by",
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "array without items",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "anything": {
+                        "type": "array"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "anything": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "nested object",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "config": {
+                        "type": "object",
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        },
+                        "required": [
+                            "key"
+                        ]
+                    }
+                },
+                "required": [
+                    "config"
+                ]
+            },
+            "schema": {
+                "properties": {
+                    "config": {
+                        "properties": {
+                            "key": {
+                                "type": "string"
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        },
+                        "type": "object",
+                        "required": [
+                            "key"
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "config"
+                ]
+            }
+        },
+        {
+            "name": "array of objects and nested arrays",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "filters": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "field": {
+                                    "type": "string"
+                                },
+                                "values": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "field"
+                            ]
+                        }
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "filters": {
+                        "items": {
+                            "properties": {
+                                "field": {
+                                    "type": "string"
+                                },
+                                "values": {
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "type": "array"
+                                }
+                            },
+                            "type": "object",
+                            "required": [
+                                "field"
+                            ]
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "unknown type falls back to string",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "unknown_type"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "data": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "type list falls back to string",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "maybe": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "maybe": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "missing type is a string",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "bare": {
+                        "description": "No type at all"
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "bare": {
+                        "description": "No type at all",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "empty properties",
+            "inputSchema": {
+                "type": "object",
+                "properties": []
+            },
+            "schema": {
+                "type": "object"
+            }
+        },
+        {
+            "name": "missing properties key",
+            "inputSchema": {
+                "type": "object"
+            },
+            "schema": {
+                "type": "object"
+            }
+        },
+        {
+            "name": "no input schema at all",
+            "inputSchema": [],
+            "schema": {
+                "type": "object"
+            }
+        },
+        {
+            "name": "empty string description is kept",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "blank": {
+                        "type": "string",
+                        "description": ""
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "blank": {
+                        "description": "",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "enum is ignored outside strings",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "level": {
+                        "type": "integer",
+                        "enum": [
+                            1,
+                            2,
+                            3
+                        ]
+                    },
+                    "flag": {
+                        "type": "boolean",
+                        "enum": [
+                            true,
+                            false
+                        ]
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "level": {
+                        "type": "integer"
+                    },
+                    "flag": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "enum with mixed values keeps order",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "sort": {
+                        "type": "string",
+                        "enum": [
+                            "desc",
+                            "asc",
+                            "relevance"
+                        ]
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "sort": {
+                        "enum": [
+                            "desc",
+                            "asc",
+                            "relevance"
+                        ],
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "description on a nested property",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "outer": {
+                        "type": "object",
+                        "properties": {
+                            "inner": {
+                                "type": "string",
+                                "description": "Nested description"
+                            }
+                        }
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "outer": {
+                        "properties": {
+                            "inner": {
+                                "description": "Nested description",
+                                "type": "string"
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "deeply nested object",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "l1": {
+                        "type": "object",
+                        "properties": {
+                            "l2": {
+                                "type": "object",
+                                "properties": {
+                                    "l3": {
+                                        "type": "object",
+                                        "properties": {
+                                            "l4": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "schema": {
+                "properties": {
+                    "l1": {
+                        "properties": {
+                            "l2": {
+                                "properties": {
+                                    "l3": {
+                                        "properties": {
+                                            "l4": {
+                                                "type": "boolean"
+                                            }
+                                        },
+                                        "type": "object"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        },
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "required lists names that do not exist",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "present": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "absent"
+                ]
+            },
+            "schema": {
+                "properties": {
+                    "present": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        {
+            "name": "realistic search tool",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query (max 400 chars)"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Number of results (1-20)"
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "description": "Pagination offset (max 9)"
+                    },
+                    "freshness": {
+                        "type": "string",
+                        "enum": [
+                            "pd",
+                            "pw",
+                            "pm",
+                            "py"
+                        ],
+                        "description": "Time filter"
+                    }
+                },
+                "required": [
+                    "query"
+                ]
+            },
+            "schema": {
+                "properties": {
+                    "query": {
+                        "description": "Search query (max 400 chars)",
+                        "type": "string"
+                    },
+                    "count": {
+                        "description": "Number of results (1-20)",
+                        "type": "integer"
+                    },
+                    "offset": {
+                        "description": "Pagination offset (max 9)",
+                        "type": "integer"
+                    },
+                    "freshness": {
+                        "description": "Time filter",
+                        "enum": [
+                            "pd",
+                            "pw",
+                            "pm",
+                            "py"
+                        ],
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "query"
+                ]
+            }
+        },
+        {
+            "name": "throws in PHP: property schema is not an object",
+            "inputSchema": {
+                "properties": {
+                    "a": "string"
+                }
+            },
+            "error": true
+        },
+        {
+            "name": "throws in PHP: array items is not an object",
+            "inputSchema": {
+                "properties": {
+                    "a": {
+                        "type": "array",
+                        "items": true
+                    }
+                }
+            },
+            "error": true
+        },
+        {
+            "name": "throws in PHP: description is not a string",
+            "inputSchema": {
+                "properties": {
+                    "a": {
+                        "type": "string",
+                        "description": [
+                            "not",
+                            "a",
+                            "string"
+                        ]
+                    }
+                }
+            },
+            "error": true
+        },
+        {
+            "name": "throws in PHP: enum is not a list",
+            "inputSchema": {
+                "properties": {
+                    "a": {
+                        "type": "string",
+                        "enum": "json"
+                    }
+                },
+                "required": [
+                    "a"
+                ]
+            },
+            "error": true
+        },
+        {
+            "name": "throws in PHP: required is not a list",
+            "inputSchema": {
+                "properties": {
+                    "a": {
+                        "type": "string"
+                    }
+                },
+                "required": "a"
+            },
+            "error": true
+        }
+    ]
+}

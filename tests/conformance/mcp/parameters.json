@@ -1,0 +1,198 @@
+{
+    "format": "opencompany.mcp-parameters/v1",
+    "cases": [
+        {
+            "name": "top-level properties only",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "description": "Result count"
+                    },
+                    "nested": {
+                        "type": "object",
+                        "properties": {
+                            "x": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "list": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "query",
+                    "nested"
+                ]
+            },
+            "parameters": {
+                "query": {
+                    "type": "string",
+                    "required": true,
+                    "description": "Search query"
+                },
+                "count": {
+                    "type": "integer",
+                    "description": "Result count"
+                },
+                "nested": {
+                    "type": "object",
+                    "required": true
+                },
+                "list": {
+                    "type": "array"
+                }
+            }
+        },
+        {
+            "name": "enum and missing type",
+            "inputSchema": {
+                "properties": {
+                    "format": {
+                        "enum": [
+                            "json",
+                            "xml"
+                        ]
+                    },
+                    "bare": {
+                        "description": "No type"
+                    }
+                }
+            },
+            "parameters": {
+                "format": {
+                    "type": "string",
+                    "enum": [
+                        "json",
+                        "xml"
+                    ]
+                },
+                "bare": {
+                    "type": "string",
+                    "description": "No type"
+                }
+            }
+        },
+        {
+            "name": "empty values are dropped like PHP empty()",
+            "inputSchema": {
+                "properties": {
+                    "zero_string": {
+                        "type": "string",
+                        "description": "0"
+                    },
+                    "empty_string": {
+                        "type": "string",
+                        "description": ""
+                    },
+                    "false": {
+                        "type": "boolean",
+                        "description": false
+                    },
+                    "zero": {
+                        "type": "integer",
+                        "description": 0
+                    },
+                    "null": {
+                        "type": "string",
+                        "description": null
+                    },
+                    "empty_enum": {
+                        "type": "string",
+                        "enum": []
+                    },
+                    "string_enum": {
+                        "type": "string",
+                        "enum": "json"
+                    },
+                    "empty_array": {
+                        "type": "string",
+                        "description": []
+                    }
+                }
+            },
+            "parameters": {
+                "zero_string": {
+                    "type": "string"
+                },
+                "empty_string": {
+                    "type": "string"
+                },
+                "false": {
+                    "type": "boolean"
+                },
+                "zero": {
+                    "type": "integer"
+                },
+                "null": {
+                    "type": "string"
+                },
+                "empty_enum": {
+                    "type": "string"
+                },
+                "string_enum": {
+                    "type": "string",
+                    "enum": "json"
+                },
+                "empty_array": {
+                    "type": "string"
+                }
+            }
+        },
+        {
+            "name": "type list is copied verbatim",
+            "inputSchema": {
+                "properties": {
+                    "maybe": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                }
+            },
+            "parameters": {
+                "maybe": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "required not matching any property",
+            "inputSchema": {
+                "properties": {
+                    "a": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "b"
+                ]
+            },
+            "parameters": {
+                "a": {
+                    "type": "string"
+                }
+            }
+        },
+        {
+            "name": "no properties",
+            "inputSchema": {
+                "type": "object"
+            },
+            "parameters": []
+        }
+    ]
+}
