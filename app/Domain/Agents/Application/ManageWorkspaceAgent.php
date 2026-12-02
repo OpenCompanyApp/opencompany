@@ -35,13 +35,19 @@ class ManageWorkspaceAgent
     /** Provision the identity and collaboration surfaces after checking the chosen manager. */
     public function create(Workspace $workspace, User $actor, CreateAgentInput $input): User
     {
+        $this->authorizeCreation($workspace, $actor, $input);
+
+        return $this->create->handle($workspace, $actor, $input);
+    }
+
+    /** Recheck both the selected manager and the actor's current create permission on replay. */
+    public function authorizeCreation(Workspace $workspace, User $actor, CreateAgentInput $input): void
+    {
         if ($input->managerId !== null && ! $this->hasParticipant($workspace, $input->managerId)) {
             throw new InvalidArgumentException('The manager must belong to this workspace.');
         }
 
         $this->authorization->authorize($actor, 'agent.create', $workspace, ['manager_id' => $input->managerId]);
-
-        return $this->create->handle($workspace, $actor, $input);
     }
 
     /**

@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1\Agents;
 
+use App\Domain\Agents\Application\CreateAgent;
 use App\Domain\Agents\Application\ManageWorkspaceAgent;
 use App\Domain\Agents\Application\Queries\AgentDetailQuery;
 use App\Events\AgentChanged;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Requests\V1\Agents\CreateAgentRequest;
 use App\Http\Requests\V1\Agents\UpdateAgentRequest;
 use App\Http\Requests\V1\EmptyRequest;
@@ -13,6 +15,7 @@ use App\Http\Resources\V1\Agents\AgentOverviewResource;
 use App\Services\Ai\ModelCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use App\Domain\Agents\Application\ListWorkspaceAgents;
@@ -69,20 +72,27 @@ class AgentController
     }
 
     /** Provision an agent after resolving a supplied manager in the path workspace. */
-    public function store(CreateAgentRequest $request, ManageWorkspaceAgent $agents): JsonResponse
+    public function store(CreateAgentRequest $request, ManageWorkspaceAgent $agents, CreateAgent $create, IdempotentReplay $replay): JsonResponse
     {
         $tenant = workspace();
+        $actor = $request->actor();
         $input = $request->agentInput();
         abort_if($input->managerId !== null && ! $agents->hasParticipant($tenant, $input->managerId), 404);
-        try {
-            $agent = $agents->create($tenant, $request->actor(), $input);
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['brain' => $exception->getMessage()]);
-        }
 
-        safeBroadcast(new AgentChanged($agent), 'agent created');
+        $agents->authorizeCreation($tenant, $actor, $input);
 
-        return (new AgentResource($agent))->response()->setStatusCode(201);
+        return $replay->run($request, function () use ($tenant, $actor, $input, $create): JsonResponse {
+            try {
+                $agent = $create->handle($tenant, $actor, $input);
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages(['brain' => $exception->getMessage()]);
+            }
+
+            // Subscribers must read a committed agent, and a replay must never publish another change.
+            DB::afterCommit(fn () => safeBroadcast(new AgentChanged($agent), 'agent created'));
+
+            return (new AgentResource($agent))->response()->setStatusCode(201);
+        });
     }
 
     /** Apply profile edits, requiring the separate admin decision for reassignments. */

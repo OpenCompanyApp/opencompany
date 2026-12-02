@@ -73,6 +73,7 @@ paths:
         - Agents
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -91,6 +92,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -3047,15 +3050,7 @@ paths:
       description: The authenticated human is the requester. Runtime source and execution context are server-owned.
       parameters:
         - $ref: '#/components/parameters/Csrf'
-        - name: Idempotency-Key
-          in: header
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            pattern: ^[A-Za-z0-9._~-]+$
-          required: true
-          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3316,15 +3311,7 @@ paths:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/Csrf'
-        - name: Idempotency-Key
-          in: header
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            pattern: ^[A-Za-z0-9._~-]+$
-          required: true
-          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3519,15 +3506,7 @@ paths:
       description: Executable context can only be produced by the trusted runtime.
       parameters:
         - $ref: '#/components/parameters/Csrf'
-        - name: Idempotency-Key
-          in: header
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-            pattern: ^[A-Za-z0-9._~-]+$
-          required: true
-          description: Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict.
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3994,6 +3973,17 @@ components:
       schema:
         type: string
       description: URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9._~-]+$
+      description: |
+        Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict.
     WorkspaceId:
       name: workspace
       in: path

@@ -2912,6 +2912,8 @@ export interface components {
     parameters: {
         /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
         Csrf: string;
+        /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+        IdempotencyKey: string;
         /** @description Workspace ID from the caller's memberships. */
         WorkspaceId: components["schemas"]["Id"];
         /** @description Opaque cursor issued by this list and reused with the same filters and order. */
@@ -2968,6 +2970,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -2993,6 +2997,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -5876,8 +5881,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
-                "Idempotency-Key": string;
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -6139,8 +6144,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
-                "Idempotency-Key": string;
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -6312,8 +6317,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-                /** @description Retry the same payload with this key within 24 hours to replay the committed 201. A different payload or concurrent request with the same key returns conflict. */
-                "Idempotency-Key": string;
+                /** @description Retry the same payload with this key within 24 hours to replay the committed 201 response. A different payload or concurrent creation with the same key returns 409 conflict. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */

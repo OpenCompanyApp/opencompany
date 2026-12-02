@@ -66,6 +66,41 @@ class AgentsPeopleContractTest extends TestCase
         $this->expectApi('GET', '/agents/{agent}', "/agents/{$id}", 404)->assertJsonPath('code', 'not_found');
     }
 
+    public function test_agent_creation_replays_the_committed_response_after_authorization(): void
+    {
+        $this->actingAs($this->admin);
+        $url = '/api/v1/workspaces/'.$this->workspace->id.'/agents';
+        $body = [
+            'name' => 'Replay Agent',
+            'agent_type' => 'writer',
+            'brain' => 'ollama:fixture',
+            'manager_id' => $this->member->id,
+            'identity' => ['identity' => '# Replay', 'instructions' => 'Follow the draft'],
+        ];
+        $headers = ['Idempotency-Key' => 'agent-provisioning-1'];
+
+        foreach ([[], ['Idempotency-Key' => 'invalid key']] as $invalid) {
+            $this->assertOpenApi($this->postJson($url, $body, $invalid), 'POST', self::PREFIX.'/agents', 422)
+                ->assertJsonValidationErrors(['idempotency_key']);
+        }
+
+        $created = $this->assertOpenApi($this->postJson($url, $body, $headers), 'POST', self::PREFIX.'/agents', 201);
+        $agent = $this->workspace->agents()->findOrFail($created->json('id'));
+        $agent->update(['name' => 'Renamed after provisioning']);
+
+        $reordered = [...array_reverse($body, true), 'identity' => array_reverse($body['identity'], true)];
+        $this->assertOpenApi($this->postJson($url, $reordered, $headers), 'POST', self::PREFIX.'/agents', 201)
+            ->assertExactJson($created->json());
+        $this->assertOpenApi($this->postJson($url, [...$body, 'name' => 'Different intent'], $headers), 'POST', self::PREFIX.'/agents', 409)
+            ->assertJsonPath('code', 'conflict');
+        self::assertSame(2, $this->workspace->agents()->count());
+
+        // Membership still allows writes. The specific manager assignment now needs an admin.
+        WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $this->admin->id)->update(['role' => 'member']);
+        $this->assertOpenApi($this->postJson($url, $body, $headers), 'POST', self::PREFIX.'/agents', 403)
+            ->assertJsonPath('code', 'agent_manager_assignment_requires_admin');
+    }
+
     public function test_prompt_files_and_overview_follow_the_managed_agent(): void
     {
         $id = $this->agent->id;
@@ -226,7 +261,8 @@ class AgentsPeopleContractTest extends TestCase
     private function expectApi(string $method, string $template, string $path, int $status, array $body = [], ?Workspace $workspace = null): \Illuminate\Testing\TestResponse
     {
         return $this->assertOpenApi(
-            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace)->id.$path, $body),
+            $this->json($method, '/api/v1/workspaces/'.($workspace ?? $this->workspace)->id.$path, $body,
+                $method === 'POST' && $template === '/agents' ? ['Idempotency-Key' => 'agent-contract-fixture'] : []),
             $method, self::PREFIX.$template, $status,
         );
     }

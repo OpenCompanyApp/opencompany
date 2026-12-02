@@ -30,6 +30,7 @@ paths:
       tags: [Agents]
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+        - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -44,6 +45,7 @@ paths:
         '401': {$ref: '../shared.yaml#/components/responses/Error'}
         '403': {$ref: '../shared.yaml#/components/responses/Error'}
         '404': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
         '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}

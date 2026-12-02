@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Work;
 
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Work\Application\ManageApprovals;
+use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Api\V1\ApiProblem;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\Work\ApprovalCreateRequest;
@@ -42,7 +43,7 @@ class ApprovalController
         return new ApprovalResource($this->approvals->query()->findOrFail($approval));
     }
 
-    public function store(ApprovalCreateRequest $request, ReplayWorkCreation $replay): JsonResponse
+    public function store(ApprovalCreateRequest $request, IdempotentReplay $replay): JsonResponse
     {
         return $replay->run($request, fn () => (new ApprovalResource($this->approvals->create($request->validated())))
             ->response()->setStatusCode(201));

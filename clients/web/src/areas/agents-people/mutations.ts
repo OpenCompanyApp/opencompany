@@ -15,8 +15,10 @@ export function useAgentMutations() {
     queries.invalidateQueries({ queryKey: agentKey(workspace) })
 
   const create = useMutation({
-    mutationFn: async ({ workspace, body }: { workspace: string; body: Schema['AgentCreate'] }) =>
-      requireData(await api.POST('/workspaces/{workspace}/agents', { params: { path: { workspace } }, body })),
+    mutationFn: async ({ workspace, body, replayKey }: { workspace: string; body: Schema['AgentCreate']; replayKey: string }) =>
+      requireData(await api.POST('/workspaces/{workspace}/agents', {
+        params: { path: { workspace }, header: { 'Idempotency-Key': replayKey } }, body,
+      })),
     onSuccess: (agent, { workspace }) => {
       // The newly provisioned detail is already authoritative. Navigation
       // need not wait for the previous page's active snapshots to refetch.

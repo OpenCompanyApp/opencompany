@@ -28,7 +28,7 @@ test('opens a person from Org, edits agent identity and spawns from the command 
   await expect(main.getByRole('heading', { name: 'Test Agent', exact: true, level: 1 })).toBeVisible()
   await main.getByRole('button', { name: 'Identity', exact: true }).click()
   const editor = main.getByRole('textbox', { name: 'Prompt file content' })
-  const prompt = '# Identity\n\n- **Name**: Test Agent\n\nUpdated in '+testInfo.project.name
+  const prompt = '# Identity\n\n- **Name**: Test Agent\n\nUpdated in '+testInfo.project.name+' '+randomUUID()
   await editor.fill(prompt)
   await main.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(main.getByText('Unsaved changes')).toHaveCount(0)
@@ -46,9 +46,28 @@ test('opens a person from Org, edits agent identity and spawns from the command 
   await expect(spawn.getByRole('button', { name: 'Next', exact: true })).toBeEnabled()
   await spawn.getByRole('button', { name: 'Next', exact: true }).click()
   await spawn.getByRole('button', { name: 'Use template', exact: true }).click()
-  await spawn.getByRole('button', { name: 'Spawn Agent', exact: true }).click()
+  // The backend commits the first creation. Drop its response to exercise
+  // a retry from the same draft through the real v1 endpoint.
+  const attempts: { key: string | undefined; status: number }[] = []
+  await page.route('**/api/v1/workspaces/*/agents', async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const response = await route.fetch()
+    attempts.push({ key: route.request().headers()['idempotency-key'], status: response.status() })
+    if (attempts.length === 1 && response.status() === 201) return route.abort()
+
+    return route.fulfill({ response })
+  })
+  const submit = spawn.getByRole('button', { name: 'Spawn Agent', exact: true })
+  await submit.click()
+  await expect(spawn.getByRole('alert')).toHaveText('Could not reach the server.')
+  await submit.click()
+  expect(attempts[0]?.key).toBeTruthy()
   await expect(spawn).toBeHidden({ timeout: 25_000 })
   await expect(main.getByRole('heading', { name: agentName, exact: true, level: 1 })).toBeVisible()
+  expect(attempts).toEqual([
+    { key: attempts[0].key, status: 201 },
+    { key: attempts[0].key, status: 201 },
+  ])
 })
 
 test('refreshes an open roster after an agent changes in another client', async ({ page }) => {

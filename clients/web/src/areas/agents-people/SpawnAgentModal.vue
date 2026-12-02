@@ -328,6 +328,8 @@ const selectedBrain = ref('')
 const { create } = useAgentMutations()
 const isSpawning = create.isPending
 const failure = ref('')
+// Keep the key for an unchanged draft so a retry after a lost response replays it.
+let pendingIntent: { workspace: string; payload: string; key: string } | undefined
 const pickerError = computed(() => models.error.value ?? people.error.value ?? agents.error.value)
 const loadingModels = models.isPending
 
@@ -367,6 +369,7 @@ watch(isOpen, (open) => {
   activeIdentityFile.value = 'IDENTITY'
   identityContent.value = { IDENTITY: '', INSTRUCTIONS: '', MEMORY: '' }
   failure.value = ''
+  pendingIntent = undefined
 })
 
 watch([availableBrains, isOpen], ([brains, open]) => {
@@ -469,23 +472,28 @@ Best practices for available tools and integrations.`,
 const handleSpawn = async () => {
   if (!canSpawn.value || !id.value || isSpawning.value) return
   failure.value = ''
+  const body: AgentCreate = {
+    name: agentName.value.trim(),
+    agent_type: selectedTemplate.value,
+    brain: selectedBrain.value,
+    current_task: initialTask.value.trim() || undefined,
+    is_ephemeral: isEphemeral.value,
+    manager_id: isAdmin.value ? managerId.value || undefined : undefined,
+    identity: {
+      identity: identityContent.value.IDENTITY,
+      instructions: identityContent.value.INSTRUCTIONS || undefined,
+      memory: identityContent.value.MEMORY || undefined,
+    },
+  }
+  const workspace = id.value
+  const payload = JSON.stringify(body)
+  if (pendingIntent?.workspace !== workspace || pendingIntent.payload !== payload) {
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+    pendingIntent = { workspace, payload, key }
+  }
+
   try {
-    const result = await create.mutateAsync({
-      workspace: id.value,
-      body: {
-        name: agentName.value.trim(),
-        agent_type: selectedTemplate.value,
-        brain: selectedBrain.value,
-        current_task: initialTask.value.trim() || undefined,
-        is_ephemeral: isEphemeral.value,
-        manager_id: isAdmin.value ? managerId.value || undefined : undefined,
-        identity: {
-          identity: identityContent.value.IDENTITY,
-          instructions: identityContent.value.INSTRUCTIONS || undefined,
-          memory: identityContent.value.MEMORY || undefined,
-        },
-      },
-    })
+    const result = await create.mutateAsync({ workspace, body, replayKey: pendingIntent.key })
     emit('spawn', result)
     isOpen.value = false
   } catch (error) {
