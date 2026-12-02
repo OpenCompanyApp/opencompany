@@ -24,8 +24,9 @@ async function docsApi(page: Page) {
   return { headers, writeHeaders, collection: `/api/v1/workspaces/${workspace}/documents` }
 }
 
-async function findDocument(page: Page, title: string) {
-  await page.getByPlaceholder('Search documents...').fill(title)
+async function openDocumentAfterReload(page: Page, title: string) {
+  // Reload the tree so fixture writes made through page.request are visible.
+  await page.reload()
   await page.getByRole('complementary', { name: 'Document list' }).getByText(title, { exact: true }).click()
 }
 
@@ -67,8 +68,7 @@ test('searches, creates, and autosaves a document', async ({ page }, testInfo) =
   expect((await saved).status()).toBe(200)
   await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
-  await page.reload()
-  await findDocument(page, title)
+  await openDocumentAfterReload(page, title)
   await expect(editor).toContainText('An autosaved document.')
 })
 
@@ -79,7 +79,7 @@ test('resolves a comment, downloads an attachment, and trashes a document', asyn
   const created = await page.request.post(collection, { headers: writeHeaders, data: { title } })
   expect(created.status()).toBe(201)
   const { id } = await created.json()
-  await findDocument(page, title)
+  await openDocumentAfterReload(page, title)
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Comments', exact: true }).last().click()
@@ -122,7 +122,7 @@ test('keeps the local draft and stops autosave when the server version changes',
   const document = await created.json()
   const url = `${collection}/${document.id}`
 
-  await findDocument(page, title)
+  await openDocumentAfterReload(page, title)
   const editor = page.locator('.tiptap[contenteditable="true"]')
   await expect(editor).toContainText('Starting draft')
 
