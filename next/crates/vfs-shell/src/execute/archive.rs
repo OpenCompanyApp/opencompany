@@ -140,7 +140,11 @@ fn gzip(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment> 
             }
             source.as_ref()
         };
-        cx.run.check_pipe(bytes.len().saturating_add(chunk.len()))?;
+        let expanded = bytes.len().saturating_add(chunk.len());
+        cx.run.check_pipe(expanded)?;
+        if decode {
+            check_archive_size(expanded)?;
+        }
         bytes.extend_from_slice(chunk);
     }
     if decode {

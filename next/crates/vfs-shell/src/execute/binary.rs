@@ -129,17 +129,16 @@ impl Encoding {
             Self::Utf8 if ignore => Some(bytes.utf8_chunks().map(|chunk| chunk.valid()).collect()),
             Self::Utf8 => std::str::from_utf8(bytes).ok().map(str::to_owned),
             Self::Utf16(le) => {
-                if !ignore && !bytes.len().is_multiple_of(2) {
+                let (words, remainder) = bytes.as_chunks::<2>();
+                if !ignore && !remainder.is_empty() {
                     return None;
                 }
-                let words = bytes.chunks_exact(2).map(|pair| {
-                    let pair = [pair[0], pair[1]];
-                    if *le {
-                        u16::from_le_bytes(pair)
-                    } else {
-                        u16::from_be_bytes(pair)
-                    }
-                });
+                let decode = if *le {
+                    u16::from_le_bytes
+                } else {
+                    u16::from_be_bytes
+                };
+                let words = words.iter().copied().map(decode);
                 char::decode_utf16(words)
                     .filter_map(|c| match c {
                         Err(_) if ignore => None,

@@ -4,7 +4,6 @@ use super::{
     CommandContext, Result, Segment, normalize_path, read::natural, registry, search::byte_lines,
 };
 use crate::{Options, ShellError};
-use serde_json::json;
 use sha2::Digest as _;
 use std::cmp::Ordering;
 
