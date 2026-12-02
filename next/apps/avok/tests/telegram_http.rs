@@ -259,7 +259,13 @@ async fn fake_bot() -> (String, Arc<Mutex<Vec<Value>>>, tokio::task::JoinHandle<
     (address, writes, task)
 }
 
-async fn seed(db: &support::ScratchDatabase, workspace: Uuid, other: Uuid, encrypted: &str) {
+async fn seed(
+    db: &support::ScratchDatabase,
+    workspace: Uuid,
+    other: Uuid,
+    encrypted: &str,
+    other_encrypted: &str,
+) {
     sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary','personal'),($2,'Other','other','personal')")
         .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
     sqlx::query(
@@ -284,17 +290,16 @@ async fn seed(db: &support::ScratchDatabase, workspace: Uuid, other: Uuid, encry
     .unwrap();
     sqlx::query(
         "INSERT INTO integration_settings (id,workspace_id,integration_id,config,enabled)
-        VALUES ('tg-setting',$1,'telegram',$2,true),('tg-other-setting',$3,'telegram',$2,true)",
+        VALUES ('tg-setting',$1,'telegram',$2,true),('tg-other-setting',$3,'telegram',$4,true)",
     )
     .bind(workspace)
     .bind(encrypted)
     .bind(other)
+    .bind(other_encrypted)
     .execute(&db.pool)
     .await
     .unwrap();
-    // Two bots sharing a token can sign discovery launches, but ingress requires
-    // a unique webhook secret. The test removes the second verified secret.
-    sqlx::query("UPDATE integration_settings SET enabled = false WHERE id='tg-other-setting'")
+    sqlx::query("UPDATE users SET email_verified_at = timezone('UTC', now()) WHERE type = 'human'")
         .execute(&db.pool)
         .await
         .unwrap();
@@ -341,7 +346,9 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             "default_agent_id":"tg-agent","bot_username":"test_bot"}).to_string()).unwrap();
         let workspace = Uuid::new_v4();
         let other = Uuid::new_v4();
-        seed(&db, workspace, other, &encrypted).await;
+        let other_encrypted = encrypter.encrypt_string(&json!({"api_key":BOT,
+            "webhook_secret":"other_workspace_secret","bot_username":"test_bot"}).to_string()).unwrap();
+        seed(&db, workspace, other, &encrypted, &other_encrypted).await;
         let env = Env::from_iter([
             ("APP_ENV","testing"), ("APP_URL","http://localhost"), ("APP_KEY",key.as_str()),
             ("CACHE_STORE","memory"), ("SESSION_DRIVER","memory"), ("DATABASE_URL",db.url()),
@@ -390,8 +397,9 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             let writes = writes.lock().unwrap();
             assert_eq!(writes.len(), 2);
             assert_eq!(writes[0], writes[1]);
-            assert_eq!(writes[1]["chat_id"], 12);
-            assert_eq!(writes[1]["reply_parameters"]["message_id"], 1);
+            assert_eq!(writes[1]["chat_id"], "12");
+            let reply: Value = serde_json::from_str(writes[1]["reply_parameters"].as_str().unwrap()).unwrap();
+            assert_eq!(reply["message_id"], 1);
             assert_eq!(writes[1]["text"], "Echo: hello\nworld");
         }
 
@@ -432,10 +440,11 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         app.command("queue:work --stop-when-empty").await.assert_successful();
         let token = {
             let writes = writes.lock().unwrap();
-            let approval = writes.iter().find(|call| call["chat_id"] == 12 && call.get("reply_markup").is_some()).expect("approver's card");
-            let member_card = writes.iter().find(|call| call["chat_id"] == 14).expect("member's card");
+            let approval = writes.iter().find(|call| call["chat_id"] == "12" && call.get("reply_markup").is_some()).expect("approver's card");
+            let member_card = writes.iter().find(|call| call["chat_id"] == "14").expect("member's card");
             assert!(member_card.get("reply_markup").is_none());
-            approval["reply_markup"]["inline_keyboard"][0][0]["callback_data"].as_str().unwrap().to_owned()
+            let markup: Value = serde_json::from_str(approval["reply_markup"].as_str().unwrap()).unwrap();
+            markup["inline_keyboard"][0][0]["callback_data"].as_str().unwrap().to_owned()
         };
         for (update, actor, expected) in [(105, 14, "pending"), (106, 12, "approved")] {
             app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET).json(json!({
@@ -453,6 +462,27 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
             ).fetch_one(&db.pool).await.unwrap();
             assert_eq!(state, expected);
         }
+        // A genuine link round-trips through the private Bot API outbox. A
+        // foreign workspace member and a tampered query cannot claim it.
+        app.post(HOOK).header("x-telegram-bot-api-secret-token", SECRET)
+            .json(telegram_message(107, 6, 15, "/link")).await.assert_status(200);
+        app.command("queue:work --stop-when-empty").await.assert_successful();
+        let link = {
+            let writes = writes.lock().unwrap();
+            let body = writes.iter().find(|call| call["chat_id"] == "15").unwrap()["text"].as_str().unwrap();
+            url::Url::parse(&body.split_once(": ").unwrap().1.replace("&amp;", "&")).unwrap()
+        };
+        let path = format!("{}?{}", link.path(), link.query().unwrap());
+        let human_session = app.scope(async || app::testing::acting_as("tg-human")).await;
+        let foreign_session = app.scope(async || app::testing::acting_as("tg-foreign")).await;
+        app.get(&path).with_session(foreign_session).await.assert_status(404);
+        app.get(format!("{path}&tampered=1")).with_session(human_session.clone())
+            .await.assert_status(403);
+        app.get(&path).with_session(human_session).await.assert_status(302);
+        let owner: String = sqlx::query_scalar(
+            "SELECT user_id FROM user_external_identities WHERE provider='telegram' AND external_id='15'"
+        ).fetch_one(&db.pool).await.unwrap();
+        assert_eq!(owner, "tg-human");
         bot.abort();
     }).await;
 }
