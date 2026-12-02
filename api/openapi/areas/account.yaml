@@ -189,11 +189,12 @@ paths:
         schema: {$ref: '../shared.yaml#/components/schemas/Id'}
     patch:
       operationId: updateInboxNotification
+      x-viewer-allowed: true
       tags: [Account]
       summary: Set the read state of the caller's notification
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
-      x-error-codes: [unauthenticated, not_found, role_read_only, validation_failed, csrf_mismatch, rate_limited]
+      x-error-codes: [unauthenticated, not_found, validation_failed, csrf_mismatch, rate_limited]
       requestBody:
         required: true
         content:
@@ -222,11 +223,12 @@ paths:
       - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
     post:
       operationId: markInboxRead
+      x-viewer-allowed: true
       tags: [Account]
       summary: Mark all the caller's workspace notifications as read
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
-      x-error-codes: [unauthenticated, not_found, role_read_only, csrf_mismatch, rate_limited]
+      x-error-codes: [unauthenticated, not_found, csrf_mismatch, rate_limited]
       responses:
         '204': {description: All notifications visible at the time of the command are marked read.}
         '401': {$ref: '../shared.yaml#/components/responses/Error'}

@@ -12,18 +12,15 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Read-only enforcement for the `viewer` role (GIN-1197 fixed roles).
  *
- * Every state-changing API request (anything but GET, HEAD, OPTIONS) in a
- * workspace needs `workspace.write`, decided by AuthorizationService; a
- * viewer gets a 403 `role_read_only` before any controller runs. Endpoint
- * rules (channel membership, document sharing, agent management) still apply
- * on top: this guard only removes writes for read-only roles, it never
- * grants anything.
- *
- * Runs after ResolveV1Workspace. Per-user writes may explicitly bypass this
- * guard on the route and still enforce their own caller-specific policies.
+ * Unsafe workspace requests require `workspace.write` unless the route opts
+ * in for caller-owned read state or presence. ResolveV1Workspace checks
+ * membership first. Resource policies still run for exempt operations.
  */
 class EnsureWorkspaceWriteAccess
 {
+    /** Route action attribute for operations that only update the caller's state. */
+    public const VIEWER_ALLOWED = 'viewer_allowed';
+
     public function __construct(private readonly AuthorizationService $authorization) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -31,7 +28,8 @@ class EnsureWorkspaceWriteAccess
         $user = $request->user();
         $workspace = app()->bound('currentWorkspace') ? app('currentWorkspace') : null;
 
-        if ($request->isMethodSafe() || $user === null || $user->isAgent() || ! $workspace instanceof Workspace) {
+        if ($request->isMethodSafe() || $user === null || $user->isAgent() || ! $workspace instanceof Workspace
+            || $request->route()?->getAction(self::VIEWER_ALLOWED) === true) {
             return $next($request);
         }
 

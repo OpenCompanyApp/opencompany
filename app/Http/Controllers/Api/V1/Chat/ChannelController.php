@@ -112,7 +112,8 @@ class ChannelController
     public function typing(TypingRequest $request, string $workspace, string $channel): Response
     {
         $actor = $request->actor();
-        $resolved = $this->channels->resolve($actor, $channel, 'channel.post');
+        // Typing identifies the caller to the channel's readers without posting a message.
+        $resolved = $this->channels->resolve($actor, $channel);
         safeBroadcast(new ChatTypingChanged($resolved->id, $actor->id, $request->validated('is_typing')), 'channel typing');
 
         return response()->noContent();

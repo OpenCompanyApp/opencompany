@@ -20,6 +20,8 @@ class ViewerRoleTest extends TestCase
         $viewer = User::factory()->create();
         $membership = WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $viewer->id, 'role' => 'viewer']);
         $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $peer = User::factory()->create();
+        $peerMember = $channel->members()->create(['user_id' => $peer->id, 'role' => 'member']);
         $channelMember = $channel->members()->create(['user_id' => $viewer->id, 'role' => 'member']);
 
         $this->actingAs($viewer)->getJson("$base/channels")->assertOk();
@@ -37,17 +39,15 @@ class ViewerRoleTest extends TestCase
         $this->assertDatabaseMissing('tasks', ['workspace_id' => $this->workspace->id, 'title' => 'Forbidden task']);
         $this->assertDatabaseMissing('data_tables', ['workspace_id' => $this->workspace->id, 'name' => 'Forbidden table']);
 
-        // The v1 writer guard applies to the read marker as well. After a
-        // role change a member can update their own marker through this route.
-        $this->putJson("$base/channels/{$channel->id}/read")->assertForbidden()->assertJsonPath('code', 'role_read_only');
+        // A forged target cannot change whose membership read marker is updated.
         $this->assertNull($channelMember->fresh()->last_read_at);
+        $this->putJson("$base/channels/{$channel->id}/read", ['user_id' => $peer->id])->assertNoContent();
+        $this->assertNotNull($channelMember->fresh()->last_read_at);
+        $this->assertNull($peerMember->fresh()->last_read_at);
 
         $url = "$base/members/{$membership->id}";
         $administrator = User::factory()->create();
         $this->actingAs($administrator)->patchJson($url, ['role' => 'member'])->assertOk();
-        $this->actingAs($viewer)->putJson("$base/channels/{$channel->id}/read")->assertNoContent();
-        $this->assertNotNull($channelMember->fresh()->last_read_at);
-
         $this->actingAs($administrator)->patchJson($url, ['role' => 'viewer'])->assertOk()->assertJsonPath('role', 'viewer');
         $this->assertSame('viewer', $membership->fresh()->role);
     }

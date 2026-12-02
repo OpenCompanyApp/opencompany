@@ -7,7 +7,6 @@ import { applyPresence } from './adapter'
 import type { PresenceMember } from './topics'
 import { personKey } from '@/areas/agents-people/queries'
 import { usePresence } from '@/areas/agents-people/usePresence'
-import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 
 const WorkspaceRealtimeKey: InjectionKey<Ref<ReturnType<typeof createRealtime> | undefined>> = Symbol('workspace realtime')
 
@@ -19,9 +18,8 @@ export function useRealtimeConnection() {
 /** Owns the socket for a mounted session and releases workspace listeners on switches. */
 export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
     const { queries } = useRuntime()
-    const { role } = useCurrentWorkspace()
-    const canPublish = computed(() => !!role.value && role.value !== 'viewer')
-    const localPresence = usePresence(workspaceId, canPublish)
+    // The workspace ID comes from the current session membership, including viewers.
+    const currentPresence = usePresence(workspaceId)
     const { data: config } = useClientConfig()
     const { data: session, refetch } = useSession()
     const userId = computed(() => session.value?.user.id)
@@ -59,10 +57,5 @@ export function useWorkspaceRealtime(workspaceId: Ref<string | undefined>) {
         }))
         cleanup(connection.onReconnect(() => { void queries.invalidateQueries({ queryKey: personKey(id) }) }))
     }, { immediate: true })
-    const currentPresence = computed(() => {
-        if (canPublish.value) return localPresence.value
-        const self = userId.value ? onlineUsers.value.get(userId.value) : undefined
-        return self?.presence === 'away' || self?.presence === 'busy' ? self.presence : self ? 'online' : 'offline'
-    })
     return { realtime, onlineUsers, currentPresence }
 }

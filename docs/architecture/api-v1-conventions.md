@@ -17,6 +17,8 @@ Use `/api/v1/workspaces/{workspace}/…` for tenant resources. The path takes th
 
 Within the route group, scope object lookups to the resolved workspace and use `AuthorizationService` for domain decisions. The workspace write guard enforces `workspace.write` for unsafe workspace requests. Resource policies still apply after the guard. Use 404 for objects the caller cannot see and return a 403 with the stable reason code for a visible but denied action.
 
+Mark operations that update only the caller's read state, typing or presence with the operation-level extension `x-viewer-allowed: true`. These operations skip `workspace.write` while keeping authentication, workspace membership, request validation and resource authorization. Channel read markers and typing require `channel.read`, including for direct messages. The authenticated actor supplies the identity for every update. PHP declares the exemption in the route action, and the route contract test checks those declarations against the bundle.
+
 Tasks and approvals linked to a channel inherit `channel.read`. Standalone work remains visible within the workspace. Apply the filter before pagination, aggregation, relationship loading or mutation. A concealed parent task is serialized with a null relationship and ID. Search and the command palette use the same Work scope.
 
 Check native UUID syntax before querying a UUID column. A malformed chat response task ID returns 404, like an absent or out-of-scope task. Telegram Mini App v1 details and commands resolve exact target IDs in the signed workspace. Prefix shortcuts belong to the legacy Telegram interface.
@@ -126,6 +128,8 @@ Work's Reverb notifications carry only a refresh flag. Workspace subscribers can
 Put one path group in `api/openapi/areas/<area>.yaml` and reuse shared schemas by reference. Route files in `routes/api_v1/<area>.php` are included at the API root. Files in `routes/api_v1/workspace/<area>.php` enter after the authenticated workspace guard. Both loaders automatically discover new area files. Run `npm run api:lint` and `npm run api:bundle` and commit the regenerated bundle. The bundle is generated and must be fresh. Resolve conflicts in source YAML and regenerate it. M2 owns TypeScript client generation.
 
 Feature tests use `Tests\Support\AssertsOpenApi` with the path template, HTTP method and expected status. The route drift test checks paths and methods in both directions. The backend-neutral suite runs with `E2E_BASE_URL` set to a disposable server origin and `npm run api:conformance`. It can provision the first workspace through the API. For an existing installation supply fixture credentials in `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` and optionally run a backend-owned `E2E_SEED_CMD` before the requests.
+
+To exercise viewer read-state conformance, supply both `E2E_VIEWER_EMAIL` and `E2E_VIEWER_PASSWORD`. Seed a viewer membership with a readable channel and an unread notification in its workspace. The suite updates that fixture through the API.
 
 While beta, coordinate changes with SPA and Rust owners in the same PR and record the migration in the spec. For a stable operation, preserve existing consumers, mark it `deprecated: true`, document the replacement and announce the retirement date before removal. Include `Deprecation`, `Sunset` and a migration `Link` header when applicable. Put incompatible changes to a stable contract under a new major path version.
 

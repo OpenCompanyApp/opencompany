@@ -51,7 +51,9 @@ paths:
       - {$ref: '../shared.yaml#/components/parameters/WorkspaceId'}
     put:
       operationId: updateMyPresence
+      x-viewer-allowed: true
       summary: Record presence and refresh the member heartbeat
+      description: Updates presence and last-seen time for the authenticated workspace member.
       tags: [People]
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}

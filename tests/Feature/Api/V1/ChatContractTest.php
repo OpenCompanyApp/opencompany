@@ -104,22 +104,41 @@ class ChatContractTest extends TestCase
         $this->chat('PUT', "{$path}/{$member->id}", $members, 403);
     }
 
-    public function test_typing_is_transient_and_uses_the_authenticated_participant(): void
+    public function test_viewer_can_mark_their_direct_message_read_without_disclosing_hidden_channels(): void
+    {
+        $viewer = User::factory()->create();
+        $peer = User::factory()->create();
+        $this->role($viewer, 'viewer');
+        $this->actingAs($viewer);
+        $hidden = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
+        $this->chat('PUT', "/channels/{$hidden->id}/read", self::CHANNEL.'/read', 404)->assertJsonPath('code', 'not_found');
+
+        // Direct conversations share the channel read operation and membership marker.
+        $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'dm']);
+        $own = $channel->members()->create(['user_id' => $viewer->id, 'role' => 'member']);
+        $other = $channel->members()->create(['user_id' => $peer->id, 'role' => 'member']);
+        $this->chat('PUT', "/channels/{$channel->id}/read", self::CHANNEL.'/read', 204);
+        $this->assertNotNull($own->fresh()->last_read_at);
+        $this->assertNull($other->fresh()->last_read_at);
+    }
+
+    public function test_viewer_typing_is_transient_and_uses_the_authenticated_participant(): void
     {
         Event::fake([ChatTypingChanged::class]);
         $actor = User::factory()->create();
+        $this->role($actor, 'viewer');
         $channel = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'public']);
+        $hidden = Channel::factory()->create(['workspace_id' => $this->workspace->id, 'type' => 'private']);
         $this->actingAs($actor);
         $url = "/channels/{$channel->id}/typing";
         $spec = self::CHANNEL.'/typing';
 
+        $this->chat('PUT', "/channels/{$hidden->id}/typing", $spec, 404, ['is_typing' => true])->assertJsonPath('code', 'not_found');
         $this->chat('PUT', $url, $spec, 422, ['is_typing' => 'true'])->assertJsonValidationErrors(['is_typing']);
         $this->chat('PUT', $url, $spec, 204, ['is_typing' => true, 'user_id' => 'forged']);
         Event::assertDispatched(ChatTypingChanged::class, fn (ChatTypingChanged $event) => $event->broadcastWith() === [
             'channel_id' => $channel->id, 'user_id' => $actor->id, 'is_typing' => true,
         ]);
-        $this->role($actor, 'viewer');
-        $this->chat('PUT', $url, $spec, 403, ['is_typing' => true]);
         Event::assertDispatchedTimes(ChatTypingChanged::class, 1);
     }
 
