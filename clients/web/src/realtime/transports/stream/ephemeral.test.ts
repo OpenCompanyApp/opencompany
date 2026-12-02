@@ -35,7 +35,7 @@ it('abandons a preview on a gap and ignores previews for a completed run', () =>
     lane.apply({ ...start, stream_id: 'retry' })
     lane.apply({ ...frame('text_delta'), stream_id: 'retry' })
     lane.apply({ ...frame('stream_end'), stream_id: 'retry' })
-    expect(receive.mock.calls.map(([event]) => event.kind)).toEqual(['stream_start', 'stream_failed'])
+    expect(receive.mock.calls.map(([event]) => event.kind)).toEqual(['stream_start', 'stream_reset'])
     terminal.add('run-4')
     lane.apply({ ...start, stream_id: 'late' })
     expect(receive).toHaveBeenCalledTimes(2)

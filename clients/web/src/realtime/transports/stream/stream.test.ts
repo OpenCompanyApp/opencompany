@@ -5,7 +5,7 @@ import pageExamples from '../../../../../../tests/conformance/stream/examples/ev
 import { createRealtime } from '../../adapter'
 import { connectRealtime } from '..'
 import { createStreamTransport } from '.'
-import { wireTopic } from './topics'
+import { projectTopicPayload, wireTopic } from './topics'
 import { isEventPage, parseFrame, protocol, wsProtocol, type Command, type EphemeralFrame, type ServerFrame, type Update } from './wire'
 
 const frames = serverExamples.map(frame => parseFrame(JSON.stringify(frame)).frame)
@@ -127,6 +127,7 @@ describe('stream contract', () => {
             JSON.stringify({ ...checkpoint, cursor: 'v1.invalid' }),
             JSON.stringify({ ...checkpoint, subscription_id: 'lane\n' }),
             JSON.stringify({ ...originalEvent, event: { ...originalEvent.event, actor: { type: 'admin' } } }),
+            JSON.stringify({ ...originalEvent, event: { ...originalEvent.event, occurred_at: '2026-02-30T00:00:00Z' } }),
             JSON.stringify({ ...example('ephemeral'), seq: 0 }),
             JSON.stringify({ ...example('ephemeral'), update: { kind: 'text_delta', segment_id: 'answer' } }),
             JSON.stringify({ ...example('error'), action: 'none' }),
@@ -157,6 +158,25 @@ describe('stream contract', () => {
             expect(params[name].map(selectors => wireTopic(name, selectors))).toContainEqual(item.topic)
         }
     })
+})
+
+it('adapts area topic aliases to the same wire lanes and callback shapes', () => {
+    const scope = { channelId: 'general' }
+    expect(wireTopic('message.text.delta', scope)).toEqual(wireTopic('message.stream.start', scope))
+    expect(wireTopic('message.created', scope)).toEqual(wireTopic('chat.message.created', scope))
+    expect(wireTopic('workspace.approval.updated', {})).toEqual(wireTopic('approval.updated', {}))
+    const receive = vi.fn()
+    const refresh = vi.fn()
+    projectTopicPayload('message.created', scope, '.message.created', originalEvent.event, receive, refresh)
+    expect(receive).toHaveBeenLastCalledWith({ channel_id: 'general', message_id: 'message-17' })
+    projectTopicPayload('message.text.delta', scope, '.message.text.delta', {
+        ...update('text_delta').update, stream_id: 'preview-91', seq: 4, run_id: 'run-4', agent_id: 'agent-3',
+    }, receive, refresh)
+    expect(receive).toHaveBeenLastCalledWith({
+        id: 'preview-91-4', invocation_id: 'preview-91', run_id: 'run-4', channel_id: 'general',
+        agent_id: 'agent-3', message_id: 'answer-1', delta: 'Here is the draft.',
+    })
+    expect(refresh).not.toHaveBeenCalled()
 })
 
 it('selects Stream from client config, waits for hello and delivers to typed SPA handlers', async () => {

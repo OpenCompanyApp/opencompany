@@ -7,13 +7,31 @@ function id(value: unknown): string {
 }
 
 /**
- * The two workspace-wide aliases are still used by the SPA shell. Every wire
- * topic otherwise uses the contract name and encodes its selector explicitly.
+ * Existing area topic names are aliases for exact v1 selectors. The Rust
+ * gateway sees the protocol topic vocabulary and never a Reverb channel.
  * Workspace and notification recipient are authenticated context on the wire.
  */
+const replyAliases = new Map<string, Update['kind']>([
+    ['message.stream.start', 'stream_start'],
+    ['message.text.start', 'text_start'],
+    ['message.text.delta', 'text_delta'],
+    ['message.text.end', 'text_end'],
+    ['message.stream.end', 'stream_end'],
+    ['message.stream.failed', 'stream_failed'],
+])
+
 export function wireTopic(topic: string, params: object): WireTopic {
     const selectors = params as Record<string, unknown>
+    if (replyAliases.has(topic)) return { name: 'chat.reply.stream', channel_id: id(selectors.channelId) }
     switch (topic) {
+        case 'message.created':
+            return { name: 'chat.message.created', channel_id: id(selectors.channelId) }
+        case 'message.updated':
+        case 'message.deleted':
+            id(selectors.channelId)
+            return { name: 'workspace.event', event_type: topic }
+        case 'channel.typing':
+            return { name: 'chat.typing', channel_id: id(selectors.channelId) }
         case 'chat.message.created':
         case 'chat.typing':
         case 'chat.reply.stream':
@@ -23,10 +41,11 @@ export function wireTopic(topic: string, params: object): WireTopic {
             return selectors.taskId == null
                 ? { name: 'task.updated' }
                 : { name: 'task.updated', task_id: id(selectors.taskId) }
+        case 'workspace.approval.updated':
         case 'approval.updated':
             return selectors.approvalId == null
-                ? { name: topic }
-                : { name: topic, approval_id: id(selectors.approvalId) }
+                ? { name: 'approval.updated' }
+                : { name: 'approval.updated', approval_id: id(selectors.approvalId) }
         case 'workspace.agent.status':
             return { name: 'agent.status.updated' }
         case 'agent.status.updated':
@@ -103,4 +122,51 @@ export function presenceMember({ user_id, name, presence }: WireMember): Presenc
         return { id: user_id, name, presence }
     }
     return { id: user_id, name }
+}
+
+/**
+ * Area handlers retain their existing DTOs. Chat reply aliases are filters
+ * over one preview lane, so all callbacks observe the same sequence and
+ * the same run and segment correlation.
+ */
+export function projectTopicPayload(
+    name: string,
+    params: object,
+    eventName: string,
+    value: unknown,
+    receive: (event: unknown) => void,
+    refresh: () => void,
+) {
+    const scope = params as Record<string, unknown>
+    const reply = replyAliases.get(name)
+    if (reply) {
+        if (!isObject(value) || (value.kind !== reply && !(reply === 'stream_start' && value.kind === 'stream_reset'))) return
+        receive({
+            id: `${value.stream_id}-${value.seq ?? 'reset'}`,
+            invocation_id: value.stream_id,
+            run_id: value.run_id,
+            channel_id: scope.channelId,
+            agent_id: value.agent_id,
+            ...('segment_id' in value ? { message_id: value.segment_id } : {}),
+            ...('delta' in value ? { delta: value.delta } : {}),
+        })
+    } else if (name === 'channel.typing' && isObject(value)) {
+        receive({ channel_id: scope.channelId, user_id: value.userId, is_typing: value.isTyping })
+    } else if ((name === 'message.created' || name === 'message.updated' || name === 'message.deleted') && isObject(value)) {
+        const payload = isObject(value.payload) ? value.payload : {}
+        const channelId = name === 'message.created' ? scope.channelId : payload.channel_id
+        const messageId = payload.message_id ?? value.subject
+        if (!isId(channelId) || !isId(messageId)) refresh()
+        else if (channelId === scope.channelId) receive({ channel_id: channelId, message_id: messageId })
+    } else if (name === 'workspace.approval.updated' && isObject(value)) {
+        const approval = isObject(value.payload) && value.payload.approval
+        const action = value.type === 'approval.created' ? 'created' : value.type === 'approval.resolved' ? 'resolved' : undefined
+        if (action && isObject(approval) && isId(approval.id)
+            && (approval.status === 'pending' || approval.status === 'approved' || approval.status === 'rejected')) {
+            receive({ action, approval: { id: approval.id, status: approval.status, workspace_id: value.workspace_id } })
+        } else refresh()
+    } else if (eventName === '.task.updated' && isObject(value) && isObject(value.task)) {
+        const { parentTaskId, ...task } = value.task
+        receive({ action: value.action, task: { ...task, parent_task_id: parentTaskId } })
+    } else receive(value)
 }

@@ -95,8 +95,12 @@ const matches = (value: unknown, pattern: RegExp, max: number): value is string 
 export const isId = (value: unknown): value is string => matches(value, /^[A-Za-z0-9][A-Za-z0-9_-]*(?![\s\S])/, 128)
 export const isEventType = (value: unknown): value is string => matches(value, /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+(?![\s\S])/, 128)
 const isCursor = (value: unknown): value is string => matches(value, /^v1\.[a-f0-9]{32}\.[a-f0-9]{16}$/, 52)
-const isTimestamp = (value: unknown): boolean =>
-    matches(value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z(?![\s\S])/, 30) && Number.isFinite(Date.parse(value))
+function isTimestamp(value: unknown): boolean {
+    if (!matches(value, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z(?![\s\S])/, 30)) return false
+    const time = Date.parse(value)
+    // Date.parse normalizes some invalid fields, such as February 30.
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19)
+}
 const isUint32 = (value: unknown, min = 1): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= min && value <= 0xffffffff
 const optional = (value: unknown, validate: (input: unknown) => boolean): boolean =>

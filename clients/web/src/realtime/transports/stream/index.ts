@@ -5,7 +5,7 @@ import type { RealtimeTransport } from '../../adapter'
 import type { RealtimeContext } from '..'
 import { createEphemeralLane } from './ephemeral'
 import { readReplay, streamHttp } from './http'
-import { deliverEvent, isDurable, wireTopic } from './topics'
+import { deliverEvent, isDurable, projectTopicPayload, wireTopic } from './topics'
 import {
     isEventPage, isId, parseFrame, protocol, sameGeneration, utf8, wsProtocol,
     type Command, type DurableFrame, type Envelope, type ErrorFrame, type ServerFrame, type WireTopic,
@@ -16,6 +16,8 @@ type Timer = ReturnType<typeof setTimeout>
 type Mode = 'ws' | 'sse'
 
 interface Subscription {
+    key: string
+    listeners: Set<(event: unknown) => void>
     topic: WireTopic
     receive: (event: unknown) => void
     cursor?: string
@@ -92,7 +94,7 @@ export function createStreamTransport(
     const eventsUrl = new URL(base)
     eventsUrl.pathname = workspace + '/events'
     const http = streamHttp(platform, apiBase)
-    const subscriptions = new Set<Subscription>()
+    const subscriptions = new Map<string, Subscription>()
     const terminalRuns = new Set<string>()
     const refreshHandlers = new Set<() => void>()
     let connection: Connection | undefined
@@ -227,7 +229,7 @@ export function createStreamTransport(
     }
 
     function installWaiting(link: Connection) {
-        for (const subscription of subscriptions) install(link, subscription)
+        for (const subscription of subscriptions.values()) install(link, subscription)
     }
 
     function release(link: Connection, lane: Lane) {
@@ -446,7 +448,7 @@ export function createStreamTransport(
                     return
                 }
                 if (error.status === 403 || error.status === 404) {
-                    subscriptions.delete(subscription)
+                    subscriptions.delete(subscription.key)
                     onError?.(new Error(error.message))
                     leave(link, lane)
                     return
@@ -504,7 +506,7 @@ export function createStreamTransport(
             return
         }
         if (lane && (lane.phase === 'pending' || frame.code === 'forbidden')) {
-            subscriptions.delete(lane.subscription)
+            subscriptions.delete(lane.subscription.key)
             release(link, lane)
             installWaiting(link)
         }
@@ -559,19 +561,38 @@ export function createStreamTransport(
     }
 
     return {
-        subscribe(_descriptor, receiveEvent, { topic, params }) {
+        subscribe({ event }, receiveEvent, { topic, params }) {
             if (disposed) return () => {}
             if ('workspaceId' in params && params.workspaceId !== workspaceId) return () => {}
-            const subscription: Subscription = { topic: wireTopic(topic, params), receive: receiveEvent, seen: new Map() }
-            if (subscriptions.size >= maxSubscriptions) {
-                onError?.(new Error('Realtime subscription limit reached.'))
+            let selector: WireTopic
+            try {
+                selector = wireTopic(topic, params)
+            } catch (error) {
+                if (error instanceof Error) onError?.(error)
                 return () => {}
             }
-            subscriptions.add(subscription)
-            if (connection?.hello) install(connection, subscription)
-            else open()
+            const key = JSON.stringify(selector)
+            const receive = (payload: unknown) => projectTopicPayload(topic, params, event, payload, receiveEvent, refresh)
+            let subscription = subscriptions.get(key)
+            if (subscription) subscription.listeners.add(receive)
+            else {
+                if (subscriptions.size >= maxSubscriptions) {
+                    onError?.(new Error('Realtime subscription limit reached.'))
+                    return () => {}
+                }
+                const listeners = new Set([receive])
+                subscription = {
+                    key, listeners, topic: selector, seen: new Map(),
+                    receive: payload => { for (const listener of listeners) listener(payload) },
+                }
+                subscriptions.set(key, subscription)
+                if (connection?.hello) install(connection, subscription)
+                else open()
+            }
             return () => {
-                if (!subscriptions.delete(subscription)) return
+                if (!subscription.listeners.delete(receive) || subscription.listeners.size) return
+                if (subscriptions.get(key) !== subscription) return
+                subscriptions.delete(key)
                 if (connection && subscription.lane) leave(connection, subscription.lane)
                 if (!subscriptions.size) {
                     clearTimeout(retry)

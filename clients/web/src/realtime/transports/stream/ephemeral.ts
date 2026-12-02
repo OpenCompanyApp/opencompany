@@ -3,7 +3,7 @@ import { acceptsUpdate, presenceMember } from './topics'
 import type { EphemeralFrame, WireTopic } from './wire'
 
 type Typing = { userId: string; userName: string; isTyping: boolean }
-type Preview = { runId: string; last: number }
+type Preview = { runId: string; agentId: string; last: number; ended: boolean }
 const trackedStreams = 256
 
 /**
@@ -24,9 +24,9 @@ export function createEphemeralLane(
     let roster = new Map<string, PresenceMember>()
     const presence = (event: PresenceEvent) => receive(event)
 
-    function finishPreview(streamId: string, preview: Preview) {
+    function discardPreview(streamId: string, preview: Preview) {
         previews.delete(streamId)
-        receive({ kind: 'stream_failed', stream_id: streamId, run_id: preview.runId })
+        receive({ kind: 'stream_reset', stream_id: streamId, run_id: preview.runId, agent_id: preview.agentId })
     }
 
     return {
@@ -86,27 +86,31 @@ export function createEphemeralLane(
                     break
                 case 'stream_start':
                     if (seq === 1 && !terminalRuns.has(update.run_id)) {
+                        // A newer attempt supersedes the older preview for this run.
+                        for (const [id, preview] of previews) {
+                            if (preview.runId === update.run_id) previews.delete(id)
+                        }
                         if (previews.size >= trackedStreams) return resubscribe()
-                        previews.set(streamId, { runId: update.run_id, last: seq })
+                        previews.set(streamId, { runId: update.run_id, agentId: update.agent_id, last: seq, ended: false })
                         receive({ ...update, stream_id: streamId, seq })
                     }
                     break
                 default: {
                     const preview = previews.get(streamId)
-                    if (!preview || seq <= preview.last) break
+                    if (!preview || preview.ended || seq <= preview.last) break
                     if (seq !== preview.last + 1 || terminalRuns.has(preview.runId)) {
-                        finishPreview(streamId, preview)
+                        discardPreview(streamId, preview)
                         break
                     }
                     preview.last = seq
-                    if (update.kind === 'stream_end' || update.kind === 'stream_failed') previews.delete(streamId)
-                    receive({ ...update, stream_id: streamId, run_id: preview.runId, seq })
+                    preview.ended = update.kind === 'stream_end' || update.kind === 'stream_failed'
+                    receive({ ...update, stream_id: streamId, run_id: preview.runId, agent_id: preview.agentId, seq })
                 }
             }
         },
         finishRun(runId: string) {
             for (const [streamId, preview] of previews) {
-                if (preview.runId === runId) finishPreview(streamId, preview)
+                if (preview.runId === runId) discardPreview(streamId, preview)
             }
         },
         clear() {
@@ -116,7 +120,7 @@ export function createEphemeralLane(
                 receive({ ...event, isTyping: false })
             }
             typing.clear()
-            for (const [streamId, preview] of previews) finishPreview(streamId, preview)
+            for (const [streamId, preview] of previews) discardPreview(streamId, preview)
         },
     }
 }
