@@ -168,6 +168,7 @@ class RoutineController extends Controller
     public function scriptRevision(string $id, string $revision): object
     {
         $routine = $this->routines->show($id);
+
         return $this->routines->revision($routine, $revision);
     }
 

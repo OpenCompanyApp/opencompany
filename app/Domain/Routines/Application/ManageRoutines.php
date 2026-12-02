@@ -8,14 +8,15 @@ use App\Jobs\RunRoutineJob;
 use App\Models\Routine;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\ScriptAdmission;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Facades\DB;
-use App\Services\ScriptAdmission;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Workspace routine management use cases (API and UI).
@@ -286,7 +287,7 @@ class ManageRoutines
      * Resolve the next five instants for the public contract. A syntactically
      * valid schedule can still be impossible, such as February 31.
      *
-     * @return list<\Carbon\Carbon>
+     * @return array<int, Carbon>
      */
     public function scheduledTimes(string $expression, string $timezone): array
     {

@@ -12,14 +12,17 @@ final class ScriptRevisionResource extends V1Resource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        /** @var object{id: string, runtime: ?string, source_digest: string, engine_digest: ?string, status: string, created_at: string, source?: string} $row */
+        $row = $this->resource;
+
         return [
-            'id' => (string) $this->id,
-            'runtime' => $this->runtime,
-            'source_digest' => $this->source_digest,
-            'engine_digest' => $this->engine_digest,
-            'status' => $this->status,
-            'created_at' => self::timestamp(Carbon::parse($this->created_at)),
-            ...(isset($this->resource->source) ? ['source' => $this->source] : []),
+            'id' => (string) $row->id,
+            'runtime' => $row->runtime,
+            'source_digest' => $row->source_digest,
+            'engine_digest' => $row->engine_digest,
+            'status' => $row->status,
+            'created_at' => self::timestamp(Carbon::parse($row->created_at)),
+            ...(isset($row->source) ? ['source' => $row->source] : []),
         ];
     }
 }
