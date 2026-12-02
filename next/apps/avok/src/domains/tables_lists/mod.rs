@@ -49,6 +49,7 @@ struct AgentEdit<'a> {
     principal: Option<&'a str>,
     causality: Causality,
     tool_policy: ToolContext,
+    human_approved: bool,
 }
 
 impl<'a> Editor<'a> {
@@ -86,8 +87,26 @@ impl<'a> Editor<'a> {
                 principal: edit.on_behalf_of,
                 causality: edit.causality,
                 tool_policy: edit.tool_policy,
+                human_approved: false,
             }),
         }
+    }
+
+    /// Mark an invocation whose exact runtime slot passed human-readable
+    /// approval. Resource denies and the represented principal still apply.
+    pub(crate) fn with_runtime_decision(
+        mut self,
+        context: &crate::domains::runtime::tools::ToolContext<'_>,
+    ) -> Self {
+        if let Some(run) = &mut self.run
+            && run.run_id == context.run.id
+            && self.scope == *context.scope
+            && Some(self.actor) == context.run.agent_id.as_deref()
+            && run.principal == context.on_behalf_of
+        {
+            run.human_approved = context.human_approved();
+        }
+        self
     }
 
     /// Scope carried through every persistence and event call.
@@ -145,6 +164,12 @@ impl<'a> Editor<'a> {
         let decision = opencompany_authz::decide(&request, &facts);
         match decision.effect {
             Effect::Allow => Ok(()),
+            Effect::ApprovalRequired
+                if self.run.as_ref().is_some_and(|run| run.human_approved)
+                    && matches!(class, ActionClass::ReversibleEdit | ActionClass::Delete) =>
+            {
+                Ok(())
+            }
             Effect::ApprovalRequired => Err(problem(
                 StatusCode::FORBIDDEN,
                 ErrorCode::ApprovalRequired,

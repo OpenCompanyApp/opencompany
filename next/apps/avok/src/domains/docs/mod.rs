@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 
 use crate::{
     domains::{
-        events::{Actor, ActorType, EventAudience, EventEnvelope, EventLog},
+        events::{Actor, ActorType, Causality, EventAudience, EventEnvelope, EventLog},
         memory,
     },
     http::auth::{AuthorizedWorkspace, Principal, runtime_facts},
@@ -35,6 +35,7 @@ pub struct Documents {
     actor: String,
     on_behalf_of: Option<String>,
     facts: Facts,
+    run: Option<(Uuid, Causality)>,
 }
 
 /// Supported stored content formats. The service preserves bytes as supplied.
@@ -141,6 +142,7 @@ impl Documents {
             actor: actor.to_owned(),
             on_behalf_of: None,
             facts: workspace.facts().clone(),
+            run: None,
         }
     }
 
@@ -158,7 +160,14 @@ impl Documents {
             actor: agent.to_owned(),
             on_behalf_of: on_behalf_of.map(str::to_owned),
             facts,
+            run: None,
         })
+    }
+
+    /// Associate domain events and history with the authenticated runtime run.
+    pub(crate) fn for_run(mut self, run: Uuid, causality: Causality) -> Self {
+        self.run = Some((run, causality));
+        self
     }
 
     /// List matching tree entries after the document policy has filtered them.
@@ -239,6 +248,16 @@ impl Documents {
         docs::inspect(&self.scope, async || {
             let tree = Tree::scoped(&self.scope).await?;
             self.authorize(&tree, tree.find(id, Some(false))?, "document.read")?;
+            docs::document(&self.scope, id).await
+        })
+        .await
+    }
+
+    /// Return a deleted document through the same ancestry and sharing gate.
+    pub(crate) async fn read_trashed(&self, id: &str) -> laravel::Result<Document> {
+        docs::inspect(&self.scope, async || {
+            let tree = Tree::scoped(&self.scope).await?;
+            self.authorize(&tree, tree.find(id, Some(true))?, "document.read")?;
             docs::document(&self.scope, id).await
         })
         .await
@@ -363,16 +382,22 @@ impl Documents {
                     missing_base: base.is_none(),
                 });
             }
+            let token = new_token();
             if input.save_version && !doc.content.is_empty() {
                 docs::snapshot(
                     &self.scope,
                     &doc,
                     &self.actor,
                     input.change_description.as_deref(),
+                    self.run.as_ref().map(|(run, _)| docs::SnapshotRun {
+                        id: *run,
+                        before: version_token(&doc),
+                        after: &token,
+                    }),
                 )
                 .await?;
             }
-            let updated = docs::edit_document(&self.scope, id, input, new_token()).await?;
+            let updated = docs::edit_document(&self.scope, id, input, token).await?;
             self.event("document.updated", id, id).await?;
             if index_changed {
                 memory::queue_document(&self.scope, &updated).await?;
@@ -498,7 +523,7 @@ impl Documents {
                 "Auto-saved before restoring version {}",
                 snapshot.version_number
             );
-            docs::snapshot(&self.scope, &doc, &self.actor, Some(&description)).await?;
+            docs::snapshot(&self.scope, &doc, &self.actor, Some(&description), None).await?;
             let updated = docs::replace_content(&self.scope, id, snapshot, new_token()).await?;
             self.event("document.version_restored", id, version).await?;
             memory::queue_document(&self.scope, &updated).await?;
@@ -530,6 +555,10 @@ impl Documents {
         event.payload = Some(
             json!({"document_id": document, "record_id": record, "on_behalf_of": self.on_behalf_of}),
         );
+        if let Some((run, causality)) = self.run {
+            event.run_id = Some(run);
+            event.causality = causality;
+        }
         EventLog::default()
             .append_current(&self.scope, event)
             .await?;

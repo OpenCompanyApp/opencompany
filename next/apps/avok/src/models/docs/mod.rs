@@ -109,6 +109,9 @@ pub struct Version {
     pub content_format: String,
     pub author_id: String,
     pub version_number: i32,
+    pub run_id: Option<String>,
+    pub before_version: Option<String>,
+    pub after_version: Option<String>,
     pub change_description: Option<String>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
@@ -216,11 +219,19 @@ pub(crate) async fn version(
 }
 
 /// Insert the before-image while the caller still owns the mutation lock.
+/// Run attribution and the exact tokens spanning one saved revision.
+pub(crate) struct SnapshotRun<'a> {
+    pub id: Uuid,
+    pub before: String,
+    pub after: &'a str,
+}
+
 pub(crate) async fn snapshot(
     scope: &WorkspaceScope,
     doc: &Document,
     actor: &str,
     description: Option<&str>,
+    run: Option<SnapshotRun<'_>>,
 ) -> laravel::Result<()> {
     let latest = scope
         .query::<Version>()
@@ -245,6 +256,15 @@ pub(crate) async fn snapshot(
                 .set(Version::author_id, actor)?
                 .set(Version::version_number, number)?
                 .set(Version::change_description, description.map(str::to_owned))?
+                .set(Version::run_id, run.as_ref().map(|run| run.id.to_string()))?
+                .set(
+                    Version::before_version,
+                    run.as_ref().map(|run| run.before.clone()),
+                )?
+                .set(
+                    Version::after_version,
+                    run.as_ref().map(|run| run.after.to_owned()),
+                )?
                 .set(Version::created_at, now)?
                 .set(Version::updated_at, now)?,
         )

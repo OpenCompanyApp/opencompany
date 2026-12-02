@@ -6,13 +6,19 @@ use serde_json::json;
 use vfs_shell::{Content, Entry, FileKind, ShellError};
 
 use crate::{
-    domains::{tables_lists::views, workspace_view::WorkspaceView},
+    domains::{
+        tables_lists::{items, views},
+        workspace_view::WorkspaceView,
+    },
     models::lists::ListItem,
 };
 
 use super::{
     Binding,
-    mounts::{Mount, content, domain_error, entry, not_found, not_readable, slug, suffix},
+    mounts::{
+        Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
+        not_writable, slug, suffix,
+    },
     tables::{count, workspace},
 };
 
@@ -197,6 +203,144 @@ impl Mount for ListsMount {
             ceiling,
         )
     }
+    async fn write(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        write: &Write,
+    ) -> Result<Changed, ShellError> {
+        let view = workspace(actor, path).await?;
+        let facts = actor.editor_facts(path).await?;
+        let editor = actor.editor(&facts);
+        if let Some(project) = relative.strip_suffix("/new.md") {
+            let text = match write {
+                Write::Content {
+                    text,
+                    mode: WriteMode::Create,
+                    version: None,
+                } => text.as_str(),
+                Write::Overwrite {
+                    bytes,
+                    version: None,
+                } => std::str::from_utf8(bytes)
+                    .map_err(|_| ShellError::invalid("List items require UTF-8 markdown."))?,
+                _ => return Err(not_writable(path)),
+            };
+            actor.require_domain_tool("create_list_item", path).await?;
+            let parent = resolve(&view, path, project).await?;
+            if !parent.is_folder {
+                return Err(not_writable(path));
+            }
+            let (front, body) = front_matter(text)?;
+            let fields: ListFields = yaml_serde::from_str(front)
+                .map_err(|_| ShellError::invalid("Invalid list item front matter."))?;
+            let assignee = resolve_assignee(&view, path, fields.assignee)
+                .await?
+                .flatten();
+            let input = items::NewItem {
+                title: fields
+                    .title
+                    .ok_or_else(|| ShellError::invalid("A new item needs a title."))?,
+                description: Some(body.into()),
+                status: fields.status,
+                priority: fields.priority,
+                assignee_id: assignee,
+                due_date: fields.due_date.flatten(),
+                parent_id: Some(parent.id),
+                channel_id: None,
+                collaborator_ids: Vec::new(),
+                is_folder: false,
+            };
+            let item = items::create_item(&editor, input)
+                .await
+                .map_err(|error| domain_error(path, error))?;
+            return Ok(changed(path, item, "created"));
+        }
+        let item = resolve(&view, path, relative).await?;
+        if item.is_folder {
+            return Err(not_writable(path));
+        }
+        if item.creator_id.as_deref() != Some(actor.agent)
+            && item.assignee_id.as_deref() != Some(actor.agent)
+        {
+            return Err(ShellError::new(
+                "permission_denied",
+                "The list item must be owned by or assigned to this agent.",
+                json!({"path": path}),
+            ));
+        }
+        let live = item.deleted_at.is_none();
+        let (fields, description, version) = match write {
+            Write::Patch { source, version } if live => {
+                let fields: ListFields = serde_json::from_str(source)
+                    .map_err(|_| ShellError::invalid("Expected a writable list item field map."))?;
+                let description = fields.description.clone();
+                (fields, description, version.clone())
+            }
+            Write::Content {
+                text,
+                version,
+                mode: WriteMode::Overwrite,
+            } if live => {
+                let (front, body) = front_matter(text)?;
+                let (fields, body_version) = edit_front_matter(front, &item)?;
+                (fields, Some(body.into()), version.clone().or(body_version))
+            }
+            Write::Remove { .. } if live => {
+                actor.require_domain_tool("delete_list_item", path).await?;
+                items::trash_item(&editor, &item.id)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                let trashed = views::item(&view, &item.id, true)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                return Ok(changed(path, trashed, "trashed"));
+            }
+            Write::Move { destination, .. } if !live => {
+                actor.require_domain_tool("delete_list_item", path).await?;
+                let target = destination
+                    .strip_prefix("/lists/")
+                    .ok_or_else(|| not_writable(destination))?;
+                let parent = resolve(&view, destination, target).await?;
+                if !parent.is_folder || item.parent_id.as_deref() != Some(&parent.id) {
+                    return Err(not_writable(destination));
+                }
+                let revived = items::restore_item(&editor, &item.id)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                return Ok(changed(destination, revived, "restored"));
+            }
+            _ => return Err(not_writable(path)),
+        };
+        actor.require_domain_tool("update_list_item", path).await?;
+        let current = views::list_version(&item);
+        if matches!(write, Write::Content { .. }) && version.is_none() {
+            return Err(ShellError::invalid(
+                "Read the list item and pass its version.",
+            ));
+        }
+        if version.as_deref().is_some_and(|version| version != current) {
+            return Err(ShellError::new(
+                "conflict",
+                "The list item changed.",
+                json!({"path": path}),
+            ));
+        }
+        let edit = items::ItemEdit {
+            title: fields.title,
+            description: description.map(Some),
+            priority: fields.priority,
+            status: fields.status,
+            assignee_id: resolve_assignee(&view, path, fields.assignee).await?,
+            due_date: fields.due_date,
+            ..Default::default()
+        };
+        let updated = items::update_item(&editor, &item.id, edit)
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        Ok(changed(path, updated, "updated"))
+    }
 }
 
 fn group_route(relative: &str) -> Option<(&str, &str)> {
@@ -285,4 +429,106 @@ fn list_entry(path: &str, row: &ListItem) -> Entry {
         .insert("backend_type".into(), json!("list_item"));
     item.metadata.insert("backend_id".into(), json!(row.id));
     item
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ListFields {
+    title: Option<String>,
+    status: Option<String>,
+    priority: Option<String>,
+    description: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    assignee: Option<Option<String>>,
+    #[serde(default, deserialize_with = "present")]
+    due_date: Option<Option<laravel::time::civil::Date>>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>, T: serde::Deserialize<'de>>(
+    d: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
+}
+
+/// Read the producer's delimited markdown/front matter pair without treating
+/// the body as part of the structured request.
+fn front_matter(markdown: &str) -> Result<(&str, &str), ShellError> {
+    let source = markdown
+        .strip_prefix("---\n")
+        .ok_or_else(|| ShellError::invalid("List item markdown needs YAML front matter."))?;
+    let (front, body) = source
+        .split_once("\n---\n")
+        .ok_or_else(|| ShellError::invalid("List item front matter is unterminated."))?;
+    if front.len() > 64 * 1024 {
+        return Err(ShellError::invalid("List item front matter is too large."));
+    }
+    Ok((front, body.strip_prefix('\n').unwrap_or(body)))
+}
+
+async fn resolve_assignee(
+    view: &WorkspaceView,
+    path: &str,
+    raw: Option<Option<String>>,
+) -> Result<Option<Option<String>>, ShellError> {
+    let Some(value) = raw else {
+        return Ok(None);
+    };
+    let Some(name) = value.filter(|value| !value.is_empty()) else {
+        return Ok(Some(None));
+    };
+    let members = view
+        .members()
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    let matches: Vec<_> = members
+        .iter()
+        .filter(|person| person.id == name || person.name == name)
+        .collect();
+    match matches.as_slice() {
+        [person] => Ok(Some(Some(person.id.clone()))),
+        [] => Err(ShellError::invalid("Unknown assignee.")),
+        _ => Err(ShellError::invalid(
+            "Assignee name is ambiguous. Use an ID.",
+        )),
+    }
+}
+
+fn changed(path: &str, row: ListItem, status: &'static str) -> Changed {
+    Changed {
+        entry: list_entry(path, &row),
+        status,
+        detail: json!({"id": row.id}),
+    }
+}
+
+/// Round-trip the generated front matter while treating identity and project
+/// fields as read-only. Either the request or the embedded token can pin the base.
+fn edit_front_matter(
+    front: &str,
+    item: &ListItem,
+) -> Result<(ListFields, Option<String>), ShellError> {
+    let bad = || ShellError::invalid("Invalid list item front matter.");
+    let mut fields: yaml_serde::Mapping = yaml_serde::from_str(front).map_err(|_| bad())?;
+    for (field, expected) in [
+        ("id", Some(item.id.as_str())),
+        ("project_id", item.parent_id.as_deref()),
+    ] {
+        if let Some(value) = fields.remove(field)
+            && value.as_str() != expected
+        {
+            return Err(ShellError::invalid(format!("{field} is read-only.")));
+        }
+    }
+    fields.remove("project");
+    let by_id = fields.remove("assignee_id");
+    if let Some(value) = by_id
+        && !fields.contains_key("assignee")
+    {
+        fields.insert(yaml_serde::Value::String("assignee".into()), value);
+    }
+    let version = fields
+        .remove("version")
+        .and_then(|value| value.as_str().map(str::to_owned));
+    let payload = yaml_serde::from_value(yaml_serde::Value::Mapping(fields)).map_err(|_| bad())?;
+    Ok((payload, version))
 }

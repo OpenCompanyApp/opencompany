@@ -55,6 +55,7 @@ pub struct ToolSpec {
 
 /// Inputs built by the runtime from the persisted run and its lease. The
 /// effective human is carried separately from the agent executing the call.
+#[derive(Clone, Copy)]
 pub struct ToolContext<'a> {
     pub run: &'a AgentRun,
     pub scope: &'a WorkspaceScope,
@@ -62,6 +63,7 @@ pub struct ToolContext<'a> {
     pub budgets: RunBudgets,
     pub approval: &'a dyn ApprovalHook,
     lease: Lease,
+    approved: bool,
 }
 
 impl<'a> ToolContext<'a> {
@@ -80,11 +82,17 @@ impl<'a> ToolContext<'a> {
             budgets,
             approval,
             on_behalf_of: run.on_behalf_of_user_id.as_deref(),
+            approved: false,
         }
     }
 
     pub(super) fn lease(&self) -> Lease {
         self.lease
+    }
+
+    /// The guard resolved a human decision for this exact invocation.
+    pub(crate) fn human_approved(&self) -> bool {
+        self.approved
     }
 
     /// Compute the child lineage before a delegation tool creates a task.
@@ -116,6 +124,16 @@ pub trait Tool: Send + Sync {
         None
     }
 
+    /// Record a rejection or approval pause before any tool effects are claimed.
+    async fn gate_audit(
+        &self,
+        _: &ToolContext<'_>,
+        _: &ToolCall,
+        _: GateNotice,
+    ) -> laravel::Result<()> {
+        Ok(())
+    }
+
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value>;
 
     /// Entry point for tools that compose registered operations. Ordinary tools
@@ -128,6 +146,12 @@ pub trait Tool: Send + Sync {
     ) -> laravel::Result<Value> {
         self.execute(context, arguments).await
     }
+}
+
+/// Runtime-owned evidence of a rejected or parked tool invocation.
+pub enum GateNotice {
+    Denied(&'static str),
+    Pending(Uuid),
 }
 
 /// Authority to discover and invoke other registered tools under the current
@@ -178,7 +202,9 @@ impl RegistryCall<'_> {
                 "routine_agent" | "routine_script"
             );
             facts.context = Context::Tool(tool);
-            if opencompany_authz::decide(&request, &facts).effect == Effect::Allow {
+            // Discovery has no arguments to match an exact live grant. Keep
+            // approvalable tools visible and let preflight decide the call.
+            if opencompany_authz::decide(&request, &facts).effect != Effect::Deny {
                 visible.push(entry.spec.definition.clone());
             }
         }
@@ -191,7 +217,7 @@ impl RegistryCall<'_> {
         const SLOTS: i32 = 4096;
         if self.parent.surface.as_str() != Surface::Provider.as_str()
             || !(1..SLOTS).contains(&index)
-            || call.name.starts_with("vfs_")
+            || call.name == "vfs_exec"
         {
             return Ok(rejected(
                 call,
@@ -315,7 +341,7 @@ impl CallPin {
 }
 
 enum Preflight {
-    Claim(Claim),
+    Claim { claim: Claim, human_approved: bool },
     Return(Invocation),
 }
 
@@ -471,11 +497,23 @@ impl ToolRegistry {
         let outcome = context
             .scope
             .serialize(async || {
-                Self::preflight(guard, call, &position, &pin, policy, composed).await
+                Self::preflight(
+                    guard,
+                    entry.executable.as_ref(),
+                    call,
+                    &position,
+                    &pin,
+                    policy,
+                    composed,
+                )
+                .await
             })
             .await?;
-        let claim = match outcome {
-            Preflight::Claim(claim) => claim,
+        let (claim, human_approved) = match outcome {
+            Preflight::Claim {
+                claim,
+                human_approved,
+            } => (claim, human_approved),
             Preflight::Return(invocation) => return Ok(invocation),
         };
         match claim {
@@ -493,7 +531,18 @@ impl ToolRegistry {
                 Ok(success(call, output, slot.surface))
             }
             Claim::Fresh(id) => {
-                let Some(result) = self.execute_claimed(guard, &slot, entry, call).await? else {
+                let active = ToolContext {
+                    approved: human_approved,
+                    ..*context
+                };
+                let active_guard = ToolGuard {
+                    context: &active,
+                    ..*guard
+                };
+                let Some(result) = self
+                    .execute_claimed(&active_guard, &slot, entry, call)
+                    .await?
+                else {
                     return Ok(Invocation::Inactive);
                 };
                 let Ok(output) = result else {
@@ -527,6 +576,7 @@ impl ToolRegistry {
     /// The caller holds the workspace transition lock until the claim commits.
     async fn preflight(
         guard: &ToolGuard<'_>,
+        executable: &dyn Tool,
         call: &ToolCall,
         position: &ToolPosition<'_>,
         pin: &CallPin,
@@ -602,15 +652,26 @@ impl ToolRegistry {
             }
         }
         if decision.effect == Effect::Deny {
+            executable
+                .gate_audit(context, call, GateNotice::Denied(decision.reason_code))
+                .await?;
             return Ok(Preflight::Return(rejected(call, decision.reason_code)));
         }
         // Completed replays have no effect and never ask again or spend a grant.
         if let Some(prior) = runtime::existing_tool(context.scope, context.run.id, position).await?
         {
-            return Ok(Preflight::Claim(prior));
+            return Ok(Preflight::Claim {
+                claim: prior,
+                human_approved: false,
+            });
         }
+        // VFS cannot ask for a new approval here. A matching live grant can
+        // still allow the call after the composed operation passes its gate.
         if decision.effect == Effect::ApprovalRequired && position.surface == Surface::Vfs.as_str()
         {
+            executable
+                .gate_audit(context, call, GateNotice::Denied("approval_required"))
+                .await?;
             return Ok(Preflight::Return(rejected(
                 call,
                 "Approval required. Invoke this tool directly.",
@@ -628,8 +689,16 @@ impl ToolRegistry {
                 .resolve(context, call, position, pin, &decision)
                 .await?
             {
-                Approval::Pending(id) => return Ok(Preflight::Return(Invocation::Parked(id))),
+                Approval::Pending(id) => {
+                    executable
+                        .gate_audit(context, call, GateNotice::Pending(id))
+                        .await?;
+                    return Ok(Preflight::Return(Invocation::Parked(id)));
+                }
                 Approval::Denied => {
+                    executable
+                        .gate_audit(context, call, GateNotice::Denied("approval_denied"))
+                        .await?;
                     return Ok(Preflight::Return(rejected(call, "Approval denied.")));
                 }
                 Approval::Approved => true,
@@ -638,6 +707,8 @@ impl ToolRegistry {
             false
         };
         let claim = Box::pin(runtime::claim_tool(context.scope, guard.lease, *position)).await?;
+        // A live grant can authorize the claim without counting as approval of
+        // a backing domain operation. Preserve that distinction for the tool.
         if matches!(claim, Claim::Fresh(_))
             && !human_approved
             && decision.reason_code == "policy_grant"
@@ -645,7 +716,10 @@ impl ToolRegistry {
         {
             grants::consume_once(context.scope, id).await?;
         }
-        Ok(Preflight::Claim(claim))
+        Ok(Preflight::Claim {
+            claim,
+            human_approved,
+        })
     }
 
     /// Renew the owner while a tool drains, even when control requests have

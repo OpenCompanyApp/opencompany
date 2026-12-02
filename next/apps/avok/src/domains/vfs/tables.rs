@@ -7,14 +7,18 @@ use serde_json::{Value, json};
 use vfs_shell::{Content, Entry, FileKind, PageLimits, ShellError};
 
 use crate::{
-    domains::{tables_lists::views, workspace_view::WorkspaceView},
-    models::tables::DataTable,
+    domains::{
+        tables_lists::{rows, views},
+        workspace_view::WorkspaceView,
+    },
+    models::tables::{DataTable, DataTableColumn},
 };
 
 use super::{
     Binding,
     mounts::{
-        Mount, ReadChunk, content, domain_error, entry, not_found, not_readable, slug, suffix,
+        Changed, Mount, ReadChunk, Write, WriteMode, content, domain_error, entry, not_found,
+        not_readable, not_writable, slug, suffix,
     },
 };
 
@@ -232,6 +236,109 @@ impl Mount for TablesMount {
             .await
             .map(Some)
     }
+    async fn write(
+        &self,
+        actor: &Binding<'_>,
+        path: &str,
+        relative: &str,
+        write: &Write,
+    ) -> Result<Changed, ShellError> {
+        let view = workspace(actor, path).await?;
+        let (table, rest) = resolve(&view, path, relative).await?;
+        let columns = views::columns(&view, &table)
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        let facts = actor.editor_facts(path).await?;
+        let editor = actor.editor(&facts);
+        if rest == "rows/new.json" {
+            let bytes = match write {
+                Write::Content {
+                    text,
+                    mode: WriteMode::Create,
+                    version: None,
+                } => text.as_bytes(),
+                Write::Overwrite {
+                    bytes,
+                    version: None,
+                } => bytes,
+                _ => return Err(not_writable(path)),
+            };
+            actor.require_domain_tool("add_table_row", path).await?;
+            let payload: RowPatch = serde_json::from_slice(bytes).map_err(|_| invalid_row())?;
+            if !payload.base.is_empty() {
+                return Err(invalid_row());
+            }
+            let cells = resolve_cells(&columns, payload.data)?;
+            let row = rows::create_row(&editor, table.id, cells)
+                .await
+                .map_err(|error| domain_error(path, error))?;
+            return changed_row(&view, &table, row.id, path, "created").await;
+        }
+        let (id, trashed) = row_id(rest).ok_or_else(|| not_writable(path))?;
+        match (write, trashed) {
+            (Write::Patch { source, version }, false) => {
+                actor.require_domain_tool("update_table_row", path).await?;
+                let patch: RowPatch = serde_json::from_str(source).map_err(|_| invalid_row())?;
+                if patch.data.is_empty() {
+                    return Err(invalid_row());
+                }
+                let base = resolve_cells(&columns, patch.base)?;
+                let changes = resolve_cells(&columns, patch.data)?;
+                // Check reads against the same table lock as ordinary row writes.
+                views::lock_table(&view, table.id)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                let row = views::row(&view, &table, id, false)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                if base
+                    .iter()
+                    .any(|(key, value)| row.data.get(key).unwrap_or(&Value::Null) != value)
+                {
+                    return Err(ShellError::new(
+                        "conflict",
+                        "Some of the row's base cells changed.",
+                        json!({"path": path}),
+                    ));
+                }
+                rows::update_row(
+                    &editor,
+                    table.id,
+                    id,
+                    changes,
+                    rows::CellEdit::Merge,
+                    version.as_deref(),
+                )
+                .await
+                .map_err(|error| domain_error(path, error))?;
+                changed_row(&view, &table, id, path, "updated").await
+            }
+            (Write::Remove { .. }, false) => {
+                actor.require_domain_tool("delete_table_row", path).await?;
+                rows::trash_row(&editor, table.id, id, None)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                changed_row(&view, &table, id, path, "trashed").await
+            }
+            (Write::Move { destination, .. }, true) => {
+                actor.require_domain_tool("delete_table_row", path).await?;
+                let target = destination
+                    .strip_prefix("/tables/")
+                    .ok_or_else(|| not_writable(destination))?;
+                let (destination_table, rest) = resolve(&view, destination, target).await?;
+                if destination_table.id != table.id
+                    || !(matches!(rest, "rows" | "rows/by-id") || row_id(rest) == Some((id, false)))
+                {
+                    return Err(not_writable(destination));
+                }
+                rows::restore_row(&editor, table.id, id, None)
+                    .await
+                    .map_err(|error| domain_error(path, error))?;
+                changed_row(&view, &table, id, destination, "restored").await
+            }
+            _ => Err(not_writable(path)),
+        }
+    }
 }
 
 /// Keep each record complete. A continuation starts after the last admitted
@@ -413,4 +520,76 @@ pub(super) async fn workspace(
     WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RowPatch {
+    data: rows::Cells,
+    #[serde(default)]
+    base: rows::Cells,
+}
+
+fn invalid_row() -> ShellError {
+    ShellError::invalid("Expected a row object with data and optional base column maps.")
+}
+
+fn resolve_cells(columns: &[DataTableColumn], raw: rows::Cells) -> Result<rows::Cells, ShellError> {
+    let ids: std::collections::BTreeMap<_, _> = columns
+        .iter()
+        .map(|column| (column.id.to_string(), column))
+        .collect();
+    let mut resolved = rows::Cells::new();
+    for (name, value) in raw {
+        let column = match ids.get(&name) {
+            Some(column) => *column,
+            None => {
+                let mut matching = columns.iter().filter(|column| column.name == name);
+                let Some(column) = matching.next() else {
+                    return Err(ShellError::invalid("Unknown table column."));
+                };
+                if matching.next().is_some() {
+                    return Err(ShellError::new(
+                        "ambiguous_match",
+                        "Use a column ID for duplicate names.",
+                        json!({"column": name}),
+                    ));
+                }
+                column
+            }
+        };
+        if resolved.insert(column.id.to_string(), value).is_some() {
+            return Err(ShellError::invalid(
+                "A table column was supplied more than once.",
+            ));
+        }
+    }
+    Ok(resolved)
+}
+
+async fn changed_row(
+    view: &WorkspaceView,
+    table: &DataTable,
+    id: Uuid,
+    path: &str,
+    status: &'static str,
+) -> Result<Changed, ShellError> {
+    let rest = if status == "trashed" {
+        format!("rows/.trash/{id}.json")
+    } else {
+        format!("rows/by-id/{id}.json")
+    };
+    let mut entry = table_entry(path, table, &rest, FileKind::File);
+    entry
+        .metadata
+        .insert("backend_type".into(), json!("data_table_row"));
+    entry.metadata.insert("backend_id".into(), json!(id));
+    entry.version = rows::version_token(view.scope(), table.id, id, status == "trashed")
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    Ok(Changed {
+        entry,
+        status,
+        detail: json!({"id": id}),
+    })
 }

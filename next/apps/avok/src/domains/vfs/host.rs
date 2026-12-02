@@ -326,8 +326,9 @@ impl Bridge {
     }
 }
 
-struct Applied {
+pub(super) struct Applied {
     result: MutationResult,
+    pub output: serde_json::Value,
     preview: Option<IntendedChange>,
 }
 
@@ -471,6 +472,7 @@ pub(super) async fn execute(
                             deadline,
                             apply_write(
                                 actor, registry, events, &path, &operation, mode, action, item_key,
+                                None,
                             ),
                         )
                         .await
@@ -554,7 +556,7 @@ async fn bounded<T>(
         .map_err(|_| ShellError::invalid("VFS execution exceeded its time budget."))?
 }
 
-async fn stat(
+pub(super) async fn stat(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     path: &str,
@@ -569,7 +571,7 @@ async fn stat(
     mount.stat(actor, path, relative).await
 }
 
-async fn list(
+pub(super) async fn list(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     path: &str,
@@ -585,7 +587,7 @@ async fn list(
     mount.list(actor, path, relative, limit).await
 }
 
-async fn read(
+pub(super) async fn read(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     path: &str,
@@ -605,7 +607,7 @@ async fn read(
 /// Commit an operation and its audit together. A failed operation returns an
 /// error through the transaction so nested domain writes are rolled back.
 #[allow(clippy::too_many_arguments)]
-async fn apply_write(
+pub(super) async fn apply_write(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     events: crate::domains::events::EventLog,
@@ -614,6 +616,7 @@ async fn apply_write(
     mode: ExecutionMode,
     class: &str,
     item_key: Option<String>,
+    audit_key: Option<String>,
 ) -> laravel::Result<Applied> {
     use crate::models::workspace_scope::WorkspaceScope;
     let start = Instant::now();
@@ -628,24 +631,49 @@ async fn apply_write(
                 }
 
                 let before = mount.stat(actor, path, relative).await.ok();
+                let old = if mode == ExecutionMode::DryRun && before.as_ref().is_some_and(|entry| entry.kind == FileKind::File) {
+                    mount.read(actor, path, relative, 4096).await.ok().map(|content| content.bytes)
+                } else {
+                    None
+                };
+
                 let changed = mount
                     .write(actor, path, relative, operation)
                     .await
                     .map_err(shell_abort)?;
                 let preview = if mode == ExecutionMode::DryRun && changed.status != "unchanged" {
+                    let after = if changed.entry.kind == FileKind::File && changed.status != "trashed" {
+                        let after_path = changed.entry.canonical_path.as_deref().unwrap_or(&changed.entry.path);
+                        match registry.resolve(after_path) {
+                            Ok((mount, relative)) => mount.read(actor, after_path, relative, 4096).await.ok().map(|content| content.bytes),
+                            Err(_) => None,
+                        }
+                    } else { None };
+                    let description = match (&old, &after) {
+                        (None, None) => format!("{} {}", changed.status, changed.entry.path),
+                        (old, after) => {
+                            let old = old.as_deref().unwrap_or_default();
+                            let after = after.as_deref().unwrap_or_default();
+                            match vfs_shell::LineDiff::new(old, after, Default::default()) {
+                                Ok(diff) => String::from_utf8_lossy(&diff.unified(path, &changed.entry.path, 3)).into_owned(),
+                                Err(_) => format!("{} {}", changed.status, changed.entry.path),
+                            }
+                        }
+                    };
+
                     Some(IntendedChange {
                         path: changed.entry.path.clone(),
                         operation: operation.operation().into(),
                         item_key,
                         detail: ChangeDetail::Diff {
-                            text: format!("{} {}", changed.status, changed.entry.path),
+                            text: description,
                         },
                     })
                 } else {
                     None
                 };
-                if mode == ExecutionMode::Apply {
-                    let event = super::audit::mutation(
+                if mode == ExecutionMode::Apply && changed.status != "dry_run" {
+                    let mut event = super::audit::mutation(
                         actor,
                         operation.operation(),
                         path,
@@ -654,7 +682,16 @@ async fn apply_write(
                         before.as_ref(),
                         &changed,
                     )?;
+                    event.idempotency_key = audit_key;
                     events.append_current(actor.scope(), event).await?;
+                }
+                let output = json!({
+                    "status": changed.status, "path": changed.entry.path,
+                    "canonical_path": changed.entry.canonical_path, "version": changed.entry.version,
+                });
+                let mut output = output.as_object().cloned().unwrap_or_default();
+                if let Some(detail) = changed.detail.as_object() {
+                    output.extend(detail.clone());
                 }
                 Ok(Applied {
                     result: MutationResult {
@@ -662,6 +699,7 @@ async fn apply_write(
                         path: changed.entry.path,
                     },
                     preview,
+                    output: serde_json::Value::Object(output),
                 })
             }))
             .await
