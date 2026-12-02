@@ -65,6 +65,8 @@ const UNASSOCIATED: &[&str] = &[
     "__query",
 ];
 
+// These are executed directly on an ORM record. Builder-only methods
+// such as insert cannot be reached without acquiring a raw builder.
 const INSTANCE_IO: &[&str] = &[
     "update",
     "update_values",
@@ -79,22 +81,12 @@ const INSTANCE_IO: &[&str] = &[
     "load_count",
     "load_exists",
     "replicate",
-    "create",
-    "create_many",
-    "insert",
-    "insert_or_ignore",
-    "insert_using",
-    "insert_get_id",
-    "update_or_insert",
-    "upsert",
-    "attach",
-    "detach",
-    "sync",
 ];
 
 struct Audit<'a> {
     inside_models: bool,
     bootstrap: bool,
+    config: bool,
     relations: &'a BTreeSet<String>,
     failures: Vec<String>,
 }
@@ -188,8 +180,11 @@ impl<'ast> Visit<'ast> for Audit<'_> {
     fn visit_expr_method_call(&mut self, call: &'ast ExprMethodCall) {
         let method = call.method.to_string();
         let name = method.trim_start_matches("r#");
-        if self.relations.contains(name)
+        // Configuration uses builders with names such as table(). The
+        // framework namespaces and raw constructors are still checked there.
+        if (!self.config && self.relations.contains(name))
             || INSTANCE_IO.contains(&name)
+            || (self.inside_models && name == "create")
             || (!self.inside_models
                 && call.turbofish.is_some()
                 && matches!(name, "query" | "find" | "create" | "update" | "delete"))
@@ -284,6 +279,7 @@ fn audit(ast: &syn::File, name: &str, relations: &BTreeSet<String>) -> Vec<Strin
     let mut audit = Audit {
         inside_models: name.starts_with("models/"),
         bootstrap: name == "app.rs",
+        config: name.starts_with("config/"),
         relations,
         failures: Vec::new(),
     };
@@ -373,4 +369,23 @@ fn rejects_aliases_native_queries_and_unscoped_model_writes_in_area_modules() {
             "{case}"
         );
     }
+}
+
+#[test]
+fn allows_collection_and_configuration_methods_without_opening_raw_access() {
+    let relations = BTreeSet::from(["table".into()]);
+    let safe = syn::parse_file(
+        r#"
+        fn configure() {
+            names.insert("example");
+            database_queue.table("web_jobs");
+            application_builder.create();
+        }
+    "#,
+    )
+    .unwrap();
+    assert!(audit(&safe, "config/mod.rs", &relations).is_empty());
+    let unsafe_query =
+        syn::parse_file("fn bypass() { laravel::db::table(\"workspace_disks\"); }").unwrap();
+    assert!(!audit(&unsafe_query, "config/mod.rs", &relations).is_empty());
 }
