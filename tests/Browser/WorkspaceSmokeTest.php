@@ -22,7 +22,6 @@ it('loads core workspace routes without JavaScript errors', function () {
 
     foreach ([
         '/w/test/',
-        '/w/test/tasks',
         '/w/test/docs',
         '/w/test/integrations',
     ] as $path) {

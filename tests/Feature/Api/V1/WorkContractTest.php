@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Events\WorkApprovalChanged;
+use App\Events\WorkTaskChanged;
 use App\Models\AgentRunRecord;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
@@ -11,6 +13,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -227,6 +230,42 @@ class WorkContractTest extends TestCase
         $this->callWork('GET', '/tasks/{task}', 200, parameters: ['{task}' => $task->id])->assertJsonPath('run.id', $run->id);
         $this->callWork('POST', '/agent-runs/{run}/revert', 200, parameters: $path)
             ->assertExactJson(['reverted' => 0, 'conflicts' => []]);
+    }
+
+    public function test_work_mutations_emit_the_public_workspace_topics(): void
+    {
+        Event::fake([WorkTaskChanged::class, WorkApprovalChanged::class]);
+
+        $human = User::factory()->create();
+        $this->actingAs($human);
+        $task = $this->task($human, $this->workspace);
+        $this->callWork('POST', '/tasks/{task}/transitions', 200, ['action' => 'start'], [
+            '{task}' => $task->id,
+        ]);
+
+        Event::assertDispatched(WorkTaskChanged::class, fn (WorkTaskChanged $event) => $event->broadcastAs() === 'task.updated'
+            && array_map(fn ($channel) => $channel->name, $event->broadcastOn()) === [
+                'private-workspace.'.$this->workspace->id.'.tasks', 'private-task.'.$task->id,
+            ]
+            && $event->broadcastWith() === [
+                'action' => 'started',
+                'task' => ['id' => $task->id, 'status' => 'active', 'title' => $task->title, 'parent_task_id' => null],
+            ]);
+
+        $agent = User::factory()->agent()->create(['workspace_id' => $this->workspace->id]);
+        $approval = ApprovalRequest::factory()->create([
+            'workspace_id' => $this->workspace->id, 'requester_id' => $agent->id,
+        ]);
+        $this->callWork('POST', '/approvals/{approval}/decision', 200, ['decision' => 'approved'], [
+            '{approval}' => $approval->id,
+        ]);
+
+        Event::assertDispatched(WorkApprovalChanged::class, fn (WorkApprovalChanged $event) => $event->broadcastAs() === 'approval.updated'
+            && $event->broadcastOn()[0]->name === 'private-workspace.'.$this->workspace->id.'.approvals'
+            && $event->broadcastWith() === [
+                'action' => 'resolved',
+                'approval' => ['id' => $approval->id, 'workspace_id' => $this->workspace->id, 'status' => 'approved'],
+            ]);
     }
 
     private function task(User $requester, Workspace $workspace, array $fields = []): Task

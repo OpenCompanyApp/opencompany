@@ -8,7 +8,6 @@ use Tests\DuskTestCase;
 
 class NavigationTest extends DuskTestCase
 {
-
     /**
      * Test that sidebar navigation links are visible.
      */
@@ -46,23 +45,6 @@ class NavigationTest extends DuskTestCase
     }
 
     /**
-     * Test navigate to tasks.
-     */
-    public function test_navigate_to_tasks(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/')
-                ->pause(2000)
-                ->clickLink('Tasks')
-                ->pause(1000)
-                ->assertPathIs('/tasks');
-        });
-    }
-
-    /**
      * Test navigate to docs.
      */
     public function test_navigate_to_docs(): void
@@ -76,40 +58,6 @@ class NavigationTest extends DuskTestCase
                 ->clickLink('Docs')
                 ->pause(1000)
                 ->assertPathIs('/docs');
-        });
-    }
-
-    /**
-     * Test navigate to activity.
-     */
-    public function test_navigate_to_activity(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/')
-                ->pause(2000)
-                ->clickLink('Activity')
-                ->pause(1000)
-                ->assertPathIs('/activity');
-        });
-    }
-
-    /**
-     * Test navigate to approvals.
-     */
-    public function test_navigate_to_approvals(): void
-    {
-        $user = User::factory()->create();
-
-        $this->browse(function (Browser $browser) use ($user) {
-            $browser->loginAs($user)
-                ->visit('/')
-                ->pause(2000)
-                ->clickLink('Approvals')
-                ->pause(1000)
-                ->assertPathIs('/approvals');
         });
     }
 }

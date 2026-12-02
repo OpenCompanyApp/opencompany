@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\TelegramLinkController;
+use App\Http\Controllers\WorkSpaRedirectController;
 use App\Models\User;
 use App\Models\WorkspaceInvitation;
 use Illuminate\Support\Facades\Broadcast;
@@ -108,19 +109,11 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         })->name('chat');
 
         // Tasks (cases - discrete work items agents work on)
-        Route::get('/tasks', function () {
-            return Inertia::render('Tasks');
-        })->name('tasks');
+        Route::get('/tasks', WorkSpaRedirectController::class)->name('tasks');
 
-        Route::get('/tasks/analytics', function () {
-            return Inertia::render('Tasks/Analytics');
-        })->name('tasks.analytics');
+        Route::get('/tasks/analytics', WorkSpaRedirectController::class)->name('tasks.analytics');
 
-        Route::get('/tasks/{id}', function () {
-            return Inertia::render('Tasks/Show', [
-                'taskId' => request()->route('id'),
-            ]);
-        })->whereUuid('id')->name('tasks.show');
+        Route::get('/tasks/{id}', WorkSpaRedirectController::class)->whereUuid('id')->name('tasks.show');
 
         // Lists (kanban boards)
         Route::get('/lists', function () {
@@ -138,19 +131,11 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         })->name('files');
 
         // Activity
-        Route::get('/activity', function () {
-            return Inertia::render('Activity');
-        })->name('activity');
+        Route::get('/activity', WorkSpaRedirectController::class)->name('activity');
 
         // Approvals
-        Route::get('/approvals', function () {
-            return Inertia::render('Approvals');
-        })->name('approvals');
-        Route::get('/approvals/{id}', function () {
-            return Inertia::render('Approvals/Show', [
-                'approvalId' => request()->route('id'),
-            ]);
-        })->whereUuid('id')->name('approvals.show');
+        Route::get('/approvals', WorkSpaRedirectController::class)->name('approvals');
+        Route::get('/approvals/{id}', WorkSpaRedirectController::class)->whereUuid('id')->name('approvals.show');
 
         // Routines (Inertia is frozen: renamed from Automation, no new pages)
         Route::get('/routines/create', function () {
