@@ -63,7 +63,7 @@ class IntegrationsContractTest extends TestCase
             ['POST', '/installation/codex/check-connection'], ['POST', '/installation/codex/device-attempts'],
             ['POST', '/installation/codex/device-attempts/{attempt}/poll'],
             ['GET', '/telegram/diagnostics'], ['POST', '/telegram/check-health'], ['POST', '/telegram/sync-profile'],
-            ['PUT', '/telegram/webhook'], ['POST', '/telegram/webhook/rotate-secret'], ['POST', '/telegram/send-test'],
+            ['PUT', '/telegram/webhook'], ['POST', '/telegram/webhook/rotate-secret'], ['POST', '/telegram/test-deliveries'],
             ['POST', '/telegram/repair'], ['GET', '/telegram/receipts'], ['POST', '/telegram/receipts/{receipt}/replay'],
             ['GET', '/telegram/deliveries'], ['POST', '/telegram/deliveries/{delivery}/retry'],
             ['POST', '/ai-providers/{provider}/refresh-models'],
@@ -300,7 +300,7 @@ class IntegrationsContractTest extends TestCase
         $this->requestContract('POST', '/telegram/repair', 200, ['actions' => ['expire_interactions']]);
         $this->requestContract('POST', '/telegram/repair', 422, ['actions' => ['unknown']])->assertJsonValidationErrors(['actions.0']);
         $this->withHeader('Idempotency-Key', 'telegram-test-send');
-        $this->requestContract('POST', '/telegram/send-test', 422)->assertJsonValidationErrors(['telegram']);
+        $this->requestContract('POST', '/telegram/test-deliveries', 422)->assertJsonValidationErrors(['telegram']);
     }
 
     public function test_telegram_profile_updates_and_test_deliveries_exclude_secrets(): void
@@ -337,9 +337,9 @@ class IntegrationsContractTest extends TestCase
         self::assertNotSame($previousSecret, $setting->refresh()->getConfigValue('webhook_secret'));
 
         $this->withHeader('Idempotency-Key', 'telegram-diagnostic-delivery');
-        $create = $this->requestContract('POST', '/telegram/send-test', 201)
+        $create = $this->requestContract('POST', '/telegram/test-deliveries', 201)
             ->assertJsonPath('target', 'Fixture Telegram')->assertJsonPath('delivery.status', 'pending');
-        $this->requestContract('POST', '/telegram/send-test', 201)->assertExactJson($create->json());
+        $this->requestContract('POST', '/telegram/test-deliveries', 201)->assertExactJson($create->json());
         $this->requestContract('GET', '/telegram/deliveries', 200)
             ->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.request_payload');
     }

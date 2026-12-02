@@ -989,7 +989,7 @@ paths:
         "429": {$ref: "../shared.yaml#/components/responses/RateLimited"}
         "409": {$ref: "../shared.yaml#/components/responses/Error"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
-  /workspaces/{workspace}/telegram/send-test:
+  /workspaces/{workspace}/telegram/test-deliveries:
     parameters:
       - {$ref: "../shared.yaml#/components/parameters/WorkspaceId"}
     post:

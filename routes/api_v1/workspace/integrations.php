@@ -63,7 +63,7 @@ Route::prefix('telegram')->group(function (): void {
     Route::post('sync-profile', [TelegramController::class, 'sync']);
     Route::put('webhook', [TelegramController::class, 'registerWebhook']);
     Route::post('webhook/rotate-secret', [TelegramController::class, 'rotateWebhookSecret']);
-    Route::post('send-test', [TelegramController::class, 'testDelivery']);
+    Route::post('test-deliveries', [TelegramController::class, 'testDelivery']);
     Route::post('repair', [TelegramController::class, 'repair']);
     Route::get('receipts', [TelegramController::class, 'receipts']);
     Route::post('receipts/{receipt}/replay', [TelegramController::class, 'replay']);

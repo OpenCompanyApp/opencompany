@@ -109,7 +109,7 @@ export function useIntegrationMutations(workspaceAtSetup?: string) {
       return requireData(await api.POST(`/workspaces/{workspace}/telegram/${command}` as const, { params: keyed }))
     }),
     testTelegram: action(async (workspace, _: void) => requireData(await api.POST(
-      '/workspaces/{workspace}/telegram/send-test', { params: { path: { workspace }, header: intentHeaders() } },
+      '/workspaces/{workspace}/telegram/test-deliveries', { params: { path: { workspace }, header: intentHeaders() } },
     ))),
     repairTelegram: action(async (workspace, body: Schema['TelegramRepairInput']) => requireData(await api.POST(
       '/workspaces/{workspace}/telegram/repair', { params: { path: { workspace }, header: intentHeaders() }, body },
