@@ -78,23 +78,6 @@ class AuthorizationLedgerTest extends TestCase
         $this->assertSame(['password' => '[redacted]', 'Authorization' => '[redacted]', 'note' => 'fine'], $entry->details['nested']);
     }
 
-    public function test_audit_endpoint_needs_audit_read_and_filters(): void
-    {
-        $admin = User::factory()->create(['type' => 'human']);
-        $member = User::factory()->create(['type' => 'human']);
-        WorkspaceMember::create(['workspace_id' => $this->workspace->id, 'user_id' => $member->id, 'role' => 'member']);
-
-        // The member's refused attempt is itself recorded.
-        $this->actingAs($member)->getJson('/api/authorization/ledger')->assertForbidden();
-        $this->ledger()->recordChange($this->workspace->id, 'member.role.change', ['type' => 'human', 'id' => 'u9'], null);
-
-        $this->actingAs($admin)->getJson('/api/authorization/ledger?action=audit.read&effect=deny')
-            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.actor_id', $member->id);
-        $this->actingAs($admin)->getJson('/api/authorization/ledger?action=member.*')
-            ->assertOk()->assertJsonPath('total', 1);
-        $this->actingAs($admin)->getJson('/api/authorization/ledger/verify')->assertOk()->assertJsonPath('ok', true);
-    }
-
     private function ledger(): AuthorizationLedger
     {
         return app(AuthorizationLedger::class);

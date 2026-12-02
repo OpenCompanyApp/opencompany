@@ -52,7 +52,7 @@ class AgentResumeFromSleepJob implements ShouldQueue
         ]);
 
         try {
-            broadcast(new AgentStatusUpdated($this->agent));
+            event(new AgentStatusUpdated($this->agent));
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast agent status after sleep resume', ['error' => $e->getMessage()]);
         }

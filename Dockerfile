@@ -35,52 +35,25 @@ COPY composer.json composer.lock ./
 COPY --from=chatogrator / ./tmp/chatogrator
 RUN composer install --no-dev --no-interaction --no-scripts --prefer-dist --ignore-platform-reqs
 
-# --- Stage 2: Generate Wayfinder sources with the production PHP runtime ---
-FROM --platform=$RUNTIME_PLATFORM dunglas/frankenphp:1.13.2-php8.4@sha256:0de5a32944f72c13b45d183e8e6c53546b8172cec21cc8599e24b12e0661506d AS wayfinder
-WORKDIR /app
-RUN echo "memory_limit=512M" > /usr/local/etc/php/conf.d/memory.ini
-COPY . .
-COPY --from=composer /app/vendor ./vendor
-RUN rm -f bootstrap/cache/*.php \
-    && php artisan route:clear \
-    && php artisan wayfinder:generate
-
-# --- Stage 3: Node asset build ---
-FROM node:22.23.4-alpine AS assets
-WORKDIR /app
-# Vite's production bundle exceeds Node's cgroup-derived ~2 GiB default on the
-# 4 GiB ARM qualification VM. Leave headroom for the concurrent image stages;
-# this only affects the disposable asset stage, never the final runtime.
-ENV NODE_OPTIONS=--max-old-space-size=2560
-COPY package.json package-lock.json ./
-COPY clients/web/package.json ./clients/web/package.json
-RUN npm ci --workspaces=false
-COPY . .
-COPY --from=composer /app/vendor ./vendor
-COPY --from=wayfinder /app/resources/js/actions ./resources/js/actions
-COPY --from=wayfinder /app/resources/js/routes ./resources/js/routes
-COPY --from=wayfinder /app/resources/js/wayfinder ./resources/js/wayfinder
-RUN WAYFINDER_SKIP_GENERATE=true npm run build \
-    && touch /asset-build-ready
-
-# The SPA build has a Node-only dependency graph and never generates Wayfinder.
+# --- Stage 2: Build the static SPA ---
 FROM node:22.23.4-alpine AS spa
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY clients/web/package.json ./clients/web/package.json
 RUN npm ci --workspace @opencompany/web --ignore-scripts
 COPY clients/web ./clients/web
+# The front controller selects the Laravel publication layout in the shared build.
+COPY public/index.php ./public/index.php
 RUN npm run build --workspace @opencompany/web
 
-# --- Stage 4: Production image ---
+# --- Stage 3: Production image ---
 # PHP 8.4.27 (CVE-2026-109618 / CVE-2026-109619)
 FROM --platform=$RUNTIME_PLATFORM dunglas/frankenphp:1.13.2-php8.4@sha256:0de5a32944f72c13b45d183e8e6c53546b8172cec21cc8599e24b12e0661506d
 
 # BuildKit executes independent stages in parallel. Make the memory-intensive
 # native PHP extension layer wait for Vite, keeping the 4 GiB ARM qualification
 # VM within its cgroup limit without changing the final runtime footprint.
-COPY --from=assets /asset-build-ready /tmp/asset-build-ready
-COPY --from=spa /app/public/next/index.html /tmp/spa-build-ready
+COPY --from=spa /app/public/spa.html /tmp/spa-build-ready
 
 # System deps + PHP extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -119,8 +92,8 @@ RUN echo "memory_limit=512M" > /usr/local/etc/php/conf.d/memory.ini \
 WORKDIR /app
 COPY . .
 COPY --from=composer /app/vendor ./vendor
-COPY --from=assets /app/public/build ./public/build
-COPY --from=spa /app/public/next ./public/next
+COPY --from=spa /app/public/app-assets ./public/app-assets
+COPY --from=spa /app/public/spa.html /app/public/telegram.html ./public/
 
 # Docker configs
 COPY docker/Caddyfile /etc/caddy/Caddyfile
@@ -130,7 +103,6 @@ COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 RUN rm -f bootstrap/cache/*.php \
     && php artisan package:discover --ansi \
     && php artisan route:cache \
-    && php artisan view:cache \
     && chmod -R 775 storage bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
 

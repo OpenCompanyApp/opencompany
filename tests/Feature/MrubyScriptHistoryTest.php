@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\Api\RoutineController;
 use App\Models\Routine;
 use App\Models\User;
 use App\Models\Workspace;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,17 +34,20 @@ class MrubyScriptHistoryTest extends TestCase
         for ($i = 0; $i < 22; $i++) {
             $routine->update(['script' => "  legacy revision {$i}\n"]);
         }
-        $controller = app(RoutineController::class);
-        $page = $controller->scriptRevisions($routine->id);
-        $this->assertSame(23, $page->total());
-        $this->assertCount(20, $page->items());
-        $this->assertObjectNotHasProperty('source', $page->items()[0]);
+        $url = "/api/v1/workspaces/{$this->workspace->id}/routines/{$routine->id}/script-revisions";
+        $page = $this->actingAs(User::factory()->create())->getJson($url.'?limit=20')->assertOk()
+            ->assertJsonCount(20, 'data')->assertJsonMissingPath('data.0.source');
+        $lastPage = $this->getJson($url.'?limit=20&cursor='.urlencode($page->json('meta.next_cursor')))
+            ->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('meta.has_more', false);
+        $revisions = [...$page->json('data'), ...$lastPage->json('data')];
+        $this->assertCount(23, array_unique(array_column($revisions, 'id')));
+        foreach ($revisions as $revision) {
+            $this->assertArrayNotHasKey('source', $revision);
+        }
         $original = DB::table('routine_script_revisions')->where('routine_id', $routine->id)
             ->where('source_digest', hash('sha256', "  local legacy = true\n"))->first();
 
-        $revision = $controller->scriptRevision($routine->id, $original->id);
-
-        $this->assertSame("  local legacy = true\n", $revision->source);
+        $this->getJson($url.'/'.$original->id)->assertOk()->assertJsonPath('source', "  local legacy = true\n");
         $this->assertNull($routine->fresh()->script_runtime);
         $this->assertFalse($routine->fresh()->is_active);
     }
@@ -54,19 +56,14 @@ class MrubyScriptHistoryTest extends TestCase
     {
         $routine = $this->routine();
         $revision = DB::table('routine_script_revisions')->where('routine_id', $routine->id)->first();
-        app()->instance('currentWorkspace', Workspace::create(['name' => 'Other', 'slug' => 'other']));
-        $controller = app(RoutineController::class);
+        $user = User::factory()->create();
+        $other = Workspace::create(['name' => 'Other', 'slug' => 'other', 'owner_id' => $user->id]);
+        WorkspaceMember::create([
+            'workspace_id' => $other->id, 'user_id' => $user->id, 'role' => 'owner',
+        ]);
+        $url = "/api/v1/workspaces/{$other->id}/routines/{$routine->id}/script-revisions";
 
-        foreach ([
-            fn () => $controller->scriptRevisions($routine->id),
-            fn () => $controller->scriptRevision($routine->id, $revision->id),
-        ] as $read) {
-            try {
-                $read();
-                $this->fail('Expected a workspace-scoped not found response.');
-            } catch (ModelNotFoundException) {
-                $this->addToAssertionCount(1);
-            }
-        }
+        $this->actingAs($user)->getJson($url)->assertNotFound()->assertJsonPath('code', 'not_found');
+        $this->getJson($url.'/'.$revision->id)->assertNotFound()->assertJsonPath('code', 'not_found');
     }
 }

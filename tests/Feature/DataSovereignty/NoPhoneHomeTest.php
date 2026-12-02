@@ -20,7 +20,7 @@ use Tests\TestCase;
  * import, an agent run).
  *
  * Two layers:
- * 1. Runtime: booting, rendering the public pages and running every
+ * 1. Runtime: booting, loading the public SPA configuration and running every
  *    scheduled task on a fresh install makes no HTTP request.
  * 2. Static: every app file that can open an outbound connection is listed
  *    below with the user action or admin configuration behind it. A new
@@ -80,8 +80,8 @@ class NoPhoneHomeTest extends TestCase
     {
         Http::preventStrayRequests();
 
-        $this->get('/login');
-        $this->get('/setup');
+        $this->getJson('/api/v1/client-config')->assertOk();
+        $this->getJson('/api/v1/setup')->assertOk();
 
         $events = app(Schedule::class)->events();
         $this->assertNotEmpty($events);

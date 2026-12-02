@@ -56,7 +56,7 @@ class AgentCommunicationService
         DirectMessage::where('channel_id', $channelId)->update(['last_message_at' => now()]);
 
         try {
-            broadcast(new MessageSent($message));
+            event(new MessageSent($message));
         } catch (\Throwable $e) {
             Log::warning('Failed to broadcast agent communication message', [
                 'error' => $e->getMessage(),

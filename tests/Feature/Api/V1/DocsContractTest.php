@@ -56,8 +56,9 @@ class DocsContractTest extends TestCase
 
         $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)
             ->assertJsonPath('content', '<p>Draft</p>')->assertJsonPath('content_format', 'html');
-        $this->assertOpenApi($this->patchJson($url, ['parent_id' => $folderId, 'title' => 'Roadmap']), 'PATCH', self::DOCUMENT, 200)
-            ->assertJsonPath('parent_id', $folderId)->assertJsonPath('title', 'Roadmap');
+        $this->assertOpenApi($this->patchJson($url, ['parent_id' => $folderId, 'title' => 'Roadmap', 'icon' => 'ph:star']), 'PATCH', self::DOCUMENT, 200)
+            ->assertJsonPath('parent_id', $folderId)->assertJsonPath('title', 'Roadmap')->assertJsonPath('icon', 'ph:star');
+        $this->assertDatabaseHas('documents', ['id' => $id, 'title' => 'Roadmap', 'icon' => 'ph:star']);
         $this->assertOpenApi($this->patchJson($this->base.'/'.$folderId, ['parent_id' => $folderId]), 'PATCH', self::DOCUMENT, 422)
             ->assertJsonValidationErrors('parent_id');
 
@@ -136,10 +137,16 @@ class DocsContractTest extends TestCase
         $this->actingAs(User::factory()->create());
         $created = $this->createDocument(['title' => 'Draft', 'content' => '<p>Old</p>', 'content_format' => 'html']);
         $url = $this->base.'/'.$created->json('id');
+        $id = $created->json('id');
         $original = $created->headers->get('ETag');
+        $version = $created->json('version');
+        $this->assertSame(Document::findOrFail($id)->contentVersion(), $version);
+        $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)
+            ->assertHeader('ETag', $original)->assertJsonPath('version', $version);
 
         $this->assertOpenApi($this->patchJson($url, ['content' => 'Blind']), 'PATCH', self::DOCUMENT, 428)
             ->assertJsonPath('code', 'precondition_required')->assertHeader('ETag', $original)->assertJsonMissingPath('document');
+        $this->assertSame('<p>Old</p>', Document::findOrFail($id)->content);
         $this->assertOpenApi($this->patchJson($url, ['content' => 'Weak'], ['If-Match' => 'W/'.$original]), 'PATCH', self::DOCUMENT, 422)
             ->assertJsonValidationErrors('if_match');
         $saved = $this->assertOpenApi(
@@ -147,6 +154,8 @@ class DocsContractTest extends TestCase
             'PATCH', self::DOCUMENT, 200,
         )->assertJsonPath('content', 'New');
         self::assertNotSame($original, $saved->headers->get('ETag'));
+        self::assertNotSame($version, $saved->json('version'));
+        $this->assertSame('New', Document::findOrFail($id)->content);
         $this->assertOpenApi(
             $this->patchJson($url, ['content' => 'Stale', 'save_version' => true], ['If-Match' => $original, 'Idempotency-Key' => (string) Str::uuid()]),
             'PATCH', self::DOCUMENT, 412,
@@ -235,9 +244,10 @@ class DocsContractTest extends TestCase
         $this->assertOpenApi(
             $this->patchJson($url, ['content' => 'Stale API edit'], ['If-Match' => $current->headers->get('ETag')]),
             'PATCH', self::DOCUMENT, 412,
-        )->assertJsonMissingPath('document');
+        )->assertJsonPath('code', 'precondition_failed')->assertJsonMissingPath('document');
         $this->assertOpenApi($this->getJson($url), 'GET', self::DOCUMENT, 200)
             ->assertJsonPath('version', $saved['version'])->assertJsonPath('content', 'Agent edit');
+        $this->assertSame('Agent edit', Document::findOrFail($id)->content);
 
         $foreign = Workspace::create(['name' => 'Foreign Docs', 'slug' => 'foreign-docs']);
         $outside = Document::factory()->create(['workspace_id' => $foreign->id]);

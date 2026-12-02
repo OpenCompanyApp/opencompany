@@ -5,7 +5,7 @@ namespace App\Listeners;
 use App\Events\VersionedAgentStatusUpdated;
 use App\Events\AgentStatusUpdated;
 
-/** Carries the existing runtime status signal to versioned subscribers during migration. */
+/** Publishes the versioned agent status signal after runtime status changes. */
 class BroadcastVersionedAgentStatus
 {
     public function handle(AgentStatusUpdated $event): void

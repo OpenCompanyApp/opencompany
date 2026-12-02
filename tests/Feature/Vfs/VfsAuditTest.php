@@ -94,7 +94,7 @@ class VfsAuditTest extends TestCase
 
         Event::assertDispatched(VfsObjectChanged::class, 6);
         Event::assertDispatched(VfsObjectChanged::class, fn (VfsObjectChanged $event): bool => $event->version === $updated['version']
-            && $event->broadcastOn()[0]->name === 'private-workspace.'.$this->workspace->id.'.vfs');
+            && $event->workspaceId === $this->workspace->id);
     }
 
     // Reads are aggregated: one row per (run or agent-minute, path); nested

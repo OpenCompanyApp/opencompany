@@ -26,14 +26,20 @@ class TelegramLinkController extends Controller
         string $token,
         ManageIntegrationSettings $settings
     ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        if (! $user->hasVerifiedEmail()) {
+            abort_if($request->expectsJson(), 403, 'Your email address is not verified.');
+
+            return redirect(SpaLinks::path('verify-email'));
+        }
+
         $interaction = TelegramInteraction::where('token', $token)
             ->where('interaction_type', 'identity_link')
             ->firstOrFail();
 
         $workspace = Workspace::findOrFail($interaction->workspace_id);
-        $user = $request->user();
-
-        abort_unless($user instanceof User, 403);
         abort_unless($this->belongsToWorkspace($user, $workspace), 403);
 
         if ($interaction->resolved_at) {

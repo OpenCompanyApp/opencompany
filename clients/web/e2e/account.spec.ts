@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { expect, test } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 const spa = (path: string) => base.replace(/\/$/, '') + '/' + path
 
 test('edits a profile, finds a channel, changes password and deletes the account', async ({ page }, testInfo) => {

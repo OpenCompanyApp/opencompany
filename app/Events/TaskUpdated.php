@@ -3,39 +3,16 @@
 namespace App\Events;
 
 use App\Models\Task;
-use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class TaskUpdated implements ShouldBroadcast
+/** Reports a runtime task change to Telegram and the versioned Work listener. */
+class TaskUpdated
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable, SerializesModels;
 
     public function __construct(
         public Task $task,
-        public string $action = 'updated'
+        public string $action = 'updated',
     ) {}
-
-    public function broadcastAs(): string
-    {
-        return 'TaskUpdated';
-    }
-
-    public function broadcastOn(): array
-    {
-        return [
-            new PrivateChannel('workspace.' . $this->task->workspace_id . '.tasks'),
-            new PrivateChannel('task.' . $this->task->id),
-        ];
-    }
-
-    /** @return array{refresh: true} */
-    public function broadcastWith(): array
-    {
-        // Workspace subscribers may have different channel memberships.
-        // Leave all record identifiers, status and content to authorized reads.
-        return ['refresh' => true];
-    }
 }

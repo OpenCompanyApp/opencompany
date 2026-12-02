@@ -29,11 +29,11 @@ class EdgeRateLimitingTest extends TestCase
         $alice = User::factory()->create();
         $bob = User::factory()->create();
 
-        $this->actingAs($alice)->getJson('/api/users')->assertOk();
-        $this->actingAs($alice)->getJson('/api/users')->assertOk();
-        $this->actingAs($alice)->getJson('/api/users')->assertStatus(429);
+        $this->actingAs($alice)->getJson('/api/v1/me')->assertOk();
+        $this->actingAs($alice)->getJson('/api/v1/me')->assertOk();
+        $this->actingAs($alice)->getJson('/api/v1/me')->assertStatus(429);
 
-        $this->actingAs($bob)->getJson('/api/users')->assertOk();
+        $this->actingAs($bob)->getJson('/api/v1/me')->assertOk();
     }
 
     // Unauthenticated callers on first-party API routes share a tighter IP
@@ -42,8 +42,8 @@ class EdgeRateLimitingTest extends TestCase
     {
         config(['rate_limits.api.guest_per_minute' => 1]);
 
-        $this->getJson('/api/users')->assertUnauthorized();
-        $this->getJson('/api/users')->assertStatus(429);
+        $this->getJson('/api/v1/client-config')->assertOk();
+        $this->getJson('/api/v1/client-config')->assertStatus(429);
     }
 
     // The gateway budget is per API key (cost guard) and the 429 keeps the
@@ -124,11 +124,11 @@ class EdgeRateLimitingTest extends TestCase
         ]);
 
         foreach ([1, 2] as $id) {
-            $this->postJson('/api/telegram/mini-app/workspaces', ['init_data' => $this->fakeInitData($id)])
+            $this->postJson('/api/v1/telegram/mini-app/workspaces', ['init_data' => $this->fakeInitData($id)])
                 ->assertUnauthorized();
         }
 
-        $this->postJson('/api/telegram/mini-app/workspaces', ['init_data' => $this->fakeInitData(3)])
+        $this->postJson('/api/v1/telegram/mini-app/workspaces', ['init_data' => $this->fakeInitData(3)])
             ->assertStatus(429);
     }
 

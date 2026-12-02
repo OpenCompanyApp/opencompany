@@ -57,11 +57,11 @@ Each is a plan, not an implementation claim.
 | [laravel-rust-rewrite.md](planning/laravel-rust-rewrite.md) | Active (accepted plan, in execution) | Rewrite on Laravel for Rust (GIN-2747): inventory by domain, mapping to the framework and Rust crates, contract-first rewrite with one cutover versus a strangler, milestones R0–R7 with effort, test parity, data takeover, deploy, CI, ROADMAP impact, risks and go/wait per milestone |
 | [computerless-tier.md](planning/computerless-tier.md) | Active (accepted design) | Pillars 2 and 3, epic GIN-2797: agents without a computer emulate one in the governed Rust VFS. Full bash-like shell grammar, copy-on-write overlay committing one change set, sandboxed extractor and renderer, DataFusion SQL, durable routine steps, new mounts, guarded web fetch, WASI spike, the agent ergonomics layer, real-life scenarios (monthly close, triage, contract review and others), and the order of work |
 | [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md) | Active (accepted design) | Pillars 4 and 7: current UI findings, Home, the one rail, three panes, change sets and "revert this run", Spaces and anti-mess rules, core primitives and add-on apps, new Vue 3 + Reka client |
-| [spa-port-plan.md](planning/spa-port-plan.md) | Proposal (owner review) | Port today's Inertia UI 1:1 to a standalone Vue SPA on `/api/v1` (GIN-1757): frontend inventory, API gaps, auth/CSRF/errors/pagination/realtime contract, `clients/web` architecture, side-by-side migration milestones, redesign-ready shell |
+| [spa-port-plan.md](planning/spa-port-plan.md) | Complete | Ported the previous UI 1:1 to a standalone Vue SPA on `/api/v1` (GIN-1757): frontend inventory, API gaps, auth/CSRF/errors/pagination/realtime contract, `clients/web` architecture, side-by-side migration milestones, redesign-ready shell |
 | [ui/mockups/sidebar-2026-11.html](ui/mockups/sidebar-2026-11.html) | Active (accepted mockup) | The accepted left rail, Home and mobile bottom bar |
 | [ui/mockups/apps-and-primitives-2026-11.html](ui/mockups/apps-and-primitives-2026-11.html) | Active (accepted mockup) | Core primitives plus add-on apps (Mail, Calendar, CRM) |
 | [messenger-ui.md](planning/messenger-ui.md) | Active | Phase 1 messenger-first UI: teammate rail, DMs and group chats, inline cards, live run stream, computer panel slot (only for agents with a computer) |
-| [api-first-client-split.md](architecture/api-first-client-split.md) | Active | Pillar 4 API-first (the rule now; Inertia frozen): versioned OpenAPI public API, native-app auth, realtime stream, push, web client |
+| [api-first-client-split.md](architecture/api-first-client-split.md) | Active | Pillar 4 API-first: versioned OpenAPI public API, native-app auth, realtime stream, push, web client |
 | [api-v1-conventions.md](architecture/api-v1-conventions.md) | Active | Binding API v1 resource, session, authorization, error, pagination and realtime contract rules |
 | [computer-provider-contract.md](architecture/computer-provider-contract.md) | Active | Phase 2 `ComputerProvider` contract, provider order, per-agent computer attachment and VFS-only mode, VFS as the governed data path, credential broker, takeover |
 | [governance-model.md](architecture/governance-model.md) | Active | Pillar 5: policy model replacing behaviour modes (Phase 0), roles, approver policies, hard-deny floor, budgets, run audit, trigger and read-only rules (Phase 3) |
@@ -90,7 +90,7 @@ Each is a plan, not an implementation claim.
 |---|---|---|
 | [agent-run-queue-control-plane.md](architecture/agent-run-queue-control-plane.md) | Active | Current durable agent execution: runs, locking, retries, tool idempotency, cancellation, recovery |
 | [ai-provider-runtime-architecture.md](architecture/ai-provider-runtime-architecture.md) | Active | Provider/model catalog, Laravel AI transport, prompt cache, usage and cost ledger |
-| [wayfinder-routing.md](architecture/wayfinder-routing.md) | Active | Wayfinder route/action generation, frontend usage rules, Docker build contract |
+| [wayfinder-routing.md](architecture/wayfinder-routing.md) | Historical | Former Wayfinder route/action generation and Docker build contract |
 | [vfs-agent-friendliness-audit-2026-11.md](architecture/vfs-agent-friendliness-audit-2026-11.md) | Active (dated audit) | VFS agent-friendliness and computer-coexistence audit with proposals (pillar 3) |
 | [interagent-comms.md](architecture/interagent-comms.md) | Active, partially superseded | Agent-to-agent ask/delegate/notify and delegation tracking; behaviour-mode gating superseded by the policy model |
 | [technology-decisions.md](architecture/technology-decisions.md) | Active | Stack choices: Laravel AI SDK, app-owned provider runtime, Laravel queues |
@@ -190,7 +190,7 @@ behavior.
 | [qa-strategy.md](testing/qa-strategy.md) | Historical | Testing pyramid and CI guidance from the March/April audit window (self-declared historical) |
 | [mruby-ax-corpus.md](testing/mruby-ax-corpus.md) | Active | Deterministic mruby agent-experience regression corpus |
 | [mruby-docker.md](testing/mruby-docker.md) | Active | Docker qualification and engine artifact verification |
-| [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Mocked-API browser checks of the source-history UI |
+| [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Source-history coverage in Playwright and the v1 tests |
 | [mruby-console-browser.md](testing/mruby-console-browser.md) | Active | SPA console execution and diagnostics regression |
 | [mruby-local-site.md](testing/mruby-local-site.md) | Active | Isolated PHP-FPM/browser and worker qualification |
 | [mruby-dependency-audit.md](testing/mruby-dependency-audit.md) | Active | Dated dependency advisories for the engine |
@@ -207,13 +207,10 @@ behavior.
 
 ## UI/UX
 
-The page specifications describe today's Inertia pages. Inertia is frozen: no new Inertia pages or
-page props. New UI is the Vue 3 + Reka client following
-[ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md),
-[messenger-ui.md](planning/messenger-ui.md) and
-[api-first-client-split.md](architecture/api-first-client-split.md); Inertia pages are deleted as it
-reaches parity. One concept per job: Dashboard, Activity and Workload → Home; Lists → Issues;
-Org → Team; Automation → Routines; three file stores → one Files store.
+The page specifications record the pre-cutover UI and its interactions. The web
+client now lives in `clients/web`. See [API-first client split](architecture/api-first-client-split.md)
+for the current architecture and [UI structure and agent editing](planning/ui-structure-and-agent-editing.md)
+for the planned redesign.
 
 | Document | Class | What it covers |
 |---|---|---|
@@ -221,7 +218,7 @@ Org → Team; Automation → Routines; three file stores → one Files store.
 | [components.md](ui/components.md) | Active | Shared components with props, slots, events |
 | [layouts.md](ui/layouts.md) | Active, partially superseded | Layout patterns and responsive breakdowns; behaviour-mode settings superseded |
 | [pages/chat.md](ui/pages/chat.md), [pages/messages.md](ui/pages/messages.md) | Active | Chat and DM pages; the starting point for the Phase 1 messenger |
-| [pages/approvals.md](ui/pages/approvals.md), [pages/tasks.md](ui/pages/tasks.md), [pages/tables.md](ui/pages/tables.md), [pages/tables-detail.md](ui/pages/tables-detail.md), [pages/docs.md](ui/pages/docs.md), [pages/files.md](ui/pages/files.md) | Active | Approvals, tasks, tables, docs, and files pages (today's Inertia implementation) |
+| [pages/approvals.md](ui/pages/approvals.md), [pages/tasks.md](ui/pages/tasks.md), [pages/tables.md](ui/pages/tables.md), [pages/tables-detail.md](ui/pages/tables-detail.md), [pages/docs.md](ui/pages/docs.md), [pages/files.md](ui/pages/files.md) | Active | Approvals, tasks, tables, docs, and files pages (pre-cutover design) |
 | [pages/auth.md](ui/pages/auth.md), [pages/profile.md](ui/pages/profile.md), [pages/welcome.md](ui/pages/welcome.md), [pages/workspace.md](ui/pages/workspace.md) | Active | Remaining page specifications |
 | [pages/agent-detail.md](ui/pages/agent-detail.md), [pages/settings.md](ui/pages/settings.md) | Active, partially superseded | Agent profile and workspace settings; behaviour-mode selectors superseded by the policy model |
 | [pages/calendar.md](ui/pages/calendar.md) | Active, partially superseded | Built-in calendar page; becomes the Calendar add-on app (Phase 3) on calendar connections |

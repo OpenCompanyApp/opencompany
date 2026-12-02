@@ -63,11 +63,13 @@ For SPA queries that need a complete snapshot, use the shared cursor collector. 
 
 ## Sessions and email links
 
-Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. On PHP, stateful requests have an installation-matching Origin or Referer and use the same session as the Breeze pages. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
+Same-origin clients bootstrap with `GET /api/v1/auth/csrf`. Use credentials on requests, send `Accept: application/json`, and send `X-XSRF-TOKEN` with the URL-decoded `XSRF-TOKEN` cookie on unsafe requests. The session cookie is HTTP-only. Read the XSRF cookie again after login or logout because the server rotates it. On PHP, stateful requests have an installation-matching Origin or Referer. `CORS_ALLOWED_ORIGINS` is a comma-separated allowlist defaulting to empty. CORS applies only to v1 and does not permit credentials.
 
 Forgot-password requests with valid email syntax always return an empty 202 whether an address exists or has recently requested mail. Direct registration is open only while the installation has no workspace. Setup creates the first human and workspace together and closes as soon as a human exists. An active invitation is single-use, expires seven days after issuance, and a signed-in human must match the invited address. Guests with an existing account sign in before accepting.
 
-During migration `SPA_BASE_PATH` defaults to `/next`. Reset mail opens `{spa}/reset-password/{token}?email=…`. Verification mail opens the authenticated, signed server URL `/email/verify/{id}/{hash}` and ends at `{spa}/?verified=1`. Invitation notifications use `{spa}/invite/{token}`. The installation can set `SPA_BASE_PATH=/` at cutover.
+The SPA defaults to `SPA_BASE_PATH=/`. Reset mail opens `{spa}/reset-password/{token}?email=…`. Verification mail opens the authenticated, signed server URL `/email/verify/{id}/{hash}` and ends at `{spa}/?verified=1`. Invitation notifications use `{spa}/invite/{token}`.
+
+The PHP distribution publishes `public/spa.html`, a separate `public/telegram.html` entry, and hashed assets under `public/app-assets/`. Caddy serves existing static files and routes unmatched URLs through Laravel. Laravel serves the entry for browser routes and permanently redirects the retired `/next/` mount, preserving the original query. The PHP development server uses the same fallback.
 
 ## Mutation retries and record versions
 
@@ -115,7 +117,7 @@ Work and Chat projections redact credential fields recursively and remove recogn
 
 The bundle includes the [realtime appendix](../../api/openapi/realtime.yaml) as `x-realtime`. It lists topic templates, access rules, exact wire event names and payload fields. PHP advertises `driver: reverb` in ClientConfig and signs guarded subscriptions through `POST /api/v1/realtime/auth`. That operation takes the Pusher form fields `socket_id` and `channel_name` and returns `auth` and, on presence topics, `channel_data`.
 
-Keep Echo and Pusher behind the SPA adapter. PHP still emits the current frames, including legacy camelCase payloads. Each area normalizes its resources and event payloads as it ports, and updates the appendix when it changes the wire. The Rust backend advertises `driver: stream` and its URL for the OpenCompany stream protocol (GIN-2783).
+Keep Echo and Pusher behind the SPA adapter. PHP emits the versioned frames listed in the appendix. Internal events still drive chat bridges and runtime listeners, and their legacy payloads are no longer broadcast. The Rust backend advertises `driver: stream` and its URL for the OpenCompany stream protocol (GIN-2783).
 
 Work's Reverb notifications carry only a refresh flag. Workspace subscribers can hold different channel memberships, so refresh through the API to get the caller's visible records and totals. Task-specific subscriptions also require current visibility of the task when signing.
 

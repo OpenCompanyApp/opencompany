@@ -175,7 +175,7 @@ class AccountAreaContractTest extends TestCase
         $this->assertOpenApi($this->postJson($here.'/panels/approvals', $body), 'POST', $panel, 200)
             ->assertJsonPath('pending_count', 12)
             ->assertJsonCount(10, 'items')
-            ->assertJsonPath('web_url', '/next/w/'.$this->workspace->slug.'/approvals');
+            ->assertJsonPath('web_url', '/w/'.$this->workspace->slug.'/approvals');
 
         $request = $body + ['command' => 'approve_approval', 'target_id' => $approval->id];
         $command = $base.'/{workspace}/commands';

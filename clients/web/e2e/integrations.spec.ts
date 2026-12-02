@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from './fixtures'
 
-const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
+const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
 
 async function openIntegrations(page: Page, query = '') {
   await page.goto(base.replace(/\/$/, '') + '/w/test-workspace/integrations' + query)

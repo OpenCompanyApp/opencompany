@@ -109,7 +109,7 @@ class SendChannelMessage implements Tool
 
             $channel->update(['last_message_at' => now()]);
 
-            broadcast(new MessageSent($message));
+            event(new MessageSent($message));
 
             return json_encode(['id' => $message->id, 'channel' => $channel->name, 'message' => 'Message sent']);
         } catch (\Throwable $e) {

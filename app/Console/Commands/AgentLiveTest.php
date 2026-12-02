@@ -49,7 +49,7 @@ class AgentLiveTest extends Command
         }
 
         // Bind workspace manually because this command does not run through the
-        // HTTP ResolveWorkspace middleware.
+        // HTTP ResolveV1Workspace middleware.
         app()->instance('currentWorkspace', $workspace);
 
         $channel = $this->resolveChannel($agent, $workspace);

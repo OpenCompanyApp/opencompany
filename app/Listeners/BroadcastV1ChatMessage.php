@@ -8,7 +8,7 @@ use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 /**
  * Publishes the v1 create signal for every producer, including agent replies
- * and bridges. The existing MessageSent broadcaster still serves old clients.
+ * and bridges. MessageSent also notifies the external chat adapters.
  */
 class BroadcastV1ChatMessage implements ShouldHandleEventsAfterCommit
 {

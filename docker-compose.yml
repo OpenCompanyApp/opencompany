@@ -21,7 +21,9 @@ services:
       SESSION_DRIVER: database
       QUEUE_CONNECTION: database
       BROADCAST_CONNECTION: reverb
-      REVERB_HOST: "${REVERB_HOST:-localhost}"
+      # Caddy proxies /app on the public app origin. Set a host only for
+      # deployments with a dedicated public Reverb endpoint.
+      REVERB_HOST: "${REVERB_HOST:-}"
       REVERB_PORT: "${REVERB_PORT:-8080}"
       REVERB_SCHEME: "${REVERB_SCHEME:-http}"
       REVERB_SERVER_HOST: 0.0.0.0

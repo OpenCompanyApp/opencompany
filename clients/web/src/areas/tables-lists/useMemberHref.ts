@@ -1,12 +1,12 @@
-import { useRoute } from 'vue-router'
-import { legacyHref } from '@/shell/nav'
+import { useRoute, useRouter } from 'vue-router'
 import type { User } from '@/types'
 
-/** Profile and agent pages can be reached through their existing workspace links during cutover. */
+/** Link workspace members to the corresponding agent or person detail route. */
 export function useMemberHref() {
   const route = useRoute()
-  return (member: User) => legacyHref(
-    String(route.params.ws),
-    `${member.type === 'agent' ? 'agent' : 'profile'}/${encodeURIComponent(member.id)}`,
-  )
+  const router = useRouter()
+  return (member: User) => router.resolve({
+    name: member.type === 'agent' ? 'agent' : 'person',
+    params: { ws: route.params.ws, id: member.id },
+  }).href
 }

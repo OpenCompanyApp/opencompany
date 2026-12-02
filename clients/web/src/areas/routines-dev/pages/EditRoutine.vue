@@ -321,7 +321,6 @@ import Button from '@/components/shared/Button.vue'
 import Modal from '@/components/shared/Modal.vue'
 import { useAgentDirectory } from '@/areas/agents-people/queries'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
-import { legacyHref } from '@/shell/nav'
 import CronBuilder from '../components/CronBuilder.vue'
 import ScriptRevisionHistory from '../components/ScriptRevisionHistory.vue'
 import { useRoutine, useRoutineRuns, type RoutineRun } from '../queries'
@@ -384,10 +383,7 @@ function goBack() {
 function openTask(task: string) {
   const slug = workspace.value?.slug
   if (!slug) return
-  const path = `/w/${encodeURIComponent(slug)}/tasks/${encodeURIComponent(task)}`
-  const resolved = router.resolve(path)
-  if (resolved.name !== 'not-found') void router.push(path)
-  else window.location.assign(legacyHref(slug, `tasks/${encodeURIComponent(task)}`))
+  void router.push({ name: 'task', params: { ws: slug, id: task } })
 }
 
 function formatDateTime(date: string): string {

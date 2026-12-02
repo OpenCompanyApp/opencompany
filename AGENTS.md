@@ -6,8 +6,8 @@
 
 - `docs/PRODUCT_DIRECTION.md` is the locked product direction (final, accepted 2026-11-02) and the top documentation authority for what OpenCompany is becoming: "Grok Bot for companies", a messenger-first app with named AI teammates, optional per-agent computers via a `ComputerProvider` contract, the VFS as the governed path to company data, governance as the moat, built-in Tables/Issues/Docs, connections/events/routines (pillar 9, see `docs/planning/connections-events-routines.md`), AGPL self-host plus hosted Cloud, and mruby as the only Code Mode runtime. `docs/ROADMAP.md` must follow it; `docs/CURRENT_STATE.md` still owns implementation truth.
 - The product must work fully without an agent computer; never make a computer a hard requirement. A computer never bypasses the VFS for company data.
-- API-first now: Inertia is frozen. Do not add new Inertia pages or page props; new UI, starting with the messenger, reads and writes through the versioned API plus the realtime stream.
-- UI structure is locked (`docs/planning/ui-structure-and-agent-editing.md`, accepted): the new client is a Vue 3 + Reka UI single-page app with a token design system, one left rail, Home as the attention page (not "Inbox"), three panes, and flat Spaces. Old Inertia pages are deleted as the new client reaches parity. Core primitives are fixed (Threads, Issues, Tables/Records, Docs, Files, Artifacts, Routines, Agents, People); every Space has six tools. Artifacts (Pages and interactive HTML on the MCP Apps bridge, served from a separate cookie-less user-content origin, with mruby `endpoint` logic) are the only code-bearing primitive and never own storage (`docs/planning/artifacts-and-forms.md`). Forms are a view on any Table and submit only through the one governed pipeline. Add-on apps are manifests built only from the primitives and never own storage. Agents edit structured data through change sets (review, apply, revert this run; human edits win).
+- API-first: the standalone web client reads and writes through the versioned API and realtime adapters.
+- UI structure is locked (`docs/planning/ui-structure-and-agent-editing.md`, accepted): the new client is a Vue 3 + Reka UI single-page app with a token design system, one left rail, Home as the attention page (not "Inbox"), three panes, and flat Spaces. Core primitives are fixed (Threads, Issues, Tables/Records, Docs, Files, Artifacts, Routines, Agents, People); every Space has six tools. Artifacts (Pages and interactive HTML on the MCP Apps bridge, served from a separate cookie-less user-content origin, with mruby `endpoint` logic) are the only code-bearing primitive and never own storage (`docs/planning/artifacts-and-forms.md`). Forms are a view on any Table and submit only through the one governed pipeline. Add-on apps are manifests built only from the primitives and never own storage. Agents edit structured data through change sets (review, apply, revert this run; human edits win).
 - Governance is one policy engine with Personal, Team and Company presets (pillar 5). Presets set defaults only and are never paywalled. Gate actions by reversibility, not by "write": reversible change sets auto-apply, delete goes to a 30-day trash, and purge, external sends, spend and exposure follow the preset table. Always-on invariants (hard-deny floor, on-behalf-of access intersection, an agent never approves, triggers are never consent, audit log) are never relaxed by a preset. Access is Space-level only (no per-doc ACLs); agents join Spaces like teammates. The autonomy slider only writes scoped grants; behaviour modes (autonomous/supervised/strict) are deleted, so do not build on them.
 - The Rust `oc` CLI (client and connected-host daemon) lives in the separate Apache-2.0 `opencompany-cli` repository (`docs/planning/oc-cli-and-hosts.md`). It uses only the public versioned API and the realtime stream, so never add CLI-only or private endpoints; every capability it needs must be in the OpenAPI spec. Connected hosts connect outbound only and are governed like any other computer: host approval is `exposure_widening`, capabilities are granted per agent, and host tokens are scoped and rotated.
 - Data sovereignty (pillar 11, `docs/planning/data-sovereignty.md`) is a product invariant. Every new primitive or app record must be exportable through object downloads and the round-trippable `.ocarchive`, which has a CI round-trip test. Self-hosted installs send no telemetry and have no remotely flippable flags or egress switches. Never add phone-home code. Agents can never change backup or mirror destinations or export credentials.
@@ -18,12 +18,12 @@
 - Local URL: `http://opencompany.test`
 - Ngrok URL: `https://your-subdomain.ngrok-free.dev` for Telegram webhooks and external integrations; set up your own with `ngrok http 80`
 - Use `http://opencompany.test` for local navigation and testing.
-- Stack: Laravel 12, Vue 3, Inertia.js, Tailwind CSS v4, Reka UI
+- Stack: Laravel 12, Vue 3, Vue Router, Vite, Tailwind CSS v4, Reka UI
 
 ## Workspace
 
 - OpenCompany is multi-workspace. Scope queries correctly.
-- `ResolveWorkspace` binds the active workspace as `currentWorkspace`.
+- `ResolveV1Workspace` resolves the path workspace ID through caller membership and binds it as `currentWorkspace` for the request.
 - `workspace()` returns the current `Workspace`.
 - Models with `workspace_id` should use `forWorkspace()`.
 - Related models should be scoped through the relation, typically with `whereHas(...)`.
@@ -45,18 +45,16 @@
 
 ## UI
 
-- Shared UI components live in `resources/js/Components/shared/`.
+- Shared UI components live in `clients/web/src/components/shared/`.
+- Add an area under `clients/web/src/areas/<area>/`. Export named Vue Router child routes and navigation entries from its `index.ts`. See [the web client README](clients/web/README.md#add-an-area).
 - Prefer wrapper components over native elements when equivalents already exist.
 - Dark mode exists and should not be broken.
 
 ## Routing
 
-- Frontend route generation is owned by Laravel Wayfinder, not Ziggy.
-- Inertia pages are frozen (API-first). Wayfinder remains the routing stack for the existing pages; new API clients use a TypeScript client generated from the spec-first `/api/v1` OpenAPI document (decided 2026-11-09, `docs/PRODUCT_DIRECTION.md`).
-- Generated frontend route/action sources live in `resources/js/routes`, `resources/js/actions`, and `resources/js/wayfinder`.
-- Run `npm run wayfinder:generate` after changing Laravel routes or controller actions that are called from Vue.
-- Prefer generated route/action imports and helpers from `resources/js/composables/useWorkspace.ts` over string-built URLs.
-- Docker builds generate Wayfinder sources in a PHP stage, then run Vite with `WAYFINDER_SKIP_GENERATE=true` in the Node stage.
+- Vue Router owns UI paths. The SPA is served at `/` and workspace navigation uses the slug from the current user's memberships.
+- The API uses workspace IDs. Generate the TypeScript client from `api/openapi/` and use the shared API client instead of building paths in components. Run `npm run api:bundle` and `npm run api:types --workspace @opencompany/web` after a coordinated contract change.
+- Laravel serves the built entry document for browser deep links. Signed email and Telegram links, calendar feeds, webhook receivers, the AI Gateway and broadcasting retain their server routes.
 
 ## Runtime Ownership
 

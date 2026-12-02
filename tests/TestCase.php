@@ -15,11 +15,6 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // Backend tests assert server-rendered responses, not Vite's manifest
-        // lookup. Keep them deterministic in clean CI checkouts while the
-        // dedicated frontend job owns asset compilation and validation.
-        $this->withoutVite();
-
         // Create a test workspace for tests that use RefreshDatabase
         if (in_array(\Illuminate\Foundation\Testing\RefreshDatabase::class, class_uses_recursive($this))) {
             $this->workspace = Workspace::create([
@@ -33,7 +28,7 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * Override actingAs to automatically add the user as a workspace member.
-     * This ensures the ResolveWorkspace middleware passes membership checks.
+     * This ensures the ResolveV1Workspace middleware passes membership checks.
      */
     public function actingAs(Authenticatable $user, $guard = null): static
     {

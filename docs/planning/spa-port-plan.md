@@ -1,8 +1,6 @@
 # Port the Current UI to a Decoupled SPA
 
-Status: **Accepted** by the owner on 2026-12-02, with Q3 tightened to "as much cleanup as possible"
-(see [Decisions](#decisions-2026-12-02)). Implementation started the same day. Linear: GIN-1757 (under
-the epic GIN-1745).
+Status: **Complete** (GIN-2774). The SPA owns the root mount. This plan records the baseline and migration decisions.
 Verified: against `main` at `c3f99e8` (2026-12-02), by reading `routes/`, `app/Http`, `bootstrap/app.php`,
 `config/`, `resources/js`, `resources/views`, the `Dockerfile`, `docker/Caddyfile`, and the
 `laravel-rust` 0.1.4 docs (auth, CSRF, routing, broadcasting, validation, pagination).
@@ -16,6 +14,23 @@ Vue SPA** that talks only to `/api/v1` and the realtime stream. It does not own 
 rail, three panes, Spaces), the backend rewrite, or the content of the API beyond what the port needs.
 
 ---
+
+## Cutover notes
+
+- The HTTP v1 paths and schemas are shared with the Rust backend. Contract
+  normalization and governed purge have their own changes in GIN-2845 and
+  GIN-2863. The cutover retires the legacy Reverb frames in the realtime appendix.
+- The unversioned app API is retired. The AI Gateway, webhook receivers, and
+  Telegram file download URL still have callers. The Telegram bot stores that
+  URL in messages, and the Mini App file pane emits it. Its handler resolves
+  the file's workspace through the caller's current memberships.
+- The legacy Chat context-budget view used a status projection that v1 does not
+  expose. The domain status calculation remains covered for Telegram. Restoring
+  the browser view needs a coordinated v1 projection.
+- Live Telegram WebView launch remains separate from the signed fixture used
+  in Playwright. Native bearer stream authentication is tracked in GIN-1754.
+
+## Baseline and migration plan
 
 ## Summary
 

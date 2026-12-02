@@ -154,31 +154,6 @@ jobs:
       - name: Run PHPStan
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
 
-  frontend:
-    name: Frontend typecheck and build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Type-check Vue and TypeScript
-        run: npm run typecheck
-
-      # Wayfinder sources are committed; the PHP stage owns regeneration.
-      - name: Build production assets
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: WAYFINDER_SKIP_GENERATE=true npm run build
-
   api-contract:
     name: OpenAPI lint and bundle freshness
     runs-on: ubuntu-24.04
@@ -205,7 +180,7 @@ jobs:
     name: Production image (AMD64) and mruby smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    needs: [backend-tests, frontend]
+    needs: [backend-tests]
 
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -241,3 +216,16 @@ jobs:
         run: |
           docker run --rm --network none --read-only --user www-data \
             --entrypoint php opencompany:ci /app/scripts/testing/mruby-container-smoke.php
+
+      - name: Check that the image contains the SPA entries and their assets
+        run: |
+          docker run --rm --network none --read-only --user www-data \
+            --entrypoint sh opencompany:ci -ec '
+              for entry in spa.html telegram.html; do
+                grep -q "/app-assets/" "/app/public/$entry"
+                for asset in $(grep -oE "/app-assets/[^\"]+" "/app/public/$entry"); do
+                  test -r "/app/public$asset"
+                done
+              done
+              test -f /app/public/index.php
+            '

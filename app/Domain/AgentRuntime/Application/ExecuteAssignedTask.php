@@ -98,7 +98,7 @@ class ExecuteAssignedTask
             $channelId = $task->channel_id ?? $this->getDefaultChannel($agent);
 
             $agent->update(['status' => 'working']);
-            broadcast(new AgentStatusUpdated($agent));
+            event(new AgentStatusUpdated($agent));
 
             $agentRun = app(AgentRunBuilder::class)->build(
                 $agent,

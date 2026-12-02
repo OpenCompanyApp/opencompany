@@ -32,7 +32,7 @@ class AiGatewayTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->putJson('/api/ai-gateway/config', [
+            ->putJson("/api/v1/workspaces/{$this->workspace->id}/ai-gateway/settings", [
                 'enabled' => true,
                 'enabled_models' => ['openai:gpt-4o'],
             ])
@@ -41,7 +41,9 @@ class AiGatewayTest extends TestCase
             ->assertJsonPath('enabled_models.0', 'openai:gpt-4o');
 
         $this->actingAs($user)
-            ->postJson('/api/ai-gateway/api-keys', ['name' => 'Local client'])
+            ->postJson("/api/v1/workspaces/{$this->workspace->id}/ai-gateway/keys", ['name' => 'Local client'], [
+                'Idempotency-Key' => 'issue-local-client-key',
+            ])
             ->assertCreated()
             ->assertJsonStructure(['id', 'name', 'key', 'masked_key', 'created_at'])
             ->assertJsonPath('name', 'Local client');
