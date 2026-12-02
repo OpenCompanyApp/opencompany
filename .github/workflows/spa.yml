@@ -161,6 +161,9 @@ jobs:
       SERVER_HOST: 127.0.0.1
       SERVER_PORT: 8000
       QUEUE_CONNECTION: database
+      # All browser contexts share the runner IP. The PHP job uses a
+      # request-local array cache, while Avok's long-running server keeps counters.
+      RATE_LIMIT_API_GUEST_PER_MINUTE: 600
       SPA_BASE_PATH: /
       VITE_SPA_BASE_PATH: /
       E2E_SPA_BASE_PATH: /
