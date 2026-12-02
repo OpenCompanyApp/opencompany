@@ -74,6 +74,21 @@ export function useChatHistory(workspace: Ref<string | undefined>, channel: Ref<
   }))
 }
 
+/** Resolve a message within its channel before trying to locate it in history. */
+export function useChatMessage(workspace: Ref<string | undefined>, channel: Ref<string | undefined>, message: Ref<string | undefined>) {
+  const { api } = useRuntime()
+  return useQuery(computed(() => {
+    const path = { workspace: workspace.value!, channel: channel.value!, message: message.value! }
+    return queryOptions({
+      queryKey: ['workspace', path.workspace, 'chat-message', path.channel, path.message],
+      enabled: !!path.workspace && !!path.channel && !!path.message,
+      queryFn: async ({ signal }) => requireData(await api.GET(
+        '/workspaces/{workspace}/channels/{channel}/messages/{message}', { params: { path }, signal },
+      )),
+    })
+  }))
+}
+
 export function useChatResponseTasks(workspace: Ref<string | undefined>, channel: Ref<string | undefined>) {
   const { api } = useRuntime()
   return useQuery(computed(() => {

@@ -22,7 +22,7 @@ class WorkspaceLandingRedirectTest extends TestCase
 
         $this->actingAs($user)
             ->get('/')
-            ->assertRedirect("/w/{$this->workspace->slug}/chat");
+            ->assertRedirect("/next/w/{$this->workspace->slug}/chat");
     }
 
     public function test_legacy_workspace_root_and_dashboard_urls_redirect_to_chat(): void
@@ -33,11 +33,11 @@ class WorkspaceLandingRedirectTest extends TestCase
         // Old bookmarks: the bare workspace root used to render the Dashboard page.
         $this->actingAs($user)
             ->get("/w/{$slug}")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
 
         $this->actingAs($user)
             ->get("/w/{$slug}/dashboard")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
     }
 
     public function test_workload_page_is_gone(): void
@@ -58,10 +58,22 @@ class WorkspaceLandingRedirectTest extends TestCase
         // The standalone Messages pages are gone, but DM bookmarks still select their recipient in Chat.
         $this->actingAs($user)
             ->get("/w/{$slug}/messages")
-            ->assertRedirect("/w/{$slug}/chat");
+            ->assertRedirect("/next/w/{$slug}/chat");
 
         $this->actingAs($user)
             ->get("/w/{$slug}/messages/{$recipient->id}")
-            ->assertRedirect("/w/{$slug}/chat?dm={$recipient->id}");
+            ->assertRedirect("/next/w/{$slug}/chat?dm={$recipient->id}");
+    }
+
+    public function test_messages_bookmark_uses_the_configured_spa_mount_and_its_path_recipient(): void
+    {
+        $user = User::factory()->create(['type' => 'human']);
+        $slug = $this->workspace->slug;
+        config(['app.spa_base_path' => '/client/']);
+
+        // Legacy recipient paths are authoritative and retain unrelated bookmark parameters.
+        $this->actingAs($user)
+            ->get("/w/{$slug}/messages/legacy-peer?channel=other&dm=other&from=a%2Bb")
+            ->assertRedirect("/client/w/{$slug}/chat?dm=legacy-peer&from=a%2Bb");
     }
 }

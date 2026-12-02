@@ -2,7 +2,7 @@ import createClient from 'openapi-fetch'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { requireData } from '@/api/client'
-import { ApiError } from '@/api/errors'
+import { ApiError, isUnavailableResource } from '@/api/errors'
 import type { components, paths } from '@/api/schema'
 
 type Schemas = components['schemas']
@@ -110,7 +110,11 @@ export function useTelegramMiniApp(initData: Ref<string>, workspace: Ref<string>
       })
       if (request === panelRequest) panelData.value = result
     } catch (reason) {
-      if (request === panelRequest) showError(reason)
+      if (request === panelRequest) {
+        if (target_id && isUnavailableResource(reason)) {
+          error.value = 'Item not found.'
+        } else showError(reason)
+      }
     } finally {
       if (request === panelRequest) loading.value = false
     }

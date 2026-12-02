@@ -49,7 +49,7 @@
               :key="filter.value"
               class="flex items-center gap-2 w-full px-2 py-1.5 text-sm rounded cursor-pointer outline-none select-none hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
               :class="currentFilter === filter.value ? 'text-neutral-900 dark:text-white font-medium' : 'text-neutral-600 dark:text-neutral-300'"
-              @click="currentFilter = filter.value"
+              @click="setStatus(filter.value)"
             >
               <span v-if="filter.dot" :class="['w-2 h-2 rounded-full shrink-0', filter.dot]" />
               <span v-else class="w-2" />
@@ -157,6 +157,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import DropdownMenu from '@/components/shared/DropdownMenu.vue'
 import Icon from '@/components/shared/Icon.vue'
 import SearchInput from '@/components/shared/SearchInput.vue'
@@ -164,19 +165,26 @@ import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import TaskRow from './components/TaskRow.vue'
 import { useTaskCounts, useTasks, useWorkActors } from './queries'
 
-type StatusFilter = 'all' | 'pending' | 'active' | 'completed'
+type StatusFilter = 'all' | 'pending' | 'active' | 'completed' | 'failed'
 const statusFilters: { label: string; value: StatusFilter; dot?: string }[] = [
   { label: 'All statuses', value: 'all' },
   { label: 'Pending', value: 'pending', dot: 'bg-neutral-400' },
   { label: 'Active', value: 'active', dot: 'bg-blue-500' },
   { label: 'Completed', value: 'completed', dot: 'bg-green-500' },
+  { label: 'Failed', value: 'failed', dot: 'bg-red-500' },
 ]
-const statusFilterDots = { pending: 'bg-neutral-400', active: 'bg-blue-500', completed: 'bg-green-500' }
+const statusFilterDots = { pending: 'bg-neutral-400', active: 'bg-blue-500', completed: 'bg-green-500', failed: 'bg-red-500' }
 const statuses: Record<StatusFilter, string | undefined> = {
-  all: undefined, pending: 'pending', active: 'active,paused', completed: 'completed,failed,cancelled',
+  all: undefined, pending: 'pending', active: 'active,paused', completed: 'completed,failed,cancelled', failed: 'failed',
 }
 
-const currentFilter = ref<StatusFilter>('all')
+const route = useRoute()
+const router = useRouter()
+const currentFilter = computed(() => statusFilters.find(filter => filter.value === route.query.status)?.value ?? 'all')
+
+function setStatus(status: StatusFilter) {
+  void router.push({ query: { ...route.query, status: status === 'all' ? undefined : status } })
+}
 const agentFilter = ref('')
 const sourceFilter = ref('')
 const searchQuery = ref('')

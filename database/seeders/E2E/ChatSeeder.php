@@ -41,6 +41,26 @@ class ChatSeeder extends Seeder
             'timestamp' => now(),
         ]);
 
+        // A linked result beyond the first history page proves that opening the
+        // latest conversation alone does not satisfy message navigation.
+        $archive = Channel::firstOrCreate([
+            'id' => 'chat-e2e-archive',
+            'workspace_id' => $workspace->id,
+        ], [
+            'name' => 'chat-archive',
+            'type' => 'public',
+            'creator_id' => $owner->id,
+        ]);
+        $archive->members()->firstOrCreate(['user_id' => $owner->id], ['role' => 'admin']);
+        $start = now()->subDay();
+        for ($offset = 0; $offset <= 50; $offset++) {
+            Message::firstOrCreate(['id' => "chat-e2e-archive-{$offset}", 'channel_id' => $archive->id], [
+                'author_id' => $peer->id,
+                'content' => $offset === 0 ? 'Original archive kickoff' : "Archive follow-up {$offset}",
+                'timestamp' => $start->copy()->addSeconds($offset),
+            ]);
+        }
+
         $agent = User::where('workspace_id', $workspace->id)->where('name', 'Test Agent')->firstOrFail();
         foreach (['light', 'dark'] as $mode) {
             ApprovalRequest::firstOrCreate([

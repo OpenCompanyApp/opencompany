@@ -90,3 +90,20 @@ or seeding method, set `E2E_SEED_CMD`. The seed command must provide a verified
 same workflow twice, with light and dark system preferences. Import `test`
 from `./fixtures` in specs so every browser run checks for egress beyond the
 application and the realtime origin advertised by `client-config`.
+
+## Deep links
+
+Use a named route with a path parameter for existing details (tasks, approvals,
+agents, people, tables and routine editors). For a selection within an area,
+use that area's query parameter. Docs uses `document`. Chat uses `channel` and
+accepts `message` to locate a message inside that channel. `dm` and `agent`
+resolve a participant to a canonical channel. Task status filters use `status`. The standalone Telegram Mini App
+uses `workspace_id`, `panel`, and `target_id` and preserves its launch fragment.
+
+An explicit object link keeps its selection on reload. When the target is missing
+or inaccessible, show the area's unavailable state. Write the new selection to
+the URL when the user switches objects. Use the bare area URL for its default view.
+Use the router's resolved href in the browser and `SpaLinks` on the server so
+generated links follow the installation's base path.
+
+See the [producer and destination inventory](../../docs/architecture/spa-deep-link-audit.md).

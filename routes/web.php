@@ -2,7 +2,6 @@
 
 use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Authorization\Application\AuthorizationService;
-use App\Domain\People\Application\WorkspacePeople;
 use App\Http\Controllers\Api\CalendarFeedController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SetupController;
@@ -94,7 +93,7 @@ Route::middleware(['auth', 'verified'])->get('/', function () {
     // Chat is the authenticated landing page (the old Dashboard page was removed
     // per docs/PRODUCT_DIRECTION.md "Nuclear decisions"); go straight there to
     // avoid an extra redirect hop through the workspace root.
-    return redirect()->route('chat', ['workspace_slug' => $workspace->slug]);
+    return redirect(SpaLinks::workspace($workspace->slug, ['chat']));
 })->name('home');
 
 // All workspace-scoped routes
@@ -113,22 +112,11 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
         // the authenticated landing page. The Dashboard Inertia page was deleted
         // (Inertia is frozen); these redirects only keep old bookmarks/links from
         // 404ing. Do not reintroduce a page render here.
-        Route::get('/', function () {
-            return redirect()->route('chat', ['workspace_slug' => request()->route('workspace_slug')]);
-        });
-
-        Route::get('/dashboard', function () {
-            return redirect()->route('chat', ['workspace_slug' => request()->route('workspace_slug')]);
-        });
+        Route::get('/', fn () => $redirectToSpa('chat'));
+        Route::get('/dashboard', fn () => $redirectToSpa('chat'));
 
         // Chat
-        Route::get('/chat', function () {
-            $base = rtrim((string) config('app.spa_base_path'), '/');
-            $slug = rawurlencode(workspace()->slug);
-            $query = request()->getQueryString();
-
-            return redirect($base."/w/{$slug}/chat".($query === null ? '' : '?'.$query));
-        })->name('chat');
+        Route::get('/chat', fn () => $redirectToSpa('chat'))->name('chat');
 
         // Tasks (cases - discrete work items agents work on)
         Route::get('/tasks', WorkSpaRedirectController::class)->name('tasks');
@@ -208,27 +196,22 @@ Route::middleware(['auth', 'verified', 'resolve.workspace'])
             ->name('agent.show');
 
         // Messages (DM) - Redirect to unified chat
-        Route::get('/messages', function () {
-            $slug = request()->route('workspace_slug');
+        Route::get('/messages', fn () => $redirectToSpa('chat'))->name('messages.index');
 
-            return redirect("/w/{$slug}/chat");
-        })->name('messages.index');
+        Route::get('/messages/{id}', function (string $workspace_slug, string $id) {
+            // The old path supplies the recipient, even when a bookmark also has query parameters.
+            $query = request()->query();
+            unset($query['channel'], $query['agent'], $query['message']);
 
-        Route::get('/messages/{id}', function () {
-            $slug = request()->route('workspace_slug');
-            $id = request()->route('id');
-
-            return redirect("/w/{$slug}/chat?dm=".$id);
+            return redirect(SpaLinks::workspace(workspace()->slug, ['chat'], ['dm' => $id] + $query));
         })->name('messages.show');
 
         // Profile pages
-        Route::get('/profile/{id}', function (WorkspacePeople $people, string $workspace_slug, string $id) use ($redirectToSpa) {
+        Route::get('/profile/{id}', function (string $workspace_slug, string $id) use ($redirectToSpa) {
             $workspace = workspace();
             if ($workspace->agents()->whereKey($id)->exists()) {
                 return $redirectToSpa('agent/'.rawurlencode($id));
             }
-
-            $people->query($workspace)->findOrFail($id);
 
             return $redirectToSpa('profile/'.rawurlencode($id));
         })->name('profile.show');

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { expect, test } from './fixtures'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? 'next').split('/').filter(Boolean).join('/')
@@ -86,4 +86,56 @@ test('loads the standalone Telegram entry with signed launch data and approves a
   await page.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(page.getByText(/approved by Test Owner/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)
+})
+
+test('opens a Mini App document link and retains the panel target across reloads', async ({ page }) => {
+  const authDate = Math.floor(Date.now() / 1000).toString()
+  const user = JSON.stringify({ id: 7742, username: 'fixture' })
+  const key = createHmac('sha256', 'WebAppData').update('e2e-telegram-fixture').digest()
+  const hash = createHmac('sha256', key).update(`auth_date=${authDate}\nuser=${user}`).digest('hex')
+  const initData = new URLSearchParams({ auth_date: authDate, user, hash }).toString()
+  const fragment = '#' + new URLSearchParams({ tgWebAppData: initData })
+
+  await page.goto(spa('w/test-workspace/profile'))
+  await page.getByLabel('Email', { exact: true }).fill('owner@example.test')
+  await page.getByLabel('Password', { exact: true }).fill('Fixture-password-2026')
+  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Profile Information' })).toBeVisible()
+
+  // The compact Telegram list shows the latest documents. Create a fresh
+  // target through the API so other tests cannot push it out of that window.
+  const headers = { Origin: new URL(page.url()).origin, Accept: 'application/json' }
+  const me = await (await page.request.get('/api/v1/me', { headers })).json()
+  const workspace = me.memberships.find((item: { workspace: { slug: string } }) => item.workspace.slug === 'test-workspace').workspace.id
+  const xsrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrf).toBeDefined()
+  const name = `Mini App link ${randomUUID()}`
+  const created = await page.request.post(`/api/v1/workspaces/${workspace}/documents`, {
+    headers: { ...headers, 'X-XSRF-TOKEN': decodeURIComponent(xsrf!.value) },
+    data: { title: name },
+  })
+  expect(created.status()).toBe(201)
+  const { id } = await created.json()
+
+  await page.goto(spa('telegram/mini-app') + '?panel=docs' + fragment)
+  const item = page.getByRole('button', { name, exact: false })
+  await expect(item).toBeVisible()
+  await item.click()
+  const title = page.getByRole('heading', { name, exact: true })
+  await expect(title).toBeVisible()
+  const miniAppUrl = new URL(page.url())
+  expect(miniAppUrl.searchParams.get('target_id')).toBe(id)
+  expect(miniAppUrl.hash).toBe(fragment)
+  await page.reload()
+  await expect(title).toBeVisible()
+
+  await page.getByRole('button', { name: 'Open in web', exact: true }).click()
+  await expect(page).toHaveURL(url => url.pathname === spa('w/test-workspace/docs') && url.searchParams.get('document') === id)
+  await expect(title).toBeVisible()
+  await page.reload()
+  await expect(title).toBeVisible()
+
+  miniAppUrl.searchParams.set('target_id', '93e8d303-a1e8-415b-89b8-3d66fbbd73b6')
+  await page.goto(miniAppUrl.href)
+  await expect(page.getByRole('alert')).toHaveText('Item not found.')
 })

@@ -1,17 +1,11 @@
 import { useRoute, useRouter } from 'vue-router'
-import { legacyHref } from '@/shell/nav'
 
-/** Links remain navigable while the Work area still serves task detail. */
-function useWorkLink(area: 'tasks' | 'approvals') {
+/** Resolve Work details with the SPA's configured history base. */
+function useWorkLink(name: 'task' | 'approval') {
   const route = useRoute()
   const router = useRouter()
-  return (task: string) => {
-    const ws = String(route.params.ws)
-    const detail = `${area}/${encodeURIComponent(task)}`
-    const resolved = router.resolve({ path: `/w/${encodeURIComponent(ws)}/${detail}` })
-    return resolved.name !== 'not-found' ? resolved.href : legacyHref(ws, detail)
-  }
+  return (id: string) => router.resolve({ name, params: { ws: String(route.params.ws), id } }).href
 }
 
-export const useTaskLink = () => useWorkLink('tasks')
-export const useApprovalLink = () => useWorkLink('approvals')
+export const useTaskLink = () => useWorkLink('task')
+export const useApprovalLink = () => useWorkLink('approval')

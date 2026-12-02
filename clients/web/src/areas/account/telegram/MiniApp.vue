@@ -636,12 +636,18 @@ async function chooseWorkspace(id: string) {
   workspaceId.value = id
   workspaceInput.value = id
   await openWorkspace()
+  syncSelection()
 }
 
 async function openWorkspace() {
   const context = await loadContext()
   if (!context) return
   if (!context.panels.includes(activePanel.value)) {
+    // An explicit panel link must report the authorization failure.
+    if (new URLSearchParams(location.search).has('panel')) {
+      await loadPanel(activePanel.value, targetId.value)
+      return
+    }
     activePanel.value = context.panels[0] ?? 'identity'
     targetId.value = undefined
   }
@@ -651,12 +657,24 @@ async function openWorkspace() {
 function selectPanel(panel: PanelName) {
   activePanel.value = panel
   targetId.value = undefined
+  syncSelection()
   void loadPanel(panel)
 }
 
 function loadTarget(id: string) {
   targetId.value = id
+  syncSelection()
   void loadPanel(activePanel.value, id)
+}
+
+/** Preserve Telegram's signed launch fragment while recording the selection. */
+function syncSelection() {
+  const url = new URL(location.href)
+  url.searchParams.set('workspace_id', workspaceId.value)
+  url.searchParams.set('panel', activePanel.value)
+  if (targetId.value) url.searchParams.set('target_id', targetId.value)
+  else url.searchParams.delete('target_id')
+  history.replaceState(history.state, '', url)
 }
 
 function openWebUrl(url: string) {

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Events\TaskUpdated;
 use App\Jobs\AgentRespondJob;
 use App\Models\AgentRunRecord;
@@ -369,7 +370,7 @@ class TelegramNotificationRouter
             return null;
         }
 
-        return rtrim((string) config('app.url'), '/')."/w/{$workspace->slug}/tasks/{$task->id}";
+        return SpaLinks::workspace($workspace->slug, ['tasks', $task->id], absolute: true);
     }
 
     private function handleRoutineFailure(Task $task): void

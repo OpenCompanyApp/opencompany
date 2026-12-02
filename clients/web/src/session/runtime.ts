@@ -2,10 +2,19 @@ import { inject, type InjectionKey } from 'vue'
 import { QueryClient, useQuery } from '@tanstack/vue-query'
 import type { Router } from 'vue-router'
 import { createApiClient } from '@/api/client'
+import { isUnavailableResource } from '@/api/errors'
 import { configQuery, sessionKey, sessionQuery } from './queries'
 
 export function createRuntime() {
-    const queries = new QueryClient()
+    const queries = new QueryClient({
+        defaultOptions: {
+            queries: {
+                // Missing and denied objects should surface immediately. Keep
+                // the default retry budget for transient failures.
+                retry: (failureCount, error) => !isUnavailableResource(error) && failureCount < 3,
+            },
+        },
+    })
     let router: Router | undefined
 
     function clearSession() {

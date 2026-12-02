@@ -2,6 +2,7 @@
 
 namespace App\Domain\Chat\Telegram\Application;
 
+use App\Domain\Accounts\Application\SpaLinks;
 use App\Domain\Calendar\Application\ManageCalendarEvents;
 use App\Models\ApprovalRequest;
 use App\Models\CalendarEvent;
@@ -964,7 +965,7 @@ class TelegramCardRenderer
             return null;
         }
 
-        return rtrim((string) config('app.url'), '/')."/w/{$workspace->slug}/routines/{$routine->id}/edit";
+        return SpaLinks::workspace($workspace->slug, ['routines', $routine->id, 'edit'], absolute: true);
     }
 
     public function calendarText(Workspace $workspace, string $argument): string

@@ -197,7 +197,6 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { legacyHref, nav, navTarget } from '@/shell/nav'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import Icon from '@/components/shared/Icon.vue'
 import { useActivity, useWorkActors } from './queries'
@@ -211,13 +210,9 @@ function activityDestination(subject: Activity['subject']) {
     return { component: RouterLink, props: { to: { name: subject.type, params: { ws, id: subject.id } } } }
   }
   if (subject.type === 'channel') {
-    const chat = nav.find(item => item.id === 'chat')
-    const query = { channel: subject.id }
-    if (chat?.route) return { component: RouterLink, props: { to: navTarget(chat, ws, query) } }
-
-    return { component: 'a', props: { href: legacyHref(ws, 'chat', query) } }
+    return { component: RouterLink, props: { to: { name: 'chat', params: { ws }, query: { channel: subject.id } } } }
   }
-  return { component: 'a', props: { href: legacyHref(ws, 'agent/' + encodeURIComponent(subject.id)) } }
+  return { component: RouterLink, props: { to: { name: 'agent', params: { ws, id: subject.id } } } }
 }
 
 const activityTypes: { value: '' | Activity['type']; label: string }[] = [

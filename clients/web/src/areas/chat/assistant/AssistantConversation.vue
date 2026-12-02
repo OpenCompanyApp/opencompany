@@ -32,6 +32,7 @@
       </div>
     </header>
 
+    <p v-if="linkError" role="alert" class="px-4 pt-3 text-sm text-red-600 dark:text-red-400">{{ linkError }}</p>
     <div ref="scrollContainer" class="flex-1 overflow-y-auto">
       <p v-if="historyLoading" role="status" class="px-4 py-6 text-sm text-neutral-500 dark:text-neutral-400">Loading messages…</p>
       <div v-else-if="historyError" class="space-y-3 px-4 py-6 text-sm">
@@ -89,6 +90,8 @@
             <AssistantMessage
               v-if="item.type === 'message'"
               :message="item.message"
+              :data-message-id="item.message.id"
+              :class="{ 'bg-neutral-100 dark:bg-neutral-900': item.message.id === linkedMessageId }"
               :current-user-id="currentUserId"
               @retry="$emit('retry', item.message)"
             />
@@ -190,6 +193,8 @@ const props = defineProps<{
   emptyStateNotice?: string | null
   historyLoading?: boolean
   historyError?: string
+  linkedMessageId?: string
+  linkError?: string
   hasEarlier?: boolean
   loadingEarlier?: boolean
   typingNames?: string[]
@@ -325,12 +330,20 @@ watch(() => props.loadingEarlier, loading => {
   if (!loading) earlierAnchor = null
 }, { flush: 'post' })
 
+// Jump after the history renders. Once positioned, later realtime frames
+// must not pull the reader back to the newest message.
+watch(() => !props.historyLoading && props.linkedMessageId && props.messages.some(message => message.id === props.linkedMessageId)
+  ? props.linkedMessageId : undefined, id => {
+  if (id) scrollContainer.value?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' })
+}, { flush: 'post', immediate: true })
+
 watch(() => [props.channel?.id, props.messages.at(-1)?.id, props.messages.at(-1)?.content, props.messages.length], () => {
   const view = scrollContainer.value
   if (!view) return
   const anchor = earlierAnchor
   if (anchor) earlierAnchor = null
   nextTick(() => {
+    if (props.linkedMessageId && !anchor) return
     view.scrollTop = anchor ? anchor.top + view.scrollHeight - anchor.height : view.scrollHeight
   })
 })

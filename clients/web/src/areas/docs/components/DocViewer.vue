@@ -6,8 +6,8 @@
     </template>
 
     <div v-else-if="error" :class="emptyStateClasses" role="alert">
-      <p class="text-sm text-red-600 dark:text-red-400">Could not load this document.</p>
-      <button class="mt-2 text-sm underline" @click="emit('retry')">Retry</button>
+      <p class="text-sm text-red-600 dark:text-red-400">{{ missing ? 'Document not found.' : 'Could not load this document.' }}</p>
+      <button v-if="!missing" class="mt-2 text-sm underline" @click="emit('retry')">Retry</button>
     </div>
 
     <!-- Content -->
@@ -137,6 +137,7 @@ const props = withDefaults(defineProps<{
   comments?: CommentThread[]
   loading?: boolean
   error?: boolean
+  missing?: boolean
   readOnly?: boolean
   saveStatus?: SaveStatus
 }>(), {

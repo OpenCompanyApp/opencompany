@@ -36,6 +36,8 @@
       :empty-state-notice="emptyStateNotice"
       :history-loading="historyLoading"
       :history-error="historyError"
+      :linked-message-id="linkedMessageId"
+      :link-error="linkError"
       :has-earlier="hasEarlier"
       :loading-earlier="loadingEarlier"
       :typing-names="typingNames"
@@ -118,6 +120,8 @@ const props = defineProps<{
   emptyStateNotice?: string | null
   historyLoading?: boolean
   historyError?: string
+  linkedMessageId?: string
+  linkError?: string
   hasEarlier?: boolean
   loadingEarlier?: boolean
   typingNames?: string[]
