@@ -185,12 +185,42 @@ async fn batch(
     Ok(rows)
 }
 
+/// Enumerate a live subtree inside the scoped Files repository. VFS checks
+/// every row's grant before staging and again under the hierarchy lock.
+pub(crate) async fn live_tree(
+    scope: &WorkspaceScope,
+    first: WorkspaceFile,
+) -> laravel::Result<Vec<WorkspaceFile>> {
+    batch(scope, first, true).await
+}
+
 /// Move a live file or folder tree to trash as a single transaction.
 pub(crate) async fn move_to_trash(
     scope: &WorkspaceScope,
     log: &EventLog,
     actor: &str,
     id: &str,
+) -> laravel::Result<()> {
+    move_to_trash_inner(scope, log, actor, id, true).await
+}
+
+/// Publish a checked VFS deletion. The caller emits the agent-attributed
+/// mutation receipt inside the same workspace transaction.
+pub(crate) async fn move_to_trash_as_agent(
+    scope: &WorkspaceScope,
+    log: &EventLog,
+    actor: &str,
+    id: &str,
+) -> laravel::Result<()> {
+    move_to_trash_inner(scope, log, actor, id, false).await
+}
+
+async fn move_to_trash_inner(
+    scope: &WorkspaceScope,
+    log: &EventLog,
+    actor: &str,
+    id: &str,
+    human: bool,
 ) -> laravel::Result<()> {
     mutate(scope, || async {
         let first = item(scope, id, None).await?;
@@ -220,7 +250,10 @@ pub(crate) async fn move_to_trash(
         for row in batch(scope, first, true).await? {
             rows::batch_trash(scope, &row.id, actor, &batch_id, now).await?;
         }
-        event(log, scope, Some(actor), "delete", id).await
+        if human {
+            event(log, scope, Some(actor), "delete", id).await?;
+        }
+        Ok(())
     })
     .await
 }

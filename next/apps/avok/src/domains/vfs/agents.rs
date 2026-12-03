@@ -434,7 +434,10 @@ impl Mount for AgentsMount {
     }
 }
 
-async fn agents(actor: &Binding<'_>, path: &str) -> Result<Vec<Participant>, ShellError> {
+pub(super) async fn agents(
+    actor: &Binding<'_>,
+    path: &str,
+) -> Result<Vec<Participant>, ShellError> {
     let view = WorkspaceView::for_agent(actor.scope(), actor.agent, actor.represented())
         .await
         .map_err(|error| domain_error(path, error))?;

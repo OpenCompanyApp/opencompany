@@ -1,5 +1,5 @@
-//! Rendered outputs stay private to the shell until change-set publication.
-//! The journal binds the first name slot, parent and content version.
+//! File bytes and placements stay private to the invocation until publication.
+//! Frozen bases bind the observed file, source slot and parent version.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use laravel::{Result as AppResult, str::Uuid};
 use opencompany_authz::policy::ActionClass;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use vfs_shell::{Entry, FileKind, ShellError};
+use vfs_shell::{LineDiff, ShellError};
 
 use crate::{
     config::files::FileSettings,
@@ -15,19 +15,26 @@ use crate::{
     models::files::WorkspaceFile,
 };
 
-use super::{Access, canonical, denied, file_entry, read_bytes, storage_error, version};
+use super::{
+    Access, ROOT, denied, file_entry,
+    placement::{self, Directory, Placement},
+    read_bytes, storage_error, version,
+};
 use crate::domains::vfs::{
-    Binding,
-    mounts::{Changed, domain_error, entry, not_writable},
+    docs::{apply_patch, plan_anchors},
+    mounts::{Changed, Write, WriteMode, domain_error, not_found, not_writable},
 };
 
 const MAX_DRAFT_BYTES: usize = 20 * 1024 * 1024;
 
-/// Only the ordinary VFS change-set publisher may consume these drafts.
+/// Publication owns all immutable storage objects and keeps their cleanup
+/// handles until metadata, history and audit have committed.
 #[derive(Default)]
 pub(in crate::domains::vfs) struct Drafts {
     by_id: BTreeMap<String, Draft>,
     bytes: usize,
+    pub(super) directories: Vec<Directory>,
+    pub(super) placements: Vec<Placement>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -49,380 +56,563 @@ struct Base {
     hash: String,
 }
 
-struct Slot {
-    existing: Option<WorkspaceFile>,
-    parent: Option<WorkspaceFile>,
-    name: String,
-}
-
-impl Slot {
-    /// Resolve scope and authorization before reading a destination version.
-    async fn resolve(
-        access: &Access<'_, '_>,
-        path: &str,
-        relative: &str,
-    ) -> Result<Self, ShellError> {
-        let scope = access.actor.scope();
-        let existing = match access.resolve(relative, path).await {
-            Ok(row) if row.is_folder => return Err(not_writable(path)),
-            Ok(row) => Some(row),
-            Err(error) if error.code == "not_found" => None,
-            Err(error) => return Err(error),
-        };
-        let (parent, name) = if let Some(row) = &existing {
-            let parent = match row.parent_id.as_deref() {
-                Some(id) => Some(
-                    files::item(scope, id, Some(true))
-                        .await
-                        .map_err(|e| domain_error(path, e))?,
-                ),
-                None => None,
-            };
-            (parent, row.name.clone())
-        } else if let Some((parent, name)) = relative.rsplit_once('/') {
-            let parent = access.resolve(parent, path).await?;
-            if !parent.is_folder {
-                return Err(not_writable(path));
-            }
-            (Some(parent), name.to_owned())
-        } else {
-            if !access.root() || relative == "by-id" {
-                return Err(denied(path));
-            }
-            (None, relative.to_owned())
-        };
-        files::validate_name(&name).map_err(|error| domain_error(path, error))?;
-        Ok(Self {
-            existing,
-            parent,
-            name,
-        })
-    }
-
-    fn parent_id(&self) -> Option<&str> {
-        self.parent.as_ref().map(|row| row.id.as_str())
-    }
-}
-
 impl Draft {
-    fn entry(&self, path: &str) -> Entry {
-        let mut item = entry(path, FileKind::File);
-        item.canonical_path = Some(canonical(&self.id));
-        item.size = Some(self.bytes.as_slice().len());
-        item.version = Some(self.hash.clone());
-        item.metadata
-            .insert("backend_type".into(), json!("workspace_file"));
-        item.metadata.insert("backend_id".into(), json!(self.id));
-        item
+    fn projection(&self, workspace: Uuid, owner: &str) -> WorkspaceFile {
+        WorkspaceFile {
+            id: self.id.clone(),
+            workspace_id: workspace,
+            name: self.name.clone(),
+            parent_id: self.parent.clone(),
+            owner_id: owner.into(),
+            mime_type: Some(self.mime.clone()),
+            content_hash: Some(self.hash.clone()),
+            size: i64::try_from(self.bytes.as_slice().len()).ok(),
+            ..Default::default()
+        }
+    }
+
+    /// Recheck the intended name slot and granted placement before touching
+    /// storage, then keep the old immutable object as the prior revision.
+    async fn publish(
+        self,
+        access: &Access<'_, '_>,
+        settings: &FileSettings,
+        objects: &mut Vec<StagedObject>,
+    ) -> AppResult<()> {
+        let actor = access.actor;
+        let scope = actor.scope();
+        let parent = match self.parent.as_deref() {
+            Some(id) => {
+                let row = access.by_id(id, &self.path).await.map_err(refused)?;
+                if !row.is_folder
+                    || !access
+                        .allows(row.clone(), &self.path)
+                        .await
+                        .map_err(refused)?
+                {
+                    return Err(refused(denied(&self.path)));
+                }
+                if self
+                    .parent_version
+                    .as_ref()
+                    .is_some_and(|base| *base != version(&row))
+                {
+                    return Err(refused(placement_conflict(&self.path)));
+                }
+                Some(row)
+            }
+            None if access.root() => None,
+            None => return Err(refused(denied(&self.path))),
+        };
+        let parent_id = parent.as_ref().map(|row| row.id.as_str());
+        let live = access
+            .by_name(parent_id, &self.name, &self.path)
+            .await
+            .map_err(refused)?;
+        if let Some(row) = &live
+            && !access
+                .allows(row.clone(), &self.path)
+                .await
+                .map_err(refused)?
+        {
+            return Err(refused(denied(&self.path)));
+        }
+        let current = live.as_ref().map(version);
+        let expected = self.base.as_ref().map(|base| base.version.as_str());
+        if current.as_deref() != expected || live.as_ref().is_some_and(|row| row.id != self.id) {
+            let diff = if let Some(row) = &live
+                && !row.is_folder
+            {
+                read_bytes(actor, row, &self.path, 64 * 1024)
+                    .await
+                    .ok()
+                    .and_then(|current| diff(&self.path, &current, self.bytes.as_slice()))
+            } else {
+                None
+            };
+            return Err(refused(version_conflict(
+                &self.path,
+                current.as_deref(),
+                expected,
+                diff,
+            )));
+        }
+        authorize(
+            access,
+            &self.path,
+            live.as_ref().map(|row| row.id.as_str()).or(parent_id),
+        )
+        .await
+        .map_err(refused)?;
+        let mut object = None;
+        let result = if let Some(base) = &self.base {
+            Box::pin(files::stage_replacement(
+                scope,
+                settings,
+                &self.id,
+                actor.agent,
+                &base.hash,
+                self.bytes.as_slice(),
+                &mut object,
+            ))
+            .await
+        } else {
+            Box::pin(files::upload_as(
+                scope,
+                settings,
+                Upload {
+                    owner: actor.agent,
+                    name: &self.name,
+                    folder: parent_id,
+                    disk: parent
+                        .as_ref()
+                        .and_then(|row| row.workspace_disk_id.as_deref()),
+                    mime: &self.mime,
+                    bytes: self.bytes.as_slice(),
+                },
+                &mut object,
+                self.id,
+            ))
+            .await
+        };
+        objects.extend(object);
+        result?;
+        Ok(())
     }
 }
 
 impl Drafts {
-    fn at(&self, path: &str) -> Option<&Draft> {
+    /// Some(None) explicitly hides a row that was trashed in this invocation.
+    pub(super) fn projected(
+        &self,
+        id: &str,
+        workspace: Uuid,
+        owner: &str,
+    ) -> Option<Option<WorkspaceFile>> {
+        if let Some(change) = self.placements.iter().find(|change| change.before.id == id) {
+            return Some(change.after.clone());
+        }
+        if let Some(row) = self.directories.iter().find(|draft| draft.row.id == id) {
+            return Some(Some(row.row.clone()));
+        }
         self.by_id
-            .values()
-            .find(|draft| draft.path == path || canonical(&draft.id) == path)
+            .get(id)
+            .map(|draft| Some(draft.projection(workspace, owner)))
     }
 
-    pub(super) fn virtual_file(
+    pub(super) fn children(
         &self,
-        path: &str,
+        parent: Option<&str>,
+        workspace: Uuid,
+        owner: &str,
+    ) -> Vec<WorkspaceFile> {
+        self.directories
+            .iter()
+            .map(|draft| draft.row.clone())
+            .chain(
+                self.by_id
+                    .values()
+                    .map(|draft| draft.projection(workspace, owner)),
+            )
+            .chain(
+                self.placements
+                    .iter()
+                    .filter_map(|change| change.after.clone()),
+            )
+            .filter(|row| row.parent_id.as_deref() == parent)
+            .collect()
+    }
+
+    pub(super) fn child(
+        &self,
+        parent: Option<&str>,
+        name: &str,
         workspace: Uuid,
         owner: &str,
     ) -> Option<WorkspaceFile> {
-        let draft = self.at(path)?;
-        Some(WorkspaceFile {
-            id: draft.id.clone(),
-            workspace_id: workspace,
-            name: draft.name.clone(),
-            parent_id: draft.parent.clone(),
-            content_hash: Some(draft.hash.clone()),
-            mime_type: Some(draft.mime.clone()),
-            owner_id: owner.into(),
-            size: i64::try_from(draft.bytes.as_slice().len()).ok(),
-            ..Default::default()
-        })
+        self.children(parent, workspace, owner)
+            .into_iter()
+            .find(|row| row.name == name)
     }
 
-    pub(super) fn new_files(&self, workspace: Uuid, owner: &str) -> Vec<WorkspaceFile> {
-        self.by_id
-            .values()
-            .filter(|draft| draft.base.is_none())
-            .filter_map(|draft| self.virtual_file(&draft.path, workspace, owner))
-            .collect()
+    pub(super) fn is_new_folder(&self, id: &str) -> bool {
+        self.directories.iter().any(|draft| draft.row.id == id)
     }
 
     pub(super) fn bytes(&self, id: &str, maximum: usize) -> Option<Option<Vec<u8>>> {
-        let draft = self.by_id.get(id)?;
-        let bytes = draft.bytes.as_slice();
+        let bytes = self.by_id.get(id)?.bytes.as_slice();
         Some((bytes.len() <= maximum).then(|| bytes.to_vec()))
     }
 
-    pub(super) fn listing(&self, path: &str, parent: Option<&str>) -> Vec<(String, Entry)> {
-        self.by_id
-            .values()
-            .filter(|draft| draft.parent.as_deref() == parent)
-            .map(|draft| {
-                let child = if path == super::ALIASES {
-                    canonical(&draft.id)
-                } else {
-                    format!("{path}/{}", draft.name)
-                };
-                (draft.id.clone(), draft.entry(&child))
-            })
-            .collect()
+    pub(super) fn reserve_placement(&self, path: &str) -> Result<(), ShellError> {
+        if self.directories.len() + self.placements.len() >= 2048 {
+            return Err(ShellError::new(
+                "limit_exceeded",
+                "Too many staged Files placements.",
+                json!({"path":path}),
+            ));
+        }
+        Ok(())
     }
 
-    /// Consume the shell view. Only the staged bytes and their original
-    /// observations travel in the encrypted approval journal.
+    /// Keep a single live base per file. A later call can use the receipt's
+    /// canonical path once an incompatible draft on that file is committed.
+    pub(super) fn reserve_live_placement(&self, id: &str, path: &str) -> Result<(), ShellError> {
+        self.reserve_placement(path)?;
+        if self.projected(id, Uuid::nil(), "").is_some() {
+            return Err(ShellError::new(
+                "conflict",
+                "This file already has a staged change. Commit it before moving or trashing the file.",
+                json!({"path":path}),
+            ));
+        }
+        Ok(())
+    }
+
     pub(in crate::domains::vfs) fn prepare(self) -> PreparedFiles {
-        PreparedFiles(self.by_id.into_values().collect())
+        PreparedFiles(FrozenFiles::Current {
+            writes: self.by_id.into_values().collect(),
+            directories: self.directories,
+            placements: self.placements,
+        })
     }
 }
 
-/// Frozen file writes. Replay checks these bases under the Files lock and
-/// uses the captured bytes from the original invocation.
-#[derive(Default, Deserialize, Serialize)]
-pub(in crate::domains::vfs) struct PreparedFiles(Vec<Draft>);
+/// Keep old frozen render journals readable across upgrades.
+#[derive(Deserialize, Serialize)]
+#[serde(transparent)]
+pub(in crate::domains::vfs) struct PreparedFiles(FrozenFiles);
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum FrozenFiles {
+    Current {
+        writes: Vec<Draft>,
+        directories: Vec<Directory>,
+        placements: Vec<Placement>,
+    },
+    Rendered(Vec<Draft>),
+}
+
+impl Default for PreparedFiles {
+    fn default() -> Self {
+        Self(FrozenFiles::Rendered(Vec::new()))
+    }
+}
 
 impl PreparedFiles {
-    /// The caller holds the Files lock inside the workspace transaction. Keep
-    /// new immutable objects for compensation if any later metadata or audit
-    /// step rolls the transaction back.
+    /// Hold the Files lock for every checked placement and byte revision so a
+    /// concurrent writer cannot race validation or observe partial metadata.
     pub(in crate::domains::vfs) async fn publish(
         self,
-        actor: &Binding<'_>,
+        actor: &super::Binding<'_>,
         objects: &mut Vec<StagedObject>,
     ) -> AppResult<()> {
-        if self.0.is_empty() {
+        let (writes, directories, placements) = match self.0 {
+            FrozenFiles::Current {
+                writes,
+                directories,
+                placements,
+            } => (writes, directories, placements),
+            FrozenFiles::Rendered(writes) => (writes, Vec::new(), Vec::new()),
+        };
+        if writes.is_empty() && directories.is_empty() && placements.is_empty() {
             return Ok(());
         }
         actor.scope().serialize_workspace("files").await?;
         let settings = laravel::resolve::<FileSettings>().await?;
-        let access = Access::for_actor(actor, super::ROOT)
-            .await
-            .map_err(refused)?;
-        for draft in self.0 {
-            let relative = draft
-                .path
-                .strip_prefix("/files/")
-                .ok_or_else(|| laravel::abort(409))?;
-            let slot = Slot::resolve(&access, &draft.path, relative)
-                .await
-                .map_err(|error| {
-                    if matches!(error.code, "not_found" | "not_writable") {
-                        stale(&draft.path)
-                    } else {
-                        refused(error)
-                    }
-                })?;
-            let changed = slot.parent_id() != draft.parent.as_deref()
-                || slot.parent.as_ref().map(version) != draft.parent_version
-                || slot.name != draft.name
-                || match (&draft.base, &slot.existing) {
-                    (None, None) => false,
-                    (Some(base), Some(row)) => row.id != draft.id || version(row) != base.version,
-                    _ => true,
-                };
-            if changed {
-                return Err(stale(&draft.path));
-            }
-            authorize(
-                &access,
-                &draft.path,
-                slot.existing
-                    .as_ref()
-                    .map(|row| row.id.as_str())
-                    .or(slot.parent_id()),
-                false,
-            )
-            .await
-            .map_err(refused)?;
-            let mut object = None;
-            let result = if let Some(base) = &draft.base {
-                Box::pin(files::stage_replacement(
-                    actor.scope(),
-                    &settings,
-                    &draft.id,
-                    actor.agent,
-                    &base.hash,
-                    draft.bytes.as_slice(),
-                    &mut object,
-                ))
-                .await
-            } else {
-                Box::pin(files::upload_as(
-                    actor.scope(),
-                    &settings,
-                    Upload {
-                        owner: actor.agent,
-                        name: &draft.name,
-                        folder: draft.parent.as_deref(),
-                        disk: slot
-                            .parent
-                            .as_ref()
-                            .and_then(|row| row.workspace_disk_id.as_deref()),
-                        mime: &draft.mime,
-                        bytes: draft.bytes.as_slice(),
-                    },
-                    &mut object,
-                    draft.id,
-                ))
-                .await
-            };
-            objects.extend(object);
-            result?;
+        let mut access = Access::for_actor(actor, ROOT).await.map_err(refused)?;
+        access.overlay = false;
+        for directory in directories {
+            Box::pin(directory.publish(&access)).await?;
+        }
+        for draft in writes {
+            Box::pin(draft.publish(&access, &settings, objects)).await?;
+        }
+        for placement in placements {
+            Box::pin(placement.publish(&access)).await?;
         }
         Ok(())
     }
 }
 
-/// Stage a typed file and retain the original checked version even when
-/// multiple commands render to the same slot in one invocation.
-pub(super) async fn stage(
+/// Convert the operation against the currently visible bytes before staging.
+/// Append anchors the exact read even when the caller supplied no version.
+pub(super) async fn write(
     access: &Access<'_, '_>,
     path: &str,
     relative: &str,
-    bytes: &[u8],
-    mime: &str,
-    expected: Option<&str>,
+    write: &Write,
 ) -> Result<Changed, ShellError> {
     let actor = access.actor;
-    let settings = laravel::resolve::<FileSettings>()
-        .await
-        .map_err(|e| domain_error(path, e))?;
-    if bytes.len() > settings.max_upload_bytes {
-        return Err(storage_error(path, laravel::abort(413)));
-    }
-
-    // A just-created draft can be addressed at its canonical path, but its
-    // publication must always validate the original directory slot.
-    let original = actor
-        .file_drafts
-        .lock()
-        .await
-        .at(path)
-        .map(|draft| draft.path.clone());
-    let original_path = original.as_deref().unwrap_or(path);
-    let original_relative = original_path.strip_prefix("/files/").unwrap_or(relative);
-    let slot = Slot::resolve(access, original_path, original_relative).await?;
-    authorize(
-        access,
-        path,
-        slot.existing
-            .as_ref()
-            .map(|row| row.id.as_str())
-            .or(slot.parent_id()),
-        true,
-    )
-    .await?;
-    if let Some(existing) = &slot.existing
-        && existing.mime_type.as_deref() != Some(mime)
+    let (parent, name) = relative
+        .rsplit_once('/')
+        .map_or((None, relative), |(dir, name)| (Some(dir), name));
+    if matches!(name, "" | "by-id" | ".trash" | ".history")
+        || relative
+            .split('/')
+            .any(|part| matches!(part, ".trash" | ".history"))
     {
-        return Err(ShellError::invalid(
-            "Use a new render path when the media type changes.",
-        ));
+        return Err(not_writable(path));
     }
-    let prior = actor
-        .file_drafts
-        .lock()
-        .await
-        .by_id
-        .values()
-        .find(|draft| draft.parent.as_deref() == slot.parent_id() && draft.name == slot.name)
-        .map(|draft| draft.id.clone());
-
-    let draft_version = if let Some(id) = &prior {
-        actor
-            .file_drafts
-            .lock()
-            .await
-            .virtual_file(&canonical(id), actor.scope().id(), actor.agent)
-            .as_ref()
-            .map(version)
-    } else {
-        None
+    let existing = match access.resolve(relative, path).await {
+        Ok(row) if row.is_folder => return Err(not_writable(path)),
+        Ok(row) => Some(row),
+        Err(error) if error.code == "not_found" => None,
+        Err(error) => return Err(error),
     };
-    let current_version = draft_version.or_else(|| slot.existing.as_ref().map(version));
-    if current_version.as_deref() != expected {
-        return Err(domain_error(path, laravel::abort(409)));
-    }
-
-    let hash = files::content_hash(bytes);
-    let base = if let (None, Some(row)) = (&prior, &slot.existing) {
-        let previous = read_bytes(actor, row, path, crate::config::files::MAX_UPLOAD_BYTES).await?;
-        let previous_hash = files::content_hash(previous);
-        if previous_hash == hash {
+    let current = existing.as_ref().map(version);
+    let mut detail = json!({});
+    let (bytes, explicit_mime, expected, require_existing) = match write {
+        Write::Rendered { bytes, mime, base } => {
+            if existing
+                .as_ref()
+                .is_some_and(|row| row.mime_type.as_deref() != Some(mime))
+            {
+                return Err(ShellError::invalid(
+                    "Use a new render path when the media type changes.",
+                ));
+            }
+            (
+                bytes.as_slice().to_vec(),
+                Some(mime.as_str()),
+                base.as_deref(),
+                false,
+            )
+        }
+        Write::Content {
+            text,
+            mode,
+            version,
+        } => {
+            if matches!(mode, WriteMode::Create) && existing.is_some() {
+                return Err(already_exists(path));
+            }
+            if matches!(mode, WriteMode::Overwrite) && existing.is_some() && version.is_none() {
+                return Err(ShellError::new(
+                    "invalid_request",
+                    format!("{path} exists; overwriting it requires its version."),
+                    json!({"path":path,"field":"version","hint":"Read it first with vfs_read (limit: 1 is enough) and pass the returned version, or use vfs_edit for targeted changes."}),
+                ));
+            }
+            let mut bytes = if matches!(mode, WriteMode::Append) {
+                match &existing {
+                    Some(row) => read_bytes(actor, row, path, MAX_DRAFT_BYTES).await?,
+                    None => Vec::new(),
+                }
+            } else {
+                Vec::new()
+            };
+            bytes.extend_from_slice(text.as_bytes());
+            let expected = if matches!(mode, WriteMode::Append) && existing.is_none() {
+                None
+            } else {
+                version.as_deref().or(current.as_deref())
+            };
+            (bytes, None, expected, false)
+        }
+        Write::Overwrite { bytes, version } => (
+            bytes.clone(),
+            None,
+            version.as_deref().or(current.as_deref()),
+            false,
+        ),
+        Write::Edits {
+            version: base,
+            edits,
+            preview,
+        } => {
+            let row = existing.as_ref().ok_or_else(|| not_found(path))?;
+            let old = read_bytes(actor, row, path, MAX_DRAFT_BYTES).await?;
+            let text = std::str::from_utf8(&old).map_err(|_| not_writable(path))?;
+            let (new, mut details) = plan_anchors(
+                path,
+                text,
+                current.as_deref().unwrap_or_default(),
+                base.as_deref(),
+                edits,
+            )?;
+            if *preview {
+                authorize(access, path, Some(&row.id)).await?;
+                details["diff"] = json!(diff(path, &old, new.as_bytes()));
+                return Ok(Changed {
+                    entry: file_entry(path, row),
+                    status: "dry_run",
+                    detail: details,
+                });
+            }
+            detail = details;
+            (new.into_bytes(), None, current.as_deref(), true)
+        }
+        Write::Patch { source, version } => {
+            let row = existing.as_ref().ok_or_else(|| not_found(path))?;
+            let old = read_bytes(actor, row, path, MAX_DRAFT_BYTES).await?;
+            let text = std::str::from_utf8(&old).map_err(|_| not_writable(path))?;
+            (
+                apply_patch(path, text, source)?.into_bytes(),
+                None,
+                version.as_deref().or(current.as_deref()),
+                true,
+            )
+        }
+        Write::Touch if existing.is_some() => {
+            let row = existing.as_ref().ok_or_else(|| not_found(path))?;
+            authorize(access, path, Some(&row.id)).await?;
             return Ok(Changed {
                 entry: file_entry(path, row),
                 status: "unchanged",
                 detail: json!({}),
             });
         }
-        Some(Base {
-            version: version(row),
-            hash: previous_hash,
-        })
-    } else {
-        None
+        Write::Touch | Write::Create if existing.is_none() => (Vec::new(), None, None, false),
+        Write::Create => return Err(already_exists(path)),
+        Write::Truncate => (Vec::new(), None, current.as_deref(), true),
+        _ => return Err(not_writable(path)),
     };
+    if require_existing && existing.is_none() {
+        return Err(not_found(path));
+    }
+    if expected != current.as_deref() {
+        let diff = match &existing {
+            Some(row) => read_bytes(actor, row, path, 64 * 1024)
+                .await
+                .ok()
+                .and_then(|current| diff(path, &current, &bytes)),
+            None => None,
+        };
+        return Err(version_conflict(path, current.as_deref(), expected, diff));
+    }
+    let settings = laravel::resolve::<FileSettings>()
+        .await
+        .map_err(|error| domain_error(path, error))?;
+    if bytes.len() > settings.max_upload_bytes || bytes.len() > MAX_DRAFT_BYTES {
+        return Err(storage_error(path, laravel::abort(413)));
+    }
 
-    let mut drafts = actor.file_drafts.lock().await;
+    let (name, parent) = match (&existing, parent) {
+        (Some(row), _) => {
+            let parent = match row.parent_id.as_deref() {
+                Some(id) => Some(access.by_id(id, path).await?),
+                None => None,
+            };
+            (row.name.clone(), parent)
+        }
+        (None, Some(parent)) => {
+            let row = match access.resolve(parent, path).await {
+                Err(error) if error.code == "not_found" && explicit_mime.is_none() => {
+                    let parent_path = format!("{ROOT}/{parent}");
+                    placement::ensure_folder(access, &parent_path, parent).await?;
+                    access.resolve(parent, path).await?
+                }
+                found => found?,
+            };
+            if !row.is_folder {
+                return Err(not_writable(path));
+            }
+            (name.into(), Some(row))
+        }
+        (None, None) if access.root() => (name.into(), None),
+        (None, None) => return Err(denied(path)),
+    };
+    files::validate_name(&name).map_err(|error| domain_error(path, error))?;
+    let parent_id = parent.as_ref().map(|row| row.id.as_str());
+    authorize(
+        access,
+        path,
+        existing.as_ref().map(|row| row.id.as_str()).or(parent_id),
+    )
+    .await?;
+    let hash = files::content_hash(&bytes);
+    let prior = existing.as_ref().map(|row| row.id.as_str());
+    let base = match &existing {
+        Some(row) if !actor.file_drafts.lock().await.by_id.contains_key(&row.id) => {
+            if actor
+                .file_drafts
+                .lock()
+                .await
+                .placements
+                .iter()
+                .any(|change| change.before.id == row.id)
+            {
+                return Err(placement_conflict(path));
+            }
+            let old = read_bytes(actor, row, path, MAX_DRAFT_BYTES).await?;
+            let old_hash = files::content_hash(&old);
+            if old_hash == hash {
+                return Ok(Changed {
+                    entry: file_entry(path, row),
+                    status: "unchanged",
+                    detail,
+                });
+            }
+            Some(Base {
+                version: version(row),
+                hash: old_hash,
+            })
+        }
+        _ => None,
+    };
+    detail["bytes"] = json!(bytes.len());
+    let mut journal = actor.file_drafts.lock().await;
     let previous_size = prior
-        .as_ref()
-        .and_then(|id| drafts.by_id.get(id))
+        .and_then(|id| journal.by_id.get(id))
         .map_or(0, |draft| draft.bytes.as_slice().len());
-    let next = drafts
+    let next = journal
         .bytes
         .saturating_sub(previous_size)
         .saturating_add(bytes.len());
-    if next > MAX_DRAFT_BYTES {
+    if next > MAX_DRAFT_BYTES || journal.by_id.len() >= 2048 {
         return Err(storage_error(path, laravel::abort(413)));
     }
-    drafts.bytes = next;
-    if let Some(draft) = prior.as_ref().and_then(|id| drafts.by_id.get_mut(id)) {
+    journal.bytes = next;
+    if let Some(draft) = prior.and_then(|id| journal.by_id.get_mut(id)) {
         draft.hash = hash;
-        draft.bytes = bytes.to_vec().into();
-        draft.mime = mime.into();
+        draft.bytes = bytes.into();
+        let entry = file_entry(path, &draft.projection(actor.scope().id(), actor.agent));
         return Ok(Changed {
-            entry: draft.entry(path),
+            entry,
             status: "updated",
-            detail: json!({}),
+            detail,
         });
     }
-    let existed = slot.existing.is_some();
     let draft = Draft {
-        id: slot
-            .existing
+        id: prior.map_or_else(|| Uuid::new_v4().to_string(), str::to_owned),
+        path: path.into(),
+        name,
+        parent: parent_id.map(str::to_owned),
+        parent_version: parent
             .as_ref()
-            .map_or_else(|| Uuid::new_v4().to_string(), |row| row.id.clone()),
-        path: original_path.into(),
-        parent: slot.parent_id().map(str::to_owned),
-        parent_version: slot.parent.as_ref().map(version),
-        name: slot.name,
+            .filter(|row| !journal.is_new_folder(&row.id))
+            .map(version),
         base,
-        bytes: bytes.to_vec().into(),
-        mime: mime.into(),
         hash,
+        bytes: bytes.into(),
+        mime: explicit_mime
+            .or_else(|| existing.as_ref().and_then(|row| row.mime_type.as_deref()))
+            .unwrap_or("text/plain")
+            .into(),
     };
-    let entry = draft.entry(path);
-    drafts.by_id.insert(draft.id.clone(), draft);
+    let entry = file_entry(path, &draft.projection(actor.scope().id(), actor.agent));
+    journal.by_id.insert(draft.id.clone(), draft);
     Ok(Changed {
         entry,
-        status: if existed { "updated" } else { "created" },
-        detail: json!({}),
+        status: if existing.is_some() {
+            "updated"
+        } else {
+            "created"
+        },
+        detail,
     })
 }
 
-async fn authorize(
+pub(super) async fn authorize(
     access: &Access<'_, '_>,
     path: &str,
     subject: Option<&str>,
-    staging: bool,
 ) -> Result<(), ShellError> {
     let actor = access.actor;
     let facts = actor.editor_facts(path).await?;
-    let editor = if staging {
+    let editor = if access.overlay {
         actor.mount_editor(&facts)
     } else {
         actor.editor(&facts)
@@ -435,15 +625,52 @@ async fn authorize(
         .map_err(|error| domain_error(path, error))
 }
 
-fn stale(path: &str) -> laravel::Error {
-    let error = domain_error(path, laravel::abort(409));
-    laravel::Error::new(409, error)
+pub(super) fn already_exists(path: &str) -> ShellError {
+    ShellError::new(
+        "invalid_request",
+        format!("Path already exists: {path}"),
+        json!({"path":path}),
+    )
 }
 
-fn refused(error: ShellError) -> laravel::Error {
+pub(super) fn placement_conflict(path: &str) -> ShellError {
+    ShellError::new(
+        "conflict",
+        "The Files placement changed. Read the current path and retry.",
+        json!({"path":path,"diff":{"placement":"changed"}}),
+    )
+}
+
+fn version_conflict(
+    path: &str,
+    current: Option<&str>,
+    expected: Option<&str>,
+    diff: Option<String>,
+) -> ShellError {
+    ShellError::new(
+        "conflict",
+        "The file changed. Read it again before writing.",
+        json!({"path":path,"current_version":current,"given_version":expected,"diff":diff}),
+    )
+}
+
+/// Limit a text diff before returning it to the agent. Binary bodies and
+/// very large diffs still receive the version conflict and retry guidance.
+fn diff(path: &str, before: &[u8], after: &[u8]) -> Option<String> {
+    if before.contains(&0) || after.contains(&0) {
+        return None;
+    }
+    let edit = LineDiff::new(before, after, Default::default()).ok()?;
+    let bytes = edit.unified(path, path, 3);
+    String::from_utf8(bytes)
+        .ok()
+        .filter(|text| text.len() <= 16 * 1024)
+}
+
+pub(super) fn refused(error: ShellError) -> laravel::Error {
     let status = match error.code {
         "permission_denied" => 403,
-        "not_found" => 409,
+        "not_found" | "conflict" => 409,
         _ => 422,
     };
     laravel::Error::new(status, error)

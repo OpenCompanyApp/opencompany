@@ -702,7 +702,7 @@ impl Run<'_, '_> {
                             };
                             if !matches!(
                                 path.split('/').nth(1),
-                                Some("docs" | "tables" | "lists" | "files")
+                                Some("docs" | "tables" | "lists" | "files" | "tasks")
                             ) {
                                 return Err(not_writable(&path));
                             }
@@ -970,6 +970,37 @@ pub(super) async fn apply_write(
         },
     )
     .await
+}
+
+/// Freeze one direct mutation through the same staging code as a shell write.
+pub(super) async fn stage_single(
+    actor: &Binding<'_>,
+    registry: &MountRegistry,
+    path: &str,
+    operation: &Write,
+    class: &str,
+    mode: ExecutionMode,
+) -> laravel::Result<(Applied, Option<super::change_set::ChangeSet>)> {
+    let id = laravel::str::Uuid::new_v4();
+    let (applied, event) = Box::pin(prepare_write(
+        actor,
+        registry,
+        WriteInput {
+            path,
+            operation,
+            mode,
+            class,
+            item_key: None,
+            audit_key: None,
+            change_set_id: Some(id),
+        },
+    ))
+    .await?;
+    let changes = match event {
+        Some(event) => Some(actor.finish_staging(id, vec![event]).await),
+        None => None,
+    };
+    Ok((applied, changes))
 }
 
 pub(super) struct WriteInput<'a> {

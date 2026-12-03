@@ -413,10 +413,11 @@ pub(crate) async fn insert_folder(
     name: &str,
     parent: Option<&str>,
     disk: &str,
+    id: String,
 ) -> laravel::Result<WorkspaceFile> {
     insert_item(
         scope,
-        Uuid::new_v4().to_string(),
+        id,
         ScopedChanges::default()
             .set(WorkspaceFile::name, name)?
             .set(WorkspaceFile::owner_id, actor)?

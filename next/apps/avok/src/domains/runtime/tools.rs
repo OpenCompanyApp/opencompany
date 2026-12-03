@@ -219,6 +219,11 @@ pub struct RegistryCall<'a> {
 }
 
 impl RegistryCall<'_> {
+    /// Only a provider call or standalone shell callback can park a set.
+    pub(crate) fn can_stage_approval(&self) -> bool {
+        self.stages_approval
+    }
+
     /// The authorized preflight deferred consent until the set is staged.
     pub(crate) fn review_required(&self) -> bool {
         self.guard.context.review_required
@@ -736,7 +741,7 @@ impl ToolRegistry {
         };
         let pin = CallPin::for_call(context, &position, entry.spec.action_class, composed);
         let policy = guard.policy.context(context, &entry.spec, call).await?;
-        let stages_approval = matches!(slot.surface, Surface::Provider)
+        let stages_approval = (matches!(slot.surface, Surface::Provider) || can_park)
             && entry.spec.source == ToolSource::BuiltIn
             && entry.executable.stages_approval(&call.arguments);
         let code_callback = matches!(slot.surface, Surface::Code);
@@ -824,12 +829,20 @@ impl ToolRegistry {
                 else {
                     return Ok(Invocation::Inactive);
                 };
-                if slot.surface.as_str() == Surface::Provider.as_str()
+                if (matches!(slot.surface, Surface::Provider) || can_park)
                     && let Err(error) = &result
                     && let Some(parked) = error.downcast_ref::<ParkedTool>()
                 {
                     match parked {
                         ParkedTool::ChangeSet(approval) if stages_approval => {
+                            entry
+                                .executable
+                                .gate_audit(
+                                    active_guard.context,
+                                    call,
+                                    GateNotice::Pending(*approval),
+                                )
+                                .await?;
                             return Ok(Invocation::Parked(*approval));
                         }
                         ParkedTool::NestedShell(approval) if call.name == "vfs_exec" => {

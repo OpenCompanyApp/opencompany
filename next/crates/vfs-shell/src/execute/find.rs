@@ -457,7 +457,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
     } else {
         0
     };
-    let depth_limit = query.max_depth.unwrap_or(cx.run.limits.max_depth).min(100);
+    let depth_limit = query.max_depth.unwrap_or(cx.run.limits.max_depth).min(25);
     let limit = cx.run.limits.max_entries;
     let max_files = cx.run.limits.max_files;
     let mut visited = 0;

@@ -20,6 +20,7 @@ mod mounts;
 mod php_tools;
 mod records;
 mod tables;
+mod tasks;
 mod tools;
 mod workspace;
 
@@ -216,6 +217,7 @@ impl<'a> Binding<'a> {
             files: std::mem::take(&mut *self.file_drafts.lock().await).prepare(),
             tools: std::mem::take(&mut *self.tools.lock().await),
             mutations,
+            direct_tool: None,
         }
     }
 }

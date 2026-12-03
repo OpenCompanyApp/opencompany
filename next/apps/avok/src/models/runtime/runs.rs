@@ -58,6 +58,7 @@ impl WorkspaceOwned for AgentRun {
 
 /// The task projection needed to keep workspace-visible lifecycle in sync.
 #[model(table = "tasks")]
+#[derive(serde::Deserialize)]
 pub struct RunTask {
     pub r#type: String,
     pub id: Uuid,

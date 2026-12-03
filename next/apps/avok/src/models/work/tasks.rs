@@ -441,3 +441,98 @@ pub(crate) async fn fixture_step_exists(
         .exists()
         .await
 }
+
+/// Shared task selections for the VFS projections, including subtasks.
+#[derive(Clone, Copy, Default)]
+pub(crate) enum TaskSelection<'a> {
+    #[default]
+    All,
+    Open,
+    Status(&'a str),
+}
+
+pub(crate) const TERMINAL_TASK_STATES: &[&str] = &["completed", "cancelled", "failed"];
+
+impl TaskSelection<'_> {
+    /// Apply identical membership tests to private drafts and database rows.
+    pub(crate) fn matches(self, row: &RunTask) -> bool {
+        match self {
+            Self::All => true,
+            Self::Open => !TERMINAL_TASK_STATES.contains(&row.status.as_str()),
+            Self::Status(status) => row.status == status,
+        }
+    }
+
+    fn query(self, scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery<RunTask> {
+        let query = tasks(scope, readable);
+        match self {
+            Self::All => query,
+            Self::Open => query.filter(RunTask::status.is_not_in(TERMINAL_TASK_STATES.to_vec())),
+            Self::Status(status) => query.filter(RunTask::status.eq(status)),
+        }
+    }
+}
+
+/// Keep task projections ordered by the last update, including imported rows.
+pub(crate) async fn recent_tasks(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    selection: TaskSelection<'_>,
+    assigned: Option<&str>,
+    limit: usize,
+) -> laravel::Result<Vec<RunTask>> {
+    let mut query = selection.query(scope, readable);
+    if let Some(agent) = assigned {
+        query = query.filter(RunTask::agent_id.eq(agent));
+    }
+    query
+        .order_by(RunTask::updated_at.desc())
+        .order_by(RunTask::id.desc())
+        .limit(limit as u64)
+        .get()
+        .await
+}
+
+/// Count a visible selection without fetching task titles or body content.
+pub(crate) async fn count_tasks(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    selection: TaskSelection<'_>,
+) -> laravel::Result<u64> {
+    selection.query(scope, readable).count().await
+}
+
+/// A suffix is already validated as hex. Return at most two rows so the
+/// caller can detect ambiguity without exposing records from other channels.
+pub(crate) async fn tasks_by_suffix(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    suffix: &str,
+) -> laravel::Result<Vec<RunTask>> {
+    tasks(scope, readable)
+        .filter(RunTask::id.expr().ends_with(suffix))
+        .limit(2)
+        .get()
+        .await
+}
+
+/// Store only the fields belonging to the agent patch. As in PHP VFS, the
+/// patch updates the Work record without dispatching or cancelling a run.
+pub(crate) async fn save_agent_patch(
+    scope: &WorkspaceScope,
+    after: &RunTask,
+    status_changed: bool,
+) -> laravel::Result<()> {
+    let mut changes = ScopedChanges::default()
+        .set(RunTask::title, &after.title)?
+        .set(RunTask::description, after.description.clone())?
+        .set(RunTask::priority, &after.priority)?
+        .set(RunTask::updated_at, after.updated_at)?;
+    if status_changed {
+        changes = changes
+            .set(RunTask::status, &after.status)?
+            .set(RunTask::completed_at, after.completed_at)?;
+    }
+    WorkspaceScope::update::<RunTask>(scope, after.id, changes).await?;
+    Ok(())
+}

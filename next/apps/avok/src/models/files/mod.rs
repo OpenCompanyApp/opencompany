@@ -20,7 +20,7 @@ use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned,
 
 /// The file metadata needed by chat. Physical bytes belong to the configured disk.
 #[model(table = "workspace_files")]
-#[derive(Default)]
+#[derive(serde::Deserialize, Default)]
 pub struct WorkspaceFile {
     pub id: String,
     pub workspace_id: Uuid,

@@ -1374,3 +1374,28 @@ fn archive_extraction_caps_compression_ratio_and_rejects_traversal() {
         assert!(fs.events.is_empty(), "{command}: {:?}", fs.events);
     }
 }
+
+#[test]
+fn recursive_search_spends_its_file_budget_breadth_first() {
+    // A deeply nested match must not displace a file from a shallower sibling.
+    let mut fs = Memory::new(&json!({
+        "/docs": null, "/docs/a": null, "/docs/a/deep": null, "/docs/b": null,
+        "/docs/a/deep/first": "refund\n",
+        "/docs/b/second": "refund\n"
+    }));
+    let result = execute(
+        &mut fs,
+        "rg -il refund /docs",
+        &mut Session::default(),
+        Limits {
+            max_files: 1,
+            max_depth: 4,
+            ..Limits::default()
+        },
+    )
+    .expect("search");
+    assert_eq!(
+        result.stdout,
+        "/docs/b/second\n[truncated: searched 1 files without finishing the walk — raise maxFiles/maxDepth or narrow the path]\n"
+    );
+}

@@ -2,6 +2,7 @@
 //! sheet reads and SQL discovery before storage is opened.
 
 mod drafts;
+mod placement;
 
 pub(super) use drafts::{Drafts, PreparedFiles};
 
@@ -26,8 +27,7 @@ use super::{
     Binding,
     file_worker::{self, InputKind},
     mounts::{
-        Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
-        not_writable,
+        Changed, Mount, Write, content, domain_error, entry, not_found, not_readable, not_writable,
     },
     tables,
 };
@@ -46,6 +46,7 @@ struct Access<'a, 'binding> {
     actor: &'a Binding<'binding>,
     grants: BTreeMap<String, bool>,
     home: Option<String>,
+    overlay: bool,
 }
 
 impl<'a, 'binding> Access<'a, 'binding> {
@@ -79,6 +80,7 @@ impl<'a, 'binding> Access<'a, 'binding> {
             actor,
             grants,
             home,
+            overlay: true,
         })
     }
 
@@ -107,10 +109,11 @@ impl<'a, 'binding> Access<'a, 'binding> {
             let Some(parent) = row.parent_id.as_deref() else {
                 return Ok(allowed);
             };
-            row = match files::item(self.actor.scope(), parent, Some(true)).await {
-                Ok(row) => row,
-                Err(error) if error.status().as_u16() == 404 => return Ok(false),
-                Err(error) => return Err(domain_error(path, error)),
+            row = match self.by_id(parent, path).await {
+                Ok(row) if row.is_folder => row,
+                Ok(_) => return Ok(false),
+                Err(error) if error.code == "not_found" => return Ok(false),
+                Err(error) => return Err(error),
             };
         }
     }
@@ -125,32 +128,78 @@ impl<'a, 'binding> Access<'a, 'binding> {
         }
     }
 
+    /// Resolve by identity or slot using the invocation overlay. Publication
+    /// uses a fresh live-only access and does not trust planned aliases.
     async fn resolve_unchecked(
         &self,
         relative: &str,
         path: &str,
     ) -> Result<WorkspaceFile, ShellError> {
-        let scope = self.actor.scope();
         let mut segments = relative.split('/');
-        if segments.next() != Some("by-id") {
-            return files::resolve_path(scope, &relative.split('/').collect::<Vec<_>>())
-                .await
-                .map_err(|error| domain_error(path, error));
-        }
-        let id = segments.next().ok_or_else(|| not_found(path))?;
-        let mut row = files::item(scope, id, None)
-            .await
-            .map_err(|error| domain_error(path, error))?;
+        let head = segments.next().ok_or_else(|| not_found(path))?;
+        let mut row = if head == "by-id" {
+            let id = segments.next().ok_or_else(|| not_found(path))?;
+            self.by_id(id, path).await?
+        } else {
+            self.by_name(None, head, path)
+                .await?
+                .ok_or_else(|| not_found(path))?
+        };
         for name in segments {
             if !row.is_folder {
                 return Err(not_found(path));
             }
-            row = sibling(scope, Some(&row.id), name)
-                .await
-                .map_err(|error| domain_error(path, error))?
+            row = self
+                .by_name(Some(&row.id), name, path)
+                .await?
                 .ok_or_else(|| not_found(path))?;
         }
         Ok(row)
+    }
+
+    async fn by_id(&self, id: &str, path: &str) -> Result<WorkspaceFile, ShellError> {
+        if self.overlay {
+            let drafts = self.actor.file_drafts.lock().await;
+            if let Some(row) = drafts.projected(id, self.actor.scope().id(), self.actor.agent) {
+                return row.ok_or_else(|| not_found(path));
+            }
+        }
+        files::item(self.actor.scope(), id, None)
+            .await
+            .map_err(|error| domain_error(path, error))
+    }
+
+    async fn by_name(
+        &self,
+        parent: Option<&str>,
+        name: &str,
+        path: &str,
+    ) -> Result<Option<WorkspaceFile>, ShellError> {
+        if self.overlay
+            && let Some(row) = self.actor.file_drafts.lock().await.child(
+                parent,
+                name,
+                self.actor.scope().id(),
+                self.actor.agent,
+            )
+        {
+            return Ok(Some(row));
+        }
+        let live = sibling(self.actor.scope(), parent, name)
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        if self.overlay
+            && let Some(row) = &live
+        {
+            let drafts = self.actor.file_drafts.lock().await;
+            if drafts
+                .projected(&row.id, self.actor.scope().id(), self.actor.agent)
+                .is_some()
+            {
+                return Ok(None);
+            }
+        }
+        Ok(live)
     }
 
     /// Grants to nested directories can be reached even with no grant on
@@ -187,6 +236,15 @@ impl<'a, 'binding> Access<'a, 'binding> {
     ) -> Result<Vec<WorkspaceFile>, ShellError> {
         let mut after = None;
         let mut visible = Vec::new();
+        let staged = if self.overlay {
+            self.actor.file_drafts.lock().await.children(
+                parent,
+                self.actor.scope().id(),
+                self.actor.agent,
+            )
+        } else {
+            Vec::new()
+        };
         while visible.len() < limit {
             let rows = directory_after(self.actor.scope(), parent, after.as_deref(), PAGE)
                 .await
@@ -197,6 +255,17 @@ impl<'a, 'binding> Access<'a, 'binding> {
             after = rows.last().map(|row| row.id.clone());
             for row in rows {
                 *scan = scan.checked_sub(1).ok_or_else(scan_limit)?;
+                if self.overlay
+                    && self
+                        .actor
+                        .file_drafts
+                        .lock()
+                        .await
+                        .projected(&row.id, self.actor.scope().id(), self.actor.agent)
+                        .is_some()
+                {
+                    continue;
+                }
                 if reachable_name(&row.name) && self.allows(row.clone(), path).await? {
                     visible.push(row);
                     if visible.len() == limit {
@@ -205,6 +274,13 @@ impl<'a, 'binding> Access<'a, 'binding> {
                 }
             }
         }
+        for row in staged {
+            if self.allows(row.clone(), path).await? {
+                visible.push(row);
+            }
+        }
+        visible.sort_by(|a, b| (&a.name, &a.id).cmp(&(&b.name, &b.id)));
+        visible.truncate(limit);
         Ok(visible)
     }
 }
@@ -244,21 +320,6 @@ pub(super) async fn tabular(
                 if relations.len() >= limit {
                     return Ok(relations);
                 }
-            }
-        }
-    }
-    let staged = actor
-        .file_drafts
-        .lock()
-        .await
-        .new_files(actor.scope().id(), actor.agent);
-    for row in staged {
-        if let Some(kind) = sql_kind(&row.name)
-            && access.allows(row.clone(), ROOT).await?
-        {
-            relations.push((row, kind));
-            if relations.len() >= limit {
-                break;
             }
         }
     }
@@ -306,13 +367,6 @@ fn file_entry(path: &str, row: &WorkspaceFile) -> Entry {
 /// Include the physical object and metadata version, so even a same-byte
 /// replacement or a moved folder cannot silently change a captured base.
 fn version(row: &WorkspaceFile) -> String {
-    // A draft has bytes and a hash but no storage key until publication.
-    if !row.is_folder
-        && row.storage_path.is_none()
-        && let Some(hash) = &row.content_hash
-    {
-        return hash.clone();
-    }
     files::content_hash(
         json!([
             row.id,
@@ -471,18 +525,25 @@ impl Mount for FilesMount {
         if matches!(relative, "" | "by-id") {
             return Ok(entry(path, FileKind::Directory));
         }
-        let staged =
-            actor
-                .file_drafts
-                .lock()
+        if let Some(id) = relative
+            .strip_prefix(".trash/")
+            .filter(|id| !id.contains('/'))
+        {
+            let row = files::trash::root(actor.scope(), id)
                 .await
-                .virtual_file(path, actor.scope().id(), actor.agent);
-        if let Some(row) = staged {
-            return if access.allows(row.clone(), path).await? {
-                Ok(file_entry(path, &row))
-            } else {
-                Err(denied(path))
-            };
+                .map_err(|error| domain_error(path, error))?;
+            if !access.allows(row.clone(), path).await? {
+                return Err(not_found(path));
+            }
+            let mut item = file_entry(path, &row);
+            item.name = files::trash::original_name(&row)
+                .unwrap_or(&row.name)
+                .into();
+            item.canonical_path = Some(path.into());
+            item.capabilities.clear();
+            item.version = None;
+            item.metadata.insert("trashed".into(), json!(true));
+            return Ok(item);
         }
         match access.resolve(relative, path).await {
             Ok(row) => Ok(file_entry(path, &row)),
@@ -570,24 +631,6 @@ impl Mount for FilesMount {
                     file_entry(&format!("{path}/{name}"), &row)
                 }),
         );
-        let staged = actor
-            .file_drafts
-            .lock()
-            .await
-            .listing(path, parent.as_deref());
-        for (id, item) in staged {
-            let row = actor.file_drafts.lock().await.virtual_file(
-                &canonical(&id),
-                actor.scope().id(),
-                actor.agent,
-            );
-            if let Some(row) = row
-                && access.allows(row, path).await?
-            {
-                entries.retain(|entry| entry.path != item.path);
-                entries.push(item);
-            }
-        }
         entries.truncate(limit);
         Ok(entries)
     }
@@ -600,32 +643,22 @@ impl Mount for FilesMount {
         ceiling: usize,
     ) -> Result<Content, ShellError> {
         let access = Access::for_actor(actor, path).await?;
-        let staged =
-            actor
-                .file_drafts
-                .lock()
-                .await
-                .virtual_file(path, actor.scope().id(), actor.agent);
-        let row = match staged {
-            Some(row) if access.allows(row.clone(), path).await? => row,
-            Some(_) => return Err(denied(path)),
-            None => match access.resolve(relative, path).await {
-                Ok(row) => row,
-                Err(error) if error.code == "not_found" => {
-                    let (book, index) = sheet(&access, path, relative).await?;
-                    let kind = kind(&book.name).ok_or_else(|| not_found(path))?;
-                    let report = projected(actor, &book, path, kind).await?;
-                    let Output::Sheets { sheets } = report.output else {
-                        return Err(not_found(path));
-                    };
-                    let sheet = sheets
-                        .into_iter()
-                        .nth(index)
-                        .ok_or_else(|| not_found(path))?;
-                    return content(path, sheet.csv.into_bytes(), Some(version(&book)), ceiling);
-                }
-                Err(error) => return Err(error),
-            },
+        let row = match access.resolve(relative, path).await {
+            Ok(row) => row,
+            Err(error) if error.code == "not_found" => {
+                let (book, index) = sheet(&access, path, relative).await?;
+                let kind = kind(&book.name).ok_or_else(|| not_found(path))?;
+                let report = projected(actor, &book, path, kind).await?;
+                let Output::Sheets { sheets } = report.output else {
+                    return Err(not_found(path));
+                };
+                let sheet = sheets
+                    .into_iter()
+                    .nth(index)
+                    .ok_or_else(|| not_found(path))?;
+                return content(path, sheet.csv.into_bytes(), Some(version(&book)), ceiling);
+            }
+            Err(error) => return Err(error),
         };
         if row.is_folder {
             return Err(not_readable(path));
@@ -662,97 +695,14 @@ impl Mount for FilesMount {
         }
         let access = Access::for_actor(actor, path).await?;
         match write {
-            Write::Rendered { bytes, mime, base } => {
-                drafts::stage(&access, path, relative, bytes, mime, base.as_deref()).await
+            Write::Directory => placement::ensure_folder(&access, path, relative).await,
+            Write::Remove { recursive } => {
+                placement::trash(&access, path, relative, *recursive).await
             }
-            Write::Content {
-                text,
-                version,
-                mode,
-            } if actor.context.staged_vfs.is_some() => {
-                stage_text(
-                    &access,
-                    path,
-                    relative,
-                    text,
-                    version.as_deref(),
-                    Some(mode),
-                )
-                .await
+            Write::Move { destination, .. } => {
+                placement::rename(&access, path, relative, destination).await
             }
-            Write::Overwrite { bytes, version } if actor.context.staged_vfs.is_some() => {
-                let text = std::str::from_utf8(bytes)
-                    .map_err(|_| ShellError::invalid("A Files text write requires UTF-8."))?;
-                stage_text(&access, path, relative, text, version.as_deref(), None).await
-            }
-            _ => Err(not_writable(path)),
+            _ => drafts::write(&access, path, relative, write).await,
         }
     }
-}
-
-/// Adapt text callbacks and shell redirects to the same byte journal as
-/// renders. Capture the visible version even when the caller supplied none.
-async fn stage_text(
-    access: &Access<'_, '_>,
-    path: &str,
-    relative: &str,
-    text: &str,
-    expected: Option<&str>,
-    mode: Option<&WriteMode>,
-) -> Result<Changed, ShellError> {
-    let actor = access.actor;
-    let staged = actor
-        .file_drafts
-        .lock()
-        .await
-        .virtual_file(path, actor.scope().id(), actor.agent);
-    let current = if let Some(row) = staged {
-        if !access.allows(row.clone(), path).await? {
-            return Err(denied(path));
-        }
-        Some(row)
-    } else {
-        match access.resolve(relative, path).await {
-            Ok(row) if row.is_folder => return Err(not_writable(path)),
-            Ok(row) => Some(row),
-            Err(error) if error.code == "not_found" => None,
-            Err(error) => return Err(error),
-        }
-    };
-    let base = current.as_ref().map(version);
-    if expected.is_some() && expected != base.as_deref()
-        || matches!(mode, Some(WriteMode::Create)) && current.is_some()
-    {
-        return Err(domain_error(path, laravel::abort(409)));
-    }
-    if matches!(mode, Some(WriteMode::Overwrite)) && current.is_none() {
-        return Err(not_found(path));
-    }
-    let mime = current
-        .as_ref()
-        .and_then(|row| row.mime_type.as_deref())
-        .unwrap_or("text/plain");
-    if !mime.starts_with("text/")
-        && !matches!(
-            mime,
-            "application/json" | "application/x-ndjson" | "application/xml"
-        )
-    {
-        return Err(not_writable(path));
-    }
-    let mut bytes = if let Some(row) = &current
-        && matches!(mode, Some(WriteMode::Append))
-    {
-        let settings = laravel::resolve::<FileSettings>()
-            .await
-            .map_err(|error| domain_error(path, error))?;
-        let limit = settings.max_upload_bytes.saturating_sub(text.len());
-        let bytes = read_bytes(actor, row, path, limit).await?;
-        std::str::from_utf8(&bytes).map_err(|_| not_writable(path))?;
-        bytes
-    } else {
-        Vec::new()
-    };
-    bytes.extend_from_slice(text.as_bytes());
-    drafts::stage(access, path, relative, &bytes, mime, base.as_deref()).await
 }

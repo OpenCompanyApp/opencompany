@@ -165,11 +165,24 @@ pub async fn create_folder(
     folder: Option<&str>,
     disk: Option<&str>,
 ) -> laravel::Result<EnsuredFolder> {
+    create_folder_at(scope, actor, name, folder, disk, None).await
+}
+
+/// A VFS directory draft owns its intended ID. A changed destination slot
+/// conflicts instead of silently adopting a directory created by another writer.
+pub(crate) async fn create_folder_at(
+    scope: &WorkspaceScope,
+    actor: &str,
+    name: &str,
+    folder: Option<&str>,
+    disk: Option<&str>,
+    id: Option<String>,
+) -> laravel::Result<EnsuredFolder> {
     validate_name(name)?;
     mutate(scope, || async {
         destination(scope, folder, disk).await?;
         if let Some(existing) = rows::sibling(scope, folder, name).await? {
-            return if existing.is_folder {
+            return if existing.is_folder && id.is_none() {
                 Ok(EnsuredFolder {
                     row: existing,
                     created: false,
@@ -179,7 +192,8 @@ pub async fn create_folder(
             };
         }
         let disk = disks::choose(scope, disk).await?;
-        let row = rows::insert_folder(scope, actor, name, folder, &disk.id).await?;
+        let id = id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        let row = rows::insert_folder(scope, actor, name, folder, &disk.id, id).await?;
         Ok(EnsuredFolder { row, created: true })
     })
     .await

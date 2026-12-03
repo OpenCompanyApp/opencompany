@@ -190,14 +190,22 @@ pub(super) fn mutation(
     if changed.status != "unchanged" {
         // Agent-area canonical paths can contain private note names. Only
         // the writing agent receives this invalidation.
-        event.audience =
-            if backend_type.and_then(serde_json::Value::as_str) == Some("agent_document") {
-                EventAudience::Recipient {
-                    user_id: actor.agent.parse()?,
-                }
-            } else {
-                EventAudience::Workspace
-            };
+        event.audience = match backend_type.and_then(serde_json::Value::as_str) {
+            Some("agent_document") => EventAudience::Recipient {
+                user_id: actor.agent.parse()?,
+            },
+            Some("task") => match entry
+                .metadata
+                .get("channel_id")
+                .and_then(serde_json::Value::as_str)
+            {
+                Some(id) => EventAudience::Channel {
+                    channel_id: id.parse()?,
+                },
+                None => EventAudience::Workspace,
+            },
+            _ => EventAudience::Workspace,
+        };
         event.route = Some(crate::domains::events::EventRoute::Object);
         event.public_payload = Some(json!({
             "type": kind, "operation": operation,

@@ -8,7 +8,7 @@ use super::{
 use crate::{FileKind, LiteralSearch, Options, ShellError};
 use pcre2::bytes::{Regex, RegexBuilder};
 use serde_json::json;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 /// A normalized rg argv and the corresponding lexer masks.
 pub(super) struct RgInvocation {
@@ -155,6 +155,7 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
     let mut sources = Vec::new();
     let mut walk_truncated = false;
     let mut walked_dir = false;
+    let mut depth_cut = false;
     let mut indexed = false;
     if recursive {
         if paths.is_empty() {
@@ -180,42 +181,55 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
                 Err(_) => {}
             }
         }
+        walk.stdin_count = stdin_count;
         walk.sources
             .extend((0..stdin_count).map(|_| Source::stdin(true)));
+        let hint_roots: Vec<_> = entries
+            .iter()
+            .filter(|entry| entry.kind == FileKind::Directory)
+            .map(|entry| entry.path.clone())
+            .collect();
+        walk.breadth_first(cx, entries.into_iter())?;
+        walk_truncated =
+            walk.truncated_files || walk.truncated_depth && walk.explicit_depth.is_none();
         let literal = args.has("-F")
             || cx.invocation == "fgrep"
             || (!rg && !args.has("-E") && cx.invocation != "egrep");
         if literal
             && !paths_only
             && !args.has("-v")
+            && !args.has("-L")
             && let [pattern] = patterns.as_slice()
         {
-            for entry in entries
-                .iter()
-                .filter(|entry| entry.kind == FileKind::Directory)
-            {
+            let mut remaining = cx.run.limits.max_files;
+            for path in hint_roots {
+                if remaining == 0 {
+                    break;
+                }
                 let hints = LiteralSearch {
                     pattern: (*pattern).to_owned(),
                     ignore_case: args.has("-i"),
                     max_depth: walk.depth_limit,
-                    max_files: cx.run.limits.max_files.saturating_sub(walk.sources.len()),
+                    max_files: remaining,
                     hidden: walk.hidden,
                 };
-                for candidate in cx.run.filesystem.literal_candidates(&entry.path, hints) {
+                let candidates = cx.run.filesystem.literal_candidates(&path, hints);
+                let limit = remaining;
+                remaining = remaining.saturating_sub(candidates.len());
+                for candidate in candidates.into_iter().take(limit) {
                     if candidate.kind == FileKind::File {
-                        let before = walk.sources.len();
-                        walk.visit(cx, candidate, 1)?;
-                        indexed |= walk.sources.len() > before;
+                        // Hints never displace a file from the PHP live-walk
+                        // budget. The body is still read and matched below.
+                        indexed |= walk
+                            .seen
+                            .contains(candidate.canonical_path.as_ref().unwrap_or(&candidate.path))
+                            || (walk_truncated && walk.add_file(candidate, true));
                     }
                 }
             }
         }
-        for entry in entries {
-            walk.visit(cx, entry, 0)?;
-        }
-        walk_truncated =
-            walk.truncated_files || walk.truncated_depth && walk.explicit_depth.is_none();
         walked_dir = walk.has_directory;
+        depth_cut = walk.truncated_depth;
         sources = walk.sources;
     } else if paths.is_empty() {
         sources.push(Source::stdin(false));
@@ -240,7 +254,8 @@ fn search(cx: &mut CommandContext<'_, '_>, args: &Options<'_>) -> Result<Segment
         let status = u8::from(lines.is_empty());
         let mut result = output(lines, "read");
         result.status = status;
-        result.result = json!({"truncated":walk_truncated});
+        result.truncated = walk_truncated || depth_cut;
+        result.result = json!({"truncated":result.truncated});
         if walk_truncated {
             let line = format!(
                 "[truncated: searched {} files — raise maxFiles/maxDepth or narrow the path]",
@@ -483,6 +498,7 @@ impl Source {
 
 struct Walk {
     sources: Vec<Source>,
+    stdin_count: usize,
     seen: BTreeSet<String>,
     includes: Vec<Pattern>,
     excludes: Vec<Pattern>,
@@ -529,6 +545,7 @@ impl Walk {
         let explicit_depth = integer(args, "--max-depth")?;
         Ok(Self {
             sources: Vec::new(),
+            stdin_count: 0,
             seen: BTreeSet::new(),
             includes,
             excludes,
@@ -538,79 +555,94 @@ impl Walk {
             truncated_files: false,
             truncated_depth: false,
             explicit_depth,
-            depth_limit: explicit_depth.unwrap_or(default_depth).min(100),
+            depth_limit: explicit_depth.unwrap_or(default_depth).min(25),
         })
     }
 
-    /// Mount order is files first in each directory, then subdirectories.
-    /// Use the canonical key to avoid counting the same resource twice.
-    fn visit(
+    /// Queue directories in mount order, including across multiple roots.
+    /// This keeps the file budget on the breadth-first prefix used by PHP.
+    fn breadth_first(
         &mut self,
         cx: &mut CommandContext<'_, '_>,
-        entry: crate::Entry,
-        depth: usize,
+        roots: impl Iterator<Item = crate::Entry>,
     ) -> Result<()> {
-        cx.checkpoint()?;
-        if entry.kind == FileKind::File {
-            if !self.includes.is_empty()
-                && !self
-                    .includes
-                    .iter()
-                    .any(|pattern| pattern.matches(&entry.name) || pattern.matches(&entry.path))
-                || self
-                    .excludes
-                    .iter()
-                    .any(|pattern| pattern.matches(&entry.name) || pattern.matches(&entry.path))
-                || !self.types.is_empty()
-                    && entry.name.rsplit_once('.').is_none_or(|(_, extension)| {
-                        !self
-                            .types
-                            .iter()
-                            .any(|value| value.eq_ignore_ascii_case(extension))
-                    })
-            {
-                return Ok(());
-            }
-            let key = entry.canonical_path.as_ref().unwrap_or(&entry.path);
-            if !self.seen.insert(key.clone()) {
-                return Ok(());
-            }
-            if self.sources.len() >= cx.run.limits.max_files {
-                self.truncated_files = true;
+        let mut directories = VecDeque::new();
+        let mut seen_dirs = BTreeSet::new();
+        for entry in roots {
+            if entry.kind == FileKind::Directory {
+                directories.push_back((entry, 0));
             } else {
-                self.sources.push(Source {
-                    label: Some(entry.path),
-                    canonical: if depth > 0 {
-                        entry.canonical_path
-                    } else {
-                        None
-                    },
-                    stdin: false,
-                });
+                self.add_file(entry, false);
             }
-            return Ok(());
         }
-        self.has_directory = true;
-        if depth >= self.depth_limit {
-            self.truncated_depth = true;
-            return Ok(());
-        }
-        let entries = match cx.run.filesystem.list_bounded(&entry.path, 1000, 2000) {
-            Ok(entries) => entries,
-            Err(error) if depth == 0 => return Err(error),
-            Err(_) => return Ok(()),
-        };
-        let (files, directories): (Vec<_>, Vec<_>) = entries
-            .into_iter()
-            .filter(|entry| !entry.alias && (self.hidden || !entry.name.starts_with('.')))
-            .partition(|entry| entry.kind == FileKind::File);
-        for child in files.into_iter().chain(directories) {
-            self.visit(cx, child, depth + 1)?;
-            if self.truncated_files {
-                break;
+        while let Some((directory, depth)) = directories.pop_front() {
+            cx.checkpoint()?;
+            if !seen_dirs.insert(directory.path.clone()) {
+                continue;
+            }
+            if depth >= self.depth_limit {
+                self.truncated_depth = true;
+                continue;
+            }
+            self.has_directory = true;
+            let entries = match cx.run.filesystem.list_bounded(
+                &directory.path,
+                1000,
+                cx.run.limits.max_files.max(100),
+            ) {
+                Ok(entries) => entries,
+                Err(_) => continue,
+            };
+            for entry in entries {
+                cx.checkpoint()?;
+                if entry.alias || (!self.hidden && entry.name.starts_with('.')) {
+                    continue;
+                }
+                if entry.kind == FileKind::Directory {
+                    directories.push_back((entry, depth + 1));
+                } else {
+                    if self.accepts(&entry)
+                        && self.sources.len().saturating_sub(self.stdin_count)
+                            >= cx.run.limits.max_files
+                        && !self
+                            .seen
+                            .contains(entry.canonical_path.as_ref().unwrap_or(&entry.path))
+                    {
+                        self.truncated_files = true;
+                        return Ok(());
+                    }
+                    self.add_file(entry, true);
+                }
             }
         }
         Ok(())
+    }
+
+    fn accepts(&self, entry: &crate::Entry) -> bool {
+        let matches =
+            |pattern: &Pattern| pattern.matches(&entry.name) || pattern.matches(&entry.path);
+        (self.includes.is_empty() || self.includes.iter().any(matches))
+            && !self.excludes.iter().any(matches)
+            && (self.types.is_empty()
+                || entry.name.rsplit_once('.').is_some_and(|(_, ext)| {
+                    self.types
+                        .iter()
+                        .any(|value| value.eq_ignore_ascii_case(ext))
+                }))
+    }
+
+    /// Keep a friendly path for the output and deduplicate by canonical identity.
+    fn add_file(&mut self, entry: crate::Entry, walked: bool) -> bool {
+        let key = entry.canonical_path.as_ref().unwrap_or(&entry.path);
+        if !self.accepts(&entry) || !self.seen.insert(key.clone()) {
+            return false;
+        }
+        self.sources.push(Source {
+            label: Some(entry.path),
+            canonical: entry.canonical_path.filter(|_| walked),
+            stdin: false,
+        });
+        true
     }
 }
 

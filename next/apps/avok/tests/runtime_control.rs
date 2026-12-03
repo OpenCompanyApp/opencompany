@@ -1411,7 +1411,10 @@ mod loop_tests {
             "SELECT count(*) AS total FROM public.workspace_events
              WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.change_set.applied'"
         ).select_one().await?.expect("bundle count").try_get::<i64>("total")?;
-        assert_eq!(bundles, 3, "one receipt for each successful writing script");
+        assert_eq!(
+            bundles, 4,
+            "three writing scripts and one idempotent direct write"
+        );
         let version = laravel::db::query!(
             "SELECT version.content AS previous, note.content AS current
                FROM public.document_versions version
@@ -1425,7 +1428,8 @@ mod loop_tests {
         assert_eq!(version.try_get::<String>("previous")?, "My working note");
         assert_eq!(version.try_get::<String>("current")?, "Edited working note");
         // A later human edit defeats exactly that inverse. The same request
-        // still unwinds the earlier folder, document, row and item drafts.
+        // still unwinds the earlier folder, document, row and item drafts,
+        // including the idempotent direct document creation.
         laravel::db::query!(
             "UPDATE public.documents SET content = 'Preserve human guide'
              WHERE workspace_id = {workspace} AND id = 'vfs-guide'"
@@ -1441,7 +1445,7 @@ mod loop_tests {
             .header("Idempotency-Key", "vfs-revert")
             .await;
         undone.assert_status(200);
-        assert_eq!(undone.json()["reverted"], 7, "{}", undone.json());
+        assert_eq!(undone.json()["reverted"], 8, "{}", undone.json());
         assert_eq!(
             undone.json()["conflicts"]
                 .as_array()
@@ -1454,7 +1458,7 @@ mod loop_tests {
             "SELECT
                 (SELECT content FROM public.documents WHERE workspace_id = {workspace} AND id = 'vfs-guide') AS guide,
                 (SELECT count(*) FROM public.documents WHERE workspace_id = {workspace}
-                   AND (title IN ('published', 'draft', 'undo-folder')) AND deleted_at IS NULL) AS live_docs,
+                   AND (title IN ('published', 'draft', 'undo-folder', 'replay-note')) AND deleted_at IS NULL) AS live_docs,
                 (SELECT count(*) FROM public.data_table_rows WHERE table_id = {table}
                    AND deleted_at IS NULL) AS live_rows,
                 (SELECT count(*) FROM public.list_items WHERE workspace_id = {workspace}

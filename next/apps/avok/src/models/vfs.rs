@@ -154,3 +154,38 @@ pub(crate) async fn remember(
 #[cfg(test)]
 #[path = "../../tests/support/vfs_scope.rs"]
 mod tests;
+
+/// Replace a matching pending retry receipt inside approved publication. An
+/// expired or reused key cannot overwrite a newer invocation's receipt.
+pub(crate) async fn finish_replay(
+    scope: &WorkspaceScope,
+    agent: &str,
+    key: &str,
+    signature: &str,
+    approval: &str,
+    output: serde_json::Value,
+) -> laravel::Result<()> {
+    let Some(row) = scope
+        .query::<ReplayKey>()
+        .filter(ReplayKey::agent_id.eq(agent))
+        .filter(ReplayKey::workspace_id.eq(scope.id().to_string()))
+        .filter(ReplayKey::idempotency_key.eq(key))
+        .first()
+        .await?
+    else {
+        return Ok(());
+    };
+    let Some(mut receipt) = row.result else {
+        return Ok(());
+    };
+    if receipt["signature"] == signature && receipt["output"]["approval_id"] == approval {
+        receipt["output"] = output;
+        WorkspaceScope::update::<ReplayKey>(
+            scope,
+            row.id,
+            ScopedChanges::default().set(ReplayKey::result, Some(receipt))?,
+        )
+        .await?;
+    }
+    Ok(())
+}

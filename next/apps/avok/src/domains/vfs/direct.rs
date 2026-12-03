@@ -13,15 +13,12 @@ use vfs_shell::{
     CursorBinding, CursorPayload, Entry, ExecutionMode, FileKind, PageLimits, ShellError,
 };
 
-use crate::{
-    domains::{
-        events::EventLog,
-        runtime::tools::{
-            ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
-            ToolSpec,
-        },
+use crate::domains::{
+    events::EventLog,
+    runtime::tools::{
+        ComposedPolicy, GateNotice, RegistryCall, Tool, ToolContext, ToolRegistry, ToolSource,
+        ToolSpec,
     },
-    models::{vfs as store, workspace_scope::WorkspaceScope},
 };
 
 use super::{
@@ -30,6 +27,9 @@ use super::{
     host,
     mounts::{MountRegistry, Write, WriteMode, not_readable, valid_path},
 };
+
+mod write;
+use write::staged_path;
 
 const CEILING: usize = 20 * 1024 * 1024;
 
@@ -119,6 +119,12 @@ impl Tool for DirectTool {
         )
     }
 
+    fn stages_approval(&self, arguments: &Value) -> bool {
+        self.spec().action_class != ActionClass::Read
+            && arguments["dry_run"].as_bool() != Some(true)
+            && operation(&self.definition.name, arguments).is_ok_and(|(path, _)| staged_path(&path))
+    }
+
     async fn gate_audit(
         &self,
         context: &ToolContext<'_>,
@@ -147,8 +153,10 @@ impl Tool for DirectTool {
         args: Value,
         call: RegistryCall<'_>,
     ) -> laravel::Result<Value> {
-        let actor = Binding::new(context, self.events, false).map_err(shell_abort)?;
         let name = self.definition.name.as_str();
+        let staging = self.spec().action_class != ActionClass::Read
+            && mutation_path(name, &args).is_ok_and(|path| staged_path(&path));
+        let actor = Binding::new(context, self.events, staging).map_err(shell_abort)?;
         let start = Instant::now();
         let mut audit = Audit::default();
         let mut mounts = self.mounts.clone();
@@ -164,7 +172,7 @@ impl Tool for DirectTool {
                 self.reader(&actor, &mounts, &mut audit, &args).await
             }
             "vfs_find" | "vfs_rg" => self.search(&actor, &mounts, &mut audit, &args, &call).await,
-            _ => self.writer(&actor, &mounts, &mut audit, &args).await,
+            _ => Box::pin(self.writer(&actor, &mounts, &mut audit, &args, &call)).await,
         };
         let error = result
             .as_ref()
@@ -177,6 +185,7 @@ impl Tool for DirectTool {
             start,
             error.map_or(Ok(None), Err),
         )?;
+        audit.flush(actor.scope(), self.events).await?;
         let output = match result {
             Ok(value) => value,
             Err(error) => match error.downcast_ref::<ShellError>() {
@@ -184,7 +193,6 @@ impl Tool for DirectTool {
                 None => return Err(error),
             },
         };
-        audit.flush(actor.scope(), self.events).await?;
         Ok(output)
     }
 }
@@ -263,6 +271,9 @@ impl DirectTool {
         result["path"] = json!(path);
         result["canonical_path"] = json!(stat.canonical_path);
         result["capabilities"] = json!(stat.capabilities);
+        if let Some(title) = stat.metadata.get("title") {
+            result["title"] = title.clone();
+        }
         Ok(result)
     }
 
@@ -397,7 +408,9 @@ impl DirectTool {
         let limits = vfs_shell::Limits {
             max_entries: integer(args, "limit", 100, 1000),
             max_matches: integer(args, "maxMatches", 100, 2000),
-            max_depth: integer(args, "maxDepth", 3, 16),
+            max_depth: args["maxDepth"]
+                .as_i64()
+                .map_or(3, |depth| depth.clamp(0, 25) as usize),
             max_files: integer(args, "maxFiles", 100, 2000),
             output_bytes: Some(
                 i64::from(actor.context.budgets.max_output_tokens).saturating_mul(4),
@@ -474,154 +487,18 @@ impl DirectTool {
             "backend": backend, "truncated": result.truncated || result.output_truncated,
         }))
     }
+}
 
-    async fn writer(
-        &self,
-        actor: &Binding<'_>,
-        mounts: &MountRegistry,
-        audit: &mut Audit,
-        args: &Value,
-    ) -> laravel::Result<Value> {
-        let start = Instant::now();
-        let (path, operation) = operation(&self.definition.name, args).map_err(shell_abort)?;
-        let class = actor.context.authorized_class().as_str();
-        let mode = if args["dry_run"].as_bool() == Some(true) {
-            ExecutionMode::DryRun
-        } else {
-            ExecutionMode::Apply
-        };
-        let result = if let Some(stage) = actor.context.staged_vfs {
-            if args["idempotency_key"].is_string() {
-                Err(shell_abort(ShellError::invalid(
-                    "Code Mode uses the runtime callback slot for replay. Omit idempotency_key.",
-                )))
-            } else {
-                stage
-                    .write(
-                        actor,
-                        mounts,
-                        &self.definition.name,
-                        &path,
-                        &operation,
-                        mode,
-                    )
-                    .await
-            }
-        } else {
-            match args["idempotency_key"]
-                .as_str()
-                .filter(|_| mode == ExecutionMode::Apply)
-            {
-                Some(key) => {
-                    self.remember(actor, mounts, &path, &operation, class, key, args)
-                        .await
-                }
-                None => host::apply_write(
-                    actor,
-                    mounts,
-                    self.events,
-                    &path,
-                    &operation,
-                    mode,
-                    class,
-                    None,
-                    None,
-                )
-                .await
-                .map(|applied| applied.output),
-            }
-        };
-        if let Err(error) = &result
-            && let Some(error) = error.downcast_ref::<ShellError>()
-        {
-            audit.failure(
-                actor,
-                operation.operation(),
-                &path,
-                start,
-                Some(class),
-                error,
-            )?;
-        }
-        result
-    }
-
-    /// The replay check, the domain mutation, the audit and the receipt share
-    /// the workspace write lock and commit in the same transaction.
-    #[allow(clippy::too_many_arguments)]
-    async fn remember(
-        &self,
-        actor: &Binding<'_>,
-        mounts: &MountRegistry,
-        path: &str,
-        write: &Write,
-        class: &str,
-        key: &str,
-        args: &Value,
-    ) -> laravel::Result<Value> {
-        if key.is_empty() || key.len() > 191 || key.contains('\0') {
-            return Err(shell_abort(ShellError::invalid("Invalid idempotency key.")));
-        }
-        let mut normalized = json!([self.definition.name, actor.represented(), path, args]);
-        normalized.sort_all_objects();
-        let signature = hex::encode(Sha256::digest(normalized.to_string()));
-        WorkspaceScope::transaction(|| {
-            Box::pin(async move {
-                Box::pin(actor.scope().serialize(async || {
-                    if !actor.context.checkpoint().await? {
-                        return Err(laravel::Error::msg("VFS run ownership was lost."));
-                    }
-                    if let Some(receipt) = store::replay(actor.scope(), actor.agent, key).await? {
-                        if receipt["signature"] != signature {
-                            return Err(shell_abort(ShellError::new(
-                                "conflict",
-                                "This key already belongs to a different mutation.",
-                                json!([]),
-                            )));
-                        }
-                        // Recheck target visibility before releasing metadata from
-                        // a previously committed run.
-                        let saved = receipt["output"]["canonical_path"].as_str().unwrap_or(path);
-                        let trash = (receipt["output"]["status"] == "trashed")
-                            .then(|| {
-                                saved
-                                    .strip_prefix("/docs/by-id/")
-                                    .map(|id| format!("/docs/.trash/{id}"))
-                            })
-                            .flatten();
-                        host::stat(actor, mounts, trash.as_deref().unwrap_or(saved))
-                            .await
-                            .map_err(shell_abort)?;
-                        return Ok(receipt["output"].clone());
-                    }
-                    let applied = host::apply_write(
-                        actor,
-                        mounts,
-                        self.events,
-                        path,
-                        write,
-                        ExecutionMode::Apply,
-                        class,
-                        None,
-                        Some(format!("vfs:write:{}", laravel::str::Uuid::new_v4())),
-                    )
-                    .await?;
-                    store::remember(
-                        actor.scope(),
-                        actor.agent,
-                        key,
-                        write.operation(),
-                        path,
-                        json!({"signature": signature, "output": applied.output}),
-                    )
-                    .await?;
-                    Ok(applied.output)
-                }))
-                .await
-            })
-        })
-        .await
-    }
+fn mutation_path(name: &str, args: &Value) -> Result<String, ShellError> {
+    path_arg(
+        args,
+        match name {
+            "vfs_cp" => "destination",
+            "vfs_mv" => "source",
+            _ => "path",
+        },
+        false,
+    )
 }
 
 fn operation(name: &str, args: &Value) -> Result<(String, Write), ShellError> {
@@ -674,7 +551,11 @@ fn operation(name: &str, args: &Value) -> Result<(String, Write), ShellError> {
             )
         }
         "vfs_mkdir" => (path()?, Write::Directory),
-        "vfs_rm" => (path()?, Write::Remove { recursive: false }),
+        "vfs_rm" => {
+            let path = path()?;
+            let recursive = path.starts_with("/files/");
+            (path, Write::Remove { recursive })
+        }
         "vfs_cp" => (
             path_arg(args, "destination", false)?,
             Write::Copy {
