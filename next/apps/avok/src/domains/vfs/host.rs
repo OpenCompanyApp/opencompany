@@ -27,8 +27,17 @@ type Reply<T> = oneshot::Sender<Result<T, ShellError>>;
 
 /// Typed requests from the shell. Virtual paths and output limits are supplied
 /// by the executor. The async side alone owns the scoped actor and services.
-enum Request {
+pub(super) enum Request {
     Check(Reply<()>),
+    Sql(
+        String,
+        super::file_worker::OutputFormat,
+        usize,
+        Option<String>,
+        Reply<super::data_commands::SqlReply>,
+    ),
+    SqlSources(usize, Reply<vfs_shell::CommandOutput>),
+    Render(String, Vec<u8>, Reply<opencompany_render::RenderOutput>),
     Invoke(ToolCall, Reply<serde_json::Value>),
     Write(String, Write, Option<String>, Reply<Applied>),
     Stat(String, Reply<Entry>),
@@ -45,8 +54,8 @@ enum Request {
 
 /// Sync Filesystem adapter. Closing either end wakes the other and makes
 /// cancelled tools stop at their next filesystem or budget checkpoint.
-struct Bridge {
-    requests: mpsc::Sender<Request>,
+pub(super) struct Bridge {
+    pub(super) requests: mpsc::Sender<Request>,
     encrypter: Encrypter,
     workspace: String,
     agent: String,
@@ -58,19 +67,26 @@ struct Bridge {
 
 impl Bridge {
     fn call<T>(&self, request: impl FnOnce(Reply<T>) -> Request) -> Result<T, ShellError> {
-        let closed = || {
-            ShellError::new(
-                "internal_error",
-                "VFS execution was interrupted.",
-                json!([]),
-            )
-        };
-        let (send, receive) = oneshot::channel();
-        self.requests
-            .blocking_send(request(send))
-            .map_err(|_| closed())?;
-        receive.blocking_recv().map_err(|_| closed())?
+        call(&self.requests, request)
     }
+}
+
+pub(super) fn call<T>(
+    requests: &mpsc::Sender<Request>,
+    request: impl FnOnce(Reply<T>) -> Request,
+) -> Result<T, ShellError> {
+    let closed = || {
+        ShellError::new(
+            "internal_error",
+            "VFS execution was interrupted.",
+            json!([]),
+        )
+    };
+    let (send, receive) = oneshot::channel();
+    requests
+        .blocking_send(request(send))
+        .map_err(|_| closed())?;
+    receive.blocking_recv().map_err(|_| closed())?
 }
 
 impl Filesystem for Bridge {
@@ -276,6 +292,16 @@ impl Filesystem for Bridge {
         .map(|_| ())
     }
 
+    fn write_rendered(
+        &mut self,
+        path: &str,
+        bytes: Vec<u8>,
+        mime: String,
+        base: Option<String>,
+    ) -> Result<MutationResult, ShellError> {
+        self.write(path, Write::Rendered { bytes, mime, base })
+    }
+
     fn patch_text(
         &mut self,
         path: &str,
@@ -413,6 +439,22 @@ pub(super) async fn execute(
                     tool,
                 )?;
             }
+            let requests = bridge.requests.clone();
+            let sql = super::data_commands::Commands {
+                requests: &requests,
+                name: "sql",
+            };
+            let render = super::data_commands::Commands {
+                requests: &requests,
+                name: "render",
+            };
+            for command in [&sql, &render] {
+                registry.register(
+                    command.name,
+                    super::data_commands::help(command.name),
+                    command,
+                )?;
+            }
             vfs_shell::execute_with_options(
                 &mut bridge,
                 &input.command,
@@ -511,6 +553,81 @@ impl Run<'_, '_> {
             Request::Check(reply) => {
                 let _ = reply.send(binding);
             }
+            Request::Sql(statement, format, display, into, reply) => {
+                let result = match binding {
+                    Ok(()) => {
+                        Box::pin(super::data_commands::execute_sql(
+                            actor,
+                            statement,
+                            format,
+                            display,
+                            into.as_deref(),
+                            audit,
+                            deadline,
+                        ))
+                        .await
+                    }
+                    Err(error) => Err(error),
+                };
+                audit.record(
+                    actor,
+                    "sql",
+                    "/tables",
+                    start,
+                    result.as_ref().map(|_| None),
+                )?;
+                let _ = reply.send(result);
+            }
+            Request::SqlSources(display, reply) => {
+                let result = match binding {
+                    Ok(()) => {
+                        bounded(deadline, super::data_commands::sql_sources(actor, display)).await
+                    }
+                    Err(error) => Err(error),
+                };
+                audit.record(
+                    actor,
+                    "sql_sources",
+                    "/",
+                    start,
+                    result.as_ref().map(|_| None),
+                )?;
+                let _ = reply.send(result);
+            }
+            Request::Render(format, bytes, reply) => {
+                let result = match binding {
+                    Ok(()) if action.is_some() => {
+                        bounded(deadline, async {
+                            let settings = laravel::resolve::<crate::config::vfs::Settings>()
+                                .await
+                                .map_err(|error| super::mounts::domain_error("/files", error))?;
+                            let mut settings = (*settings).clone();
+                            let remaining =
+                                deadline.saturating_duration_since(tokio::time::Instant::now());
+                            settings.process.wall_time_ms = settings
+                                .process
+                                .wall_time_ms
+                                .min(remaining.as_millis() as u64);
+                            super::file_worker::render(settings, format, bytes).await
+                        })
+                        .await
+                    }
+                    Ok(()) => Err(not_writable("/files")),
+                    Err(error) => Err(error),
+                };
+                if let Err(error) = &result {
+                    audit.failure(
+                        actor,
+                        "render",
+                        "/files",
+                        start,
+                        Some("reversible_edit"),
+                        error,
+                    )?;
+                    write_failure.get_or_insert_with(|| error.clone());
+                }
+                let _ = reply.send(result);
+            }
             Request::Invoke(mut call, reply) => {
                 let can_park = standalone.as_deref() == Some(call.name.as_str());
                 let result = if let Err(error) = binding {
@@ -580,8 +697,10 @@ impl Run<'_, '_> {
                                 audit_key: None,
                                 change_set_id: Some(*change_set_id),
                             };
-                            if !matches!(path.split('/').nth(1), Some("docs" | "tables" | "lists"))
-                            {
+                            if !matches!(
+                                path.split('/').nth(1),
+                                Some("docs" | "tables" | "lists" | "files")
+                            ) {
                                 return Err(not_writable(&path));
                             }
                             let (applied, event) = prepare_write(actor, registry, input)

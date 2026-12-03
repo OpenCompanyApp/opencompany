@@ -227,6 +227,7 @@ pub(super) fn dispatch(cx: &mut CommandContext<'_, '_>) -> Result<Segment> {
                 has_stdin: false,
                 displaying,
                 stage,
+                redirects: None,
             };
             inner.run.glob_was_cut = false;
             let response = command.run(&mut inner)?;

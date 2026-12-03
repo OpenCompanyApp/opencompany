@@ -30,6 +30,13 @@ pub fn classify_effect(line: &str) -> Effect {
         let mut literal = command.literal.as_slice();
         while let Some((name, args)) = words.split_first() {
             let name = name.strip_prefix("/bin/").unwrap_or(name);
+            // Avok's app commands stage changes only after the same composed
+            // write preflight as built-in redirections.
+            if name == "render"
+                || name == "sql" && crate::SqlArgs::parse(args).is_ok_and(|sql| sql.into.is_some())
+            {
+                return Effect::Write;
+            }
             let Some((name, spec)) = registry.resolve(name) else {
                 break;
             };

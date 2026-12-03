@@ -116,8 +116,8 @@ impl SandboxError {
         }
     }
 
-    /// Whether the run consumed a resource budget (`cpu_time_ms`,
-    /// `max_address_space_bytes`, `max_output_bytes`). A retry only makes sense with a
+    /// Whether the request exceeded an input, output, memory, wall or CPU
+    /// limit. A retry only makes sense with a
     /// larger limit; everything else needs a different fix.
     pub fn is_budget(&self) -> bool {
         matches!(
@@ -126,6 +126,7 @@ impl SandboxError {
                 | Self::CpuLimit
                 | Self::MemoryLimit
                 | Self::OutputTooLarge { .. }
+                | Self::InputTooLarge { .. }
         )
     }
 

@@ -56,6 +56,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let stream_gateway = Gateway::new(database.to_string(), Peer::from_env(&env)?);
     let vault = Arc::new(config::vault::Vault::from_env(&env));
     let file_settings = config::files::FileSettings::from_env(&env);
+    let vfs_settings = config::vfs::Settings::from_env(&env);
     let provider_network = crate::domains::integrations::providers::provider_policy(&env)?;
     let ai_settings = crate::domains::integrations::providers::AiSettings::from_env(&env)?;
     let mcp = crate::domains::integrations::mcp::Mcp::from_env(&env, Arc::clone(&vault))?;
@@ -99,6 +100,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
                 .instance(memory_defaults)
                 .instance_as(vault)
                 .instance(file_settings)
+                .instance(vfs_settings)
                 .instance(telegram)
                 .instance(spa)
                 .instance(client_settings)

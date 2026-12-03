@@ -82,4 +82,6 @@ pub use error::{DocumentError, ExtractError};
 pub use hash::{EXTRACTOR_VERSION, cache_key, content_hash};
 pub use kind::{DocumentKind, Magic, sniff};
 pub use model::{Extraction, ExtractionBody, Output, Sheet, Warning};
-pub use sandbox::{Extractor, extract_in_sandbox, is_sandbox_invocation, run_sandbox_child};
+pub use sandbox::{
+    Extractor, extract_in_sandbox, is_sandbox_invocation, register_payload, run_sandbox_child,
+};

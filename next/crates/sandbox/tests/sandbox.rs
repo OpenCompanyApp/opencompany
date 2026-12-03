@@ -334,6 +334,19 @@ fn confined_child_cannot_touch_files_network_or_processes() {
     }
 }
 
+// Threaded renderers still run under the same file, network and process fence.
+#[cfg(target_os = "linux")]
+#[test]
+fn threaded_child_can_start_only_threads() {
+    let outcomes: Value = sandbox()
+        .run(selftest::CONFINE_THREADED, &Value::Null, &[], &limits())
+        .unwrap();
+    assert_eq!(outcomes["spawn_thread"], "allowed");
+    for attempt in ["open_root", "read_file", "write_file", "connect", "exec"] {
+        assert_eq!(outcomes[attempt], "PermissionDenied", "{attempt}");
+    }
+}
+
 // Rust opens everything with CLOEXEC, so the leak has to be manufactured the way a C
 // library would create it: a descriptor above the protocol pipes without the flag.
 #[test]

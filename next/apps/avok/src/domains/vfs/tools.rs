@@ -66,6 +66,9 @@ pub fn register_tools(
     mounts
         .register("/lists", super::lists::ListsMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/files", super::files::FilesMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
     // The change feed can stat every data mount. Register it last to keep
     // the registry it captures free of references back to the feed itself.
     let workspace = super::workspace::WorkspaceMount(mounts.clone());
@@ -183,6 +186,7 @@ impl Tool for ShellTool {
             .iter()
             .filter(|definition| {
                 definition.name != "vfs_exec"
+                    && !super::data_commands::NAMES.contains(&definition.name.as_str())
                     && vfs_shell::reference()
                         .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
             })

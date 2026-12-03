@@ -47,20 +47,10 @@ pub async fn execute(
     sources: Vec<Source>,
     limits: Limits,
 ) -> Result<QueryResult, Error> {
-    if sql.len() > MAX_SQL_BYTES {
-        return Err(Error::QuerySize);
-    }
-    let deadline = Instant::now()
-        .checked_add(limits.timeout)
-        .ok_or(Error::InvalidLimits)?;
-    let probe_rows = limits.max_rows.checked_add(1).ok_or(Error::InvalidLimits)?;
-    if limits.memory_bytes > isize::MAX as usize {
-        return Err(Error::InvalidLimits);
-    }
+    let (control, registration, probe_rows) = prepare(sql, limits)?;
+    let deadline = control.deadline;
     let sql = sql.to_owned();
     let runtime = tokio::runtime::Handle::try_current().map_err(|_| Error::Worker)?;
-    let (abort, registration) = AbortHandle::new_pair();
-    let control = Cancellation { deadline, abort };
     let _guard = CancelOnDrop(control.abort.clone());
 
     // A non-yielding parser or operator must not monopolize the deadline timer.
@@ -75,6 +65,37 @@ pub async fn execute(
         .map_err(|_| Error::Timeout)?
         .map_err(|_| Error::Worker)?
         .map_err(|_| Error::Timeout)?
+}
+
+/// Execute on the current thread of a disposable sandbox child. The caller
+/// must enforce the wall-clock deadline outside this process, since a decoder
+/// or operator may run synchronously. Tokio time must be enabled.
+pub async fn execute_in_worker(
+    sql: &str,
+    sources: Vec<Source>,
+    limits: Limits,
+) -> Result<QueryResult, Error> {
+    let (control, _, probe_rows) = prepare(sql, limits)?;
+    run(sql, sources, limits, probe_rows, control).await
+}
+
+/// Validate ceilings before constructing the engine or consulting a source.
+fn prepare(
+    sql: &str,
+    limits: Limits,
+) -> Result<(Cancellation, futures::future::AbortRegistration, usize), Error> {
+    if sql.len() > MAX_SQL_BYTES {
+        return Err(Error::QuerySize);
+    }
+    let deadline = Instant::now()
+        .checked_add(limits.timeout)
+        .ok_or(Error::InvalidLimits)?;
+    let probe_rows = limits.max_rows.checked_add(1).ok_or(Error::InvalidLimits)?;
+    if limits.memory_bytes > isize::MAX as usize {
+        return Err(Error::InvalidLimits);
+    }
+    let (abort, registration) = AbortHandle::new_pair();
+    Ok((Cancellation { deadline, abort }, registration, probe_rows))
 }
 
 /// Drop the future on deadline or caller cancellation, including pending producers.
@@ -346,6 +367,39 @@ fn read_statement(sql: &str, limits: Limits) -> Result<Statement, Error> {
         return Err(Error::ReadOnly);
     }
     Ok(Statement::Statement(statement))
+}
+
+/// Validate the statement without loading a source and collect potentially
+/// referenced catalog names. CTE aliases may appear in the set. This is a
+/// planning hint only, and every selected source still needs authorization.
+pub fn referenced_tables(sql: &str) -> Result<HashSet<String>, Error> {
+    if sql.len() > MAX_SQL_BYTES {
+        return Err(Error::QuerySize);
+    }
+    let Statement::Statement(statement) = read_statement(sql, Limits::default())? else {
+        return Err(Error::ReadOnly);
+    };
+    #[derive(Default)]
+    struct Names(HashSet<String>);
+    impl Visitor for Names {
+        type Break = ();
+
+        fn pre_visit_table_factor(&mut self, table: &TableFactor) -> ControlFlow<Self::Break> {
+            if let TableFactor::Table { name, .. } = table
+                && let Some(part) = name.0.last().and_then(|part| part.as_ident())
+            {
+                self.0.insert(if part.quote_style.is_none() {
+                    part.value.to_ascii_lowercase()
+                } else {
+                    part.value.clone()
+                });
+            }
+            ControlFlow::Continue(())
+        }
+    }
+    let mut names = Names::default();
+    let _ = statement.visit(&mut names);
+    Ok(names.0)
 }
 
 /// Deny mutations in subqueries as well as at the top level, and admit only

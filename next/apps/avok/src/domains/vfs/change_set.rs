@@ -26,6 +26,8 @@ pub(super) struct ChangeSet {
     pub run: Uuid,
     pub docs: PreparedDocuments,
     pub records: PreparedRecords,
+    #[serde(default)]
+    pub files: super::files::PreparedFiles,
     pub tools: BTreeMap<String, String>,
     pub mutations: Vec<EventEnvelope>,
 }
@@ -54,7 +56,8 @@ impl ChangeSet {
         if self.workspace != actor.scope().id() || self.run != actor.context.run.id {
             return Err(laravel::abort(404));
         }
-        actor
+        let mut objects = Vec::new();
+        let result = actor
             .scope()
             .serialize(async || {
                 if !actor.context.checkpoint().await? {
@@ -127,6 +130,7 @@ impl ChangeSet {
                     .for_run(actor.context.run.id, actor.causality());
                 Box::pin(self.docs.publish(&docs)).await?;
                 Box::pin(self.records.publish(actor)).await?;
+                Box::pin(self.files.publish(actor, &mut objects)).await?;
                 let count = self.mutations.len();
                 for mut event in self.mutations.drain(..) {
                     if let Some(payload) = event.payload.as_mut() {
@@ -147,7 +151,13 @@ impl ChangeSet {
                     json!({"id": self.id, "receipts": receipts}),
                 ))
             })
-            .await
+            .await;
+        if result.is_err() {
+            for object in objects {
+                object.discard().await;
+            }
+        }
+        result
     }
 
     async fn needs_delete_approval(&self, actor: &Binding<'_>) -> Result<bool> {

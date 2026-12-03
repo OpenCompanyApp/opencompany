@@ -462,7 +462,7 @@ async fn payload(
 
 /// Merge a bounded complete collection. Reusing the persisted keyset or
 /// issuing a token for invocation-local drafts could skip or duplicate rows.
-async fn staged_rows(
+pub(super) async fn staged_rows(
     actor: &Binding<'_>,
     view: &WorkspaceView,
     table: &DataTable,
@@ -630,7 +630,7 @@ fn csv_record<'a>(cells: impl IntoIterator<Item = &'a str>) -> Result<Vec<u8>, S
         .map_err(|_| ShellError::invalid("Table row could not be encoded as CSV."))
 }
 
-async fn resolve<'a>(
+pub(super) async fn resolve<'a>(
     view: &WorkspaceView,
     path: &str,
     relative: &'a str,
@@ -695,6 +695,11 @@ fn table_entry(path: &str, table: &DataTable, rest: &str, kind: FileKind) -> Ent
     item.metadata
         .insert("backend_type".into(), json!("data_table"));
     item.metadata.insert("backend_id".into(), json!(table.id));
+    if rest.is_empty() {
+        let relation =
+            opencompany_sql::table_name_for_path(&super::data_commands::table_path(table));
+        item.metadata.insert("sql_name".into(), json!(relation));
+    }
     item
 }
 

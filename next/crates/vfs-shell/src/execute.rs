@@ -512,7 +512,7 @@ impl Run<'_> {
                 .iter()
                 .map(|word| word.replace(STATUS_PLACEHOLDER, &self.session.last_status.to_string()))
                 .collect();
-            let redirects: Vec<_> = command
+            let mut redirects: Vec<_> = command
                 .redirections
                 .iter()
                 .cloned()
@@ -523,7 +523,7 @@ impl Run<'_> {
                     redirect
                 })
                 .collect();
-            let descriptor = Descriptors::resolve(&redirects);
+            let displaying = last && Descriptors::resolve(&redirects).shows_stdout();
             let input = match redirects.iter().rfind(|r| r.stream == Stream::Stdin) {
                 Some(r) if r.path == "/dev/null" => Ok(Vec::new()),
                 Some(r) => self.read(&r.path).map(|file| file.bytes),
@@ -578,8 +578,9 @@ impl Run<'_> {
                     has_stdin: i > 0
                         || command.stdin.is_some()
                         || redirects.iter().any(|r| r.stream == Stream::Stdin),
-                    displaying: last && descriptor.shows_stdout(),
+                    displaying,
                     stage: (group_index, i),
+                    redirects: Some(&mut redirects),
                 })
             });
             let (segment, mut error) = match result {
@@ -594,6 +595,7 @@ impl Run<'_> {
                 ),
             };
             self.budget.check_time()?;
+            let descriptor = Descriptors::resolve(&redirects);
             let delivery = descriptor.deliver(
                 &segment.stdout,
                 &segment.stderr,

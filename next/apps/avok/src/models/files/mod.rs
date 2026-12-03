@@ -10,16 +10,17 @@ use laravel::{
 pub use store::WorkspaceFileVersion;
 pub(crate) use store::{
     DiskChanges, FileFields, Filters, NewStoredFile, any_trashed, batch_trash, change_disk,
-    child_count, children, clear_trash, delete_disk, delete_item, detach, disk, disk_count, disks,
-    expired, insert_disk, insert_folder, insert_stored, item, items, mark_purge, move_item,
-    page_disks, page_files, preset, record_version, rename_trash, replace_storage, restore_root,
-    set_content_hash, set_purge_approval, sibling, used_bytes, version, versions,
+    child_count, children, clear_trash, delete_disk, delete_item, detach, directory_after, disk,
+    disk_count, disks, expired, insert_disk, insert_folder, insert_stored, item, items, mark_purge,
+    move_item, page_disks, page_files, preset, record_version, rename_trash, replace_storage,
+    restore_root, set_content_hash, set_purge_approval, sibling, used_bytes, version, versions,
 };
 
 use super::workspace_scope::{Direct, ScopedChanges, ScopedModel, WorkspaceOwned, WorkspaceScope};
 
 /// The file metadata needed by chat. Physical bytes belong to the configured disk.
 #[model(table = "workspace_files")]
+#[derive(Default)]
 pub struct WorkspaceFile {
     pub id: String,
     pub workspace_id: Uuid,

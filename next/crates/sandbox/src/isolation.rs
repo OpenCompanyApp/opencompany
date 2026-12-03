@@ -168,6 +168,7 @@ pub fn enter(
     limits: &Limits,
     expected_parent: i32,
     descriptors_closed: u32,
+    _threads: bool,
 ) -> Result<IsolationReport, IsolationFailure> {
     let mut report = IsolationReport {
         descriptors_closed,
@@ -225,7 +226,7 @@ pub fn enter(
     // Must be last: every earlier step needs syscalls the filter refuses.
     #[cfg(target_os = "linux")]
     {
-        crate::seccomp::install(rustix::process::getpid().as_raw_pid())
+        crate::seccomp::install(rustix::process::getpid().as_raw_pid(), _threads)
             .map_err(|e| IsolationFailure::new("syscall filter", EXIT_SYSCALL_FILTER, e))?;
         report.syscall_filter = true;
     }

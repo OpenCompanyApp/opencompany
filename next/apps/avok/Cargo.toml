@@ -36,8 +36,13 @@ net = { path = "../../crates/net" }
 opencompany-ai = { path = "../../crates/ai" }
 opencompany-authz = { path = "../../crates/authz" }
 opencompany-channels = { path = "../../crates/channels" }
+opencompany-extract = { path = "../../crates/extract" }
+opencompany-render = { path = "../../crates/render" }
+opencompany-sandbox = { path = "../../crates/sandbox" }
+opencompany-sql = { path = "../../crates/sql" }
 opencompany-stream = { path = "../../crates/stream" }
 percent-encoding = "2"
+rayon = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
 regex = "1"
 scraper = { version = "0.25", default-features = false }

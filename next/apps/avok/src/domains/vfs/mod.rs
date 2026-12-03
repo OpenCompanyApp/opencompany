@@ -7,8 +7,12 @@ mod catalog;
 mod change_set;
 mod changes;
 mod channels;
+mod data_commands;
 mod direct;
 mod docs;
+mod file_worker;
+pub mod file_worker_protocol;
+mod files;
 mod host;
 mod lists;
 mod mounts;
@@ -30,6 +34,7 @@ pub(super) struct Binding<'a> {
     context: &'a ToolContext<'a>,
     agent: &'a str,
     events: crate::domains::events::EventLog,
+    file_drafts: tokio::sync::Mutex<files::Drafts>,
     record_drafts: Option<tokio::sync::Mutex<records::Journal>>,
     drafts: tokio::sync::Mutex<crate::domains::docs::overlay::Drafts>,
     tools: tokio::sync::Mutex<BTreeMap<String, String>>,
@@ -51,6 +56,7 @@ impl<'a> Binding<'a> {
             context,
             agent,
             events,
+            file_drafts: Default::default(),
             record_drafts: tracking.then(Default::default),
             drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
                 context.scope,
@@ -194,6 +200,7 @@ impl<'a> Binding<'a> {
             run: self.context.run.id,
             docs: drafts.prepare(),
             records: records.prepare(),
+            files: std::mem::take(&mut *self.file_drafts.lock().await).prepare(),
             tools: std::mem::take(&mut *self.tools.lock().await),
             mutations,
         }

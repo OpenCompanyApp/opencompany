@@ -1,10 +1,16 @@
 //! Process entry point. Set the worker stack floor before starting Laravel's runtime.
 
+mod file_worker;
+
 use std::process::{Command, ExitCode};
 
 const MIN_STACK: usize = 8 * 1024 * 1024;
 
 fn main() -> ExitCode {
+    if opencompany_sandbox::is_child_invocation() {
+        file_worker::run();
+    }
+
     if !std::env::var("RUST_MIN_STACK")
         .ok()
         .and_then(|value| value.parse::<usize>().ok())

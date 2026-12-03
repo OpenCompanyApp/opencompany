@@ -78,7 +78,13 @@ fn probe(_args: &Value, _input: &[u8], _context: &ChildContext) -> Result<Value,
 /// Named payloads a host makes available to the sandbox.
 #[derive(Clone, Debug)]
 pub struct Registry {
-    payloads: BTreeMap<&'static str, PayloadFn>,
+    payloads: BTreeMap<&'static str, Handler>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Handler {
+    pub(crate) run: PayloadFn,
+    pub(crate) threads: bool,
 }
 
 impl Registry {
@@ -93,7 +99,26 @@ impl Registry {
 
     /// Adds a payload, replacing any earlier registration under the same name.
     pub fn register(&mut self, name: &'static str, payload: PayloadFn) -> &mut Self {
-        self.payloads.insert(name, payload);
+        self.payloads.insert(
+            name,
+            Handler {
+                run: payload,
+                threads: false,
+            },
+        );
+        self
+    }
+
+    /// Opt a trusted payload into same-process POSIX threads. The filter
+    /// keeps process creation, files, network and host access disabled.
+    pub fn register_threaded(&mut self, name: &'static str, payload: PayloadFn) -> &mut Self {
+        self.payloads.insert(
+            name,
+            Handler {
+                run: payload,
+                threads: true,
+            },
+        );
         self
     }
 
@@ -107,7 +132,7 @@ impl Registry {
         self.payloads.contains_key(name)
     }
 
-    pub(crate) fn get(&self, name: &str) -> Option<PayloadFn> {
+    pub(crate) fn get(&self, name: &str) -> Option<Handler> {
         self.payloads.get(name).copied()
     }
 }
@@ -135,8 +160,9 @@ mod tests {
         assert!(!registry.contains("echo"));
         registry.register("echo", echo);
         let found = registry.get("echo").unwrap();
+        assert!(!found.threads);
         assert_eq!(
-            found(
+            (found.run)(
                 &json!({"a": 1}),
                 &[],
                 &ChildContext {
