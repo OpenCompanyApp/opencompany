@@ -323,7 +323,7 @@ impl ShellTool {
         let id = changes.id;
         let items = changes.items();
         let approval_id = approval.as_ref().map(|row| row.id.clone());
-        match Box::pin(changes.publish(actor, self.events, call.review_required(), approval)).await
+        match Box::pin(changes.publish(actor, self.events, "vfs_exec", call.review_required(), approval)).await
         {
             Ok(Publication::NeedsApproval(changes)) => {
                 let frozen = FrozenShell {

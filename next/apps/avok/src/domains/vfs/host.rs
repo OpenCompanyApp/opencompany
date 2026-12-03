@@ -846,14 +846,14 @@ pub(super) async fn apply_write(
     .await
 }
 
-struct WriteInput<'a> {
-    path: &'a str,
-    operation: &'a Write,
-    mode: ExecutionMode,
-    class: &'a str,
-    item_key: Option<String>,
-    audit_key: Option<String>,
-    change_set_id: Option<laravel::str::Uuid>,
+pub(super) struct WriteInput<'a> {
+    pub(super) path: &'a str,
+    pub(super) operation: &'a Write,
+    pub(super) mode: ExecutionMode,
+    pub(super) class: &'a str,
+    pub(super) item_key: Option<String>,
+    pub(super) audit_key: Option<String>,
+    pub(super) change_set_id: Option<laravel::str::Uuid>,
 }
 
 /// A direct tool call commits its one operation and audit together.
@@ -879,7 +879,7 @@ async fn apply_single(
 }
 
 /// Obtain the same preview and audit evidence for a draft or direct write.
-async fn prepare_write(
+pub(super) async fn prepare_write(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     input: WriteInput<'_>,

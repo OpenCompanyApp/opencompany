@@ -5,6 +5,7 @@ mod agents;
 mod audit;
 mod catalog;
 mod change_set;
+mod code;
 mod changes;
 mod channels;
 mod direct;
@@ -18,9 +19,10 @@ mod tools;
 mod workspace;
 
 pub use tools::register_tools;
+pub(crate) use code::CodeStage;
 
 use crate::{domains::runtime::tools::ToolContext, models::workspace_scope::WorkspaceScope};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use vfs_shell::ShellError;
 
@@ -30,9 +32,22 @@ pub(super) struct Binding<'a> {
     context: &'a ToolContext<'a>,
     agent: &'a str,
     events: crate::domains::events::EventLog,
+    overlay: Arc<Overlay>,
+}
+
+/// Private mount state can be rebound to each independently authorized callback.
+pub(super) struct Overlay {
     record_drafts: Option<tokio::sync::Mutex<records::Journal>>,
     drafts: tokio::sync::Mutex<crate::domains::docs::overlay::Drafts>,
     tools: tokio::sync::Mutex<BTreeMap<String, String>>,
+}
+
+impl std::ops::Deref for Binding<'_> {
+    type Target = Overlay;
+
+    fn deref(&self) -> &Overlay {
+        &self.overlay
+    }
 }
 
 impl<'a> Binding<'a> {
@@ -51,12 +66,10 @@ impl<'a> Binding<'a> {
             context,
             agent,
             events,
-            record_drafts: tracking.then(Default::default),
-            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
-                context.scope,
-                tracking,
-            )),
-            tools: Default::default(),
+            overlay: context.staged_vfs.map_or_else(
+                || Arc::new(Overlay::new(context.scope, tracking)),
+                |stage| Arc::clone(&stage.overlay),
+            ),
         };
         binding.check()?;
         Ok(binding)
@@ -196,6 +209,16 @@ impl<'a> Binding<'a> {
             records: records.prepare(),
             tools: std::mem::take(&mut *self.tools.lock().await),
             mutations,
+        }
+    }
+}
+
+impl Overlay {
+    fn new(scope: &WorkspaceScope, tracking: bool) -> Self {
+        Self {
+            record_drafts: tracking.then(Default::default),
+            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(scope, tracking)),
+            tools: Default::default(),
         }
     }
 }

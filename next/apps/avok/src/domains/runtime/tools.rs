@@ -67,6 +67,7 @@ pub struct ToolContext<'a> {
     review_required: bool,
     grant_authorized: bool,
     authorized_class: ActionClass,
+    pub(crate) staged_vfs: Option<&'a crate::domains::vfs::CodeStage>,
 }
 
 impl<'a> ToolContext<'a> {
@@ -91,6 +92,7 @@ impl<'a> ToolContext<'a> {
             review_required: false,
             grant_authorized: false,
             authorized_class: ActionClass::Unknown,
+            staged_vfs: None,
         }
     }
 
@@ -107,6 +109,11 @@ impl<'a> ToolContext<'a> {
     /// A one-time grant is already consumed by the time the tool publishes.
     pub(crate) fn grant_authorized(&self) -> bool {
         self.grant_authorized
+    }
+
+    /// Approval that the guard deferred until private writes can be reviewed.
+    pub(crate) fn review_required(&self) -> bool {
+        self.review_required
     }
 
     /// Action class evaluated by the guard for this exact invocation.
@@ -157,6 +164,11 @@ pub trait Tool: Send + Sync {
         _: GateNotice,
     ) -> laravel::Result<()> {
         Ok(())
+    }
+
+    /// Only tools with a private VFS mount adapter can stage Code Mode writes.
+    fn stages_code_writes(&self) -> bool {
+        false
     }
 
     async fn execute(&self, context: &ToolContext<'_>, arguments: Value) -> laravel::Result<Value>;
@@ -320,6 +332,43 @@ impl RegistryCall<'_> {
             .is_some_and(|entry| entry.spec.action_class == ActionClass::Read)
     }
 
+    /// Invoke a callback under the original run, through the ordinary
+    /// registry preflight and durable execution claim. Each guest restart
+    /// uses the same slot and cannot repeat a claimed effect.
+    pub(crate) async fn invoke_code(
+        &self,
+        index: i32,
+        mut call: ToolCall,
+        stage: &crate::domains::vfs::CodeStage,
+    ) -> laravel::Result<Invocation> {
+        if !matches!(self.parent.surface, Surface::Provider)
+            || !(1..=50).contains(&index)
+            || call.name.starts_with("code_")
+            || call.name == "vfs_exec"
+        {
+            return Ok(rejected(&call, "The capability cannot run inside Code Mode."));
+        }
+        let sequence = self.parent.sequence
+            .checked_mul(64)
+            .and_then(|base| base.checked_add(index))
+            .ok_or_else(|| laravel::Error::msg("Code Mode callback sequence exceeded its limit."))?;
+        let context = ToolContext { staged_vfs: Some(stage), ..*self.guard.context };
+        let guard = ToolGuard { context: &context, ..*self.guard };
+        call.id = format!("code-{}-{sequence}", context.run.id);
+        Box::pin(self.registry.invoke_inner(
+            &guard,
+            CallSlot { surface: Surface::Code, sequence },
+            &call,
+            false,
+        )).await
+    }
+
+    /// The stable identity of the outer provider claim, independent of the
+    /// engine process identifier and bound to this run and tool position.
+    pub(crate) fn code_execution_id(&self) -> String {
+        format!("code-{}-{}", self.guard.context.run.id, self.parent.sequence)
+    }
+
     /// Combine the shell-local index with the provider slot. The run ID
     /// keeps persisted task-step IDs unique across runs of the same task.
     pub(crate) async fn invoke(
@@ -415,6 +464,7 @@ pub enum Surface {
     Provider,
     Vfs,
     Script,
+    Code,
 }
 
 impl Surface {
@@ -423,6 +473,7 @@ impl Surface {
             Self::Provider => "provider",
             Self::Vfs => "vfs",
             Self::Script => "script",
+            Self::Code => "code",
         }
     }
 }
@@ -475,6 +526,9 @@ struct PreflightPolicy<'a> {
     composed: Option<ComposedPolicy>,
     can_park: bool,
     stages_approval: bool,
+    code_callback: bool,
+    stageable: bool,
+    code_mutation: bool,
 }
 
 struct Entry {
@@ -666,6 +720,10 @@ impl ToolRegistry {
         let stages_approval = matches!(slot.surface, Surface::Provider)
             && entry.spec.source == ToolSource::BuiltIn
             && entry.executable.stages_approval(&call.arguments);
+        let code_callback = matches!(slot.surface, Surface::Code);
+        let stageable = code_callback && entry.executable.stages_code_writes();
+        let code_mutation = code_callback && (entry.spec.action_class != ActionClass::Read
+            || composed.is_some_and(|policy| !policy.preview && policy.class != ActionClass::Read));
         // Never hold the workspace lock during tool execution. Keep only the
         // live grant decision, optional consumption and execution claim atomic.
         let outcome = context
@@ -682,6 +740,9 @@ impl ToolRegistry {
                         composed,
                         can_park,
                         stages_approval,
+                        code_callback,
+                        stageable,
+                        code_mutation,
                     },
                 )
                 .await
@@ -808,6 +869,9 @@ impl ToolRegistry {
             composed,
             can_park,
             stages_approval,
+            code_callback,
+            stageable,
+            code_mutation,
         } = policy;
         let context = guard.context;
         let Some((run, task)) =
@@ -897,6 +961,16 @@ impl ToolRegistry {
                 .await?;
             return Ok(Preflight::Return(rejected(call, decision.reason_code)));
         }
+        if code_mutation && !stageable {
+            executable.gate_audit(context, call, GateNotice::Denied("no_staging_adapter")).await?;
+            return Ok(Preflight::Return(rejected(call, "no_staging_adapter")));
+        }
+        // Only a private write can be inspected before the human decides on
+        // the batch. A gated read would expose data while staging.
+        if code_callback && !code_mutation && decision.effect == Effect::ApprovalRequired {
+            executable.gate_audit(context, call, GateNotice::Denied("approval_required")).await?;
+            return Ok(Preflight::Return(rejected(call, "approval_required")));
+        }
         // Completed replays have no effect and never ask again or spend a grant.
         if let Some(prior) = runtime::existing_tool(context.scope, context.run.id, position).await?
         {
@@ -926,7 +1000,9 @@ impl ToolRegistry {
         // change the binding of a step that already asked a human.
         let prior = runtime::approval_for_position(context.scope, context.run.id, position).await?;
         let review_required =
-            stages_approval && prior.is_none() && decision.effect == Effect::ApprovalRequired;
+            ((stages_approval && position.name != "code_exec") || (stageable && code_mutation))
+                && prior.is_none()
+                && decision.effect == Effect::ApprovalRequired;
         let human_approved = if (decision.effect == Effect::ApprovalRequired && !review_required)
             || prior.is_some()
         {
@@ -1052,7 +1128,7 @@ fn success(call: &ToolCall, output: Value, surface: Surface) -> Invocation {
             Surface::Provider => {
                 json!({ "trust": "untrusted", "source": call.name, "data": output })
             }
-            Surface::Vfs | Surface::Script => output,
+            Surface::Vfs | Surface::Script | Surface::Code => output,
         },
         is_error: false,
     })

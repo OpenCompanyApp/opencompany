@@ -131,6 +131,10 @@ impl Tool for DirectTool {
         super::audit::tool_gate(context, self.events, call, class, notice).await
     }
 
+    fn stages_code_writes(&self) -> bool {
+        true
+    }
+
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
         Err(laravel::Error::msg(
             "VFS must execute inside the tool registry.",
@@ -483,7 +487,16 @@ impl DirectTool {
         } else {
             ExecutionMode::Apply
         };
-        let result = match args["idempotency_key"]
+        let result = if let Some(stage) = actor.context.staged_vfs {
+            if args["idempotency_key"].is_string() {
+                Err(shell_abort(ShellError::invalid(
+                    "Code Mode uses the runtime callback slot for replay. Omit idempotency_key.",
+                )))
+            } else {
+                stage.write(actor, mounts, &self.definition.name, &path, &operation, mode).await
+            }
+        } else {
+            match args["idempotency_key"]
             .as_str()
             .filter(|_| mode == ExecutionMode::Apply)
         {
@@ -504,6 +517,7 @@ impl DirectTool {
             )
             .await
             .map(|applied| applied.output),
+            }
         };
         if let Err(error) = &result
             && let Some(error) = error.downcast_ref::<ShellError>()
