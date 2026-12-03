@@ -51,101 +51,13 @@ jobs:
       - run: npm run api:types --workspace @opencompany/web
       - run: git diff --exit-code -- clients/web/src/api/schema.d.ts
 
-  smoke:
-    name: SPA Playwright smoke (PostgreSQL)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
-        env:
-          POSTGRES_USER: opencompany
-          POSTGRES_PASSWORD: opencompany
-          POSTGRES_DB: opencompany_e2e
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U opencompany -d opencompany_e2e"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      APP_ENV: testing
-      APP_URL: http://127.0.0.1:8000
-      SPA_BASE_PATH: /
-      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:8000
-      DB_CONNECTION: pgsql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 5432
-      DB_DATABASE: opencompany_e2e
-      DB_USERNAME: opencompany
-      DB_PASSWORD: opencompany
-      E2E_DB_DATABASE: opencompany_e2e
-      E2E_BASE_URL: http://127.0.0.1:8000
-      SESSION_DRIVER: file
-      CACHE_STORE: array
-      QUEUE_CONNECTION: sync
-      MAIL_MAILER: array
-      LOG_CHANNEL: stderr
-      BROADCAST_CONNECTION: reverb
-      REVERB_APP_ID: e2e
-      REVERB_APP_KEY: e2e-key
-      REVERB_APP_SECRET: e2e-fixture
-      REVERB_HOST: 127.0.0.1
-      REVERB_PORT: 8080
-      REVERB_SCHEME: http
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: '22.23.5'
-          cache: npm
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
-        with:
-          php-version: '8.4'
-          extensions: mbstring, xml, curl, dom, pdo_pgsql
-          tools: composer:v2
-          coverage: none
-      - name: Install backend
-        run: |
-          git init -q tmp/chatogrator
-          git -C tmp/chatogrator fetch -q --depth 1 https://github.com/OpenCompanyApp/chatogrator.git a2fe13415f5d1229a6c06a8ea04ddc3663c58b01
-          git -C tmp/chatogrator checkout -q --detach FETCH_HEAD
-          composer install --no-interaction --no-progress --prefer-dist
-          php -r 'file_put_contents(".env.testing", "APP_KEY=base64:".base64_encode(random_bytes(32)).PHP_EOL);'
-      - run: npm ci --workspace @opencompany/web --ignore-scripts
-      - run: npm run build --workspace @opencompany/web
-      - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
-      - name: Install the pinned mruby engine for the developer console
-        shell: bash
-        run: |
-          set -euo pipefail
-          bash scripts/install-ruby-engine.sh | sed -n '/^RUBY_ENGINE_\(BINARY\|SHA256\)=/p' >> "$GITHUB_ENV"
-      - name: Run smoke tests against Laravel and Reverb
-        run: |
-          php artisan reverb:start --host=127.0.0.1 --port=8080 > reverb.log 2>&1 &
-          reverb_pid=$!
-          php artisan serve --host=127.0.0.1 --port=8000 --no-reload > spa-server.log 2>&1 &
-          backend_pid=$!
-          trap 'kill "$backend_pid" "$reverb_pid" 2>/dev/null || true' EXIT
-          # Probe the static file before migrations. A Laravel route can
-          # query the database during app boot even for a public document.
-          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/spa.html" > /dev/null
-          npm run e2e --workspace @opencompany/web
-        # The suite is quiet on success. Keep backend diagnostics when it fails.
-      - name: Show backend logs on failure
-        if: failure()
-        run: |
-          for log in spa-server.log reverb.log; do
-            if [[ -f "$log" ]]; then tail -80 "$log"; fi
-          done
-          for context in clients/web/test-results/*/error-context.md; do
-            if [[ -f "$context" ]]; then tail -50 "$context"; fi
-          done
   smoke-rust:
     name: SPA Playwright smoke (Avok)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:
-        image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
         env:
           POSTGRES_USER: opencompany
           POSTGRES_PASSWORD: opencompany
@@ -162,15 +74,12 @@ jobs:
       SERVER_PORT: 8000
       QUEUE_CONNECTION: database
       # All browser contexts share one IP and most reuse the fixture owner.
-      # The PHP job clears its array cache at the end of each request.
       RATE_LIMIT_API_PER_MINUTE: 2400
       RATE_LIMIT_API_GUEST_PER_MINUTE: 600
       SPA_BASE_PATH: /
       VITE_SPA_BASE_PATH: /
       E2E_SPA_BASE_PATH: /
-      SPA_DIST_DIR: ${{ github.workspace }}/clients/web/.build
       E2E_BASE_URL: http://127.0.0.1:8000
-      E2E_SEED_CMD: cd next/apps/avok && ../../target/debug/avok e2e:seed
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
       CARGO_TERM_COLOR: always
@@ -182,13 +91,9 @@ jobs:
           node-version: '22.23.5'
           cache: npm
       - name: Toolchain
-        working-directory: next
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: next
       - name: Prepare the pinned Ruby engine
-        working-directory: next
         run: |
           if ! command -v rake >/dev/null; then
             sudo apt-get update
@@ -196,40 +101,30 @@ jobs:
           fi
           bash scripts/prepare-ruby-engine.sh --binary >> "$GITHUB_ENV"
       - name: Build Avok
-        working-directory: next
         run: cargo build --locked --package avok
       - run: npm ci --workspace @opencompany/web --ignore-scripts
-      # Build the standalone distribution without the PHP publishing step,
-      # which renames its entry document to spa.html in a full checkout.
-      - run: npm exec --workspace @opencompany/web -- vite build --outDir "$SPA_DIST_DIR"
+      - run: npm run build --workspace @opencompany/web
       - run: npm exec --workspace @opencompany/web -- playwright install --with-deps chromium
       - name: Prepare the Avok database
-        working-directory: next/apps/avok
         run: |
           app_key="base64:$(openssl rand -base64 32)"
           echo "::add-mask::$app_key"
           echo "APP_KEY=$app_key" >> "$GITHUB_ENV"
           export APP_KEY="$app_key"
-          ../../target/debug/avok migrate --force
-          ../../target/debug/avok e2e:seed
+          target/debug/avok migrate --force
+          echo "$GITHUB_WORKSPACE/target/debug" >> "$GITHUB_PATH"
       - name: Run smoke tests against Avok
         run: |
-          (
-            cd next/apps/avok
-            exec ../../target/debug/avok queue:work
-          ) > avok-queue.log 2>&1 &
+          avok queue:work > avok-queue.log 2>&1 &
           queue_pid=$!
-          (
-            cd next/apps/avok
-            exec ../../target/debug/avok serve
-          ) > avok-server.log 2>&1 &
+          avok serve > avok-server.log 2>&1 &
           backend_pid=$!
           trap 'kill "$backend_pid" "$queue_pid" 2>/dev/null || true' EXIT
 
           curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 "$E2E_BASE_URL/up" > /dev/null
           curl --fail --silent --show-error "$E2E_BASE_URL/index.html" > /dev/null
           kill -0 "$queue_pid"
-          # Global setup calls e2e:seed again through E2E_SEED_CMD.
+          # Global setup runs avok e2e:seed once for both color schemes.
           npm run e2e --workspace @opencompany/web -- --reporter=line,json
       - name: Show Avok logs on failure
         if: failure()

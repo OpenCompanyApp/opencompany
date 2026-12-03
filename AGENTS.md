@@ -1,6 +1,6 @@
-# OpenCompany Repo Guide
+# OpenCompany repository guide
 
-`AGENTS.md` is the canonical instruction file. `CLAUDE.md` contains only `@AGENTS.md`; never copy rules into it.
+`AGENTS.md` is canonical. `CLAUDE.md` contains only `@AGENTS.md`.
 
 ## Product Direction
 
@@ -13,35 +13,161 @@
 - Data sovereignty (pillar 11, `docs/planning/data-sovereignty.md`) is a product invariant. Every new primitive or app record must be exportable through object downloads and the round-trippable `.ocarchive`, which has a CI round-trip test. Self-hosted installs send no telemetry and have no remotely flippable flags or egress switches. Never add phone-home code. Agents can never change backup or mirror destinations or export credentials.
 - Do not add per-app integration packages, a visual flow builder, or new Automations; use connections, routines, triggers and the workspace event log.
 
-## Local
+## Rust workspace
 
-- Local URL: `http://opencompany.test`
-- Ngrok URL: `https://your-subdomain.ngrok-free.dev` for Telegram webhooks and external integrations; set up your own with `ngrok http 80`
-- Use `http://opencompany.test` for local navigation and testing.
-- Stack: Laravel 12, Vue 3, Vue Router, Vite, Tailwind CSS v4, Reka UI
+- `apps/avok` is the Laravel application. `crates/*` are framework-free libraries. Use the toolchain pinned in `rust-toolchain.toml`, Rust 1.99 as the minimum, edition 2024, and AGPL-3.0-only. Inherit the workspace package fields and
+  lints. Pin Laravel for Rust and its directly imported core crate exactly to 0.1.4 in the workspace.
+  Framework upgrades get a dedicated PR, an UPGRADE.md review and the full suite. Keep one reqwest
+  0.13 and one sqlx 0.9. The framework enables `serde_json/arbitrary_precision` throughout the graph.
+  Test JSON parsing crates with their normal features and with that feature.
+- `src/app.rs` assembles the application. Put HTTP adapters in `src/http/handlers`, middleware in
+  `src/http/middleware`, domain services in `src/domains`, persistence in `src/models`, typed config
+  in `src/config`, and commands and schedules in `src/console`. The SPA lives in `clients/web`.
+  Document module ownership, public contracts, non-trivial functions, and invariants in rustdoc.
+  Propagate input-dependent failures and keep secrets out of errors and logs.
 
-## Workspace
+## API and workspace scope
 
-- OpenCompany is multi-workspace. Scope queries correctly.
-- `ResolveV1Workspace` resolves the path workspace ID through caller membership and binds it as `currentWorkspace` for the request.
-- `workspace()` returns the current `Workspace`.
-- Models with `workspace_id` should use `forWorkspace()`.
-- Related models should be scoped through the relation, typically with `whereHas(...)`.
-- Humans belong to workspaces through `workspace_members`. Agents have a direct `workspace_id`.
+- Start from `api/openapi/areas/<area>.yaml` and the API v1 conventions. Each spec area owns its
+  `src/routes/api_v1/<area>.rs` and `src/http/handlers/api_v1/<area>/` files. Add one module and one
+  entry in the route registry. Use the shared error envelope, cursor metadata, string IDs and
+  snake_case wire names. Use `/api/v1/workspaces/{workspace}/...` with the workspace ID from the
+  path, authorized before the handler builds a scope.
+- Put persistence for each area in `src/models/<area>/`. Area repositories accept an authorized
+  `&WorkspaceScope` and return rows or domain results. Handlers and domains call those repositories.
+  Keep query builders and persistence execution inside `models/`.
+- Declare ownership on the ORM model. Use `ScopedModel<Owner = Direct>` with `WorkspaceOwned` for a
+  direct workspace column. For a child, use `ScopedModel<Owner = Through<Parent>>` with
+  `OwnedThrough<Parent>` and the non-null foreign key to a directly owned parent's primary key.
+  The child predicate uses an owner-filtered parent subquery. The foreign key must exist in the schema.
+- `scope.query::<M>()` exposes scoped reads, filtering and pagination. Use scoped `find`, `create`,
+  `update` and `delete` for record operations. Scope inserts supply the owner and an explicit key.
+  Child inserts lock the matching parent in the insert transaction. Changes cannot assign the key
+  or owner. These repository writes skip ORM lifecycle hooks. Domain services own side effects,
+  write policy and trash behavior.
+- `tests/scope_boundary.rs` permits ORM declarations and typed query expressions in model modules.
+  It rejects native constructors, raw drivers, raw SQL and unscoped relation loads in area code.
+  Call `WorkspaceScope::create`, `WorkspaceScope::update` and `WorkspaceScope::delete` using
+  associated-function syntax in repositories so the audit can distinguish the scope helpers
+  from generated model methods. Keep global access in `models/global_tables.rs`,
+  with a reason and a fixed operation for each reviewed table. Migrations and test fixture setup
+  may use raw SQL. Copy the two-workspace test pattern in `tests/workspace_scope.rs` for new repositories.
 
-## Runtime
+In `models/workspaces/`, a disk declares its owner through the generated typed column.
 
-- Main runtime agent class: `app/Agents/OpenCompanyAgent.php`
-- Identity/system-prompt content is assembled from identity files and agent config, not from a static hardcoded prompt.
+```rust
+impl ScopedModel for WorkspaceDisk {
+    type Owner = Direct;
+}
+impl WorkspaceOwned for WorkspaceDisk {
+    const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
+}
+let disk = scope.find::<WorkspaceDisk>(disk_id).await?;
+```
 
-## Commenting Style
+In `models/tables/`, a saved view declares ownership through its table.
 
-- Prefer extensive comments that explain intent, contracts, invariants, ownership, and side effects; avoid comments that merely restate syntax.
-- Add class-level docblocks for services, jobs, agents, tools, controllers, policies, runtime components, and other important models. State what the code owns, what it does not own, and any workspace/security/package boundary.
-- Add method docblocks for non-trivial public methods and complex private methods. Cover input shape, return meaning, failure behavior, network/LLM/tool side effects, workspace scope, and secret-handling expectations where relevant.
-- Place short invariant comments before rules that must not be reordered or bypassed, especially permission order, workspace scoping, approvals, provider/model resolution, MCP normalization, queue failure handling, and external mutations.
-- Leave agent-oriented breadcrumbs when code is intentionally app-local instead of package-owned, or when a future coding agent might otherwise “simplify” away an important boundary.
-- In tests, comment the scenario/regression being protected rather than each assertion.
+```rust
+impl ScopedModel for DataTableView {
+    type Owner = Through<DataTable>;
+}
+impl OwnedThrough<DataTable> for DataTableView {
+    const PARENT_KEY: Column<Self, Uuid> = Self::table_id;
+}
+let views = scope.query::<DataTableView>()
+    .filter(DataTableView::table_id.eq(table_id))
+    .get().await?;
+```
+
+## Schema and tests
+
+- Use forward-only migrations in `apps/avok/database/migrations`. The first migration uses
+  `database/baseline/initial.sql`, DDL cleaned from a fresh PHP migration run. An independent
+  schema-only dump and historical migration rows live under `apps/avok/tests/fixtures`. Keep this baseline frozen after release. Never add a Laravel auto-load dump in
+  `database/schema`.
+- On a fresh database the baseline installs the full schema. On a PHP database it checks the
+  catalog and exact migration-name set, then adds Rust's `web_*` runtime tables and history row
+  in the same transaction. PHP's history IDs and batches retain their original values. PostgreSQL's
+  extension versions and table ownership can vary by installation. Never point PHP and Avok
+  migration commands at the same live database during development.
+- Use `#[laravel::test]` for application tests. `app::testing::create` enables parallel database
+  copies, rollback per test, and sync queues. Use the scratch database helper in `tests/support`
+  for real commits, queue visibility across connections, and migration fixtures. Every checkout
+  needs its own PostgreSQL base ending in `_test`. Use a PostgreSQL role with CREATEDB and
+  permission to install pgvector and pg_trgm in the test databases. The database tests in CI use PostgreSQL with pgvector.
+
+## Local development
+
+- Use `dev wt up` for a new worktree and `dev up` to initialize the root registration.
+  `dev run --bg` starts Avok, the queue worker and the scheduler. Use `dev url` to find the
+  checkout's URL. The SPA build publishes to `public/` and Avok serves it there by default.
+- Run Cargo from the repository root. On rz use `CARGO_TARGET_DIR=$HOME/.cache/oc-next-target`,
+  `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0` and prefix heavy commands with `nice -n 10`.
+  Run one Cargo command at a time and leave the shared cache intact. Put Ruby and Rake on PATH
+  and run `bash scripts/prepare-ruby-engine.sh` before the first build.
+- CI runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
+  and `cargo test --workspace --all-targets --locked`. Tests read the process `DATABASE_URL`
+  first, then `.env.testing` and `.env` in `apps/avok`. Use a separate test database ending in
+  `_test` and serialize database-heavy runs on a shared dev box.
+- In production supervise `avok serve`, the desired number of `avok queue:work` processes, and one
+  `avok schedule:work` process. The native worker commands handle queue restart, retries and
+  shutdown. The scheduler launches `schedule:run` subprocesses. See
+  [Self-hosting Avok](README.md#self-hosting-avok).
+
+## Workspace events and realtime
+
+Append with `EventLog` in the same workspace transaction as the domain change. Use
+`append_current` for scoped repositories that already entered a Laravel transaction.
+`AppendedEvent::inserted` is true for a new event and false for a retry that returns the original ID and cursor.
+Add a namespaced event type with an explicit governing `EventAudience`, preserved on deletion. Generic
+`workspace.event` subscriptions select that exact type. For a specialized feed, stamp its
+`EventRoute` from trusted record IDs and extend the route mapping in `domains/events/replay.rs`
+when adding a new route. Keep raw inputs and secrets in the private payload and put only safe
+invalidation references or bounded summaries in `public_payload`. Publish typing, display-safe
+reply previews and presence through `Gateway` after the relevant authorization check.
+
+During the rollback window, the `allocate_php_workspace_event_position` insert trigger
+fills a missing position using the same workspace counter row that `EventLog` locks.
+PHP rows keep their private payload and no trusted stream audience. Avok still
+supplies its own position and audience. Remove the fallback trigger in a reviewed
+forward migration after the rollback window closes.
+
+Keep SSE connections and their command POSTs on the same Avok process. Replicas use the
+same PostgreSQL event log. To forward volatile updates between processes, configure
+`REALTIME_PEERS` with comma-separated internal HTTPS origins and provision the same separate
+`REALTIME_PEER_KEY` on those peers. Restrict the forwarding route to the private network.
+
+## Worker and test stacks
+
+- Laravel Rust 0.1.4 builds its own Tokio runtime inside `Application::run`. Avok starts with
+  a `RUST_MIN_STACK` floor of 8 MiB before the framework starts its workers. The binary applies
+  the same floor to HTTP, queue and scheduler commands and preserves higher operator settings.
+  On Unix it uses process replacement so supervisors retain their normal signal handling.
+- `.cargo/config.toml` and Rust CI set `RUST_MIN_STACK=8388608` for test threads. Framework
+  request and database wrappers can copy large future states in debug builds. Continue boxing
+  large futures at the source, particularly when passing storage work into a transaction.
+
+## Runtime ownership
+
+- The application owns the agent loop, identity prompt assembly, run control and tool policy in
+  `apps/avok/src/domains/runtime`. Resolve the prompt from identity files and agent configuration.
+- The provider and model catalogs, wire formats, prompt caching, embeddings, and usage and cost
+  accounting are app-owned. Keep catalog data and capability lists out of handlers and tools.
+  Codex OAuth, credentials, and the OpenAI-compatible gateway stay in Avok.
+- Deep connectors belong in Avok's domains. Generic reach uses the Rust MCP client, API manifests,
+  SKILL.md skills and inbound webhooks. Explain the ownership in connector code so it stays
+  app-local. The archived integration package repository is read-only.
+- The [Bowerbird boundary](docs/planning/bowerbird-boundary.md) keeps business automation in
+  OpenCompany and software delivery in Bowerbird. Use only the ComputerProvider driver, the deep
+  connection, the shared mruby engine and the shared CLI crates across that boundary.
+
+## Commenting style
+
+- Use rustdoc on modules, important types and non-trivial functions. Explain ownership, contracts,
+  failure behavior, side effects, workspace scope and secret handling.
+- Document the invariants immediately before code that enforces permission order, workspace scope,
+  approvals, provider or model resolution, MCP normalization, queue failure handling or external
+  mutations. In tests, explain the scenario or regression being protected.
 
 ## UI
 
@@ -54,18 +180,7 @@
 
 - Vue Router owns UI paths. The SPA is served at `/` and workspace navigation uses the slug from the current user's memberships.
 - The API uses workspace IDs. Generate the TypeScript client from `api/openapi/` and use the shared API client instead of building paths in components. Run `npm run api:bundle` and `npm run api:types --workspace @opencompany/web` after a coordinated contract change.
-- Laravel serves the built entry document for browser deep links. Signed email and Telegram links, calendar feeds, webhook receivers, the AI Gateway and broadcasting retain their server routes.
-
-## Runtime Ownership
-
-- OpenCompany owns its AI runtime in `app/Domain/Ai`, `app/Ai`, `config/ai.php`, and the provider/model catalogs.
-- Do not reintroduce Prism, Prism Relay, Prism Server, or Prism Codex as runtime dependencies.
-- Provider transport behavior, model metadata, prompt caching, cost accounting, Codex OAuth, embeddings, and the OpenAI-compatible gateway are app-owned.
-- The integration package system is being deleted and the `../integrations` repository is archived read-only (Phase 0 nuclear cleanup). Do not add code to it, depend on new packages from it, or patch it. Old package source may be read only to mine code for native connectors.
-- Deep connectors (storage mounts such as Google Drive and OneDrive, mailboxes, calendars) are app-owned under `app/Domain/Connections/`. Generic reach goes through the rebuilt MCP client on `laravel/mcp`, API manifests, SKILL.md skills and inbound webhooks. Leave a breadcrumb comment in connector code stating that it is intentionally app-owned and not a package, so future agents do not "extract" it back into a package.
-- Bowerbird boundary (`docs/planning/bowerbird-boundary.md`): OpenCompany owns business automation (routines, events, approvals, agent work); Bowerbird owns software delivery and heavy durable pipelines. Bowerbird is reached only through the `ComputerProvider` driver, the Bowerbird deep connection, the shared mruby engine (Bowerbird owns the guest, OpenCompany owns host bindings and permissions) and shared CLI crates. Self-hosted OpenCompany must never require a Bowerbird account. Aya is discontinued.
-- Do not patch `vendor/` for durable fixes.
-- Avoid hardcoding provider IDs, model IDs, API formats, URLs, capabilities, auth modes, or runtime support lists outside the app-owned provider/model catalogs or config.
+- Avok serves the built entry for browser deep links. Signed email and Telegram links, calendar feeds, webhook receivers, the AI Gateway and the realtime stream use dedicated server routes.
 
 ## Working Notes
 

@@ -1,115 +1,86 @@
 # syntax=docker/dockerfile:1.6
 
-ARG RUNTIME_PLATFORM=linux/amd64
+ARG AVOK_BINARY=source-binary
 
-# Install the released, architecture-specific engine archive. The checksum is
-# for the complete provenance-bearing release artifact, before extraction.
-FROM --platform=$RUNTIME_PLATFORM debian:bookworm-slim AS ruby_engine
-ARG TARGETARCH
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
-RUN case "$TARGETARCH" in \
-      amd64) engine_arch=amd64; engine_sha256=3c4b1d629d4813b5ffa977fc1559844c58ea94ffd391a6ffce9e7ac0b016605c ;; \
-      arm64) engine_arch=arm64; engine_sha256=5d52067f4f25301925cdf92507fbadc11e987ac2c8ea3cd347ac81b7fd7691ad ;; \
-      *) echo "Unsupported Ruby engine architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac \
-    && engine_archive="bowerbird-ruby-engine-v0.1.0-rc.1-linux-${engine_arch}.tar.gz" \
-    && curl -fsSL "https://github.com/OpenCompanyApp/bowerbird-ruby-engine/releases/download/v0.1.0-rc.1/${engine_archive}" \
-      -o "/tmp/${engine_archive}" \
-    && echo "${engine_sha256}  /tmp/${engine_archive}" | sha256sum -c - \
-    && mkdir -p /engine \
-    && tar -xzf "/tmp/${engine_archive}" -C /tmp \
-    && install -m 0555 "/tmp/bowerbird-ruby-engine-v0.1.0-rc.1-linux-${engine_arch}/bin/ruby-engine" /engine/ruby-engine
-
-# --- Stage 1: Composer dependencies ---
-FROM --platform=$RUNTIME_PLATFORM composer:2 AS composer
-WORKDIR /app
-COPY composer.json composer.lock ./
-# Provide the Chatogrator source as a clean archive context, never a sibling
-# checkout with its Git metadata, credentials, dependency cache, or build output:
-# docker build --build-context chatogrator=/path/to/chatogrator-archive -t opencompany .
-# (The integration package system and its path repositories were deleted.)
-# This path repository is intentionally preferred by Composer when it is
-# present. A named source context keeps its locked install independent of a
-# mutable VCS fallback and keeps local/CI dependency resolution identical.
-COPY --from=chatogrator / ./tmp/chatogrator
-RUN composer install --no-dev --no-interaction --no-scripts --prefer-dist --ignore-platform-reqs
-
-# --- Stage 2: Build the static SPA ---
 FROM node:22.23.4-alpine AS spa
-WORKDIR /app
+WORKDIR /src
 COPY package.json package-lock.json ./
 COPY clients/web/package.json ./clients/web/package.json
-RUN npm ci --workspace @opencompany/web --ignore-scripts
+RUN npm ci --workspace @opencompany/web --ignore-scripts --no-audit --no-fund
 COPY clients/web ./clients/web
-# The front controller selects the Laravel publication layout in the shared build.
-COPY public/index.php ./public/index.php
-RUN npm run build --workspace @opencompany/web
+COPY public ./public
+# The SPA and its assets share Avok's root URL.
+RUN VITE_SPA_BASE_PATH=/ npm run build --workspace @opencompany/web
 
-# --- Stage 3: Production image ---
-# PHP 8.4.27 (CVE-2026-109618 / CVE-2026-109619)
-FROM --platform=$RUNTIME_PLATFORM dunglas/frankenphp:1.13.2-php8.4@sha256:0de5a32944f72c13b45d183e8e6c53546b8172cec21cc8599e24b12e0661506d
+FROM rust:1.100.0-trixie AS rust-build
+WORKDIR /src
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY .cargo ./.cargo
+COPY apps ./apps
+COPY crates ./crates
+COPY scripts/prepare-ruby-engine.sh ./scripts/prepare-ruby-engine.sh
+# The VFS embeds its language-neutral command reference at compile time.
+COPY tests/conformance ./tests/conformance
+RUN apt-get update && apt-get install -y --no-install-recommends git jq ruby rake \
+    && rm -rf /var/lib/apt/lists/*
+RUN bash scripts/prepare-ruby-engine.sh
+RUN cargo build --locked --release -p avok --bin avok
 
-# BuildKit executes independent stages in parallel. Make the memory-intensive
-# native PHP extension layer wait for Vite, keeping the 4 GiB ARM qualification
-# VM within its cgroup limit without changing the final runtime footprint.
-COPY --from=spa /app/public/spa.html /tmp/spa-build-ready
+FROM scratch AS source-binary
+COPY --from=rust-build /src/target/release/avok /avok
 
-# System deps + PHP extensions
+# CI sets AVOK_BINARY=prebuilt and provides a named build context containing /avok.
+FROM ${AVOK_BINARY} AS selected-binary
+
+FROM debian:trixie-slim AS runtime-base
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq-dev \
-    libstdc++6 \
-    supervisor \
-    curl \
-    # SVG to PNG rendering for the built-in render_svg tool
-    librsvg2-bin \
-    # psql: `artisan migrate` loads the squashed baseline
-    # (database/schema/pgsql-schema.sql) on a fresh database
-    postgresql-client \
-    && docker-php-ext-install pdo_pgsql pgsql pcntl \
-    && pecl install redis && docker-php-ext-enable redis \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+    ca-certificates curl libgcc-s1 tini \
+    && rm -rf /var/lib/apt/lists/*
 
-# Distrust the compromised eMudhra (emSign) roots for outbound TLS
-RUN sed -i '/emSign/d' /etc/ca-certificates.conf \
-    && rm -f /usr/share/ca-certificates/mozilla/emSign* /etc/ssl/certs/*emSign* \
-    && update-ca-certificates
+# Avok does not yet embed the engine guest. Ship the same checksum-pinned,
+# native release and keep it outside writable storage.
+FROM runtime-base AS mruby
+ARG TARGETARCH
+RUN set -eu; \
+    case "$TARGETARCH" in \
+      amd64) sha256=3c4b1d629d4813b5ffa977fc1559844c58ea94ffd391a6ffce9e7ac0b016605c ;; \
+      arm64) sha256=5d52067f4f25301925cdf92507fbadc11e987ac2c8ea3cd347ac81b7fd7691ad ;; \
+      *) echo "Unsupported Ruby engine architecture: $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    release=bowerbird-ruby-engine-v0.1.0-rc.1-linux-$TARGETARCH; \
+    cd /tmp; \
+    curl -fsSL "https://github.com/OpenCompanyApp/bowerbird-ruby-engine/releases/download/v0.1.0-rc.1/$release.tar.gz" -o engine.tar.gz; \
+    echo "$sha256  engine.tar.gz" | sha256sum -c -; \
+    tar -xzf engine.tar.gz "$release/bin/ruby-engine" "$release/LICENSE" "$release/NOTICE"; \
+    install -m 0555 "$release/bin/ruby-engine" /usr/local/bin/ruby-engine; \
+    install -D -m 0444 "$release/LICENSE" /usr/local/share/licenses/ruby-engine/LICENSE; \
+    install -D -m 0444 "$release/NOTICE" /usr/local/share/licenses/ruby-engine/NOTICE; \
+    sha256sum /usr/local/bin/ruby-engine > /usr/local/share/ruby-engine.sha256
 
-# Ruby executes in disposable OS-contained subprocesses, not a PHP extension.
-COPY --from=ruby_engine /engine/ruby-engine /usr/local/bin/ruby-engine
-ENV RUBY_ENGINE_BINARY=/usr/local/bin/ruby-engine
-RUN chmod 0555 /usr/local/bin/ruby-engine \
-    && sha256sum /usr/local/bin/ruby-engine > /usr/local/share/ruby-engine.sha256
-
-# PHP config for production
-RUN echo "memory_limit=512M" > /usr/local/etc/php/conf.d/memory.ini \
-    && printf 'expose_php=Off\nsession.upload_progress.enabled=0\n' > /usr/local/etc/php/conf.d/security.ini \
-    && echo "opcache.enable=1" > /usr/local/etc/php/conf.d/opcache.ini \
-    && echo "opcache.memory_consumption=256" >> /usr/local/etc/php/conf.d/opcache.ini \
-    && echo "opcache.max_accelerated_files=20000" >> /usr/local/etc/php/conf.d/opcache.ini \
-    && echo "opcache.validate_timestamps=0" >> /usr/local/etc/php/conf.d/opcache.ini
-
+# Trixie's glibc supports both the source build and the Ubuntu 24.04 CI build.
+FROM runtime-base AS runtime
+LABEL org.opencontainers.image.source="https://github.com/OpenCompanyApp/opencompany" \
+      org.opencontainers.image.licenses="AGPL-3.0-only"
+ENV APP_ENV=production APP_DEBUG=false APP_BASE_PATH=/app \
+    SERVER_HOST=0.0.0.0 SERVER_PORT=8000 TRUSTED_HOSTS=127.0.0.1 \
+    SPA_DIST_DIR=/app/public SPA_BASE_PATH=/ \
+    RUBY_ENGINE_BINARY=/usr/local/bin/ruby-engine
 WORKDIR /app
-COPY . .
-COPY --from=composer /app/vendor ./vendor
-COPY --from=spa /app/public/app-assets ./public/app-assets
-COPY --from=spa /app/public/spa.html /app/public/telegram.html ./public/
+RUN groupadd --system --gid 10001 avok \
+    && useradd --system --uid 10001 --gid avok --no-create-home avok \
+    && install -d -o avok -g avok /app/storage /app/storage/app \
+       /app/storage/app/private /app/storage/app/public /app/storage/logs
+COPY --chmod=0555 --from=selected-binary /avok /usr/local/bin/avok
+COPY --from=mruby /usr/local/bin/ruby-engine /usr/local/bin/ruby-engine
+COPY --from=mruby /usr/local/share/ruby-engine.sha256 /usr/local/share/ruby-engine.sha256
+COPY --from=mruby /usr/local/share/licenses/ruby-engine /usr/local/share/licenses/ruby-engine
+COPY --chmod=0444 LICENSE.md /usr/local/share/licenses/avok/LICENSE.md
+COPY --from=spa /src/public /app/public
+COPY --chmod=0555 docker/start-avok.sh /usr/local/bin/start-avok
 
-# Docker configs
-COPY docker/Caddyfile /etc/caddy/Caddyfile
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-
-# Laravel setup
-RUN rm -f bootstrap/cache/*.php \
-    && php artisan package:discover --ansi \
-    && php artisan route:cache \
-    && chmod -R 775 storage bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
-
-COPY docker/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-EXPOSE 8000 8080
-
-ENTRYPOINT ["/entrypoint.sh"]
-CMD ["supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+USER avok
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=5 \
+    CMD curl --fail --silent --show-error --noproxy '*' "http://127.0.0.1:${SERVER_PORT}/up" || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["/usr/local/bin/start-avok"]

@@ -19,7 +19,7 @@ identical files.
 
 - `php` is what PHP produced.
 - Rust expectations for recorded PHP defects live in
-  `next/crates/channels/tests/fixtures/discord/expected_fix.json`. Overrides
+  `crates/channels/tests/fixtures/discord/expected_fix.json`. Overrides
   are keyed by case name. Objects merge key by key and other values replace
   the corresponding recorded value.
 - `dispatched` is keyed by the Chatogrator handler that fired. An absent key
@@ -54,6 +54,8 @@ parse list; PHP never set it. The `mention` case under `markdown` in
   neutral operation.
 
 ## Regenerating
+
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
 
 `RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`
 

@@ -209,6 +209,9 @@ It is aimed at teams and companies, not individuals.
     - Later, a Rust backend gradually replaces PHP behind the unchanged `/api/v1` contract, one
       piece at a time; no big-bang rewrite. Phase 0 writes governance conformance vectors that
       both implementations must pass.
+
+    Implementation note (GIN-2889, 2026-12-03): Avok on Laravel for Rust now serves
+    the versioned API following the [backend cutover](planning/laravel-rust-rewrite.md#cutover).
   - Still open: whether the web client leaves this repository.
 - **Telegram** is the first external surface. Slack, X and others are later entry points into the
   same conversations.

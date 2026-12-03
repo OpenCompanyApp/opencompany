@@ -1,37 +1,9 @@
-# CI for the Laravel for Rust rewrite in next/ (GIN-2776).
-#
-# GitHub-hosted runners on purpose: this repository is public, so Actions minutes are free
-# (owner decision, 2026-12-02; see docs/planning/laravel-rust-rewrite.md, "CI").
-# Actions are pinned by full SHA with a version comment. The toolchain comes from
-# next/rust-toolchain.toml through rustup, which the runner image ships.
-name: Rust (next)
+name: Rust
 
 on:
   push:
     branches: [main]
   pull_request:
-    paths:
-      - 'next/**'
-      - 'app/**'
-      - 'bootstrap/**'
-      - 'config/**'
-      - 'database/**'
-      - 'routes/**'
-      - 'public/**'
-      - 'resources/**'
-      - 'storage/**'
-      - 'lang/**'
-      - 'artisan'
-      - 'composer.*'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - 'docker/**'
-      - 'clients/web/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'tests/conformance/**'
-      - 'api/openapi/**'
-      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -58,7 +30,7 @@ jobs:
     services:
       postgres:
         # pgvector on the PostgreSQL major the app targets.
-        image: pgvector/pgvector:pg18
+        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -70,29 +42,12 @@ jobs:
     env:
       # Test databases are numbered copies of this base; the base name ends in _test on purpose.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/avok_ci_test
-    defaults:
-      run:
-        working-directory: next
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Detect workspace members
-        id: members
-        run: |
-          # Any member manifest under apps/ or crates/ means there is something to check.
-          if find apps crates -mindepth 2 -maxdepth 2 -name Cargo.toml 2>/dev/null | grep -q .; then
-            echo "any=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "any=false" >> "$GITHUB_OUTPUT"
-          fi
       - name: Toolchain
-        if: steps.members.outputs.any == 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: steps.members.outputs.any == 'true'
-        with:
-          workspaces: next
       - name: Prepare the pinned Ruby engine
-        if: steps.members.outputs.any == 'true'
         run: |
           if ! command -v rake >/dev/null; then
             sudo apt-get update
@@ -100,13 +55,10 @@ jobs:
           fi
           bash scripts/prepare-ruby-engine.sh --binary >> "$GITHUB_ENV"
       - name: cargo fmt
-        if: steps.members.outputs.any == 'true'
         run: cargo fmt --all --check
       - name: cargo clippy
-        if: steps.members.outputs.any == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: cargo test
-        if: steps.members.outputs.any == 'true'
         run: cargo test --workspace --all-targets --locked
 
   self-host-image:
@@ -118,14 +70,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Toolchain
-        working-directory: next
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: next
           key: avok-release
       - name: Compile the release binary
-        working-directory: next
         run: |
           if ! command -v rake >/dev/null; then
             sudo apt-get update
@@ -134,105 +83,35 @@ jobs:
           bash scripts/prepare-ruby-engine.sh
           cargo build --locked --release -p avok --bin avok
           install -D -m 0555 target/release/avok "$RUNNER_TEMP/avok-binary/avok"
-      - name: Upload the Avok binary for the PHP rollback rehearsal
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: avok-rollback-binary
-          path: ${{ runner.temp }}/avok-binary/avok
-          if-no-files-found: error
-          retention-days: 1
       - name: Package the CI binary and SPA
         run: |
-          docker buildx build --load --file next/Dockerfile --tag "$AVOK_IMAGE" \
+          docker buildx build --load --file Dockerfile --tag "$AVOK_IMAGE" \
             --build-arg AVOK_BINARY=prebuilt \
             --build-context prebuilt="$RUNNER_TEMP/avok-binary" .
       - name: Execute mruby offline as the runtime user
-        run: timeout 30s python3 next/docker/smoke-mruby.py "$AVOK_IMAGE"
+        run: timeout 30s python3 docker/smoke-mruby.py "$AVOK_IMAGE"
       - name: Start the self-host stack and wait for health
         run: |
           umask 077
           {
             printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)"
             printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-          } > next/.env
-          docker compose --env-file next/.env -f next/compose.yaml up --no-build --wait --wait-timeout 120
+          } > .env
+          docker compose --env-file .env -f compose.yaml up --no-build --wait --wait-timeout 120
       - name: Check migration reentry, SPA delivery and authenticated API
         run: |
-          docker compose --env-file next/.env -f next/compose.yaml exec -T avok avok migrate --force
-          python3 next/docker/smoke-http.py http://127.0.0.1:8000
+          docker compose --env-file .env -f compose.yaml exec -T avok avok migrate --force
+          python3 docker/smoke-http.py http://127.0.0.1:8000
       - name: Show container diagnostics
         if: failure()
         run: |
-          if [ -f next/.env ]; then
-            docker compose --env-file next/.env -f next/compose.yaml logs --no-color
+          if [ -f .env ]; then
+            docker compose --env-file .env -f compose.yaml logs --no-color
           fi
       - name: Remove the disposable stack
         if: always()
         run: |
-          if [ -f next/.env ]; then
-            docker compose --env-file next/.env -f next/compose.yaml down --volumes
-            rm -f next/.env
+          if [ -f .env ]; then
+            docker compose --env-file .env -f compose.yaml down --volumes
+            rm -f .env
           fi
-
-  # Delete this job and the binary handoff when the PHP rollback window closes.
-  php-rollback-image:
-    name: PHP production image rollback after Avok takeover
-    needs: self-host-image
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: avok_rollback_ci
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d avok_rollback_ci"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: avok-rollback-binary
-          path: ${{ runner.temp }}/avok-binary
-      - name: Prepare the locked PHP image dependency
-        run: |
-          # Match ci.yml's named build context using the pin in composer.lock.
-          ref=$(jq -er '.packages[] | select(.name == "opencompany/chatogrator") | .source.reference' composer.lock)
-          git init -q "$RUNNER_TEMP/chatogrator-source"
-          git -C "$RUNNER_TEMP/chatogrator-source" fetch -q --depth 1 https://github.com/OpenCompanyApp/chatogrator.git "$ref"
-          mkdir -p "$RUNNER_TEMP/chatogrator-context"
-          git -C "$RUNNER_TEMP/chatogrator-source" archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/chatogrator-context"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      - name: Build the PHP production image from this checkout
-        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
-        with:
-          context: .
-          platforms: linux/amd64
-          build-args: RUNTIME_PLATFORM=linux/amd64
-          build-contexts: chatogrator=${{ runner.temp }}/chatogrator-context
-          load: true
-          tags: opencompany:rollback-ci
-          cache-from: type=gha,scope=php-rollback-image
-          cache-to: type=gha,scope=php-rollback-image,mode=max,ignore-error=true
-      - name: Rehearse PHP to Avok to PHP against one database
-        env:
-          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          chmod +x "$RUNNER_TEMP/avok-binary/avok"
-          python3 next/ci/php-image-rollback.py opencompany:rollback-ci "$RUNNER_TEMP/avok-binary/avok"
-      - name: Summarize the rollback gate
-        if: always()
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          if [ "$JOB_STATUS" = success ]; then
-            result="PASS — the PHP production image booted and ran API reads, writes and a queue job after Avok adoption. Avok resumed with increasing event positions."
-          else
-            result="FAIL — the rollback rehearsal did not pass. See the failed step for details."
-          fi
-          echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"

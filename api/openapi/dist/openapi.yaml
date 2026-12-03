@@ -24,7 +24,7 @@ tags:
   - name: Invitations
     description: Invitation lookup and membership claim.
   - name: Realtime
-    description: Reverb subscription authorization for the PHP backend.
+    description: Workspace event stream and cursor-based replay.
   - name: Account
     description: Personal sessions and credentials, inbox, and workspace search.
   - name: Telegram Mini App
@@ -62,7 +62,6 @@ paths:
       operationId: listAccountSessions
       tags:
         - Account
-      x-implementation: avok
       summary: List the caller's active browser sessions
       description: Requires a human browser session and the default database session store.
       parameters:
@@ -103,7 +102,6 @@ paths:
       operationId: revokeAccountSession
       tags:
         - Account
-      x-implementation: avok
       summary: Sign out an active browser session
       description: Requires a human browser session and the default database session store. Revocation also invalidates the account's remember-me credentials.
       parameters:
@@ -137,7 +135,6 @@ paths:
       operationId: listPersonalAccessTokens
       tags:
         - Account
-      x-implementation: avok
       summary: List the caller's personal token metadata in this workspace
       description: Requires a human browser session.
       parameters:
@@ -177,7 +174,6 @@ paths:
       operationId: issuePersonalAccessToken
       tags:
         - Account
-      x-implementation: avok
       summary: Issue a personal access token in this workspace
       description: Requires a human browser session with workspace write access. An idempotency key is reserved for 24 hours on a successful issue. Reusing the key returns 409. A lost secret must be revoked and replaced.
       parameters:
@@ -256,7 +252,6 @@ paths:
       operationId: revokePersonalAccessToken
       tags:
         - Account
-      x-implementation: avok
       summary: Revoke one of the caller's personal tokens
       description: Requires a human browser session. A token can be revoked after its owner loses workspace write access.
       parameters:
@@ -3400,7 +3395,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required.
           content:
             application/json:
               schema:
@@ -4944,7 +4939,6 @@ paths:
           $ref: '#/components/schemas/Id'
     put:
       operationId: replaceMcpToolApprovals
-      x-implementation: avok
       summary: Approve exact definitions from the current MCP tool listing
       tags:
         - Integrations
@@ -4999,7 +4993,6 @@ paths:
           $ref: '#/components/schemas/Id'
     post:
       operationId: beginMcpOAuthAuthorization
-      x-implementation: avok
       summary: Start an MCP OAuth authorization in the current browser session
       tags:
         - Integrations
@@ -5038,7 +5031,6 @@ paths:
   /mcp/oauth/callback:
     get:
       operationId: completeMcpOAuthAuthorization
-      x-implementation: avok
       summary: Complete an MCP OAuth authorization in its original browser session
       tags:
         - Integrations
@@ -7121,58 +7113,9 @@ paths:
           $ref: '#/components/responses/RateLimited'
         default:
           $ref: '#/components/responses/Error'
-  /realtime/auth:
-    post:
-      operationId: authorizeRealtime
-      x-error-codes:
-        - unauthenticated
-        - forbidden
-        - not_found
-        - validation_failed
-        - csrf_mismatch
-        - rate_limited
-      summary: Authorize a private or presence subscription
-      description: |
-        Available with the reverb realtime driver. Clients using the stream driver follow its protocol and do not call this operation.
-      x-realtime-driver: reverb
-      tags:
-        - Realtime
-      parameters:
-        - $ref: '#/components/parameters/Csrf'
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/RealtimeAuthInput'
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RealtimeAuthInput'
-      responses:
-        '200':
-          description: Pusher authorization signature and, for presence channels, JSON-encoded member data.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RealtimeAuthorization'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-        '419':
-          $ref: '#/components/responses/Error'
-        '422':
-          $ref: '#/components/responses/Error'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        default:
-          $ref: '#/components/responses/Error'
   /workspaces/{workspace}/stream:
     get:
       operationId: openWorkspaceStream
-      x-implementation: avok
       x-error-codes:
         - unsupported_version
         - invalid_frame
@@ -7226,7 +7169,6 @@ paths:
   /workspaces/{workspace}/stream/{connection_id}/commands:
     post:
       operationId: commandWorkspaceStream
-      x-implementation: avok
       x-error-codes:
         - invalid_frame
         - frame_too_large
@@ -7282,7 +7224,6 @@ paths:
   /workspaces/{workspace}/events:
     get:
       operationId: replayWorkspaceEvents
-      x-implementation: avok
       x-error-codes:
         - unauthenticated
         - forbidden
@@ -7631,7 +7572,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required.
           content:
             application/json:
               schema:
@@ -8355,7 +8296,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required.
           content:
             application/json:
               schema:
@@ -10844,14 +10785,13 @@ paths:
       security:
         - sessionCookie: []
       x-decision-quorum:
-        x-implementation: avok
         description: Company purge, exposure widening and spend above the threshold require two approvers. Exposure widening requires an admin as one of the approvers. A trash proposal requires one approver.
       x-error-codes:
         - conflict
         - approval_self_resolution_forbidden
         - approval_agent_cannot_resolve
         - approval_role_required
-      description: Records one eligible human's decision and returns the updated approval even when it is still open. Avok returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. PHP always uses required_approvals of 1. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
+      description: Records one eligible human's decision and returns the updated approval even when it is still open. The server returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
       parameters:
         - $ref: '#/components/parameters/Csrf'
       requestBody:
@@ -11927,7 +11867,7 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: opencompany-session
+      name: avok_session
       description: Same-origin browser session. The installation can override the cookie name.
   parameters:
     DownloadGrantActor:
@@ -15672,37 +15612,7 @@ components:
             $ref: '#/components/schemas/ChatApprovalCard'
         meta:
           $ref: '#/components/schemas/CursorMeta'
-    ReverbConfig:
-      type: object
-      additionalProperties: false
-      required:
-        - driver
-        - key
-        - host
-        - port
-        - scheme
-        - auth_endpoint
-      properties:
-        driver:
-          type: string
-          const: reverb
-        key:
-          type: string
-        host:
-          type: string
-        port:
-          type: integer
-          minimum: 1
-          maximum: 65535
-        scheme:
-          type: string
-          enum:
-            - http
-            - https
-        auth_endpoint:
-          type: string
-          format: uri-reference
-    StreamConfig:
+    RealtimeConfig:
       type: object
       additionalProperties: false
       required:
@@ -15715,15 +15625,6 @@ components:
         url:
           type: string
           format: uri-reference
-    RealtimeConfig:
-      oneOf:
-        - $ref: '#/components/schemas/ReverbConfig'
-        - $ref: '#/components/schemas/StreamConfig'
-      discriminator:
-        propertyName: driver
-        mapping:
-          reverb: '#/components/schemas/ReverbConfig'
-          stream: '#/components/schemas/StreamConfig'
     ClientConfig:
       type: object
       additionalProperties: false
@@ -18180,32 +18081,6 @@ components:
             - away
             - busy
             - offline
-    RealtimeAuthInput:
-      type: object
-      additionalProperties: false
-      required:
-        - socket_id
-        - channel_name
-      properties:
-        socket_id:
-          type: string
-          maxLength: 100
-          pattern: ^[0-9]+\.[0-9]+$
-        channel_name:
-          type: string
-          maxLength: 200
-          pattern: ^(private|presence)-[a-zA-Z0-9_.-]+$
-    RealtimeAuthorization:
-      type: object
-      additionalProperties: false
-      required:
-        - auth
-      properties:
-        auth:
-          type: string
-        channel_data:
-          type: string
-          description: JSON-encoded presence member data.
     StreamId:
       description: Case-sensitive, opaque identifier used in routing and correlation.
       maxLength: 128
@@ -23593,156 +23468,3 @@ components:
         created_at:
           $ref: '#/components/schemas/Timestamp'
 x-stability: beta
-x-realtime:
-  transport: pusher
-  authorization: POST /api/v1/realtime/auth
-  description: |
-    Reverb frames used by the SPA. Topic templates omit the private- or presence- prefix, which the Pusher client supplies on the wire. Event names are exact wire names. The SPA adapter maps them to typed topics.
-  channels:
-    chat.{id}:
-      kind: private
-      access: Workspace participant allowed by channel.read
-      events:
-        channel.typing:
-          fields:
-            - 'channel_id: string'
-            - 'user_id: string'
-            - 'is_typing: boolean'
-          description: Treat as transient state and expire a typing indicator after five seconds if no stop or refresh arrives.
-        message.created:
-          fields:
-            - 'channel_id: string'
-            - 'message_id: string'
-          description: A durable message is available through GET on the channel's messages collection or the message ID.
-        message.updated:
-          fields:
-            - 'channel_id: string'
-            - 'message_id: string'
-          description: Refetch the message and any filtered views of the history.
-        message.deleted:
-          fields:
-            - 'channel_id: string'
-            - 'message_id: string'
-          description: Remove the message and invalidate previews and history.
-        message.stream.start:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-        message.text.start:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-            - 'message_id: string'
-        message.text.delta:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-            - 'message_id: string'
-            - 'delta: string'
-        message.text.end:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-            - 'message_id: string'
-        message.stream.end:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-        message.stream.failed:
-          fields:
-            - 'id: string'
-            - 'invocation_id: string'
-            - 'run_id: string'
-            - 'channel_id: string'
-            - 'agent_id: string'
-          description: Terminal failure. A durable error message may follow.
-    workspace.{id}.agents:
-      kind: private
-      access: Workspace participant
-      events:
-        agent.status.updated:
-          fields:
-            - 'id: string'
-            - 'status: string or null'
-            - 'current_task: string or null'
-          description: Patch the matching agent in the workspace roster and detail cache. Refetch on reconnect.
-        agent.updated:
-          fields:
-            - 'id: string'
-          description: Invalidate the affected agent and its workspace roster. The record may have been deleted.
-    workspace.{id}.tasks:
-      kind: private
-      access: Workspace participant
-      events:
-        task.updated:
-          description: Invalidate task queries and refetch through the caller-scoped API.
-          fields:
-            - 'refresh: true'
-    workspace.{id}.approvals:
-      kind: private
-      access: Workspace participant
-      events:
-        approval.updated:
-          description: Invalidate approval queries and refetch through the caller-scoped API.
-          fields:
-            - 'refresh: true'
-    workspace.{id}.online:
-      kind: presence
-      access: Workspace participant
-      member_fields:
-        - id
-        - name
-        - presence
-      events:
-        pusher_internal:subscription_succeeded:
-          description: Initial presence membership snapshot.
-        pusher_internal:member_added:
-          description: Member joined.
-        pusher_internal:member_removed:
-          description: Member left.
-        person.presence_updated:
-          fields:
-            - 'user: {id, name, presence}'
-          description: The signed-in person changed their presence state.
-    notifications.{userId}:
-      kind: private
-      access: The user with the exact ID
-      events:
-        notification.created:
-          fields:
-            - 'notification: InboxNotification as defined in the v1 schemas'
-    task.{id}:
-      kind: private
-      access: Participant in the task workspace who can see the task, including channel.read for channel-bound work
-      events:
-        task.updated:
-          description: Invalidate task queries and refetch through the caller-scoped API.
-          fields:
-            - 'refresh: true'
-    App.Models.User.{id}:
-      kind: private
-      access: The user with the exact ID
-      events: {}
-      description: Framework notification channel; application notifications use notifications.{userId}.
-  stream_v1:
-    protocol: opencompany.stream/v1
-    websocket_subprotocol: opencompany.stream.v1
-    stream: GET /api/v1/workspaces/{workspace}/stream
-    commands: POST /api/v1/workspaces/{workspace}/stream/{connection_id}/commands
-    replay: GET /api/v1/workspaces/{workspace}/events
-    contract: docs/architecture/realtime-stream-protocol.md

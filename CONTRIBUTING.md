@@ -69,8 +69,8 @@ Contribution rules that follow from the direction:
 - **Core primitives only.** Do not add new object kinds, generic pages or nested containers. New
   product areas are add-on apps declared as manifests over the core primitives, with no storage of
   their own.
-- **No new per-app integration packages.** The integration package system is being deleted. Deep
-  connectors are few, native and app-owned under `app/Domain/Connections/`; everything else goes
+- **No new per-app integration packages.** Deep connectors are few, native and
+  app-owned in Avok's domain modules; everything else goes
   through the generic tier (MCP servers, API manifests, skills, signed webhooks). See
   [docs/planning/connections-events-routines.md](docs/planning/connections-events-routines.md).
 - **Routines, not flows.** Automation is Connections → Events → Triggers → Routines → Runs, with

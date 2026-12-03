@@ -25,13 +25,13 @@ tags:
   - name: Invitations
     description: Invitation lookup and membership claim.
   - name: Realtime
-    description: Reverb subscription authorization for the PHP backend.
+    description: Workspace event stream and cursor-based replay.
 components:
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: opencompany-session
+      name: avok_session
       description: Same-origin browser session. The installation can override the cookie name.
   parameters:
     DownloadGrantActor:

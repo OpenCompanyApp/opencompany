@@ -15,6 +15,14 @@ an implementation claim, and no dates or estimates are given.
 **Priority rule:** Phases may overlap, but Phase 0 security and authorization work always takes
 priority over new surfaces.
 
+## Backend cutover
+
+GIN-2889 completes the [R0–R7 rewrite track](planning/laravel-rust-rewrite.md).
+Avok now owns the backend, workspace stream and self-host image. Phase 1
+backend work continues on Avok. The rollback-window compatibility triggers
+and PHP-only tables have a separate reviewed migration after the window.
+The repository rename is tracked separately.
+
 ## Phase overview
 
 | Phase | Focus | Design docs |
@@ -90,7 +98,7 @@ These items block credible enterprise positioning and should precede broad new p
     [CONTRIBUTING.md](../CONTRIBUTING.md). The owner is the sole author of the existing code, so
     contributor authority is not in question and counsel review is a confirmation step, not a
     blocker. **2026-11-02:** AGPL files committed on `feat/vfs`; first Apache-2.0 path notice
-    (`resources/code-docs/`); counsel review and the release cutover remain.
+    (`apps/avok/code-docs/`); counsel review and the release cutover remain.
 12. Fix the cross-workspace credential singleton bug so credentials can never resolve across
     workspaces. **Done 2026-11-02 (app-side):** package client singletons are rebound per
     resolution and the resolver fails closed without a workspace; the package-level fix goes away
@@ -160,12 +168,9 @@ Architecture reference: [Agent Run Queue Control Plane](architecture/agent-run-q
 
 #### Testing and CI
 
-- Add focused PHP tests to CI, then frontend build/type checks and browser smoke coverage.
-  **Done 2026-11-02** except browser smoke: one `ci.yml` runs the parallel backend suite with the
-  pinned mruby engine, a PostgreSQL/pgvector job (non-blocking until first green), PHPStan over a
-  checked-in baseline, typecheck/build and the production-image smoke.
-- Remove the stale `prism-codex` clone from CI when dependency installation no longer needs it.
-  **Done 2026-11-02.**
+- Rust CI runs formatting, Clippy, PostgreSQL/pgvector tests and the self-host image smoke.
+  SPA CI checks types, unit tests, the build and Avok Playwright in both color schemes.
+  The API contract workflow checks the lint and bundle freshness.
 - Replace the vault's unchecked feature-test map with generated route/test evidence plus a smaller manual checklist.
 
 ### Nuclear cleanup

@@ -366,14 +366,14 @@ The current checkout documents and implements one logical runtime above Laravel'
   insertion.
 
 See [agent-run-queue-control-plane.md](agent-run-queue-control-plane.md) and
-[`IdempotentToolExecutor.php`](../../app/Domain/AgentRuntime/Application/IdempotentToolExecutor.php).
+[`IdempotentToolExecutor.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Domain/AgentRuntime/Application/IdempotentToolExecutor.php).
 
 This is already a strong equivalent to Cloudflare OS's crash-aware action machinery for tool calls
 performed inside an active run. It should be extended, not replaced.
 
 ### Permissions
 
-[`OpenCompanyPermissionEvaluator`](../../app/Agents/Runtime/Permissions/OpenCompanyPermissionEvaluator.php)
+[`OpenCompanyPermissionEvaluator`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Runtime/Permissions/OpenCompanyPermissionEvaluator.php)
 enforces checks in a deliberate order:
 
 1. workspace boundary;
@@ -451,11 +451,11 @@ Material gaps found in the current checkout:
 Relevant files:
 
 - [`McpServerController.php`](../../app/Http/Controllers/Api/McpServerController.php)
-- [`ManageMcpServers.php`](../../app/Domain/Integrations/Application/ManageMcpServers.php)
-- [`McpClient.php`](../../app/Services/Mcp/McpClient.php)
-- [`McpToolProvider.php`](../../app/Services/Mcp/McpToolProvider.php)
-- [`McpRuntime.php`](../../app/Services/Mcp/McpRuntime.php)
-- [`McpPermissionEvaluator.php`](../../app/Services/Mcp/McpPermissionEvaluator.php)
+- [`ManageMcpServers.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Domain/Integrations/Application/ManageMcpServers.php)
+- [`McpClient.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/Mcp/McpClient.php)
+- [`McpToolProvider.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/Mcp/McpToolProvider.php)
+- [`McpRuntime.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/Mcp/McpRuntime.php)
+- [`McpPermissionEvaluator.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/Mcp/McpPermissionEvaluator.php)
 
 These conclusions cover the application layer only. A deployment may have separate egress controls,
 but none were verified in this investigation and infrastructure controls would not replace URL and
@@ -482,9 +482,9 @@ This already resembles Cloudflare OS's asynchronous action queue, but there is a
 
 Relevant files:
 
-- [`ApprovalWrappedTool.php`](../../app/Agents/Tools/System/ApprovalWrappedTool.php)
-- [`ApprovalExecutionService.php`](../../app/Services/ApprovalExecutionService.php)
-- [`ApprovalRequest.php`](../../app/Models/ApprovalRequest.php)
+- [`ApprovalWrappedTool.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Tools/System/ApprovalWrappedTool.php)
+- [`ApprovalExecutionService.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/ApprovalExecutionService.php)
+- [`ApprovalRequest.php`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Models/ApprovalRequest.php)
 
 ### Automations
 

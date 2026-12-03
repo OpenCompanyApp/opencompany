@@ -21,7 +21,7 @@ Avok and the standalone Vue client were built from `1f6aad38c4bb96d992ebac62bfd1
 
 ### Schema and history changes
 
-The baseline migration `2026_12_02_000000_adopt_php_schema` adds seven runtime tables and its history row. The [runtime DDL](../../next/apps/avok/database/baseline/runtime.sql) defines their indexes and the two sequences for jobs and failed jobs.
+The baseline migration `2026_12_02_000000_adopt_php_schema` adds seven runtime tables and its history row. The [runtime DDL](../../apps/avok/database/baseline/runtime.sql) defines their indexes and the two sequences for jobs and failed jobs.
 
 | Baseline tables |
 | --- |

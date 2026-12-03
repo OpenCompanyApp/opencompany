@@ -3125,26 +3125,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/realtime/auth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Authorize a private or presence subscription
-         * @description Available with the reverb realtime driver. Clients using the stream driver follow its protocol and do not call this operation.
-         */
-        post: operations["authorizeRealtime"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/workspaces/{workspace}/stream": {
         parameters: {
             query?: never;
@@ -4595,7 +4575,7 @@ export interface paths {
         put?: never;
         /**
          * Record one human approval decision
-         * @description Records one eligible human's decision and returns the updated approval even when it is still open. Avok returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. PHP always uses required_approvals of 1. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
+         * @description Records one eligible human's decision and returns the updated approval even when it is still open. The server returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
          */
         post: operations["decideWorkApproval"];
         delete?: never;
@@ -6254,30 +6234,12 @@ export interface components {
             data: components["schemas"]["ChatApprovalCard"][];
             meta: components["schemas"]["CursorMeta"];
         };
-        ReverbConfig: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            driver: "reverb";
-            key: string;
-            host: string;
-            port: number;
-            /** @enum {string} */
-            scheme: "http" | "https";
-            /** Format: uri-reference */
-            auth_endpoint: string;
-        };
-        StreamConfig: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
+        RealtimeConfig: {
+            /** @constant */
             driver: "stream";
             /** Format: uri-reference */
             url: string;
         };
-        RealtimeConfig: components["schemas"]["ReverbConfig"] | components["schemas"]["StreamConfig"];
         ClientConfig: {
             app_name: string;
             version: string;
@@ -7031,15 +6993,6 @@ export interface components {
         PresenceUpdate: {
             /** @enum {string} */
             presence: "online" | "away" | "busy" | "offline";
-        };
-        RealtimeAuthInput: {
-            socket_id: string;
-            channel_name: string;
-        };
-        RealtimeAuthorization: {
-            auth: string;
-            /** @description JSON-encoded presence member data. */
-            channel_data?: string;
         };
         /** @description Case-sensitive, opaque identifier used in routing and correlation. */
         StreamId: string;
@@ -11822,7 +11775,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -15402,41 +15355,6 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    authorizeRealtime: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
-                "X-XSRF-TOKEN": components["parameters"]["Csrf"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/x-www-form-urlencoded": components["schemas"]["RealtimeAuthInput"];
-                "application/json": components["schemas"]["RealtimeAuthInput"];
-            };
-        };
-        responses: {
-            /** @description Pusher authorization signature and, for presence channels, JSON-encoded member data. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RealtimeAuthorization"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            419: components["responses"]["Error"];
-            422: components["responses"]["Error"];
-            429: components["responses"]["RateLimited"];
-            default: components["responses"]["Error"];
-        };
-    };
     openWorkspaceStream: {
         parameters: {
             query?: {
@@ -15820,7 +15738,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -16478,7 +16396,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required. */
             202: {
                 headers: {
                     [name: string]: unknown;

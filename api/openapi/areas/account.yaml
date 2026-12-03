@@ -8,7 +8,7 @@ paths:
     get:
       operationId: listAccountSessions
       tags: [Account]
-      x-implementation: avok
+
       summary: List the caller's active browser sessions
       description: Requires a human browser session and the default database session store.
       parameters:
@@ -36,7 +36,7 @@ paths:
     delete:
       operationId: revokeAccountSession
       tags: [Account]
-      x-implementation: avok
+
       summary: Sign out an active browser session
       description: Requires a human browser session and the default database session store. Revocation also invalidates the account's remember-me credentials.
       parameters:
@@ -60,7 +60,7 @@ paths:
     get:
       operationId: listPersonalAccessTokens
       tags: [Account]
-      x-implementation: avok
+
       summary: List the caller's personal token metadata in this workspace
       description: Requires a human browser session.
       parameters:
@@ -87,7 +87,7 @@ paths:
     post:
       operationId: issuePersonalAccessToken
       tags: [Account]
-      x-implementation: avok
+
       summary: Issue a personal access token in this workspace
       description: Requires a human browser session with workspace write access. An idempotency key is reserved for 24 hours on a successful issue. Reusing the key returns 409. A lost secret must be revoked and replaced.
       parameters:
@@ -138,7 +138,7 @@ paths:
     delete:
       operationId: revokePersonalAccessToken
       tags: [Account]
-      x-implementation: avok
+
       summary: Revoke one of the caller's personal tokens
       description: Requires a human browser session. A token can be revoked after its owner loses workspace write access.
       parameters:

@@ -311,7 +311,7 @@ paths:
       x-error-codes: [conflict, role_read_only, validation_failed]
       responses:
         "202":
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, two approvals are required.
           content:
             application/json:
               schema: {$ref: './work.yaml#/components/schemas/WorkPendingPurge'}

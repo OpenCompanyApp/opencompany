@@ -3,29 +3,15 @@
 .env
 .env.backup
 .env.production
-.phpactor.json
-.phpunit.result.cache
 /.fleet
 /.idea
 /.nova
-/.phpunit.cache
 /.vscode
 /.zed
 /auth.json
 /node_modules
-/public/build
-/public/hot
-/public/storage
-/storage/*.key
-/storage/pail
-/vendor
-Homestead.json
-Homestead.yaml
 Thumbs.db
 
-# Nuxt UI auto-generated files
-auto-imports.d.ts
-components.d.ts
 
 # Playwright
 /screenshots
@@ -46,15 +32,11 @@ components.d.ts
 # Confidential business docs
 /docs/confidential
 
-**/caddy
-frankenphp
-frankenphp-worker.php
 
 # Local agent/browser tooling state
 /.playwright-cli/
 /.claude/settings.local.json
 
-/public/next/
 /clients/web/playwright-report/
 /clients/web/test-results/
 
@@ -62,6 +44,13 @@ frankenphp-worker.php
 
 # Generated standalone SPA
 clients/web/.build/
-public/app-assets/
-public/spa.html
 public/telegram.html
+/public/index.html
+/public/assets/
+/target/
+/storage/
+.env.testing
+*.pg.dump
+avok-storage.tar.gz
+
+/bin/ruby-engine

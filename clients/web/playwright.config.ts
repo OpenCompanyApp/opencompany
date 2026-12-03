@@ -8,7 +8,7 @@ export default defineConfig({
     timeout: 75_000,
     expect: { timeout: 15_000 },
     use: {
-        baseURL: process.env.E2E_BASE_URL ?? 'http://opencompany.test',
+        baseURL: process.env.E2E_BASE_URL ?? 'http://127.0.0.1:8000',
         trace: 'retain-on-failure',
         // Keep service worker fetches from bypassing the context egress guard.
         serviceWorkers: 'block',

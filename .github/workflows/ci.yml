@@ -1,13 +1,10 @@
-name: CI
+name: API contract
 
-# One workflow for the main line. Every job resolves sibling path
-# repositories at pinned revisions so a run is reproducible; bump the pins
-# deliberately when the coordinated Chatogrator/engine releases move.
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,143 +16,7 @@ concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-env:
-  CHATOGRATOR_REF: a2fe13415f5d1229a6c06a8ea04ddc3663c58b01
-  RUBY_ENGINE_VERSION: v0.1.0-rc.1
-  RUBY_ENGINE_ARCHIVE_SHA256: 3c4b1d629d4813b5ffa977fc1559844c58ea94ffd391a6ffce9e7ac0b016605c
-
 jobs:
-  backend-tests:
-    name: Backend tests (SQLite, real mruby engine)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      - &checkout-path-repos
-        name: Check out the pinned Chatogrator path repository
-        shell: bash
-        run: |
-          set -euo pipefail
-          fetch_pinned() {
-            local repository="$1" revision="$2" destination="$3"
-            git init -q "$destination"
-            git -C "$destination" remote add origin "$repository"
-            git -C "$destination" fetch -q --depth 1 origin "$revision"
-            git -C "$destination" checkout -q --detach FETCH_HEAD
-          }
-          fetch_pinned https://github.com/OpenCompanyApp/chatogrator.git "$CHATOGRATOR_REF" tmp/chatogrator
-
-      - &setup-php
-        name: Set up PHP
-        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
-        with:
-          php-version: '8.4'
-          extensions: mbstring, xml, curl, dom, sqlite3, pdo_sqlite, pdo_pgsql
-          tools: composer:v2
-          coverage: none
-
-      - &composer-install
-        name: Install Composer dependencies
-        run: composer install --no-interaction --no-progress --prefer-dist
-
-      - &install-engine
-        name: Install the checksum-pinned mruby engine
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .ci/ruby-engine
-          curl --fail --location --retry 3 \
-            "https://github.com/OpenCompanyApp/bowerbird-ruby-engine/releases/download/${RUBY_ENGINE_VERSION}/bowerbird-ruby-engine-${RUBY_ENGINE_VERSION}-linux-amd64.tar.gz" \
-            --output .ci/ruby-engine.tar.gz
-          echo "${RUBY_ENGINE_ARCHIVE_SHA256}  .ci/ruby-engine.tar.gz" | sha256sum --check
-          tar -xzf .ci/ruby-engine.tar.gz --strip-components=1 -C .ci/ruby-engine
-          engine_binary="$GITHUB_WORKSPACE/.ci/ruby-engine/bin/ruby-engine"
-          test -x "$engine_binary"
-          {
-            echo "RUBY_ENGINE_BINARY=$engine_binary"
-            echo "RUBY_ENGINE_SHA256=$(sha256sum "$engine_binary" | awk '{print $1}')"
-          } >> "$GITHUB_ENV"
-
-      - name: Prepare the test environment
-        run: |
-          # No .env in CI: phpunit.xml owns test settings. The empty testing
-          # env file only keeps Dotenv's optional-file probe quiet.
-          cp scripts/testing/mruby.env.testing .env.testing
-          # APP_ENV=testing makes Laravel load .env.testing instead of .env, so the
-          # throwaway key must live in .env.testing or every encrypting test fails.
-          php -r "file_put_contents('.env.testing', 'APP_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL, FILE_APPEND);"
-
-      # A single process exceeds 1 GiB across the whole suite; paratest
-      # isolates suites per process. The SQLite schema baseline
-      # (database/schema/sqlite-schema.sql) is loaded instead of migrations.
-      - name: Run the backend suite
-        run: php artisan test --parallel --processes=4
-
-  backend-postgres:
-    name: Memory and search paths (PostgreSQL + pgvector)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    # Not yet verified against a real run (no throwaway Postgres was available
-    # locally). Make this required once it has passed on the main line.
-    continue-on-error: true
-
-    services:
-      postgres:
-        image: pgvector/pgvector:pg17
-        env:
-          POSTGRES_USER: opencompany
-          POSTGRES_PASSWORD: opencompany
-          POSTGRES_DB: opencompany_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U opencompany"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - *checkout-path-repos
-      - *setup-php
-      - *composer-install
-      - *install-engine
-
-      - name: Prepare the test environment
-        run: |
-          cp scripts/testing/mruby.env.testing .env.testing
-          # APP_ENV=testing makes Laravel load .env.testing instead of .env, so the
-          # throwaway key must live in .env.testing or every encrypting test fails.
-          php -r "file_put_contents('.env.testing', 'APP_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL, FILE_APPEND);"
-
-      # Loads database/schema/pgsql-schema.sql with the runner's psql.
-      # Known pre-existing failures (2026-11-02): enum check constraints and
-      # non-uuid fixture ids in some Memory/VFS tests.
-      - name: Run memory, retrieval and document suites on PostgreSQL
-        env:
-          DB_CONNECTION: pgsql
-          DB_HOST: 127.0.0.1
-          DB_PORT: 5432
-          DB_DATABASE: opencompany_test
-          DB_USERNAME: opencompany
-          DB_PASSWORD: opencompany
-        run: |
-          php artisan test tests/Feature/Services/Memory tests/Feature/Tools/RecallMemoryTest.php tests/Feature/Vfs tests/Feature/Api/V1/ApprovalGrantConstraintTest.php
-
-  phpstan:
-    name: PHPStan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      - *checkout-path-repos
-      - *setup-php
-      - *composer-install
-
-      # Parallel analysis exceeds 512 MiB on hosted runners.
-      - name: Run PHPStan
-        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
-
   api-contract:
     name: OpenAPI lint and bundle freshness
     runs-on: ubuntu-24.04
@@ -177,57 +38,3 @@ jobs:
           npm run api:lint
           npm run api:bundle
           git diff --exit-code -- api/openapi/dist
-
-  production-image:
-    name: Production image (AMD64) and mruby smoke
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    needs: [backend-tests]
-
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-
-      # Docker gets clean archives, never a checkout with Git metadata,
-      # credentials or a vendor tree.
-      - name: Create pinned clean build contexts
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive_context() {
-            local repository="$1" revision="$2" destination="$3" source
-            source="$RUNNER_TEMP/source-$(basename "$destination")"
-            git init -q "$source"
-            git -C "$source" remote add origin "$repository"
-            git -C "$source" fetch -q --depth 1 origin "$revision"
-            mkdir -p "$destination"
-            git -C "$source" archive FETCH_HEAD | tar -x -C "$destination"
-            test ! -e "$destination/.git"
-          }
-          archive_context https://github.com/OpenCompanyApp/chatogrator.git "$CHATOGRATOR_REF" "$RUNNER_TEMP/contexts/chatogrator"
-
-      - name: Build the production image
-        run: |
-          docker build --load --platform linux/amd64 \
-            --build-arg RUNTIME_PLATFORM=linux/amd64 \
-            --build-context chatogrator="$RUNNER_TEMP/contexts/chatogrator" \
-            --tag opencompany:ci .
-
-      # Final-image process boundary test of the released engine only: no
-      # network, read-only root, unprivileged runtime user.
-      - name: Smoke-test mruby as the production runtime user
-        run: |
-          docker run --rm --network none --read-only --user www-data \
-            --entrypoint php opencompany:ci /app/scripts/testing/mruby-container-smoke.php
-
-      - name: Check that the image contains the SPA entries and their assets
-        run: |
-          docker run --rm --network none --read-only --user www-data \
-            --entrypoint sh opencompany:ci -ec '
-              for entry in spa.html telegram.html; do
-                grep -q "/app-assets/" "/app/public/$entry"
-                for asset in $(grep -oE "/app-assets/[^\"]+" "/app/public/$entry"); do
-                  test -r "/app/public$asset"
-                done
-              done
-              test -f /app/public/index.php
-            '

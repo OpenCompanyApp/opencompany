@@ -61,7 +61,7 @@ A path is Apache-2.0 only if it carries its own notice. In this repository today
 
 | Path | Contents | Notice |
 |---|---|---|
-| `resources/code-docs/` | Code Mode guides and examples for the `opencompany-code-v1` Ruby profile | [`resources/code-docs/LICENSE`](resources/code-docs/LICENSE) |
+| `apps/avok/code-docs/` | Code Mode guides and examples for the `opencompany-code-v1` Ruby profile | [`apps/avok/code-docs/LICENSE`](apps/avok/code-docs/LICENSE) |
 
 The Apache-2.0 text is in [`LICENSES/Apache-2.0.txt`](LICENSES/Apache-2.0.txt).
 

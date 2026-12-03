@@ -1,13 +1,11 @@
 # OpenCompany on Laravel for Rust: rewrite plan
 
-Status: **Accepted by the owner, 2026-12-02, with the changes in [Owner decisions](#owner-decisions-2026-12-02).**
-Execution has started. Linear: GIN-2747 (this plan), the epic below, updating GIN-2057 (target
-stack, 2026-11-09).
+Status: **Cutover implemented in GIN-2889, 2026-12-03.** Avok lives at the
+repository root and serves the SPA and the API. This document records the
+accepted plan (GIN-2747) and the pre-cutover architecture. See
+[Current State](../CURRENT_STATE.md) for the deployed application layout and
+[Technology Decisions](../architecture/technology-decisions.md) for its stack.
 
-This page records what OpenCompany is today, how each part maps to
-[Laravel for Rust](https://laravel.com/rust/docs), how the rewrite is done, in what order, with what
-effort, and what can go wrong. The direction-doc edits that follow from it are listed in
-[Docs to change](#docs-to-change-after-approval).
 
 ## Owner decisions (2026-12-02)
 
@@ -680,18 +678,18 @@ moves out by about the length of the rewrite.
 
 ## Cutover
 
-Gates, all required (the earlier gate "another Ginger app has finished its production rollback
-window" was dropped by owner decision 1):
+On 2026-12-03 the owner approved the cutover. Avok covers the SPA contract,
+the Avok browser suite passed in light and dark, Code Mode and VFS evals met
+or exceeded the previous backend, and the self-host image and PHP image rollback
+were rehearsed. The owner dropped the remaining local database rehearsals,
+day-long soak and minimum framework upgrade.
 
-1. Contract suite, vectors, golden cases and fixtures green on Rust.
-2. Code Mode and VFS evals at least as good as PHP's last run.
-3. The SPA covers daily use (chat, Home, approvals, runs, the objects that exist today).
-4. Takeover rehearsed on a copy of every existing database (owner's dev and demo workspaces):
-   Rust takes over, real use for a day, then the PHP image runs on the same copy unchanged.
-5. At least one framework pin raise has been done in `next/` (so we know the upgrade path works).
+The root Cargo workspace, Avok image and the Vue SPA replace the PHP app and
+its CI. Language-neutral fixtures and the live eval catalogs carry forward.
+For the rollback window use the previously built PHP image. The compatibility
+triggers, baseline history and PHP-only tables stay until a separately reviewed
+forward migration removes them.
 
-Rollback during the window: redeploy the PHP image; the database is unchanged except for new tables
-PHP ignores. After the window, a reviewed PR drops the PHP-only tables.
 
 ## Risks
 
@@ -716,7 +714,7 @@ PHP ignores. After the window, a reviewed PR drops the PHP-only tables.
 | R0 Contract and skeleton | **Go now** | No production impact; the spec is needed by the SPA and `oc` anyway |
 | `crates/authz` | **Go now** | Framework-free, fully specified by the vectors |
 | R1 to R6 | **Go now**, as parallel as dependencies allow | Everything needed is in 0.1.4 or small and known; churn is contained by the pin |
-| R7 Cutover | **Go when the gates are green** | The five gates above; mainly the SPA's parity |
+| R7 Cutover | **Approved 2026-12-03** | Owner accepted parity evidence and waived the remaining gates |
 
 If the framework stalls (no release in three months, or a breaking change we can't absorb), the
 same plan works on plain Axum: the framework-free crates, the contract and the fixtures carry over,
@@ -765,7 +763,7 @@ How the rewrite runs (owner decisions 1 and 6):
   and authorization). `omp` with GLM 5.4 takes well-bounded packages first; its pull requests get the
   same review, and it gets more work only if its quality holds up.
 - **Shared rules for every worker** live in the worker preamble (kept outside the repository with
-  the other orchestration briefs) and in `next/AGENTS.md` once R0 lands: the pin, the layout, the
+  the other orchestration briefs) and in the root [repository guide](../../AGENTS.md) after cutover: the pin, the layout, the
   workspace-scope rule, comment style from `AGENTS.md`, tests first, no PHP changes except fixture
   recording.
 - **Waves:**
@@ -785,18 +783,14 @@ How the rewrite runs (owner decisions 1 and 6):
   transport adapter gains the OpenCompany stream (GIN-1755), which the Rust backend serves; the Pusher
   path is not ported.
 
-## Docs to change after approval
+## Documentation at cutover
 
-Approved on 2026-12-02; these edits follow in their own pull request:
+The current stack is recorded in [Technology Decisions](../architecture/technology-decisions.md),
+[API-first Client Split](../architecture/api-first-client-split.md), [Roadmap](../ROADMAP.md),
+[Current State](../CURRENT_STATE.md), the [README](../../README.md), and the root
+[agent instructions](../../AGENTS.md). [Product Direction](../PRODUCT_DIRECTION.md)
+retains its product commitments.
 
-- `docs/PRODUCT_DIRECTION.md`, pillar 4: "Later, a Rust backend gradually replaces PHP … no
-  big-bang rewrite" becomes the contract-first rewrite on Laravel for Rust.
-- `docs/architecture/technology-decisions.md`: the stack table (`laravel/ai`, Laravel queues and
-  Reverb become `crates/ai`, the framework's queue and our own stream gateway).
-- `docs/architecture/api-first-client-split.md` §6 "Backend, later".
-- `docs/ROADMAP.md`: the Phase 1 backend pause and the R0–R7 track.
-- `AGENTS.md`: stack, local commands and conventions for `next/` (at R0).
-- `docs/CURRENT_STATE.md`: at cutover.
 
 ## Sources
 

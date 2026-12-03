@@ -1,0 +1,1 @@
+Legacy static file fixture

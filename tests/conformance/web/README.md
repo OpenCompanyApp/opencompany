@@ -1,8 +1,10 @@
 # Web search and fetch conformance
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 Run `vendor/bin/pest tests/Feature/Conformance/WebConformanceTest.php` to verify the PHP recordings. Set `RECORD_WEB=1` for that command to refresh them. The recorder uses scripted HTTP and DNS, and the credentials in the fixtures are synthetic.
 
-Run `cargo test -p web --locked` from `next/` to verify the Rust port. The same test suite runs with `--features serde_json/arbitrary_precision`, which is enabled in the application dependency graph.
+Run `cargo test -p web --locked` from the repository root to verify the Rust port. The same test suite runs with `--features serde_json/arbitrary_precision`, which is enabled in the application dependency graph.
 
 - `providers.json` captures the outgoing method, URL, headers and body as well as normalized results and provider errors.
 - `managers.json` and `tools.json` cover fallback, cache and usage behavior, argument coercion and output formatting.

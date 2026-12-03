@@ -18,6 +18,8 @@ message timestamps targeted by edits, deletions and reactions.
 
 Verify the PHP snapshots from the repository root with:
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 ```sh
 vendor/bin/phpunit tests/Feature/Conformance/SlackWireTest.php
 ```
@@ -28,7 +30,7 @@ Regenerate explicitly with:
 RECORD_SLACK_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/SlackWireTest.php
 ```
 
-From `next/`, run the Rust tests with:
+From the repository root, run the Rust tests with:
 
 ```sh
 cargo test -p opencompany-channels --locked

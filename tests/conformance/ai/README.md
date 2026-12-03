@@ -1,6 +1,6 @@
 # AI transport conformance fixtures
 
-Language-neutral inputs for `next/crates/ai` (`opencompany-ai`). The Rust tests
+Language-neutral inputs for `crates/ai` (`opencompany-ai`). The Rust tests
 replay them through a local HTTP server that fragments every body into 17-byte
 chunks, so framing, credentials, error classification and request encoding are
 exercised together. Prompt text, tools, signatures and IDs are synthetic unless a
@@ -77,6 +77,8 @@ source.
   replayed exactly.
 
 ## Recording
+
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
 
 - **PHP parity**: `RECORD_AI_PARITY=1 vendor/bin/phpunit tests/Feature/Conformance/AiParityConformanceTest.php`
   rewrites `php-parity/*.json`. Without the variable the same test verifies the
