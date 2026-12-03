@@ -147,7 +147,7 @@ async fn wall_and_output_caps_bound_the_invocation() {
 
 #[cfg(target_os = "linux")]
 #[tokio::test]
-async fn engine_transport_loss_is_isolated_and_seccomp_blocks_ambient_io() {
+async fn guest_crash_is_isolated_and_seccomp_blocks_ambient_io() {
     use std::os::unix::process::ExitStatusExt;
 
     let Some(binary) = binary() else { return };
@@ -161,17 +161,17 @@ async fn engine_transport_loss_is_isolated_and_seccomp_blocks_ambient_io() {
             .unwrap();
         assert_eq!(status.signal(), Some(31), "{capability}: {status}");
     }
-    let dead_supervisor = Client::new("/usr/bin/false").unwrap();
-    assert!(
-        sandbox::execute(
-            &dead_supervisor,
-            request("42"),
-            &Host::default(),
-            tokio::time::Instant::now() + Duration::from_secs(2)
-        )
-        .await
-        .is_err()
-    );
+    let dead_guest = Client::new("/usr/bin/false").unwrap();
+    let completion = sandbox::execute(
+        &dead_guest,
+        request("42"),
+        &Host::default(),
+        tokio::time::Instant::now() + Duration::from_secs(2),
+    )
+    .await
+    .expect("supervisor reports the isolated guest exit")
+    .completion;
+    assert_eq!(completion.error.unwrap().kind, "guest_terminated");
     let client = Client::new(binary).unwrap();
     assert_eq!(
         run(&client, request("42"), &Host::default())
