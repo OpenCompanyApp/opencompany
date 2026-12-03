@@ -7,11 +7,11 @@ use opencompany_authz::{
     Decision, Effect, Request,
     facts::{Resource, ResourceKind},
     ledger::{EntryKind, LedgerEntry},
-    policy::ActionClass,
+    policy::{ActionClass, Role},
 };
 use serde_json::{Value, json};
 
-use super::{WorkAccess, append_for_human, conflict, purge, resolve_actor, timestamp};
+use super::{WorkAccess, append_for_human, conflict, purge, resolve_actor, timestamp, trash};
 use crate::{
     domains::{
         chat::{ChatAccess, invalid, not_found},
@@ -21,7 +21,7 @@ use crate::{
     },
     http::{
         api_v1::{ErrorCode, problem},
-        auth::{AuthorizationLedger, AuthorizedWorkspace, Principal},
+        auth::{AuthorizationLedger, AuthorizedWorkspace, Identity, Principal},
     },
     models::{
         runtime::{
@@ -92,7 +92,7 @@ impl<'a> RequestedApprovals<'a> {
 /// Resolve the approval only after the current caller can see its channel.
 pub(crate) async fn visible(access: &WorkAccess<'_>, id: &str) -> laravel::Result<RuntimeApproval> {
     let record = lookup(access.scope(), id).await?;
-    access.require_visible(record.channel_id.as_deref()).await?;
+    require_visible(access.workspace, access.principal.id(), &record).await?;
     Ok(record)
 }
 
@@ -211,13 +211,16 @@ pub(crate) async fn can_resolve(
     row: &RuntimeApproval,
 ) -> laravel::Result<bool> {
     if row.workspace_id != workspace.scope().id()
-        || row.effective_status() != "pending"
+        || !row.is_open()
         || policy(workspace, actor, row).effect != Effect::Allow
     {
         return Ok(false);
     }
     match require_visible(workspace, actor, row).await {
-        Ok(()) => Ok(true),
+        Ok(()) => {
+            let decisions = repository::decisions(workspace.scope(), &row.id).await?;
+            Ok(!decisions.iter().any(|decision| decision.actor_id == actor))
+        }
         Err(error)
             if matches!(
                 error.status(),
@@ -240,7 +243,14 @@ async fn require_visible(
             .readable_channel(channel)
             .await?;
     }
-    Ok(())
+    trash::require_visible(workspace, actor, row).await
+}
+
+/// A coherent snapshot of the locked transition, even if a second review
+/// commits while the first caller is receiving its response.
+pub(crate) struct Resolution {
+    pub row: RuntimeApproval,
+    pub decisions: Vec<repository::ApprovalDecision>,
 }
 
 /// Authorize before claiming. Persist the ledger for both successful and
@@ -251,9 +261,18 @@ pub(crate) async fn resolve(
     id: &str,
     status: &str,
     exception: ExceptionScope,
-) -> laravel::Result<RuntimeApproval> {
+) -> laravel::Result<Resolution> {
     let (responder, principal) = match actor {
-        Responder::Principal(principal) => (principal.id(), Some(principal)),
+        Responder::Principal(principal) => {
+            if !matches!(principal.identity(), Identity::Human(_)) {
+                return Err(problem(
+                    StatusCode::FORBIDDEN,
+                    ErrorCode::AuthorizationReason("approval_agent_cannot_resolve".into()),
+                    "Only a human can decide an approval.",
+                ));
+            }
+            (principal.id(), Some(principal))
+        }
         Responder::TelegramHuman(human) if matches!(exception, ExceptionScope::Once) => {
             (human, None)
         }
@@ -267,7 +286,7 @@ pub(crate) async fn resolve(
     if let Some(principal) = principal {
         principal.require_scope("approval.resolve")?;
     }
-    let result = scope
+    let mut result = scope
         .serialize(async || {
             let mut row = repository::lock_approval(scope, id)
                 .await?
@@ -312,22 +331,60 @@ pub(crate) async fn resolve(
                 )));
             }
             if row.effective_status() == "expired" {
-                if row.status == "pending" {
+                if matches!(row.status.as_str(), "pending" | "partially_approved") {
                     repository::expire(scope, &mut row).await?;
                     emit_for_human(&workspace, responder, &row, "expired").await?;
                 }
                 return Ok(Err(conflict("This approval has expired.")));
             }
-            if row.status != "pending" {
+            if !row.is_open() {
                 if status == "approved"
                     && matches!(exception, ExceptionScope::Once)
                     && purge::file_in_progress(&row)
                 {
-                    return Ok(Ok(row));
+                    let decisions = repository::decisions(scope, &row.id).await?;
+                    return Ok(Ok(Resolution { row, decisions }));
                 }
                 return Ok(Err(conflict("This approval has already been resolved.")));
             }
-            let grant = if status == "approved" {
+            let mut prior = repository::decisions(scope, &row.id).await?;
+            if prior.iter().any(|decision| decision.actor_id == responder) {
+                return Ok(Err(conflict("You have already decided this approval.")));
+            }
+            // A quorum approves the recorded call once. A single reviewer
+            // cannot add a reusable exception to the other reviewer's consent.
+            if row.required_approvals > 1 && !matches!(exception, ExceptionScope::Once) {
+                return Ok(Err(invalid(
+                    "scope",
+                    "A quorum approves only the recorded call.",
+                )));
+            }
+            let admin = workspace.role().is_some_and(Role::is_admin);
+            let approved = prior
+                .iter()
+                .filter(|decision| decision.decision == "approved")
+                .count();
+            let enough = approved + 1 >= row.required_approvals as usize;
+            if status == "approved"
+                && enough
+                && row.requires_admin_approval
+                && !admin
+                && !prior
+                    .iter()
+                    .any(|decision| decision.admin && decision.decision == "approved")
+            {
+                return Ok(Err(problem(
+                    StatusCode::FORBIDDEN,
+                    ErrorCode::AuthorizationReason("approval_role_required".into()),
+                    "An owner or administrator must approve this action.",
+                )));
+            }
+            let final_status = if status == "approved" && !enough {
+                "partially_approved"
+            } else {
+                status
+            };
+            let grant = if final_status == "approved" {
                 match exception.grant(scope, &row).await {
                     Err(error) if error.status() == StatusCode::UNPROCESSABLE_ENTITY => {
                         return Ok(Err(error));
@@ -338,7 +395,7 @@ pub(crate) async fn resolve(
                 None
             };
             if row.kind == "purge"
-                && status == "approved"
+                && final_status == "approved"
                 && let Err(error) = Box::pin(purge::apply_approved(scope, &row)).await
             {
                 return match error.status() {
@@ -346,8 +403,23 @@ pub(crate) async fn resolve(
                     _ => Err(error),
                 };
             }
+            if row.kind == "trash" && final_status == "approved" {
+                Box::pin(trash::apply_approved(scope, &row)).await?;
+            }
+            let actor = public_decision_actor(scope, responder).await?;
+            prior.push(
+                repository::record_decision(scope, &row, responder, actor, status, admin).await?,
+            );
             let decision_scope = grant.as_ref().map(|_| exception.as_str());
-            let mut row = repository::claim(scope, row, responder, status, decision_scope).await?;
+            let mut row =
+                repository::claim(scope, row, responder, final_status, decision_scope).await?;
+            if row.is_open() {
+                emit_for_human(&workspace, responder, &row, "decision_recorded").await?;
+                return Ok(Ok(Resolution {
+                    row,
+                    decisions: prior,
+                }));
+            }
             if status == "rejected"
                 && let Some(items) = row.change_set().and_then(|set| set["items"].as_array())
             {
@@ -376,25 +448,34 @@ pub(crate) async fn resolve(
                 if status == "approved" && !purge::file_in_progress(&row) {
                     repository::complete_purge(scope, &mut row).await?;
                 }
-            } else if let Some(context) = Box::pin(imported_approvals::execute(scope, &row)).await?
+            } else if row.kind != "trash"
+                && let Some(context) = Box::pin(imported_approvals::execute(scope, &row)).await?
             {
                 repository::record_imported_outcome(scope, &mut row, context).await?;
             }
             emit_for_human(&workspace, responder, &row, "resolved").await?;
-            Ok(Ok(row))
+            Ok(Ok(Resolution {
+                row,
+                decisions: prior,
+            }))
         })
         .await??;
 
-    if status == "approved" && purge::file_in_progress(&result) {
-        return Box::pin(purge::finish_approved_file(
-            workspace, responder, &result.id,
+    if status == "approved" && purge::file_in_progress(&result.row) {
+        result.row = Box::pin(purge::finish_approved_file(
+            workspace,
+            responder,
+            &result.row.id,
         ))
-        .await;
+        .await?;
+        return Ok(result);
     }
 
     // Run after commit. This callback cannot lift a manual pause, and handles
     // resolution racing the worker's transition to approval wait.
-    resume_resolved_step(scope, &result.id).await?;
+    if !result.row.is_open() {
+        resume_resolved_step(scope, &result.row.id).await?;
+    }
     Ok(result)
 }
 
@@ -435,10 +516,24 @@ pub(crate) async fn resource(
     access: &WorkAccess<'_>,
     row: RuntimeApproval,
 ) -> laravel::Result<Value> {
+    let decisions = repository::decisions(access.scope(), &row.id).await?;
+    resolution_resource(access, Resolution { row, decisions }).await
+}
+
+/// Project the transaction snapshot returned by a decision command.
+pub(crate) async fn resolution_resource(
+    access: &WorkAccess<'_>,
+    Resolution { row, decisions }: Resolution,
+) -> laravel::Result<Value> {
     let requester = resolve_actor(access.scope(), Some(&row.requester_id)).await?;
     let responder = resolve_actor(access.scope(), row.responded_by_id.as_deref()).await?;
     let can_answer = policy(access.workspace, access.principal.id(), &row).effect == Effect::Allow;
-    let can_resolve = row.effective_status() == "pending" && can_answer;
+    let can_resolve = row.is_open()
+        && can_answer
+        && !decisions
+            .iter()
+            .any(|decision| decision.actor_id == access.principal.id());
+    let decisions = project_decisions(access.scope(), &row, decisions).await?;
     let amount = row
         .amount
         .as_ref()
@@ -489,16 +584,58 @@ pub(crate) async fn resource(
     });
     let purge =
         purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
+    let trash = trash::TrashTarget::from_approval(&row).map(|target| target.preview());
     Ok(json!({
         "id": row.id, "type": row.kind, "status": row.effective_status(), "title": redact(&row.title),
         "description": redact(&row.description), "amount": amount,
         "requester_id": row.requester_id, "requester": requester,
         "responder_id": row.responded_by_id, "responder": responder, "channel_id": row.channel_id,
         "created_at": timestamp(row.created_at), "responded_at": timestamp(row.responded_at),
-        "source": if purge.is_some() { Some("workspace_trash") } else { change_set.or(vfs).map(|_| "vfs") }, "subject": subject,
+        "source": if purge.is_some() || trash.is_some() { Some("workspace_trash") } else { change_set.or(vfs).map(|_| "vfs") }, "subject": subject,
         "scope": scope, "details": detail, "can_resolve": can_resolve,
-        "expires_at": timestamp(row.expires_at), "purge": purge,
+        "expires_at": timestamp(row.expires_at), "purge": purge, "trash": trash,
+        "required_approvals": row.required_approvals, "decisions": decisions,
     }))
+}
+
+/// Decision history retains a human actor even after their membership ends.
+async fn public_decision_actor(scope: &WorkspaceScope, id: &str) -> laravel::Result<Value> {
+    let actor = resolve_actor(scope, Some(id)).await?;
+    Ok(json!({
+        "id": id, "type": "human", "name": actor["name"].as_str().unwrap_or("Former member"),
+        "avatar_url": actor["avatar_url"],
+    }))
+}
+
+/// Legacy PHP cards used the terminal responder as their only decision.
+pub(crate) async fn project_decisions(
+    scope: &WorkspaceScope,
+    row: &RuntimeApproval,
+    decisions: Vec<repository::ApprovalDecision>,
+) -> laravel::Result<Vec<Value>> {
+    let missing_legacy_response = matches!(row.status.as_str(), "approved" | "rejected");
+    let mut legacy_response = None;
+    if missing_legacy_response
+        && let (Some(actor), Some(at)) = (&row.responded_by_id, row.responded_at)
+        && !decisions.iter().any(|decision| decision.actor_id == *actor)
+    {
+        legacy_response = Some(json!({
+            "actor": public_decision_actor(scope, actor).await?,
+            "decision": row.status,
+            "decided_at": at.to_string(),
+        }));
+    }
+    Ok(decisions
+        .into_iter()
+        .map(|decision| {
+            json!({
+                "actor": decision.actor,
+                "decision": decision.decision,
+                "decided_at": decision.decided_at.to_string(),
+            })
+        })
+        .chain(legacy_response)
+        .collect())
 }
 
 /// Display the reviewed objects, with their disposition once known.

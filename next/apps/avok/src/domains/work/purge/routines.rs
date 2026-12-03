@@ -43,11 +43,13 @@ pub(crate) async fn request_routine(
                 item_count: 1,
                 on_behalf_of_user_id: None,
             };
-            let row = repository::insert_purge(
+            let row = repository::insert_pending(
                 scope,
                 principal.id(),
                 &target.item_name,
                 serde_json::to_value(&target)?,
+                opencompany_authz::policy::ActionClass::Purge,
+                workspace.facts().workspace.preset,
             )
             .await?;
             rows::attach_purge(scope, id, &row.id).await?;

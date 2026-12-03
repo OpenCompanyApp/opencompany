@@ -399,3 +399,34 @@ async fn check_telegram_writes(pool: &PgPool) {
         .await
     );
 }
+
+/// PHP's single responder columns remain writable, and cannot settle an
+/// Avok quorum prematurely. The SPA's PHP trash migration can precede adoption.
+#[tokio::test]
+async fn php_approval_writes_work_after_adopting_the_spa_trash_schema() {
+    ScratchDatabase::run(|db| async move {
+        php_schema::load_php(&db.pool).await;
+        write(&db.pool, "
+            INSERT INTO workspaces (id, name, slug, governance_preset)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'Owner', 'rollback', 'company');
+            INSERT INTO users (id, name, type) VALUES ('owner', 'Owner', 'human'), ('requester', 'Requester', 'human');
+            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type)
+                VALUES ('before', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash'),
+                       ('quorum', '00000000-0000-0000-0000-000000000001', 'requester', 'Purge', 'Purge', 'purge');
+        ").await;
+        let output = db.migrate();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        write(&db.pool, "
+            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type)
+                VALUES ('after', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash');
+            UPDATE approval_requests SET status='approved', responded_by_id='owner', responded_at=now()
+                WHERE id IN ('before', 'after');
+        ").await;
+        assert!(check(&db.pool, "SELECT count(*) = 2 FROM approval_requests
+            WHERE type='trash' AND status='approved' AND required_approvals=1").await);
+        let bypass = sqlx::query("UPDATE approval_requests
+            SET status='approved', responded_by_id='owner', responded_at=now() WHERE id='quorum'")
+            .execute(&db.pool).await.unwrap_err();
+        assert_eq!(bypass.as_database_error().unwrap().code().as_deref(), Some("23514"));
+    }).await;
+}

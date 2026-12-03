@@ -21,7 +21,12 @@ pub(crate) async fn status(access: &WorkAccess<'_>) -> laravel::Result<Value> {
     let scope = access.scope();
     let today = Timestamp::from_second(Timestamp::now().as_second().div_euclid(86_400) * 86_400)?;
     let counts = chat::status_counts(scope, &readable, today).await?;
-    let pending = pending_count(scope, &readable).await?;
+    let pending = pending_count(
+        scope,
+        &readable,
+        &super::trash::hidden(access.workspace, access.principal.id()).await?,
+    )
+    .await?;
     let mut agents = list_participants(scope)
         .await?
         .into_iter()

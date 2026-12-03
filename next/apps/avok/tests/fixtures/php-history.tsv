@@ -140,3 +140,4 @@
 140	2026_12_02_230003_add_chat_effective_time_cursor_index	3
 141	2026_12_02_230003_add_governed_purge_approvals	3
 142	2026_12_02_230004_add_exact_call_to_policy_grants	3
+143	2026_12_03_180000_add_governed_trash_approvals	3

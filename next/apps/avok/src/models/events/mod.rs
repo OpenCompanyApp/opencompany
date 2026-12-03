@@ -163,6 +163,5 @@ macro_rules! routed_subjects {
 
 routed_subjects!(
     StreamTask, task_channel, "tasks", Uuid;
-    StreamApproval, approval_channel, "approval_requests", String;
     StreamRun, run_channel, "agent_runs", Uuid;
 );

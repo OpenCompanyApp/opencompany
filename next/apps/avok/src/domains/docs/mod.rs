@@ -509,6 +509,43 @@ impl Documents {
         .await
     }
 
+    /// Describe the exact live subtree after checking the requester's delete
+    /// access on every affected document. The caller holds the workspace lock.
+    pub(crate) async fn trash_selection(
+        &self,
+        id: &str,
+    ) -> laravel::Result<(Vec<crate::models::docs::DocumentHeader>, Option<String>)> {
+        let tree = Tree::scoped(&self.scope).await?;
+        let root = tree.find(id, Some(false))?;
+        let location = root
+            .parent_id
+            .as_deref()
+            .map(|parent| tree.find(parent, Some(false)))
+            .transpose()?
+            .map(|parent| parent.title.clone());
+        let selection = std::iter::once(root)
+            .chain(tree.descendants(root, |row| row.deleted_at.is_none()))
+            .map(|row| {
+                self.authorize(&tree, row, "document.delete")?;
+                Ok(row.clone())
+            })
+            .collect::<laravel::Result<_>>()?;
+        Ok((selection, location))
+    }
+
+    /// Check every affected document, including documents already in trash.
+    pub(crate) async fn require_trash_visibility(&self, ids: &[String]) -> laravel::Result<()> {
+        if ids.is_empty() {
+            return Err(laravel::abort(404));
+        }
+        let tree = Tree::scoped(&self.scope).await?;
+        for id in ids {
+            let row = tree.find(id, None)?;
+            self.authorize(&tree, row, "document.read")?;
+        }
+        Ok(())
+    }
+
     /// Move the live subtree into one batch after checking every touched document.
     pub async fn trash(&self, id: &str) -> laravel::Result<()> {
         self.change_trash(id, false).await?;

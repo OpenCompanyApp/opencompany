@@ -92,9 +92,13 @@ pub(crate) async fn index(
         access.scope(),
         principal.id(),
         &readable,
-        kind,
-        input.actor_id.as_deref(),
-        since,
+        repository::Filters {
+            kind,
+            actor: input.actor_id.as_deref(),
+            since,
+            hidden_approvals: &crate::domains::work::trash::hidden(&workspace, principal.id())
+                .await?,
+        },
         limit,
     )
     .cursor(cursor)

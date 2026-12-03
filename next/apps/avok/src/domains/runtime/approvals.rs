@@ -39,7 +39,7 @@ impl ApprovalHook for WorkApprovalHook {
             return Ok(Approval::Denied);
         };
         match row.status.as_str() {
-            "pending" => Ok(Approval::Pending(Uuid::parse_str(&row.id)?)),
+            "pending" | "partially_approved" => Ok(Approval::Pending(Uuid::parse_str(&row.id)?)),
             "approved" if valid_human_decision(context.scope, &row).await? => {
                 Ok(Approval::Approved)
             }

@@ -43,8 +43,14 @@ use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_tex
 const TYPES: &[&str] = &["budget", "action", "spawn", "access"];
 /// List filter types. `purge` and `expired` are valid filters from GIN-2863; they match
 /// nothing until governed purge (GIN-2873) creates such approvals.
-const FILTER_TYPES: &[&str] = &["budget", "action", "spawn", "access", "purge"];
-const STATUSES: &[&str] = &["pending", "approved", "rejected", "expired"];
+const FILTER_TYPES: &[&str] = &["budget", "action", "spawn", "access", "purge", "trash"];
+const STATUSES: &[&str] = &[
+    "pending",
+    "partially_approved",
+    "approved",
+    "rejected",
+    "expired",
+];
 
 #[derive(Deserialize)]
 pub(crate) struct List {
@@ -81,7 +87,9 @@ pub(crate) async fn index(
     {
         return Err(invalid("search", "Invalid search text."));
     }
+    let hidden = crate::domains::work::trash::hidden(&workspace, principal.id()).await?;
     let filters = ApprovalFilters {
+        hidden: &hidden,
         status: input
             .status
             .as_deref()
@@ -110,7 +118,14 @@ pub(crate) async fn counts(
 ) -> laravel::Result<Json<ApprovalCounts>> {
     let access = WorkAccess::new(&workspace, &principal);
     let readable = access.readable().await?;
-    Ok(Json(repository::counts(access.scope(), &readable).await?))
+    Ok(Json(
+        repository::counts(
+            access.scope(),
+            &readable,
+            &crate::domains::work::trash::hidden(&workspace, principal.id()).await?,
+        )
+        .await?,
+    ))
 }
 
 /// Read one approval and its redacted scope preview.
@@ -254,7 +269,7 @@ pub(crate) async fn decide(
         _ => return Err(invalid("scope", "Choose a scope.")),
     };
     let access = WorkAccess::new(&workspace, &principal);
-    let row = approvals::resolve(
+    let resolution = approvals::resolve(
         &workspace,
         Responder::Principal(&principal),
         &path.approval,
@@ -262,5 +277,7 @@ pub(crate) async fn decide(
         exception,
     )
     .await?;
-    Ok(Json(approvals::resource(&access, row).await?))
+    Ok(Json(
+        approvals::resolution_resource(&access, resolution).await?,
+    ))
 }

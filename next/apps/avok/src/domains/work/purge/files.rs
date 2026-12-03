@@ -64,11 +64,13 @@ pub(crate) async fn request_file(
                     item_count: trash::count_purge_items(scope, root).await?,
                     on_behalf_of_user_id: None,
                 };
-                let row = repository::insert_purge(
+                let row = repository::insert_pending(
                     scope,
                     principal.id(),
                     &target.item_name,
                     serde_json::to_value(&target)?,
+                    opencompany_authz::policy::ActionClass::Purge,
+                    workspace.facts().workspace.preset,
                 )
                 .await?;
                 rows::set_purge_approval(scope, id, Some(&row.id)).await?;
@@ -79,7 +81,9 @@ pub(crate) async fn request_file(
         })
     })
     .await?;
-    if status == 204 {
+    // A committed PHP 204 means the file was already removed. Avok's own
+    // internal 204 receipt has the claim metadata needed for storage retry.
+    if status == 204 && !body.is_null() {
         scope
             .serialize(async || {
                 current_writer(scope, principal.id()).await?;
@@ -120,9 +124,9 @@ pub(crate) async fn active_file(
     id: Option<&str>,
 ) -> Result<Option<RuntimeApproval>> {
     let Some(id) = id else { return Ok(None) };
-    Ok(find_approval(scope, id).await?.filter(|row| {
-        row.kind == "purge" && (row.effective_status() == "pending" || file_in_progress(row))
-    }))
+    Ok(find_approval(scope, id)
+        .await?
+        .filter(|row| row.kind == "purge" && (row.is_open() || file_in_progress(row))))
 }
 
 /// The approved decision can be resumed only for Files.

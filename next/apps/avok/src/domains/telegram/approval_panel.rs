@@ -29,6 +29,8 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         if let Some(channel) = row.channel_id.as_deref() {
             access.readable_channel(channel).await?;
         }
+        crate::domains::work::trash::require_visible(&session.workspace, &session.human, &row)
+            .await?;
         let requester = workspaces::participant(scope, &row.requester_id)
             .await?
             .map(|person| person.name);
@@ -58,11 +60,13 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         .into_iter()
         .map(|channel| channel.id)
         .collect::<Vec<_>>();
+    let hidden = crate::domains::work::trash::hidden(&session.workspace, &session.human).await?;
     let pages = repository::page(
         scope,
         &channels,
         repository::ApprovalFilters {
-            status: Some("pending"),
+            status: Some("open"),
+            hidden: &hidden,
             kind: None,
             search: None,
         },
@@ -70,7 +74,7 @@ pub(super) async fn panel(session: &Session, target: Option<&str>) -> laravel::R
         None,
     )
     .await?;
-    let pending = repository::pending_count(scope, &channels).await?;
+    let pending = repository::pending_count(scope, &channels, &hidden).await?;
     let mut items = Vec::new();
     for row in pages.into_items() {
         let requester = workspaces::participant(scope, &row.requester_id)

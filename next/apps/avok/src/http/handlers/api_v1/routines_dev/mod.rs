@@ -141,8 +141,20 @@ pub(crate) async fn trash_one(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(path): Params<Target>,
-) -> laravel::Result<StatusCode> {
-    trash_action(&workspace, &principal, &path.routine, TrashAction::Delete).await
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::work::trash_response(
+        &workspace,
+        &principal,
+        Target {
+            area: Area::Routines,
+            id: &path.routine,
+            table: None,
+        },
+        &headers,
+    )
+    .await
 }
 
 /// Restore without replaying missed slots.

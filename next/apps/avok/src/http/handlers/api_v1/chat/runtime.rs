@@ -97,13 +97,20 @@ pub(crate) async fn approval_cards(
     let meta = pagination::metadata(&page);
     let mut data = Vec::with_capacity(page.items().len());
     for card in page.into_items() {
-        let can_resolve = approval_allowed(&workspace, &principal, &card.id, &card.requester_id);
+        let decisions = crate::models::work::approvals::decisions(scope, &card.id).await?;
+        let can_resolve = approval_allowed(&workspace, &principal, &card.id, &card.requester_id)
+            && !decisions
+                .iter()
+                .any(|decision| decision.actor_id == principal.id());
+        let decisions =
+            crate::domains::work::approvals::project_decisions(scope, &card, decisions).await?;
         let requester = participant(scope, &card.requester_id)
             .await?
             .as_ref()
             .map(resources::person);
         let amount = card
             .amount
+            .as_ref()
             .map(|value| value.to_string().parse::<f64>())
             .transpose()
             .map_err(|_| laravel::Error::msg("Invalid approval amount."))?;
@@ -113,6 +120,9 @@ pub(crate) async fn approval_cards(
             .unwrap_or(Timestamp::UNIX_EPOCH);
         data.push(json!({
             "can_resolve": can_resolve,
+            "status": card.effective_status(),
+            "required_approvals": card.required_approvals,
+            "decisions": decisions,
             "id": card.id,
             "type": card.kind,
             "title": card.title,

@@ -1021,7 +1021,7 @@ constraint	public	approval_requests	["approval_requests_pkey", "PRIMARY KEY (id)
 constraint	public	approval_requests	["approval_requests_requester_id_foreign", "FOREIGN KEY (requester_id) REFERENCES users(id)", true]
 constraint	public	approval_requests	["approval_requests_responded_by_id_foreign", "FOREIGN KEY (responded_by_id) REFERENCES users(id)", true]
 constraint	public	approval_requests	["approval_requests_status_check", "CHECK (((status)::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'expired'::character varying])))", true]
-constraint	public	approval_requests	["approval_requests_type_check", "CHECK (((type)::text = ANY (ARRAY['budget'::character varying, 'action'::character varying, 'spawn'::character varying, 'access'::character varying, 'purge'::character varying])))", true]
+constraint	public	approval_requests	["approval_requests_type_check", "CHECK (((type)::text = ANY (ARRAY['budget'::character varying, 'action'::character varying, 'spawn'::character varying, 'access'::character varying, 'purge'::character varying, 'trash'::character varying])))", true]
 constraint	public	approval_requests	["approval_requests_workspace_id_foreign", "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE", true]
 constraint	public	authorization_ledger_entries	["authorization_ledger_entries_pkey", "PRIMARY KEY (id)", true]
 constraint	public	authorization_ledger_entries	["authorization_ledger_entries_workspace_id_foreign", "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE", true]

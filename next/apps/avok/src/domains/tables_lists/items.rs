@@ -369,7 +369,7 @@ async fn change_trash(editor: &Editor<'_>, id: &str, trashed: bool) -> Result<Li
 
 /// Collect a tree in parent-first order. A restore follows only the matching
 /// batch lineage. A malformed legacy cycle fails without partial writes.
-pub(super) async fn tree(
+pub(crate) async fn tree(
     scope: &WorkspaceScope,
     root: &ListItem,
     trash: bool,

@@ -112,11 +112,20 @@ impl StreamAuthorization for ApiStreamAuthorization {
                 Topic::ApprovalUpdated {
                     approval_id: Some(id),
                 } => {
-                    let channel =
-                        events::approval_channel(workspace.scope(), id.as_str().to_owned())
-                            .await
-                            .map_err(access_loss)?;
-                    self.target(&principal, &workspace, channel).await
+                    use crate::domains::work::{WorkAccess, approvals};
+                    let access = WorkAccess::new(&workspace, &principal);
+                    match approvals::visible(&access, id.as_str()).await {
+                        Ok(_) => Ok(true),
+                        Err(error)
+                            if matches!(
+                                error.status(),
+                                StatusCode::NOT_FOUND | StatusCode::FORBIDDEN
+                            ) =>
+                        {
+                            Ok(false)
+                        }
+                        Err(error) => Err(access_loss(error)),
+                    }
                 }
                 Topic::TaskUpdated { task_id: Some(id) } | Topic::RunUpdated { run_id: id } => {
                     let Some(key) = parse_uuid(id) else {

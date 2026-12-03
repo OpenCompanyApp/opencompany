@@ -307,6 +307,7 @@ pub(crate) async fn finish_purge(
 #[derive(Clone, Copy)]
 pub(crate) enum TrashAction {
     Delete,
+    ApprovedDelete,
     Restore,
 }
 
@@ -318,13 +319,14 @@ pub(crate) async fn mutate_trash(
     id: &str,
     action: TrashAction,
 ) -> laravel::Result<()> {
-    let row = Box::pin(locked(scope, id, !matches!(action, TrashAction::Delete))).await?;
+    let row = Box::pin(locked(scope, id, matches!(action, TrashAction::Restore))).await?;
     editable(&row)?;
     let gate = match action {
-        TrashAction::Delete => ActionClass::Delete,
+        TrashAction::Delete | TrashAction::ApprovedDelete => ActionClass::Delete,
         TrashAction::Restore => ActionClass::ReversibleEdit,
     };
-    if preset_gate(gate, preset) != Effect::Allow {
+    if !matches!(action, TrashAction::ApprovedDelete) && preset_gate(gate, preset) != Effect::Allow
+    {
         return Err(problem(
             StatusCode::FORBIDDEN,
             ErrorCode::ApprovalRequired,
@@ -333,7 +335,7 @@ pub(crate) async fn mutate_trash(
     }
     // Keep scoped writes out of the trash command and its tenant transaction frame.
     let kind = match action {
-        TrashAction::Delete => {
+        TrashAction::Delete | TrashAction::ApprovedDelete => {
             Box::pin(routines::save(
                 scope,
                 id,

@@ -86,7 +86,7 @@ pub(crate) async fn update_table(
 
 /// Table definition lifecycle; rows retain their independent trash state.
 pub(crate) enum TrashOperation {
-    Delete,
+    ApprovedDelete,
     Restore,
 }
 
@@ -98,16 +98,23 @@ pub(crate) async fn table_trash(
     let scope = editor.scope();
     WorkspaceScope::transaction(|| {
         Box::pin(async {
-            repository::lock_table_state(scope, id, !matches!(operation, TrashOperation::Delete))
-                .await?;
+            repository::lock_table_state(
+                scope,
+                id,
+                !matches!(operation, TrashOperation::ApprovedDelete),
+            )
+            .await?;
             let (class, event) = match operation {
-                TrashOperation::Delete => (ActionClass::Delete, "table.delete"),
+                TrashOperation::ApprovedDelete => (ActionClass::Delete, "table.delete"),
                 TrashOperation::Restore => (ActionClass::ReversibleEdit, "table.restore"),
             };
-            editor.authorize_trash(id.to_string(), class)?;
+            match operation {
+                TrashOperation::ApprovedDelete => editor.authorize(id.to_string(), class)?,
+                TrashOperation::Restore => editor.authorize_trash(id.to_string(), class)?,
+            }
             let at = now();
             match operation {
-                TrashOperation::Delete => {
+                TrashOperation::ApprovedDelete => {
                     repository::set_table_trash(scope, id, Some(at), at).await?
                 }
                 TrashOperation::Restore => repository::set_table_trash(scope, id, None, at).await?,

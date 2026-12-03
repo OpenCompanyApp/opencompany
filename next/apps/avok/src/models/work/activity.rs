@@ -32,18 +32,30 @@ impl WorkspaceOwned for ActivityEvent {
     const WORKSPACE: Column<Self, Uuid> = Self::workspace_id;
 }
 
+/// Optional Work timeline filters after validation by the API adapter.
+pub(crate) struct Filters<'a> {
+    pub kind: Option<&'a str>,
+    pub actor: Option<&'a str>,
+    pub since: Option<Timestamp>,
+    pub hidden_approvals: &'a [String],
+}
+
 /// Filter by the recorded audience, caller and requested timeline type before
 /// cursor pagination. Only recognized producers with safe routing are mapped.
 pub(crate) fn page(
     scope: &WorkspaceScope,
     reader: &str,
     readable: &[String],
-    kind: Option<&str>,
-    actor: Option<&str>,
-    since: Option<Timestamp>,
+    filters: Filters<'_>,
     limit: u64,
 ) -> Paginate<CursorPaginator<ActivityEvent>> {
     use ActivityEvent as E;
+    let Filters {
+        kind,
+        actor,
+        since,
+        hidden_approvals,
+    } = filters;
     let audience = E::audience.path("type");
     let mut permission = audience.clone().eq("workspace")
         | (audience.clone().eq("recipient") & E::audience.path("user_id").eq(reader));
@@ -52,6 +64,10 @@ pub(crate) fn page(
             audience.eq("channel") & E::audience.path("channel_id").is_in(readable.to_vec());
     }
     let task = |action| E::kind.eq("task.updated") & E::public_payload.path("action").eq(action);
+    if !hidden_approvals.is_empty() {
+        let approval = E::route.path("approval_id");
+        permission &= approval.clone().is_null() | approval.is_not_in(hidden_approvals.to_vec());
+    }
     let approval = |status| {
         E::kind.eq("approval.updated") & E::public_payload.path("approval->status").eq(status)
     };
