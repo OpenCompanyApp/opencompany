@@ -57,7 +57,7 @@ fn property(kind: &str, description: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Operation, Value, json};
 
     #[test]
     fn definitions_match_php_tool_schemas() {
