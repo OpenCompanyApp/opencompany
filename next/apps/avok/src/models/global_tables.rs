@@ -303,7 +303,9 @@ async fn insert_workspace(
         icon,
         color,
     } = input;
-    let id = laravel::str::uuid();
+    // Match Laravel's time-ordered Workspace IDs. /me returns memberships
+    // in this order and the SPA uses the first one for its default landing.
+    let id = Uuid::now_v7();
     let workspace = db::query!(
         "INSERT INTO public.workspaces (id, name, slug, icon, color, owner_id, created_at, updated_at)
          VALUES ({id}, {name}, {slug}, {icon}, {color}, {owner}, timezone('UTC', now()), timezone('UTC', now()))

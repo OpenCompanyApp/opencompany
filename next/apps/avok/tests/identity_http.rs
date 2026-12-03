@@ -268,7 +268,7 @@ async fn forgot_password_does_not_enumerate_and_reset_consumes_token(app: Applic
 #[laravel::test]
 async fn workspace_creation_and_keyset_pagination_conceal_other_tenants(app: Application) {
     // An authenticated account uses the named tenant, irrespective of active SPA state.
-    let first = uuid::Uuid::new_v4();
+    let first = uuid::Uuid::now_v7();
     let foreign = uuid::Uuid::new_v4();
     identity::actor_in_workspace("verified-human", first, "member")
         .await
@@ -295,6 +295,13 @@ async fn workspace_creation_and_keyset_pagination_conceal_other_tenants(app: App
         .await;
     conforms(&created, "post", "/workspaces", 201).assert_json_path("slug", "new-team");
     let id = created.json()["id"].as_str().unwrap().to_owned();
+    // Laravel workspace IDs sort by creation time. The SPA uses the first
+    // membership for the landing page even after a user creates a second workspace.
+    assert_eq!(uuid::Uuid::parse_str(&id).unwrap().get_version_num(), 7);
+    let me = app.get("/api/v1/me").with_cookies_from(&session).await;
+    conforms(&me, "get", "/me", 200)
+        .assert_json_path("memberships.0.workspace.id", first.to_string())
+        .assert_json_path("memberships.1.workspace.id", id.as_str());
     let details = app
         .get(format!("/api/v1/workspaces/{id}"))
         .with_cookies_from(&session)
