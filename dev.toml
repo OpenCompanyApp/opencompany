@@ -1,5 +1,6 @@
 # Local development runs Avok from the repository root.
 stack = "rust"
+app_dir = "."
 serve = "proxy"
 run = "./target/debug/avok serve"
 install = ["npm ci"]
@@ -34,6 +35,8 @@ SERVER_HOST = "127.0.0.1"
 SERVER_PORT = "$PORT"
 SESSION_DRIVER = "database"
 CACHE_STORE = "database"
+LOG_CHANNEL = "stderr"
+LOG_LEVEL = "info"
 QUEUE_CONNECTION = "database"
 
 [env_generate]
