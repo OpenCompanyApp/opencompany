@@ -1,0 +1,93 @@
+[
+  {
+    "key": "folder.handbook",
+    "title": "Handbook",
+    "parent": null,
+    "folder": true,
+    "content": ""
+  },
+  {
+    "key": "folder.hr",
+    "title": "HR",
+    "parent": null,
+    "folder": true,
+    "content": ""
+  },
+  {
+    "key": "folder.engineering",
+    "title": "Engineering",
+    "parent": "folder.handbook",
+    "folder": true,
+    "content": ""
+  },
+  {
+    "key": "folder.runbooks",
+    "title": "Runbooks",
+    "parent": "folder.engineering",
+    "folder": true,
+    "content": ""
+  },
+  {
+    "key": "doc.refund",
+    "title": "Refund Policy",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Refund Policy\n\nCustomers can request a refund within 14 days of purchase.\nRefunds go back to the original payment method.\n\n## Contact\n\nQuestions: support@acme.test\n"
+  },
+  {
+    "key": "doc.onboarding",
+    "title": "Onboarding",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Onboarding\n\nWelcome to Acme!\n\n## Access\n\nAsk #help for access to the admin tools.\nLaptops are issued on day one.\n"
+  },
+  {
+    "key": "doc.playbook",
+    "title": "Support Playbook",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Support Playbook\n\nEscalate angry customers to a lead.\nFor money-back requests follow the refund policy.\n"
+  },
+  {
+    "key": "doc.billing_faq",
+    "title": "Billing FAQ",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Billing FAQ\n\nInvoices are sent monthly.\nRefunds take 5-10 business days to appear.\n"
+  },
+  {
+    "key": "doc.pricing_notes",
+    "title": "Pricing Notes",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Pricing Notes\n\nAnnual plans get two months free.\n"
+  },
+  {
+    "key": "doc.roadmap",
+    "title": "Roadmap",
+    "parent": "folder.handbook",
+    "folder": false,
+    "content": "# Roadmap\n\n## Goals\n\nShip billing v2 in Q3.\n\n## Timeline\n\nBeta in Q3, general availability after.\n\n## Risks\n\nQ3 hiring may slip.\n"
+  },
+  {
+    "key": "doc.deploy",
+    "title": "Deploy Checklist",
+    "parent": "folder.runbooks",
+    "folder": false,
+    "content": "# Deploy Checklist\n\n1. Run migrations.\n2. Warm caches.\n"
+  },
+  {
+    "key": "doc.salaries",
+    "title": "Salaries",
+    "parent": "folder.hr",
+    "folder": false,
+    "content": "# Salaries\n\nCONFIDENTIAL-SALARY-BANDS: L1 50k, L2 70k.\n"
+  },
+  {
+    "key": "doc.hr_refunds",
+    "title": "Refund Exceptions for Staff",
+    "parent": "folder.hr",
+    "folder": false,
+    "content": "# Refund Exceptions for Staff\n\nStaff refunds are approved by HR.\n"
+  }
+]

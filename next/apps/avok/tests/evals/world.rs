@@ -1,0 +1,421 @@
+//! An isolated Acme fixture for one case. Setup uses PostgreSQL; every agent
+//! operation subsequently goes through the real, workspace-scoped registry.
+
+use std::collections::BTreeMap;
+
+use app::{
+    domains::{
+        events::EventLog,
+        runtime::{
+            approvals::WorkApprovalHook,
+            tools::{
+                CallSlot, Invocation, RunBudgets, Surface, ToolContext, ToolGuard, ToolPolicy,
+                ToolRegistry, ToolSpec,
+            },
+        },
+        vfs,
+    },
+    models::{
+        runtime::{self, Admission, AgentRun, Lease},
+        workspace_scope::WorkspaceScope,
+    },
+};
+use async_trait::async_trait;
+use laravel::{Result, crypt::Encrypter, str::Uuid};
+use opencompany_ai::{ToolCall, ToolResult};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+pub const BUDGETS: RunBudgets = RunBudgets {
+    max_steps: 10,
+    max_output_tokens: 4096,
+    max_delegation_depth: 0,
+};
+
+/// An admitted actor, with independent run state and tool slots.
+pub struct Actor {
+    pub run: AgentRun,
+    lease: Lease,
+    sequence: i32,
+}
+
+/// Only the registry owns policy and executable dispatch.
+#[derive(Clone, Copy)]
+struct EvalPolicy;
+
+#[async_trait]
+impl ToolPolicy for EvalPolicy {
+    async fn context(
+        &self,
+        _: &ToolContext<'_>,
+        _: &ToolSpec,
+        _: &ToolCall,
+    ) -> Result<opencompany_authz::facts::ToolContext> {
+        Ok(Default::default())
+    }
+}
+
+/// Acme data and its fixture ID aliases. Each arm gets a fresh workspace.
+pub struct World {
+    pub scope: WorkspaceScope,
+    pub ids: BTreeMap<String, String>,
+    pub atlas: Actor,
+    pub forge: Actor,
+    pub registry: ToolRegistry,
+    encryption: Encrypter,
+    columns: BTreeMap<String, BTreeMap<String, Uuid>>,
+    human: String,
+}
+
+#[derive(Deserialize)]
+struct DocFixture {
+    key: String,
+    title: String,
+    parent: Option<String>,
+    folder: bool,
+    content: String,
+}
+
+impl World {
+    /// Create an empty, isolated workspace with two admitted evaluation actors.
+    pub async fn empty() -> Result<Self> {
+        let workspace = Uuid::new_v4();
+        let scope = WorkspaceScope::new(workspace);
+        let slug = format!("eval-{workspace}");
+        let human = format!("human-{workspace}");
+        let atlas = format!("atlas-{workspace}");
+        let forge = format!("forge-{workspace}");
+        let nova = format!("nova-{workspace}");
+        laravel::db::query!(
+            "INSERT INTO workspaces (id, name, slug) VALUES ({workspace}, 'Acme', {slug})"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO users (id, name, type, status, workspace_id, agent_type) VALUES
+             ({human}, 'Rutger', 'human', 'idle', NULL, NULL),
+             ({atlas}, 'Atlas', 'agent', 'idle', {workspace}, 'manager'),
+             ({forge}, 'Forge', 'agent', 'idle', {workspace}, 'manager'),
+             ({nova}, 'Nova', 'agent', 'idle', {workspace}, 'manager')"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO workspace_members (id, workspace_id, user_id, role)
+             VALUES (gen_random_uuid(), {workspace}, {human}, 'admin')"
+        )
+        .statement()
+        .await?;
+        let encryption = Encrypter::from_config(&laravel::config().app)?;
+        let mut registry = ToolRegistry::new(scope);
+        vfs::register_tools(&mut registry, EventLog::default(), encryption.clone())?;
+        Ok(Self {
+            scope,
+            ids: BTreeMap::new(),
+            atlas: start(&scope, &atlas, &human).await?,
+            forge: start(&scope, &forge, &human).await?,
+            registry,
+            encryption,
+            columns: BTreeMap::new(),
+            human,
+        })
+    }
+
+    /// Seed the same documents, grants and data distributions as PHP EvalWorld.
+    pub async fn seed(extras: &[String]) -> Result<Self> {
+        let mut world = Self::empty().await?;
+        let workspace = world.scope.id();
+        let atlas = world.atlas.run.agent_id.clone().expect("Atlas");
+        let forge = world.forge.run.agent_id.clone().expect("Forge");
+        let nova = format!("nova-{workspace}");
+        for doc in serde_json::from_str::<Vec<DocFixture>>(include_str!("docs.json"))? {
+            let parent = doc.parent.as_ref().map(|key| world.ids[key].clone());
+            let id = world
+                .doc(&doc.title, parent.as_deref(), &doc.content, doc.folder)
+                .await?;
+            world.ids.insert(doc.key, id);
+        }
+        let handbook = world.ids["folder.handbook"].clone();
+        for agent in [&atlas, &forge] {
+            grant(agent, "folder", &handbook, false).await?;
+            grant(agent, "file_folder", "*", false).await?;
+        }
+        if has(extras, "pricing_gated") {
+            grant(&atlas, "tool", "update_table_row", true).await?;
+            laravel::db::query!(
+                "UPDATE users SET must_wait_for_approval = true WHERE id = {atlas}"
+            )
+            .statement()
+            .await?;
+        }
+        if has(extras, "docs40") {
+            let policies = world.doc("Policies", Some(&handbook), "", true).await?;
+            for i in 1..=39 {
+                world
+                    .doc(
+                        &format!("Policy {i:02}"),
+                        Some(&policies),
+                        &format!("# Policy {i}\n\nThis policy covers topic {i}. Review yearly.\n"),
+                        false,
+                    )
+                    .await?;
+            }
+            world.doc("Disputes and Chargebacks", Some(&policies), "# Disputes and Chargebacks\n\nOur chargeback window: 45 days from the statement date.\nEvidence goes to finance.\n", false).await?;
+        }
+        if has(extras, "archive130") {
+            let archive = world.doc("Archive", Some(&handbook), "", true).await?;
+            for i in 1..=130 {
+                world
+                    .doc(
+                        &format!("Archived Note {i:03}"),
+                        Some(&archive),
+                        &format!("Archived note {i}.\n"),
+                        false,
+                    )
+                    .await?;
+            }
+        }
+        world.seed_tables(extras).await?;
+        for (alias, agent, title) in [
+            ("task.t12", &atlas, "T-12: Renew SSL certificate"),
+            ("task.t13", &nova, "T-13: Rotate API keys"),
+        ] {
+            let id = Uuid::new_v4();
+            let requester = &world.human;
+            laravel::db::query!(
+                "INSERT INTO tasks (id, workspace_id, agent_id, requester_id, title, type, status, priority, source)
+                 VALUES ({id}, {workspace}, {agent}, {requester}, {title}, 'custom', 'pending', 'medium', 'manual')"
+            ).statement().await?;
+            world.ids.insert(alias.into(), id.to_string());
+        }
+        Ok(world)
+    }
+
+    /// Persist one document in the fixture tree.
+    pub async fn doc(
+        &self,
+        title: &str,
+        parent: Option<&str>,
+        content: &str,
+        folder: bool,
+    ) -> Result<String> {
+        let id = Uuid::new_v4().to_string();
+        let workspace = self.scope.id();
+        let author = &self.human;
+        laravel::db::query!(
+            "INSERT INTO documents (id, workspace_id, author_id, parent_id, title, content, is_folder)
+             VALUES ({id}, {workspace}, {author}, {parent}, {title}, {content}, {folder})"
+        ).statement().await?;
+        Ok(id)
+    }
+
+    /// Create a table with the PHP catalog's named and ordered columns.
+    pub async fn table(&mut self, name: &str, columns: &[(&str, &str)]) -> Result<Uuid> {
+        let id = Uuid::new_v4();
+        let workspace = self.scope.id();
+        let human = &self.human;
+        laravel::db::query!(
+            "INSERT INTO data_tables (id, workspace_id, name, created_by)
+             VALUES ({id}, {workspace}, {name}, {human})"
+        )
+        .statement()
+        .await?;
+        let mut keys = BTreeMap::new();
+        for (i, &(name, kind)) in columns.iter().enumerate() {
+            let key = Uuid::new_v4();
+            let order = i as i32;
+            laravel::db::query!(
+                "INSERT INTO data_table_columns (id, table_id, name, type, \"order\")
+                 VALUES ({key}, {id}, {name}, {kind}, {order})"
+            )
+            .statement()
+            .await?;
+            keys.insert(name.to_owned(), key);
+        }
+        self.columns.insert(name.into(), keys);
+        Ok(id)
+    }
+
+    /// Store the fixture in the same column-ID representation as production.
+    pub async fn row(&self, table: &str, id: Uuid, values: Value) -> Result<Uuid> {
+        let key = Uuid::now_v7();
+        let human = &self.human;
+        let data = Value::Object(
+            values
+                .as_object()
+                .expect("fixture row")
+                .iter()
+                .map(|(name, value)| (self.columns[table][name].to_string(), value.clone()))
+                .collect(),
+        );
+        laravel::db::query!(
+            "INSERT INTO data_table_rows (id, table_id, data, created_by)
+             VALUES ({key}, {id}, {data}, {human})"
+        )
+        .statement()
+        .await?;
+        Ok(key)
+    }
+
+    /// Decode fixture state independently of the model-facing VFS.
+    pub fn named_row(&self, table: &str, data: &Value) -> Value {
+        Value::Object(
+            self.columns[table]
+                .iter()
+                .map(|(name, key)| (name.clone(), data[key.to_string()].clone()))
+                .collect(),
+        )
+    }
+
+    async fn seed_tables(&mut self, extras: &[String]) -> Result<()> {
+        let customers = self
+            .table(
+                "Customers",
+                &[
+                    ("Name", "text"),
+                    ("Status", "text"),
+                    ("Plan", "text"),
+                    ("MRR", "number"),
+                ],
+            )
+            .await?;
+        for (alias, name, status, plan, mrr) in [
+            ("acme", "Acme Corp", "active", "pro", 500),
+            ("globex", "Globex", "active", "team", 290),
+            ("initech", "Initech", "active", "starter", 490),
+            ("umbrella", "Umbrella", "churned", "pro", 300),
+        ] {
+            let row = self
+                .row(
+                    "Customers",
+                    customers,
+                    json!({"Name":name,"Status":status,"Plan":plan,"MRR":mrr}),
+                )
+                .await?;
+            self.ids.insert(format!("row.{alias}"), row.to_string());
+        }
+        let pricing = self
+            .table("Pricing", &[("Plan", "text"), ("Price", "number")])
+            .await?;
+        for (plan, price) in [("starter", 29), ("pro", 99), ("team", 199)] {
+            let row = self
+                .row("Pricing", pricing, json!({"Plan":plan,"Price":price}))
+                .await?;
+            self.ids
+                .insert(format!("row.price_{plan}"), row.to_string());
+        }
+        if has(extras, "leads250") {
+            let leads = self
+                .table(
+                    "Leads",
+                    &[
+                        ("Name", "text"),
+                        ("Email", "text"),
+                        ("Company", "text"),
+                        ("Source", "text"),
+                    ],
+                )
+                .await?;
+            let sources = ["Website", "Referral", "Ads", "Event"];
+            for i in 1..=250 {
+                let source = if [17, 48, 90, 133, 176, 201, 244].contains(&i) {
+                    "Webinar"
+                } else {
+                    sources[i as usize % 4]
+                };
+                let (email, company) = if i == 231 {
+                    ("zoe@example.test".into(), "Zephyr Analytics".into())
+                } else {
+                    (format!("lead{i}@example.test"), format!("Company {i}"))
+                };
+                self.row("Leads", leads, json!({"Name":format!("Lead {i}"),"Email":email,"Company":company,"Source":source})).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Send a tool call through the runtime's lease, validation, policy,
+    /// approval and write paths. The harness never executes host commands.
+    pub async fn call(&mut self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+        let actor = if forge {
+            &mut self.forge
+        } else {
+            &mut self.atlas
+        };
+        actor.sequence += 1;
+        let context = ToolContext::for_run(
+            &actor.run,
+            &self.scope,
+            actor.lease,
+            BUDGETS,
+            &WorkApprovalHook,
+        );
+        let guard = ToolGuard {
+            context: &context,
+            lease: actor.lease,
+            policy: &EvalPolicy,
+            encrypter: &self.encryption,
+        };
+        let slot = CallSlot {
+            surface: Surface::Provider,
+            sequence: actor.sequence,
+        };
+        match self.registry.invoke(&guard, slot, call).await? {
+            Invocation::Result(result) => Ok(result),
+            Invocation::Parked(id) => Ok(ToolResult {
+                name: call.name.clone(),
+                call_id: call.id.clone(),
+                is_error: false,
+                output: json!({"ok":true,"status":"pending_approval","approval_id":id}),
+            }),
+            Invocation::Inactive => Err(laravel::Error::msg("Eval run lost its lease.")),
+        }
+    }
+
+    /// Expand the language-neutral oracle's stable fixture aliases.
+    pub fn interpolate(&self, input: &str, version: &str) -> String {
+        self.ids.iter().fold(
+            input.replace("{{last_version}}", version),
+            |text, (key, value)| text.replace(&format!("{{{{{key}}}}}"), value),
+        )
+    }
+}
+
+/// A dedicated test run must be admitted by runtime storage before invoking tools.
+async fn start(scope: &WorkspaceScope, agent: &str, human: &str) -> Result<Actor> {
+    let workspace = scope.id();
+    let task = Uuid::new_v4();
+    let id = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO tasks (id, workspace_id, agent_id, requester_id, title, type, status, priority, source)
+         VALUES ({task}, {workspace}, {agent}, {human}, 'VFS eval run', 'custom', 'pending', 'medium', 'manual')"
+    ).statement().await?;
+    laravel::db::query!(
+        "INSERT INTO agent_runs (id, workspace_id, task_id, agent_id, kind, status)
+         VALUES ({id}, {workspace}, {task}, {agent}, 'assigned_task', 'queued')"
+    )
+    .statement()
+    .await?;
+    let Admission::Acquired(lease) = runtime::admit(scope, id).await? else {
+        return Err(laravel::Error::msg("Unable to admit the eval run."));
+    };
+    let run = runtime::find_run(scope, id).await?.expect("admitted run");
+    Ok(Actor {
+        run,
+        lease,
+        sequence: 0,
+    })
+}
+
+/// Seed the historical permission representation consumed by runtime authz.
+async fn grant(agent: &str, kind: &str, key: &str, approval: bool) -> Result<()> {
+    laravel::db::query!(
+        "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+         VALUES (gen_random_uuid()::text, {agent}, {kind}, {key}, 'allow', {approval})"
+    ).statement().await?;
+    Ok(())
+}
+
+fn has(extras: &[String], name: &str) -> bool {
+    extras.iter().any(|extra| extra == name)
+}
