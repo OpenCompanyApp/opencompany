@@ -1,16 +1,10 @@
-import { topics, type PresenceEvent, type Topic, type TopicEvent, type TopicParams } from './topics'
+import { type PresenceEvent, type Topic, type TopicEvent, type TopicParams } from './topics'
 
-export interface TransportSubscription {
-    kind: 'private' | 'presence'
-    channel: string
-    event: string
-}
-
+/** A wire transport. It maps each typed topic and selector onto its own protocol. */
 export interface RealtimeTransport {
     subscribe(
-        subscription: TransportSubscription,
-        receive: (event: unknown) => void,
         selection: { topic: Topic; params: TopicParams<Topic> },
+        receive: (event: unknown) => void,
     ): () => void
     onReconnect(handler: () => void): () => void
     disconnect(): void
@@ -24,17 +18,15 @@ export function createRealtime(transport: RealtimeTransport) {
     const subscriptions = new Map<string, { handlers: Set<(event: never) => void>; stop: () => void }>()
 
     function subscribe<T extends Topic>(topic: T, params: TopicParams<T>, handler: (event: TopicEvent<T>) => void) {
-        const { kind, channel, event } = topics[topic]
-        const name = (channel as (scope: TopicParams<T>) => string)(params)
         const selectors = Object.entries(params).filter(([, value]) => value !== undefined).sort(([a], [b]) => a.localeCompare(b))
-        const key = JSON.stringify([topic, name, selectors])
+        const key = JSON.stringify([topic, selectors])
         const listener = (payload: never) => handler(payload)
         let entry = subscriptions.get(key)
         if (!entry) {
             const handlers = new Set([listener])
-            const stop = transport.subscribe({ kind, channel: name, event }, payload => {
+            const stop = transport.subscribe({ topic, params }, payload => {
                 for (const receive of handlers) receive(payload as never)
-            }, { topic, params })
+            })
             entry = { handlers, stop }
             subscriptions.set(key, entry)
         } else {

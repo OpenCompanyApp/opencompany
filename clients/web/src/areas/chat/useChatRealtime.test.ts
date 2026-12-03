@@ -13,7 +13,7 @@ describe('chat realtime subscriptions', () => {
     const listeners = new Map<string, (event: unknown) => void>()
     connection.value = createRealtime({
       subscribe(subscription, receive) {
-        const key = subscription.channel + subscription.event
+        const key = `${subscription.topic} ${(subscription.params as { channelId?: string }).channelId}`
         listeners.set(key, receive)
         return () => { listeners.delete(key) }
       },
@@ -30,7 +30,7 @@ describe('chat realtime subscriptions', () => {
       },
     }, { global: { provide: { [RuntimeKey as symbol]: createRuntime() } } })
 
-    listeners.get('chat.one.message.text.delta')?.({
+    listeners.get('message.text.delta one')?.({
       id: 'event', invocation_id: 'invoke', run_id: 'run', channel_id: 'one',
       agent_id: 'agent', message_id: 'part', delta: 'First channel',
     })
@@ -40,8 +40,8 @@ describe('chat realtime subscriptions', () => {
     channel.value = 'two'
     await nextTick()
     expect(view.text()).toBe('')
-    expect(listeners.has('chat.one.message.text.delta')).toBe(false)
-    expect(listeners.has('chat.two.message.text.delta')).toBe(true)
+    expect(listeners.has('message.text.delta one')).toBe(false)
+    expect(listeners.has('message.text.delta two')).toBe(true)
     view.unmount()
     expect(listeners.size).toBe(0)
   })

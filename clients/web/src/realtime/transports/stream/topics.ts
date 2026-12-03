@@ -7,8 +7,8 @@ function id(value: unknown): string {
 }
 
 /**
- * Existing area topic names are aliases for exact v1 selectors. The Rust
- * gateway sees the protocol topic vocabulary and never a Reverb channel.
+ * The SPA's typed topic names are aliases for exact `opencompany.stream/v1`
+ * selectors; the gateway only ever sees the protocol topic vocabulary.
  * Workspace and notification recipient are authenticated context on the wire.
  */
 const replyAliases = new Map<string, Update['kind']>([
@@ -134,7 +134,6 @@ export function presenceMember({ user_id, name, presence }: WireMember): Presenc
 export function projectTopicPayload(
     name: string,
     params: object,
-    eventName: string,
     value: unknown,
     receive: (event: unknown) => void,
     refresh: () => void,
@@ -164,7 +163,7 @@ export function projectTopicPayload(
         const payload = value.payload
         if (value.type === 'agent.updated' && isObject(payload) && isId(payload.id)) receive({ id: payload.id })
         else refresh()
-    } else if (name === 'workspace.approval.updated' || eventName === '.task.updated') {
+    } else if (name === 'workspace.approval.updated' || name === 'workspace.task.updated' || name === 'task.updated') {
         receive({ refresh: true })
     } else if (name === 'notification.created' && isObject(value)) {
         const notification = isObject(value.payload) && value.payload.notification

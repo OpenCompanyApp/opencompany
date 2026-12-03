@@ -561,7 +561,7 @@ export function createStreamTransport(
     }
 
     return {
-        subscribe({ event }, receiveEvent, { topic, params }) {
+        subscribe({ topic, params }, receiveEvent) {
             if (disposed) return () => {}
             if ('workspaceId' in params && params.workspaceId !== workspaceId) return () => {}
             let selector: WireTopic
@@ -572,7 +572,7 @@ export function createStreamTransport(
                 return () => {}
             }
             const key = JSON.stringify(selector)
-            const receive = (payload: unknown) => projectTopicPayload(topic, params, event, payload, receiveEvent, refresh)
+            const receive = (payload: unknown) => projectTopicPayload(topic, params, payload, receiveEvent, refresh)
             let subscription = subscriptions.get(key)
             if (subscription) subscription.listeners.add(receive)
             else {
