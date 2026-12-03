@@ -176,6 +176,13 @@ impl World {
             }
         }
         world.seed_tables(extras).await?;
+        app::domains::files::create_folder(&world.scope, &world.human, "notes", None, None).await?;
+        if has(extras, "todo_exists") {
+            let created = world.call(true, &super::driver::script_call("vfs_write", json!({
+                "path":"/files/notes/todo.md", "content":"- call the bank\n- renew domain\n",
+            }), 0)).await?;
+            assert_eq!(super::driver::tool_output(&created)["status"], "created");
+        }
         for (alias, agent, title) in [
             ("task.t12", &atlas, "T-12: Renew SSL certificate"),
             ("task.t13", &nova, "T-13: Rotate API keys"),
@@ -337,12 +344,38 @@ impl World {
     /// Send a tool call through the runtime's lease, validation, policy,
     /// approval and write paths. The harness never executes host commands.
     pub async fn call(&mut self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+        self.call_at_surface(forge, false, call).await
+    }
+
+    /// Computer calls use the identical lease and approval path with the
+    /// audit origin supplied by the bridge instead of the model.
+    pub async fn computer_call(&mut self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+        self.call_at_surface(forge, true, call).await
+    }
+
+    async fn call_at_surface(
+        &mut self,
+        forge: bool,
+        computer: bool,
+        call: &ToolCall,
+    ) -> Result<ToolResult> {
         let actor = if forge {
             &mut self.forge
         } else {
             &mut self.atlas
         };
         actor.sequence += 1;
+        self.invoke_at(forge, computer, call).await
+    }
+
+    /// Require human review for Atlas while Forge remains a separate writer.
+    pub async fn gate_atlas_tool(&self, name: &str) -> Result<()> {
+        let atlas = self.atlas.run.agent_id.as_deref().expect("Atlas");
+        grant(atlas, "tool", name, true).await
+    }
+
+    async fn invoke_at(&self, forge: bool, computer: bool, call: &ToolCall) -> Result<ToolResult> {
+        let actor = if forge { &self.forge } else { &self.atlas };
         let context = ToolContext::for_run(
             &actor.run,
             &self.scope,
@@ -350,6 +383,11 @@ impl World {
             BUDGETS,
             &WorkApprovalHook,
         );
+        let context = if computer {
+            context.with_computer_origin()
+        } else {
+            context
+        };
         let guard = ToolGuard {
             context: &context,
             lease: actor.lease,
@@ -357,7 +395,13 @@ impl World {
             encrypter: &self.encryption,
         };
         let slot = CallSlot {
-            surface: Surface::Provider,
+            // Snapshot discovery uses a hidden, read-only registry helper.
+            // The local shell never forwards this slug for the model.
+            surface: if computer && call.name == "vfs_ls" {
+                Surface::Script
+            } else {
+                Surface::Provider
+            },
             sequence: actor.sequence,
         };
         match self.registry.invoke(&guard, slot, call).await? {
@@ -366,10 +410,102 @@ impl World {
                 name: call.name.clone(),
                 call_id: call.id.clone(),
                 is_error: false,
-                output: json!({"ok":true,"status":"pending_approval","approval_id":id}),
+                output: json!({"ok":true,"status":"pending_approval","approval_id":id,
+                    "message": format!("Pending approval {id}.")}),
             }),
             Invocation::Inactive => Err(laravel::Error::msg("Eval run lost its lease.")),
         }
+    }
+
+    /// Reproduce the PHP GOV-03 precondition through a real human Work
+    /// decision and the same provider slot, before the model sees the prompt.
+    pub async fn approve_price(&mut self, app: &laravel::Application) -> Result<()> {
+        let target = self.interpolate("/tables/pricing/rows/by-id/{{row.price_pro}}.json", "");
+        let mut call = super::driver::script_call(
+            "vfs_patch",
+            json!({
+                "path": target, "patch": r#"{"data":{"Price":109},"base":{"Price":99}}"#,
+                "idempotency_key":"eval-price-approval",
+            }),
+            0,
+        );
+        call.id = "price-before-approval".into();
+        let parked = self.call(false, &call).await?;
+        let replay = self.approve_atlas_call(app, &call, &parked).await?;
+        let output = super::driver::tool_output(&replay);
+        assert_eq!(output["status"], "updated", "{output}");
+        assert_eq!(output["change_set"]["receipts"][0]["status"], "applied");
+        // A second invocation of the same keyed request cannot commit again.
+        call.id = "price-idempotent-retry".into();
+        let retry = self.call(false, &call).await?;
+        assert_eq!(super::driver::tool_output(&retry), output);
+        Ok(())
+    }
+
+    /// Submit a human decision through Work and resume the original slot.
+    pub async fn approve_atlas_call(
+        &mut self,
+        app: &laravel::Application,
+        call: &ToolCall,
+        parked: &ToolResult,
+    ) -> Result<ToolResult> {
+        use app::domains::runtime::worker::ProcessAgentRun;
+        use app::models::runtime::RunState;
+        use laravel::testing::{MakesHttpRequests, TestRequest};
+
+        let output = super::driver::tool_output(parked);
+        assert_eq!(output["status"], "pending_approval", "{output}");
+        let id = output["approval_id"].as_str().expect("approval ID");
+        let run = self.atlas.run.id;
+        let base = format!(
+            "/api/v1/workspaces/{}/approvals/{id}/decide",
+            self.scope.id()
+        );
+
+        let authenticated = |request: TestRequest, user: &str| {
+            request
+                .with_session(app::testing::acting_as(user))
+                .with_session(json!({"_token":"eval-review-xsrf"}))
+                .header("x-xsrf-token", "eval-review-xsrf")
+                .json(json!({"decision":"approved"}))
+        };
+        let agent = self.atlas.run.agent_id.as_deref().expect("atlas");
+        let rejected = authenticated(app.post(&base), agent).await;
+        assert!(matches!(rejected.status().as_u16(), 401 | 403 | 404));
+        assert!(
+            runtime::settle(
+                &self.scope,
+                self.atlas.lease,
+                RunState::Waiting,
+                Some("approval_required"),
+            )
+            .await?
+        );
+        let queue = laravel::queue::fake().only::<ProcessAgentRun>();
+        authenticated(app.post(base), &self.human)
+            .await
+            .assert_status(200);
+        queue.assert_pushed_times::<ProcessAgentRun>(1);
+        let Admission::Acquired(lease) = runtime::admit(&self.scope, run).await? else {
+            panic!("human approval should resume the original invocation");
+        };
+        self.atlas.lease = lease;
+        self.atlas.run = runtime::find_run(&self.scope, run)
+            .await?
+            .expect("resumed run");
+        self.invoke_at(false, false, call).await
+    }
+
+    /// Read fixture bytes independently of the VFS adapter.
+    pub async fn file_text(&self, name: &str) -> Result<Option<String>> {
+        let row = match app::domains::files::resolve_path(&self.scope, &["notes", name]).await {
+            Ok(row) => row,
+            Err(error) if error.status().as_u16() == 404 => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let settings = laravel::resolve::<app::config::files::FileSettings>().await?;
+        let bytes = app::domains::files::contents(&self.scope, &settings, &row).await?;
+        Ok(Some(String::from_utf8(bytes)?))
     }
 
     /// Expand the language-neutral oracle's stable fixture aliases.

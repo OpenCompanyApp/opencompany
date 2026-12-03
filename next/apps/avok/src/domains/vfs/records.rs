@@ -13,9 +13,13 @@ use vfs_shell::ShellError;
 
 use super::{Binding, mounts::not_found, tables::workspace};
 use crate::{
-    domains::tables_lists::{items, now, rows, views},
+    domains::{
+        tables_lists::{items, now, rows, views},
+        work::agent_tasks::{AgentTasks, TaskChange},
+    },
     models::{
         lists::ListItem,
+        runtime::RunTask,
         tables::{DataTable, DataTableRow, draft_row},
     },
 };
@@ -36,6 +40,7 @@ pub(super) struct Journal {
     items: BTreeMap<String, Observed<ListItem>>,
     operations: Vec<Operation>,
     bytes: usize,
+    tasks: BTreeMap<Uuid, TaskChange>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -55,6 +60,8 @@ pub(super) struct PreparedRecords {
     rows: Vec<(RowKey, Option<DataTableRow>)>,
     items: Vec<(String, Option<ListItem>)>,
     operations: Vec<Operation>,
+    #[serde(default)]
+    tasks: Vec<TaskChange>,
 }
 
 impl Journal {
@@ -237,9 +244,37 @@ impl Journal {
         Ok(row)
     }
 
+    /// Task patches are folded onto the first base and the latest private view.
+    pub(super) fn stage_task(
+        &mut self,
+        before: RunTask,
+        after: RunTask,
+        status_changed: bool,
+    ) -> Result<(), ShellError> {
+        self.reserve(after.title.len() + after.description.as_ref().map_or(0, String::len))?;
+        let staged = self.tasks.entry(before.id).or_insert_with(|| TaskChange {
+            before,
+            after: after.clone(),
+            status_changed,
+        });
+        staged.after = after;
+        staged.status_changed |= status_changed;
+        Ok(())
+    }
+
+    pub(super) fn task(&self, id: Uuid) -> Option<&RunTask> {
+        self.tasks.get(&id).map(|change| &change.after)
+    }
+
+    pub(super) fn tasks(&self) -> impl Iterator<Item = &TaskChange> {
+        self.tasks.values()
+    }
+
     fn reserve(&mut self, bytes: usize) -> Result<(), ShellError> {
         self.bytes = self.bytes.saturating_add(bytes.saturating_add(256));
-        if self.bytes > 64 * 1024 * 1024 || self.rows.len() + self.items.len() > 10_000 {
+        if self.bytes > 64 * 1024 * 1024
+            || self.rows.len() + self.items.len() + self.tasks.len() > 10_000
+        {
             return Err(ShellError::new(
                 "limit_exceeded",
                 "VFS record overlay exceeds its snapshot budget.",
@@ -263,6 +298,7 @@ impl Journal {
                 .map(|(id, seen)| (id, seen.base))
                 .collect(),
             operations: self.operations,
+            tasks: self.tasks.into_values().collect(),
         }
     }
 }
@@ -326,11 +362,23 @@ impl PreparedRecords {
     /// Use normal governed domain APIs so change_records, versions and their
     /// events are in the same transaction as the shell receipt.
     pub(super) async fn publish(self, actor: &Binding<'_>) -> AppResult<()> {
-        if self.operations.is_empty() {
+        if self.operations.is_empty() && self.tasks.is_empty() {
             return Ok(());
         }
         let facts = actor.editor_facts("/").await.map_err(abort)?;
         let editor = actor.editor(&facts);
+        if !self.tasks.is_empty() {
+            let tasks = AgentTasks::new(actor.scope(), actor.agent, actor.represented()).await?;
+            for change in self.tasks {
+                editor.authorize(
+                    change.before.id.to_string(),
+                    opencompany_authz::policy::ActionClass::ReversibleEdit,
+                )?;
+                tasks
+                    .publish(change, actor.events, actor.causality())
+                    .await?;
+            }
+        }
         for op in self.operations {
             match op {
                 Operation::CreateRow((table, id), data) => {

@@ -154,3 +154,5 @@ pub(crate) fn timestamp(value: Option<Timestamp>) -> Option<String> {
 }
 
 mod trace;
+
+pub(crate) mod agent_tasks;

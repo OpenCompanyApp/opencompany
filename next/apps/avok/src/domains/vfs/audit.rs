@@ -76,7 +76,7 @@ impl Audit {
                 "backend_type": entry.and_then(|entry| entry.metadata.get("backend_type")),
                 "backend_id": entry.and_then(|entry| entry.metadata.get("backend_id")),
             },
-            "surface": "tool",
+            "surface": actor.context.audit_surface(),
             "run_id": run.id,
             "on_behalf_of": actor.represented(),
             "operation": operation,
@@ -128,7 +128,7 @@ impl Audit {
         let mut event = write_event(actor, kind, path)?;
         event.payload = Some(json!({
             "subject": {"path": path, "backend_type": null, "backend_id": null},
-            "surface": "tool", "run_id": actor.context.run.id,
+            "surface": actor.context.audit_surface(), "run_id": actor.context.run.id,
             "on_behalf_of": actor.represented(), "operation": operation,
             "effect": if operation == "remove" {"destructive"} else {"write"},
             "decision": if denied {"denied"} else {"allowed"},
@@ -180,7 +180,7 @@ pub(super) fn mutation(
     let backend_id = entry.metadata.get("backend_id");
     event.payload = Some(json!({
         "subject": {"path": canonical.unwrap_or(path), "backend_type": backend_type, "backend_id": backend_id},
-        "surface": "tool", "run_id": actor.context.run.id,
+        "surface": actor.context.audit_surface(), "run_id": actor.context.run.id,
         "on_behalf_of": actor.represented(), "operation": operation,
         "effect": if operation == "remove" {"destructive"} else {"write"},
         "decision": "allowed", "approval_id": null, "action_class": class,
@@ -190,14 +190,22 @@ pub(super) fn mutation(
     if changed.status != "unchanged" {
         // Agent-area canonical paths can contain private note names. Only
         // the writing agent receives this invalidation.
-        event.audience =
-            if backend_type.and_then(serde_json::Value::as_str) == Some("agent_document") {
-                EventAudience::Recipient {
-                    user_id: actor.agent.parse()?,
-                }
-            } else {
-                EventAudience::Workspace
-            };
+        event.audience = match backend_type.and_then(serde_json::Value::as_str) {
+            Some("agent_document") => EventAudience::Recipient {
+                user_id: actor.agent.parse()?,
+            },
+            Some("task") => match entry
+                .metadata
+                .get("channel_id")
+                .and_then(serde_json::Value::as_str)
+            {
+                Some(id) => EventAudience::Channel {
+                    channel_id: id.parse()?,
+                },
+                None => EventAudience::Workspace,
+            },
+            _ => EventAudience::Workspace,
+        };
         event.route = Some(crate::domains::events::EventRoute::Object);
         event.public_payload = Some(json!({
             "type": kind, "operation": operation,
@@ -270,7 +278,7 @@ pub(super) async fn tool_gate(
     event.idempotency_key = id.map(|id| format!("vfs:approval:{id}"));
     event.payload = Some(json!({
         "subject": {"path": path, "backend_type": null, "backend_id": null},
-        "surface": "tool", "run_id": context.run.id, "on_behalf_of": context.on_behalf_of,
+        "surface": context.audit_surface(), "run_id": context.run.id, "on_behalf_of": context.on_behalf_of,
         "operation": call.name, "decision": decision, "approval_id": id, "action_class": class.as_str(),
         "before_version": null, "after_version": null, "error_code": reason,
         "effect": match class {

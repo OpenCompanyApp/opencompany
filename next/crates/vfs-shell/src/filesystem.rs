@@ -315,6 +315,12 @@ pub trait Filesystem {
         ))
     }
 
+    /// Identify paths where a text transformation writes ordinary file bytes.
+    /// Workspace records use their mount's structured or anchored patch API.
+    fn is_plain_file_path(&self, path: &str) -> bool {
+        path.split('/').nth(1) == Some("files")
+    }
+
     /// Write or stage exact bytes after the shell/write gate passes. The mount still
     /// applies resource permissions and atomically checks the version.
     fn overwrite(

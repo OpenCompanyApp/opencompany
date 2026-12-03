@@ -69,6 +69,9 @@ pub fn register_tools(
     mounts
         .register("/files", super::files::FilesMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/tasks", super::tasks::TasksMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
     // The change feed can stat every data mount. Register it last to keep
     // the registry it captures free of references back to the feed itself.
     let workspace = super::workspace::WorkspaceMount(mounts.clone());
@@ -286,11 +289,22 @@ impl Tool for ShellTool {
             vfs_shell::reference().map_err(|error| laravel::Error::msg(error.message))?;
         let name = reference.resolve(primary).map(|(name, _)| name);
         let mut output = match result {
-            Ok(execution) => success(
-                execution,
-                args["responseFormat"].as_str() == Some("structured"),
-                name,
-            ),
+            Ok(execution) => {
+                let titles = if vfs_shell::write_action(command).is_none() {
+                    search_titles(&actor, &mounts, name, &execution).await
+                } else {
+                    Default::default()
+                };
+                let mut output = success(
+                    execution,
+                    args["responseFormat"].as_str() == Some("structured"),
+                    name,
+                );
+                if !titles.is_empty() {
+                    output["titles"] = json!(titles);
+                }
+                output
+            }
             Err(error) => failure(error),
         };
         if let Some(name) = name.filter(|_| args["includeCommandSpec"].as_bool() == Some(true)) {
@@ -427,6 +441,45 @@ impl ShellTool {
     }
 }
 
+/// Search keeps PHP's pipeable friendly paths and stdout bytes. Supply the
+/// exact stored labels of visible document hits alongside that output so a
+/// model can quote a title without guessing capitalization from a slug.
+async fn search_titles(
+    actor: &Binding<'_>,
+    mounts: &MountRegistry,
+    command: Option<&str>,
+    execution: &Execution,
+) -> std::collections::BTreeMap<String, Value> {
+    let mut titles = std::collections::BTreeMap::new();
+    if !matches!(command, Some("rg" | "grep" | "find")) {
+        return titles;
+    }
+    let mut remaining = 2048_usize;
+    // Search result metadata contains authorized canonical paths. For find,
+    // a bare output line is itself the path and stat rechecks visibility.
+    let mut candidates = std::collections::BTreeSet::new();
+    for line in execution.stdout.lines() {
+        let path = line.split_once(':').map_or(line, |(path, _)| path);
+        if path.starts_with("/docs/") {
+            candidates.insert(path);
+        }
+    }
+    for path in candidates.into_iter().take(32) {
+        if let Ok(stat) = host::stat(actor, mounts, path).await
+            && stat.kind == vfs_shell::FileKind::File
+            && let Some(title) = stat.metadata.get("title").and_then(Value::as_str)
+        {
+            let cost = path.len() + title.len();
+            if cost > remaining {
+                break;
+            }
+            remaining -= cost;
+            titles.insert(path.to_owned(), json!(title));
+        }
+    }
+    titles
+}
+
 fn limits(context: &ToolContext<'_>, args: &Value) -> Limits {
     let read = |key: &str, default, cap| {
         args[key]
@@ -440,7 +493,9 @@ fn limits(context: &ToolContext<'_>, args: &Value) -> Limits {
             .max_steps
             .min(context.budgets.max_steps as usize * 100),
         max_entries: read("maxEntries", defaults.max_entries, 1000),
-        max_depth: read("maxDepth", defaults.max_depth, 16),
+        max_depth: args["maxDepth"]
+            .as_i64()
+            .map_or(defaults.max_depth, |depth| depth.clamp(0, 25) as usize),
         max_files: read("maxFiles", defaults.max_files, 2000),
         max_matches: read("maxMatches", defaults.max_matches, 2000),
         read_bytes: read("maxBytes", defaults.read_bytes, 2_000_000),

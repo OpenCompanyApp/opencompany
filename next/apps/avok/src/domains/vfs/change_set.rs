@@ -30,6 +30,8 @@ pub(super) struct ChangeSet {
     pub files: super::files::PreparedFiles,
     pub tools: BTreeMap<String, String>,
     pub mutations: Vec<EventEnvelope>,
+    #[serde(default)]
+    pub direct_tool: Option<String>,
 }
 
 pub(super) enum Publication {
@@ -44,15 +46,36 @@ impl ChangeSet {
         items(&self.mutations)
     }
 
-    /// Recheck authority and base observations, then commit the edits, history
-    /// and one receipt together. This method has no dependency on shell state.
+    /// Shell and Code Mode own no wider storage transaction.
     pub(super) async fn publish(
+        self,
+        actor: &Binding<'_>,
+        events: EventLog,
+        outer_tool: &str,
+        review_required: bool,
+        approved: Option<RuntimeApproval>,
+    ) -> Result<Publication> {
+        self.publish_prepared(
+            actor,
+            events,
+            outer_tool,
+            review_required,
+            approved,
+            &mut Vec::new(),
+        )
+        .await
+    }
+
+    /// Recheck live authority and observed bases before committing. A caller
+    /// with a wider transaction keeps storage cleanup handles until it commits.
+    pub(super) async fn publish_prepared(
         mut self,
         actor: &Binding<'_>,
         events: EventLog,
         outer_tool: &str,
         review_required: bool,
         approved: Option<RuntimeApproval>,
+        retained: &mut Vec<crate::domains::files::StagedObject>,
     ) -> Result<Publication> {
         if self.workspace != actor.scope().id() || self.run != actor.context.run.id {
             return Err(laravel::abort(404));
@@ -136,6 +159,9 @@ impl ChangeSet {
                 for mut event in self.mutations.drain(..) {
                     if let Some(payload) = event.payload.as_mut() {
                         payload["approval_id"] = json!(approval_id);
+                        if approval_id.is_some() {
+                            payload["surface"] = json!("approval_replay");
+                        }
                     }
                     events.append_current(actor.scope(), event).await?;
                 }
@@ -153,12 +179,19 @@ impl ChangeSet {
                 ))
             })
             .await;
-        if result.is_err() {
-            for object in objects {
-                object.discard().await;
+        match result {
+            Ok(Publication::Applied(receipt)) => {
+                retained.extend(objects);
+                Ok(Publication::Applied(receipt))
             }
+            Err(error) => {
+                for object in objects {
+                    object.discard().await;
+                }
+                Err(error)
+            }
+            pending => pending,
         }
-        result
     }
 
     async fn needs_delete_approval(&self, actor: &Binding<'_>) -> Result<bool> {

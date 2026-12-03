@@ -164,7 +164,7 @@ pub(crate) async fn existing_tool(
     Ok(Some(Claim::Ambiguous))
 }
 
-/// Release a provider claim before staged effects publish. The caller has
+/// Release a provider or standalone VFS claim before staged effects publish. The caller has
 /// parked a nested shell command or persisted a frozen change-set approval.
 /// Other started claims remain ambiguous.
 pub(crate) async fn release_parked_tool(
@@ -186,7 +186,7 @@ pub(crate) async fn release_parked_tool(
             };
             if execution.agent_run_id != run.id
                 || execution.status != "running"
-                || execution.surface != "provider"
+                || !matches!(execution.surface.as_str(), "provider" | "vfs")
                 || execution.surface != position.surface
                 || execution.sequence != position.sequence
                 || execution.tool_name != position.name

@@ -136,7 +136,7 @@ impl Mount for DocsMount {
             }
         };
         let mut rows = headers(&docs, path, parent.as_deref(), flat).await?;
-        rows.sort_by(|a, b| (!a.is_folder, &a.title, &a.id).cmp(&(!b.is_folder, &b.title, &b.id)));
+        rows.sort_by(|a, b| (&a.title, &a.id).cmp(&(&b.title, &b.id)));
         let mut result = Vec::new();
         if relative.is_empty() && limit > 0 {
             let mut by_id = entry("/docs/by-id", FileKind::Directory);
