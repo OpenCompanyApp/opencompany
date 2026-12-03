@@ -10,7 +10,28 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['next/**', 'clients/web/**', 'package.json', 'package-lock.json', 'tests/conformance/**', 'api/openapi/**', '.github/workflows/rust.yml']
+    paths:
+      - 'next/**'
+      - 'app/**'
+      - 'bootstrap/**'
+      - 'config/**'
+      - 'database/**'
+      - 'routes/**'
+      - 'public/**'
+      - 'resources/**'
+      - 'storage/**'
+      - 'lang/**'
+      - 'artisan'
+      - 'composer.*'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'docker/**'
+      - 'clients/web/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/conformance/**'
+      - 'api/openapi/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -113,6 +134,13 @@ jobs:
           bash scripts/prepare-ruby-engine.sh
           cargo build --locked --release -p avok --bin avok
           install -D -m 0555 target/release/avok "$RUNNER_TEMP/avok-binary/avok"
+      - name: Upload the Avok binary for the PHP rollback rehearsal
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: avok-rollback-binary
+          path: ${{ runner.temp }}/avok-binary/avok
+          if-no-files-found: error
+          retention-days: 1
       - name: Package the CI binary and SPA
         run: |
           docker buildx build --load --file next/Dockerfile --tag "$AVOK_IMAGE" \
@@ -145,3 +173,66 @@ jobs:
             docker compose --env-file next/.env -f next/compose.yaml down --volumes
             rm -f next/.env
           fi
+
+  # Delete this job and the binary handoff when the PHP rollback window closes.
+  php-rollback-image:
+    name: PHP production image rollback after Avok takeover
+    needs: self-host-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: avok_rollback_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d avok_rollback_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: avok-rollback-binary
+          path: ${{ runner.temp }}/avok-binary
+      - name: Prepare the locked PHP image dependency
+        run: |
+          # Match ci.yml's named build context using the pin in composer.lock.
+          ref=$(jq -er '.packages[] | select(.name == "opencompany/chatogrator") | .source.reference' composer.lock)
+          git init -q "$RUNNER_TEMP/chatogrator-source"
+          git -C "$RUNNER_TEMP/chatogrator-source" fetch -q --depth 1 https://github.com/OpenCompanyApp/chatogrator.git "$ref"
+          mkdir -p "$RUNNER_TEMP/chatogrator-context"
+          git -C "$RUNNER_TEMP/chatogrator-source" archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/chatogrator-context"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build the PHP production image from this checkout
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: RUNTIME_PLATFORM=linux/amd64
+          build-contexts: chatogrator=${{ runner.temp }}/chatogrator-context
+          load: true
+          tags: opencompany:rollback-ci
+          cache-from: type=gha,scope=php-rollback-image
+          cache-to: type=gha,scope=php-rollback-image,mode=max,ignore-error=true
+      - name: Rehearse PHP to Avok to PHP against one database
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          chmod +x "$RUNNER_TEMP/avok-binary/avok"
+          python3 next/ci/php-image-rollback.py opencompany:rollback-ci "$RUNNER_TEMP/avok-binary/avok"
+      - name: Summarize the rollback gate
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = success ]; then
+            result="PASS — the PHP production image booted and ran API reads, writes and a queue job after Avok adoption. Avok resumed with increasing event positions."
+          else
+            result="FAIL — the rollback rehearsal did not pass. See the failed step for details."
+          fi
+          echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
