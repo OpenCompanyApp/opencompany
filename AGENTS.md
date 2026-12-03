@@ -126,11 +126,9 @@ when adding a new route. Keep raw inputs and secrets in the private payload and 
 invalidation references or bounded summaries in `public_payload`. Publish typing, display-safe
 reply previews and presence through `Gateway` after the relevant authorization check.
 
-During the rollback window, the `allocate_php_workspace_event_position` insert trigger
-fills a missing position using the same workspace counter row that `EventLog` locks.
-PHP rows keep their private payload and no trusted stream audience. Avok still
-supplies its own position and audience. Remove the fallback trigger in a reviewed
-forward migration after the rollback window closes.
+Position allocation belongs to `EventLog` under the workspace counter lock. Every stored event
+requires a positive position unique within its workspace. Historical PHP rows keep their private
+payload and have no trusted stream audience.
 
 Keep SSE connections and their command POSTs on the same Avok process. Replicas use the
 same PostgreSQL event log. To forward volatile updates between processes, configure
