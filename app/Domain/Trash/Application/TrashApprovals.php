@@ -22,7 +22,7 @@ final class TrashApprovals
             'id' => (string) Str::uuid(),
             'workspace_id' => $workspace->id,
             'type' => $type,
-            'title' => Str::limit($title, 255),
+            'title' => Str::limit($title, 255, ''),
             'description' => $reason,
             'requester_id' => $actor->id,
             'status' => 'pending',

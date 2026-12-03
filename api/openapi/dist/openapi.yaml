@@ -2254,7 +2254,7 @@ paths:
           $ref: '#/components/schemas/Id'
     get:
       operationId: listChatApprovalCards
-      summary: List pending approval summaries for a readable chat channel
+      summary: List open approval summaries for a readable chat channel
       tags:
         - Chat
       parameters:
@@ -2262,7 +2262,7 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: The newest pending approval summaries. Decisions use the Work area.
+          description: The newest pending or partially approved requests. Decisions use the Work area.
           content:
             application/json:
               schema:

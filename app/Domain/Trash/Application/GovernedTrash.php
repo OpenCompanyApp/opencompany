@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -59,7 +60,7 @@ final class GovernedTrash
                 ->get()->first(fn (ApprovalRequest $approval) => ($approval->tool_execution_context['on_behalf_of_user_id'] ?? null) === $principal?->id);
 
             return $existing ?? $this->approvals->create(
-                $actor, $workspace, 'trash', 'Move '.$context['item_name'].' to trash', $decision->reason, $principal, $context,
+                $actor, $workspace, 'trash', 'Move '.Str::limit($context['item_name'], 240, '…').' to trash', $decision->reason, $principal, $context,
             );
         });
     }

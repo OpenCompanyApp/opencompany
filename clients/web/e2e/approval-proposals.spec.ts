@@ -29,7 +29,7 @@ test('a human decision keeps a partially approved card open in Chat and Work', a
   // real on both backend jobs. The next eligible viewer receives can_resolve.
   await page.route(/\/channels\/chat-e2e-lobby\/approval-cards(\?|$)/, route => {
     const { id, status, title, type, description, amount, can_resolve, required_approvals, decisions } = current
-    return route.fulfill({ json: { data: [{ id, status, title, type, description, requester, amount, can_resolve, required_approvals, decisions, created_at: timestamp }], meta } })
+    return route.fulfill({ json: { data: [{ id, status, title, type, description, requester: { ...requester, presence: null }, amount, can_resolve, required_approvals, decisions, created_at: timestamp }], meta } })
   })
   await page.route(`**/approvals/${approvalId}/decide`, async route => {
     expect(route.request().postDataJSON()).toEqual({ decision: 'approved' })

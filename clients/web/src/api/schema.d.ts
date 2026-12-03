@@ -1040,7 +1040,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List pending approval summaries for a readable chat channel */
+        /** List open approval summaries for a readable chat channel */
         get: operations["listChatApprovalCards"];
         put?: never;
         post?: never;
@@ -10689,7 +10689,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The newest pending approval summaries. Decisions use the Work area. */
+            /** @description The newest pending or partially approved requests. Decisions use the Work area. */
             200: {
                 headers: {
                     [name: string]: unknown;

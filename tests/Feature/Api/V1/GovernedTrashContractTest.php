@@ -101,6 +101,18 @@ final class GovernedTrashContractTest extends TestCase
         $this->assertDatabaseHas('workspace_events', ['type' => $subject.'.delete', 'subject' => $record->id, 'actor_id' => $this->requester->id]);
     }
 
+    public function test_maximum_length_target_name_is_preserved_in_review_scope(): void
+    {
+        [$record, , $path] = $this->target('table');
+        $name = str_repeat('a', 255);
+        $record->update(['name' => $name]);
+
+        $pending = $this->deleteJson($this->url($path))->assertAccepted()
+            ->assertJsonPath('approval.trash.item_name', $name);
+        $this->assertLessThanOrEqual(255, mb_strlen($pending->json('approval.title')));
+        $this->assertStringEndsWith(' to trash', $pending->json('approval.title'));
+    }
+
     public function test_rejection_expiry_and_stale_tree_leave_live_records_untouched(): void
     {
         [$record, , $path] = $this->target('file folder');
