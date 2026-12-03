@@ -9,6 +9,8 @@ const PHP_DDL: &str = include_str!("../baseline/initial.sql");
 const PHP_CATALOG: &str = include_str!("../baseline/php-catalog.tsv");
 const PHP_HISTORY: &str = include_str!("../../tests/fixtures/php-history.tsv");
 const RUNTIME_DDL: &str = include_str!("../baseline/runtime.sql");
+const PHP_TRASH_MIGRATION: &str = "2026_12_03_180000_add_governed_trash_approvals";
+const APPROVAL_TYPE_CONSTRAINT: &str = "constraint\tpublic\tapproval_requests\t[\"approval_requests_type_check\"";
 const MISMATCH: &str = "Database does not match the empty or current PHP schema baseline.";
 
 /// Install a new schema or adopt the exact PHP baseline. Laravel writes the
@@ -43,7 +45,16 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .map(String::as_str)
         .eq(PHP_CATALOG.lines().filter(is_repository));
     let php_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines());
-    if !empty_schema && !php_schema {
+    // The SPA proposal migration only widens this CHECK and rewrites
+    // receipt data. Compare the entire catalog in either supported version.
+    let php_trash_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines().map(|line| {
+        if line.starts_with(APPROVAL_TYPE_CONSTRAINT) {
+            line.replace("'purge'::character varying]", "'purge'::character varying, 'trash'::character varying]").into()
+        } else {
+            std::borrow::Cow::Borrowed(line)
+        }
+    }));
+    if !empty_schema && !php_schema && !php_trash_schema {
         return Err(laravel::Error::msg(MISMATCH));
     }
 
@@ -67,7 +78,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 return Err(laravel::Error::msg(MISMATCH));
             }
         }
-        if !php_schema || !actual.iter().map(String::as_str).eq(expected) {
+        let trash_migration = actual.remove(PHP_TRASH_MIGRATION);
+        if (trash_migration && !php_trash_schema)
+            || (!trash_migration && !php_schema)
+            || !actual.iter().map(String::as_str).eq(expected)
+        {
             return Err(laravel::Error::msg(MISMATCH));
         }
     }

@@ -147,11 +147,20 @@ pub(crate) async fn trash(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     Params(target): Params<Target>,
-) -> laravel::Result<StatusCode> {
-    Documents::for_http(&workspace, &principal)
-        .trash(&target.document)
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::work::trash_response(
+        &workspace,
+        &principal,
+        Target {
+            area: Area::Documents,
+            id: &target.document,
+            table: None,
+        },
+        &headers,
+    )
+    .await
 }
 
 /// Restore the selected trash batch in its original location.

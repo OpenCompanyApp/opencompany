@@ -12,7 +12,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             DROP CONSTRAINT approval_requests_type_check,
             DROP CONSTRAINT approval_requests_status_check;
          ALTER TABLE public.approval_requests
-            ADD CONSTRAINT approval_requests_type_check CHECK (type IN ('budget', 'action', 'spawn', 'access', 'purge')),
+            ADD CONSTRAINT approval_requests_type_check CHECK (type IN ('budget', 'action', 'spawn', 'access', 'purge', 'trash')),
             ADD CONSTRAINT approval_requests_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'expired'));
          CREATE INDEX IF NOT EXISTS approval_expiry ON public.approval_requests (status, expires_at);
          ALTER TABLE public.data_tables ADD COLUMN IF NOT EXISTS purge_approval_id varchar(255) REFERENCES public.approval_requests(id) ON DELETE SET NULL;

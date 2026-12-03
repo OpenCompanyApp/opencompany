@@ -1,0 +1,20 @@
+{
+  "columns": ["personal", "team", "company"],
+  "quorums": {
+    "read": [0, 0, 0],
+    "reversible_edit": [0, 0, 0],
+    "delete": [0, 0, 1],
+    "purge": [0, 1, 2],
+    "external_draft": [0, 0, 0],
+    "external_send": [1, 1, 1],
+    "spend": [1, 1, 2],
+    "exposure_widening": [1, 1, 2],
+    "structural": [1, 1, 1],
+    "governance": [1, 1, 1],
+    "floor": [0, 0, 0],
+    "unknown": [1, 1, 1]
+  },
+  "admin_required": {
+    "exposure_widening": ["team", "company"]
+  }
+}

@@ -53,7 +53,7 @@ pub async fn status_counts(
         pending_approvals: scope
             .query::<RuntimeApproval>()
             .filter(RuntimeApproval::channel_id.is_in(ids.clone()))
-            .filter(RuntimeApproval::status.eq("pending"))
+            .filter(crate::models::work::approvals::open_status())
             .count()
             .await?,
         messages_total: messages().count().await?,

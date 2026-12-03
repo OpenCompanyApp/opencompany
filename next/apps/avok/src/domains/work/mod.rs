@@ -24,6 +24,7 @@ pub(crate) mod purge;
 pub(crate) mod reports;
 pub(crate) mod runs;
 pub(crate) mod tasks;
+pub(crate) mod trash;
 
 /// The current caller and scoped conversation policy for Work records.
 pub(crate) struct WorkAccess<'a> {

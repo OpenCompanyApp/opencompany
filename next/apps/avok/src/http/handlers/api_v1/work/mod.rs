@@ -7,7 +7,10 @@ use axum::{
         rejection::{JsonRejection, QueryRejection},
     },
 };
-use laravel::{http::HeaderMap, validation::InvalidInput};
+use laravel::{
+    http::{HeaderMap, StatusCode},
+    validation::InvalidInput,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -93,6 +96,27 @@ fn one_of<'a>(value: &'a str, field: &'static str, values: &[&str]) -> laravel::
         .contains(&value)
         .then_some(value)
         .ok_or_else(|| invalid(field, "Invalid value."))
+}
+
+/// Render the immediate or pending response shared by the six DELETE routes.
+pub(crate) async fn trash_response(
+    workspace: &crate::http::auth::AuthorizedWorkspace,
+    principal: &crate::http::auth::Principal,
+    target: crate::domains::work::trash::Target<'_>,
+    headers: &HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let key = headers
+        .contains_key("idempotency-key")
+        .then(|| key(headers))
+        .transpose()?;
+    let (status, body) =
+        crate::domains::work::trash::request(workspace, principal, target, key).await?;
+    if status == 204 {
+        Ok(StatusCode::NO_CONTENT.into_response())
+    } else {
+        Ok((StatusCode::ACCEPTED, RawJson(body)).into_response())
+    }
 }
 
 /// Parse the opaque retry token before entering the receipt transaction.

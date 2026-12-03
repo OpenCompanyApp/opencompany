@@ -756,3 +756,361 @@ async fn runtime_views_and_reports_use_durable_records(app: Application) {
     .await
     .assert_status(422);
 }
+
+const DECIDE_PATH: &str = "/workspaces/{workspace}/approvals/{approval}/decide";
+
+async fn company_fixture() -> Uuid {
+    let workspace = Uuid::new_v4();
+    for (actor, role) in [
+        ("company-requester", "admin"),
+        ("company-first", "approver"),
+        ("company-second", "admin"),
+    ] {
+        identity::actor_in_workspace(actor, workspace, role)
+            .await
+            .unwrap();
+    }
+    laravel::db::query!("UPDATE workspaces SET governance_preset='company' WHERE id={workspace}")
+        .statement()
+        .await
+        .unwrap();
+    workspace
+}
+
+async fn company_purge(app: &Application, workspace: Uuid) -> (Uuid, Value) {
+    let item = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO data_tables (id,workspace_id,name,deleted_at)
+         VALUES ({item},{workspace},'To purge',CURRENT_TIMESTAMP)"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let pending = acting(
+        app.delete(format!(
+            "/api/v1/workspaces/{workspace}/tables/{item}/purge"
+        )),
+        "company-requester",
+    )
+    .header("Idempotency-Key", item.to_string())
+    .await;
+    openapi::assert_response(
+        &pending,
+        "delete",
+        "/workspaces/{workspace}/tables/{table}/purge",
+        202,
+    );
+    let response = pending.json();
+    assert_eq!(response["approval"]["required_approvals"], 2);
+    assert_eq!(response["approval"]["decisions"], json!([]));
+    (item, response)
+}
+
+async fn decide_company(
+    app: &Application,
+    pending: &Value,
+    actor: &str,
+    choice: &str,
+    status: u16,
+) -> Value {
+    let response = acting(app.post(pending["decision_url"].as_str().unwrap()), actor)
+        .json(json!({"decision": choice}))
+        .await;
+    openapi::assert_response(&response, "post", DECIDE_PATH, status);
+    response.json()
+}
+
+#[laravel::test]
+async fn company_purge_waits_for_distinct_humans_and_rejection_is_terminal(app: Application) {
+    let workspace = company_fixture().await;
+    let (item, pending) = company_purge(&app, workspace).await;
+    let self_resolution =
+        decide_company(&app, &pending, "company-requester", "approved", 403).await;
+    assert_eq!(
+        self_resolution["code"],
+        "approval_self_resolution_forbidden"
+    );
+
+    // Even a forged browser session for an agent row cannot become a human.
+    laravel::db::query!(
+        "INSERT INTO users (id,name,type,workspace_id) VALUES ('company-agent','Agent','agent',{workspace})"
+    ).statement().await.unwrap();
+    let agent = acting(
+        app.post(pending["decision_url"].as_str().unwrap()),
+        "company-agent",
+    )
+    .json(json!({"decision":"approved"}))
+    .await;
+    openapi::assert_response(&agent, "post", DECIDE_PATH, 401);
+
+    let first = decide_company(&app, &pending, "company-first", "approved", 200).await;
+    assert_eq!(first["status"], "partially_approved");
+    assert_eq!(first["decisions"][0]["actor"]["id"], "company-first");
+    assert!(first["responded_at"].is_null());
+    assert_eq!(first["can_resolve"], false);
+
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let counts = acting(
+        app.get(format!("{base}/approvals/counts")),
+        "company-second",
+    )
+    .await;
+    openapi::assert_response(
+        &counts,
+        "get",
+        "/workspaces/{workspace}/approvals/counts",
+        200,
+    );
+    assert_eq!(counts.json()["partially_approved"], 1);
+    let list = acting(
+        app.get(format!("{base}/approvals?status=partially_approved")),
+        "company-second",
+    )
+    .await;
+    openapi::assert_response(&list, "get", "/workspaces/{workspace}/approvals", 200);
+    assert_eq!(list.json()["data"][0]["id"], first["id"]);
+
+    let id = first["id"].as_str().unwrap();
+    let event = laravel::db::query!(
+        "SELECT count(*) FROM workspace_events WHERE workspace_id={workspace} AND type='approval.updated'
+         AND public_payload->'approval'->>'id'={id}
+         AND public_payload->'approval'->>'status'='partially_approved'"
+    ).select_one().await.unwrap().unwrap();
+    assert_eq!(event.try_get::<i64>("count").unwrap(), 1);
+    assert!(
+        laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
+            .select_one()
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    let duplicate = decide_company(&app, &pending, "company-first", "rejected", 409).await;
+    assert_eq!(duplicate["code"], "conflict");
+    let other = Uuid::new_v4();
+    identity::actor_in_workspace("company-second", other, "admin")
+        .await
+        .unwrap();
+    let cross_workspace = format!("/api/v1/workspaces/{other}/approvals/{id}/decide");
+    acting(app.post(cross_workspace), "company-second")
+        .json(json!({"decision":"approved"}))
+        .await
+        .assert_status(404);
+
+    let rejected = decide_company(&app, &pending, "company-second", "rejected", 200).await;
+    assert_eq!(rejected["status"], "rejected");
+    assert_eq!(rejected["decisions"].as_array().unwrap().len(), 2);
+    assert!(
+        laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
+            .select_one()
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    let (item, pending) = company_purge(&app, workspace).await;
+    decide_company(&app, &pending, "company-first", "approved", 200).await;
+    let completed = decide_company(&app, &pending, "company-second", "approved", 200).await;
+    assert_eq!(completed["status"], "approved");
+    assert!(completed["purge"]["completed_at"].is_string());
+    assert_eq!(completed["decisions"][1]["actor"]["id"], "company-second");
+    assert!(
+        laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
+            .select_one()
+            .await
+            .unwrap()
+            .is_none()
+    );
+    decide_company(&app, &pending, "company-second", "approved", 409).await;
+}
+
+#[laravel::test]
+async fn company_trash_proposals_apply_once_and_leave_a_replay_receipt(app: Application) {
+    let workspace = company_fixture().await;
+    let table = Uuid::new_v4();
+    let row = Uuid::new_v4();
+    laravel::db::query!(
+        "INSERT INTO data_tables (id,workspace_id,name) VALUES ({table},{workspace},'Inventory')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO data_table_rows (id, table_id, data) VALUES ({row},{table},'{{}}')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let table_path = format!("{base}/tables/{table}");
+    let row_path = format!("{table_path}/rows/{row}");
+    for (url, path, area) in [
+        (
+            row_path.as_str(),
+            "/workspaces/{workspace}/tables/{table}/rows/{row}",
+            "table_rows",
+        ),
+        (
+            table_path.as_str(),
+            "/workspaces/{workspace}/tables/{table}",
+            "tables",
+        ),
+    ] {
+        let request =
+            || acting(app.delete(url), "company-requester").header("Idempotency-Key", area);
+        let pending = request().await;
+        openapi::assert_response(&pending, "delete", path, 202);
+        let pending = pending.json();
+        assert_eq!(pending["approval"]["required_approvals"], 1);
+        assert_eq!(pending["approval"]["trash"]["area"], area);
+        acting(app.get(url), "company-requester")
+            .await
+            .assert_status(200);
+        let duplicate = acting(app.delete(url), "company-requester").await;
+        openapi::assert_response(&duplicate, "delete", path, 202);
+        assert_eq!(
+            duplicate.json()["approval"]["id"],
+            pending["approval"]["id"]
+        );
+        let approved = decide_company(&app, &pending, "company-first", "approved", 200).await;
+        assert_eq!(approved["status"], "approved");
+        acting(app.get(url), "company-requester")
+            .await
+            .assert_status(404);
+        let receipt = request().await;
+        openapi::assert_response(&receipt, "delete", path, 202);
+        assert_eq!(receipt.json(), pending);
+        decide_company(&app, &pending, "company-first", "approved", 409).await;
+    }
+}
+
+#[laravel::test]
+async fn personal_and_team_trash_still_apply_immediately(app: Application) {
+    let workspace = company_fixture().await;
+    for preset in ["personal", "team"] {
+        let table = Uuid::new_v4();
+        laravel::db::query!(
+            "UPDATE workspaces SET governance_preset={preset} WHERE id={workspace}"
+        )
+        .statement()
+        .await
+        .unwrap();
+        laravel::db::query!("INSERT INTO data_tables (id,workspace_id,name) VALUES ({table},{workspace},'Inventory')")
+            .statement().await.unwrap();
+        let response = acting(
+            app.delete(format!("/api/v1/workspaces/{workspace}/tables/{table}")),
+            "company-requester",
+        )
+        .await;
+        openapi::assert_response(
+            &response,
+            "delete",
+            "/workspaces/{workspace}/tables/{table}",
+            204,
+        );
+    }
+}
+
+mod support;
+
+#[tokio::test]
+async fn concurrent_humans_settle_a_company_purge_once() {
+    // Use real transactions rather than the test wrapper's shared rollback
+    // transaction to exercise the workspace lock across two connections.
+    support::ScratchDatabase::run(|db| async move {
+        let migration = db.migrate();
+        assert!(migration.status.success(), "{}", String::from_utf8_lossy(&migration.stderr));
+        let mut env = app::testing::environment();
+        env.set(vec![
+            ("APP_ENV".into(), "testing".into()),
+            ("APP_URL".into(), "http://localhost".into()),
+            ("DATABASE_URL".into(), db.url().into()),
+            ("DB_WRITE_URL".into(), String::new()),
+            ("DB_READ_HOSTS".into(), String::new()),
+            ("SESSION_DRIVER".into(), "memory".into()),
+            ("CACHE_STORE".into(), "memory".into()),
+            ("QUEUE_CONNECTION".into(), "sync".into()),
+            ("APP_KEY".into(), laravel::crypt::Encrypter::generate_key(laravel::crypt::Cipher::Aes256Cbc)),
+        ]);
+        let app = app::app::configure(env).unwrap().create();
+        app.scope(async || {
+            let workspace = company_fixture().await;
+            let (item, pending) = company_purge(&app, workspace).await;
+            let (first, second) = tokio::join!(
+                decide_company(&app, &pending, "company-first", "approved", 200),
+                decide_company(&app, &pending, "company-second", "approved", 200),
+            );
+            let mut statuses = [first["status"].as_str().unwrap(), second["status"].as_str().unwrap()];
+            let approval = pending["approval"]["id"].as_str().unwrap();
+            let stored: i64 = laravel::db::sqlx::query_scalar(
+                "SELECT count(DISTINCT actor_id) FROM approval_decisions WHERE approval_id = $1",
+            ).bind(approval).fetch_one(&db.pool).await.unwrap();
+            assert_eq!(stored, 2);
+            assert_eq!(first["decisions"].as_array().unwrap().len() + second["decisions"].as_array().unwrap().len(), 3);
+            statuses.sort_unstable();
+            assert_eq!(statuses, ["approved", "partially_approved"]);
+            let count = laravel::db::query!(
+                "SELECT count(*) FROM workspace_events WHERE workspace_id={workspace} AND type='table.purge'"
+            ).select_one().await.unwrap().unwrap();
+            assert_eq!(count.try_get::<i64>("count").unwrap(), 1);
+            assert!(laravel::db::query!("SELECT id FROM data_tables WHERE id={item}")
+                .select_one().await.unwrap().is_none());
+        }).await;
+    }).await;
+}
+
+#[laravel::test]
+async fn company_trash_proposals_cover_documents_files_lists_and_routines(app: Application) {
+    let workspace = company_fixture().await;
+    let doc = Uuid::new_v4().to_string();
+    let file = Uuid::new_v4().to_string();
+    let list = Uuid::new_v4().to_string();
+    let routine = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO documents (id,workspace_id,title,content,author_id)
+         VALUES ({doc},{workspace},'Notes','','company-requester')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO workspace_files (id,workspace_id,name,owner_id,is_folder)
+         VALUES ({file},{workspace},'Folder','company-requester',true)"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO list_items (id,workspace_id,title,description)
+         VALUES ({list},{workspace},'Checklist','')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO routines (id,workspace_id,name,cron_expression)
+         VALUES ({routine},{workspace},'Routine','* * * * *')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    for (prefix, id, parameter, area) in [
+        ("documents", &doc, "document", "documents"),
+        ("files", &file, "file", "files"),
+        ("list-items", &list, "item", "list_items"),
+        ("routines", &routine, "routine", "routines"),
+    ] {
+        let url = format!("/api/v1/workspaces/{workspace}/{prefix}/{id}");
+        let path = format!("/workspaces/{{workspace}}/{prefix}/{{{parameter}}}");
+        let pending = acting(app.delete(&url), "company-requester").await;
+        openapi::assert_response(&pending, "delete", &path, 202);
+        let pending = pending.json();
+        assert_eq!(pending["approval"]["trash"]["area"], area);
+        assert_eq!(pending["approval"]["trash"]["item_count"], 1);
+        let completed = decide_company(&app, &pending, "company-second", "approved", 200).await;
+        assert_eq!(completed["status"], "approved");
+        acting(app.delete(&url), "company-requester")
+            .await
+            .assert_status(404);
+    }
+}

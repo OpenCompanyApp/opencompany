@@ -36,7 +36,10 @@ pub(crate) fn requires_approval(workspace: &AuthorizedWorkspace) -> bool {
 }
 
 /// Project a Work decision with the caller's current resolution capability.
-async fn pending_response(access: &WorkAccess<'_>, row: RuntimeApproval) -> Result<(u16, Value)> {
+pub(super) async fn pending_response(
+    access: &WorkAccess<'_>,
+    row: RuntimeApproval,
+) -> Result<(u16, Value)> {
     let workspace = access.scope().id();
     let url = format!("/api/v1/workspaces/{workspace}/approvals/{}", row.id);
     Ok((
@@ -135,11 +138,13 @@ pub(crate) async fn request_table(
                         item_count: 1,
                         on_behalf_of_user_id: None,
                     };
-                    let row = repository::insert_purge(
+                    let row = repository::insert_pending(
                         scope,
                         principal.id(),
                         &target.item_name,
                         serde_json::to_value(&target)?,
+                        opencompany_authz::policy::ActionClass::Purge,
+                        workspace.facts().workspace.preset,
                     )
                     .await?;
                     tables::attach_purge(scope, table, &row.id).await?;
@@ -162,7 +167,7 @@ pub(crate) async fn pending(
     let Some(id) = id else { return Ok(None) };
     Ok(find_approval(scope, id)
         .await?
-        .filter(|row| row.kind == "purge" && row.effective_status() == "pending"))
+        .filter(|row| row.kind == "purge" && row.is_open()))
 }
 
 /// Recheck the original identities against current write policy. The caller
@@ -206,7 +211,10 @@ pub(crate) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
 
 /// Load fresh workspace and role facts, failing equally for an agent or a
 /// removed member. A represented human must pass the same write check.
-async fn current_writer(scope: &WorkspaceScope, actor: &str) -> Result<AuthorizedWorkspace> {
+pub(super) async fn current_writer(
+    scope: &WorkspaceScope,
+    actor: &str,
+) -> Result<AuthorizedWorkspace> {
     let workspace = AuthorizedWorkspace::read_for_human(actor, scope.id())
         .await
         .map_err(|error| {

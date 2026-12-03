@@ -399,3 +399,39 @@ async fn check_telegram_writes(pool: &PgPool) {
         .await
     );
 }
+
+/// PHP's single responder columns remain writable, and cannot settle an
+/// Avok quorum prematurely. The SPA's PHP trash migration can precede adoption.
+#[tokio::test]
+async fn php_approval_writes_work_after_adopting_the_spa_trash_schema() {
+    ScratchDatabase::run(|db| async move {
+        php_schema::load_php(&db.pool).await;
+        write(&db.pool, "
+            ALTER TABLE approval_requests DROP CONSTRAINT approval_requests_type_check;
+            ALTER TABLE approval_requests ADD CONSTRAINT approval_requests_type_check
+                CHECK (type IN ('budget', 'action', 'spawn', 'access', 'purge', 'trash'));
+            INSERT INTO migrations (migration, batch) VALUES ('2026_12_03_180000_add_governed_trash_approvals', 4);
+            INSERT INTO workspaces (id, name, slug)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'Owner', 'rollback');
+            INSERT INTO users (id, name, type) VALUES ('owner', 'Owner', 'human'), ('requester', 'Requester', 'human');
+            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type)
+                VALUES ('before', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash');
+        ").await;
+        let output = db.migrate();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        write(&db.pool, "
+            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type)
+                VALUES ('after', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash');
+            UPDATE approval_requests SET status='approved', responded_by_id='owner', responded_at=now()
+                WHERE id IN ('before', 'after');
+            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type, required_approvals)
+                VALUES ('quorum', '00000000-0000-0000-0000-000000000001', 'requester', 'Purge', 'Purge', 'purge', 2);
+        ").await;
+        assert!(check(&db.pool, "SELECT count(*) = 2 FROM approval_requests
+            WHERE type='trash' AND status='approved' AND required_approvals=1").await);
+        let bypass = sqlx::query("UPDATE approval_requests
+            SET status='approved', responded_by_id='owner', responded_at=now() WHERE id='quorum'")
+            .execute(&db.pool).await.unwrap_err();
+        assert_eq!(bypass.as_database_error().unwrap().code().as_deref(), Some("23514"));
+    }).await;
+}

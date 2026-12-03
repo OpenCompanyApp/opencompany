@@ -530,21 +530,21 @@ pub(crate) async fn list_trash(
 pub(crate) async fn trash_file(
     workspace: AuthorizedWorkspace,
     actor: Principal,
-    log: Inject<EventLog>,
     Params(path): Params<FilePath>,
-) -> laravel::Result<NoContent> {
-    let scope = workspace.scope();
-    service::item(scope, &path.file, None).await?;
-    trash::gate(
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::super::work::trash_response(
         &workspace,
         &actor,
-        &path.file,
-        "delete",
-        opencompany_authz::policy::ActionClass::Delete,
+        Target {
+            area: Area::Files,
+            id: &path.file,
+            table: None,
+        },
+        &headers,
     )
-    .await?;
-    trash::move_to_trash(scope, &log, actor.id(), &path.file).await?;
-    Ok(NoContent)
+    .await
 }
 
 /// Restore a single trash batch after authorization.

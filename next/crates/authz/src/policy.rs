@@ -682,15 +682,41 @@ impl ActionClass {
     }
 }
 
+/// Default quorum for a gated action. Explicit grants and the hard floor
+/// remain the responsibility of the policy engine.
+pub struct ApprovalRequirement {
+    pub count: i32,
+    pub requires_admin: bool,
+}
+
+/// Resolve the preset defaults. For spend, the Company quorum applies
+/// when trusted budget policy escalates the call for review.
+pub const fn approval_requirement(class: ActionClass, preset: Preset) -> ApprovalRequirement {
+    let count = match (class, preset) {
+        (Floor | Read | ReversibleEdit | ExternalDraft, _)
+        | (Delete, Preset::Personal | Preset::Team)
+        | (Purge, Preset::Personal) => 0,
+        (Purge | Spend | ExposureWidening, Preset::Company) => 2,
+        _ => 1,
+    };
+    ApprovalRequirement {
+        count,
+        requires_admin: matches!(
+            (class, preset),
+            (ExposureWidening, Preset::Team | Preset::Company)
+        ),
+    }
+}
+
 /// Looks up only the preset's default. The engine first applies the floor,
 /// permissions, principal intersection, trigger rule and applicable grants.
 pub const fn preset_gate(class: ActionClass, preset: Preset) -> Effect {
-    match (class, preset) {
-        (Floor, _) => Effect::Deny,
-        (Read | ReversibleEdit | ExternalDraft, _)
-        | (Delete, Preset::Personal | Preset::Team)
-        | (Purge, Preset::Personal) => Effect::Allow,
-        _ => Effect::ApprovalRequired,
+    if matches!(class, Floor) {
+        Effect::Deny
+    } else if approval_requirement(class, preset).count == 0 {
+        Effect::Allow
+    } else {
+        Effect::ApprovalRequired
     }
 }
 

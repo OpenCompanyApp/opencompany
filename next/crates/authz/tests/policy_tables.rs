@@ -61,3 +61,31 @@ fn floor_and_audit_defaults_are_independent_of_grants() {
     assert!(audit_mode("workspace.write").records(Effect::Deny));
     assert!(!audit_mode("workspace.read").records(Effect::Deny));
 }
+
+#[test]
+fn preset_quorums_preserve_reversibility_and_require_distinct_reviewers_for_high_risk() {
+    use opencompany_authz::policy::approval_requirement;
+
+    let vectors: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../tests/conformance/authorization/preset-quorum.fixture"
+    ))
+    .unwrap();
+    let presets = vectors["columns"].as_array().unwrap();
+    for (class, counts) in vectors["quorums"].as_object().unwrap() {
+        let action = serde_json::from_value(serde_json::Value::String(class.clone())).unwrap();
+        let admin = vectors["admin_required"][class].as_array();
+        for (preset, count) in presets.iter().zip(counts.as_array().unwrap()) {
+            let rule =
+                approval_requirement(action, serde_json::from_value(preset.clone()).unwrap());
+            assert_eq!(
+                Some(i64::from(rule.count)),
+                count.as_i64(),
+                "{class} {preset}"
+            );
+            assert_eq!(
+                rule.requires_admin,
+                admin.is_some_and(|required| required.contains(preset))
+            );
+        }
+    }
+}

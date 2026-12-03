@@ -384,7 +384,7 @@ pub(crate) async fn legacy_action(
                     .approval_id
                     .as_deref()
                     .ok_or_else(|| invalid("approval_id", "Supply the approval ID."))?;
-                let row = approvals::resolve(
+                let resolution = approvals::resolve(
                     &session.workspace,
                     Responder::TelegramHuman(&session.human),
                     id,
@@ -396,7 +396,7 @@ pub(crate) async fn legacy_action(
                     ExceptionScope::Once,
                 )
                 .await?;
-                json!({"approval":mini_app::approvals(&session, Some(&row.id)).await?})
+                json!({"approval":mini_app::approvals(&session, Some(&resolution.row.id)).await?})
             }
             "replay_telegram_receipt" | "retry_telegram_delivery" => {
                 operations::require(&session.workspace, &session.human, "settings.update")?;

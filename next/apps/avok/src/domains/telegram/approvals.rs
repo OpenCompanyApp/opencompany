@@ -72,7 +72,7 @@ pub(crate) async fn notify(
                 return Ok(());
             }
             let Some(row) = runtime::find_approval(scope, &id_text).await?
-                .filter(|row| row.status == "pending" && row.run_id() == Some(run.id)
+                .filter(|row| row.is_open() && row.run_id() == Some(run.id)
                     && row.channel_id.as_deref() == Some(channel))
             else { return Ok(()) };
             let expires = Timestamp::now() + Span::new().minutes(15);

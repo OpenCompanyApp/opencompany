@@ -20,6 +20,8 @@ use super::{Lease, ToolPosition, executions::live_task};
 /// are outside every scoped query.
 #[model(table = "approval_requests")]
 pub struct RuntimeApproval {
+    pub required_approvals: i32,
+    pub requires_admin_approval: bool,
     pub id: String,
     pub workspace_id: Uuid,
     #[column("type")]
@@ -42,7 +44,7 @@ pub struct RuntimeApproval {
 impl RuntimeApproval {
     /// A pending card stops being actionable at its expiry, even before a sweep.
     pub(crate) fn effective_status(&self) -> &str {
-        if self.status == "pending"
+        if matches!(self.status.as_str(), "pending" | "partially_approved")
             && self
                 .expires_at
                 .is_some_and(|at| at.as_second() <= Timestamp::now().as_second())
@@ -51,6 +53,11 @@ impl RuntimeApproval {
         } else {
             &self.status
         }
+    }
+
+    /// Open cards can receive another distinct human decision.
+    pub(crate) fn is_open(&self) -> bool {
+        matches!(self.effective_status(), "pending" | "partially_approved")
     }
 
     /// Link a Work resolution to the exact runtime continuation, when present.
@@ -124,7 +131,7 @@ pub fn approval_cards(
     scope
         .query::<RuntimeApproval>()
         .filter(RuntimeApproval::channel_id.eq(channel))
-        .filter(RuntimeApproval::status.eq("pending"))
+        .filter(crate::models::work::approvals::open_status())
         // A cursor requires a concrete timestamp. Imported rows may have
         // NULL here, so filter them before using the qualified expression.
         .filter(RuntimeApproval::created_at.is_not_null())
@@ -226,6 +233,11 @@ pub(crate) async fn request_approval(
                     "The agent requested approval for this tool call.".to_owned(),
                 )
             };
+            let preset = crate::models::global_tables::scoped_workspace_policy(scope)
+                .await?
+                .preset;
+            let requirement =
+                opencompany_authz::policy::approval_requirement(pin.action_class, preset);
             let id = Uuid::new_v4();
             let row = WorkspaceScope::create::<RuntimeApproval>(
                 scope,
@@ -233,6 +245,14 @@ pub(crate) async fn request_approval(
                 (),
                 ScopedChanges::default()
                     .set(RuntimeApproval::kind, "action")?
+                    .set(
+                        RuntimeApproval::required_approvals,
+                        requirement.count.max(1),
+                    )?
+                    .set(
+                        RuntimeApproval::requires_admin_approval,
+                        requirement.requires_admin,
+                    )?
                     .set(RuntimeApproval::title, title)?
                     .set(RuntimeApproval::description, description)?
                     .set(RuntimeApproval::requester_id, agent)?

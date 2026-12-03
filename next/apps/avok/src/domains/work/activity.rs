@@ -6,10 +6,7 @@ use serde_json::{Value, json};
 
 use crate::{
     domains::events::EventRoute,
-    models::{
-        chat, runtime::find_approval, work::activity::ActivityEvent, work::tasks,
-        workspaces::participant,
-    },
+    models::{chat, work::activity::ActivityEvent, work::tasks, workspaces::participant},
 };
 
 use super::{WorkAccess, approvals::redact, resolve_actor};
@@ -88,8 +85,17 @@ pub(crate) async fn resource(
             let Some(EventRoute::Approval { approval_id }) = route else {
                 return Ok(None);
             };
-            let Some(approval) = find_approval(scope, approval_id.as_str()).await? else {
-                return Ok(None);
+            let approval = match super::approvals::visible(access, approval_id.as_str()).await {
+                Ok(row) => row,
+                Err(error)
+                    if matches!(
+                        error.status(),
+                        laravel::http::StatusCode::NOT_FOUND | laravel::http::StatusCode::FORBIDDEN
+                    ) =>
+                {
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
             };
             if !can_read(approval.channel_id.as_deref()) {
                 return Ok(None);

@@ -251,14 +251,20 @@ pub(crate) async fn item_destroy(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
-) -> Result<StatusCode> {
-    let log = laravel::resolve::<EventLog>().await?;
-    items::trash_item(
-        &Editor::human(&workspace, principal.id(), &log),
-        key(&path, "item")?,
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::super::work::trash_response(
+        &workspace,
+        &principal,
+        Target {
+            area: Area::ListItems,
+            id: key(&path, "item")?,
+            table: None,
+        },
+        &headers,
     )
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
+    .await
 }
 
 pub(crate) async fn item_restore(

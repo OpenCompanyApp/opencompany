@@ -212,15 +212,20 @@ pub(crate) async fn trash_definition(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
-) -> Result<StatusCode> {
-    let log = laravel::resolve::<EventLog>().await?;
-    schema::table_trash(
-        &Editor::human(&workspace, principal.id(), &log),
-        uuid(&path, "table")?,
-        schema::TrashOperation::Delete,
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::super::work::trash_response(
+        &workspace,
+        &principal,
+        Target {
+            area: Area::Tables,
+            id: &uuid(&path, "table")?.to_string(),
+            table: None,
+        },
+        &headers,
     )
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
+    .await
 }
 
 pub(crate) async fn trash_index(
@@ -594,16 +599,20 @@ pub(crate) async fn row_destroy(
     workspace: AuthorizedWorkspace,
     principal: Principal,
     path: Path,
-) -> Result<StatusCode> {
-    let log = laravel::resolve::<EventLog>().await?;
-    rows::trash_row(
-        &Editor::human(&workspace, principal.id(), &log),
-        uuid(&path, "table")?,
-        uuid(&path, "row")?,
-        None,
+    headers: laravel::http::HeaderMap,
+) -> laravel::Result<axum::response::Response> {
+    use crate::domains::work::trash::{Area, Target};
+    super::super::work::trash_response(
+        &workspace,
+        &principal,
+        Target {
+            area: Area::TableRows,
+            id: &uuid(&path, "row")?.to_string(),
+            table: Some(uuid(&path, "table")?),
+        },
+        &headers,
     )
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
+    .await
 }
 
 pub(crate) async fn row_restore(
