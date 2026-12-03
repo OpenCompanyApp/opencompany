@@ -33,49 +33,39 @@ export interface ChatStreamEvent {
 export interface ChatTextEvent extends ChatStreamEvent { message_id: string }
 export interface ChatDeltaEvent extends ChatTextEvent { delta: string }
 
-function privateTopic<Params, Event>(channel: (params: Params) => string, event: string) {
-    return { kind: 'private' as const, channel, event, payload: undefined as Event | undefined }
+/**
+ * The typed topic registry. Each entry only fixes the selector parameters a
+ * subscriber passes and the payload shape its handler receives; how a topic
+ * reaches the wire is owned by the transport (`transports/stream/topics.ts`
+ * maps every topic onto the `opencompany.stream/v1` vocabulary). Keep this
+ * file transport-neutral: no channel names or broadcaster event strings.
+ */
+function topic<Params, Event>() {
+    return { params: undefined as Params | undefined, payload: undefined as Event | undefined }
 }
 
-const chatChannel = ({ channelId }: ChatScope) => `chat.${channelId}`
+interface WorkspaceScope { workspaceId: string }
 
 export const topics = {
-    'workspace.agent.updated': privateTopic<{ workspaceId: string }, { id: string }>(
-        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.updated',
-    ),
-    'channel.typing': privateTopic<ChatScope, ChatTypingEvent>(chatChannel, '.channel.typing'),
-    'message.created': privateTopic<ChatScope, ChatMessageEvent>(chatChannel, '.message.created'),
-    'message.updated': privateTopic<ChatScope, ChatMessageEvent>(chatChannel, '.message.updated'),
-    'message.deleted': privateTopic<ChatScope, ChatMessageEvent>(chatChannel, '.message.deleted'),
-    'message.stream.start': privateTopic<ChatScope, ChatStreamEvent>(chatChannel, '.message.stream.start'),
-    'message.text.start': privateTopic<ChatScope, ChatTextEvent>(chatChannel, '.message.text.start'),
-    'message.text.delta': privateTopic<ChatScope, ChatDeltaEvent>(chatChannel, '.message.text.delta'),
-    'message.text.end': privateTopic<ChatScope, ChatTextEvent>(chatChannel, '.message.text.end'),
-    'message.stream.end': privateTopic<ChatScope, ChatStreamEvent>(chatChannel, '.message.stream.end'),
-    'message.stream.failed': privateTopic<ChatScope, ChatStreamEvent>(chatChannel, '.message.stream.failed'),
-    'workspace.agent.status': privateTopic<{ workspaceId: string }, AgentStatusEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.agents`, '.agent.status.updated',
-    ),
-    'workspace.task.updated': privateTopic<{ workspaceId: string }, WorkRefreshEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.tasks`, '.task.updated',
-    ),
-    'task.updated': privateTopic<{ taskId: string }, WorkRefreshEvent>(
-        ({ taskId }) => `task.${taskId}`, '.task.updated',
-    ),
-    'workspace.approval.updated': privateTopic<{ workspaceId: string }, WorkRefreshEvent>(
-        ({ workspaceId }) => `workspace.${workspaceId}.approvals`, '.approval.updated',
-    ),
-    'notification.created': privateTopic<{ userId: string }, { notification: components['schemas']['InboxNotification'] }>(
-        ({ userId }) => `notifications.${userId}`, '.notification.created',
-    ),
-    'workspace.presence': {
-        kind: 'presence' as const,
-        channel: ({ workspaceId }: { workspaceId: string }) => `workspace.${workspaceId}.online`,
-        event: 'person.presence_updated',
-        payload: undefined as PresenceEvent | undefined,
-    },
+    'workspace.agent.updated': topic<WorkspaceScope, { id: string }>(),
+    'channel.typing': topic<ChatScope, ChatTypingEvent>(),
+    'message.created': topic<ChatScope, ChatMessageEvent>(),
+    'message.updated': topic<ChatScope, ChatMessageEvent>(),
+    'message.deleted': topic<ChatScope, ChatMessageEvent>(),
+    'message.stream.start': topic<ChatScope, ChatStreamEvent>(),
+    'message.text.start': topic<ChatScope, ChatTextEvent>(),
+    'message.text.delta': topic<ChatScope, ChatDeltaEvent>(),
+    'message.text.end': topic<ChatScope, ChatTextEvent>(),
+    'message.stream.end': topic<ChatScope, ChatStreamEvent>(),
+    'message.stream.failed': topic<ChatScope, ChatStreamEvent>(),
+    'workspace.agent.status': topic<WorkspaceScope, AgentStatusEvent>(),
+    'workspace.task.updated': topic<WorkspaceScope, WorkRefreshEvent>(),
+    'task.updated': topic<{ taskId: string }, WorkRefreshEvent>(),
+    'workspace.approval.updated': topic<WorkspaceScope, WorkRefreshEvent>(),
+    'notification.created': topic<{ userId: string }, { notification: components['schemas']['InboxNotification'] }>(),
+    'workspace.presence': topic<WorkspaceScope, PresenceEvent>(),
 }
 
 export type Topic = keyof typeof topics
-export type TopicParams<T extends Topic> = Parameters<(typeof topics)[T]['channel']>[0]
+export type TopicParams<T extends Topic> = NonNullable<(typeof topics)[T]['params']>
 export type TopicEvent<T extends Topic> = NonNullable<(typeof topics)[T]['payload']>

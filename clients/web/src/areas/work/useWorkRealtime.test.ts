@@ -2,18 +2,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, nextTick, shallowRef } from 'vue'
 import { QueryClient } from '@tanstack/vue-query'
 import { expect, it, vi } from 'vitest'
-import { createRealtime, type TransportSubscription } from '@/realtime/adapter'
+import { createRealtime } from '@/realtime/adapter'
 import { createRuntime, RuntimeKey } from '@/session/runtime'
 import { trashKey } from '@/areas/trash/queries'
 import { workKeys } from './queries'
 import { useWorkRealtime } from './useWorkRealtime'
 
 it('refreshes current workspace work snapshots and releases the previous workspace subscriptions', async () => {
-  const subscribed = new Map<string, { event: string; receive: (payload: unknown) => void }>()
+  // Keyed by `<topic> <workspaceId>` so the test observes which workspace each topic is scoped to.
+  const subscribed = new Map<string, { receive: (payload: unknown) => void }>()
   const connection = createRealtime({
-    subscribe({ channel, event }: TransportSubscription, receive) {
-      subscribed.set(channel, { event, receive })
-      return () => { subscribed.delete(channel) }
+    subscribe({ topic, params }, receive) {
+      const key = `${topic} ${(params as { workspaceId?: string }).workspaceId}`
+      subscribed.set(key, { receive })
+      return () => { subscribed.delete(key) }
     },
     onReconnect: () => vi.fn(),
     disconnect: vi.fn(),
@@ -39,13 +41,13 @@ it('refreshes current workspace work snapshots and releases the previous workspa
     },
   }), { global: { provide: { [RuntimeKey]: runtime } } })
 
-  expect(subscribed.get('workspace.workspace-one.tasks')?.event).toBe('.task.updated')
+  expect(subscribed.has('workspace.task.updated workspace-one')).toBe(true)
   workspace.value = 'workspace-two'
   await nextTick()
-  expect(subscribed.has('workspace.workspace-one.tasks')).toBe(false)
-  subscribed.get('workspace.workspace-two.tasks')?.receive({ action: 'updated', task: { id: 'task' } })
-  expect(subscribed.get('workspace.workspace-two.approvals')?.event).toBe('.approval.updated')
-  subscribed.get('workspace.workspace-two.approvals')?.receive({ action: 'resolved', approval: { id: 'approval' } })
+  expect(subscribed.has('workspace.task.updated workspace-one')).toBe(false)
+  subscribed.get('workspace.task.updated workspace-two')?.receive({ action: 'updated', task: { id: 'task' } })
+  expect(subscribed.has('workspace.approval.updated workspace-two')).toBe(true)
+  subscribed.get('workspace.approval.updated workspace-two')?.receive({ action: 'resolved', approval: { id: 'approval' } })
   await flushPromises()
 
   expect(queries.getQueryState(firstTasks)?.isInvalidated).toBe(false)

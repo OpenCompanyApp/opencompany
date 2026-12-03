@@ -167,9 +167,9 @@ it('adapts area topic aliases to the same wire lanes and callback shapes', () =>
     expect(wireTopic('workspace.approval.updated', {})).toEqual(wireTopic('approval.updated', {}))
     const receive = vi.fn()
     const refresh = vi.fn()
-    projectTopicPayload('message.created', scope, '.message.created', originalEvent.event, receive, refresh)
+    projectTopicPayload('message.created', scope, originalEvent.event, receive, refresh)
     expect(receive).toHaveBeenLastCalledWith({ channel_id: 'general', message_id: 'message-17' })
-    projectTopicPayload('message.text.delta', scope, '.message.text.delta', {
+    projectTopicPayload('message.text.delta', scope, {
         ...update('text_delta').update, stream_id: 'preview-91', seq: 4, run_id: 'run-4', agent_id: 'agent-3',
     }, receive, refresh)
     expect(receive).toHaveBeenLastCalledWith({
@@ -459,13 +459,13 @@ it('closes SSE if a queued pong misses its deadline behind an outstanding comman
     expect(fetchSpy).toHaveBeenCalledTimes(1)
 })
 
-it('projects durable agent snapshot invalidations to the same cache topic as Reverb', () => {
+it('projects durable agent snapshot invalidations onto the agent-updated topic', () => {
     const receive = vi.fn()
     const refresh = vi.fn()
     const params = { workspaceId: 'ws-1' }
     expect(wireTopic('workspace.agent.updated', params)).toEqual({ name: 'workspace.event', event_type: 'agent.updated' })
     projectTopicPayload(
-        'workspace.agent.updated', params, '.agent.updated',
+        'workspace.agent.updated', params,
         { ...originalEvent.event, type: 'agent.updated', payload: { id: 'agent-3' } }, receive, refresh,
     )
     expect(receive).toHaveBeenCalledExactlyOnceWith({ id: 'agent-3' })

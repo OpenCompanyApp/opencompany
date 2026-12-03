@@ -38,7 +38,7 @@ it('loads one directory for the roster and routine picker and patches both on re
     expect(wrapper.vm.agents.map(agent => agent.id)).toEqual(['worker'])
     expect(wrapper.vm.picker).toEqual(records)
     queries.setQueryData(agentDirectoryKey('other'), records)
-    const receive = subscribe.mock.calls.find(([address]) => address.event === '.agent.status.updated')?.[1]
+    const receive = subscribe.mock.calls.find(([selection]) => selection.topic === 'workspace.agent.status')?.[1]
     expect(receive).toBeDefined()
     receive?.({ id: 'worker', status: 'working', current_task: 'Writing' })
     await flushPromises()
