@@ -45,16 +45,16 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         .map(String::as_str)
         .eq(PHP_CATALOG.lines().filter(is_repository));
     let php_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines());
-    // The SPA proposal migration only widens this CHECK and rewrites
-    // receipt data. Compare the entire catalog in either supported version.
-    let php_trash_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines().map(|line| {
+    // Installations can still be on the immediately preceding PHP revision.
+    // The catalog must match exactly except for the known trash type CHECK.
+    let legacy_php_schema = catalog.iter().map(String::as_str).eq(PHP_CATALOG.lines().map(|line| {
         if line.starts_with(APPROVAL_TYPE_CONSTRAINT) {
-            line.replace("'purge'::character varying]", "'purge'::character varying, 'trash'::character varying]").into()
+            line.replace(", 'trash'::character varying]", "]").into()
         } else {
             std::borrow::Cow::Borrowed(line)
         }
     }));
-    if !empty_schema && !php_schema && !php_trash_schema {
+    if !empty_schema && !php_schema && !legacy_php_schema {
         return Err(laravel::Error::msg(MISMATCH));
     }
 
@@ -65,7 +65,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     if empty_schema && history.is_empty() {
         tx.query(PHP_DDL).unprepared().await?;
     } else {
-        let expected: BTreeSet<_> = PHP_HISTORY
+        let mut expected: BTreeSet<_> = PHP_HISTORY
             .lines()
             .filter_map(|line| line.split('\t').nth(1))
             .collect();
@@ -78,11 +78,12 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
                 return Err(laravel::Error::msg(MISMATCH));
             }
         }
-        let trash_migration = actual.remove(PHP_TRASH_MIGRATION);
-        if (trash_migration && !php_trash_schema)
-            || (!trash_migration && !php_schema)
-            || !actual.iter().map(String::as_str).eq(expected)
-        {
+        let current = actual.contains(PHP_TRASH_MIGRATION);
+        if !current {
+            expected.remove(PHP_TRASH_MIGRATION);
+        }
+        let matching_catalog = if current { php_schema } else { legacy_php_schema };
+        if !matching_catalog || !actual.iter().map(String::as_str).eq(expected) {
             return Err(laravel::Error::msg(MISMATCH));
         }
     }

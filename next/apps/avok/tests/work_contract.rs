@@ -1214,3 +1214,63 @@ async fn document_trash_sharing_is_checked_on_every_affected_record(app: Applica
         "company-requester"
     );
 }
+
+/// Seed the legacy scope fingerprint independently of the Avok receipt store.
+async fn php_receipt(path: &str, workspace: Uuid, key: &str, status: i16, body: &str) {
+    use sha2::{Digest, Sha256};
+    let scope = json!([
+        "company-requester",
+        workspace,
+        "DELETE",
+        path.trim_start_matches('/'),
+        key
+    ])
+    .to_string()
+    .replace('/', r"\/");
+    let scope_hash = hex::encode(Sha256::digest(scope));
+    let payload_hash = hex::encode(Sha256::digest(b"[]"));
+    laravel::db::query!(
+        "INSERT INTO work_request_replays (scope_hash,payload_hash,status,body,expires_at)
+         VALUES ({scope_hash},{payload_hash},{status},{body},CURRENT_TIMESTAMP + INTERVAL '1 hour')"
+    )
+    .statement()
+    .await
+    .unwrap();
+}
+
+#[laravel::test]
+async fn php_purge_receipts_replay_before_and_after_the_shape_migration(app: Application) {
+    let workspace = company_fixture().await;
+    let (item, pending) = company_purge(&app, workspace).await;
+    let path = format!("/api/v1/workspaces/{workspace}/tables/{item}/purge");
+    let template = "/workspaces/{workspace}/tables/{table}/purge";
+    let mut rewritten = pending.clone();
+    rewritten["approval"]["required_approvals"] = json!(1);
+    let mut older = rewritten.clone();
+    for field in ["required_approvals", "trash", "decisions"] {
+        older["approval"].as_object_mut().unwrap().remove(field);
+    }
+    for (key, body) in [("before-shape", older), ("after-shape", rewritten.clone())] {
+        php_receipt(&path, workspace, key, 202, &body.to_string()).await;
+        let replay = acting(app.delete(&path), "company-requester")
+            .header("Idempotency-Key", key)
+            .await;
+        openapi::assert_response(&replay, "delete", template, 202);
+        assert_eq!(replay.json(), rewritten);
+    }
+
+    // PHP successfully removed the file before cutover. Avok can replay
+    // that 204 after the rows and original storage claim have disappeared.
+    let file = Uuid::new_v4();
+    let path = format!("/api/v1/workspaces/{workspace}/files/{file}/purge");
+    php_receipt(&path, workspace, "php-file", 204, "").await;
+    let replay = acting(app.delete(path), "company-requester")
+        .header("Idempotency-Key", "php-file")
+        .await;
+    openapi::assert_response(
+        &replay,
+        "delete",
+        "/workspaces/{workspace}/files/{file}/purge",
+        204,
+    );
+}

@@ -15,7 +15,6 @@ use opencompany_authz::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use super::{WorkAccess, approvals, conflict, purge};
 use crate::{
@@ -30,7 +29,7 @@ use crate::{
         lists::repository as lists,
         runtime::RuntimeApproval,
         tables::repository as tables,
-        work::{approvals as repository, replay_response},
+        work::{approvals as repository, php_json_hash, replay_response},
         workspace_scope::WorkspaceScope,
     },
 };
@@ -219,7 +218,7 @@ impl Target<'_> {
         let selection = json!([
             self.area, self.id, self.table, name, location, parent, updated_at, children
         ]);
-        let selection_hash = php_selection_hash(&selection)?;
+        let selection_hash = php_json_hash(&selection)?;
         Ok((
             TrashTarget {
                 area: self.area,
@@ -279,24 +278,6 @@ impl Target<'_> {
             }
         }
     }
-}
-
-/// PHP uses its default JSON escaping before computing the selection hash.
-fn php_selection_hash(selection: &Value) -> Result<String> {
-    use std::fmt::Write as _;
-    let mut serialized = String::new();
-    for ch in serde_json::to_string(selection)?.chars() {
-        match ch {
-            '/' => serialized.push_str("\\/"),
-            ch if ch.is_ascii() => serialized.push(ch),
-            ch => {
-                for unit in ch.encode_utf16(&mut [0; 2]) {
-                    write!(&mut serialized, "\\u{unit:04x}")?;
-                }
-            }
-        }
-    }
-    Ok(hex::encode(Sha256::digest(serialized)))
 }
 
 fn civil(at: Option<Timestamp>) -> Option<DateTime> {

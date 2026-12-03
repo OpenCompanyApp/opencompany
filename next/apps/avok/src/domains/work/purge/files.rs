@@ -81,7 +81,9 @@ pub(crate) async fn request_file(
         })
     })
     .await?;
-    if status == 204 {
+    // A committed PHP 204 means the file was already removed. Avok's own
+    // internal 204 receipt has the claim metadata needed for storage retry.
+    if status == 204 && !body.is_null() {
         scope
             .serialize(async || {
                 current_writer(scope, principal.id()).await?;

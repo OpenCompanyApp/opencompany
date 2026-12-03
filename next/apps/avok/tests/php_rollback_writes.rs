@@ -407,10 +407,6 @@ async fn php_approval_writes_work_after_adopting_the_spa_trash_schema() {
     ScratchDatabase::run(|db| async move {
         php_schema::load_php(&db.pool).await;
         write(&db.pool, "
-            ALTER TABLE approval_requests DROP CONSTRAINT approval_requests_type_check;
-            ALTER TABLE approval_requests ADD CONSTRAINT approval_requests_type_check
-                CHECK (type IN ('budget', 'action', 'spawn', 'access', 'purge', 'trash'));
-            INSERT INTO migrations (migration, batch) VALUES ('2026_12_03_180000_add_governed_trash_approvals', 4);
             INSERT INTO workspaces (id, name, slug, governance_preset)
                 VALUES ('00000000-0000-0000-0000-000000000001', 'Owner', 'rollback', 'company');
             INSERT INTO users (id, name, type) VALUES ('owner', 'Owner', 'human'), ('requester', 'Requester', 'human');

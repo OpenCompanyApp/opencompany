@@ -258,7 +258,7 @@ CREATE TABLE public.approval_requests (
     expires_at timestamp(0) without time zone,
     purge_completed_at timestamp(0) without time zone,
     CONSTRAINT approval_requests_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'expired'::character varying])::text[]))),
-    CONSTRAINT approval_requests_type_check CHECK (((type)::text = ANY ((ARRAY['budget'::character varying, 'action'::character varying, 'spawn'::character varying, 'access'::character varying, 'purge'::character varying])::text[])))
+    CONSTRAINT approval_requests_type_check CHECK (((type)::text = ANY ((ARRAY['budget'::character varying, 'action'::character varying, 'spawn'::character varying, 'access'::character varying, 'purge'::character varying, 'trash'::character varying])::text[])))
 );
 
 
