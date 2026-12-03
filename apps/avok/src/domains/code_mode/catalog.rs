@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 pub(crate) fn php_metadata() -> &'static Value {
     static DATA: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
         serde_json::from_str(include_str!(
-            "../../../../../../tests/conformance/code-mode/php-eval-capabilities.json"
+            "../../../../../tests/conformance/code-mode/php-eval-capabilities.json"
         ))
         .unwrap_or_default()
     });
@@ -381,7 +381,7 @@ pub(super) fn read(catalog: &Catalog<'_>, page: &str) -> String {
         "context" => return "# Context\n\nAgent Code Mode executes inside the current run. Workspace access is the intersection of the agent's and represented human's permissions.".into(),
         "errors" => return "# Errors\n\nIf a callback fails, inspect the receipt before retrying. An unsuccessful execution discards all staged writes. Approval applies to the complete staged set.".into(),
         "examples" => {
-            return include_str!("../../../../../../resources/code-docs/examples.md").into();
+            return include_str!("../../../code-docs/examples.md").into();
         }
         "overview" => {
             let spaces: std::collections::BTreeSet<_> = primary(catalog).map(|(path, _)| namespace(path)).collect();

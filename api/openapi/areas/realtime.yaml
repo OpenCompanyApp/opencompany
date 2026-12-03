@@ -1,40 +1,7 @@
 paths:
-  /realtime/auth:
-    post:
-      operationId: authorizeRealtime
-      x-error-codes: [unauthenticated, forbidden, not_found, validation_failed, csrf_mismatch, rate_limited]
-      summary: Authorize a private or presence subscription
-      description: >
-        Available with the reverb realtime driver. Clients using the stream driver
-        follow its protocol and do not call this operation.
-      x-realtime-driver: reverb
-      tags: [Realtime]
-      parameters:
-        - {$ref: '../shared.yaml#/components/parameters/Csrf'}
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema: {$ref: '#/components/schemas/RealtimeAuthInput'}
-          application/json:
-            schema: {$ref: '#/components/schemas/RealtimeAuthInput'}
-      responses:
-        '200':
-          description: Pusher authorization signature and, for presence channels, JSON-encoded member data.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/RealtimeAuthorization'}
-        '401': {$ref: '../shared.yaml#/components/responses/Error'}
-        '404': {$ref: '../shared.yaml#/components/responses/Error'}
-        '403': {$ref: '../shared.yaml#/components/responses/Error'}
-        '419': {$ref: '../shared.yaml#/components/responses/Error'}
-        '422': {$ref: '../shared.yaml#/components/responses/Error'}
-        '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
-        default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/stream:
     get:
       operationId: openWorkspaceStream
-      x-implementation: avok
       x-error-codes: [unsupported_version, invalid_frame, unauthenticated, forbidden, not_found]
       summary: Open a workspace WebSocket or SSE stream
       description: >
@@ -71,7 +38,6 @@ paths:
   /workspaces/{workspace}/stream/{connection_id}/commands:
     post:
       operationId: commandWorkspaceStream
-      x-implementation: avok
       x-error-codes: [invalid_frame, frame_too_large, unauthenticated, forbidden, not_found, csrf_mismatch, rate_limited, unsupported_media_type]
       summary: Submit an SSE connection command
       description: >
@@ -104,7 +70,6 @@ paths:
   /workspaces/{workspace}/events:
     get:
       operationId: replayWorkspaceEvents
-      x-implementation: avok
       x-error-codes: [unauthenticated, forbidden, not_found, invalid_cursor, cursor_expired, validation_failed, unavailable]
       summary: Replay serialized workspace events through a fixed subscribe fence
       description: >
@@ -149,17 +114,3 @@ components:
       minLength: 52
       maxLength: 52
       pattern: '^v1\.[0-9a-f]{32}\.[0-9a-f]{16}$'
-    RealtimeAuthInput:
-      type: object
-      additionalProperties: false
-      required: [socket_id, channel_name]
-      properties:
-        socket_id: {type: string, maxLength: 100, pattern: '^[0-9]+\.[0-9]+$'}
-        channel_name: {type: string, maxLength: 200, pattern: '^(private|presence)-[a-zA-Z0-9_.-]+$'}
-    RealtimeAuthorization:
-      type: object
-      additionalProperties: false
-      required: [auth]
-      properties:
-        auth: {type: string}
-        channel_data: {type: string, description: JSON-encoded presence member data.}

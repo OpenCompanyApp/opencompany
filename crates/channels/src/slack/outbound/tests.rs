@@ -142,7 +142,7 @@ fn scripted(steps: Vec<Step>) -> (Slack, thread::JoinHandle<()>) {
 #[tokio::test]
 async fn web_api_operations_match_recorded_wire() {
     let fixture: Value = serde_json::from_str(include_str!(
-        "../../../../../../tests/conformance/slack/outbound.json"
+        "../../../../../tests/conformance/slack/outbound.json"
     ))
     .unwrap();
     let channel = Destination {

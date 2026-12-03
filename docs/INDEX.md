@@ -1,7 +1,7 @@
 # Documentation Index
 
 Status: Current navigation index and document classification.
-Verified: 2026-11-02.
+Updated for the Avok cutover (GIN-2889), 2026-12-03.
 
 > Three documents carry authority, in this order of concern:
 > [Product Direction](PRODUCT_DIRECTION.md) owns *what OpenCompany is becoming and in what order*;
@@ -54,7 +54,7 @@ Each is a plan, not an implementation claim.
 | [bowerbird-boundary.md](planning/bowerbird-boundary.md) | Active (accepted design) | OpenCompany and Bowerbird: workload split, and the only four ways they meet (computer driver on Workspace API `v1alpha`, deep connection, shared mruby engine, shared CLI crates); self-hosted never needs a Bowerbird account |
 | [data-sovereignty.md](planning/data-sovereignty.md) | Active (accepted design) | Pillar 11: object downloads, the round-trippable `.ocarchive` workspace archive, encrypted backups to customer-owned storage, the one-way Git mirror, Cloud exit guarantees, BYO models and no phone-home, export governance; phased across Phases 0–5 |
 | [oc-cli-and-hosts.md](planning/oc-cli-and-hosts.md) | Active (accepted design) | Pillars 2 and 10: the agent-first Rust `oc` CLI (public API only, `oc mcp serve`, separate Apache-2.0 `opencompany-cli` repo) and Connected hosts via the outbound `oc host` daemon; phased across Phases 0–5 |
-| [laravel-rust-rewrite.md](planning/laravel-rust-rewrite.md) | Active (accepted plan, in execution) | Rewrite on Laravel for Rust (GIN-2747): inventory by domain, mapping to the framework and Rust crates, contract-first rewrite with one cutover versus a strangler, milestones R0–R7 with effort, test parity, data takeover, deploy, CI, ROADMAP impact, risks and go/wait per milestone |
+| [laravel-rust-rewrite.md](planning/laravel-rust-rewrite.md) | Historical (cutover complete) | Rewrite on Laravel for Rust (GIN-2747): inventory by domain, mapping to the framework and Rust crates, contract-first rewrite with one cutover versus a strangler, milestones R0–R7 with effort, test parity, data takeover, deploy, CI, ROADMAP impact, risks and go/wait per milestone |
 | [computerless-tier.md](planning/computerless-tier.md) | Active (accepted design) | Pillars 2 and 3, epic GIN-2797: agents without a computer emulate one in the governed Rust VFS. Full bash-like shell grammar, copy-on-write overlay committing one change set, sandboxed extractor and renderer, DataFusion SQL, durable routine steps, new mounts, guarded web fetch, WASI spike, the agent ergonomics layer, real-life scenarios (monthly close, triage, contract review and others), and the order of work |
 | [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md) | Active (accepted design) | Pillars 4 and 7: current UI findings, Home, the one rail, three panes, change sets and "revert this run", Spaces and anti-mess rules, core primitives and add-on apps, new Vue 3 + Reka client |
 | [spa-port-plan.md](planning/spa-port-plan.md) | Complete | Ported the previous UI 1:1 to a standalone Vue SPA on `/api/v1` (GIN-1757): frontend inventory, API gaps, auth/CSRF/errors/pagination/realtime contract, `clients/web` architecture, side-by-side migration milestones, redesign-ready shell |
@@ -155,7 +155,7 @@ replacement. mruby is the only Code Mode runtime; Lua and QuickJS are retired.
 | [tools/vfs.md](tools/vfs.md) | Active, partially superseded | Current VFS runtime contract; its Lua helper envelope is superseded by mruby Code Mode |
 | [tools/charts.md](tools/charts.md) | Active | Visualization tools reference |
 | [guides/mruby-installation.md](guides/mruby-installation.md) | Active | Installing the mruby engine release candidate |
-| [resources/code-docs/](../resources/code-docs/) (`_overview.md`, `context.md`, `errors.md`, `examples.md`, `vfs.md`, `web.md`) | Active | Agent-facing mruby Code Mode documentation |
+| [apps/avok/code-docs/](../apps/avok/code-docs) (`_overview.md`, `context.md`, `errors.md`, `examples.md`, `vfs.md`, `web.md`) | Active | Agent-facing mruby Code Mode documentation |
 
 ## Ecosystem and integrations
 
@@ -192,7 +192,7 @@ behavior.
 | [mruby-docker.md](testing/mruby-docker.md) | Active | Docker qualification and engine artifact verification |
 | [mruby-history-browser.md](testing/mruby-history-browser.md) | Active | Source-history coverage in Playwright and the v1 tests |
 | [mruby-console-browser.md](testing/mruby-console-browser.md) | Active | SPA console execution and diagnostics regression |
-| [mruby-local-site.md](testing/mruby-local-site.md) | Active | Isolated PHP-FPM/browser and worker qualification |
+| [mruby-local-site.md](testing/mruby-local-site.md) | Historical | Isolated PHP-FPM/browser and worker qualification |
 | [mruby-dependency-audit.md](testing/mruby-dependency-audit.md) | Active | Dated dependency advisories for the engine |
 | [mruby-glm-evals-2026-11-02.md](testing/mruby-glm-evals-2026-11-02.md) | Historical (dated evidence) | mruby Code Mode model evaluation run, 2026-11-02 |
 | [browser-full-qa-2026-05-24.md](qa/browser-full-qa-2026-05-24.md) | Historical | Deep browser checkup with 2026-08-09 reconciliation notes |

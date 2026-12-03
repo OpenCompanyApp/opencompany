@@ -124,6 +124,7 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .await
         .assert_ok()
         .assert_see("avokFixture");
+    app.get("/next/storage").await.assert_status(404);
     app.get("/next/assets/missing.js").await.assert_status(404);
     app.get("/next/assets/missing").await.assert_status(404);
     app.get("/outside-next").await.assert_status(404);

@@ -67,7 +67,7 @@ fn preset_quorums_preserve_reversibility_and_require_distinct_reviewers_for_high
     use opencompany_authz::policy::approval_requirement;
 
     let vectors: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/authorization/preset-quorum.fixture"
+        "../../../tests/conformance/authorization/preset-quorum.fixture"
     ))
     .unwrap();
     let presets = vectors["columns"].as_array().unwrap();

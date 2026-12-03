@@ -5,7 +5,7 @@ use vfs_shell::{DiffOptions, LineDiff, parse, parse_options, reference};
 
 #[test]
 fn renders_php_line_diff_vectors() {
-    let source = include_str!("../../../../tests/conformance/vfs-shell/diff.json");
+    let source = include_str!("../../../tests/conformance/vfs-shell/diff.json");
     let vectors: Value = serde_json::from_str(source).expect("diff vectors");
     let (_, spec) = reference()
         .expect("reference")

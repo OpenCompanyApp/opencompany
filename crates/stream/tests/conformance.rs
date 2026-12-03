@@ -8,7 +8,7 @@ use opencompany_stream::{
 };
 use serde_json::{Value, json};
 
-const FIXTURES: &str = "../../../tests/conformance/stream";
+const FIXTURES: &str = "../../tests/conformance/stream";
 
 #[test]
 fn committed_schemas_and_examples_agree() -> Result<(), Box<dyn Error>> {
@@ -121,7 +121,7 @@ fn codecs_check_direction_size_and_sse_boundaries() -> Result<(), Box<dyn Error>
 #[test]
 fn untrusted_json_survives_nested_frame_decoding() -> Result<(), Box<dyn Error>> {
     // The app turns on arbitrary precision. Compare the nested payload against a direct JSON parse.
-    let page = include_str!("../../../../tests/conformance/stream/examples/server.json");
+    let page = include_str!("../../../tests/conformance/stream/examples/server.json");
     let examples: Vec<Value> = serde_json::from_str(page)?;
     let mut event = examples
         .into_iter()

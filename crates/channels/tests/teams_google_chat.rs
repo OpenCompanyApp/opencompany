@@ -164,7 +164,7 @@ mod teams_wire {
     #[tokio::test]
     async fn connection_checks_and_activity_projection() {
         let fixtures: Value = serde_json::from_str(include_str!(
-            "../../../../tests/conformance/teams/inbound.json"
+            "../../../tests/conformance/teams/inbound.json"
         ))
         .unwrap();
         let vectors = vectors();
@@ -320,7 +320,7 @@ mod google_chat_wire {
     #[tokio::test]
     async fn both_audiences_and_interaction_projection() {
         let fixtures: Value = serde_json::from_str(include_str!(
-            "../../../../tests/conformance/google_chat/inbound.json"
+            "../../../tests/conformance/google_chat/inbound.json"
         ))
         .unwrap();
         let vectors = vectors();

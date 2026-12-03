@@ -67,12 +67,10 @@ An omitted task or approval ID selects all readable events in its family. All ot
 match exactly. The matcher consumes concrete routes derived by the app from trusted domain
 metadata. An event can match multiple active subscriptions, once per lane.
 
-### PHP-to-v1 mapping
+### Historical migration mapping
 
-The table covers the eight original channel patterns and the task-specific channel authorized
-during the SPA port. The app has eight `ShouldBroadcast` classes and a direct agent reply path
-with six wire event names. `App.Models.User.{id}` is the framework notification channel and
-has no producer among those app classes. [Pusher wire appendix](../../api/openapi/realtime.yaml)
+The table maps the retired broadcast channel patterns to workspace stream
+topics. Avok uses the v1 topic selectors and frame formats below.
 
 | PHP channel | Broadcast event or presence callback | SPA topic and selectors in v1 | Delivery and client effect |
 |---|---|---|---|

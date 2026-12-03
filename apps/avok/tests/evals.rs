@@ -20,7 +20,7 @@ use laravel::{Result, testing::prelude::Application};
 use serde_json::json;
 use world::World;
 
-const TASKS: &str = include_str!("../../../../tests/Evals/Vfs/tasks.yaml");
+const TASKS: &str = include_str!("evals/tasks.yaml");
 
 fn suite() -> Suite {
     yaml_serde::from_str(TASKS).expect("shared PHP VFS scenarios")

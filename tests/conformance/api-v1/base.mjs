@@ -62,7 +62,7 @@ async function call(method, path, status, { body, csrf = true, code } = {}) {
 
 const { json: config } = await call('GET', '/client-config', 200);
 assert.match(config.spa_base_path, /^\//);
-assert.ok(config.realtime === null || ['reverb', 'stream'].includes(config.realtime.driver));
+assert.ok(config.realtime === null || config.realtime.driver === 'stream');
 const { json: setup } = await call('GET', '/setup', 200);
 assert.equal(config.auth.setup_required, setup.required);
 await call('GET', '/me', 401, { code: 'unauthenticated' });

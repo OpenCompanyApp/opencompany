@@ -5,7 +5,7 @@ use vfs_shell::{classify_effect, parse};
 
 #[test]
 fn parses_php_shell_vectors() {
-    let source = include_str!("../../../../tests/conformance/vfs-shell/shell.json");
+    let source = include_str!("../../../tests/conformance/vfs-shell/shell.json");
     let vectors: Value = serde_json::from_str(source).expect("valid shell vectors");
     let cases = vectors["cases"].as_array().expect("shell cases");
     assert!(!cases.is_empty());

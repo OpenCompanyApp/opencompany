@@ -611,14 +611,13 @@ paths:
       security:
       - sessionCookie: []
       x-decision-quorum:
-        x-implementation: avok
         description: Company purge, exposure widening and spend above the threshold require two approvers.
           Exposure widening requires an admin as one of the approvers. A trash proposal requires one approver.
       x-error-codes: [conflict, approval_self_resolution_forbidden, approval_agent_cannot_resolve, approval_role_required]
       description: >-
         Records one eligible human's decision and returns the updated approval even when it is still open.
-        Avok returns partially_approved until the number of approvals reaches required_approvals.
-        The first rejection resolves the request immediately. PHP always uses required_approvals of 1.
+        The server returns partially_approved until the number of approvals reaches required_approvals.
+        The first rejection resolves the request immediately.
         A second decision by the same human returns 409 conflict.
         Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable.
         A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required.

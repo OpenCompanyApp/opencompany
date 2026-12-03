@@ -6,7 +6,7 @@ use opencompany_ai::*;
 use serde_json::{Value, json};
 use support::{Reply, transcript};
 
-const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/conformance/ai");
+const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/conformance/ai");
 
 fn fixture(path: &str) -> String {
     std::fs::read_to_string(format!("{FIXTURES}/{path}")).expect(path)

@@ -114,6 +114,11 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
         ));
     }
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
+    // A checkout upgraded in place can still have the old public storage
+    // symlink. Historical avatars use the dedicated storage route.
+    if path == "/storage" || path.starts_with("/storage/") {
+        return Err(laravel::abort(404));
+    }
     // Telegram has its own Vite entry and establishes a signed launch before
     // opening workspace data. Do not serve the ordinary SPA shell here.
     let path = if path == "/telegram/mini-app" {

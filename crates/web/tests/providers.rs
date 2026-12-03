@@ -122,7 +122,7 @@ fn equivalent(a: &Value, b: &Value) -> bool {
 #[tokio::test]
 async fn recorded_provider_requests_and_responses() {
     let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/providers.json"
+        "../../../tests/conformance/web/providers.json"
     ))
     .unwrap();
     let mut failures = Vec::new();
@@ -354,11 +354,11 @@ async fn recorded_manager_and_tool_flows() {
     let fixture_names = [
         (
             "manager",
-            include_str!("../../../../tests/conformance/web/managers.json"),
+            include_str!("../../../tests/conformance/web/managers.json"),
         ),
         (
             "tool",
-            include_str!("../../../../tests/conformance/web/tools.json"),
+            include_str!("../../../tests/conformance/web/tools.json"),
         ),
     ];
     let mut failures = Vec::new();
@@ -536,7 +536,7 @@ fn first_difference(expected: &str, actual: &str) -> String {
 #[test]
 fn recorded_cache_keys_and_request_hashes() {
     let suite: Value =
-        serde_json::from_str(include_str!("../../../../tests/conformance/web/cache.json")).unwrap();
+        serde_json::from_str(include_str!("../../../tests/conformance/web/cache.json")).unwrap();
     for case in suite["keys"].as_array().unwrap() {
         let capability = serde_json::from_value(case["capability"].clone()).unwrap();
         let provider = case["provider"].as_str().unwrap();

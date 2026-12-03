@@ -1,7 +1,7 @@
 # Calendar conformance fixtures
 
 Language-neutral recordings of the PHP calendar code, replayed unchanged by the Rust
-`calendar` crate (`next/crates/calendar/tests/conformance.rs`). The PHP side recomputes every
+`calendar` crate (`crates/calendar/tests/conformance.rs`). The PHP side recomputes every
 file on each run of `tests/Feature/Conformance/CalendarConformanceTest.php` and fails on the
 slightest drift, so the files are always what the current PHP code produces. The Rust crate
 must produce the same output from the same input, byte for byte where the output is text.

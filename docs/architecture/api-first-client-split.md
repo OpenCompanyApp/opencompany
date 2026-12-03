@@ -48,11 +48,11 @@ Corollaries:
 
 See [CURRENT_STATE.md](../CURRENT_STATE.md) for implementation details.
 
-- **Web:** the SPA in `clients/web` owns the root mount and workspace navigation. Laravel serves the built entry for deep links. `/next/…` bookmarks permanently redirect to the root mount.
+- **Web:** the SPA in `clients/web` owns the root mount and workspace navigation. Avok serves the built entry for deep links. `/next/…` bookmarks permanently redirect to the root mount.
 - **API:** the OpenAPI 3.1 contract under `api/openapi/` serves the Vue client and native clients. Server endpoints still receive external webhooks and serve the OpenAI-compatible AI Gateway and calendar feeds.
 - **Auth:** same-origin Sanctum cookies and CSRF through `/api/v1/auth/*`. Signed email verification completes server-side and returns to the SPA. Native OAuth and device sessions are tracked in GIN-1754.
 - **Workspace resolution:** v1 scopes by the path workspace ID and caller membership.
-- **Realtime:** Laravel Reverb private and presence channels carry the versioned frames listed in the [realtime appendix](../../api/openapi/realtime.yaml). The SPA also supports the OpenCompany stream protocol for the Rust backend.
+- **Realtime:** Avok and the SPA use the [OpenCompany stream protocol](realtime-stream-protocol.md) over WebSocket with SSE fallback.
 - **Telegram:** server-side bridge and a standalone Mini App entry using signed launch data and the v1 API.
 - **Push:** planned.
 
@@ -228,7 +228,7 @@ client:
   plan checklist), approval lifecycle, Home feed updates, routine runs, connection events (for example
   Drive changes), **object changes and change-set items for every object type**, presence (humans and
   agents, per object), agent status, and computer pane signalling.
-- Transport: WebSocket (Reverb today) with SSE as a fallback. Each subscription has a cursor (the
+- Transport: WebSocket with SSE as a fallback. Each subscription has a cursor (the
   log position) so clients resume after reconnect and backfill gaps through the events API.
 - The stream protocol is OpenCompany's own contract, not Reverb or Pusher channel semantics, so the
   gateway behind it can be replaced (for example by a Rust gateway) without changing clients.
@@ -269,9 +269,9 @@ Target stack (decided 2026-11-09):
 - **Shared Rust client core:** extends the `oc-api` crate with sync, the event stream, an offline
   cache, auth and approvals. `oc` uses it directly, Electron through a Node addon or sidecar, and
   mobile through UniFFI.
-- **Backend, later:** a Rust backend gradually replaces PHP behind the unchanged `/api/v1` contract
-  (realtime gateway first, then governance, then the run control plane; CRUD last or never). Phase 0
-  writes governance conformance vectors that the PHP and Rust implementations both pass.
+- **Backend:** Avok implements the spec-first API and stream. The
+  [Laravel for Rust cutover](../planning/laravel-rust-rewrite.md#cutover) replaces the earlier
+  incremental backend plan. Avok uses language-neutral governance conformance vectors.
 
 Spikes (Phase 2: Electron desktop and PWA push) validate contracts before product work. Goals:
 OAuth+PKCE sign-in, list conversations, send and stream a message, answer an approval, receive a

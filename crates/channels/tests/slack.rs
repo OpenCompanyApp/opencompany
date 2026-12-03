@@ -19,7 +19,7 @@ fn fixture(contents: &str) -> Value {
 #[tokio::test]
 async fn signed_webhooks_match_php_wire_snapshots() {
     let wire = fixture(include_str!(
-        "../../../../tests/conformance/slack/inbound.json"
+        "../../../tests/conformance/slack/inbound.json"
     ));
     let mut config = Config::new(string(&wire["secret"]), "fixture");
     config.bot_user_id = Some(string(&wire["bot_user_id"]).into());
@@ -202,9 +202,7 @@ async fn signed_webhooks_match_php_wire_snapshots() {
 
 #[test]
 fn rich_text_and_cards_match_recorded_wire_format() {
-    let wire = fixture(include_str!(
-        "../../../../tests/conformance/slack/render.json"
-    ));
+    let wire = fixture(include_str!("../../../tests/conformance/slack/render.json"));
     for case in wire["to_markdown"].as_array().unwrap() {
         let expected = case["expected_fix"].get("output").unwrap_or(&case["php"]);
         assert_eq!(
@@ -262,7 +260,7 @@ async fn verifies_original_bytes_and_installation_before_accepting_events() {
     // All installations can share an app signing secret. A valid signature
     // from a different installation must never get a receipt on this one.
     let wire = fixture(include_str!(
-        "../../../../tests/conformance/slack/inbound.json"
+        "../../../tests/conformance/slack/inbound.json"
     ));
     let request = &wire["cases"][1]["request"];
     let mut headers = HeaderMap::new();

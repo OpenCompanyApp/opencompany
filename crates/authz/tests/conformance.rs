@@ -30,8 +30,7 @@ struct Expected {
 
 /// Loads the shared suite without depending on the order of directory entries.
 fn vector_files() -> Result<Vec<(std::path::PathBuf, File)>, Box<dyn std::error::Error>> {
-    let path =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance/authorization");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/conformance/authorization");
     let mut files = Vec::new();
     for file in fs::read_dir(path)? {
         let path = file?.path();

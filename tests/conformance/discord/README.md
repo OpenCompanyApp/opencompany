@@ -19,7 +19,7 @@ identical files.
 
 - `php` is what PHP produced.
 - Rust expectations for recorded PHP defects live in
-  `next/crates/channels/tests/fixtures/discord/expected_fix.json`. Overrides
+  `crates/channels/tests/fixtures/discord/expected_fix.json`. Overrides
   are keyed by case name. Objects merge key by key and other values replace
   the corresponding recorded value.
 - `dispatched` is keyed by the Chatogrator handler that fired. An absent key

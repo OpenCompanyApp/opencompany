@@ -1,7 +1,7 @@
 # Render conformance fixtures
 
-Language-neutral cases for the Rust `render` crate (`next/crates/render`), replayed
-unchanged by `next/crates/render/tests/conformance.rs`. Each file is a JSON object with
+Language-neutral cases for the Rust `render` crate (`crates/render`), replayed
+unchanged by `crates/render/tests/conformance.rs`. Each file is a JSON object with
 `format`, `description` and `cases`; cases are independent and their names are for humans.
 
 There is no PHP recording behind these files. PHP has no Typst, spreadsheet, chart or

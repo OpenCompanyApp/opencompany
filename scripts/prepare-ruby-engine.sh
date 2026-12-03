@@ -23,10 +23,14 @@ if [[ $(git -C "$engine_source" rev-parse HEAD) != "$mruby_commit" ]]; then
     exit 1
 fi
 
-if [[ ${1:-} == --binary ]]; then
+if [[ ${1:-} == --binary || ${1:-} == --install ]]; then
     engine_target="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/opencompany-ruby-engine"
     cargo build --manifest-path "$engine_manifest" --locked --target-dir "$engine_target" --bin ruby-engine
     binary="$engine_target/debug/ruby-engine"
+    if [[ $1 == --install ]]; then
+        install -D -m 0555 "$binary" bin/ruby-engine
+        exit
+    fi
     checksum=$(sha256sum "$binary" | cut -d ' ' -f1)
     printf 'RUBY_ENGINE_BINARY=%s\nRUBY_ENGINE_SHA256=%s\n' "$binary" "$checksum"
 fi

@@ -22,7 +22,7 @@ use serde_json::Value;
 
 const ROOT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../tests/conformance/render"
+    "/../../tests/conformance/render"
 );
 
 fn fixture(name: &str) -> Value {

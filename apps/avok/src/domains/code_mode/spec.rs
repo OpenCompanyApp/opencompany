@@ -62,7 +62,7 @@ mod tests {
     #[test]
     fn definitions_match_php_tool_schemas() {
         let snapshot: Value = serde_json::from_str(include_str!(
-            "../../../../../../tests/conformance/code-mode/tools.json"
+            "../../../../../tests/conformance/code-mode/tools.json"
         ))
         .expect("recorded PHP schema");
         let definitions = [

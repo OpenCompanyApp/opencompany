@@ -3,7 +3,7 @@
 Language-neutral test cases for the pure logic of OpenCompany's memory
 services (`app/Services/Memory`). The PHP services produce them in
 `tests/Feature/Conformance/MemoryConformanceTest.php`. The Rust port
-(`next/crates/memory-core`) runs the same files unchanged.
+(`crates/memory-core`) runs the same files unchanged.
 
 ## Running and recording
 

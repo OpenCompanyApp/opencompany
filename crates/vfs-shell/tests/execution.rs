@@ -664,8 +664,7 @@ fn jq_preserves_integer_precision_and_large_integer_inputs() {
 fn shell_conformance_ratchet() {
     // Replay the complete corpus. Keep the empty file as an explicit lock
     // against reintroducing a deferred parity list.
-    let directory =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tests/conformance/vfs-shell");
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/conformance/vfs-shell");
     let pending = fs::read(directory.join("pending.txt")).expect("pending vectors");
     assert!(pending.is_empty(), "pending.txt must be empty");
     let mut suites: Vec<_> = fs::read_dir(&directory)

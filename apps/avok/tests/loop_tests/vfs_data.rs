@@ -6,10 +6,10 @@ use app::domains::{events::EventLog, files, vfs::register_tools};
 use laravel::{config::Env, storage::Disk};
 use std::sync::Mutex;
 
-static PDF: &[u8] = include_bytes!("../../../../../tests/conformance/extract/documents/hello.pdf");
+static PDF: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/hello.pdf");
 static WORKBOOK: &[u8] =
-    include_bytes!("../../../../../tests/conformance/extract/documents/budget.xlsx");
-static SCAN: &[u8] = include_bytes!("../../../../../tests/conformance/extract/documents/scan.pdf");
+    include_bytes!("../../../../tests/conformance/extract/documents/budget.xlsx");
+static SCAN: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/scan.pdf");
 
 fn vfs_data_app() -> Application {
     let mut env: Env = app::testing::environment();

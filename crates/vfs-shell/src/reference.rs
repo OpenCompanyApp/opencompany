@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-const SOURCE: &str = include_str!("../../../../tests/conformance/vfs-shell/reference.json");
+const SOURCE: &str = include_str!("../../../tests/conformance/vfs-shell/reference.json");
 
 /// The public VFS reference and the input to command discovery and option parsing.
 #[derive(Debug, Deserialize)]

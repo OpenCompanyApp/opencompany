@@ -22,7 +22,7 @@ use memory_core::{
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
-const DIR: &str = "../../../tests/conformance/memory";
+const DIR: &str = "../../tests/conformance/memory";
 
 /// Absolute tolerance for floats, which PHP and Rust compute with the same
 /// IEEE operations but print through different shortest-formatters.

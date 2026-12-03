@@ -78,7 +78,7 @@ fn encoded_jpeg_and_png_report_header_facts() {
 fn an_image_header_claiming_an_absurd_size_is_refused() {
     let mut png = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../tests/conformance/extract/documents/dot.png"
+        "/../../tests/conformance/extract/documents/dot.png"
     ))
     .unwrap();
     // IHDR is the first chunk: 8-byte signature, 4-byte length, "IHDR", then width and height.
@@ -209,7 +209,7 @@ fn unknown_and_legacy_formats_are_named() {
 fn a_workbook_is_reported_as_the_format_it_really_is() {
     let xlsx = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../tests/conformance/extract/documents/budget.xlsx"
+        "/../../tests/conformance/extract/documents/budget.xlsx"
     ))
     .unwrap();
     let extraction = extractor()
@@ -219,7 +219,7 @@ fn a_workbook_is_reported_as_the_format_it_really_is() {
     // A wrong hint that is not merely a neighbouring format is a malformed document.
     let pdf = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../tests/conformance/extract/documents/hello.pdf"
+        "/../../tests/conformance/extract/documents/hello.pdf"
     ))
     .unwrap();
     assert!(matches!(
@@ -232,7 +232,7 @@ fn a_workbook_is_reported_as_the_format_it_really_is() {
 fn in_process_and_sandbox_results_are_the_same_projection() {
     let docx = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../../tests/conformance/extract/documents/report.docx"
+        "/../../tests/conformance/extract/documents/report.docx"
     ))
     .unwrap();
     let limits = Limits::default();

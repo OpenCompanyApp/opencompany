@@ -1,15 +1,14 @@
 # OpenCompany on Laravel for Rust (GIN-2747, docs/planning/laravel-rust-rewrite.md).
 #
-# One Cargo workspace for the rewrite. `apps/` holds the Laravel for Rust application;
+# One Cargo workspace for OpenCompany. `apps/` holds the Laravel for Rust application;
 # `crates/` holds framework-free crates (authorization engine, AI wire formats, VFS shell,
 # networking, channels, ...). Framework-free crates must not depend on `laravel-rust`, so
 # domain logic stays insulated from framework churn.
 #
-# The framework is pinned exactly; raise it only in its own pull request (see next/README.md).
+# The framework is pinned exactly; raise it only in its own pull request (see README.md).
 [workspace]
 resolver = "3"
-# A single glob covers apps/* and crates/* even if one directory has no members yet.
-members = ["[ac]*/*"]
+members = ["apps/*", "crates/*"]
 
 [workspace.package]
 edition = "2024"

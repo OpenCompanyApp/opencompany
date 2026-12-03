@@ -11,7 +11,7 @@ static SPEC: LazyLock<Value> = LazyLock::new(|| {
             std::fs::read_to_string(path).expect("read the supplied OpenAPI bundle"),
         ),
         None => {
-            std::borrow::Cow::Borrowed(include_str!("../../../../../api/openapi/dist/openapi.yaml"))
+            std::borrow::Cow::Borrowed(include_str!("../../../../api/openapi/dist/openapi.yaml"))
         }
     };
     let contract = oas3::from_yaml(input).expect("parse the bundled OpenAPI document");

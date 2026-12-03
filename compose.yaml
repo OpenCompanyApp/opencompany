@@ -2,15 +2,14 @@ services:
   avok:
     image: ${AVOK_IMAGE:-opencompany/avok:self-host}
     build:
-      context: ..
-      dockerfile: next/Dockerfile
+      context: .
     environment:
-      APP_KEY: ${APP_KEY:?Set APP_KEY in next/.env}
+      APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
       APP_URL: ${APP_URL:-http://127.0.0.1:8000}
       DB_HOST: postgres
       DB_DATABASE: ${POSTGRES_DB:-avok}
       DB_USERNAME: ${POSTGRES_USER:-avok}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in next/.env}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       QUEUE_WORKERS: ${QUEUE_WORKERS:-2}
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
       TRUSTED_HOSTS: 127.0.0.1,${TRUSTED_HOSTS:-}
@@ -36,7 +35,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-avok}
       POSTGRES_USER: ${POSTGRES_USER:-avok}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in next/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:

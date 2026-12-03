@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../tests/conformance/ai/php-parity"
+    "/../../tests/conformance/ai/php-parity"
 );
 
 fn fixture(name: &str) -> Value {

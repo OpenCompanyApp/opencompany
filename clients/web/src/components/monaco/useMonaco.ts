@@ -5,7 +5,7 @@ let editorWorkerBlobUrl: string | null = null
 const monacoWorkerUrl = () => {
   if (editorWorkerBlobUrl) return editorWorkerBlobUrl
 
-  // Valet serves the app from opencompany.test while Vite serves modules from
+  // The Vite dev server can serve modules from
   // its dev origin. Wrapping the worker import in a same-origin blob avoids the
   // browser rejecting Monaco's worker constructor during local development.
   const workerSource = `import ${JSON.stringify(editorWorkerUrl)};`

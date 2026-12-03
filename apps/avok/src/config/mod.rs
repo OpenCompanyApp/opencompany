@@ -56,11 +56,11 @@ pub(crate) fn apply(config: &mut Config, env: &Env) {
     config.queue = queue;
 
     let mut mail = Mail::from_env(env);
-    // Shared dotenv files can select SMTP for PHP. The Rust skeleton uses log mail.
+    // Deliver mail only when an operator explicitly selects a transport.
     mail.default = env.get("AVOK_MAIL_MAILER").unwrap_or_else(|| "log".into());
     config.mail = mail;
 
-    // This skeleton registers no workflows and never writes to the native
+    // Avok registers no framework workflows and never writes to the native
     // workflow tables until a domain adopts and migrates them.
     config.workflow.default = "memory".into();
 }

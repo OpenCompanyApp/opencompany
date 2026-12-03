@@ -233,30 +233,12 @@ pub(crate) fn catalog(with_agents: bool) -> Value {
     // Embed the same Markdown that PHP ships so the production binary needs
     // no checkout to serve its documentation.
     let docs: Vec<_> = [
-        (
-            "overview",
-            include_str!("../../../../../../resources/code-docs/_overview.md"),
-        ),
-        (
-            "context",
-            include_str!("../../../../../../resources/code-docs/context.md"),
-        ),
-        (
-            "errors",
-            include_str!("../../../../../../resources/code-docs/errors.md"),
-        ),
-        (
-            "examples",
-            include_str!("../../../../../../resources/code-docs/examples.md"),
-        ),
-        (
-            "vfs",
-            include_str!("../../../../../../resources/code-docs/vfs.md"),
-        ),
-        (
-            "web",
-            include_str!("../../../../../../resources/code-docs/web.md"),
-        ),
+        ("overview", include_str!("../../../code-docs/_overview.md")),
+        ("context", include_str!("../../../code-docs/context.md")),
+        ("errors", include_str!("../../../code-docs/errors.md")),
+        ("examples", include_str!("../../../code-docs/examples.md")),
+        ("vfs", include_str!("../../../code-docs/vfs.md")),
+        ("web", include_str!("../../../code-docs/web.md")),
     ]
     .into_iter()
     .map(|(slug, content)| {

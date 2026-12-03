@@ -10,10 +10,8 @@ use web::{
 
 #[test]
 fn recorded_workspace_policy() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/policy.json"
-    ))
-    .unwrap();
+    let suite: Value =
+        serde_json::from_str(include_str!("../../../tests/conformance/web/policy.json")).unwrap();
     for cases in ["host_cases", "url_cases"] {
         for case in suite[cases].as_array().unwrap() {
             let config = &case["config"];
@@ -66,7 +64,7 @@ impl CredentialStore for Accounts<'_> {
 #[test]
 fn recorded_default_credential_precedence() {
     let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/credentials.json"
+        "../../../tests/conformance/web/credentials.json"
     ))
     .unwrap();
     for case in suite["cases"].as_array().unwrap() {

@@ -13,10 +13,8 @@ use web::php_compat::{
 
 #[test]
 fn recorded_php_value_formats() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/compat.json"
-    ))
-    .unwrap();
+    let suite: Value =
+        serde_json::from_str(include_str!("../../../tests/conformance/web/compat.json")).unwrap();
     let cases = |key| suite[key].as_array().unwrap().iter();
     for case in cases("casts") {
         assert_eq!(json!(string_cast(&case["value"])), case["string"], "{case}");
@@ -114,10 +112,8 @@ fn hex_bytes(hex: &str) -> Vec<u8> {
 
 #[test]
 fn recorded_named_entity_table() {
-    let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/entities.json"
-    ))
-    .unwrap();
+    let suite: Value =
+        serde_json::from_str(include_str!("../../../tests/conformance/web/entities.json")).unwrap();
     for (entity, result) in suite["entities"].as_object().unwrap() {
         assert_eq!(html_entity_decode(entity), *result, "{entity}");
     }

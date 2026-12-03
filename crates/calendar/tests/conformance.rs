@@ -15,8 +15,8 @@ use jiff::tz::{Offset, TimeZone};
 use jiff::{Timestamp, ZonedDateTime};
 use serde_json::{Value, json};
 
-/// The fixtures, relative to this crate's manifest (`next/crates/calendar`).
-const DIRECTORY: &str = "../../../tests/conformance/calendar";
+/// The fixtures, relative to this crate's manifest (`crates/calendar`).
+const DIRECTORY: &str = "../../tests/conformance/calendar";
 
 fn fixture(name: &str) -> Value {
     let path: PathBuf = Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -8,7 +8,7 @@ fn accepts_the_decoded_php_cursor_shape() {
     // Decryption happens in the application. This layer checks every binding
     // and rejects stale versions or changed paths even for decoded payloads.
     let vectors: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/vfs-shell/limits-paging.json"
+        "../../../tests/conformance/vfs-shell/limits-paging.json"
     ))
     .expect("paging vectors");
     let mut matched = 0;

@@ -5,7 +5,7 @@ use vfs_shell::{DisplayBudget, parse, shell_printf};
 
 #[test]
 fn matches_php_output_capping_and_utf8_boundaries() {
-    let source = include_str!("../../../../tests/conformance/vfs-shell/limits-paging.json");
+    let source = include_str!("../../../tests/conformance/vfs-shell/limits-paging.json");
     let vectors: Value = serde_json::from_str(source).expect("limit vectors");
     let mut matched = 0;
     for case in vectors["cases"].as_array().expect("limit cases") {

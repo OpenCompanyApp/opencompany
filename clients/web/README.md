@@ -1,29 +1,29 @@
 # OpenCompany web client
 
-The Vue SPA is a standalone npm workspace. Its server contract is the bundled
-OpenAPI document and the realtime appendix under `api/openapi/`. The Laravel
-and Rust backends can serve the same build.
+The Vue SPA is a standalone npm workspace served by Avok. It uses the
+[bundled OpenAPI contract](../../api/openapi/dist/openapi.yaml) and the
+[workspace stream](../../docs/architecture/realtime-stream-protocol.md).
 
 ## Run locally
 
-- From the repository root, install with `npm ci`. Use `npm run build --workspace @opencompany/web` to build the SPA without PHP.
-- `dev wt up` and `dev up` build and serve the SPA. Open `/` on the worktree URL. Old `/next/…` addresses permanently redirect with their query string. A saved `/next` mount setting is treated as `/` at build time and by the PHP backend.
-- The workspace's `dev` script is Vite with a backend proxy. Set `SPA_DEV_BACKEND` to the backend origin and include the Vite origin's host and port in the backend's stateful domains for cookie auth.
-- The router gets its base from `GET /api/v1/client-config`. It defaults to `/`. Set both `SPA_BASE_PATH` on the backend and `VITE_SPA_BASE_PATH` at build time for installations using a different mount. The build publishes under that subdirectory of `public/`.
-- Run `npm run api:bundle` then `npm run api:types --workspace @opencompany/web` after editing an OpenAPI area. Commit both generated files. Regenerate on conflicts.
+- Run `npm ci` and `npm run build` from the repository root. Use
+  `dev wt up` to initialize a worktree and `dev run --bg` to start Avok.
+  Open the URL from `dev url`.
+- Vite proxies backend routes and stream upgrades to `SPA_DEV_BACKEND`,
+  defaulting to `http://127.0.0.1:8000`. Set it to the Avok origin if the
+  port differs.
+- The router reads its mount from `GET /api/v1/client-config`. For a mount
+  other than `/`, set Avok's `SPA_BASE_PATH` and the build's
+  `VITE_SPA_BASE_PATH` to the same value.
+- After editing the OpenAPI contract run `npm run api:bundle` and
+  `npm run api:types --workspace @opencompany/web`. Commit both outputs.
 
-The build publishes the main entry as `public/spa.html` and the Telegram entry as
-`public/telegram.html`. Hashed files live in `public/app-assets/`. Keeping the entry
-name distinct lets both Caddy and the PHP development server serve existing
-assets directly and send deep links through Laravel, which serves the entry
-with `Cache-Control: no-cache`. Caddy caches existing hashed assets for one year.
-The publish step copies hashed files before replacing the entry documents so
-an in-progress build cannot publish references to missing chunks.
-
-For asset-only builds that omit the Laravel front controller, the publisher
-writes a static distribution to `public/next` with `index.html`, `telegram.html`
-and `assets/`. The Avok image copies this directory into its root document
-directory. Laravel builds reserve the `/next` URL for permanent redirects.
+The build publishes `public/index.html`, `public/telegram.html` and hashed
+files under `public/assets/`. It publishes the chunks before replacing the
+entry documents. Avok serves the distribution from `public/` by default,
+falls back to `index.html` for SPA navigation and serves the Telegram entry at
+`/telegram/mini-app`. At the root mount, legacy `/next/…` bookmarks redirect
+permanently with their query string.
 
 ## Layout and data
 
@@ -42,8 +42,7 @@ invalidate entries that have only an event reference. Use `onReconnect` to
 refresh affected snapshots through the API. The Stream adapter also calls
 this hook after a fresh durable fence, including after an expired cursor.
 
-`ClientConfig.realtime.driver` selects Reverb or Stream. Reverb keeps Echo and
-Pusher behind its adapter. Stream uses the configured workspace collection
+`ClientConfig.realtime` selects the stream transport and supplies the workspace collection
 URL, the authenticated workspace ID and the
 [OpenCompany stream v1 contract](../../docs/architecture/realtime-stream-protocol.md).
 It prefers WebSocket and falls back to SSE when a WebSocket cannot open.
@@ -94,10 +93,10 @@ and `npm test --workspace @opencompany/web`.
 
 Run the Playwright smoke with `npm run e2e --workspace @opencompany/web` against
 a running backend with built assets. Set `E2E_BASE_URL` and, when needed,
-`E2E_SPA_BASE_PATH`. By default Playwright runs the Laravel base and area seeders
-through `migrate:fresh` in the dedicated `E2E_DB_DATABASE` ending in `_e2e`.
-Run the backend against the same dedicated database. To use another backend
-or seeding method, set `E2E_SEED_CMD`. The seed command must provide a verified
+`E2E_SPA_BASE_PATH`. By default Playwright runs `avok e2e:seed` from the
+repository root. Run `avok migrate --force` first and put the `avok` binary
+on PATH. Set `APP_ENV=testing` and use the same dedicated `DATABASE_URL` for
+Avok and the seed command. Set `E2E_SEED_CMD` to override the command. The seed command must provide a verified
 `owner@example.test` with password `Fixture-password-2026`, membership in
 `test-workspace` (Test Workspace) and an idle Test Agent. Playwright runs the
 same workflow twice, with light and dark system preferences. Import `test`

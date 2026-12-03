@@ -1,31 +1,33 @@
-# OpenCompany on Laravel for Rust
+# OpenCompany
 
-The rewrite of OpenCompany from Laravel (PHP) to [Laravel for Rust](https://laravel.com/rust/docs).
-Plan and decisions: [`docs/planning/laravel-rust-rewrite.md`](../docs/planning/laravel-rust-rewrite.md)
-(Linear GIN-2747).
+OpenCompany is a messenger-first workspace for teams and their AI teammates.
+People and agents work together in chat, use shared tools and records, and review
+governed actions. Optional agent computers expand what an agent can do. Workspace
+data goes through the governed virtual filesystem.
 
-At the cutover this folder moves to the repository root and the PHP application is deleted.
+Avok is the backend, built on Laravel for Rust. It serves the Vue SPA, the
+versioned HTTP API and the workspace realtime stream. See
+[Current State](docs/CURRENT_STATE.md) for what is implemented and
+[Product Direction](docs/PRODUCT_DIRECTION.md) for the product plan.
 
-| Path | What |
+| Path | Contents |
 |---|---|
-| `apps/avok/` | The Laravel for Rust application (`[lib] name = "app"`) |
-| `crates/*` | Framework-free crates: no dependency on `laravel-rust` |
+| `apps/avok/` | Avok application and PostgreSQL migrations |
+| `crates/` | Framework-free libraries |
+| `clients/web/` | Vue SPA, its generated API types and browser tests |
+| `api/openapi/` | Source OpenAPI areas and their published bundle |
+| `tests/conformance/` | Language-neutral contract fixtures |
 
-Rules for every change in this folder (expanded in `next/AGENTS.md` once the skeleton lands):
-
-- `laravel-rust` is pinned to `=0.1.4`. Raise the pin only in a dedicated pull request after reading
-  the crate's `UPGRADE.md` and running the whole suite.
-- Never commit a schema dump (`database/schema/*.sql`) under `next/`.
-- Tests run on PostgreSQL with pgvector only. Each checkout uses its own test database base name
-  ending in `_test`.
-- One `reqwest` (0.13) and one `sqlx` (0.9) in the dependency tree.
-- `laravel-rust` forces `serde_json/arbitrary_precision` on the whole graph: test JSON parsing code
-  under the app's feature set.
+For development on a Ginger box, run `dev wt up` in a new worktree, then
+`dev run --bg` and open the URL from `dev url`. Outside Ginger, install the
+pinned Rust toolchain, Node.js 22, PostgreSQL 18 with pgvector, Git, Ruby, Rake,
+and jq. See [the repository guide](AGENTS.md) for Cargo checks and
+[the SPA README](clients/web/README.md) for frontend checks.
 
 ## Routine script runtime
 
 Install Ruby, Rake and jq on the build machine, then run
-`bash scripts/prepare-ruby-engine.sh` from `next/` before building Avok. This
+`bash scripts/prepare-ruby-engine.sh` from the repository root before building Avok. This
 provisions the mruby source revision required by the pinned Rust client.
 Supply an absolute path to the sandbox executable in `RUBY_ENGINE_BINARY`
 and its SHA-256 in `RUBY_ENGINE_SHA256`. For local tests,
@@ -43,7 +45,7 @@ bindings. The routine attempt receipt and callback slots give durable steps
 ## Self-hosting Avok
 
 The self-host image is for deployment and CI. For local development, follow
-[Local on rz](AGENTS.md#local-on-rz). The deployment uses Avok and PostgreSQL 18 with
+[Local development](AGENTS.md#local-development). The deployment uses Avok and PostgreSQL 18 with
 pgvector. Avok serves the compiled SPA at `/` and keeps files on a named volume.
 The stack runs without an OpenCompany Cloud account and sends no telemetry. External
 services, such as a mail provider, require explicit configuration.
@@ -54,7 +56,6 @@ Use Docker Engine with BuildKit and Docker Compose v2 on Linux amd64 or arm64.
 From a checkout of the version you want to run, initialize the environment once:
 
 ```sh
-cd next
 (
   set -eC
   umask 077
@@ -85,12 +86,12 @@ integration.
 
 CI packages a prebuilt Linux binary with the same Dockerfile. To package your own,
 place an executable named `avok` in a directory by itself. Build it for the target
-architecture with a glibc version supported by Debian Trixie. From `next/`:
+architecture with a glibc version supported by Debian Trixie. From the repository root:
 
 ```sh
 docker buildx build --load -f Dockerfile -t opencompany/avok:self-host \
   --build-arg AVOK_BINARY=prebuilt \
-  --build-context prebuilt=/path/to/binary-directory ..
+  --build-context prebuilt=/path/to/binary-directory .
 docker compose up -d --no-build --wait
 ```
 
@@ -106,7 +107,7 @@ docker compose up -d --no-build --wait
    a failed migration. To roll back across a schema change, restore the matching
    database and storage backup with the previous version.
 
-With PostgreSQL running and Avok stopped, take the paired backup from `next/`:
+With PostgreSQL running and Avok stopped, take the paired backup from the repository root:
 
 ```sh
 umask 077
@@ -136,3 +137,7 @@ no `.ocarchive` exporter. Use the paired backup for instance recovery.
 | `VAULT_KEY` | Optional separate encryption key. An unset value uses `APP_KEY`. Preserve a previously configured vault key. |
 | `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver redacts links and sends nothing. To deliver account verification and password reset messages, select `resend` and configure your verified sender and API key. |
 | `AVOK_IMAGE` | Image tag used by Compose. Defaults to `opencompany/avok:self-host`. |
+
+## License
+
+See [LICENSE.md](LICENSE.md) and [LICENSING.md](LICENSING.md) for license boundaries and historical versions. Contributions follow the [contribution guide](CONTRIBUTING.md).

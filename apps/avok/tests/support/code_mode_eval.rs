@@ -133,7 +133,7 @@ async fn live_glm_code_mode_matches_php(_app: Application) -> laravel::Result<()
     code_mode::register(&mut registry, EventLog::default(), encrypter.clone())?;
 
     let cases: std::collections::BTreeMap<String, String> = serde_json::from_str(include_str!(
-        "../../../../../tests/conformance/code-mode/glm-prompts.json"
+        "../../../../tests/conformance/code-mode/glm-prompts.json"
     ))?;
     let order = [
         "table_aggregate",
@@ -451,20 +451,18 @@ async fn php_code_mode_scenarios_without_a_model(_app: Application) -> laravel::
     let scripts = [
         (
             "table_group_by_owner",
-            include_str!(
-                "../../../../../tests/conformance/code-mode/scripts/table_group_by_owner.rb"
-            ),
+            include_str!("../../../../tests/conformance/code-mode/scripts/table_group_by_owner.rb"),
             json!([["Sam", 22029], ["Jonas", 17193], ["Priya", 13316]]),
         ),
         (
             "docs_search",
-            include_str!("../../../../../tests/conformance/code-mode/scripts/docs_search.rb"),
+            include_str!("../../../../tests/conformance/code-mode/scripts/docs_search.rb"),
             json!(["Customer Refund Policy", "Support Playbook"]),
         ),
         (
             "create_followup_tasks",
             include_str!(
-                "../../../../../tests/conformance/code-mode/scripts/create_followup_tasks.rb"
+                "../../../../tests/conformance/code-mode/scripts/create_followup_tasks.rb"
             ),
             json!([
                 "Follow up: Company 21",
@@ -474,14 +472,12 @@ async fn php_code_mode_scenarios_without_a_model(_app: Application) -> laravel::
         ),
         (
             "large_table_paging",
-            include_str!(
-                "../../../../../tests/conformance/code-mode/scripts/large_table_paging.rb"
-            ),
+            include_str!("../../../../tests/conformance/code-mode/scripts/large_table_paging.rb"),
             json!([43, 260]),
         ),
         (
             "update_table_row",
-            include_str!("../../../../../tests/conformance/code-mode/scripts/update_table_row.rb"),
+            include_str!("../../../../tests/conformance/code-mode/scripts/update_table_row.rb"),
             json!("churned"),
         ),
     ];

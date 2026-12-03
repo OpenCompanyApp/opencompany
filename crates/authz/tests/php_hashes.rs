@@ -22,7 +22,7 @@ struct Entry {
 #[test]
 fn matches_php_hash_chain() -> Result<(), Box<dyn std::error::Error>> {
     let fixture: Fixture = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/authorization/php-hashes.fixture"
+        "../../../tests/conformance/authorization/php-hashes.fixture"
     ))?;
     assert_eq!(fixture.policy_version, VERSION);
     assert_eq!(fixture.policy_hash, policy_hash()?);

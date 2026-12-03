@@ -6,7 +6,7 @@ use web::extraction::{HtmlPageExtractor, MarkdownPageExtractor};
 #[test]
 fn recorded_pages() {
     let suite: Value = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/web/extraction.json"
+        "../../../tests/conformance/web/extraction.json"
     ))
     .unwrap();
     let mut failures = Vec::new();

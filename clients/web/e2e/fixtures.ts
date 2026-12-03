@@ -12,9 +12,6 @@ function networkOrigin(url: URL) {
 
 function realtimeOrigin(config: Realtime, appOrigin: string) {
     if (config?.driver === 'stream') return networkOrigin(new URL(config.url, appOrigin))
-    if (config?.driver === 'reverb') {
-        return new URL(`${config.scheme}://${config.host}:${config.port}`).origin
-    }
 }
 
 export const test = base.extend<{ noEgress: void }>({

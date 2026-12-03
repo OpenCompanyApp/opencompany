@@ -322,7 +322,7 @@ not imply that every feature is on `main`, deployed, configured, or externally l
 OpenCompany agents are workspace members with durable identities, configuration, model/provider
 selection, tools, tasks, conversations, and private memory. The main runtime assembles identity,
 workspace and tool context in
-[`OpenCompanyAgent`](../../app/Agents/OpenCompanyAgent.php).
+[`OpenCompanyAgent`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/OpenCompanyAgent.php).
 
 This differs from Grok Bot's computer-centered context. OpenCompany's primary context is the
 company's governed application state: channels, messages, tasks, documents, files, lists, tables,
@@ -341,7 +341,7 @@ The current physical queue still lacks workload-class latency isolation.
 
 ### Multi-agent work
 
-The [`ContactAgent`](../../app/Agents/Tools/Agents/ContactAgent.php) tool supports:
+The [`ContactAgent`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Tools/Agents/ContactAgent.php) tool supports:
 
 - `ask`, with an asynchronous answer delivered back to the requester;
 - `delegate`, with a durable child task and callback; and
@@ -351,7 +351,7 @@ The receiving agent does not automatically inherit the requester's full conversa
 context must be passed deliberately. This is a good privacy and reasoning boundary.
 
 Direct dependency plans are currently executed sequentially by
-[`SubagentOrchestrator`](../../app/Agents/Runtime/Subagents/SubagentOrchestrator.php). OpenCompany does
+[`SubagentOrchestrator`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Runtime/Subagents/SubagentOrchestrator.php). OpenCompany does
 not yet have a concurrent branch scheduler, a complete child-run supervisory interface, or an
 equivalent of Grok Bot's shared-room coordination experience.
 
@@ -386,7 +386,7 @@ credentials are configured or that every provider path is live-hardened.
 
 ### Approvals
 
-OpenCompany's [`ApprovalExecutionService`](../../app/Services/ApprovalExecutionService.php) records a
+OpenCompany's [`ApprovalExecutionService`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/ApprovalExecutionService.php) records a
 human decision atomically, ensures that only one callback applies the side effect, rebinds workspace
 context, and rechecks the agent's permission immediately before executing an approved tool.
 
@@ -837,9 +837,9 @@ The computer becomes one tool available to a teammate, not the place where the c
 - [Agent Run Queue Control Plane](agent-run-queue-control-plane.md)
 - [Embedded Chromium Browser Investigation](embedded-chromium-browser-investigation-2026-05-24.md)
 - [AI Economics and Proactive Teammates](../planning/ai-economics-and-proactive-teammates.md)
-- [`OpenCompanyAgent`](../../app/Agents/OpenCompanyAgent.php)
-- [`ContactAgent`](../../app/Agents/Tools/Agents/ContactAgent.php)
-- [`SubagentOrchestrator`](../../app/Agents/Runtime/Subagents/SubagentOrchestrator.php)
+- [`OpenCompanyAgent`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/OpenCompanyAgent.php)
+- [`ContactAgent`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Tools/Agents/ContactAgent.php)
+- [`SubagentOrchestrator`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Agents/Runtime/Subagents/SubagentOrchestrator.php)
 - [`Automation`](../../app/Models/Automation.php)
-- [`ApprovalExecutionService`](../../app/Services/ApprovalExecutionService.php)
-- [`CheckpointToolCall`](../../app/Listeners/CheckpointToolCall.php)
+- [`ApprovalExecutionService`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Services/ApprovalExecutionService.php)
+- [`CheckpointToolCall`](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/app/Listeners/CheckpointToolCall.php)

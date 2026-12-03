@@ -5,7 +5,7 @@ use vfs_shell::{SedProgram, parse, parse_options, reference, shell_printf};
 
 #[test]
 fn edits_php_stream_vectors() {
-    let source = include_str!("../../../../tests/conformance/vfs-shell/sed.json");
+    let source = include_str!("../../../tests/conformance/vfs-shell/sed.json");
     let vectors: Value = serde_json::from_str(source).expect("sed vectors");
     let (_, spec) = reference()
         .expect("reference")

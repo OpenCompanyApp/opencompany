@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../tests/conformance/ai");
+const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/conformance/ai");
 const FORMATS: [&str; 5] = ["chat", "responses", "anthropic", "gemini", "ollama"];
 
 /// One replayed case. Missing expectations are not checked, so a case can pin a

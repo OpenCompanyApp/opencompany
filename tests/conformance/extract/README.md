@@ -25,7 +25,7 @@ produce. One fixture per behaviour:
 | `dot.png`, `dot.gif`, `dot.bmp`, `dot.tif` | Image header facts: format, dimensions, colour type |
 
 JPEG has no committed file because nothing in the repository writes JPEG; the test in
-`next/crates/extract/tests/extract.rs` encodes one with the `image` crate and runs it
+`crates/extract/tests/extract.rs` encodes one with the `image` crate and runs it
 through the sandbox.
 
 ## Provenance
@@ -42,7 +42,7 @@ timestamps), so regenerating yields byte-identical files and content hashes.
 `expected/` is produced by the Rust extractor, not by the script, so it pins what the
 Rust code does. After a deliberate change in how text is rendered:
 
-1. bump `EXTRACTOR_VERSION` in `next/crates/extract/src/hash.rs`, so cached projections
+1. bump `EXTRACTOR_VERSION` in `crates/extract/src/hash.rs`, so cached projections
    are recomputed;
 2. run `OC_RECORD_EXPECTED=1 cargo test -p opencompany-extract --test conformance`;
 3. read the `expected/` diff before committing it: it is the contract.

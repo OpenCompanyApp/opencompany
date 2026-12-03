@@ -32,6 +32,8 @@ def request(path, status=200, payload=None):
 request("/up")
 document = request("/")
 assert request("/index.html") == document
+assert request("/w/initial-workspace/chat") == document
+assert request("/telegram/mini-app") == request("/telegram.html")
 entry = re.search(rb'<script[^>]+src="(/assets/[^"]+\.js)"', document)
 assert entry is not None and request(entry[1].decode()), "SPA entry asset did not load"
 
@@ -49,7 +51,7 @@ assert json.loads(request("/api/v1/setup"))["required"] is False
 # The default log mailer redacts verification links. Fixture only the verified
 # timestamp in this disposable database so the protected create route can run.
 result = subprocess.check_output([
-    "docker", "compose", "--env-file", "next/.env", "-f", "next/compose.yaml", "exec", "-T", "postgres",
+    "docker", "compose", "exec", "-T", "postgres",
     "sh", "-ec",
     'exec psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"',
     "sh", "UPDATE users SET email_verified_at = CURRENT_TIMESTAMP WHERE email = 'owner@example.test'",

@@ -5,7 +5,7 @@ use vfs_shell::{parse, shell_printf};
 
 #[test]
 fn formats_php_vectors() {
-    let source = include_str!("../../../../tests/conformance/vfs-shell/printf.json");
+    let source = include_str!("../../../tests/conformance/vfs-shell/printf.json");
     let vectors: Value = serde_json::from_str(source).expect("printf vectors");
     for case in vectors["cases"].as_array().expect("printf cases") {
         let name = case["name"].as_str().expect("case name");

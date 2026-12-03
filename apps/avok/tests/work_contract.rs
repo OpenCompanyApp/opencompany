@@ -181,7 +181,7 @@ async fn decision_fixture(
 #[laravel::test]
 async fn shared_approval_decisions_match_php(app: Application) {
     let cases: Vec<ApprovalDecisionCase> = serde_json::from_str(include_str!(
-        "../../../../tests/conformance/api-v1/work/approval-decide.json"
+        "../../../tests/conformance/api-v1/work/approval-decide.json"
     ))
     .unwrap();
     let responder = "scope-approver";

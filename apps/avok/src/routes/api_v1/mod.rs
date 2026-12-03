@@ -118,10 +118,8 @@ mod tests {
 
     #[test]
     fn viewer_allowed_operations_match_openapi() {
-        let spec = oas3::from_yaml(include_str!(
-            "../../../../../../api/openapi/dist/openapi.yaml"
-        ))
-        .expect("parse the bundled OpenAPI document");
+        let spec = oas3::from_yaml(include_str!("../../../../../api/openapi/dist/openapi.yaml"))
+            .expect("parse the bundled OpenAPI document");
         let paths = spec.paths.expect("bundled paths");
         let documented: BTreeSet<_> = paths
             .iter()

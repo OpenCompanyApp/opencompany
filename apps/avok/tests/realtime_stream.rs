@@ -972,11 +972,11 @@ async fn spa_adapter_applies_a_committed_event_from_avok() {
         let app = Running::start(&db).await;
         let web = app.setup(&db).await;
         let crate_path = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let web_path = crate_path.join("../../../clients/web");
+        let web_path = crate_path.join("../../clients/web");
         let fixture = crate_path.join("tests/fixtures/spa_stream_smoke.ts");
         let mut adapter = Command::new("node")
             .current_dir(&web_path)
-            .arg(crate_path.join("../../../node_modules/vite-node/vite-node.mjs"))
+            .arg(crate_path.join("../../node_modules/vite-node/vite-node.mjs"))
             .args(["--config", "vite.config.ts"])
             .arg(fixture)
             .env("AVOK_STREAM_TEST_ORIGIN", &web.origin)

@@ -1,13 +1,12 @@
 # Port the Current UI to a Decoupled SPA
 
-Status: **Complete** (GIN-2774). The SPA owns the root mount. This plan records the baseline and migration decisions.
+Status: **Complete** (GIN-2774). Avok serves the root-mounted SPA following GIN-2889. The baseline and migration sections below are historical.
 Verified: against `main` at `c3f99e8` (2026-12-02), by reading `routes/`, `app/Http`, `bootstrap/app.php`,
 `config/`, `resources/js`, `resources/views`, the `Dockerfile`, `docker/Caddyfile`, and the
 `laravel-rust` 0.1.4 docs (auth, CSRF, routing, broadcasting, validation, pagination).
 Related: [API-first client split](../architecture/api-first-client-split.md) (owns the API, auth and
 stream requirements) · [UI structure and agent editing](ui-structure-and-agent-editing.md) (owns the
-later redesign) · [Wayfinder routing](../architecture/wayfinder-routing.md) · the parallel backend plan
-`docs/planning/laravel-rust-rewrite.md` (GIN-2747, branch `research/gin-2057-laravel-rust-rewrite-plan`).
+later redesign) · [Wayfinder routing](../architecture/wayfinder-routing.md) · the [backend rewrite plan](laravel-rust-rewrite.md) (GIN-2747).
 
 This document owns **how today's Inertia UI moves, unchanged in look and behaviour, onto a standalone
 Vue SPA** that talks only to `/api/v1` and the realtime stream. It does not own the redesign (Home, the
@@ -17,9 +16,10 @@ rail, three panes, Spaces), the backend rewrite, or the content of the API beyon
 
 ## Cutover notes
 
-- The HTTP v1 paths and schemas are shared with the Rust backend. Contract
-  normalization and governed purge have their own changes in GIN-2845 and
-  GIN-2863. The cutover retires the legacy Reverb frames in the realtime appendix.
+- Avok implements the HTTP v1 contract and serves the OpenCompany workspace
+  stream. The SPA selects the stream from `ClientConfig.realtime`. The Avok
+  Playwright smoke covers light and dark and seeds through `avok e2e:seed`.
+  See the [web README](../../clients/web/README.md) for local setup.
 - The unversioned app API is retired. The AI Gateway, webhook receivers, and
   Telegram file download URL still have callers. The Telegram bot stores that
   URL in messages, and the Mini App file pane emits it. Its handler resolves
@@ -495,7 +495,7 @@ the public-disk attachments, no bearer tokens or device sessions (GIN-1754), and
 
 | Layer | Tool | What |
 |---|---|---|
-| Contract | Redocly lint, route-drift check, PHP response validation, Schemathesis | the spec and PHP agree; later Rust and the spec agree |
+| Contract | Redocly lint, route-drift check, PHP response validation, Schemathesis | Avok and the published spec agree |
 | Unit | Vitest | API client middleware (CSRF, credentials, error mapping), realtime adapter, nav registry, `useApiForm`, cache patches from events |
 | Component | Vitest + Vue Test Utils | shared wrappers, chat message list with streaming deltas, approval card, doc conflict banner |
 | End-to-end | `@playwright/test` in `clients/web/e2e`, against a seeded backend (`E2E_SEED_CMD`, `php artisan db:seed --class=E2ESeeder` now) | one smoke per page plus the flows: login, setup, invite, chat send and stream, approval answer, doc edit, file upload, table import, dark mode |

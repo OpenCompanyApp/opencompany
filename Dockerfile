@@ -8,23 +8,26 @@ COPY package.json package-lock.json ./
 COPY clients/web/package.json ./clients/web/package.json
 RUN npm ci --workspace @opencompany/web --ignore-scripts --no-audit --no-fund
 COPY clients/web ./clients/web
-# At cutover the SPA and its assets share Avok's root URL.
+COPY public ./public
+# The SPA and its assets share Avok's root URL.
 RUN VITE_SPA_BASE_PATH=/ npm run build --workspace @opencompany/web
 
 FROM rust:1.100.0-trixie AS rust-build
 WORKDIR /src
-COPY next ./next
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY .cargo ./.cargo
+COPY apps ./apps
+COPY crates ./crates
+COPY scripts/prepare-ruby-engine.sh ./scripts/prepare-ruby-engine.sh
 # The VFS embeds its language-neutral command reference at compile time.
 COPY tests/conformance ./tests/conformance
-COPY resources/code-docs ./resources/code-docs
-WORKDIR /src/next
 RUN apt-get update && apt-get install -y --no-install-recommends git jq ruby rake \
     && rm -rf /var/lib/apt/lists/*
 RUN bash scripts/prepare-ruby-engine.sh
 RUN cargo build --locked --release -p avok --bin avok
 
 FROM scratch AS source-binary
-COPY --from=rust-build /src/next/target/release/avok /avok
+COPY --from=rust-build /src/target/release/avok /avok
 
 # CI sets AVOK_BINARY=prebuilt and provides a named build context containing /avok.
 FROM ${AVOK_BINARY} AS selected-binary
@@ -35,7 +38,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Avok does not yet embed the engine guest. Ship the same checksum-pinned,
-# native release that the PHP image uses and keep it outside writable storage.
+# native release and keep it outside writable storage.
 FROM runtime-base AS mruby
 ARG TARGETARCH
 RUN set -eu; \
@@ -72,8 +75,8 @@ COPY --from=mruby /usr/local/bin/ruby-engine /usr/local/bin/ruby-engine
 COPY --from=mruby /usr/local/share/ruby-engine.sha256 /usr/local/share/ruby-engine.sha256
 COPY --from=mruby /usr/local/share/licenses/ruby-engine /usr/local/share/licenses/ruby-engine
 COPY --chmod=0444 LICENSE.md /usr/local/share/licenses/avok/LICENSE.md
-COPY --from=spa /src/public/next /app/public
-COPY --chmod=0555 next/docker/start-avok.sh /usr/local/bin/start-avok
+COPY --from=spa /src/public /app/public
+COPY --chmod=0555 docker/start-avok.sh /usr/local/bin/start-avok
 
 USER avok
 EXPOSE 8000

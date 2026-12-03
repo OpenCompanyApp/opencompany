@@ -25,7 +25,7 @@ fn adapter() -> Telegram {
 fn fixture(name: &str) -> Value {
     // Read from the checkout so an isolated Cargo workspace may symlink the crate.
     let crate_dir = std::fs::canonicalize(env!("CARGO_MANIFEST_DIR")).unwrap();
-    let path = crate_dir.join(format!("../../../tests/conformance/telegram/{name}.json"));
+    let path = crate_dir.join(format!("../../tests/conformance/telegram/{name}.json"));
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 

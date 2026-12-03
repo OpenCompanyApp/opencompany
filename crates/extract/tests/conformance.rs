@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../tests/conformance/extract"
+    "/../../tests/conformance/extract"
 );
 const WORKER: &str = env!("CARGO_BIN_EXE_oc-extract-worker");
 

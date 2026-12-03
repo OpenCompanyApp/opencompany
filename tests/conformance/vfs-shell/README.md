@@ -1,7 +1,7 @@
 # VFS shell conformance vectors
 
 The Laravel VFS executor runs these commands against fresh in-memory storage in
-[the PHP conformance test](../../Feature/Conformance/VfsShellConformanceTest.php).
+[the PHP conformance test](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/tests/Feature/Conformance/VfsShellConformanceTest.php).
 The vectors cover the shell and its facade calls. The VFS feature suite also
 exercises database-backed mounts and real policy decisions.
 

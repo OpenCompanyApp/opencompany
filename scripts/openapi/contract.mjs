@@ -14,7 +14,6 @@ const readYaml = (file) => parse(readFileSync(resolve(directory, file), 'utf8'))
 const pointer = (key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 const root = readYaml('shared.yaml');
 root.paths = {};
-root['x-realtime'] = readYaml('realtime.yaml');
 
 // Keep references relative to their owning file, including the shared
 // schemas. An area only needs to add its YAML file to be picked up here.

@@ -44,14 +44,14 @@ fn fixture(name: &str) -> Value {
     // Read from the checkout so an isolated Cargo workspace may symlink the crate.
     let path = std::fs::canonicalize(env!("CARGO_MANIFEST_DIR"))
         .unwrap()
-        .join(format!("../../../tests/conformance/discord/{name}.json"));
+        .join(format!("../../tests/conformance/discord/{name}.json"));
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
 fn file(name: &str) -> Vec<u8> {
     let path = std::fs::canonicalize(env!("CARGO_MANIFEST_DIR"))
         .unwrap()
-        .join(format!("../../../tests/conformance/discord/{name}"));
+        .join(format!("../../tests/conformance/discord/{name}"));
     std::fs::read(path).unwrap()
 }
 

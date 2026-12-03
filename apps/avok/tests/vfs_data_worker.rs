@@ -8,7 +8,7 @@ use opencompany_render::RenderOutput;
 use opencompany_sandbox::{ChildContext, Limits, PayloadError, Sandbox, SandboxError, Worker};
 use serde_json::{Value, json};
 
-const PDF: &[u8] = include_bytes!("../../../../tests/conformance/extract/documents/hello.pdf");
+const PDF: &[u8] = include_bytes!("../../../tests/conformance/extract/documents/hello.pdf");
 
 fn avok() -> Worker {
     Worker::Binary(env!("CARGO_BIN_EXE_avok").into())
@@ -47,24 +47,22 @@ fn avok_child_projects_documents_under_full_isolation() {
     for (kind, bytes) in [
         (
             DocumentKind::Docx,
-            include_bytes!("../../../../tests/conformance/extract/documents/report.docx")
-                .as_slice(),
+            include_bytes!("../../../tests/conformance/extract/documents/report.docx").as_slice(),
         ),
         (
             DocumentKind::Pptx,
-            include_bytes!("../../../../tests/conformance/extract/documents/deck.pptx").as_slice(),
+            include_bytes!("../../../tests/conformance/extract/documents/deck.pptx").as_slice(),
         ),
         (
             DocumentKind::Xlsx,
-            include_bytes!("../../../../tests/conformance/extract/documents/budget.xlsx")
-                .as_slice(),
+            include_bytes!("../../../tests/conformance/extract/documents/budget.xlsx").as_slice(),
         ),
     ] {
         let report = extractor.extract(bytes, kind, &limits).unwrap();
         assert_eq!(report.kind, kind);
         assert!(!report.searchable_text().is_empty());
     }
-    let image = include_bytes!("../../../../tests/conformance/extract/documents/dot.png");
+    let image = include_bytes!("../../../tests/conformance/extract/documents/dot.png");
     let report = extractor
         .extract(image, DocumentKind::Image, &limits)
         .unwrap();
@@ -84,7 +82,7 @@ fn avok_child_projects_documents_under_full_isolation() {
             .unwrap_err()
             .is_budget()
     );
-    let scan = include_bytes!("../../../../tests/conformance/extract/documents/scan.pdf");
+    let scan = include_bytes!("../../../tests/conformance/extract/documents/scan.pdf");
     assert!(
         extractor
             .extract(scan, DocumentKind::Pdf, &limits)

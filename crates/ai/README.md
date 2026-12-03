@@ -165,13 +165,11 @@ scores and indexes into the input documents.
 
 ## Updating the catalog and testing
 
-Regenerate the embedded catalog from the repository root with
-`php next/crates/ai/tools/export-catalog.php`. The script merges the PHP generated
-and override catalogs and adds wire compatibility flags. The Rust build and the
-runtime read only the checked-in JSON. Chat Completions uses local wire shapes
-to preserve compatible-provider fields outside the standard OpenAI schema.
+Update the embedded catalog in [catalog/providers.json](catalog/providers.json).
+The build and runtime read the checked-in JSON. Chat Completions uses local
+wire shapes for compatible-provider fields outside the standard OpenAI schema.
 
-From `next/`:
+From the repository root:
 
 ```sh
 cargo test -p opencompany-ai --locked
@@ -182,8 +180,8 @@ cargo test -p opencompany-ai --locked --test live_glm glm_ -- --ignored --test-t
 The `conformance` tests replay one golden transcript and JSON reply per format.
 The `budget` tests exercise admission and settlement. The `cases` tests replay
 `tests/conformance/ai/<format>/cases/` and the shared HTTP retry matrix.
-The `php_parity` tests use cost and cache-policy fixtures recorded by
-`tests/Feature/Conformance/AiParityConformanceTest.php`. The fixture layout and
+The `php_parity` tests use cost and cache-policy fixtures recorded before
+cutover. The fixture layout and
 the sources of every recorded shape are documented in
 `tests/conformance/ai/README.md`.
 
