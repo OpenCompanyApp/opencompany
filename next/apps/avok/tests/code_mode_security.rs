@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use avok::domains::code_mode::sandbox;
+use app::domains::code_mode::sandbox;
 use bowerbird_ruby_engine::{AsyncHost, Client, Execution, HostError, protocol::Request};
 use serde_json::{Value, json};
 
