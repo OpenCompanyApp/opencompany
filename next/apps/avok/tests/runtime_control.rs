@@ -1496,7 +1496,11 @@ mod loop_tests {
                 match self.0 {
                     ChangeSetDecision::Apply => {
                         assert_eq!(output["data"]["ok"], true, "{output}");
-                        assert_eq!(output["data"]["stdout"], "Original Agent edit");
+                        let stdout = output["data"]["stdout"].as_str().expect("shell stdout");
+                        let mut lines = stdout.lines();
+                        assert_eq!(lines.next(), Some("trashed /docs/knowledge/review-delete"));
+                        assert_eq!(lines.next(), Some("Original Agent edit"));
+                        assert_eq!(lines.next(), None);
                         assert_eq!(
                             output["data"]["change_set"]["receipts"]
                                 .as_array()
