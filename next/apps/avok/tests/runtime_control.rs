@@ -1496,7 +1496,7 @@ mod loop_tests {
                 match self.0 {
                     ChangeSetDecision::Apply => {
                         assert_eq!(output["data"]["ok"], true, "{output}");
-                        assert_eq!(output["data"]["stdout"], "Agent edit");
+                        assert_eq!(output["data"]["stdout"], "Original Agent edit");
                         assert_eq!(
                             output["data"]["change_set"]["receipts"]
                                 .as_array()
@@ -1529,7 +1529,8 @@ mod loop_tests {
                 ]
             } else {
                 let command = concat!(
-                    "printf 'Agent edit' > /docs/knowledge/review-base; ",
+                    // Append reads the current version before editing the existing Doc.
+                    "printf ' Agent edit' >> /docs/knowledge/review-base; ",
                     "printf 'Private draft text' > /docs/knowledge/review-new; ",
                     r#"printf '%s' '{"data":{"Label":"Approved row"}}' > /tables/inventory/rows/new.json; "#,
                     "rm /docs/knowledge/review-delete; ",
@@ -1581,7 +1582,9 @@ mod loop_tests {
         app: Application,
         decision: ChangeSetDecision,
     ) -> laravel::Result<()> {
-        use app::domains::{events::EventLog, vfs::register_tools};
+        use app::domains::{
+            events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools,
+        };
         use laravel::testing::{MakesHttpRequests, TestRequest};
 
         let (scope, foreign, task, _) = fixtures().await?;
@@ -1734,6 +1737,9 @@ mod loop_tests {
         } else {
             "approved"
         };
+        // The resolver must enqueue the original run. The test drives that
+        // resumption with its own provider and encryption key.
+        let queue = laravel::queue::fake().only::<ProcessAgentRun>();
         let response = acting(app.post(format!("{path}/decide")))
             .json(json!({"decision": answer}))
             .await;
@@ -1743,6 +1749,7 @@ mod loop_tests {
             "/workspaces/{workspace}/approvals/{approval}/decide",
             200,
         );
+        queue.assert_pushed_times::<ProcessAgentRun>(1);
         let Admission::Acquired(resumed) = runtime::admit(&scope, run).await? else {
             panic!("approval should resume the original invocation");
         };
@@ -1766,7 +1773,7 @@ mod loop_tests {
         assert_eq!(
             final_state.try_get::<String>("body")?,
             match decision {
-                ChangeSetDecision::Apply => "Agent edit",
+                ChangeSetDecision::Apply => "Original Agent edit",
                 ChangeSetDecision::Conflict => "Human edit",
                 ChangeSetDecision::Reject => "Original",
             }
