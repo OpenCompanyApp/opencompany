@@ -17,6 +17,7 @@ mod files;
 mod host;
 mod lists;
 mod mounts;
+mod php_tools;
 mod records;
 mod tables;
 mod tools;

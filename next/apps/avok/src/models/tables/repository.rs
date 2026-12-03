@@ -127,6 +127,38 @@ fn row_query(scope: &WorkspaceScope, table: Uuid, trashed: bool) -> ScopedQuery<
         .filter(DataTableRow::table_id.eq(table) & state)
 }
 
+/// Resolve an active row by UUID, with ownership enforced through its table.
+pub(crate) async fn live_row(scope: &WorkspaceScope, id: Uuid) -> Result<DataTableRow> {
+    found(
+        scope
+            .query::<DataTableRow>()
+            .filter(DataTableRow::id.eq(id) & DataTableRow::deleted_at.is_null())
+            .first()
+            .await?,
+    )
+}
+
+/// Offset pagination is retained for the legacy Ruby table tool contract.
+pub(crate) async fn ruby_rows(
+    scope: &WorkspaceScope,
+    table: Uuid,
+    search: Option<&str>,
+    offset: u64,
+    limit: u64,
+) -> Result<Vec<DataTableRow>> {
+    let mut query = row_query(scope, table, false);
+    if let Some(search) = search {
+        query = query.filter(DataTableRow::data.expr().contains(search));
+    }
+    query
+        .order_by(DataTableRow::created_on.desc())
+        .order_by(DataTableRow::id.desc())
+        .offset(offset)
+        .limit(limit)
+        .get()
+        .await
+}
+
 /// Count live rows and column definitions for the catalog.
 pub(crate) async fn counts(scope: &WorkspaceScope, table: Uuid) -> Result<(u64, u64)> {
     Ok((

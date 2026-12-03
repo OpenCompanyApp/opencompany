@@ -243,6 +243,12 @@ impl Documents {
         Box::pin(self.merge_search_hits(query, &ranked)).await
     }
 
+    /// Return only literal matches for the PHP Code Mode keyword contract.
+    pub(crate) async fn keyword_search(&self, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
+        check_length("query", query, 1, 255)?;
+        self.merge_search_hits(query, &[]).await
+    }
+
     /// Resolve a live Docs subtree under the caller's read policy before
     /// asking memory for local literal hints. System folders are excluded.
     pub(crate) async fn vfs_literal_candidates(

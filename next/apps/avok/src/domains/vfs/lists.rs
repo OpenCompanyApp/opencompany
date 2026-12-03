@@ -643,7 +643,7 @@ async fn resolve_assignee(
     }
 }
 
-fn changed(path: &str, row: ListItem, status: &'static str) -> Changed {
+pub(super) fn changed(path: &str, row: ListItem, status: &'static str) -> Changed {
     Changed {
         entry: list_entry(path, &row),
         status,

@@ -42,6 +42,7 @@ pub(super) struct Journal {
 enum Operation {
     CreateRow(RowKey, rows::Cells),
     EditRow(RowKey, rows::Cells),
+    ReplaceRow(RowKey, rows::Cells),
     TrashRow(RowKey, bool),
     CreateItem(String, items::NewItem),
     EditItem(String, items::ItemEdit),
@@ -153,6 +154,18 @@ impl Journal {
         row.data = Value::Object(next);
         row.updated_on = Some(now());
         self.stage_row(row, Operation::EditRow(key, data))
+    }
+
+    /// Stage a full replacement while retaining the legacy journal shape for merges.
+    pub(super) fn replace_row(
+        &mut self,
+        mut row: DataTableRow,
+        data: rows::Cells,
+    ) -> Result<DataTableRow, ShellError> {
+        let key = (row.table_id, row.id);
+        row.data = Value::Object(data.clone());
+        row.updated_on = Some(now());
+        self.stage_row(row, Operation::ReplaceRow(key, data))
     }
 
     pub(super) fn trash_row(
@@ -325,6 +338,10 @@ impl PreparedRecords {
                 }
                 Operation::EditRow((table, id), data) => {
                     rows::update_row(&editor, table, id, data, rows::CellEdit::Merge, None).await?;
+                }
+                Operation::ReplaceRow((table, id), data) => {
+                    rows::update_row(&editor, table, id, data, rows::CellEdit::Replace, None)
+                        .await?;
                 }
                 Operation::TrashRow((table, id), true) => {
                     rows::trash_row(&editor, table, id, None).await?

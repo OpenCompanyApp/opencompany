@@ -5,7 +5,7 @@ pub mod sandbox;
 
 pub mod spec;
 
-mod catalog;
+pub(crate) mod catalog;
 mod host;
 
 use std::sync::Arc;

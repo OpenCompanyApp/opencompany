@@ -65,6 +65,36 @@ pub(crate) async fn item_page(
     .await
 }
 
+/// Resolve the PHP Ruby project's root or nested folder listing.
+pub(crate) async fn ruby_projects(
+    scope: &WorkspaceScope,
+    parent: Option<&str>,
+) -> Result<Vec<ListItem>> {
+    let parent = match parent {
+        Some(id) => ListItem::parent_id.eq(id),
+        None => ListItem::parent_id.is_null(),
+    };
+    scope
+        .query::<ListItem>()
+        .filter(ListItem::is_folder.eq(true) & trash_state(false) & parent)
+        .order_by(ListItem::position.asc())
+        .order_by(ListItem::id.asc())
+        .limit(1000)
+        .get()
+        .await
+}
+
+/// Return the count of active leaf items directly under the scoped project.
+pub(crate) async fn project_item_count(scope: &WorkspaceScope, project: &str) -> Result<u64> {
+    scope
+        .query::<ListItem>()
+        .filter(
+            ListItem::parent_id.eq(project) & ListItem::is_folder.eq(false) & trash_state(false),
+        )
+        .count()
+        .await
+}
+
 /// Return live children or members of the selected trash batch under a parent.
 pub(crate) async fn children(
     scope: &WorkspaceScope,

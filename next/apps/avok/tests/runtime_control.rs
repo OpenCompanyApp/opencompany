@@ -530,9 +530,9 @@ mod loop_tests {
 
     /// Stream one (or several discovered) authored Ruby test calls through
     /// the provider entry point and capture the model-visible results.
-    struct RubyProvider {
-        source: String,
-        output: std::sync::Mutex<Value>,
+    pub(super) struct RubyProvider {
+        pub(super) source: String,
+        pub(super) output: std::sync::Mutex<Value>,
     }
 
     #[async_trait]

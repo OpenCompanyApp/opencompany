@@ -76,6 +76,7 @@ pub fn register_tools(
         .register("/workspace", workspace)
         .map_err(|error| laravel::Error::msg(error.message))?;
     super::direct::register(registry, &mounts, events, &encryption)?;
+    super::php_tools::register(registry, events)?;
     registry.register(Arc::new(ShellTool {
         events,
         encryption,

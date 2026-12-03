@@ -6,6 +6,39 @@ use std::{collections::BTreeMap, fmt::Write};
 use opencompany_ai::ToolDefinition;
 use serde_json::{Map, Value};
 
+/// PHP-recorded metadata for ported structured capabilities. The registry
+/// still decides which descriptors are executable and visible in this run.
+pub(crate) fn php_metadata() -> &'static Value {
+    static DATA: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!(
+            "../../../../../../tests/conformance/code-mode/php-eval-capabilities.json"
+        ))
+        .unwrap_or_default()
+    });
+    &DATA
+}
+
+const PHP_UNKNOWN_COLUMN_PROMISE: &str = "New columns are auto-created for unknown keys.";
+const AVOK_UNKNOWN_COLUMN_RULE: &str = "Unknown keys require a separate table schema change.";
+
+/// Build the registry descriptor from the recorded PHP schema. An update
+/// cannot implicitly acquire the authority to change a table schema.
+pub(crate) fn php_definition(name: &str) -> Option<ToolDefinition> {
+    let descriptor = &php_metadata()[name];
+    let mut parameters = descriptor["schema"].clone();
+    if name == "update_table_row" {
+        let description = parameters["properties"]["data"]["description"].as_str()?;
+        parameters["properties"]["data"]["description"] = Value::String(
+            description.replace(PHP_UNKNOWN_COLUMN_PROMISE, AVOK_UNKNOWN_COLUMN_RULE),
+        );
+    }
+    Some(ToolDefinition {
+        name: name.into(),
+        description: descriptor["description"].as_str()?.into(),
+        parameters,
+    })
+}
+
 /// A Ruby capability binds to the underlying registry name and argument schema.
 pub(super) struct Function<'a> {
     definition: &'a ToolDefinition,
@@ -41,17 +74,39 @@ impl Function<'_> {
         if let [Value::Object(keywords)] = args.as_slice() {
             for (key, value) in keywords {
                 let (_, name) = self.parameters.iter().find(|(ruby, _)| ruby == key)?;
-                output.insert((*name).into(), value.clone());
+                if self.include_argument(name, value) {
+                    output.insert((*name).into(), value.clone());
+                }
             }
         } else {
             if args.len() > self.parameters.len() {
                 return None;
             }
             for ((_, name), value) in self.parameters.iter().zip(args) {
-                output.insert((*name).into(), value);
+                if self.include_argument(name, &value) {
+                    output.insert((*name).into(), value);
+                }
             }
         }
         Some(Value::Object(output))
+    }
+
+    /// PHP treats optional nil values as omitted. Keep required and
+    /// explicitly nullable arguments subject to the registry schema.
+    fn include_argument(&self, name: &str, value: &Value) -> bool {
+        if !value.is_null()
+            || (!self.slug().starts_with("vfs_") && php_metadata()[self.slug()].is_null())
+            || self.definition.parameters["required"]
+                .as_array()
+                .is_some_and(|required| required.iter().any(|key| key == name))
+        {
+            return true;
+        }
+        let kind = &self.definition.parameters["properties"][name]["type"];
+        if let Some(types) = kind.as_array() {
+            return types.iter().any(|kind| kind == "null");
+        }
+        kind.as_str().is_none_or(|kind| kind == "null")
     }
 
     fn signature(&self, path: &str) -> String {
@@ -118,6 +173,21 @@ impl Function<'_> {
             doc.push_str("\n**Returns:** `object` — Keys: `ok`, `exit_code`, `stdout`, `cwd`.\n");
         } else if self.slug().starts_with("vfs_") {
             doc.push_str("\n**Returns:** `object` — Keys: `ok`, `result`.\n");
+        } else if let Some(kind) = php_metadata()[self.slug()]["returns"]["type"].as_str() {
+            let returns = &php_metadata()[self.slug()]["returns"];
+            let _ = write!(doc, "\n**Returns:** `{kind}`");
+            if let Some(description) = returns["description"].as_str() {
+                let _ = write!(doc, " — {description}");
+            }
+            if let Some(properties) = returns["keys"].as_array() {
+                let keys = properties
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join("`, `");
+                let _ = write!(doc, " Keys: `{keys}`.");
+            }
+            doc.push('\n');
         } else {
             doc.push_str("\n**Returns:** provider-defined JSON-compatible value.\n");
         }
@@ -146,10 +216,18 @@ pub(super) fn build<'a>(
             .into_iter()
             .flatten()
             .find(|spec| spec["tool"] == slug);
+        let php = &php_metadata()[slug];
+        let php_path = php["namespace"]
+            .as_str()
+            .zip(php["name"].as_str())
+            .map(|(namespace, name)| format!("{namespace}.{name}"));
         let canonical = vfs_spec
             .and_then(|spec| spec["name"].as_str())
             .and_then(|path| path.strip_prefix("app."))
-            .map_or_else(|| ruby_path(slug), str::to_owned);
+            .map_or_else(
+                || php_path.unwrap_or_else(|| ruby_path(slug)),
+                str::to_owned,
+            );
         let summary = vfs_spec
             .and_then(|spec| spec["summary"].as_str())
             .unwrap_or_else(|| definition.description.lines().next().unwrap_or_default());
@@ -245,6 +323,13 @@ fn parameters<'a>(
         .filter(|(key, _)| definition.name != "vfs_exec" || key.as_str() != "dry_run")
         .map(|(key, _)| (snake_case(key), key.as_str()))
         .collect();
+    if let Some(php) = php_metadata()[&definition.name]["parameters"].as_array() {
+        ordered.sort_by_key(|(ruby, _)| {
+            php.iter()
+                .position(|parameter| parameter["name"] == *ruby)
+                .unwrap_or(usize::MAX)
+        });
+    }
     if let Some(signature) = signature
         .and_then(|text| text.split_once('('))
         .and_then(|(_, args)| args.strip_suffix(')'))
@@ -295,7 +380,9 @@ pub(super) fn read(catalog: &Catalog<'_>, page: &str) -> String {
     match page {
         "context" => return "# Context\n\nAgent Code Mode executes inside the current run. Workspace access is the intersection of the agent's and represented human's permissions.".into(),
         "errors" => return "# Errors\n\nIf a callback fails, inspect the receipt before retrying. An unsuccessful execution discards all staged writes. Approval applies to the complete staged set.".into(),
-        "examples" => return "# Examples\n\n```ruby\nfile = app.vfs.cat(path: '/docs/example.md')\nfile[:result][:content]\n```\n\nUse `code_read_doc` for current namespaces and arguments.".into(),
+        "examples" => {
+            return include_str!("../../../../../../resources/code-docs/examples.md").into();
+        }
         "overview" => {
             let spaces: std::collections::BTreeSet<_> = primary(catalog).map(|(path, _)| namespace(path)).collect();
             let lines = spaces.into_iter().map(|ns| format!("**app.{ns}** — {}", namespace_description(ns))).collect::<Vec<_>>().join("\n\n");
@@ -357,12 +444,21 @@ const VFS_GUIDE: &str = r#"---
 - Read table rows from `/tables/<table>/rows.ndjson`. Pass `next_cursor` back as `cursor:` until it is nil. Parse each line with `JSON.parse`.
 - Search document text with `app.vfs.grep(pattern: "refund", paths: ["/docs"])`. Inspect the matching paths with `app.vfs.stat`.
 - For a table update, patch `/tables/<table>/rows/by-id/<row-id>.json` with a JSON object containing `data` for the changed fields and `base` for the values you read.
-- Create a list item by writing Markdown with YAML front matter containing `title` to `/lists/<list>/new.md`.
+- Create a list item by writing Markdown with YAML front matter containing `title` to `/lists/projects/<list>/new.md`.
 
 Script writes in Docs, Tables and Lists use one private view. Use VFS reads to inspect the staged result. Code Mode publishes the whole set after a successful exit and parks the full set when a human decision is required. Leave `idempotency_key` out of scripted writes. The runtime binds retry receipts to the callback slot.
 "#;
 
 fn namespace_description(namespace: &str) -> &str {
+    if let Some(description) = php_metadata()
+        .as_object()
+        .into_iter()
+        .flat_map(|data| data.values())
+        .find(|entry| entry["namespace"] == namespace)
+        .and_then(|entry| entry["namespace_description"].as_str())
+    {
+        return description;
+    }
     match namespace {
         "vfs" => "Browse, search and edit the virtual workspace filesystem.",
         "chat" => "Read and participate in workspace conversations.",
@@ -439,10 +535,41 @@ mod tests {
             Some(json!({"pattern": "refund", "regex": false}))
         );
         assert_eq!(catalog["vfs.shell"].slug(), catalog["vfs.exec"].slug());
+        assert_eq!(
+            catalog["vfs.read"].arguments(vec![
+                json!({"path": "/tables/deals/rows.ndjson", "cursor": null})
+            ]),
+            Some(json!({"path": "/tables/deals/rows.ndjson"}))
+        );
+
         let doc = read(&catalog, "app.vfs.read");
         assert!(doc.starts_with("# app.vfs.read(path:"));
         assert!(doc.contains("| max_bytes | integer | no |"));
         assert!(doc.contains("*(Maps to tool: `vfs_read`)*"));
         assert!(search(&catalog, "rg", 2).contains("app.vfs.rg"));
+    }
+    #[test]
+    fn ported_function_docs_match_php_with_the_schema_edit_boundary() {
+        let metadata = super::php_metadata().as_object().unwrap();
+        let definitions: Vec<_> = metadata
+            .keys()
+            .map(|name| super::php_definition(name).unwrap())
+            .collect();
+        let catalog = build(&definitions, |slug| {
+            !matches!(slug, "update_table_row" | "create_list_item")
+        })
+        .unwrap();
+        for (slug, item) in super::php_metadata().as_object().unwrap() {
+            let path = format!(
+                "{}.{}",
+                item["namespace"].as_str().unwrap(),
+                item["name"].as_str().unwrap()
+            );
+            let expected = item["doc"].as_str().unwrap().replace(
+                super::PHP_UNKNOWN_COLUMN_PROMISE,
+                super::AVOK_UNKNOWN_COLUMN_RULE,
+            );
+            assert_eq!(read(&catalog, &path), expected, "{slug}");
+        }
     }
 }
