@@ -1,51 +1,190 @@
-//! A completed VFS mutation batch. Shell, future Code Mode adapters and
-//! approval resumption share this publication boundary. Runtime adapters
-//! stage through the mount contracts before constructing a completed set.
+//! A completed VFS mutation batch. Shell and future Code Mode adapters stage
+//! through the mount contracts. Review and apply consume the same journal.
+
+use std::collections::BTreeMap;
 
 use laravel::{Result, str::Uuid};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
-use crate::domains::{
-    docs::{Documents, overlay::Drafts},
-    events::{EventEnvelope, EventLog},
+use crate::{
+    domains::{
+        docs::{Documents, overlay::PreparedDocuments},
+        events::{EventEnvelope, EventLog},
+    },
+    models::runtime::{self, RuntimeApproval},
 };
 
-use super::{Binding, audit, records::Journal};
+use super::{Binding, audit, records::PreparedRecords};
 
 /// Frozen draft and audit inputs. Construct this only after the invoking
-/// program has finished successfully.
+/// program has finished successfully. A parked set is encrypted as a whole.
+#[derive(Deserialize, Serialize)]
 pub(super) struct ChangeSet {
     pub id: Uuid,
-    pub docs: Drafts,
-    pub records: Journal,
+    pub workspace: Uuid,
+    pub run: Uuid,
+    pub docs: PreparedDocuments,
+    pub records: PreparedRecords,
+    pub tools: BTreeMap<String, String>,
     pub mutations: Vec<EventEnvelope>,
 }
 
+pub(super) enum Publication {
+    NeedsApproval(Box<ChangeSet>),
+    Applied(Value),
+}
+
 impl ChangeSet {
+    /// Ordered receipt items contain operation identities and classes. Bytes,
+    /// source text, and private filesystem aliases stay inside the journal.
+    pub(super) fn items(&self) -> Vec<Value> {
+        items(&self.mutations)
+    }
+
     /// Recheck authority and base observations, then commit the edits, history
     /// and one receipt together. This method has no dependency on shell state.
-    pub(super) async fn publish(self, actor: &Binding<'_>, events: EventLog) -> Result<()> {
-        let count = self.mutations.len();
+    pub(super) async fn publish(
+        mut self,
+        actor: &Binding<'_>,
+        events: EventLog,
+        review_required: bool,
+        approved: Option<RuntimeApproval>,
+    ) -> Result<Publication> {
+        if self.workspace != actor.scope().id() || self.run != actor.context.run.id {
+            return Err(laravel::abort(404));
+        }
         actor
             .scope()
             .serialize(async || {
                 if !actor.context.checkpoint().await? {
                     return Err(laravel::Error::msg("VFS run ownership was lost."));
                 }
-                actor.recheck_domain_tools().await?;
+                let current = runtime::find_run(actor.scope(), self.run)
+                    .await?
+                    .ok_or_else(|| laravel::abort(404))?;
+                if current.agent_id.as_deref() != Some(actor.agent)
+                    || current.on_behalf_of_user_id.as_deref() != actor.represented()
+                {
+                    return Err(laravel::abort(403));
+                }
+                if let Some(row) = &approved
+                    && (row.status != "approved"
+                        || row.requester_id != actor.agent
+                        || row.channel_id != current.channel_id
+                        || !crate::domains::runtime::approvals::valid_human_decision(
+                            actor.scope(),
+                            row,
+                        )
+                        .await?)
+                {
+                    return Err(laravel::Error::new(
+                        403,
+                        vfs_shell::ShellError::new(
+                            "permission_denied",
+                            "The decision no longer has human approval authority.",
+                            json!({}),
+                        ),
+                    ));
+                }
+                // This gate may have changed since the syntax preflight.
+                // Hard denies and actual delete class still apply to the set.
+                let outer_review = actor
+                    .check_domain_tool("vfs_exec", "/")
+                    .await
+                    .map_err(|error| laravel::Error::new(403, error))?;
+                let set_review = actor
+                    .check_domain_tool("vfs_write", "/")
+                    .await
+                    .map_err(|error| laravel::Error::new(403, error))?
+                    || self.needs_delete_approval(actor).await?;
+                let backing_review = actor.domain_tools_need_approval(&self.tools).await?;
+                if approved.is_none()
+                    && (review_required
+                        || set_review
+                        || backing_review
+                        || (outer_review && !actor.context.grant_authorized()))
+                {
+                    if actor.context.human_approved() {
+                        // A legacy approval which did not include this set cannot
+                        // authorize a newly discovered backing requirement.
+                        return Err(laravel::Error::new(
+                            403,
+                            vfs_shell::ShellError::new(
+                                "permission_denied",
+                                "The staged changes were not part of the approval.",
+                                json!({}),
+                            ),
+                        ));
+                    }
+                    return Ok(Publication::NeedsApproval(Box::new(self)));
+                }
+                let approval_id = approved.as_ref().map(|row| row.id.as_str());
+                let receipts = runtime::change_set_receipts(&self.items(), "applied", None);
                 Box::pin(self.records.validate(actor)).await?;
                 let docs = Documents::for_agent(actor.scope(), actor.agent, actor.represented())
                     .await?
                     .for_run(actor.context.run.id, actor.causality());
                 Box::pin(self.docs.publish(&docs)).await?;
                 Box::pin(self.records.publish(actor)).await?;
-                for event in self.mutations {
+                let count = self.mutations.len();
+                for mut event in self.mutations.drain(..) {
+                    if let Some(payload) = event.payload.as_mut() {
+                        payload["approval_id"] = json!(approval_id);
+                    }
                     events.append_current(actor.scope(), event).await?;
                 }
-                events
-                    .append_current(actor.scope(), audit::change_set(actor, self.id, count)?)
-                    .await?;
-                Ok(())
+                let mut receipt = audit::change_set(actor, self.id, count)?;
+                receipt.payload = Some(json!({
+                    "change_set_id": self.id, "mutation_count": count,
+                    "approval_id": approval_id, "receipts": receipts,
+                }));
+                events.append_current(actor.scope(), receipt).await?;
+                if let Some(mut row) = approved {
+                    runtime::complete_change_set(actor.scope(), &mut row, receipts.clone()).await?;
+                }
+                Ok(Publication::Applied(
+                    json!({"id": self.id, "receipts": receipts}),
+                ))
             })
             .await
     }
+
+    async fn needs_delete_approval(&self, actor: &Binding<'_>) -> Result<bool> {
+        use opencompany_authz::{Effect, policy};
+        if self.mutations.iter().any(|event| {
+            event
+                .payload
+                .as_ref()
+                .is_some_and(|payload| payload["action_class"] == "delete")
+        }) {
+            let facts = actor
+                .editor_facts("/")
+                .await
+                .map_err(|error| laravel::Error::new(403, error))?;
+            Ok(
+                policy::preset_gate(policy::ActionClass::Delete, facts.workspace.preset)
+                    == Effect::ApprovalRequired,
+            )
+        } else {
+            Ok(false)
+        }
+    }
+}
+
+pub(super) fn items(mutations: &[EventEnvelope]) -> Vec<Value> {
+    mutations
+        .iter()
+        .enumerate()
+        .map(|(index, event)| {
+            let payload = event.payload.as_ref().unwrap_or(&Value::Null);
+            json!({
+                "index": index + 1,
+                "operation": payload["operation"],
+                "action_class": payload["action_class"],
+                "object_type": payload["subject"]["backend_type"],
+                "object_id": payload["subject"]["backend_id"],
+            })
+        })
+        .collect()
 }

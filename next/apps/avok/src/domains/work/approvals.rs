@@ -24,7 +24,9 @@ use crate::{
         auth::{AuthorizationLedger, AuthorizedWorkspace, Principal},
     },
     models::{
-        runtime::{RuntimeApproval, find_approval, find_run},
+        runtime::{
+            RuntimeApproval, change_set_receipts, complete_change_set, find_approval, find_run,
+        },
         work::approvals as repository,
         workspace_admin::grants::{self, GrantInput},
         workspace_scope::WorkspaceScope,
@@ -100,6 +102,9 @@ impl ExceptionScope {
             return Ok(None);
         }
         let invalid_scope = || invalid("scope", "This approval cannot create that exception.");
+        if row.change_set().is_some() {
+            return Err(invalid_scope());
+        }
         let pin = row.pin().ok_or_else(invalid_scope)?;
         if matches!(pin.action_class, ActionClass::Floor | ActionClass::Unknown)
             || (matches!(self, Self::Always) && !pin.action_class.permits_always_exception())
@@ -287,6 +292,12 @@ pub(crate) async fn resolve(
             }
             let decision_scope = grant.as_ref().map(|_| exception.as_str());
             let mut row = repository::claim(scope, row, responder, status, decision_scope).await?;
+            if status == "rejected"
+                && let Some(items) = row.change_set().and_then(|set| set["items"].as_array())
+            {
+                let receipts = change_set_receipts(items, "aborted", Some("approval_denied"));
+                complete_change_set(scope, &mut row, receipts).await?;
+            }
             if let Some((input, pin)) = grant {
                 let principal = principal.ok_or_else(|| {
                     invalid("scope", "This approval cannot create that exception.")
@@ -380,6 +391,7 @@ pub(crate) async fn resource(
         .tool_execution_context
         .as_ref()
         .and_then(|value| value.get("vfs_approval"));
+    let change_set = row.change_set();
     let subject = vfs
         .and_then(|value| value.get("subject"))
         .and_then(Value::as_str)
@@ -398,8 +410,8 @@ pub(crate) async fn resource(
                     .to_owned()
             })
         });
-    let detail = vfs
-        .map(|data| {
+    let detail = change_set.and_then(change_set_detail).or_else(|| {
+        vfs.map(|data| {
             let operation = data["operation"]
                 .as_str()
                 .map_or_else(|| "unknown".into(), redact);
@@ -417,7 +429,8 @@ pub(crate) async fn resource(
                 "invalid" => Some("The recorded tool inputs could not be replayed.".into()),
                 _ => None,
             }
-        });
+        })
+    });
     let purge =
         purge::PurgeTarget::from_approval(&row).map(|target| target.preview(&row, can_answer));
     Ok(json!({
@@ -426,10 +439,37 @@ pub(crate) async fn resource(
         "requester_id": row.requester_id, "requester": requester,
         "responder_id": row.responded_by_id, "responder": responder, "channel_id": row.channel_id,
         "created_at": timestamp(row.created_at), "responded_at": timestamp(row.responded_at),
-        "source": if purge.is_some() { Some("workspace_trash") } else { vfs.map(|_| "vfs") }, "subject": subject,
+        "source": if purge.is_some() { Some("workspace_trash") } else { change_set.or(vfs).map(|_| "vfs") }, "subject": subject,
         "scope": scope, "details": detail, "can_resolve": can_resolve,
         "expires_at": timestamp(row.expires_at), "purge": purge,
     }))
+}
+
+/// Display the reviewed objects, with their disposition once known.
+fn change_set_detail(set: &Value) -> Option<String> {
+    let items = set["receipts"]
+        .as_array()
+        .or_else(|| set["items"].as_array())?;
+    let lines = items
+        .iter()
+        .map(|item| {
+            let operation = item["operation"]
+                .as_str()
+                .map_or_else(|| "change".into(), redact);
+            let kind = item["object_type"]
+                .as_str()
+                .map_or_else(|| "object".into(), redact);
+            let id = item["object_id"].as_str().map_or_else(String::new, redact);
+            let disposition = item["error_code"]
+                .as_str()
+                .or_else(|| item["status"].as_str());
+            let label = format!("{operation} {kind} {id}").trim_end().to_owned();
+            disposition.map_or(label.clone(), |status| {
+                format!("{label} ({})", redact(status))
+            })
+        })
+        .collect::<Vec<_>>();
+    Some(lines.join("\n"))
 }
 
 /// Legacy request captions can contain provider credentials. Keep ordinary

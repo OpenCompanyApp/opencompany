@@ -226,7 +226,7 @@ impl Mount for ListsMount {
     ) -> Result<Changed, ShellError> {
         let view = workspace(actor, path).await?;
         let facts = actor.editor_facts(path).await?;
-        let editor = actor.editor(&facts);
+        let editor = actor.mount_editor(&facts);
         if let Some(project) = relative.strip_suffix("/new.md") {
             let text = match write {
                 Write::Content {

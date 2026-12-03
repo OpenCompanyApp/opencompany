@@ -50,6 +50,7 @@ struct AgentEdit<'a> {
     causality: Causality,
     tool_policy: ToolContext,
     human_approved: bool,
+    staging: bool,
 }
 
 impl<'a> Editor<'a> {
@@ -88,6 +89,7 @@ impl<'a> Editor<'a> {
                 causality: edit.causality,
                 tool_policy: edit.tool_policy,
                 human_approved: false,
+                staging: false,
             }),
         }
     }
@@ -105,6 +107,15 @@ impl<'a> Editor<'a> {
             && run.principal == context.on_behalf_of
         {
             run.human_approved = context.human_approved();
+        }
+        self
+    }
+
+    /// Validate a private VFS draft. Only call this before writing the
+    /// in-memory journal. The publisher builds a fresh governed editor.
+    pub(crate) fn for_vfs_staging(mut self) -> Self {
+        if let Some(run) = &mut self.run {
+            run.staging = true;
         }
         self
     }
@@ -165,7 +176,10 @@ impl<'a> Editor<'a> {
         match decision.effect {
             Effect::Allow => Ok(()),
             Effect::ApprovalRequired
-                if self.run.as_ref().is_some_and(|run| run.human_approved)
+                if self
+                    .run
+                    .as_ref()
+                    .is_some_and(|run| run.human_approved || run.staging)
                     && matches!(class, ActionClass::ReversibleEdit | ActionClass::Delete) =>
             {
                 Ok(())

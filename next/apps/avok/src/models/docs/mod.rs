@@ -22,6 +22,7 @@ use super::{
 
 /// A document or folder. PHP historically used opaque strings for document IDs.
 #[model(table = "documents")]
+#[derive(serde::Deserialize)]
 pub struct Document {
     pub id: String,
     pub workspace_id: Uuid,
@@ -52,6 +53,7 @@ impl WorkspaceOwned for Document {
 
 /// Tree/search projection. Policy and pagination never load document bodies.
 #[model(table = "documents")]
+#[derive(serde::Deserialize)]
 pub struct DocumentHeader {
     pub id: String,
     pub workspace_id: Uuid,

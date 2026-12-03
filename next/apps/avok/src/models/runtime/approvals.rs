@@ -63,6 +63,12 @@ impl RuntimeApproval {
             .parse()
             .ok()
     }
+
+    /// Safe review metadata and encrypted publication state for a VFS set.
+    pub(crate) fn change_set(&self) -> Option<&Value> {
+        self.tool_execution_context.as_ref()?.get("vfs_change_set")
+    }
+
     /// Legacy cards and native cards made before pinning can be approved once.
     pub(crate) fn pin(&self) -> Option<CallPin> {
         let pin: CallPin =
@@ -162,6 +168,7 @@ pub(crate) async fn request_approval(
     lease: Lease,
     call: ToolPosition<'_>,
     pin: &CallPin,
+    change_set: Option<Value>,
 ) -> laravel::Result<Option<RuntimeApproval>> {
     scope
         .serialize(async || {
@@ -174,7 +181,7 @@ pub(crate) async fn request_approval(
             };
             let run_id = run.id.to_string();
             let sequence = call.sequence.to_string();
-            let binding = json!({
+            let mut binding = json!({
                 "runtime": {
                     "run_id": run_id,
                     "surface": call.surface,
@@ -198,11 +205,27 @@ pub(crate) async fn request_approval(
                         .as_ref()
                         .and_then(|context| context.get("pin"))
                         .is_some_and(|existing| Some(existing) != binding.get("pin"))
+                    || change_set
+                        .as_ref()
+                        .is_some_and(|set| row.change_set() != Some(set))
                 {
                     return Ok(None);
                 }
                 return Ok(Some(row));
             }
+            let (title, description) = if let Some(set) = change_set {
+                let count = set["items"].as_array().map_or(0, Vec::len);
+                binding["vfs_change_set"] = set;
+                (
+                    "Approve workspace change set".to_owned(),
+                    format!("The agent staged {count} workspace changes for approval."),
+                )
+            } else {
+                (
+                    format!("Approve {}", call.name),
+                    "The agent requested approval for this tool call.".to_owned(),
+                )
+            };
             let id = Uuid::new_v4();
             let row = WorkspaceScope::create::<RuntimeApproval>(
                 scope,
@@ -210,11 +233,8 @@ pub(crate) async fn request_approval(
                 (),
                 ScopedChanges::default()
                     .set(RuntimeApproval::kind, "action")?
-                    .set(RuntimeApproval::title, format!("Approve {}", call.name))?
-                    .set(
-                        RuntimeApproval::description,
-                        "The agent requested approval for this tool call.",
-                    )?
+                    .set(RuntimeApproval::title, title)?
+                    .set(RuntimeApproval::description, description)?
                     .set(RuntimeApproval::requester_id, agent)?
                     .set(RuntimeApproval::channel_id, run.channel_id.clone())?
                     .set(RuntimeApproval::tool_execution_context, binding)?
@@ -226,4 +246,52 @@ pub(crate) async fn request_approval(
             Ok(row)
         })
         .await
+}
+
+/// Persist a definitive receipt from the original invocation. The caller
+/// holds the workspace transition lock and has revalidated the approval.
+pub(crate) async fn complete_change_set(
+    scope: &WorkspaceScope,
+    row: &mut RuntimeApproval,
+    receipts: Value,
+) -> laravel::Result<()> {
+    let mut context = row
+        .tool_execution_context
+        .take()
+        .filter(|value| value["vfs_change_set"]["ciphertext"].is_string())
+        .ok_or_else(|| laravel::Error::msg("Missing approved change set."))?;
+    let set = context["vfs_change_set"]
+        .as_object_mut()
+        .ok_or_else(|| laravel::Error::msg("Invalid approved change set."))?;
+    set.remove("ciphertext");
+    set.insert("receipts".into(), receipts);
+    if WorkspaceScope::update::<RuntimeApproval>(
+        scope,
+        row.id.clone(),
+        ScopedChanges::default()
+            .set(RuntimeApproval::tool_execution_context, &context)?
+            .set(RuntimeApproval::updated_at, Timestamp::now())?,
+    )
+    .await?
+        != 1
+    {
+        return Err(laravel::abort(404));
+    }
+    row.tool_execution_context = Some(context);
+    Ok(())
+}
+
+/// Fill one final receipt for every item in the human's original review.
+pub(crate) fn change_set_receipts(items: &[Value], status: &str, error: Option<&str>) -> Value {
+    Value::Array(
+        items
+            .iter()
+            .map(|item| {
+                let mut receipt = item.as_object().cloned().unwrap_or_default();
+                receipt.insert("status".into(), json!(status));
+                receipt.insert("error_code".into(), json!(error));
+                Value::Object(receipt)
+            })
+            .collect(),
+    )
 }

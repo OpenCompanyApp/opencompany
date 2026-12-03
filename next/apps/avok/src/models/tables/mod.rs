@@ -64,6 +64,7 @@ impl OwnedThrough<DataTable> for DataTableColumn {
 
 /// Row data keyed by column UUID, including its soft-delete state.
 #[model(table = "data_table_rows")]
+#[derive(serde::Deserialize)]
 pub struct DataTableRow {
     pub id: Uuid,
     pub table_id: Uuid,

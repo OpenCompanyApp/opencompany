@@ -77,7 +77,9 @@ impl<'a> Binding<'a> {
     /// Keep a stored underlying document-tool deny or approval requirement
     /// effective through shell aliases and direct VFS tools.
     async fn require_domain_tool(&self, tool: &str, path: &str) -> Result<(), ShellError> {
-        self.check_domain_tool(tool, path).await?;
+        if self.check_domain_tool(tool, path).await? && self.record_drafts.is_none() {
+            return Err(domain_approval_required(tool, path));
+        }
         self.tools
             .lock()
             .await
@@ -87,30 +89,33 @@ impl<'a> Binding<'a> {
     }
 
     /// Check all domain grants again under the same lock as publication.
-    async fn recheck_domain_tools(&self) -> laravel::Result<()> {
-        for (tool, path) in self.tools.lock().await.iter() {
-            self.check_domain_tool(tool, path)
+    async fn domain_tools_need_approval(
+        &self,
+        tools: &BTreeMap<String, String>,
+    ) -> laravel::Result<bool> {
+        let mut approval_required = false;
+        for (tool, path) in tools {
+            approval_required |= self
+                .check_domain_tool(tool, path)
                 .await
                 .map_err(|error| laravel::Error::new(403, error))?;
         }
-        Ok(())
+        Ok(approval_required)
     }
 
-    async fn check_domain_tool(&self, tool: &str, path: &str) -> Result<(), ShellError> {
+    async fn check_domain_tool(&self, tool: &str, path: &str) -> Result<bool, ShellError> {
         use opencompany_authz::facts::Permission;
         let rule = crate::models::runtime::tool_permission(self.scope(), self.agent, tool)
             .await
             .map_err(|error| mounts::domain_error(path, error))?;
-        if rule.is_some_and(|rule| {
-            matches!(rule.permission, Permission::Deny) || rule.requires_approval
-        }) {
+        if rule.is_some_and(|rule| matches!(rule.permission, Permission::Deny)) {
             return Err(ShellError::new(
                 "permission_denied",
                 "The underlying domain operation requires a separate grant.",
                 serde_json::json!({"path": path, "tool": tool}),
             ));
         }
-        Ok(())
+        Ok(rule.is_some_and(|rule| rule.requires_approval))
     }
 
     fn causality(&self) -> crate::domains::events::Causality {
@@ -149,6 +154,19 @@ impl<'a> Binding<'a> {
             .with_runtime_decision(self.context)
     }
 
+    /// The mount validates a private snapshot with a staging-only editor.
+    fn mount_editor<'b>(
+        &'b self,
+        facts: &'b opencompany_authz::Facts,
+    ) -> crate::domains::tables_lists::Editor<'b> {
+        let editor = self.editor(facts);
+        if self.record_drafts.is_some() {
+            editor.for_vfs_staging()
+        } else {
+            editor
+        }
+    }
+
     fn scope(&self) -> &WorkspaceScope {
         self.context.scope
     }
@@ -156,4 +174,36 @@ impl<'a> Binding<'a> {
     fn represented(&self) -> Option<&str> {
         self.context.on_behalf_of
     }
+
+    /// Freeze the shared mount journals after a program exits. Shell and
+    /// Code Mode adapters use the same actor for all of their mount calls.
+    /// Preview callers discard the actor instead of completing a change set.
+    async fn finish_staging(
+        &self,
+        id: laravel::str::Uuid,
+        mutations: Vec<crate::domains::events::EventEnvelope>,
+    ) -> change_set::ChangeSet {
+        let drafts = std::mem::take(&mut *self.drafts.lock().await);
+        let records = match &self.record_drafts {
+            Some(records) => std::mem::take(&mut *records.lock().await),
+            None => Default::default(),
+        };
+        change_set::ChangeSet {
+            id,
+            workspace: self.scope().id(),
+            run: self.context.run.id,
+            docs: drafts.prepare(),
+            records: records.prepare(),
+            tools: std::mem::take(&mut *self.tools.lock().await),
+            mutations,
+        }
+    }
+}
+
+fn domain_approval_required(tool: &str, path: &str) -> ShellError {
+    ShellError::new(
+        "permission_denied",
+        "The underlying domain operation requires a separate grant.",
+        serde_json::json!({"path": path, "tool": tool}),
+    )
 }

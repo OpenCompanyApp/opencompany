@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use laravel::{Result as AppResult, str::Uuid};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use vfs_shell::ShellError;
@@ -38,6 +38,7 @@ pub(super) struct Journal {
     bytes: usize,
 }
 
+#[derive(Serialize, Deserialize)]
 enum Operation {
     CreateRow(RowKey, rows::Cells),
     EditRow(RowKey, rows::Cells),
@@ -45,6 +46,14 @@ enum Operation {
     CreateItem(String, items::NewItem),
     EditItem(String, items::ItemEdit),
     TrashItem(String, bool),
+}
+
+/// The scoped bases and operations needed by publication after a pause.
+#[derive(Serialize, Deserialize)]
+pub(super) struct PreparedRecords {
+    rows: Vec<(RowKey, Option<DataTableRow>)>,
+    items: Vec<(String, Option<ListItem>)>,
+    operations: Vec<Operation>,
 }
 
 impl Journal {
@@ -227,6 +236,25 @@ impl Journal {
         Ok(())
     }
 
+    /// Drop draft views while keeping every original record observation.
+    pub(super) fn prepare(self) -> PreparedRecords {
+        PreparedRecords {
+            rows: self
+                .rows
+                .into_iter()
+                .map(|(key, seen)| (key, seen.base))
+                .collect(),
+            items: self
+                .items
+                .into_iter()
+                .map(|(id, seen)| (id, seen.base))
+                .collect(),
+            operations: self.operations,
+        }
+    }
+}
+
+impl PreparedRecords {
     /// Validate under the workspace lock before any mounts publish. Table
     /// editors also use table locks directly, so acquire those in ID order
     /// before comparing row snapshots. Hold them through publication.
@@ -237,8 +265,8 @@ impl Journal {
         let view = workspace(actor, "/").await.map_err(abort)?;
         let tables = self
             .rows
-            .keys()
-            .map(|(table, _)| *table)
+            .iter()
+            .map(|((table, _), _)| *table)
             .collect::<BTreeSet<_>>();
         let mut live = BTreeMap::<Uuid, DataTable>::new();
         for table in tables {
@@ -246,15 +274,15 @@ impl Journal {
             lock_existing(&view, table, &path).await?;
             live.insert(table, views::live_table(&view, table).await?);
         }
-        for (&(table, id), entry) in &self.rows {
-            let Some(base) = &entry.base else { continue };
+        for &((table, id), ref base) in &self.rows {
+            let Some(base) = base else { continue };
             let path = format!("/tables/by-id/{table}/rows/by-id/{id}.json");
             let current =
                 optional(views::row(&view, &live[&table], id, base.deleted_at.is_some()).await)?;
             compare(&path, base, current.as_ref())?;
         }
-        for (id, entry) in &self.items {
-            let Some(base) = &entry.base else { continue };
+        for (id, base) in &self.items {
+            let Some(base) = base else { continue };
             let path = format!("/lists/by-id/{id}");
             let current = optional(views::item(&view, id, base.deleted_at.is_some()).await)?;
             compare(&path, base, current.as_ref())?;

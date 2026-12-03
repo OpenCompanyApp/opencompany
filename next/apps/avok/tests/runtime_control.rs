@@ -1,5 +1,7 @@
 //! Exercise durable run admission and control through the scoped repository.
 
+#[path = "support/openapi.rs"]
+mod openapi;
 mod support;
 
 use app::models::{
@@ -825,6 +827,12 @@ mod loop_tests {
                     let receipts = result["receipts"].as_array().expect("batch receipts");
                     assert_eq!(receipts[0]["error_code"], "change_set_aborted");
                     assert_eq!(receipts[1]["error_code"], "permission_denied");
+                    let aborted = result["change_set"]["receipts"]
+                        .as_array()
+                        .expect("change-set receipts");
+                    assert_eq!(aborted.len(), 3);
+                    assert!(aborted.iter().all(|item| item["status"] == "aborted"
+                        && item["error_code"] == "permission_denied"));
                     json!({"command": "rm /docs/knowledge/published > /dev/null; ls /docs/knowledge"})
                 }
                 30 => {
@@ -1447,6 +1455,358 @@ mod loop_tests {
             .map_err(failure)?;
         assert!(matches!(outcome, TurnOutcome::Parked(_)));
         assert_eq!(gated.calls.load(Ordering::SeqCst), 1);
+        Ok(())
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum ChangeSetDecision {
+        Apply,
+        Conflict,
+        Reject,
+    }
+
+    struct ChangeSetProvider(ChangeSetDecision);
+
+    #[async_trait]
+    impl TurnProvider for ChangeSetProvider {
+        fn identity(&self) -> TurnIdentity<'_> {
+            TurnIdentity {
+                requested_provider: "fake",
+                requested_model: "fake-model",
+                resolved_provider: "fake",
+                resolved_model: "fake-model",
+            }
+        }
+
+        fn output_limit(&self) -> u32 {
+            500
+        }
+
+        fn supports_tools(&self) -> bool {
+            true
+        }
+
+        fn estimate(&self, _: Usage) -> Option<f64> {
+            None
+        }
+
+        async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+            let events = if let Some(Message::Tool { results }) = request.messages.last() {
+                let output = &results[0].output;
+                match self.0 {
+                    ChangeSetDecision::Apply => {
+                        assert_eq!(output["data"]["ok"], true, "{output}");
+                        let stdout = output["data"]["stdout"].as_str().expect("shell stdout");
+                        let mut lines = stdout.lines();
+                        assert_eq!(lines.next(), Some("trashed /docs/knowledge/review-delete"));
+                        assert_eq!(lines.next(), Some("Original Agent edit"));
+                        assert_eq!(lines.next(), None);
+                        assert_eq!(
+                            output["data"]["change_set"]["receipts"]
+                                .as_array()
+                                .unwrap()
+                                .len(),
+                            4
+                        );
+                    }
+                    ChangeSetDecision::Conflict => {
+                        assert_eq!(output["data"]["error"]["code"], "conflict", "{output}");
+                        assert!(
+                            output["data"]["error"]["context"]["diff"]
+                                .to_string()
+                                .contains("Human edit")
+                        );
+                    }
+                    ChangeSetDecision::Reject => {
+                        assert!(results[0].is_error, "{output}");
+                        assert_eq!(output["error"], "Approval denied.");
+                    }
+                }
+                vec![
+                    Event::TextDelta {
+                        index: 0,
+                        delta: "Done.".into(),
+                    },
+                    Event::Stop {
+                        reason: StopReason::Stop,
+                    },
+                ]
+            } else {
+                let command = concat!(
+                    // Append reads the current version before editing the existing Doc.
+                    "printf ' Agent edit' >> /docs/knowledge/review-base; ",
+                    "printf 'Private draft text' > /docs/knowledge/review-new; ",
+                    r#"printf '%s' '{"data":{"Label":"Approved row"}}' > /tables/inventory/rows/new.json; "#,
+                    "rm /docs/knowledge/review-delete; ",
+                    "cat /docs/knowledge/review-base",
+                );
+                vec![
+                    Event::ToolCallEnd {
+                        index: 0,
+                        call: ToolCall {
+                            id: "whole-set-review".into(),
+                            name: "vfs_exec".into(),
+                            arguments: json!({"command": command}),
+                            signature: None,
+                        },
+                    },
+                    Event::Stop {
+                        reason: StopReason::ToolCalls,
+                    },
+                ]
+            };
+            Ok(ProviderTurn::Streaming(Box::pin(
+                futures_util::stream::iter(events.into_iter().map(Ok)),
+            )))
+        }
+    }
+
+    #[laravel::test]
+    async fn shell_approval_covers_one_frozen_set_and_reverts_as_a_run(
+        app: Application,
+    ) -> laravel::Result<()> {
+        change_set_review(app, ChangeSetDecision::Apply).await
+    }
+
+    #[laravel::test]
+    async fn approved_shell_draft_conflicts_after_a_human_edits_its_base(
+        app: Application,
+    ) -> laravel::Result<()> {
+        change_set_review(app, ChangeSetDecision::Conflict).await
+    }
+
+    #[laravel::test]
+    async fn rejected_shell_draft_leaves_no_changes_and_records_receipts(
+        app: Application,
+    ) -> laravel::Result<()> {
+        change_set_review(app, ChangeSetDecision::Reject).await
+    }
+
+    async fn change_set_review(
+        app: Application,
+        decision: ChangeSetDecision,
+    ) -> laravel::Result<()> {
+        use app::domains::{
+            events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools,
+        };
+        use laravel::testing::{MakesHttpRequests, TestRequest};
+
+        let (scope, foreign, task, _) = fixtures().await?;
+        let workspace = scope.id();
+        let other = foreign.id();
+        let acting = |request: TestRequest| {
+            request
+                .with_session(app::testing::acting_as("runtime-human"))
+                .with_session(json!({"_token": "vfs-review-xsrf"}))
+                .header("x-xsrf-token", "vfs-review-xsrf")
+        };
+        laravel::db::query!(
+            "UPDATE workspace_members SET role = 'approver'
+             WHERE workspace_id = {workspace} AND user_id = 'runtime-human'"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO workspace_members (id, workspace_id, user_id, role)
+             VALUES (gen_random_uuid(), {other}, 'runtime-human', 'approver')"
+        )
+        .statement()
+        .await?;
+        // The Company delete preset and two independent tool rules are folded
+        // into one review. Before approval the producer holds only drafts.
+        laravel::db::query!(
+            "UPDATE workspaces SET governance_preset = 'company' WHERE id = {workspace}"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO documents (id, workspace_id, title, content, author_id, parent_id, is_folder)
+             VALUES ('vfs-review-root', {workspace}, 'Knowledge', '', 'runtime-human', NULL, true),
+                    ('vfs-review-base', {workspace}, 'review-base', 'Original', 'runtime-human', 'vfs-review-root', false),
+                    ('vfs-review-delete', {workspace}, 'review-delete', 'Restore me', 'runtime-human', 'vfs-review-root', false)"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+             VALUES ('review-folder', 'runtime-agent', 'folder', 'vfs-review-root', 'allow', false),
+                    ('review-doc', 'runtime-agent', 'tool', 'update_document', 'allow', true),
+                    ('review-row', 'runtime-agent', 'tool', 'add_table_row', 'allow', true)"
+        ).statement().await?;
+        let table = Uuid::new_v4();
+        let column = Uuid::new_v4();
+        laravel::db::query!(
+            "INSERT INTO data_tables (id, workspace_id, name) VALUES ({table}, {workspace}, 'Inventory')"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO data_table_columns (id, table_id, name, type)
+             VALUES ({column}, {table}, 'Label', 'text')"
+        )
+        .statement()
+        .await?;
+        let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(first) = runtime::admit(&scope, run).await? else {
+            panic!("initial admission");
+        };
+        let key = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let mut registry = ToolRegistry::new(scope);
+        register_tools(&mut registry, EventLog::default(), key.clone())?;
+        let runner = TurnLoop {
+            provider: &ChangeSetProvider(decision),
+            tools: &registry,
+            policy: &FakeGovernance,
+            approvals: &WorkApprovalHook,
+            deltas: &CaptureDeltas::default(),
+            encrypter: &key,
+            budgets: RunBudgets {
+                max_steps: 8,
+                max_output_tokens: 500,
+                max_delegation_depth: 2,
+            },
+        };
+        let frame = ChatRequest::new(
+            "fake-model",
+            vec![Message::user("Stage the workspace changes.")],
+        );
+        let TurnOutcome::Parked(ids) = runner
+            .execute(&scope, first, frame.clone())
+            .await
+            .map_err(failure)?
+        else {
+            panic!("one staged set should wait for review");
+        };
+        assert_eq!(ids.len(), 1);
+        let id = ids[0].to_string();
+        let approval = scope
+            .find::<runtime::RuntimeApproval>(id.clone())
+            .await?
+            .unwrap();
+        let stored = approval.tool_execution_context.unwrap();
+        let items = stored["vfs_change_set"]["items"]
+            .as_array()
+            .expect("approval items");
+        assert_eq!(items.len(), 4);
+        let row_id = items[2]["object_id"].as_str().expect("staged row ID");
+        let doc_id = items[1]["object_id"].as_str().expect("staged document ID");
+        assert!(!stored.to_string().contains("Private draft text"));
+        let path = format!("/api/v1/workspaces/{workspace}/approvals/{id}");
+        let foreign_path = format!("/api/v1/workspaces/{other}/approvals/{id}");
+        acting(app.get(&foreign_path)).await.assert_status(404);
+        let card = acting(app.get(&path)).await;
+        crate::openapi::assert_response(
+            &card,
+            "get",
+            "/workspaces/{workspace}/approvals/{approval}",
+            200,
+        );
+        let review = card.json();
+        let details = review["details"].as_str().expect("review details");
+        assert_eq!(details.lines().count(), 4);
+        assert!(details.contains(row_id));
+        assert!(!review.to_string().contains("ciphertext"));
+        assert!(!review.to_string().contains("Private draft text"));
+        let state = async || {
+            let row_id = Uuid::parse_str(row_id)?;
+            let doc_id = doc_id.to_owned();
+            laravel::db::query!(
+                "SELECT
+                    (SELECT content FROM documents WHERE workspace_id = {workspace} AND id = 'vfs-review-base') AS body,
+                    (SELECT deleted_at IS NOT NULL FROM documents WHERE workspace_id = {workspace} AND id = 'vfs-review-delete') AS trashed,
+                    (SELECT deleted_at IS NULL FROM documents WHERE workspace_id = {workspace} AND id = {doc_id}) AS active_doc,
+                    (SELECT deleted_at IS NULL FROM data_table_rows WHERE table_id = {table} AND id = {row_id}) AS active_row,
+                    (SELECT count(*) FROM approval_requests WHERE workspace_id = {workspace}) AS approvals,
+                    (SELECT count(*) FROM workspace_events WHERE workspace_id = {workspace} AND run_id = {run} AND type = 'vfs.change_set.applied') AS published"
+            ).select_one().await
+        };
+        let pending = state().await?.unwrap();
+        assert_eq!(pending.try_get::<String>("body")?, "Original");
+        assert!(!pending.try_get::<bool>("trashed")?);
+        assert_eq!(pending.try_get::<Option<bool>>("active_doc")?, None);
+        assert_eq!(pending.try_get::<Option<bool>>("active_row")?, None);
+        assert_eq!(pending.try_get::<i64>("published")?, 0);
+        assert!(
+            runtime::settle(&scope, first, RunState::Waiting, Some("approval_required")).await?
+        );
+        if decision == ChangeSetDecision::Conflict {
+            laravel::db::query!(
+                "UPDATE documents SET content = 'Human edit', updated_at = now()
+                 WHERE workspace_id = {workspace} AND id = 'vfs-review-base'"
+            )
+            .statement()
+            .await?;
+        }
+        let answer = if decision == ChangeSetDecision::Reject {
+            "rejected"
+        } else {
+            "approved"
+        };
+        // The resolver must enqueue the original run. The test drives that
+        // resumption with its own provider and encryption key.
+        let queue = laravel::queue::fake().only::<ProcessAgentRun>();
+        let response = acting(app.post(format!("{path}/decide")))
+            .json(json!({"decision": answer}))
+            .await;
+        crate::openapi::assert_response(
+            &response,
+            "post",
+            "/workspaces/{workspace}/approvals/{approval}/decide",
+            200,
+        );
+        queue.assert_pushed_times::<ProcessAgentRun>(1);
+        let Admission::Acquired(resumed) = runtime::admit(&scope, run).await? else {
+            panic!("approval should resume the original invocation");
+        };
+        assert!(matches!(
+            runner.execute(&scope, resumed, frame).await.map_err(failure)?,
+            TurnOutcome::Ready(text) if text == "Done."
+        ));
+        let applied = decision == ChangeSetDecision::Apply;
+        let final_state = state().await?.unwrap();
+        assert_eq!(final_state.try_get::<i64>("approvals")?, 1);
+        assert_eq!(final_state.try_get::<i64>("published")?, i64::from(applied));
+        assert_eq!(final_state.try_get::<bool>("trashed")?, applied);
+        assert_eq!(
+            final_state.try_get::<Option<bool>>("active_doc")?,
+            applied.then_some(true)
+        );
+        assert_eq!(
+            final_state.try_get::<Option<bool>>("active_row")?,
+            applied.then_some(true)
+        );
+        assert_eq!(
+            final_state.try_get::<String>("body")?,
+            match decision {
+                ChangeSetDecision::Apply => "Original Agent edit",
+                ChangeSetDecision::Conflict => "Human edit",
+                ChangeSetDecision::Reject => "Original",
+            }
+        );
+        let result = acting(app.get(path)).await;
+        let details = result.json()["details"].as_str().unwrap().to_owned();
+        let disposition = match decision {
+            ChangeSetDecision::Apply => "(applied)",
+            ChangeSetDecision::Conflict => "(conflict)",
+            ChangeSetDecision::Reject => "(approval_denied)",
+        };
+        assert!(
+            details.lines().count() == 4 && details.lines().all(|line| line.ends_with(disposition)),
+            "{details}"
+        );
+        if applied {
+            let response = acting(app.post(format!(
+                "/api/v1/workspaces/{workspace}/agent-runs/{run}/revert"
+            )))
+            .header("Idempotency-Key", "review-revert")
+            .await;
+            response.assert_status(200);
+            assert_eq!(response.json(), json!({"reverted":4,"conflicts":[]}));
+            let reverted = state().await?.unwrap();
+            assert_eq!(reverted.try_get::<String>("body")?, "Original");
+            assert!(!reverted.try_get::<bool>("trashed")?);
+            assert_eq!(reverted.try_get::<Option<bool>>("active_doc")?, Some(false));
+            assert_ne!(reverted.try_get::<Option<bool>>("active_row")?, Some(true));
+        }
         Ok(())
     }
 

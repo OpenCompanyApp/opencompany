@@ -54,6 +54,14 @@ the affected subtree and the current revisions, so a later human write is
 reported as a conflict. An inverse keeps its new revision, even when it restores
 an earlier value.
 
-The runtime's composed preflight still governs shell calls. Durable whole-set
-approval and connecting Code Mode staging to this boundary are follow-up work
-for GIN-2800.
+The runtime's composed preflight rejects hard denies before staging. A set
+that needs consent is sealed with its base observations and bound to the exact
+runtime slot of one Work approval. The card lists operation types and object
+IDs. Resumption only publishes the frozen set, and the final receipts record
+each applied or aborted item. The agent's shell does not run again.
+
+A Code Mode host can bind its filesystem adapter to the same VFS actor,
+stage through the same mounts, and freeze the typed journal when the guest
+exits. The journal and publisher are independent of shell syntax and session
+state. The mruby host still needs to connect its filesystem callbacks to
+that lifecycle.

@@ -4,7 +4,7 @@
 
 use std::time::Instant;
 
-use crate::domains::runtime::tools::{Invocation as ToolInvocation, ParkedShell, RegistryCall};
+use crate::domains::runtime::tools::{Invocation as ToolInvocation, ParkedTool, RegistryCall};
 use laravel::crypt::Encrypter;
 use opencompany_ai::{ToolCall, ToolDefinition};
 use serde_json::json;
@@ -370,9 +370,8 @@ pub(super) async fn execute(
     encryption: Encrypter,
     input: Invocation,
     audit: &mut Audit,
-    events: crate::domains::events::EventLog,
     tools: &RegistryCall<'_>,
-) -> laravel::Result<(Session, Result<Execution, ShellError>)> {
+) -> laravel::Result<StagedInvocation> {
     let (requests, mut receiver) = mpsc::channel(1);
     let cursor_scope = hex::encode(Sha256::digest(
         json!([actor.scope().id(), actor.agent, actor.represented()]).to_string(),
@@ -433,7 +432,6 @@ pub(super) async fn execute(
         actor,
         registry,
         audit,
-        events,
         tools,
         deadline,
         mode,
@@ -449,12 +447,19 @@ pub(super) async fn execute(
 
 type ShellOutcome = (Session, Result<Execution, ShellError>);
 
+/// Shell output and optional frozen change set. An adapter can complete
+/// private execution before choosing whether to publish or ask for approval.
+pub(super) struct StagedInvocation {
+    pub session: Session,
+    pub result: Result<Execution, ShellError>,
+    pub changes: Option<super::change_set::ChangeSet>,
+}
+
 /// The private view, buffered audit and shell result all share this lifetime.
 struct Run<'a, 'binding> {
     actor: &'a Binding<'binding>,
     registry: &'a MountRegistry,
     audit: &'a mut Audit,
-    events: crate::domains::events::EventLog,
     tools: &'a RegistryCall<'a>,
     deadline: tokio::time::Instant,
     mode: ExecutionMode,
@@ -473,7 +478,7 @@ impl Run<'_, '_> {
         &mut self,
         receiver: &mut mpsc::Receiver<Request>,
         shell: &mut tokio::task::JoinHandle<ShellOutcome>,
-    ) -> laravel::Result<ShellOutcome> {
+    ) -> laravel::Result<StagedInvocation> {
         while let Some(request) = receiver.recv().await {
             Box::pin(self.request(request)).await?;
         }
@@ -541,7 +546,7 @@ impl Run<'_, '_> {
                             json!({"tool": call.name}),
                         )),
                         Ok(Ok(ToolInvocation::Parked(id))) => {
-                            return Err(laravel::Error::new(422, ParkedShell(id)));
+                            return Err(laravel::Error::new(422, ParkedTool::NestedShell(id)));
                         }
                         Ok(Ok(ToolInvocation::Inactive)) => {
                             return Err(laravel::Error::msg("VFS run ownership was lost."));
@@ -659,60 +664,61 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    /// Compare scoped bases, publish drafts and append the buffered audit
-    /// under one workspace write lock after shell execution.
+    /// Freeze the private journal. Failed writes discard every staged item,
+    /// even if the script used a conditional to handle the error.
     async fn finish(
         &mut self,
         mut session: Session,
         mut result: Result<Execution, ShellError>,
-    ) -> laravel::Result<ShellOutcome> {
+    ) -> laravel::Result<StagedInvocation> {
         let actor = self.actor;
-        let mode = self.mode;
-        let action = self.action;
-        let events = self.events;
-        if mode == ExecutionMode::Apply {
-            let shell_completed = result.is_ok();
-            if shell_completed {
-                if let Some(error) = self.write_failure.take() {
+        let mut changes = None;
+        if self.mode == ExecutionMode::Apply {
+            if let Some(error) = self.write_failure.take() {
+                if result.is_ok() {
                     result = Err(aborted(result, error));
-                } else if !self.mutations.is_empty() {
-                    let change_set_id = self.change_set_id;
-                    let drafts = std::mem::take(&mut *actor.drafts.lock().await);
-                    let records = match &actor.record_drafts {
-                        Some(records) => std::mem::take(&mut *records.lock().await),
-                        None => Default::default(),
-                    };
-                    let set = super::change_set::ChangeSet {
-                        id: change_set_id,
-                        docs: drafts,
-                        records,
-                        mutations: std::mem::take(&mut self.mutations),
-                    };
-                    let publication = Box::pin(set.publish(actor, events)).await;
-                    if let Err(error) = publication {
-                        let failure = super::mounts::domain_error("/docs", error);
-                        self.audit.failure(
-                            actor,
-                            "commit",
-                            "/docs",
-                            Instant::now(),
-                            action,
-                            &failure,
-                        )?;
-                        result = Err(aborted(result, failure));
-                    }
+                    session.last_status = 1;
+                }
+            } else if !self.mutations.is_empty()
+                && let Ok(execution) = &result
+            {
+                if execution.exit_code == 0 {
+                    let mutations = std::mem::take(&mut self.mutations);
+                    changes = Some(actor.finish_staging(self.change_set_id, mutations).await);
+                } else {
+                    let error = ShellError::new(
+                        "change_set_aborted",
+                        "The script finished with a failing exit status.",
+                        json!({"exit_code": execution.exit_code}),
+                    );
+                    result = Err(aborted(result, error));
                 }
             }
             // Batch receipts created by the interpreter describe staged work. A
             // rolled-back tool must never return a receipt eligible for resumption.
             if let Err(error) = &mut result {
                 invalidate_receipts(error);
-                if shell_completed {
-                    session.last_status = 1;
+                if !self.mutations.is_empty() {
+                    if !error.context.is_object() {
+                        error.context = json!({});
+                    }
+                    let items = super::change_set::items(&self.mutations);
+                    let receipts = crate::models::runtime::change_set_receipts(
+                        &items,
+                        "aborted",
+                        Some(error.code),
+                    );
+                    error.context["change_set"] = json!({
+                        "id": self.change_set_id, "receipts": receipts,
+                    });
                 }
             }
         }
-        Ok((session, result))
+        Ok(StagedInvocation {
+            session,
+            result,
+            changes,
+        })
     }
 }
 
@@ -731,11 +737,14 @@ fn aborted(result: Result<Execution, ShellError>, mut error: ShellError) -> Shel
 
 /// Report any tentative item as rolled back without erasing its original error.
 fn invalidate_receipts(error: &mut ShellError) {
-    if let Some(receipts) = error
-        .context
-        .get_mut("receipts")
-        .and_then(serde_json::Value::as_array_mut)
-    {
+    if let Some(receipts) = error.context.get_mut("receipts") {
+        abort_batch_receipts(receipts);
+    }
+}
+
+/// Keep batch receipts from advertising a replayable success after rollback.
+pub(super) fn abort_batch_receipts(receipts: &mut serde_json::Value) {
+    if let Some(receipts) = receipts.as_array_mut() {
         for receipt in receipts {
             if receipt["status"] == json!("ok") {
                 *receipt = json!(vfs_shell::ItemReceipt {
