@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { EphemeralFrame } from '../src/realtime/transports/stream/wire'
+import { isDurable } from '../src/realtime/transports/stream/topics'
+import { protocol, type Command, type EphemeralFrame, type ServerFrame } from '../src/realtime/transports/stream/wire'
 import { expect, test } from './fixtures'
 
 const base = '/' + (process.env.E2E_SPA_BASE_PATH ?? '/').split('/').filter(Boolean).join('/')
@@ -43,22 +44,30 @@ test('renders versioned stream frames through the chat subscription', async ({ p
     // Keep login, client config, history and channel selection on Avok.
     // Mock only the stream connection so the test controls preview timing.
     await page.routeWebSocket(/\/api\/v1\/workspaces\/[^/]+\/stream$/, socket => {
-        const send = (frame: object) => socket.send(JSON.stringify(frame))
-        const workspaceId = new URL(socket.url()).pathname.split('/').at(-2)
+        const send = (frame: ServerFrame) => socket.send(JSON.stringify(frame))
+        const workspaceId = new URL(socket.url()).pathname.split('/')[4]
         send({
             type: 'hello',
-            protocol: 'opencompany.stream/v1',
+            protocol,
             workspace_id: workspaceId,
             connection_id: 'chat-e2e-stream',
             heartbeat_interval_ms: 30_000,
             heartbeat_timeout_ms: 10_000,
         })
         socket.onMessage(raw => {
-            const { type, subscription_id, topic } = JSON.parse(String(raw))
-            if (type !== 'subscribe') return
+            const command = JSON.parse(String(raw)) as Command
+            if (command.type === 'unsubscribe') {
+                send({ type: 'unsubscribed', subscription_id: command.subscription_id })
+            }
+            if (command.type !== 'subscribe') return
 
+            const { subscription_id, topic } = command
+            send({
+                type: 'subscribed',
+                subscription_id,
+                through: isDurable(topic) ? 'v1.00000000000000000000000000000000.0000000000000000' : null,
+            })
             if (topic.name === 'chat.reply.stream' && topic.channel_id === 'chat-e2e-lobby') {
-                send({ type: 'subscribed', subscription_id })
                 let seq = 0
                 sendFrame = update => send({
                     type: 'ephemeral', subscription_id, stream_id: 'fixture-preview', seq: ++seq, update,
