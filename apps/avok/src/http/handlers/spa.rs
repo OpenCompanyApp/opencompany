@@ -1,12 +1,16 @@
 //! Serve the compiled SPA distribution with an HTML fallback for navigation.
 
-use std::{io, path::PathBuf};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use laravel::{
     config::{Env, app::App},
     container::Inject,
     http::{File, Method, Redirect, Request, Response, StatusCode},
 };
+use percent_encoding::percent_decode_str;
 use tower::ServiceExt;
 use tower_http::services::ServeDir;
 
@@ -116,7 +120,14 @@ pub(crate) async fn serve(spa: Inject<Spa>, request: Request) -> laravel::Result
     let path = spa.relative_path(path).ok_or_else(|| laravel::abort(404))?;
     // A checkout upgraded in place can still have the old public storage
     // symlink. Historical avatars use the dedicated storage route.
-    if path == "/storage" || path.starts_with("/storage/") {
+    let decoded = percent_decode_str(path)
+        .decode_utf8()
+        .map_err(|_| laravel::abort(404))?;
+    if Path::new(decoded.as_ref())
+        .components()
+        .nth(1)
+        .is_some_and(|component| component.as_os_str() == "storage")
+    {
         return Err(laravel::abort(404));
     }
     // Telegram has its own Vite entry and establishes a signed launch before
