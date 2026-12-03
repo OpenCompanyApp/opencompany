@@ -115,6 +115,11 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
         .await
         .assert_ok()
         .assert_see("Avok fixture");
+    // A Telegram launch uses its own client entry point and never mounts the web shell.
+    app.get("/next/telegram/mini-app?panel=approvals")
+        .await
+        .assert_ok()
+        .assert_see("Avok Telegram fixture");
     app.get("/next/assets/app.js")
         .await
         .assert_ok()
@@ -158,7 +163,7 @@ async fn spa_navigation_and_api_failures_use_separate_fallbacks() {
 }
 
 #[tokio::test]
-async fn agent_avatar_assets_use_the_svg_handler_with_the_spa_installed() {
+async fn the_root_spa_serves_bookmark_redirects_and_avatar_assets() {
     let mut env = app::testing::environment();
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/spa");
     env.set(vec![
@@ -177,6 +182,27 @@ async fn agent_avatar_assets_use_the_svg_handler_with_the_spa_installed() {
         ),
     ]);
     let app = app::app::configure(env).unwrap().try_create().unwrap();
+
+    // Retired bookmarks preserve encoded and repeated query values. A
+    // double slash belongs to the existing host, even if it looks like a URL.
+    for (path, target) in [
+        (
+            "/next/w/test-workspace/docs?tag=a%2Bb&tag=a%20b",
+            "http://localhost/w/test-workspace/docs?tag=a%2Bb&tag=a%20b",
+        ),
+        (
+            "/next//foreign.example.test",
+            "http://localhost//foreign.example.test",
+        ),
+    ] {
+        let response = app.get(path).header("host", "localhost").await;
+        response.assert_status(301);
+        assert_eq!(response.header("location"), Some(target));
+    }
+    app.get("/app-assets/missing")
+        .header("accept", "text/html")
+        .await
+        .assert_status(404);
 
     // Confirm the shell is available so a fallthrough would be observable.
     app.get("/settings/account")

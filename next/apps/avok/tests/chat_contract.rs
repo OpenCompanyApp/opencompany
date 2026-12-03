@@ -947,4 +947,12 @@ async fn response_tasks_and_approval_cards_follow_the_channel_policy(app: Applic
         .await
         .unwrap();
     assert_eq!(status.as_deref(), Some("cancelled"));
+
+    // An authorized approver sees the same decision affordance in a readable
+    // group channel as in Work. Mere workspace membership hid the card above.
+    let joined = acting(app.put(format!("{parent}/members/admin")), "ada").await;
+    assert_response(MEMBERS, "put", 200, &joined);
+    let cards = acting(app.get(&approvals), "admin").await;
+    assert_response(APPROVALS, "get", 200, &cards);
+    assert_eq!(cards.json()["data"][0]["can_resolve"], true);
 }

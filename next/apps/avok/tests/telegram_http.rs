@@ -299,7 +299,7 @@ async fn seed(
     encrypted: &str,
     other_encrypted: &str,
 ) {
-    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary','personal'),($2,'Other','other','personal')")
+    sqlx::query("INSERT INTO workspaces (id,name,slug,governance_preset) VALUES ($1,'Primary','primary-team','personal'),($2,'Other','other','personal')")
         .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
     // The historical users table defaults to offline. This agent must be
     // available so the worker can admit its queued Telegram run.
@@ -521,8 +521,29 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         assert_eq!(result.json()["data"].as_array().unwrap().len(), 1);
         let context = app.post(format!("{prefix}/{workspace}/context")).json(launch.clone()).await;
         openapi::assert_response(&context, "post", CONTEXT, 200);
+        assert!(context.json()["panels"].as_array().unwrap().contains(&json!("docs")));
         let panel = app.post(format!("{prefix}/{workspace}/panels/identity")).json(launch.clone()).await;
         openapi::assert_response(&panel, "post", PANEL, 200);
+
+        // The signed actor sees the same documents as Docs, with a bounded
+        // plain-text detail and a workspace bookmark. A foreign ID is hidden.
+        sqlx::query("INSERT INTO documents (id, workspace_id, title, content, content_format, author_id)
+            VALUES ('tg-doc', $1, 'Telegram document', '<p>Review notes</p>', 'html', 'tg-human'),
+                   ('tg-other-doc', $2, 'Other document', '', 'markdown', 'tg-foreign')")
+            .bind(workspace).bind(other).execute(&db.pool).await.unwrap();
+        let docs = format!("{prefix}/{workspace}/panels/docs");
+        let listed = app.post(&docs).json(launch.clone()).await;
+        openapi::assert_response(&listed, "post", PANEL, 200);
+        assert_eq!(listed.json()["total_count"], 1);
+        assert_eq!(listed.json()["items"][0]["id"], "tg-doc");
+        assert_eq!(listed.json()["items"][0]["type"], "html");
+        let detail = app.post(&docs).json(json!({"init_data":init_data(), "target_id":"tg-doc"})).await;
+        openapi::assert_response(&detail, "post", PANEL, 200);
+        assert_eq!(detail.json()["content_excerpt"], "Review notes");
+        assert_eq!(detail.json()["web_url"], "/w/primary-team/docs?document=tg-doc");
+        let foreign = app.post(&docs).json(json!({"init_data":init_data(), "target_id":"tg-other-doc"})).await;
+        openapi::assert_response(&foreign, "post", PANEL, 404);
+
         let denied = app.post(format!("{prefix}/{other}/context")).json(launch).await;
         openapi::assert_response(&denied, "post", CONTEXT, 404);
         let bad = app.post(prefix).json(json!({"init_data":"hash=bad"})).await;
@@ -558,7 +579,7 @@ async fn webhook_runtime_and_bot_retry_share_durable_receipts() {
         if normalized_contract {
             openapi::assert_response(&approvals, "post", PANEL, 200);
         }
-        assert_eq!(approvals.json()["web_url"], "/w/primary/approvals");
+        assert_eq!(approvals.json()["web_url"], "/w/primary-team/approvals");
         assert_eq!(approvals.json()["items"].as_array().unwrap().len(), 1);
         let token = {
             let writes = writes.lock().unwrap();

@@ -183,11 +183,13 @@ pub(crate) async fn execute(client: &Client, request: Request, host: &impl Async
                 effects
             };
             result.error = error.map(|error| Diagnostic {
+                suggestion: (error.kind == "syntax_error" && effect_status == "none").then(|| {
+                    "Check the highlighted source and validate again before running.".into()
+                }),
                 r#type: error.kind,
                 message: error.message,
                 line: error.line.filter(|position| *position >= 0),
                 column: error.column.filter(|position| *position >= 0),
-                suggestion: None,
                 retryable: false,
                 effect_status,
             });
@@ -211,8 +213,12 @@ pub(crate) async fn execute(client: &Client, request: Request, host: &impl Async
     }
 }
 
-/// Map the minimal bridge's advertised tool schema onto the developer catalog.
+/// Describe the available routine bridge and bundled Code Mode guides without
+/// resolving credentials or executing any commands.
 pub(crate) fn catalog(with_agents: bool) -> Value {
+    if !with_agents {
+        return json!({"groups": [], "static_docs": []});
+    }
     let group = json!({
         "name": "Routines", "description": "Tools for the current routine run.",
         "icon": "ph:clock", "logo": null, "is_integration": false, "enabled": true,
@@ -224,8 +230,44 @@ pub(crate) fn catalog(with_agents: bool) -> Value {
             "code_function": "context", "returns": {"type": "object"}, "parameters": []
         }]
     });
-    let groups = if with_agents { vec![group] } else { vec![] };
-    json!({"groups": groups, "static_docs": []})
+    // Embed the same Markdown that PHP ships so the production binary needs
+    // no checkout to serve its documentation.
+    let docs: Vec<_> = [
+        (
+            "overview",
+            include_str!("../../../../../../resources/code-docs/_overview.md"),
+        ),
+        (
+            "context",
+            include_str!("../../../../../../resources/code-docs/context.md"),
+        ),
+        (
+            "errors",
+            include_str!("../../../../../../resources/code-docs/errors.md"),
+        ),
+        (
+            "examples",
+            include_str!("../../../../../../resources/code-docs/examples.md"),
+        ),
+        (
+            "vfs",
+            include_str!("../../../../../../resources/code-docs/vfs.md"),
+        ),
+        (
+            "web",
+            include_str!("../../../../../../resources/code-docs/web.md"),
+        ),
+    ]
+    .into_iter()
+    .map(|(slug, content)| {
+        let title = content
+            .lines()
+            .find_map(|line| line.strip_prefix("# "))
+            .unwrap_or(slug);
+        json!({"slug": slug, "title": title, "content": content})
+    })
+    .collect();
+    json!({"groups": [group], "static_docs": docs})
 }
 
 #[cfg(test)]

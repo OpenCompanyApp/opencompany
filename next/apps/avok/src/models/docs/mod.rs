@@ -56,6 +56,7 @@ pub struct DocumentHeader {
     pub id: String,
     pub workspace_id: Uuid,
     pub title: String,
+    pub content_format: String,
     pub author_id: String,
     pub parent_id: Option<String>,
     pub is_folder: bool,
@@ -84,6 +85,7 @@ pub(crate) fn draft_header(row: &Document) -> DocumentHeader {
         id: row.id.clone(),
         workspace_id: row.workspace_id,
         title: row.title.clone(),
+        content_format: row.content_format.clone(),
         author_id: row.author_id.clone(),
         parent_id: row.parent_id.clone(),
         is_folder: row.is_folder,
@@ -365,6 +367,24 @@ pub(crate) async fn attachments(
         .order_by(Attachment::id.asc())
         .get()
         .await
+}
+
+/// Count a readable document's attachments and comments without loading their contents.
+pub(crate) async fn preview_counts(
+    scope: &WorkspaceScope,
+    doc: &str,
+) -> laravel::Result<(u64, u64)> {
+    let attachments = scope
+        .query::<Attachment>()
+        .filter(Attachment::document_id.eq(doc))
+        .count()
+        .await?;
+    let comments = scope
+        .query::<Comment>()
+        .filter(Comment::document_id.eq(doc))
+        .count()
+        .await?;
+    Ok((attachments, comments))
 }
 
 /// Resolve a placement through its actual parent document.

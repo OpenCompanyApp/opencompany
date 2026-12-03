@@ -25,7 +25,7 @@ use crate::{
         auth::{AuthorizedWorkspace, Principal},
     },
     models::{
-        chat::{self as repository, ChannelKind},
+        chat as repository,
         runtime::{self, RunTask, ToolStep},
         workspace_scope::WorkspaceScope,
         workspaces::{list_participants, participant, participants},
@@ -77,7 +77,7 @@ pub(crate) async fn cancel_response_task(
 }
 
 /// List pending inline approval cards from this readable channel. The Work
-/// policy decides whether the caller can resolve a card in a direct message.
+/// policy decides whether the caller can resolve a card after channel access.
 pub(crate) async fn approval_cards(
     workspace: AuthorizedWorkspace,
     principal: Principal,
@@ -89,7 +89,7 @@ pub(crate) async fn approval_cards(
     let cursor = query.cursor.as_deref();
     pagination::validate_timestamp_cursor(cursor, "approval_requests", false)?;
     let access = ChatAccess::human(&workspace, principal.id());
-    let channel = access.readable_channel(&path.channel).await?;
+    access.readable_channel(&path.channel).await?;
     let scope = access.scope();
     let page = runtime::approval_cards(scope, &path.channel, limit)
         .cursor(cursor)
@@ -97,8 +97,7 @@ pub(crate) async fn approval_cards(
     let meta = pagination::metadata(&page);
     let mut data = Vec::with_capacity(page.items().len());
     for card in page.into_items() {
-        let can_resolve = channel.r#type == ChannelKind::Dm.as_str()
-            && approval_allowed(&workspace, &principal, &card.id, &card.requester_id);
+        let can_resolve = approval_allowed(&workspace, &principal, &card.id, &card.requester_id);
         let requester = participant(scope, &card.requester_id)
             .await?
             .as_ref()

@@ -42,6 +42,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
     let database = config::database::source(&env, testing)?;
     let ingress = http::middleware::Ingress::from_env(&env)?;
     let gateway_auth = http::middleware::gateway::Authenticate::from_env(&env);
+    let api_throttle = http::middleware::ApiThrottle::from_env(&env);
     let event_log = EventLog::from_env(&env);
     let memory_defaults = MemoryDefaults::from_env(&env);
     let runtime_defaults = Arc::new(RuntimeDefaults::from_env(&env));
@@ -154,7 +155,7 @@ pub fn configure(mut env: Env) -> Result<ApplicationBuilder, Box<dyn Error>> {
         .with_routing(move |routing, _| {
             routing
                 .health("/up")
-                .api(routes::api_v1::register)
+                .api(move |router| routes::api_v1::register(router, api_throttle))
                 .routes(move |router| {
                     routes::gateway::register(router, gateway_auth);
                     router

@@ -7,6 +7,9 @@ use std::{error::Error, net::IpAddr};
 use laravel::{config::Env, http::HeaderValue};
 use url::Url;
 
+mod api_throttle;
+pub(crate) use api_throttle::ApiThrottle;
+
 /// Exact permitted HTTP hosts and the directly connected peers trusted to forward headers.
 /// Artifact and form origins can use different hosts from the application.
 pub(crate) struct Ingress {

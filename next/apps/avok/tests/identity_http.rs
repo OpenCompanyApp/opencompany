@@ -268,7 +268,7 @@ async fn forgot_password_does_not_enumerate_and_reset_consumes_token(app: Applic
 #[laravel::test]
 async fn workspace_creation_and_keyset_pagination_conceal_other_tenants(app: Application) {
     // An authenticated account uses the named tenant, irrespective of active SPA state.
-    let first = uuid::Uuid::new_v4();
+    let first = uuid::Uuid::now_v7();
     let foreign = uuid::Uuid::new_v4();
     identity::actor_in_workspace("verified-human", first, "member")
         .await
@@ -295,6 +295,13 @@ async fn workspace_creation_and_keyset_pagination_conceal_other_tenants(app: App
         .await;
     conforms(&created, "post", "/workspaces", 201).assert_json_path("slug", "new-team");
     let id = created.json()["id"].as_str().unwrap().to_owned();
+    // Laravel workspace IDs sort by creation time. The SPA uses the first
+    // membership for the landing page even after a user creates a second workspace.
+    assert_eq!(uuid::Uuid::parse_str(&id).unwrap().get_version_num(), 7);
+    let me = app.get("/api/v1/me").with_cookies_from(&session).await;
+    conforms(&me, "get", "/me", 200)
+        .assert_json_path("memberships.0.workspace.id", first.to_string())
+        .assert_json_path("memberships.1.workspace.id", id.as_str());
     let details = app
         .get(format!("/api/v1/workspaces/{id}"))
         .with_cookies_from(&session)
@@ -359,6 +366,32 @@ async fn invitation_registers_one_guest_in_only_its_workspace(app: Application) 
         .header("x-xsrf-token", csrf(&response))
         .await;
     conforms(&repeated, "post", "/invitations/{token}/accept", 404);
+}
+
+#[laravel::test]
+async fn api_separates_signed_in_spa_traffic_from_the_guest_ip_budget(app: Application) {
+    // Browser fan-out shares one authenticated budget across v1 routes. It
+    // must not consume the more restrictive quota used for anonymous traffic.
+    let workspace = uuid::Uuid::new_v4();
+    identity::actor_in_workspace("browser-owner", workspace, "admin")
+        .await
+        .unwrap();
+    let path = "/api/v1/client-config";
+    let guest = app.get(path).await;
+    guest.assert_ok();
+    assert_eq!(guest.header("x-ratelimit-limit"), Some("60"));
+
+    let signed_in = app
+        .get("/api/v1/me")
+        .with_session(app::testing::acting_as("browser-owner"))
+        .await;
+    signed_in.assert_ok();
+    assert_eq!(signed_in.header("x-ratelimit-limit"), Some("600"));
+    assert_eq!(signed_in.header("x-ratelimit-remaining"), Some("599"));
+
+    let guest_again = app.get(path).await;
+    guest_again.assert_ok();
+    assert_eq!(guest_again.header("x-ratelimit-remaining"), Some("58"));
 }
 
 #[laravel::test]

@@ -250,11 +250,7 @@ pub(crate) async fn upload_file(
     let bytes = input.file.bytes().await?;
     let name = input.file.client_name();
     service::validate_name(name)?;
-    let mime = input
-        .file
-        .content_type()
-        .filter(|value| value.len() <= 255 && HeaderValue::from_str(value).is_ok())
-        .unwrap_or("application/octet-stream");
+    let mime = upload_mime(input.file.content_type(), &bytes);
     let payload = json!({"file": {"sha256": digest(&bytes), "name": name, "media_type": mime}, "folder_id": folder, "disk_id": disk});
     let mut staged = None;
     let result = replay(
@@ -289,6 +285,26 @@ pub(crate) async fn upload_file(
         object.discard().await;
     }
     Ok((StatusCode::CREATED, Json(result?)))
+}
+
+/// Keep the framework's byte-detected media type. For formats it does not
+/// recognize, allow UTF-8 text previews without trusting the client header.
+fn upload_mime<'a>(detected: Option<&'a str>, bytes: &[u8]) -> &'a str {
+    if let Some(media) =
+        detected.filter(|value| value.len() <= 255 && HeaderValue::from_str(value).is_ok())
+    {
+        return media;
+    }
+    if !bytes.is_empty()
+        && !bytes
+            .iter()
+            .any(|&byte| byte.is_ascii_control() && !matches!(byte, b'\t' | b'\r' | b'\n'))
+        && std::str::from_utf8(bytes).is_ok()
+    {
+        "text/plain"
+    } else {
+        "application/octet-stream"
+    }
 }
 
 /// Create or return the existing folder using the same workspace slot.
@@ -752,4 +768,25 @@ pub(crate) async fn test_disk(
     disk_admin(&workspace, &actor, Some(&path.disk))?;
     disks::test(&settings, &row).await?;
     Ok(NoContent)
+}
+
+#[cfg(test)]
+mod mime_tests {
+    use super::upload_mime;
+
+    /// Plain uploads can be previewed, while unrecognized binary bytes and
+    /// valid UTF-8 containing binary control characters stay opaque.
+    #[test]
+    fn upload_fallback_recognizes_text_without_promoting_binary() {
+        assert_eq!(
+            upload_mime(None, "Résumé\t2026\r\n".as_bytes()),
+            "text/plain"
+        );
+        assert_eq!(upload_mime(None, b"notes\0"), "application/octet-stream");
+        assert_eq!(upload_mime(None, &[0xff]), "application/octet-stream");
+        assert_eq!(
+            upload_mime(Some("application/pdf"), b"%PDF-1.7"),
+            "application/pdf"
+        );
+    }
 }

@@ -568,6 +568,45 @@ pub(crate) async fn revert_target(
     scope.find::<DataTableRow>(id).await
 }
 
+/// Populate the stale trash checked by the two-person purge browser flow.
+pub(crate) async fn seed_retired_inventory(
+    scope: &WorkspaceScope,
+    owner: &str,
+    now: DateTime,
+) -> Result<()> {
+    let expired = now.checked_sub(laravel::time::Span::new().days(31))?;
+    for scheme in ["light", "dark"] {
+        let name = format!("Retired inventory ({scheme})");
+        let table = scope
+            .query::<DataTable>()
+            .filter(DataTable::name.eq(name.as_str()))
+            .first()
+            .await?;
+        let table = match table {
+            Some(table) => table,
+            None => {
+                save_table(
+                    scope,
+                    Uuid::new_v4(),
+                    true,
+                    TableFields {
+                        name,
+                        description: None,
+                        icon: None,
+                    },
+                    Some(owner.into()),
+                    now,
+                )
+                .await?
+            }
+        };
+        if table.deleted_at.is_none() {
+            set_table_trash(scope, table.id, Some(expired), now).await?;
+        }
+    }
+    Ok(())
+}
+
 /// Install the table used by the backend-neutral browser tests. Caller is
 /// the test-only seeder, which serializes fixture adoption per workspace.
 pub(crate) async fn seed_inventory(

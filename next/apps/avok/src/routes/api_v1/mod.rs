@@ -1,7 +1,7 @@
 //! Route plug-ins mirror api/openapi/areas. Each plug-in owns its paths relative
 //! to /api/v1 even when it also groups routes under an authorized workspace.
 
-use crate::http::auth::browser::VerifyXsrf;
+use crate::http::{auth::browser::VerifyXsrf, middleware::ApiThrottle};
 use laravel::{
     cookie::EncryptCookies,
     http::Method,
@@ -76,7 +76,7 @@ pub(crate) fn viewer_allowed(method: &Method, route: Option<&CurrentRoute>) -> b
 }
 
 /// Mount each area and render unknown paths using the API error contract.
-pub(crate) fn register(router: &mut Router) {
+pub(crate) fn register(router: &mut Router, throttle: ApiThrottle) {
     telegram_mini_app::register_legacy(router);
     router
         .middleware(
@@ -98,7 +98,7 @@ pub(crate) fn register(router: &mut Router) {
             .middleware(EncryptCookies::except(["XSRF-TOKEN"]))
             .middleware(StartSession)
             .middleware(VerifyXsrf)
-            .middleware(laravel::http::middleware::Throttle::per_minute(60).bucket("api-v1"))
+            .middleware(throttle)
             .group(|router| {
                 for register_area in AREAS {
                     register_area(router);

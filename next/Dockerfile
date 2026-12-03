@@ -16,6 +16,7 @@ WORKDIR /src
 COPY next ./next
 # The VFS embeds its language-neutral command reference at compile time.
 COPY tests/conformance ./tests/conformance
+COPY resources/code-docs ./resources/code-docs
 WORKDIR /src/next
 RUN apt-get update && apt-get install -y --no-install-recommends git jq ruby rake \
     && rm -rf /var/lib/apt/lists/*

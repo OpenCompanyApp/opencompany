@@ -154,7 +154,11 @@ pub(crate) fn web_definition(provider: &ProviderConfig) -> Option<Definition<'_>
     }
     Some(Definition {
         id,
-        name: &provider.label,
+        name: provider
+            .options
+            .get("integration_name")
+            .and_then(Value::as_str)
+            .unwrap_or(&provider.label),
         description: "Search the web or retrieve pages through this provider.",
         icon: "ph:globe",
         api_format: None,
