@@ -1,196 +1,138 @@
-# OpenCompany
+# OpenCompany on Laravel for Rust
 
-**Grok Bot for companies.** A messenger where your team works with named AI teammates. Each
-teammate can have its own computer, and the company stays in control through roles, approvals,
-budgets and audit. Tables, Issues and Docs are built in, and deep connections reach the tools your
-company already uses. Built for teams, not individuals.
+The rewrite of OpenCompany from Laravel (PHP) to [Laravel for Rust](https://laravel.com/rust/docs).
+Plan and decisions: [`docs/planning/laravel-rust-rewrite.md`](../docs/planning/laravel-rust-rewrite.md)
+(Linear GIN-2747).
 
-**Your data is yours: export, back up, leave anytime.**
+At the cutover this folder moves to the repository root and the PHP application is deleted.
 
-*OpenCompany, by Bowerbird.*
-
-[Website](https://opencompany.app) · [Docs](https://docs.opencompany.app) · [Discord](https://discord.gg/opencompany)
-
----
-
-## What is OpenCompany?
-
-Persistent AI agents with their own computer, memory, schedules and approval hand-backs are now a
-common product shape, but the well-known ones are built for a single user. OpenCompany is the team
-version, and it is self-hostable:
-
-- **Named AI teammates, not chatbots.** Each agent is a workspace member with an identity, memory,
-  skills, routines, a budget and grants. You assign it work the way you would assign a person: in
-  chat, on an issue or record, or through a routine.
-- **Messenger first, API first (planned client).** Chat is where work happens: DMs and group chats
-  with people and agents, with tasks, records and approvals inline. **Home** gathers what needs you
-  (approvals, questions, takeovers), then results, then FYI, and replaces dashboards. One left rail
-  holds Home, pinned items, agents, people, groups, apps and Spaces; a context pane beside the chat
-  shows the object, the run or the agent's computer. The new client is a Vue 3 single-page app on a
-  versioned public API with a realtime stream, so web, mobile and desktop apps share one backend.
-- **Own computer: optional, strongly recommended (planned).** An agent will be able to get its own
-  computer (shell, real browser, installed software, logins, long-running jobs) through a pluggable
-  `ComputerProvider` contract, with one computer per agent by default. Computer access is a
-  per-agent choice. OpenCompany works fully without one: a VFS-only agent still has chat, Issues,
-  Docs, Tables, memory, the VFS, Code Mode, connections and routines. You can also bring your own
-  machine, even a Raspberry Pi or a home server: the outbound-only `oc host` daemon connects it
-  without opening ports, and each agent gets only the capabilities you grant (planned).
-- **Governed access to company data.** The permission-aware VFS (virtual filesystem) over tables,
-  tasks, docs and files is a complete workspace on its own. When an agent has a computer, the VFS
-  stays the only path to company data, with the same scoping, permissions, approvals and audit; the
-  computer never bypasses it.
-- **Governance is the point.** Control across many humans and many agents. Workspace isolation and
-  server-side approvals exist today. Planned: one policy engine with Personal, Team and Company
-  presets, gated by reversibility rather than by "write": undoable edits auto-apply as change sets,
-  while external sends, spend and exposure ask first, with scoped "always allow" exceptions. An
-  agent never exceeds the human it acts for and never approves anything. Also planned: human roles
-  and approver policies, a hard-deny floor, budgets that pause work, and a replayable audit trail.
-  Secrets stay in a vault behind a credential broker and never reach the model. All presets ship in
-  the self-hosted product.
-- **Connections, events and routines (planned).** One model for integrations and automation:
-  connections produce events, triggers match them, and routines run as governed agent runs. Deep,
-  app-owned connectors (Google Drive first, then mailboxes, calendars and more storage) sit beside a
-  generic tier: MCP servers, API manifests, skills and signed webhooks. Routines are authored in chat;
-  a trigger is never consent, and there is no visual flow builder.
-- **Structured by default, not a page sprawl.** A fixed set of core primitives (threads, Issues,
-  Tables and records, Docs, Files, Artifacts, routines, agents and people) organized in flat
-  **Spaces**, each with the same six tools: Issues, Tables, Docs, Files, Artifacts and Routines. Agents use them directly instead of through connections. Typed fields, owners,
-  review dates and human-approved schema changes keep the workspace tidy (planned).
-- **Agents propose, you review, revert any run (planned).** Agents edit structured data through
-  change sets: plan, preview, staged edits in the agent's color, review per cell, row or all, then
-  apply. "Revert this run" undoes a run at any time, and human edits always win.
-- **Artifacts and forms (planned).** Agents build live reports, dashboards, forms and small apps on
-  your governed data, with no private storage. Pages are declarative blocks over live data;
-  interactive artifacts run sandboxed on a separate origin with optional mruby endpoints; publishing
-  goes from draft through Space and workspace to signed links and, only if an admin allows it,
-  public. Any table can get a form view whose submissions flow through one governed pipeline.
-- **Add-on apps on the same primitives (planned).** Optional apps such as Mail, Calendar and CRM are
-  manifests over the core primitives with no storage of their own, so search, approvals, change sets
-  and revert work on their data automatically.
-- **Agent-first `oc` CLI (planned).** One Rust binary for the whole product, built for agents first
-  (self-describing schema, `--json`, dry-run change sets, structured approval results) and humans
-  second (a terminal UI for chat and Home). `oc mcp serve` lets Claude Code, Codex, Cursor and other
-  local agents work with your OpenCompany issues, tables, docs and approvals using your own access.
-  It is planned as a separate Apache-2.0 `opencompany-cli` repository on the same public API.
-- **OpenCompany, by Bowerbird.** OpenCompany and [Bowerbird](https://bowerbird.si) form one
-  portfolio with a clear split: OpenCompany owns business automation and the human surface;
-  Bowerbird owns software delivery and heavy durable pipelines. Planned: Bowerbird sandboxes as a
-  computer provider, Bowerbird as a deep connection (CI, run and review events, deployment
-  approvals as cards), and heavy script routines graduating to Bowerbird pipelines with the same
-  Ruby. Self-hosted OpenCompany never requires Bowerbird.
-- **One scripting runtime.** mruby Code Mode is the only in-process scripting runtime; Lua and
-  QuickJS are retired.
-- **Open source first.** The complete self-hosted application is prepared for AGPL-3.0-only (see
-  [License](#license)). A hosted OpenCompany Cloud is planned on top; self-hosting stays complete.
-- **Your data is yours (planned).** Download any object (Docs as Markdown, PDF or DOCX; Tables as
-  CSV, XLSX or JSON; Issues and threads; original files; agent packs). Export the whole workspace as
-  a round-trippable `.ocarchive`, whose format spec is planned to be published under Apache-2.0.
-  Back up on a schedule to storage you own, encrypted with a key only you hold. Keep an optional
-  one-way Git mirror of Docs, Tables, Issues and artifact source. On Cloud, export and backups are
-  free on every plan, a lapsed workspace stays read-only and exportable for at least 90 days, and you
-  can move to self-hosting at any time. Bring your own model keys or local models, and expect no
-  phone-home: self-hosted installs send no telemetry by default.
-
-Built with Laravel 12 and a standalone Vue 3 single-page app (`clients/web`) that talks only to the
-versioned `/api/v1` and the realtime stream.
-
-## What exists today
-
-Implemented in the current checkout (see [Current State](docs/CURRENT_STATE.md) for the precise
-boundaries):
-
-- **Durable AI agents.** Identity, memory, queued run records, retries, pause/cancel, stale-run
-  reconciliation, task history and a guarded tool ledger.
-- **Chat.** Channels, DMs, threads, @mentions, reactions and attachments, with humans and agents
-  side by side.
-- **Multi-agent delegation.** Peer agents receive isolated delegated work with child task/run
-  tracking and sequential result aggregation.
-- **Memory.** Durable memory files with hybrid pgvector/full-text retrieval, reranking and compaction.
-- **VFS.** Permission-aware projections over agents, approvals, automations, channels, docs, files,
-  lists, tables, tasks and tools, with Unix-like commands, pagination, budgets and approvals.
-- **Work objects.** Tasks, lists, tables, calendar, documents (versions, comments, search) and files.
-- **Scheduled automations.** Prompt and script automations with run history; these become Routines.
-- **Approvals.** Agent/tool approval wrapping with in-app and Telegram responses and post-approval
-  permission recheck.
-- **Workspaces.** Multi-workspace isolation, admin/member roles and agent-specific permissions.
-- **Providers and tools.** App-owned multi-provider LLM catalog (OpenAI, Anthropic, Gemini, Groq,
-  xAI, OpenRouter, Codex and more), workspace-scoped MCP client, web search/fetch. The older
-  integration package system is being deleted in Phase 0 and is not a product feature.
-- **Telegram.** The deepest external chat surface: durable delivery, commands, topics, approvals,
-  Mini App and media.
-- **Cost visibility.** Usage ledger, token metrics and analytics.
-- **Code Mode.** The mruby-only cutover is in progress (engine release candidate published; full
-  qualification pending), replacing the earlier Lua scripting.
-
-## What is planned
-
-The order comes from the locked [Product Direction](docs/PRODUCT_DIRECTION.md); priorities and open
-audits are in the [Roadmap](docs/ROADMAP.md). None of the following is shipped yet:
-
-| Phase | Planned |
+| Path | What |
 |---|---|
-| 0 · Foundation (in progress) | Authorization and security fixes (channel membership, document ACLs, approver capability, no self-approval, credential and MCP isolation), landing the run control plane and VFS, mruby-only Code Mode, AGPL licensing, tests in CI; deleting the integration package system and behaviour modes; Connections model with vault and credential broker, workspace event log, policy model; artifacts groundwork (sandboxed user-content origin design, chart/diagram renderers into Files); `oc` CLI groundwork; `.ocarchive` format design and a no-telemetry CI check |
-| 1 · Messenger | New Vue 3 client on the API: one rail, Home, three panes, group chats with several agents, inline approvals, typed run activity, mobile bottom bar; routines from chat; rebuilt MCP client; Google Drive mount; Artifacts v1 (Pages and interactive artifacts on read bindings); `oc` CLI v0 with `oc mcp serve`; object downloads and `oc export` |
-| 2 · Computer v1 | `ComputerProvider` with local Docker and boat; shell, files, browser and takeover viewer; secure forms; egress allowlist; Gmail and agent inbox; Mail app; webhooks; script and hybrid routines; API manifests; skills and plugin import; artifact endpoints and write bindings; Forms v1; Connected hosts (bring your own machine via `oc host`); workspace archive export/import and `oc admin backup/restore` |
-| 3 · Governance | Human roles and approver policies, hard-deny floor, budgets that pause work, run replay and audit, password managers, scoped approvals, heartbeats and daily briefs, OneDrive/SharePoint and calendars, Calendar app; signed and public artifact publishing; Forms v2; host MCP bridge and event source, `oc mount`; encrypted backups to your storage, Git mirror, export governance, GDPR export |
-| 4 · Work apps and apps platform | Tables, Issues and Docs made agent-native: mentions, assignment, record-change events and triggers; change sets for every object; Spaces and anti-mess rules; app manifest runtime with CRM first; artifacts as app custom views and templates |
-| 5 · Cloud | Hosted OpenCompany Cloud with managed computers; OpenCompany as an MCP server; self-host parity; custom domains and MCP Apps export for artifacts; Windows hosts; Cloud exit guarantees, region choice, verified deletion |
+| `apps/avok/` | The Laravel for Rust application (`[lib] name = "app"`) |
+| `crates/*` | Framework-free crates: no dependency on `laravel-rust` |
 
-## Quick Start
+Rules for every change in this folder (expanded in `next/AGENTS.md` once the skeleton lands):
 
-```bash
-# Clone the repository
-git clone https://github.com/OpenCompanyApp/opencompany.git
-cd opencompany
+- `laravel-rust` is pinned to `=0.1.4`. Raise the pin only in a dedicated pull request after reading
+  the crate's `UPGRADE.md` and running the whole suite.
+- Never commit a schema dump (`database/schema/*.sql`) under `next/`.
+- Tests run on PostgreSQL with pgvector only. Each checkout uses its own test database base name
+  ending in `_test`.
+- One `reqwest` (0.13) and one `sqlx` (0.9) in the dependency tree.
+- `laravel-rust` forces `serde_json/arbitrary_precision` on the whole graph: test JSON parsing code
+  under the app's feature set.
 
-# Install and setup
-composer setup
+## Routine script runtime
 
-# Start development
-composer dev
+Install Ruby, Rake and jq on the build machine, then run
+`bash scripts/prepare-ruby-engine.sh` from `next/` before building Avok. This
+provisions the mruby source revision required by the pinned Rust client.
+Supply an absolute path to the sandbox executable in `RUBY_ENGINE_BINARY`
+and its SHA-256 in `RUBY_ENGINE_SHA256`. For local tests,
+`bash scripts/prepare-ruby-engine.sh --binary` builds the matching guest and
+prints those two settings.
+
+Script admission records the source and engine digests. A queued invocation
+must still match that receipt and uses one semantic attempt on the run
+ledger. Developer console invocations have an empty capability set.
+Routine scripts can call `app.routine.context()` through the governed Tool
+registry. This initial bridge leaves the wider Code Mode catalog to its app
+bindings. The routine attempt receipt and callback slots give durable steps
+(GIN-2804) a place to declare continuation independently of process restart.
+
+## Self-hosting Avok
+
+The self-host image is for deployment and CI. For local development, follow
+[Local on rz](AGENTS.md#local-on-rz). The deployment uses Avok and PostgreSQL 18 with
+pgvector. Avok serves the compiled SPA at `/` and keeps files on a named volume.
+The stack runs without an OpenCompany Cloud account and sends no telemetry. External
+services, such as a mail provider, require explicit configuration.
+
+### Install
+
+Use Docker Engine with BuildKit and Docker Compose v2 on Linux amd64 or arm64.
+From a checkout of the version you want to run, initialize the environment once:
+
+```sh
+cd next
+(
+  set -eC
+  umask 077
+  app_key=$(openssl rand -base64 32)
+  postgres_password=$(openssl rand -hex 32)
+  {
+    printf 'APP_KEY=base64:%s\nPOSTGRES_PASSWORD=%s\n' "$app_key" "$postgres_password"
+    sed '/^APP_KEY=/d; /^POSTGRES_PASSWORD=/d' .env.example
+  } > .env
+)
+docker compose build avok
+docker compose up -d --wait
 ```
 
-> Requires PHP 8.4+, Node.js 20+, and PostgreSQL with [pgvector](https://github.com/pgvector/pgvector).
+Open `http://127.0.0.1:8000` on the Docker host and complete setup to create the
+first owner and workspace. For remote access, configure your HTTPS reverse proxy,
+set `APP_URL` to the external origin, set `SESSION_SECURE_COOKIE=true`, and list
+the proxy peers in `TRUSTED_PROXIES`. Preserve the request's host and forwarded
+scheme, and allow streaming responses. Keep port 8000 private to the proxy.
 
-### Optional local Ruby engine candidate
+Avok starts as UID 10001. Its launcher runs `avok migrate --force` before starting
+`avok serve`, the configured workers and one scheduler. This keeps migration
+ordering and the scheduler together in the two-service stack. Tini reaps orphaned
+processes, and the launcher forwards shutdown to the process group and waits for
+its children. If a service process exits, Compose restarts Avok as a unit.
+The image includes the checksum-pinned mruby guest executable for the Rust host
+integration.
 
-Code-mode development can use the separately published mruby engine RC. Install
-it with `scripts/install-ruby-engine.sh`; it verifies the selected platform
-archive before extraction and prints, rather than writes, the needed local
-configuration. See [the installation guide](docs/guides/mruby-installation.md)
-for supported platforms and verification details.
+CI packages a prebuilt Linux binary with the same Dockerfile. To package your own,
+place an executable named `avok` in a directory by itself. Build it for the target
+architecture with a glibc version supported by Debian Trixie. From `next/`:
 
-## Tech Stack
+```sh
+docker buildx build --load -f Dockerfile -t opencompany/avok:self-host \
+  --build-arg AVOK_BINARY=prebuilt \
+  --build-context prebuilt=/path/to/binary-directory ..
+docker compose up -d --no-build --wait
+```
 
-| Layer | Technology |
-|-------|-----------|
-| Backend | Laravel 12, PHP 8.4+ |
-| Frontend | Vue 3 SPA (`clients/web`): Vue Router, TanStack Query, Reka UI, Tailwind CSS v4, a client generated from the OpenAPI spec |
-| AI | OpenCompany AI Runtime on Laravel AI SDK |
-| Real-time | Laravel Reverb (WebSockets) |
-| Memory | PostgreSQL + pgvector |
-| UI | Reka UI (headless primitives) |
+### Upgrade and back up
 
-## License
+1. Stop Avok with `docker compose stop avok`, then back up PostgreSQL and the
+   storage volume together while the app is stopped. Keep the matching `.env`
+   in your protected backup store. Retain the original application and vault
+   keys, which are required to decrypt existing data.
+2. Check out the new version and run `docker compose build avok`.
+3. Run `docker compose up -d --wait`. The new Avok container applies pending
+   migrations before serving traffic. Use `docker compose logs avok` to inspect
+   a failed migration. To roll back across a schema change, restore the matching
+   database and storage backup with the previous version.
 
-The working tree is prepared for a future open-source release under
-[AGPL-3.0-only](LICENSE.md). AGPL permits self-hosting, modification, redistribution, commercial use,
-and compliant competing hosting. Modified network deployments must provide Corresponding Source to
-their users as required by AGPL section 13.
+With PostgreSQL running and Avok stopped, take the paired backup from `next/`:
 
-Reusable protocols, schemas, SDKs, integration kits, examples, and templates are intended to use
-Apache-2.0 where their path notices say so; today that is `resources/code-docs/` (Code Mode guides
-and examples, see [the notice](resources/code-docs/LICENSE)). Separate OpenCompany Cloud operations may remain
-proprietary, but the self-hosted application remains complete and open source. Historical BSL or
-FSL releases retain the exact terms shipped with those versions.
+```sh
+umask 077
+docker compose exec -T postgres sh -ec \
+  'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > avok.pg.dump
+docker compose run --rm --no-deps -T avok \
+  tar -C /app/storage -czf - . > avok-storage.tar.gz
+```
 
-See also:
+Check that both commands succeed before continuing. For a backup without an
+upgrade, resume service with `docker compose up -d --wait`. This Avok version has
+no `.ocarchive` exporter. Use the paired backup for instance recovery.
 
-- [Licensing FAQ](LICENSING.md)
-- [Commercial Use](COMMERCIAL_USE.md)
-- [Trademark and Compatibility Policy](TRADEMARKS.md)
-- [Contributing](CONTRIBUTING.md)
+### Environment
 
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=OpenCompanyApp/opencompany&type=Date)](https://star-history.com/#OpenCompanyApp/opencompany&Date)
+| Variable | Setting |
+|---|---|
+| `APP_KEY` | Required. Stable `base64:` key generated at installation. |
+| `POSTGRES_PASSWORD` | Required. Used by PostgreSQL and Avok. Changing it in `.env` does not update an existing PostgreSQL role. |
+| `POSTGRES_DB`, `POSTGRES_USER` | Database and role names, both default to `avok`. |
+| `APP_URL` | Browser-facing origin. Defaults to `http://127.0.0.1:8000`. Set it to the external origin behind a proxy or when changing the published port. |
+| `AVOK_BIND`, `AVOK_PORT` | Host binding and port. Default to `127.0.0.1` and `8000`. |
+| `QUEUE_WORKERS` | Number of queue workers from 1 to 999. Defaults to 2. |
+| `SESSION_SECURE_COOKIE` | Defaults to `false` for local HTTP. Set to `true` for HTTPS. |
+| `TRUSTED_HOSTS` | Comma-separated additional allowed hosts. Compose also trusts the `APP_URL` hostname and the loopback health probe. |
+| `TRUSTED_PROXIES` | Comma-separated IPs or CIDRs of your directly connected proxy peers. Empty by default. |
+| `VAULT_KEY` | Optional separate encryption key. An unset value uses `APP_KEY`. Preserve a previously configured vault key. |
+| `AVOK_MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` | Optional mail delivery. The default `log` driver redacts links and sends nothing. To deliver account verification and password reset messages, select `resend` and configure your verified sender and API key. |
+| `AVOK_IMAGE` | Image tag used by Compose. Defaults to `opencompany/avok:self-host`. |
