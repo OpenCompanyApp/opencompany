@@ -154,18 +154,17 @@ impl<'a> Host<'a> {
             Ok(Err(_)) => return (failed(index, slug, "callback_outcome_unknown"), Value::Null),
             Err(_) => return (failed(index, slug, "callback_time_exceeded"), Value::Null),
         };
-        let reply = if slug.starts_with("vfs_") {
-            if reply["ok"] == false {
-                let reason = reply["error"]["code"]
-                    .as_str()
-                    .unwrap_or("vfs_operation_failed");
-                return (failed(index, slug, reason), Value::Null);
-            }
-            if slug == "vfs_exec" {
-                reply
+        let vfs = slug.starts_with("vfs_");
+        if (vfs || !super::catalog::php_metadata()[slug].is_null()) && reply["ok"] == false {
+            let reason = reply["error"]["code"].as_str().unwrap_or(if vfs {
+                "vfs_operation_failed"
             } else {
-                json!({"ok": true, "result": reply})
-            }
+                "operation_rejected"
+            });
+            return (failed(index, slug, reason), Value::Null);
+        }
+        let reply = if vfs && slug != "vfs_exec" {
+            json!({"ok": true, "result": reply})
         } else {
             reply
         };

@@ -734,6 +734,15 @@ fn invalid_row() -> ShellError {
 }
 
 fn resolve_cells(columns: &[DataTableColumn], raw: rows::Cells) -> Result<rows::Cells, ShellError> {
+    resolve_cells_by_name(columns, raw, false)
+}
+
+/// PHP's structured row tool accepts existing column names case-insensitively.
+pub(super) fn resolve_cells_by_name(
+    columns: &[DataTableColumn],
+    raw: rows::Cells,
+    ignore_case: bool,
+) -> Result<rows::Cells, ShellError> {
     let ids: std::collections::BTreeMap<_, _> = columns
         .iter()
         .map(|column| (column.id.to_string(), column))
@@ -743,7 +752,13 @@ fn resolve_cells(columns: &[DataTableColumn], raw: rows::Cells) -> Result<rows::
         let column = match ids.get(&name) {
             Some(column) => *column,
             None => {
-                let mut matching = columns.iter().filter(|column| column.name == name);
+                let mut matching = columns.iter().filter(|column| {
+                    if ignore_case {
+                        column.name.eq_ignore_ascii_case(&name)
+                    } else {
+                        column.name == name
+                    }
+                });
                 let Some(column) = matching.next() else {
                     return Err(ShellError::invalid("Unknown table column."));
                 };
@@ -766,7 +781,12 @@ fn resolve_cells(columns: &[DataTableColumn], raw: rows::Cells) -> Result<rows::
     Ok(resolved)
 }
 
-fn drafted_row(table: &DataTable, row: &DataTableRow, path: &str, status: &'static str) -> Changed {
+pub(super) fn drafted_row(
+    table: &DataTable,
+    row: &DataTableRow,
+    path: &str,
+    status: &'static str,
+) -> Changed {
     row_change(table, row.id, path, status, Some(draft_row_version(row)))
 }
 

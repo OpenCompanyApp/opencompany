@@ -87,7 +87,7 @@ impl CodeStage {
         actor: &Binding<'_>,
         name: &str,
         path: &str,
-        events: Vec<EventEnvelope>,
+        mut events: Vec<EventEnvelope>,
     ) {
         // Preserve the callback's explicit deny on publication and accumulate
         // deferred approval without handing consent to Ruby.
@@ -97,6 +97,11 @@ impl CodeStage {
             .await
             .insert(name.to_owned(), path.to_owned());
         *self.review.lock().await |= actor.context.review_required();
+        for event in &mut events {
+            if let Some(payload) = &mut event.payload {
+                payload["change_set_id"] = json!(self.id);
+            }
+        }
         self.mutations.lock().await.extend(events);
     }
 

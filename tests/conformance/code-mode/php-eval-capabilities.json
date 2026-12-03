@@ -1,0 +1,392 @@
+{
+  "search_documents": {
+    "namespace": "docs",
+    "namespace_description": "Document workspace",
+    "name": "search",
+    "parameters": [
+      {
+        "name": "query",
+        "type": "string",
+        "required": true,
+        "description": "The search query to find documents."
+      },
+      {
+        "name": "mode",
+        "type": "string",
+        "required": false,
+        "description": "Search mode: \"keyword\" (exact text match), \"semantic\" (vector similarity), or \"auto\" (semantic first, keyword fallback). Default: auto."
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "description": "Maximum number of results to return. Default: 5."
+      }
+    ],
+    "description": "Search workspace documents by keyword or semantic similarity. Returns matching document titles and content snippets.",
+    "returns": [],
+    "schema": {
+      "properties": {
+        "query": {
+          "description": "The search query to find documents.",
+          "type": "string"
+        },
+        "mode": {
+          "description": "Search mode: \"keyword\" (exact text match), \"semantic\" (vector similarity), or \"auto\" (semantic first, keyword fallback). Default: auto.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Maximum number of results to return. Default: 5.",
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "required": [
+        "query"
+      ]
+    },
+    "doc": "# app.docs.search(query:, mode: optional, limit: optional)\n\nSearch workspace documents by keyword or semantic similarity. Returns matching document titles and content snippets.\n\n**Effect:** `read`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| query | string | yes | The search query to find documents. |\n| mode | string | no | Search mode: \"keyword\" (exact text match), \"semantic\" (vector similarity), or \"auto\" (semantic first, keyword fallback). Default: auto. |\n| limit | integer | no | Maximum number of results to return. Default: 5. |\n\n**Returns:** provider-defined JSON-compatible value.\n\n*(Maps to tool: `search_documents`)*\nStable exact capability: `app.call(\"docs.search_documents\", ...)`. Uses the same keywords and permissions."
+  },
+  "list_projects": {
+    "namespace": "lists",
+    "namespace_description": "Kanban board items, workflow statuses, and item templates",
+    "name": "projects",
+    "parameters": [
+      {
+        "name": "parent_id",
+        "type": "string",
+        "required": false,
+        "description": "Filter by parent project ID to get nested sub-projects."
+      }
+    ],
+    "description": "List all projects (folders) on the kanban board. Projects are top-level containers that hold list items.",
+    "returns": [],
+    "schema": {
+      "properties": {
+        "parentId": {
+          "description": "Filter by parent project ID to get nested sub-projects.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "doc": "# app.lists.projects(parent_id: optional)\n\nList all projects (folders) on the kanban board. Projects are top-level containers that hold list items.\n\n**Effect:** `read`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| parent_id | string | no | Filter by parent project ID to get nested sub-projects. |\n\n**Returns:** provider-defined JSON-compatible value.\n\n*(Maps to tool: `list_projects`)*\nStable exact capability: `app.call(\"lists.list_projects\", ...)`. Uses the same keywords and permissions."
+  },
+  "create_list_item": {
+    "namespace": "lists",
+    "namespace_description": "Kanban board items, workflow statuses, and item templates",
+    "name": "create_item",
+    "parameters": [
+      {
+        "name": "title",
+        "type": "string",
+        "required": true,
+        "description": "The list item title."
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "required": false,
+        "description": "A description of the list item."
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "required": false,
+        "description": "The status slug. Use list_item_statuses to see available statuses."
+      },
+      {
+        "name": "priority",
+        "type": "string",
+        "required": false,
+        "description": "The list item priority: 'low', 'medium', 'high', or 'urgent'."
+      },
+      {
+        "name": "assignee_id",
+        "type": "string",
+        "required": false,
+        "description": "The UUID of the user to assign the list item to."
+      },
+      {
+        "name": "parent_id",
+        "type": "string",
+        "required": false,
+        "description": "The UUID of a project/folder to put this item in. Required for regular items. Use list_projects to see available projects."
+      },
+      {
+        "name": "is_folder",
+        "type": "boolean",
+        "required": false,
+        "description": "Set to true to create a project/folder instead of a regular item."
+      },
+      {
+        "name": "due_date",
+        "type": "string",
+        "required": false,
+        "description": "The due date in YYYY-MM-DD format."
+      },
+      {
+        "name": "channel_id",
+        "type": "string",
+        "required": false,
+        "description": "The UUID of the channel to link this item to."
+      },
+      {
+        "name": "collaborator_ids",
+        "type": "array",
+        "required": false,
+        "description": "Array of user UUIDs to add as collaborators on this item."
+      }
+    ],
+    "description": "Create a new list item or project/folder. Items must belong to a project (parentId required). To create a project, set isFolder=true.",
+    "returns": [],
+    "schema": {
+      "properties": {
+        "title": {
+          "description": "The list item title.",
+          "type": "string"
+        },
+        "description": {
+          "description": "A description of the list item.",
+          "type": "string"
+        },
+        "status": {
+          "description": "The status slug. Use list_item_statuses to see available statuses.",
+          "type": "string"
+        },
+        "priority": {
+          "description": "The list item priority: 'low', 'medium', 'high', or 'urgent'.",
+          "type": "string"
+        },
+        "assigneeId": {
+          "description": "The UUID of the user to assign the list item to.",
+          "type": "string"
+        },
+        "parentId": {
+          "description": "The UUID of a project/folder to put this item in. Required for regular items. Use list_projects to see available projects.",
+          "type": "string"
+        },
+        "isFolder": {
+          "description": "Set to true to create a project/folder instead of a regular item.",
+          "type": "boolean"
+        },
+        "dueDate": {
+          "description": "The due date in YYYY-MM-DD format.",
+          "type": "string"
+        },
+        "channelId": {
+          "description": "The UUID of the channel to link this item to.",
+          "type": "string"
+        },
+        "collaboratorIds": {
+          "description": "Array of user UUIDs to add as collaborators on this item.",
+          "type": "array"
+        }
+      },
+      "type": "object",
+      "required": [
+        "title"
+      ]
+    },
+    "doc": "# app.lists.create_item(title:, description: optional, status: optional, priority: optional, assignee_id: optional, parent_id: optional, is_folder: optional, due_date: optional, channel_id: optional, collaborator_ids: optional)\n\nCreate a new list item or project/folder. Items must belong to a project (parentId required). To create a project, set isFolder=true.\n\n**Effect:** `write`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| title | string | yes | The list item title. |\n| description | string | no | A description of the list item. |\n| status | string | no | The status slug. Use list_item_statuses to see available statuses. |\n| priority | string | no | The list item priority: 'low', 'medium', 'high', or 'urgent'. |\n| assignee_id | string | no | The UUID of the user to assign the list item to. |\n| parent_id | string | no | The UUID of a project/folder to put this item in. Required for regular items. Use list_projects to see available projects. |\n| is_folder | boolean | no | Set to true to create a project/folder instead of a regular item. |\n| due_date | string | no | The due date in YYYY-MM-DD format. |\n| channel_id | string | no | The UUID of the channel to link this item to. |\n| collaborator_ids | array | no | Array of user UUIDs to add as collaborators on this item. |\n\n**Returns:** provider-defined JSON-compatible value.\n\n*(Maps to tool: `create_list_item`)*\nStable exact capability: `app.call(\"lists.create_list_item\", ...)`. Uses the same keywords and permissions."
+  },
+  "list_tables": {
+    "namespace": "tables",
+    "namespace_description": "Structured data tables",
+    "name": "list",
+    "parameters": [],
+    "description": "List all data tables in the workspace, including their column and row counts.",
+    "returns": {
+      "type": "array",
+      "description": "One hash per table: id, name, description, columns (count), rows (count), createdBy.",
+      "properties": {
+        "id": [],
+        "name": [],
+        "description": [],
+        "columns": [],
+        "rows": [],
+        "createdBy": []
+      },
+      "keys": [
+        "id",
+        "name",
+        "description",
+        "columns",
+        "rows",
+        "createdBy"
+      ]
+    },
+    "schema": {
+      "type": "object"
+    },
+    "doc": "# app.tables.list()\n\nList all data tables in the workspace, including their column and row counts.\n\n**Effect:** `read`\n\n*No parameters.*\n\n**Returns:** `array` — One hash per table: id, name, description, columns (count), rows (count), createdBy. Keys: `id`, `name`, `description`, `columns`, `rows`, `createdBy`.\n\n*(Maps to tool: `list_tables`)*\nStable exact capability: `app.call(\"tables.list_tables\", ...)`. Uses the same keywords and permissions."
+  },
+  "get_table_rows": {
+    "namespace": "tables",
+    "namespace_description": "Structured data tables",
+    "name": "get_rows",
+    "parameters": [
+      {
+        "name": "table_id",
+        "type": "string",
+        "required": true,
+        "description": "The UUID of the table."
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "description": "Maximum number of rows to return (default: 25, max: 100)."
+      },
+      {
+        "name": "offset",
+        "type": "integer",
+        "required": false,
+        "description": "Number of rows to skip (default: 0). Use with limit for pagination."
+      }
+    ],
+    "description": "Retrieve rows from a data table with pagination support.",
+    "returns": {
+      "type": "array",
+      "description": "An ARRAY of row hashes keyed by column NAME (e.g. row[\"Amount\"]), plus \"_id\" (row UUID). At most `limit` rows (default 25, max 100) starting at `offset`; page until a page returns fewer rows than the limit.",
+      "properties": {
+        "_id": [],
+        "<column name>": []
+      },
+      "keys": [
+        "_id",
+        "<column name>"
+      ]
+    },
+    "schema": {
+      "properties": {
+        "tableId": {
+          "description": "The UUID of the table.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Maximum number of rows to return (default: 25, max: 100).",
+          "type": "integer"
+        },
+        "offset": {
+          "description": "Number of rows to skip (default: 0). Use with limit for pagination.",
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "required": [
+        "tableId"
+      ]
+    },
+    "doc": "# app.tables.get_rows(table_id:, limit: optional, offset: optional)\n\nRetrieve rows from a data table with pagination support.\n\n**Effect:** `read`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| table_id | string | yes | The UUID of the table. |\n| limit | integer | no | Maximum number of rows to return (default: 25, max: 100). |\n| offset | integer | no | Number of rows to skip (default: 0). Use with limit for pagination. |\n\n**Returns:** `array` — An ARRAY of row hashes keyed by column NAME (e.g. row[\"Amount\"]), plus \"_id\" (row UUID). At most `limit` rows (default 25, max 100) starting at `offset`; page until a page returns fewer rows than the limit. Keys: `_id`, `<column name>`.\n\n*(Maps to tool: `get_table_rows`)*\nStable exact capability: `app.call(\"tables.get_table_rows\", ...)`. Uses the same keywords and permissions."
+  },
+  "search_table_rows": {
+    "namespace": "tables",
+    "namespace_description": "Structured data tables",
+    "name": "search_rows",
+    "parameters": [
+      {
+        "name": "table_id",
+        "type": "string",
+        "required": true,
+        "description": "The UUID of the table."
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "required": true,
+        "description": "Search term to filter rows by."
+      },
+      {
+        "name": "limit",
+        "type": "integer",
+        "required": false,
+        "description": "Maximum number of rows to return (default: 25, max: 100)."
+      }
+    ],
+    "description": "Search rows in a data table by matching a search term against row data.",
+    "returns": {
+      "type": "array",
+      "description": "An ARRAY of matching row hashes keyed by column NAME, plus \"_id\".",
+      "properties": {
+        "_id": [],
+        "<column name>": []
+      },
+      "keys": [
+        "_id",
+        "<column name>"
+      ]
+    },
+    "schema": {
+      "properties": {
+        "tableId": {
+          "description": "The UUID of the table.",
+          "type": "string"
+        },
+        "search": {
+          "description": "Search term to filter rows by.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Maximum number of rows to return (default: 25, max: 100).",
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "required": [
+        "tableId",
+        "search"
+      ]
+    },
+    "doc": "# app.tables.search_rows(table_id:, search:, limit: optional)\n\nSearch rows in a data table by matching a search term against row data.\n\n**Effect:** `read`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| table_id | string | yes | The UUID of the table. |\n| search | string | yes | Search term to filter rows by. |\n| limit | integer | no | Maximum number of rows to return (default: 25, max: 100). |\n\n**Returns:** `array` — An ARRAY of matching row hashes keyed by column NAME, plus \"_id\". Keys: `_id`, `<column name>`.\n\n*(Maps to tool: `search_table_rows`)*\nStable exact capability: `app.call(\"tables.search_table_rows\", ...)`. Uses the same keywords and permissions."
+  },
+  "update_table_row": {
+    "namespace": "tables",
+    "namespace_description": "Structured data tables",
+    "name": "update_row",
+    "parameters": [
+      {
+        "name": "row_id",
+        "type": "string",
+        "required": true,
+        "description": "The UUID of the row to update."
+      },
+      {
+        "name": "data",
+        "type": "object",
+        "required": true,
+        "description": "Key:value pairs for the row data. Keys can be column names (e.g. status) or column UUIDs. New columns are auto-created for unknown keys."
+      },
+      {
+        "name": "merge",
+        "type": "boolean",
+        "required": false,
+        "description": "Merge with existing data (true, default) or replace entirely (false)."
+      }
+    ],
+    "description": "Update an existing row in a data table. By default merges with existing data; set merge to false to replace entirely.",
+    "returns": [],
+    "schema": {
+      "properties": {
+        "rowId": {
+          "description": "The UUID of the row to update.",
+          "type": "string"
+        },
+        "data": {
+          "description": "Key:value pairs for the row data. Keys can be column names (e.g. status) or column UUIDs. New columns are auto-created for unknown keys.",
+          "type": "object"
+        },
+        "merge": {
+          "description": "Merge with existing data (true, default) or replace entirely (false).",
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "required": [
+        "rowId",
+        "data"
+      ]
+    },
+    "doc": "# app.tables.update_row(row_id:, data:, merge: optional)\n\nUpdate an existing row in a data table. By default merges with existing data; set merge to false to replace entirely.\n\n**Effect:** `write`\n\n| Parameter | Type | Required | Description |\n|-----------|------|----------|-------------|\n| row_id | string | yes | The UUID of the row to update. |\n| data | object | yes | Key:value pairs for the row data. Keys can be column names (e.g. status) or column UUIDs. New columns are auto-created for unknown keys. |\n| merge | boolean | no | Merge with existing data (true, default) or replace entirely (false). |\n\n**Returns:** provider-defined JSON-compatible value.\n\n*(Maps to tool: `update_table_row`)*\nStable exact capability: `app.call(\"tables.update_table_row\", ...)`. Uses the same keywords and permissions."
+  }
+}

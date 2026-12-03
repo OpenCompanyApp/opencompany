@@ -332,6 +332,13 @@ impl<M: ScopedModel> ScopedQuery<M> {
         }
     }
 
+    /// Advance a legacy offset page without weakening the ownership filter.
+    pub(crate) fn offset(self, offset: u64) -> Self {
+        Self {
+            inner: self.inner.offset(offset),
+        }
+    }
+
     /// Load matching models.
     pub async fn get(&self) -> laravel::Result<Vec<M>> {
         self.inner.get().await

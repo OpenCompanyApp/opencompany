@@ -275,11 +275,14 @@ impl DirectTool {
         stat: &Entry,
     ) -> Result<Value, ShellError> {
         let cursor = args["cursor"].as_str();
-        let bytes = integer(args, "maxBytes", 50_000, 2_000_000).min(
+        let reply_budget = if actor.context.staged_vfs.is_some() {
+            crate::domains::code_mode::sandbox::CALLBACK_BYTES
+        } else {
             (actor.context.budgets.max_output_tokens as usize)
                 .saturating_mul(4)
-                .max(1),
-        );
+                .max(1)
+        };
+        let bytes = integer(args, "maxBytes", 50_000, 2_000_000).min(reply_budget);
         if stat
             .metadata
             .get("paged_collection")
