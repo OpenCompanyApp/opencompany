@@ -20,6 +20,8 @@ Cases are independent and in no particular order; names are for humans only.
 
 ## Re-recording
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 ```
 CALENDAR_CONFORMANCE_RECORD=1 php artisan test --filter=CalendarConformance
 ```

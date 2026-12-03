@@ -55,6 +55,8 @@ parse list; PHP never set it. The `mention` case under `markdown` in
 
 ## Regenerating
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 `RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`
 
 The recorder stops at the wire boundary, before PHP receipt writes, agent

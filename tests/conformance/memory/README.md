@@ -7,6 +7,8 @@ services (`app/Services/Memory`). The PHP services produce them in
 
 ## Running and recording
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 - Verify with `vendor/bin/phpunit tests/Feature/Conformance/MemoryConformanceTest.php`.
 - To record an intentional behaviour change, set `RECORD_MEMORY=1` for the
   same command and review the JSON diff. Verification is the default.

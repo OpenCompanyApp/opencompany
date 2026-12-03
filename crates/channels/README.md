@@ -208,6 +208,8 @@ required by each provider.
 
 ## Conformance
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 `tests/Feature/Conformance/TelegramWireTest.php` runs the existing PHP
 classifier, message/media renderers, card/approval renderers, Mini App
 verifier and Bot API service with `Http::fake`. It checks the snapshots
@@ -225,7 +227,7 @@ the recorded defects and the fixed behavior. Regenerate explicitly with
 `RECORD_DISCORD_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/DiscordWireTest.php`.
 This recorder also stops before PHP dispatch jobs and ChatBridge routing.
 
-Run each adapter's suite from `next/` with
+Run each adapter's suite from the repository root with
 `cargo test -p opencompany-channels --features telegram --locked`,
 `cargo test -p opencompany-channels --features discord --locked` and the same
 commands with `,serde_json/arbitrary_precision` added. Default features also
@@ -284,7 +286,7 @@ The two features are enabled by default. Local tests use Chatogrator
 message projections and signed RSA test vectors. Regenerate the recorded
 PHP projection with
 `RECORD_TEAMS_GOOGLE_CHAT_CONFORMANCE=1 vendor/bin/phpunit tests/Feature/Conformance/TeamsGoogleChatWireTest.php`.
-Run Rust tests from `next/` with `cargo test -p opencompany-channels --locked`
+Run Rust tests from the repository root with `cargo test -p opencompany-channels --locked`
 and `cargo test -p opencompany-channels --features serde_json/arbitrary_precision --locked`.
 
 The opt-in Teams smoke test requests an OAuth token using

@@ -1,5 +1,10 @@
 # VFS Runtime Reference
 
+> Historical PHP implementation reference. For Avok, see the
+> [VFS domain guide](../../apps/avok/src/domains/vfs/README.md) and
+> [Code Mode guide](../../apps/avok/code-docs/vfs.md).
+
+
 The runtime exposes the agent guide at `/tools/vfs.md` (same as `/tools/vfs/README.md`), worked examples at `/tools/vfs/examples.md`, and the generated reference below at `/tools/vfs/reference.md` inside the virtual filesystem.
 
 > **Direction (2026-11-02, locked; not part of the runtime contract below).** Pillar 3 of the

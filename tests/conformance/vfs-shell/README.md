@@ -7,6 +7,8 @@ exercises database-backed mounts and real policy decisions.
 
 ## Running and recording
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 - Verify with `vendor/bin/phpunit tests/Feature/Conformance/VfsShellConformanceTest.php`.
 - To record an intentional behavior change, set `RECORD_VFS_SHELL=1` for the
   same command and review the resulting JSON diff. Verification is the default.
@@ -16,7 +18,7 @@ committed JSON files and compare the results they produce.
 
 ## Rust conformance ratchet
 
-From `next/`, run `cargo test --locked -p vfs-shell --test execution
+From the repository root, run `cargo test --locked -p vfs-shell --test execution
 shell_conformance_ratchet -- --nocapture` to see the pass and failure counts
 for each command family. The runner executes every shell vector against a fresh
 in-memory filesystem and compares the recorded result, trace and effect, plus

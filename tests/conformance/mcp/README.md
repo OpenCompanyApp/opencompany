@@ -9,6 +9,8 @@ PHP counterpart to record from and are covered by the Rust integration tests in
 
 ## Running and recording
 
+The PHP recording instructions here apply to the [pre-cutover revision](https://github.com/OpenCompanyApp/opencompany/blob/3575b2ee0bbcf6a053485eb453b3512977b1e7b6/README.md).
+
 - Verify with `vendor/bin/phpunit tests/Feature/Conformance/McpConformanceTest.php`.
 - To record an intentional behavior change, set `RECORD_MCP=1` for the same command and
   review the resulting JSON diff. Verification is the default.

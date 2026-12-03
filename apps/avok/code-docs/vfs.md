@@ -145,11 +145,11 @@ Discovery files are also in the VFS: `/tools/vfs/code.json`,
 `/tools/vfs/examples.md`, `/tools/vfs/reference.md` and
 `/tools/vfs/commands.json`.
 
-<!-- BEGIN GENERATED: php artisan vfs:spec --write-docs -->
+<!-- BEGIN VFS TOOL REFERENCE -->
 
 ## Reference
 
-Generated from `app/Domain/Vfs/Spec/VfsOperationSpecRegistry.php`; edit the spec, then run `php artisan vfs:spec --write-docs`.
+For the active tool signatures and permissions, read `/tools/vfs/code.json` in the workspace VFS.
 
 | Ruby | Tool | Effect | Summary |
 |---|---|---|---|
@@ -189,4 +189,4 @@ Aliases:
 | `ambiguous_match` | old_text/search matched more than once (context.count, context.lines). Add surrounding text to make it unique or set replace_all. |
 | `internal_error` | Unexpected server error; context.correlation_id identifies the log entry. Retrying the same call is unlikely to help. |
 
-<!-- END GENERATED: vfs:spec -->
+<!-- END VFS TOOL REFERENCE -->

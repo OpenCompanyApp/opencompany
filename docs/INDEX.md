@@ -93,7 +93,7 @@ Each is a plan, not an implementation claim.
 | [wayfinder-routing.md](architecture/wayfinder-routing.md) | Historical | Former Wayfinder route/action generation and Docker build contract |
 | [vfs-agent-friendliness-audit-2026-11.md](architecture/vfs-agent-friendliness-audit-2026-11.md) | Active (dated audit) | VFS agent-friendliness and computer-coexistence audit with proposals (pillar 3) |
 | [interagent-comms.md](architecture/interagent-comms.md) | Active, partially superseded | Agent-to-agent ask/delegate/notify and delegation tracking; behaviour-mode gating superseded by the policy model |
-| [technology-decisions.md](architecture/technology-decisions.md) | Active | Stack choices: Laravel AI SDK, app-owned provider runtime, Laravel queues |
+| [technology-decisions.md](architecture/technology-decisions.md) | Active | Avok, framework-free Rust crates, Vue SPA, realtime stream, queues and self-hosting |
 | [domain-driven-design-architecture.md](architecture/domain-driven-design-architecture.md) | Active, partially superseded | Proposed DDD modular-monolith target architecture; behaviour-mode and integration-package contexts superseded |
 | [bowerbird-durable-automation-integration.md](architecture/bowerbird-durable-automation-integration.md) | Superseded | Superseded by the workload split ([bowerbird-boundary.md](planning/bowerbird-boundary.md)): OpenCompany owns business automation; Bowerbird owns software delivery and heavy durable pipelines |
 | [ai-tool-packages.md](architecture/ai-tool-packages.md) | Superseded | Earlier `ai-tool-*` package strategy; the package system is deleted (pillar 9) |
