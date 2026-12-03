@@ -33,6 +33,62 @@ use crate::{
     },
 };
 
+/// Read access to a requesting agent's own approvals under the represented
+/// principal's current channel permissions. This capability has no resolver.
+pub(crate) struct RequestedApprovals<'a> {
+    scope: &'a WorkspaceScope,
+    agent: &'a str,
+    readable: Vec<String>,
+}
+
+impl<'a> RequestedApprovals<'a> {
+    pub(crate) async fn new(
+        scope: &'a WorkspaceScope,
+        agent: &'a str,
+        represented: Option<&str>,
+    ) -> laravel::Result<Self> {
+        crate::domains::workspace_view::WorkspaceView::for_agent(scope, agent, represented).await?;
+        let readable = ChatAccess::for_agent(scope, agent, represented)
+            .await?
+            .readable_channels(None, None)
+            .await?
+            .into_iter()
+            .map(|channel| channel.id)
+            .collect();
+        Ok(Self {
+            scope,
+            agent,
+            readable,
+        })
+    }
+
+    pub(crate) async fn find(&self, id: &str, pending: bool) -> laravel::Result<RuntimeApproval> {
+        if id.is_empty() || id.chars().count() > 255 {
+            return Err(not_found());
+        }
+        repository::find_requested(self.scope, &self.readable, self.agent, pending, id)
+            .await?
+            .ok_or_else(not_found)
+    }
+
+    pub(crate) async fn page(
+        &self,
+        pending: bool,
+        limit: u64,
+        cursor: Option<&str>,
+    ) -> laravel::Result<laravel::pagination::CursorPaginator<RuntimeApproval>> {
+        repository::page_requested(
+            self.scope,
+            &self.readable,
+            self.agent,
+            pending,
+            limit,
+            cursor,
+        )
+        .await
+    }
+}
+
 /// Resolve the approval only after the current caller can see its channel.
 pub(crate) async fn visible(access: &WorkAccess<'_>, id: &str) -> laravel::Result<RuntimeApproval> {
     let record = lookup(access.scope(), id).await?;

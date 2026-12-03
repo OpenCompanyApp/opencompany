@@ -55,6 +55,16 @@ pub(crate) async fn selection(
     Ok(rows)
 }
 
+/// Browse the live definitions behind an already authorized workspace view.
+pub(crate) async fn inventory(
+    view: &super::workspace_view::WorkspaceView,
+    prefix: Option<&str>,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<laravel::pagination::CursorPaginator<Routine>> {
+    routines::vfs_page(view.scope(), prefix, limit, cursor).await
+}
+
 async fn event(
     scope: &WorkspaceScope,
     kind: &str,

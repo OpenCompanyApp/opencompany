@@ -2,6 +2,7 @@
 //! and the facade is the single audited boundary used by the shell and tools.
 
 mod agents;
+mod approvals;
 mod audit;
 mod catalog;
 mod change_set;
@@ -19,6 +20,7 @@ mod lists;
 mod mounts;
 mod php_tools;
 mod records;
+mod routines;
 mod tables;
 mod tasks;
 mod tools;

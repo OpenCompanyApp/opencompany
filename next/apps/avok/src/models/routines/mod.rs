@@ -104,6 +104,29 @@ pub async fn definitions(
         .await
 }
 
+/// VFS inventory is ordered by creation, so a runtime update cannot move
+/// a routine across a page boundary. An alias can narrow by an ID prefix.
+pub(crate) async fn vfs_page(
+    scope: &WorkspaceScope,
+    prefix: Option<&str>,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<Routine>> {
+    let mut query = scope
+        .query::<Routine>()
+        .filter(Routine::deleted_at.is_null());
+    if let Some(prefix) = prefix {
+        query = query.filter(Routine::id.like(format!("{prefix}%")));
+    }
+    query
+        .filter(Routine::created_at.is_not_null())
+        .order_by(Routine::created_at.expr().desc())
+        .order_by(Routine::id.desc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
 /// Return only plausible claims. The transaction must check each slot again.
 pub async fn due(scope: &WorkspaceScope, now: Timestamp) -> laravel::Result<Vec<Routine>> {
     scope
