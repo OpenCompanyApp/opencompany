@@ -8,7 +8,6 @@ use laravel::{
     str::Uuid,
     testing::prelude::Application,
 };
-use laravel_core::config::EnvInternals;
 use sha2::{Digest, Sha256};
 
 struct Fixture(PathBuf);

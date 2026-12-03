@@ -254,7 +254,7 @@ async fn score(
         text.split(|c: char| !c.is_ascii_digit())
             .any(|term| term.parse().ok() == Some(expected))
     };
-    let deal = |i| (i * 7 % 5, i * 5 % 3, 1000 + i * 137 % 9000);
+    let deal = |i: i64| (i * 7 % 5, i * 5 % 3, 1000 + i * 137 % 9000);
     let ok = match case {
         "table_aggregate" => {
             let won: Vec<_> = (1..=36)

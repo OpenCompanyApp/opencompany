@@ -340,8 +340,24 @@ pub(super) fn read(catalog: &Catalog<'_>, page: &str) -> String {
         function.details(&mut doc);
         doc.push('\n');
     }
+    if page == "vfs" {
+        doc.push_str(VFS_GUIDE);
+    }
     doc
 }
+
+const VFS_GUIDE: &str = r#"---
+
+## Browse and page workspace data
+
+- Use `app.vfs.ls(path: "/")` to discover available mounts.
+- Read table rows from `/tables/<table>/rows.ndjson`. Pass `next_cursor` back as `cursor:` until it is nil. Parse each line with `JSON.parse`.
+- Search document text with `app.vfs.grep(pattern: "refund", paths: ["/docs"])`. Inspect the matching paths with `app.vfs.stat`.
+- For a table update, patch `/tables/<table>/rows/by-id/<row-id>.json` with a JSON object containing `data` for the changed fields and `base` for the values you read.
+- Create a list item by writing Markdown with YAML front matter containing `title` to `/lists/<list>/new.md`.
+
+Script writes in Docs, Tables and Lists use one private view. Use VFS reads to inspect the staged result. Code Mode publishes the whole set after a successful exit and parks the full set when a human decision is required. Leave `idempotency_key` out of scripted writes. The runtime binds retry receipts to the callback slot.
+"#;
 
 fn namespace_description(namespace: &str) -> &str {
     match namespace {
@@ -390,7 +406,7 @@ pub(super) fn search(catalog: &Catalog<'_>, query: &str, limit: usize) -> String
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ToolDefinition, build, read, search};
     use serde_json::json;
 
     #[test]
