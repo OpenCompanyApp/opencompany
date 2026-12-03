@@ -135,6 +135,10 @@ impl Tool for ShellTool {
         super::audit::tool_gate(context, self.events, call, class, notice).await
     }
 
+    fn stages_code_writes(&self) -> bool {
+        true
+    }
+
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> laravel::Result<Value> {
         Err(laravel::Error::msg(
             "VFS must execute inside the tool registry.",
@@ -182,7 +186,9 @@ impl Tool for ShellTool {
         let executable: Vec<_> = definitions
             .iter()
             .filter(|definition| {
-                definition.name != "vfs_exec"
+                context.staged_vfs.is_none()
+                    && definition.name != "vfs_exec"
+                    && !definition.name.starts_with("code_")
                     && vfs_shell::reference()
                         .is_ok_and(|reference| reference.resolve(&definition.name).is_none())
             })
@@ -203,8 +209,14 @@ impl Tool for ShellTool {
                     .map_err(|error| laravel::Error::msg(error.message))?,
             )
             .map_err(|error| laravel::Error::msg(error.message))?;
-        let stored = store::session(actor.scope(), context.run.id, actor.agent).await?;
-        let first = stored.is_none();
+        // Script shell capabilities share the VFS view but never read or save
+        // the conversational shell session.
+        let stored = if context.staged_vfs.is_none() {
+            store::session(actor.scope(), context.run.id, actor.agent).await?
+        } else {
+            None
+        };
+        let first = context.staged_vfs.is_none() && stored.is_none();
         let mut session = match stored {
             Some(ciphertext) => {
                 let data = self.encryption.decrypt_string(&ciphertext)?;
@@ -291,7 +303,7 @@ impl Tool for ShellTool {
                 )
                 .await;
         }
-        if mode == ExecutionMode::Apply {
+        if context.staged_vfs.is_none() && mode == ExecutionMode::Apply {
             self.save_session(&actor, &session).await?;
         }
         Ok(output)
@@ -323,7 +335,14 @@ impl ShellTool {
         let id = changes.id;
         let items = changes.items();
         let approval_id = approval.as_ref().map(|row| row.id.clone());
-        match Box::pin(changes.publish(actor, self.events, "vfs_exec", call.review_required(), approval)).await
+        match Box::pin(changes.publish(
+            actor,
+            self.events,
+            "vfs_exec",
+            call.review_required(),
+            approval,
+        ))
+        .await
         {
             Ok(Publication::NeedsApproval(changes)) => {
                 let frozen = FrozenShell {

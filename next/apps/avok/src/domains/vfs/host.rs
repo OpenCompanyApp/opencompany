@@ -438,7 +438,10 @@ pub(super) async fn execute(
         action,
         standalone,
         tool_index: 0,
-        change_set_id: laravel::str::Uuid::new_v4(),
+        change_set_id: actor
+            .context
+            .staged_vfs
+            .map_or_else(laravel::str::Uuid::new_v4, |stage| stage.id),
         mutations: Vec::new(),
         write_failure: None,
     };
@@ -684,7 +687,11 @@ impl Run<'_, '_> {
             {
                 if execution.exit_code == 0 {
                     let mutations = std::mem::take(&mut self.mutations);
-                    changes = Some(actor.finish_staging(self.change_set_id, mutations).await);
+                    if let Some(stage) = actor.context.staged_vfs {
+                        stage.buffer(actor, "vfs_exec", "/", mutations).await;
+                    } else {
+                        changes = Some(actor.finish_staging(self.change_set_id, mutations).await);
+                    }
                 } else {
                     let error = ShellError::new(
                         "change_set_aborted",

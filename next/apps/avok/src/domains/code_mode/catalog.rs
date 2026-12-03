@@ -21,6 +21,19 @@ impl Function<'_> {
         &self.definition.name
     }
 
+    /// Shell effects follow the parsed command. A direct preview contributes
+    /// observations but no committed effect.
+    pub(super) fn mutates(&self, arguments: &Value) -> bool {
+        if self.slug() == "vfs_exec" {
+            return arguments["command"]
+                .as_str()
+                .and_then(vfs_shell::write_action)
+                .is_some()
+                && arguments["dry_run"] != true;
+        }
+        !self.read_only && arguments["dry_run"] != true
+    }
+
     /// Normalize Ruby keywords and legacy positional arguments to the exact
     /// registered JSON schema. The registry performs the final validation.
     pub(super) fn arguments(&self, args: Vec<Value>) -> Option<Value> {
@@ -43,19 +56,30 @@ impl Function<'_> {
 
     fn signature(&self, path: &str) -> String {
         let required = self.definition.parameters["required"].as_array();
-        let args = self.parameters.iter().map(|(ruby, name)| {
-            if required.is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name))) {
-                format!("{ruby}:")
-            } else {
-                format!("{ruby}: optional")
-            }
-        }).collect::<Vec<_>>().join(", ");
+        let args = self
+            .parameters
+            .iter()
+            .map(|(ruby, name)| {
+                if required
+                    .is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)))
+                {
+                    format!("{ruby}:")
+                } else {
+                    format!("{ruby}: optional")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
         format!("app.{path}({args})")
     }
 
     /// Render schema metadata as the PHP Code Mode parameter table.
     fn details(&self, doc: &mut String) {
-        let effect = if self.read_only { "read" } else { "write" };
+        let effect = match (self.slug(), self.read_only) {
+            ("vfs_exec", _) => "per_command",
+            (_, true) => "read",
+            (_, false) => "write",
+        };
         let _ = writeln!(doc, "**Effect:** `{effect}`\n");
         if self.parameters.is_empty() {
             doc.push_str("*No parameters.*\n");
@@ -65,17 +89,34 @@ impl Function<'_> {
             for (ruby, name) in &self.parameters {
                 let property = &self.definition.parameters["properties"][name];
                 let kind = property["type"].as_str().unwrap_or("value");
-                let required = required.is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)));
-                let mut description = property["description"].as_str().unwrap_or_default().replace('|', "\\|");
+                let required = required
+                    .is_some_and(|required| required.iter().any(|key| key.as_str() == Some(*name)));
+                let mut description = property["description"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .replace('|', "\\|");
                 if let Some(choices) = property["enum"].as_array() {
-                    let choices = choices.iter().map(|value| format!("`{}`", value.as_str().map_or_else(|| value.to_string(), str::to_owned))).collect::<Vec<_>>().join(", ");
+                    let choices = choices
+                        .iter()
+                        .map(|value| {
+                            format!(
+                                "`{}`",
+                                value
+                                    .as_str()
+                                    .map_or_else(|| value.to_string(), str::to_owned)
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
                     let _ = write!(description, " Values: {choices}");
                 }
                 let required = if required { "yes" } else { "no" };
                 let _ = writeln!(doc, "| {ruby} | {kind} | {required} | {description} |");
             }
         }
-        if self.slug().starts_with("vfs_") {
+        if self.slug() == "vfs_exec" {
+            doc.push_str("\n**Returns:** `object` — Keys: `ok`, `exit_code`, `stdout`, `cwd`.\n");
+        } else if self.slug().starts_with("vfs_") {
             doc.push_str("\n**Returns:** `object` — Keys: `ok`, `result`.\n");
         } else {
             doc.push_str("\n**Returns:** provider-defined JSON-compatible value.\n");
@@ -91,24 +132,33 @@ pub(super) fn build<'a>(
     read_only: impl Fn(&str) -> bool,
 ) -> laravel::Result<Catalog<'a>> {
     let vfs = &vfs_shell::reference()
-        .map_err(|error| laravel::Error::msg(error.message))?.code_catalog;
+        .map_err(|error| laravel::Error::msg(error.message))?
+        .code_catalog;
     let mut catalog = BTreeMap::new();
     for definition in definitions {
         let slug = definition.name.as_str();
-        // These are runtime surfaces themselves. Calling one recursively would
-        // discard the parent's callback budget and staging journal.
-        if slug.starts_with("code_") || slug == "vfs_exec" {
+        // Code Mode tools cannot recursively acquire another guest budget.
+        if slug.starts_with("code_") {
             continue;
         }
-        let vfs_spec = vfs["functions"].as_array().into_iter().flatten().find(|spec| spec["tool"] == slug);
-        let canonical = vfs_spec.and_then(|spec| spec["name"].as_str())
+        let vfs_spec = vfs["functions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|spec| spec["tool"] == slug);
+        let canonical = vfs_spec
+            .and_then(|spec| spec["name"].as_str())
             .and_then(|path| path.strip_prefix("app."))
             .map_or_else(|| ruby_path(slug), str::to_owned);
-        let summary = vfs_spec.and_then(|spec| spec["summary"].as_str())
+        let summary = vfs_spec
+            .and_then(|spec| spec["summary"].as_str())
             .unwrap_or_else(|| definition.description.lines().next().unwrap_or_default());
         let build = |defaults| Function {
             definition,
-            parameters: parameters(definition, vfs_spec.and_then(|spec| spec["signature"].as_str())),
+            parameters: parameters(
+                definition,
+                vfs_spec.and_then(|spec| spec["signature"].as_str()),
+            ),
             read_only: read_only(slug),
             defaults,
             summary,
@@ -117,17 +167,44 @@ pub(super) fn build<'a>(
         let (namespace, _) = canonical.rsplit_once('.').unwrap_or(("tools", slug));
         // Reserve stable exact names before inserting short forms or aliases.
         catalog.insert(format!("{namespace}.{slug}"), build(Map::new()));
-        catalog.entry(canonical.clone()).or_insert_with(|| build(Map::new()));
+        let vfs_target = slug.strip_prefix("vfs_").map(|name| format!("vfs.{name}"));
+        if let Some(path) = &vfs_target {
+            catalog
+                .entry(path.clone())
+                .or_insert_with(|| build(Map::new()));
+        }
+        catalog
+            .entry(canonical.clone())
+            .or_insert_with(|| build(Map::new()));
         if let Some(aliases) = vfs["aliases"].as_object() {
             for (alias, value) in aliases {
-                if value["target"].as_str().and_then(|target| target.strip_prefix("app.")) == Some(&canonical)
+                if value["target"]
+                    .as_str()
+                    .and_then(|target| target.strip_prefix("app."))
+                    .is_some_and(|target| {
+                        target == canonical || vfs_target.as_deref() == Some(target)
+                    })
                     && let Some(alias) = alias.strip_prefix("app.")
                 {
-                    catalog.entry(alias.to_owned()).or_insert_with(|| build(
-                        value["defaults"].as_object().cloned().unwrap_or_default(),
-                    ));
+                    catalog.entry(alias.to_owned()).or_insert_with(|| {
+                        build(value["defaults"].as_object().cloned().unwrap_or_default())
+                    });
                 }
             }
+        }
+    }
+    let collisions: Vec<_> = catalog
+        .iter()
+        .filter_map(|(path, function)| {
+            let own_path = catalog
+                .get(&function.canonical)
+                .is_some_and(|target| target.slug() == function.slug());
+            (!own_path).then(|| path.clone())
+        })
+        .collect();
+    for path in collisions {
+        if let Some(function) = catalog.get_mut(&path) {
+            function.canonical = path;
         }
     }
     Ok(catalog)
@@ -155,12 +232,30 @@ fn ruby_path(slug: &str) -> String {
     }
 }
 
-fn parameters<'a>(definition: &'a ToolDefinition, signature: Option<&str>) -> Vec<(String, &'a str)> {
-    let mut ordered: Vec<_> = definition.parameters["properties"].as_object().into_iter().flatten()
-        .map(|(key, _)| (snake_case(key), key.as_str())).collect();
-    if let Some(signature) = signature.and_then(|text| text.split_once('(')).and_then(|(_, args)| args.strip_suffix(')')) {
-        let positions: Vec<_> = signature.split(',').filter_map(|arg| arg.trim().strip_suffix(':')).collect();
-        ordered.sort_by_key(|(ruby, _)| positions.iter().position(|key| key == ruby).unwrap_or(usize::MAX));
+fn parameters<'a>(
+    definition: &'a ToolDefinition,
+    signature: Option<&str>,
+) -> Vec<(String, &'a str)> {
+    let mut ordered: Vec<_> = definition.parameters["properties"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(key, _)| (snake_case(key), key.as_str()))
+        .collect();
+    if let Some(signature) = signature
+        .and_then(|text| text.split_once('('))
+        .and_then(|(_, args)| args.strip_suffix(')'))
+    {
+        let positions: Vec<_> = signature
+            .split(',')
+            .filter_map(|arg| arg.trim().strip_suffix(':'))
+            .collect();
+        ordered.sort_by_key(|(ruby, _)| {
+            positions
+                .iter()
+                .position(|key| key == ruby)
+                .unwrap_or(usize::MAX)
+        });
     }
     ordered
 }
@@ -179,11 +274,14 @@ fn snake_case(key: &str) -> String {
 }
 
 fn namespace(path: &str) -> &str {
-    path.rsplit_once('.').map_or(path, |(namespace, _)| namespace)
+    path.rsplit_once('.')
+        .map_or(path, |(namespace, _)| namespace)
 }
 
 fn primary<'a, 'b>(catalog: &'b Catalog<'a>) -> impl Iterator<Item = (&'b str, &'b Function<'a>)> {
-    catalog.iter().filter(|(path, entry)| **path == entry.canonical)
+    catalog
+        .iter()
+        .filter(|(path, entry)| **path == entry.canonical)
         .map(|(path, entry)| (path.as_str(), entry))
 }
 
@@ -203,25 +301,42 @@ pub(super) fn read(catalog: &Catalog<'_>, page: &str) -> String {
         _ => {}
     }
     if let Some(function) = catalog.get(page) {
-        let mut doc = format!("# {}\n\n{}\n\n", function.signature(page), function.definition.description);
+        let mut doc = format!(
+            "# {}\n\n{}\n\n",
+            function.signature(page),
+            function.definition.description
+        );
         function.details(&mut doc);
         let slug = function.slug();
         let _ = write!(doc, "\n*(Maps to tool: `{slug}`)*");
         let exact = format!("{}.{slug}", namespace(page));
         if exact != page {
-            let _ = write!(doc, "\nStable exact capability: `app.call(\"{exact}\", ...)`. Uses the same keywords and permissions.");
+            let _ = write!(
+                doc,
+                "\nStable exact capability: `app.call(\"{exact}\", ...)`. Uses the same keywords and permissions."
+            );
         }
         return doc;
     }
-    let mut matching = catalog.iter().filter(|(path, _)| namespace(path) == page).peekable();
+    let mut matching = catalog
+        .iter()
+        .filter(|(path, _)| namespace(path) == page)
+        .peekable();
     if matching.peek().is_none() {
-        return format!("Page '{page}' not found. Use code_read_doc(page: \"overview\") for available pages.");
+        return format!(
+            "Page '{page}' not found. Use code_read_doc(page: \"overview\") for available pages."
+        );
     }
     let mut doc = format!("# app.{page} — {}\n\n", namespace_description(page));
-    for (path, function) in matching.filter(|(path, function)| {
-        **path == function.canonical || !function.defaults.is_empty()
-    }) {
-        let _ = writeln!(doc, "## {}\n\n{}\n", function.signature(path), function.summary);
+    for (path, function) in matching
+        .filter(|(path, function)| **path == function.canonical || !function.defaults.is_empty())
+    {
+        let _ = writeln!(
+            doc,
+            "## {}\n\n{}\n",
+            function.signature(path),
+            function.summary
+        );
         function.details(&mut doc);
         doc.push('\n');
     }
@@ -263,7 +378,52 @@ pub(super) fn search(catalog: &Catalog<'_>, query: &str, limit: usize) -> String
     }
     let mut doc = format!("Found {} result(s) for '{query}':\n\n", results.len());
     for (_, path, function) in results {
-        let _ = writeln!(doc, "**{}** — {}\n", function.signature(path), function.summary);
+        let _ = writeln!(
+            doc,
+            "**{}** — {}\n",
+            function.signature(path),
+            function.summary
+        );
     }
     doc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn vfs_specs_supply_alias_defaults_and_ruby_keyword_spelling() {
+        let reference = vfs_shell::reference().expect("bundled VFS specs");
+        let definitions: Vec<_> = ["vfs_read", "vfs_rg", "vfs_exec"]
+            .into_iter()
+            .map(|name| {
+                let descriptor = &reference.tools[name];
+                ToolDefinition {
+                    name: name.into(),
+                    description: descriptor["description"]
+                        .as_str()
+                        .expect("tool descriptor")
+                        .into(),
+                    parameters: descriptor["schema"].clone(),
+                }
+            })
+            .collect();
+        let catalog = build(&definitions, |_| true).expect("authorized catalog");
+        assert_eq!(
+            catalog["vfs.cat"].arguments(vec![json!({"path": "/docs", "max_bytes": 64})]),
+            Some(json!({"path": "/docs", "maxBytes": 64, "raw": true}))
+        );
+        assert_eq!(
+            catalog["vfs.grep"].arguments(vec![json!({"pattern": "refund"})]),
+            Some(json!({"pattern": "refund", "regex": false}))
+        );
+        assert_eq!(catalog["vfs.shell"].slug(), catalog["vfs.exec"].slug());
+        let doc = read(&catalog, "app.vfs.read");
+        assert!(doc.starts_with("# app.vfs.read(path:"));
+        assert!(doc.contains("| max_bytes | integer | no |"));
+        assert!(doc.contains("*(Maps to tool: `vfs_read`)*"));
+        assert!(search(&catalog, "rg", 2).contains("app.vfs.rg"));
+    }
 }

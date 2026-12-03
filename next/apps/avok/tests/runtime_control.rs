@@ -1,5 +1,7 @@
 //! Exercise durable run admission and control through the scoped repository.
 
+#[path = "support/code_mode_eval.rs"]
+mod code_mode_eval;
 #[path = "support/openapi.rs"]
 mod openapi;
 mod support;
@@ -487,7 +489,7 @@ mod loop_tests {
         }
     }
 
-    struct FakeGovernance;
+    pub(super) struct FakeGovernance;
 
     #[async_trait]
     impl ToolPolicy for FakeGovernance {
@@ -502,7 +504,7 @@ mod loop_tests {
     }
 
     #[derive(Default)]
-    struct CaptureDeltas {
+    pub(super) struct CaptureDeltas {
         text: AtomicUsize,
         reasoning: AtomicUsize,
     }
@@ -516,11 +518,280 @@ mod loop_tests {
         }
     }
 
-    fn failure(error: TurnFailure) -> laravel::Error {
+    pub(super) fn failure(error: TurnFailure) -> laravel::Error {
         match error {
             TurnFailure::Runtime(error) => error,
             TurnFailure::Provider(error) => error.into(),
         }
+    }
+
+    /// Stream one (or several discovered) authored Ruby test calls through
+    /// the provider entry point and capture the model-visible results.
+    struct RubyProvider {
+        source: String,
+        output: std::sync::Mutex<Value>,
+    }
+
+    #[async_trait]
+    impl TurnProvider for RubyProvider {
+        fn identity(&self) -> TurnIdentity<'_> {
+            TurnIdentity {
+                requested_provider: "fixture",
+                requested_model: "fixture",
+                resolved_provider: "fixture",
+                resolved_model: "fixture",
+            }
+        }
+
+        fn output_limit(&self) -> u32 {
+            500
+        }
+
+        fn supports_tools(&self) -> bool {
+            true
+        }
+
+        fn estimate(&self, _: Usage) -> Option<f64> {
+            None
+        }
+
+        async fn turn(&self, request: &ChatRequest) -> Result<ProviderTurn, AiError> {
+            let (event, reason) = if let Some(Message::Tool { results }) = request.messages.last() {
+                *self.output.lock().expect("capture") = results[0].output["data"].clone();
+                (
+                    Event::TextDelta {
+                        index: 0,
+                        delta: "Done.".into(),
+                    },
+                    StopReason::Stop,
+                )
+            } else {
+                assert!(
+                    request
+                        .tools
+                        .iter()
+                        .any(|tool| tool.name == "code_read_doc")
+                );
+                (
+                    Event::ToolCallEnd {
+                        index: 0,
+                        call: ToolCall {
+                            id: "agent-code".into(),
+                            name: "code_exec".into(),
+                            arguments: json!({"code": self.source}),
+                            signature: None,
+                        },
+                    },
+                    StopReason::ToolCalls,
+                )
+            };
+            let events = [event, Event::Stop { reason }];
+            Ok(ProviderTurn::Streaming(Box::pin(
+                futures_util::stream::iter(events.into_iter().map(Ok)),
+            )))
+        }
+    }
+
+    #[laravel::test]
+    async fn code_callbacks_see_drafts_and_publish_one_change_set(
+        app: Application,
+    ) -> laravel::Result<()> {
+        ruby_overlay(app, RubyCase::Publish).await
+    }
+
+    #[laravel::test]
+    async fn denied_code_callback_aborts_drafts_even_when_ruby_rescues(
+        app: Application,
+    ) -> laravel::Result<()> {
+        ruby_overlay(app, RubyCase::Foreign).await
+    }
+
+    #[laravel::test]
+    async fn code_writes_park_one_exact_change_set_for_human_review(
+        app: Application,
+    ) -> laravel::Result<()> {
+        ruby_overlay(app, RubyCase::Review).await
+    }
+
+    #[cfg(target_os = "linux")]
+    #[laravel::test(app = crash_fixture::app)]
+    async fn completed_code_callback_replays_after_guest_crash(
+        app: Application,
+    ) -> laravel::Result<()> {
+        ruby_overlay(app, RubyCase::Restart).await
+    }
+
+    #[cfg(target_os = "linux")]
+    #[path = "crash_fixture.rs"]
+    mod crash_fixture;
+
+    #[derive(Clone, Copy)]
+    enum RubyCase {
+        Publish,
+        Foreign,
+        Review,
+        #[cfg(target_os = "linux")]
+        Restart,
+    }
+
+    /// The normal agent turn registers real tools; the other workspace has
+    /// its own document so a mistaken unscoped resolution would mutate it.
+    async fn ruby_overlay(app: Application, case: RubyCase) -> laravel::Result<()> {
+        use app::domains::{code_mode, events::EventLog, vfs::register_tools};
+        use laravel::testing::MakesHttpRequests;
+
+        if std::env::var_os("RUBY_ENGINE_BINARY").is_none() {
+            return Ok(());
+        }
+        let (scope, foreign, task, _) = fixtures().await?;
+        let workspace = scope.id();
+        let other = foreign.id();
+        laravel::db::query!(
+            "INSERT INTO documents (id, workspace_id, title, content, author_id, parent_id, is_folder)
+             VALUES ('ruby-folder', {workspace}, 'Knowledge', '', 'runtime-human', NULL, true),
+                    ('ruby-local-note', {workspace}, 'Local', 'Original', 'runtime-human', 'ruby-folder', false),
+                    ('ruby-foreign-note', {other}, 'Foreign', 'Private', 'runtime-human', NULL, false)"
+        ).statement().await?;
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+             VALUES ('ruby-folder-grant', 'runtime-agent', 'folder', 'ruby-folder', 'allow', false)"
+        ).statement().await?;
+        if matches!(case, RubyCase::Review) {
+            laravel::db::query!(
+                "UPDATE workspace_members SET role = 'approver'
+                 WHERE workspace_id = {workspace} AND user_id = 'runtime-human'"
+            )
+            .statement()
+            .await?;
+            laravel::db::query!(
+                "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission, requires_approval)
+                 VALUES ('ruby-gated', 'runtime-agent', 'tool', 'vfs_write', 'allow', true)"
+            ).statement().await?;
+        }
+        let source = if matches!(case, RubyCase::Foreign) {
+            "app.vfs.write(path: '/docs/by-id/ruby-local-note', content: 'Staged', mode: 'append')
+             begin
+               app.vfs.write(path: '/docs/by-id/ruby-foreign-note', content: 'Bad', mode: 'overwrite')
+             rescue
+             end
+             42"
+        } else {
+            "app.vfs.write(path: '/docs/by-id/ruby-local-note', content: 'Draft', mode: 'append')
+             app.vfs.shell(command: \"printf Complete >> /docs/by-id/ruby-local-note\")
+             app.vfs.cat(path: '/docs/by-id/ruby-local-note')[:result][:content]"
+        };
+        let provider = RubyProvider {
+            source: source.into(),
+            output: Value::Null.into(),
+        };
+        let run = runtime::ensure_run(&scope, task, RunKind::AssignedTask, Uuid::new_v4()).await?;
+        let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+            panic!("initial admission")
+        };
+        let key = Encrypter::from_config(&App {
+            key: Some(Encrypter::generate_key(Cipher::Aes256Cbc)),
+            ..App::default()
+        })?;
+        let mut registry = ToolRegistry::new(scope);
+        register_tools(&mut registry, EventLog::default(), key.clone())?;
+        code_mode::register(&mut registry, EventLog::default(), key.clone())?;
+        let runner = TurnLoop {
+            provider: &provider,
+            tools: &registry,
+            policy: &FakeGovernance,
+            approvals: &WorkApprovalHook,
+            deltas: &CaptureDeltas::default(),
+            encrypter: &key,
+            budgets: RunBudgets {
+                max_steps: 8,
+                max_output_tokens: 500,
+                max_delegation_depth: 2,
+            },
+        };
+        let frame = ChatRequest::new("fixture", vec![Message::user("Work on the documents.")]);
+        let outcome = runner
+            .execute(&scope, lease, frame.clone())
+            .await
+            .map_err(failure)?;
+        if matches!(case, RubyCase::Review) {
+            let TurnOutcome::Parked(ids) = outcome else {
+                panic!("one staged set should wait for review")
+            };
+            assert_eq!(ids.len(), 1);
+            let approval = ids[0].to_string();
+            assert!(
+                foreign
+                    .find::<runtime::RuntimeApproval>(approval.clone())
+                    .await?
+                    .is_none()
+            );
+            let saved = scope
+                .find::<runtime::RuntimeApproval>(approval.clone())
+                .await?
+                .expect("approval");
+            assert_eq!(
+                saved.tool_execution_context.unwrap()["vfs_change_set"]["items"]
+                    .as_array()
+                    .unwrap()
+                    .len(),
+                2
+            );
+            let row = laravel::db::query!(
+                "SELECT content FROM documents WHERE workspace_id = {workspace} AND id = 'ruby-local-note'"
+            ).select_one().await?.expect("fixture row");
+            assert_eq!(row.try_get::<String>("content")?, "Original");
+            assert!(
+                runtime::settle(&scope, lease, RunState::Waiting, Some("approval_required"))
+                    .await?
+            );
+            let path = format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide");
+            app.post(&path)
+                .with_session(app::testing::acting_as("runtime-human"))
+                .with_session(json!({"_token": "ruby-xsrf"}))
+                .header("x-xsrf-token", "ruby-xsrf")
+                .json(json!({"decision": "approved"}))
+                .await
+                .assert_status(200);
+            let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
+                panic!("approved admission")
+            };
+            let TurnOutcome::Ready(_) = runner
+                .execute(&scope, lease, frame)
+                .await
+                .map_err(failure)?
+            else {
+                panic!("approved batch must resume");
+            };
+        } else {
+            assert!(matches!(outcome, TurnOutcome::Ready(_)));
+        }
+        let output = provider.output.into_inner().expect("Code Mode result");
+        let row = laravel::db::query!(
+            "SELECT
+                (SELECT content FROM documents WHERE workspace_id = {workspace} AND id = 'ruby-local-note') AS local,
+                (SELECT content FROM documents WHERE workspace_id = {other} AND id = 'ruby-foreign-note') AS foreign,
+                (SELECT count(*) FROM workspace_events WHERE workspace_id = {workspace} AND run_id = {run}
+                    AND type = 'vfs.change_set.applied') AS sets,
+                (SELECT count(*) FROM workspace_events WHERE workspace_id = {workspace} AND run_id = {run}
+                    AND type = 'runtime.code.callback' AND payload->'callback'->>'disposition' = 'denied') AS denials"
+        ).select_one().await?.expect("fixture row");
+        assert_eq!(row.try_get::<String>("foreign")?, "Private");
+        if matches!(case, RubyCase::Foreign) {
+            assert_eq!(output["effect_status"], "aborted", "{output}");
+            assert_eq!(output["callbacks"][0]["disposition"], "staged", "{output}");
+            assert!(output["callbacks"][1]["reason"].is_string(), "{output}");
+            assert_eq!(row.try_get::<String>("local")?, "Original");
+            assert_eq!(row.try_get::<i64>("sets")?, 0);
+            assert_eq!(row.try_get::<i64>("denials")?, 1);
+        } else {
+            assert!(output["error"].is_null(), "{output}");
+            assert_eq!(output["callbacks"].as_array().unwrap().len(), 3);
+            let content = row.try_get::<String>("local")?;
+            assert_eq!(content, "OriginalDraftComplete");
+            assert_eq!(output["result"], content);
+            assert_eq!(row.try_get::<i64>("sets")?, 1);
+        }
+        Ok(())
     }
 
     /// Fake streaming provider that sends the real VFS tool and checks its

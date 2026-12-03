@@ -5,9 +5,9 @@ mod agents;
 mod audit;
 mod catalog;
 mod change_set;
-mod code;
 mod changes;
 mod channels;
+mod code;
 mod direct;
 mod docs;
 mod host;
@@ -18,8 +18,8 @@ mod tables;
 mod tools;
 mod workspace;
 
-pub use tools::register_tools;
 pub(crate) use code::CodeStage;
+pub use tools::register_tools;
 
 use crate::{domains::runtime::tools::ToolContext, models::workspace_scope::WorkspaceScope};
 use std::{collections::BTreeMap, sync::Arc};
@@ -217,7 +217,9 @@ impl Overlay {
     fn new(scope: &WorkspaceScope, tracking: bool) -> Self {
         Self {
             record_drafts: tracking.then(Default::default),
-            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(scope, tracking)),
+            drafts: tokio::sync::Mutex::new(crate::domains::docs::overlay::Drafts::new(
+                scope, tracking,
+            )),
             tools: Default::default(),
         }
     }

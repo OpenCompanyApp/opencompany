@@ -493,30 +493,39 @@ impl DirectTool {
                     "Code Mode uses the runtime callback slot for replay. Omit idempotency_key.",
                 )))
             } else {
-                stage.write(actor, mounts, &self.definition.name, &path, &operation, mode).await
+                stage
+                    .write(
+                        actor,
+                        mounts,
+                        &self.definition.name,
+                        &path,
+                        &operation,
+                        mode,
+                    )
+                    .await
             }
         } else {
             match args["idempotency_key"]
-            .as_str()
-            .filter(|_| mode == ExecutionMode::Apply)
-        {
-            Some(key) => {
-                self.remember(actor, mounts, &path, &operation, class, key, args)
-                    .await
-            }
-            None => host::apply_write(
-                actor,
-                mounts,
-                self.events,
-                &path,
-                &operation,
-                mode,
-                class,
-                None,
-                None,
-            )
-            .await
-            .map(|applied| applied.output),
+                .as_str()
+                .filter(|_| mode == ExecutionMode::Apply)
+            {
+                Some(key) => {
+                    self.remember(actor, mounts, &path, &operation, class, key, args)
+                        .await
+                }
+                None => host::apply_write(
+                    actor,
+                    mounts,
+                    self.events,
+                    &path,
+                    &operation,
+                    mode,
+                    class,
+                    None,
+                    None,
+                )
+                .await
+                .map(|applied| applied.output),
             }
         };
         if let Err(error) = &result

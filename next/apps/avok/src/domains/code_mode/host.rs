@@ -56,7 +56,10 @@ impl<'a> Host<'a> {
         source: &str,
     ) -> Self {
         Self {
-            context, call, catalog, events,
+            context,
+            call,
+            catalog,
+            events,
             stage: CodeStage::new(context),
             id: call.code_execution_id(),
             source_digest: hex::encode(Sha256::digest(source.as_bytes())),
@@ -69,9 +72,24 @@ impl<'a> Host<'a> {
     pub(super) async fn execute(&self, client: &Client, source: String, validate: bool) -> Value {
         let start = Instant::now();
         let deadline = start + sandbox::EXECUTION_BUDGET;
-        let request = || sandbox::request(&self.id, source.clone(), validate, self.catalog.keys().cloned().collect());
+        let request = || {
+            sandbox::request(
+                &self.id,
+                source.clone(),
+                validate,
+                self.catalog.keys().cloned().collect(),
+            )
+        };
         let mut outcome = sandbox::execute(client, request(), self, deadline).await;
-        if matches!(outcome, Err(ClientError::Io(_))) && self.restart().await {
+        let interrupted = matches!(outcome, Err(ClientError::Io(_)))
+            || outcome.as_ref().is_ok_and(|execution| {
+                execution
+                    .completion
+                    .error
+                    .as_ref()
+                    .is_some_and(|error| error.kind == "guest_terminated")
+            });
+        if interrupted && self.restart().await {
             outcome = sandbox::execute(client, request(), self, deadline).await;
         }
         let progress = self.progress.lock().await;
@@ -109,42 +127,63 @@ impl<'a> Host<'a> {
         let Some(arguments) = function.arguments(args) else {
             return (failed(index, slug, "invalid_arguments"), Value::Null);
         };
+        let mutates = function.mutates(&arguments);
         let call = ToolCall {
             id: String::new(),
             name: slug.into(),
             arguments,
             signature: None,
         };
-        let result = tokio::time::timeout(sandbox::CALLBACK_BUDGET,
-            self.call.invoke_code(index, call, &self.stage)).await;
+        let result = tokio::time::timeout(
+            sandbox::CALLBACK_BUDGET,
+            self.call.invoke_code(index, call, &self.stage),
+        )
+        .await;
         let reply = match result {
             Ok(Ok(Invocation::Result(result))) if result.is_error => {
                 let reason = result.output["error"].as_str().unwrap_or("tool_rejected");
                 return (failed(index, slug, reason), Value::Null);
             }
             Ok(Ok(Invocation::Result(result))) => result.output,
-            Ok(Ok(Invocation::Inactive)) => return (failed(index, slug, "run_inactive"), Value::Null),
-            Ok(Ok(Invocation::Parked(_))) => return (failed(index, slug, "approval_required"), Value::Null),
+            Ok(Ok(Invocation::Inactive)) => {
+                return (failed(index, slug, "run_inactive"), Value::Null);
+            }
+            Ok(Ok(Invocation::Parked(_))) => {
+                return (failed(index, slug, "approval_required"), Value::Null);
+            }
             Ok(Err(_)) => return (failed(index, slug, "callback_outcome_unknown"), Value::Null),
             Err(_) => return (failed(index, slug, "callback_time_exceeded"), Value::Null),
         };
         let reply = if slug.starts_with("vfs_") {
             if reply["ok"] == false {
-                let reason = reply["error"]["code"].as_str().unwrap_or("vfs_operation_failed");
+                let reason = reply["error"]["code"]
+                    .as_str()
+                    .unwrap_or("vfs_operation_failed");
                 return (failed(index, slug, reason), Value::Null);
             }
-            json!({"ok": true, "result": reply})
+            if slug == "vfs_exec" {
+                reply
+            } else {
+                json!({"ok": true, "result": reply})
+            }
         } else {
             reply
         };
         if serde_json::to_vec(&reply).map_or(true, |bytes| bytes.len() > sandbox::CALLBACK_BYTES) {
-            return (failed(index, slug, "callback_result_too_large"), Value::Null);
+            return (
+                failed(index, slug, "callback_result_too_large"),
+                Value::Null,
+            );
         }
-        (Receipt {
-            sequence: index, tool: slug.into(),
-            disposition: if function.read_only { "succeeded" } else { "staged" },
-            reason: None,
-        }, reply)
+        (
+            Receipt {
+                sequence: index,
+                tool: slug.into(),
+                disposition: if mutates { "staged" } else { "succeeded" },
+                reason: None,
+            },
+            reply,
+        )
     }
 
     /// Store a stable, digest-only receipt independent of the tentative VFS
@@ -154,7 +193,10 @@ impl<'a> Host<'a> {
         let mut event = EventEnvelope::new(
             "runtime.code.callback".parse()?,
             "runtime".parse()?,
-            Actor { kind: ActorType::Agent, id: run.agent_id.as_deref().map(str::parse).transpose()? },
+            Actor {
+                kind: ActorType::Agent,
+                id: run.agent_id.as_deref().map(str::parse).transpose()?,
+            },
             EventAudience::Internal,
         );
         event.run_id = Some(run.id);
@@ -163,15 +205,23 @@ impl<'a> Host<'a> {
             u32::try_from(run.causality_depth).unwrap_or_default(),
             None,
         );
-        event.idempotency_key = Some(format!("{}-callback-{}-{}", self.id, receipt.sequence, receipt.disposition));
+        event.idempotency_key = Some(format!(
+            "{}-callback-{}-{}",
+            self.id, receipt.sequence, receipt.disposition
+        ));
         event.payload = Some(json!({
             "execution_id": self.id, "source_digest": self.source_digest,
             "callback": receipt,
         }));
-        self.context.scope.serialize(async || {
-            self.events.append_current(self.context.scope, event).await?;
-            Ok(())
-        }).await
+        self.context
+            .scope
+            .serialize(async || {
+                self.events
+                    .append_current(self.context.scope, event)
+                    .await?;
+                Ok(())
+            })
+            .await
     }
 }
 
@@ -180,7 +230,10 @@ impl AsyncHost for Host<'_> {
         let index = {
             let mut state = self.progress.lock().await;
             if state.failure.is_some() {
-                return Err(HostError::diagnostic("callback_failed", "A prior callback stopped this execution."));
+                return Err(HostError::diagnostic(
+                    "callback_failed",
+                    "A prior callback stopped this execution.",
+                ));
             }
             state.next += 1;
             state.next
@@ -190,7 +243,10 @@ impl AsyncHost for Host<'_> {
         let mut state = self.progress.lock().await;
         if !recorded {
             state.failure = Some("callback_receipt_unavailable".into());
-            return Err(HostError::diagnostic("callback_failed", "The callback receipt could not be recorded."));
+            return Err(HostError::diagnostic(
+                "callback_failed",
+                "The callback receipt could not be recorded.",
+            ));
         }
         if let Some(reason) = &receipt.reason {
             state.failure = Some(reason.clone());
@@ -212,7 +268,8 @@ impl AsyncHost for Host<'_> {
 
 fn failed(sequence: i32, tool: &str, reason: &str) -> Receipt {
     Receipt {
-        sequence, tool: tool.into(),
+        sequence,
+        tool: tool.into(),
         disposition: if reason == "callback_outcome_unknown" || reason == "callback_time_exceeded" {
             "unknown"
         } else {
@@ -224,7 +281,12 @@ fn failed(sequence: i32, tool: &str, reason: &str) -> Receipt {
 
 /// Keep agent-visible output bounded and structured. The runtime wraps the
 /// whole result as untrusted data before adding it to the model conversation.
-fn render(id: &str, outcome: Result<Execution, ClientError>, start: Instant, validate: bool) -> Value {
+fn render(
+    id: &str,
+    outcome: Result<Execution, ClientError>,
+    start: Instant,
+    validate: bool,
+) -> Value {
     let (result, console, error, cpu) = match outcome {
         Ok(execution) => (
             execution.completion.result,

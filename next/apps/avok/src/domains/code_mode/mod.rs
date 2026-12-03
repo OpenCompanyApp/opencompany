@@ -11,7 +11,7 @@ mod host;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use laravel::{crypt::Encrypter, Result};
+use laravel::{Result, crypt::Encrypter};
 use opencompany_authz::policy::ActionClass;
 use serde_json::{Value, json};
 
@@ -28,13 +28,21 @@ use spec::Operation;
 
 /// Expose the three Code Mode operations through the same provider registry
 /// as direct tools. Each application run gets its own permission snapshot.
-pub(crate) fn register(
+pub fn register(
     registry: &mut ToolRegistry,
     events: EventLog,
     encryption: Encrypter,
 ) -> Result<()> {
-    for operation in [Operation::Execute, Operation::ReadDoc, Operation::SearchDocs] {
-        registry.register(Arc::new(CodeTool { operation, events, encryption: encryption.clone() }))?;
+    for operation in [
+        Operation::Execute,
+        Operation::ReadDoc,
+        Operation::SearchDocs,
+    ] {
+        registry.register(Arc::new(CodeTool {
+            operation,
+            events,
+            encryption: encryption.clone(),
+        }))?;
     }
     Ok(())
 }
@@ -63,7 +71,9 @@ impl Tool for CodeTool {
     }
 
     async fn execute(&self, _: &ToolContext<'_>, _: Value) -> Result<Value> {
-        Err(laravel::Error::msg("Code Mode must execute inside the tool registry."))
+        Err(laravel::Error::msg(
+            "Code Mode must execute inside the tool registry.",
+        ))
     }
 
     async fn execute_registered(
@@ -78,9 +88,12 @@ impl Tool for CodeTool {
                 let definitions = call.discover().await?;
                 let catalog = catalog::build(&definitions, |slug| call.read_only(slug))?;
                 let result = match operation {
-                    Operation::ReadDoc => catalog::read(&catalog, args["page"].as_str().unwrap_or_default()),
+                    Operation::ReadDoc => {
+                        catalog::read(&catalog, args["page"].as_str().unwrap_or_default())
+                    }
                     Operation::SearchDocs => catalog::search(
-                        &catalog, args["query"].as_str().unwrap_or_default(),
+                        &catalog,
+                        args["query"].as_str().unwrap_or_default(),
                         args["limit"].as_u64().unwrap_or(10).min(100) as usize,
                     ),
                     Operation::Execute => String::new(),
@@ -94,30 +107,58 @@ impl Tool for CodeTool {
 impl CodeTool {
     /// A pending card contains the exact frozen batch. A resumed run starts
     /// no guest and cannot reinterpret the source or acquire new effects.
-    async fn execute_code(&self, context: &ToolContext<'_>, args: Value, call: &RegistryCall<'_>) -> Result<Value> {
+    async fn execute_code(
+        &self,
+        context: &ToolContext<'_>,
+        args: Value,
+        call: &RegistryCall<'_>,
+    ) -> Result<Value> {
         if let Some(approval) = call.approved_change_set().await? {
-            return Box::pin(CodeStage::resume(context, self.events, &self.encryption, call, approval)).await;
+            return Box::pin(CodeStage::resume(
+                context,
+                self.events,
+                &self.encryption,
+                call,
+                approval,
+            ))
+            .await;
         }
         let source = args["code"].as_str().unwrap_or_default();
         if source.trim().is_empty() {
-            return Ok(json!({"error": {"code": "invalid_source", "message": "Provide a Ruby script to validate or execute."}}));
+            return Ok(
+                json!({"error": {"code": "invalid_source", "message": "Provide a Ruby script to validate or execute."}}),
+            );
         }
         let validate = match args["mode"].as_str().unwrap_or("execute") {
             "validate" => true,
             "execute" => false,
-            _ => return Ok(json!({"error": {"code": "invalid_mode", "message": "Use validate or execute."}})),
+            _ => {
+                return Ok(
+                    json!({"error": {"code": "invalid_mode", "message": "Use validate or execute."}}),
+                );
+            }
         };
         let engine = laravel::resolve::<Code>().await?;
         let Ok((client, _)) = engine.verified().await else {
-            return Ok(json!({"error": {"code": "engine_unavailable", "message": "The configured Ruby engine is unavailable."}}));
+            return Ok(
+                json!({"error": {"code": "engine_unavailable", "message": "The configured Ruby engine is unavailable."}}),
+            );
         };
-        let definitions = if validate { Vec::new() } else { call.discover().await? };
+        let definitions = if validate {
+            Vec::new()
+        } else {
+            call.discover().await?
+        };
         let catalog = catalog::build(&definitions, |slug| call.read_only(slug))?;
         let host = host::Host::new(context, call, &catalog, self.events, source);
         let output = host.execute(&client, source.into(), validate).await;
         if validate || !output["error"].is_null() {
             return Ok(output);
         }
-        Box::pin(host.stage.finish(context, self.events, &self.encryption, call, output)).await
+        Box::pin(
+            host.stage
+                .finish(context, self.events, &self.encryption, call, output),
+        )
+        .await
     }
 }

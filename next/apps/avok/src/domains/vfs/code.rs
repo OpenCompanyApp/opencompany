@@ -29,7 +29,7 @@ use super::{
 /// restarts. A callback can read earlier drafts but cannot publish them.
 pub(crate) struct CodeStage {
     pub(super) overlay: Arc<Overlay>,
-    id: Uuid,
+    pub(super) id: Uuid,
     mutations: Mutex<Vec<EventEnvelope>>,
     review: Mutex<bool>,
 }
@@ -61,23 +61,43 @@ impl CodeStage {
         {
             return Err(laravel::Error::new(403, not_writable(path)));
         }
-        let (applied, event) = Box::pin(prepare_write(actor, mounts, WriteInput {
-            path,
-            operation,
-            mode,
-            class: actor.context.authorized_class().as_str(),
-            item_key: None,
-            audit_key: None,
-            change_set_id: Some(self.id),
-        })).await?;
+        let (applied, event) = Box::pin(prepare_write(
+            actor,
+            mounts,
+            WriteInput {
+                path,
+                operation,
+                mode,
+                class: actor.context.authorized_class().as_str(),
+                item_key: None,
+                audit_key: None,
+                change_set_id: Some(self.id),
+            },
+        ))
+        .await?;
         if let Some(event) = event {
-            // Preserve a direct callback's explicit deny on publication and
-            // accumulate deferred approval without handing consent to Ruby.
-            actor.tools.lock().await.insert(name.to_owned(), path.to_owned());
-            *self.review.lock().await |= actor.context.review_required();
-            self.mutations.lock().await.push(event);
+            self.buffer(actor, name, path, vec![event]).await;
         }
         Ok(applied.output)
+    }
+
+    /// Keep a successful shell or direct mutation in this private batch.
+    pub(super) async fn buffer(
+        &self,
+        actor: &Binding<'_>,
+        name: &str,
+        path: &str,
+        events: Vec<EventEnvelope>,
+    ) {
+        // Preserve the callback's explicit deny on publication and accumulate
+        // deferred approval without handing consent to Ruby.
+        actor
+            .tools
+            .lock()
+            .await
+            .insert(name.to_owned(), path.to_owned());
+        *self.review.lock().await |= actor.context.review_required();
+        self.mutations.lock().await.extend(events);
     }
 
     /// Freeze only after a clean guest exit. An empty set has no publication.
@@ -93,13 +113,22 @@ impl CodeStage {
         if mutations.is_empty() {
             return Ok(output);
         }
-        let mut actor = Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
+        let mut actor =
+            Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
         actor.overlay = self.overlay;
         let frozen = FrozenCode {
             changes: actor.finish_staging(self.id, mutations).await,
             output,
         };
-        Box::pin(publish(&actor, encryption, call, frozen, self.review.into_inner(), None)).await
+        Box::pin(publish(
+            &actor,
+            encryption,
+            call,
+            frozen,
+            self.review.into_inner(),
+            None,
+        ))
+        .await
     }
 
     /// Resume the exact approved journal without starting Ruby or replaying reads.
@@ -111,13 +140,24 @@ impl CodeStage {
         approval: RuntimeApproval,
     ) -> Result<Value> {
         let card = approval.change_set().ok_or_else(|| laravel::abort(404))?;
-        let ciphertext = card["ciphertext"].as_str().ok_or_else(|| laravel::abort(404))?;
+        let ciphertext = card["ciphertext"]
+            .as_str()
+            .ok_or_else(|| laravel::abort(404))?;
         let frozen: FrozenCode = serde_json::from_str(&encryption.decrypt_string(ciphertext)?)?;
         if card["id"].as_str() != Some(frozen.changes.id.to_string().as_str()) {
             return Err(laravel::abort(403));
         }
-        let actor = Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
-        Box::pin(publish(&actor, encryption, call, frozen, false, Some(approval))).await
+        let actor =
+            Binding::new(context, events, true).map_err(|error| laravel::Error::new(403, error))?;
+        Box::pin(publish(
+            &actor,
+            encryption,
+            call,
+            frozen,
+            false,
+            Some(approval),
+        ))
+        .await
     }
 }
 
@@ -137,22 +177,36 @@ async fn publish(
     review: bool,
     approval: Option<RuntimeApproval>,
 ) -> Result<Value> {
-    let FrozenCode { changes, mut output } = frozen;
+    let FrozenCode {
+        changes,
+        mut output,
+    } = frozen;
     let id = changes.id;
     let items = changes.items();
     let approval_id = approval.as_ref().map(|approval| approval.id.clone());
-    match Box::pin(changes.publish(actor, actor.events, "code_exec", review || call.review_required(), approval)).await {
+    match Box::pin(changes.publish(
+        actor,
+        actor.events,
+        "code_exec",
+        review || call.review_required(),
+        approval,
+    ))
+    .await
+    {
         Ok(Publication::NeedsApproval(changes)) => {
             let ciphertext = encryption.encrypt_string(&serde_json::to_string(&FrozenCode {
                 changes: *changes,
                 output,
             })?)?;
-            let approval = call.park_change_set(json!({
-                "id": id, "items": items, "ciphertext": ciphertext,
-            })).await?;
+            let approval = call
+                .park_change_set(json!({
+                    "id": id, "items": items, "ciphertext": ciphertext,
+                }))
+                .await?;
             Err(laravel::Error::new(422, ParkedTool::ChangeSet(approval)))
         }
         Ok(Publication::Applied(receipt)) => {
+            output["effect_status"] = json!("applied");
             output["change_set"] = receipt;
             Ok(output)
         }
@@ -163,16 +217,23 @@ async fn publish(
             audit.failure(actor, "commit", "/", Instant::now(), None, &error)?;
             audit.flush(actor.scope(), actor.events).await?;
             if let Some(approval) = approval_id {
-                actor.scope().serialize(async || {
-                    if !actor.context.checkpoint().await? {
-                        return Err(laravel::Error::msg("Code Mode run ownership was lost."));
-                    }
-                    let mut row = runtime::find_approval(actor.scope(), &approval)
-                        .await?.ok_or_else(|| laravel::abort(404))?;
-                    runtime::complete_change_set(actor.scope(), &mut row, receipts.clone()).await
-                }).await?;
+                actor
+                    .scope()
+                    .serialize(async || {
+                        if !actor.context.checkpoint().await? {
+                            return Err(laravel::Error::msg("Code Mode run ownership was lost."));
+                        }
+                        let mut row = runtime::find_approval(actor.scope(), &approval)
+                            .await?
+                            .ok_or_else(|| laravel::abort(404))?;
+                        runtime::complete_change_set(actor.scope(), &mut row, receipts.clone())
+                            .await
+                    })
+                    .await?;
             }
             output["error"] = json!({"code": error.code, "message": error.message});
+            output["result"] = Value::Null;
+            output["effect_status"] = json!("aborted");
             output["change_set"] = json!({"id": id, "receipts": receipts});
             Ok(output)
         }
