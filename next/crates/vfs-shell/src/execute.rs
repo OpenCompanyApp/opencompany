@@ -872,11 +872,12 @@ impl Run<'_> {
         quiet: bool,
         ceiling: usize,
     ) -> Result<bool> {
-        let root = path.split('/').nth(1).unwrap_or_default();
-        match root {
-            "files" => self.authorize(path)?,
-            "docs" | "agents" => {}
-            _ => {
+        let plain_file = self.filesystem.is_plain_file_path(path);
+        if plain_file {
+            self.authorize(path)?;
+        } else {
+            let root = path.split('/').nth(1).unwrap_or_default();
+            if !matches!(root, "docs" | "agents") {
                 return Err(ShellError::new(
                     "unsupported",
                     format!(
@@ -894,7 +895,7 @@ impl Run<'_> {
         if new == old.bytes {
             return Ok(false);
         }
-        if root == "files" {
+        if plain_file {
             self.filesystem
                 .overwrite(path, &new, old.version.as_deref())?;
         } else {

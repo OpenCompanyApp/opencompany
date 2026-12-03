@@ -11,7 +11,10 @@ use opencompany_ai::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::world::World;
+use super::{
+    bridge::{self, Bridge},
+    world::World,
+};
 
 /// Shared PHP scenario catalog and paired computer cases.
 #[derive(Deserialize)]
@@ -38,9 +41,18 @@ pub struct Task {
     #[serde(default)]
     pub modes: Vec<String>,
     pub agent_mode: Option<String>,
+    pub agent: Option<String>,
+    pub scripted: Option<String>,
     pub max_turns: Option<usize>,
     pub oracle: Option<Vec<Value>>,
+    pub oracle_computer: Option<Vec<Value>>,
     pub hook: Option<Hook>,
+}
+
+impl Task {
+    pub fn uses_computer(&self, arm: &str) -> bool {
+        arm == "computer_with_bridge" || self.agent_mode.as_deref() == Some("computer_with_bridge")
+    }
 }
 
 /// One deterministic concurrent writer triggered by a tool result.
@@ -60,7 +72,9 @@ impl Step {
     /// Record only catalog names, never an arbitrary provider-supplied name.
     pub fn tool_name(&self) -> &str {
         match self.call.name.as_str() {
-            "vfs_exec" | "vfs_edit" | "vfs_patch" | "vfs_read" | "vfs_write" => &self.call.name,
+            "vfs_exec" | "vfs_edit" | "vfs_patch" | "vfs_read" | "vfs_write" | bridge::TOOL => {
+                &self.call.name
+            }
             _ => "unknown_tool",
         }
     }
@@ -80,7 +94,10 @@ impl Step {
     }
 
     pub fn ok(&self) -> bool {
-        !self.result.is_error && self.output()["ok"] != false && !self.pending()
+        !self.result.is_error
+            && self.output()["ok"] != false
+            && !self.pending()
+            && (self.call.name != bridge::TOOL || self.output()["exit_code"] == 0)
     }
 }
 
@@ -95,6 +112,7 @@ pub fn tool_output(result: &ToolResult) -> &Value {
 pub struct Run {
     pub reply: String,
     pub steps: Vec<Step>,
+    pub bridge_steps: Vec<Step>,
     pub requests: usize,
     pub input: u64,
     pub output: u64,
@@ -110,8 +128,13 @@ impl Run {
         world: &mut World,
         task: &Task,
         call: ToolCall,
+        bridge: Option<&mut Bridge>,
     ) -> Result<ToolResult> {
-        let result = world.call(false, &call).await?;
+        let result = if let Some(bridge) = bridge {
+            bridge.run(world, &call, &mut self.bridge_steps).await?
+        } else {
+            world.call(false, &call).await?
+        };
         self.steps.push(Step {
             call,
             result: result.clone(),
@@ -156,16 +179,20 @@ impl Run {
 }
 
 /// Replay the PHP trajectory against Avok, substituting only IDs and revisions.
-pub async fn oracle(world: &mut World, task: &Task) -> Result<Run> {
+pub async fn oracle(world: &mut World, task: &Task, mut bridge: Option<Bridge>) -> Result<Run> {
     let mut run = Run {
         stopped: "oracle",
         ..Run::default()
     };
     let mut version = String::new();
-    for (i, step) in task
-        .oracle
+    let trajectory = if bridge.is_some() {
+        &task.oracle_computer
+    } else {
+        &task.oracle
+    };
+    for (i, step) in trajectory
         .as_ref()
-        .expect("direct oracle")
+        .expect("oracle for selected arm")
         .iter()
         .enumerate()
     {
@@ -177,13 +204,65 @@ pub async fn oracle(world: &mut World, task: &Task) -> Result<Run> {
             run.reply = world.interpolate(args.as_str().expect("oracle answer"), &version);
             continue;
         }
-        let args = interpolate(world, args, &version);
+        let mut args = interpolate(world, args, &version);
+        let tool = if tool == "shell" {
+            args = json!({"command":args});
+            bridge::TOOL
+        } else {
+            tool
+        };
         let result = run
-            .dispatch(world, task, script_call(tool, args, i))
+            .dispatch(world, task, script_call(tool, args, i), bridge.as_mut())
             .await?;
         if let Some(revision) = tool_output(&result)["version"].as_str() {
             version = revision.to_owned();
         }
+    }
+    Ok(run)
+}
+
+/// MIX-04 advances the live source after Forge has materialized its image.
+pub async fn prepare_bridge(world: &mut World, task: &Task, arm: &str) -> Result<Option<Bridge>> {
+    if !task.uses_computer(arm) {
+        return Ok(None);
+    }
+    let bridge = Bridge::new(world, task.agent.as_deref() == Some("forge")).await?;
+    if task.id == "MIX-04" {
+        let edited = world.call(false, &script_call("vfs_edit", json!({
+            "path":"/docs/handbook/onboarding", "edits":[{"old_text":"#help", "new_text":"#it-support"}],
+        }), 0)).await?;
+        assert_eq!(tool_output(&edited)["status"], "updated");
+    }
+    Ok(Some(bridge))
+}
+
+/// The PHP mixed stale-push case is a scripted evaluation with zero model calls.
+pub async fn scripted(world: &mut World, task: &Task) -> Result<Run> {
+    assert_eq!(task.scripted.as_deref(), Some("mix02_stale_push"));
+    let mut bridge = Bridge::new(world, true).await?;
+    let mut run = Run {
+        stopped: "scripted",
+        ..Default::default()
+    };
+    run.dispatch(
+        world,
+        task,
+        script_call(
+            "vfs_edit",
+            json!({
+                "path":"/docs/handbook/refund-policy",
+                "edits":[{"old_text":"support@acme.test","new_text":"billing@acme.test"}],
+            }),
+            0,
+        ),
+        None,
+    )
+    .await?;
+    for (index, command) in [
+        "cp /mnt/oc/docs/handbook/refund-policy ~/work/rp.md && sed -i 's/14 days/21 days/' ~/work/rp.md && oc vfs push ~/work/rp.md /docs/handbook/refund-policy",
+        r#"oc vfs write '{"path":"/docs/handbook/refund-policy","mode":"overwrite","content":"stale copy\n"}'"#,
+    ].into_iter().enumerate() {
+        run.dispatch(world, task, script_call(bridge::TOOL, json!({"command":command}), index + 1), Some(&mut bridge)).await?;
     }
     Ok(run)
 }
@@ -289,22 +368,35 @@ impl Live {
 
     /// Non-streaming PHP eval loop. Interleave the deterministic Forge hook
     /// with the real registered calls, without model-side or evaluator retries.
-    pub async fn run(&mut self, world: &mut World, task: &Task, max_turns: usize) -> Result<Run> {
+    pub async fn run(
+        &mut self,
+        world: &mut World,
+        task: &Task,
+        max_turns: usize,
+        mut bridge: Option<Bridge>,
+    ) -> Result<Run> {
         let system = concat!(
             "You are Atlas, an AI agent in the OpenCompany workspace \"Acme\" working for Rutger (a human admin). ",
             "Do the user's task with your tools, then reply with a short summary of what you did and the answer.\n\n",
             include_str!("vfs-prompt.md")
         );
+        let system = if bridge.is_some() {
+            format!("{}{prompt}", system.trim_end(), prompt = bridge::PROMPT)
+        } else {
+            system.trim_end().into()
+        };
         let mut request = ChatRequest::new(
             self.model.clone(),
             vec![
-                Message::System {
-                    text: system.trim_end().into(),
-                },
+                Message::System { text: system },
                 Message::user(world.interpolate(&task.prompt, "")),
             ],
         );
-        request.tools = world.registry.model_definitions();
+        request.tools = if bridge.is_some() {
+            vec![Bridge::definition()]
+        } else {
+            world.registry.model_definitions()
+        };
         request.options.temperature = Some(0.2);
         request.options.thinking = Some(Thinking::Disabled);
         request.options.max_output_tokens = Some(4096);
@@ -336,7 +428,7 @@ impl Live {
             });
             let mut results = Vec::new();
             for call in calls {
-                results.push(run.dispatch(world, task, call).await?);
+                results.push(run.dispatch(world, task, call, bridge.as_mut()).await?);
             }
             request.messages.push(Message::Tool { results });
         }

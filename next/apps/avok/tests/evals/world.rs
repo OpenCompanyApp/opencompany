@@ -344,13 +344,28 @@ impl World {
     /// Send a tool call through the runtime's lease, validation, policy,
     /// approval and write paths. The harness never executes host commands.
     pub async fn call(&mut self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+        self.call_at_surface(forge, false, call).await
+    }
+
+    /// Computer calls use the identical lease and approval path with the
+    /// audit origin supplied by the bridge instead of the model.
+    pub async fn computer_call(&mut self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+        self.call_at_surface(forge, true, call).await
+    }
+
+    async fn call_at_surface(
+        &mut self,
+        forge: bool,
+        computer: bool,
+        call: &ToolCall,
+    ) -> Result<ToolResult> {
         let actor = if forge {
             &mut self.forge
         } else {
             &mut self.atlas
         };
         actor.sequence += 1;
-        self.invoke_at(forge, call).await
+        self.invoke_at(forge, computer, call).await
     }
 
     /// Require human review for Atlas while Forge remains a separate writer.
@@ -359,7 +374,7 @@ impl World {
         grant(atlas, "tool", name, true).await
     }
 
-    async fn invoke_at(&self, forge: bool, call: &ToolCall) -> Result<ToolResult> {
+    async fn invoke_at(&self, forge: bool, computer: bool, call: &ToolCall) -> Result<ToolResult> {
         let actor = if forge { &self.forge } else { &self.atlas };
         let context = ToolContext::for_run(
             &actor.run,
@@ -368,6 +383,11 @@ impl World {
             BUDGETS,
             &WorkApprovalHook,
         );
+        let context = if computer {
+            context.with_computer_origin()
+        } else {
+            context
+        };
         let guard = ToolGuard {
             context: &context,
             lease: actor.lease,
@@ -375,7 +395,13 @@ impl World {
             encrypter: &self.encryption,
         };
         let slot = CallSlot {
-            surface: Surface::Provider,
+            // Snapshot discovery uses a hidden, read-only registry helper.
+            // The local shell never forwards this slug for the model.
+            surface: if computer && call.name == "vfs_ls" {
+                Surface::Script
+            } else {
+                Surface::Provider
+            },
             sequence: actor.sequence,
         };
         match self.registry.invoke(&guard, slot, call).await? {
@@ -467,7 +493,7 @@ impl World {
         self.atlas.run = runtime::find_run(&self.scope, run)
             .await?
             .expect("resumed run");
-        self.invoke_at(false, call).await
+        self.invoke_at(false, false, call).await
     }
 
     /// Read fixture bytes independently of the VFS adapter.

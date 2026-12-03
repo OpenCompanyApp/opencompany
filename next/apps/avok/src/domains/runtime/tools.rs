@@ -67,6 +67,7 @@ pub struct ToolContext<'a> {
     review_required: bool,
     grant_authorized: bool,
     authorized_class: ActionClass,
+    audit_surface: &'static str,
     pub(crate) staged_vfs: Option<&'a crate::domains::vfs::CodeStage>,
 }
 
@@ -92,8 +93,20 @@ impl<'a> ToolContext<'a> {
             review_required: false,
             grant_authorized: false,
             authorized_class: ActionClass::Unknown,
+            audit_surface: "tool",
             staged_vfs: None,
         }
+    }
+
+    /// Bind an admitted computer bridge call to the same guarded run. API
+    /// arguments cannot select this trusted VFS audit origin.
+    pub fn with_computer_origin(mut self) -> Self {
+        self.audit_surface = "computer";
+        self
+    }
+
+    pub(crate) fn audit_surface(&self) -> &'static str {
+        self.audit_surface
     }
 
     pub(super) fn lease(&self) -> Lease {

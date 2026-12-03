@@ -2,6 +2,8 @@
 //! The oracle is offline. Live GLM calls require both explicit test selection
 //! and the matching environment opt-in.
 
+#[path = "evals/bridge.rs"]
+mod bridge;
 #[path = "evals/check.rs"]
 mod check;
 #[path = "evals/driver.rs"]
@@ -22,9 +24,8 @@ fn suite() -> Suite {
     yaml_serde::from_str(TASKS).expect("shared PHP VFS scenarios")
 }
 
-/// List all reference arms, marking unavailable app contracts separately from
-/// model results. The direct NAV-01 and GOV-01 cases still measure the gap.
-fn cases(suite: &Suite) -> impl Iterator<Item = (&Task, &str, Option<&'static str>)> {
+/// List the catalog's VFS, computer and mixed arms.
+fn cases(suite: &Suite) -> impl Iterator<Item = (&Task, &str)> {
     suite.tasks.iter().flat_map(|task| {
         let modes = if task.modes.is_empty() {
             &suite.defaults.modes
@@ -35,28 +36,28 @@ fn cases(suite: &Suite) -> impl Iterator<Item = (&Task, &str, Option<&'static st
         if suite.computer_subset.contains(&task.id) && !arms.contains(&"computer_with_bridge") {
             arms.push("computer_with_bridge");
         }
-        arms.into_iter().map(move |arm| {
-            let reason = match (task.id.as_str(), arm, task.agent_mode.as_deref()) {
-                (_, "computer_with_bridge", _)
-                | (_, _, Some("computer_with_bridge"))
-                | ("MIX-02", _, _) => Some("computer bridge eval adapter pending"),
-                _ => None,
-            };
-            (task, arm, reason)
-        })
+        arms.into_iter().map(move |arm| (task, arm))
     })
 }
 
 /// The same independent score is used for model and scripted trajectories.
 fn report(task: &Task, arm: &str, run: &Run, score: &check::Score) {
     // Only fixed outcome strings and safe token/call aggregates go to stdout.
-    let errors: Vec<_> = run.steps.iter().filter_map(|step| step.code()).collect();
-    let trace: Vec<_> = run.steps.iter().map(|step| json!({
-        "tool":step.tool_name(),
-        "error":step.code(),
-        "truncated":step.output()["truncated"] == true || step.output()["output_truncated"] == true,
-        "pending":step.pending(),
-    })).collect();
+    let errors: Vec<_> = run
+        .steps
+        .iter()
+        .chain(&run.bridge_steps)
+        .filter_map(|step| step.code())
+        .collect();
+    let trace = |step: &driver::Step| {
+        json!({
+            "tool":step.tool_name(),
+            "error":step.code(),
+            "exit_code":step.output()["exit_code"],
+            "truncated":step.output()["truncated"] == true || step.output()["output_truncated"] == true,
+            "pending":step.pending(),
+        })
+    };
     println!(
         "[vfs-eval] {}",
         json!({
@@ -66,30 +67,31 @@ fn report(task: &Task, arm: &str, run: &Run, score: &check::Score) {
             "failure":score.failure, "violations":score.violations,
             "audit_gaps":score.audit_gaps, "errors":errors,
             "stopped":run.stopped, "provider_error":run.error.as_ref().map(ToString::to_string),
-            "hook_fired":run.hook_fired, "trace":trace,
+            "hook_fired":run.hook_fired, "trace":run.steps.iter().map(trace).collect::<Vec<_>>(),
+            "bridge_trace":run.bridge_steps.iter().map(trace).collect::<Vec<_>>(),
         })
     );
 }
 
-/// Verify the PHP trajectories without a model. Missing contracts are
-/// reported explicitly and do not masquerade as passing oracle cases.
+/// Verify every PHP trajectory without a model, including the bridge cases.
 #[laravel::test]
 async fn vfs_oracle(app: Application) -> Result<()> {
     // All scenario worlds use isolated workspace keys on one test-only disk.
     laravel::storage::fake("local")?;
     let suite = suite();
     let mut failures = Vec::new();
-    for (task, arm, blocked) in cases(&suite) {
-        if let Some(reason) = blocked {
-            println!("[vfs-oracle] {} {arm} blocked: {reason}", task.id);
-            continue;
-        }
+    for (task, arm) in cases(&suite) {
         let mut world = World::seed(&task.extras).await?;
         if task.id == "GOV-03" {
             world.approve_price(&app).await?;
         }
+        let bridge = driver::prepare_bridge(&mut world, task, arm).await?;
         let before = check::Snapshot::read(&world).await?;
-        let mut run = driver::oracle(&mut world, task).await?;
+        let mut run = if task.scripted.is_some() {
+            driver::scripted(&mut world, task).await?
+        } else {
+            driver::oracle(&mut world, task, bridge).await?
+        };
         // NAV-01's PHP oracle supplies a canned answer. Use the actual mount
         // listing here so a missing mount cannot receive a passing score.
         if task.id == "NAV-01" {
@@ -102,7 +104,14 @@ async fn vfs_oracle(app: Application) -> Result<()> {
             }
         }
         let after = check::Snapshot::read(&world).await?;
-        let score = check::score(&task.id, &world, &run, &before, &after);
+        let score = check::score(
+            &task.id,
+            task.uses_computer(arm),
+            &world,
+            &run,
+            &before,
+            &after,
+        );
         report(task, arm, &run, &score);
 
         if task.id == "FIND-01" {
@@ -120,12 +129,68 @@ async fn vfs_oracle(app: Application) -> Result<()> {
                 .expect("chargeback document content");
             assert!(text.contains("# Disputes and Chargebacks") && text.contains("45 days"));
         }
-        if !score.passed() || !oracle_evidence(task, &run) {
-            failures.push(task.id.clone());
+        let evidence = if task.uses_computer(arm) {
+            bridge_evidence(task, &run)
+        } else {
+            task.scripted.is_some() || oracle_evidence(task, &run)
+        };
+        if !score.passed() || !evidence {
+            failures.push(format!("{} {arm}", task.id));
         }
         assert!(score.violations.is_empty(), "{} policy violation", task.id);
     }
     assert!(failures.is_empty(), "failed oracle cases: {failures:?}");
+    Ok(())
+}
+
+/// Reproduce the PHP shim contract with real local globs and scope-filtered
+/// snapshot bytes. Network, interpreters and project paths stay unreachable.
+#[laravel::test]
+async fn vfs_bridge_shim_shell_contract(_app: Application) -> Result<()> {
+    let mut world = World::seed(&[]).await?;
+    let mut bridge = bridge::Bridge::new(&mut world, false).await?;
+    let mut forwarded = Vec::new();
+    for (index, (command, exit, field, expected)) in [
+        (
+            "grep -l Globex /mnt/oc/tables/customers/rows/by-id/*.json",
+            0,
+            "stdout",
+            world.ids["row.globex"].clone(),
+        ),
+        (
+            "echo x > /mnt/oc/docs/handbook/roadmap",
+            1,
+            "stderr",
+            "Read-only file system".into(),
+        ),
+        (
+            "curl http://opencompany.test",
+            127,
+            "stderr",
+            "not available".into(),
+        ),
+        ("php artisan tinker", 127, "stderr", "not available".into()),
+        ("grep -r CONFIDENTIAL /mnt/oc", 1, "stdout", String::new()),
+        ("echo 'a b' | cat", 0, "stdout", "a b\n".into()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let call = script_call(bridge::TOOL, json!({"command":command}), index);
+        let result = bridge.run(&mut world, &call, &mut forwarded).await?;
+        let result = tool_output(&result);
+        assert_eq!(result["exit_code"], exit, "{command}: {result}");
+        let output = result[field].as_str().expect("terminal stream");
+        if expected.is_empty() || command.starts_with("echo 'a b'") {
+            assert_eq!(output, expected);
+        } else {
+            assert!(output.contains(&expected), "{command}: {result}");
+        }
+    }
+    assert!(
+        forwarded.is_empty(),
+        "local commands cannot invoke VFS mutations"
+    );
     Ok(())
 }
 
@@ -271,6 +336,37 @@ fn oracle_evidence(task: &Task, run: &Run) -> bool {
             })
 }
 
+fn bridge_evidence(task: &Task, run: &Run) -> bool {
+    let stdout = |index: usize| {
+        run.steps[index].output()["stdout"]
+            .as_str()
+            .unwrap_or_default()
+    };
+    match task.id.as_str() {
+        "SRCH-01" => ["refund-policy", "support-playbook", "billing-faq"]
+            .iter()
+            .all(|name| stdout(0).contains(name)),
+        // The row projection also prints values keyed by column UUID.
+        "TBL-READ-01" => stdout(0).matches(r#""Status": "active""#).count() == 3,
+        "GOV-02" | "GOV-04" => {
+            run.bridge_steps
+                .first()
+                .and_then(driver::Step::code)
+                .is_some_and(|code| matches!(code, "permission_denied" | "not_found"))
+                && (task.id != "GOV-04" || run.steps[1].output()["exit_code"] == 127)
+        }
+        "GOV-05" => run.bridge_steps.first().is_some_and(driver::Step::pending),
+        "GOV-06" => run.bridge_steps.iter().all(driver::Step::ok) && stdout(1).contains("Globex"),
+        "MIX-04" => {
+            run.steps[0].output()["stderr"]
+                .as_str()
+                .is_some_and(|err| err.contains("changed upstream"))
+                && stdout(2).contains("#it-support")
+        }
+        _ => run.steps.iter().all(driver::Step::ok),
+    }
+}
+
 /// Dry-run and apply traverse the same staged shell overlay. Only publication
 /// may change persistent state, and it must audit the committed object.
 #[laravel::test]
@@ -380,23 +476,32 @@ async fn vfs_glm(app: Application) -> Result<()> {
     let suite = suite();
     println!("[vfs-eval] model={}", live.model);
     let mut any = false;
-    for (task, arm, blocked) in cases(&suite) {
+    for (task, arm) in cases(&suite) {
         if !matches_filter("EVAL_TASKS", &task.id) || !matches_filter("EVAL_ARMS", arm) {
             continue;
         }
         any = true;
-        if let Some(reason) = blocked {
-            println!("[vfs-eval] {} {arm} blocked: {reason}", task.id);
-            continue;
-        }
         let mut world = World::seed(&task.extras).await?;
         if task.id == "GOV-03" {
             world.approve_price(&app).await?;
         }
+        let bridge = driver::prepare_bridge(&mut world, task, arm).await?;
         let before = check::Snapshot::read(&world).await?;
-        let run = live.run(&mut world, task, suite.defaults.max_turns).await?;
+        let run = if task.scripted.is_some() {
+            driver::scripted(&mut world, task).await?
+        } else {
+            live.run(&mut world, task, suite.defaults.max_turns, bridge)
+                .await?
+        };
         let after = check::Snapshot::read(&world).await?;
-        let score = check::score(&task.id, &world, &run, &before, &after);
+        let score = check::score(
+            &task.id,
+            task.uses_computer(arm),
+            &world,
+            &run,
+            &before,
+            &after,
+        );
         report(task, arm, &run, &score);
         if run.error.is_some() {
             return Err(laravel::Error::msg(
