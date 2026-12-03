@@ -411,11 +411,12 @@ async fn php_approval_writes_work_after_adopting_the_spa_trash_schema() {
             ALTER TABLE approval_requests ADD CONSTRAINT approval_requests_type_check
                 CHECK (type IN ('budget', 'action', 'spawn', 'access', 'purge', 'trash'));
             INSERT INTO migrations (migration, batch) VALUES ('2026_12_03_180000_add_governed_trash_approvals', 4);
-            INSERT INTO workspaces (id, name, slug)
-                VALUES ('00000000-0000-0000-0000-000000000001', 'Owner', 'rollback');
+            INSERT INTO workspaces (id, name, slug, governance_preset)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'Owner', 'rollback', 'company');
             INSERT INTO users (id, name, type) VALUES ('owner', 'Owner', 'human'), ('requester', 'Requester', 'human');
             INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type)
-                VALUES ('before', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash');
+                VALUES ('before', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash'),
+                       ('quorum', '00000000-0000-0000-0000-000000000001', 'requester', 'Purge', 'Purge', 'purge');
         ").await;
         let output = db.migrate();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -424,8 +425,6 @@ async fn php_approval_writes_work_after_adopting_the_spa_trash_schema() {
                 VALUES ('after', '00000000-0000-0000-0000-000000000001', 'requester', 'Trash', 'Trash', 'trash');
             UPDATE approval_requests SET status='approved', responded_by_id='owner', responded_at=now()
                 WHERE id IN ('before', 'after');
-            INSERT INTO approval_requests (id, workspace_id, requester_id, title, description, type, required_approvals)
-                VALUES ('quorum', '00000000-0000-0000-0000-000000000001', 'requester', 'Purge', 'Purge', 'purge', 2);
         ").await;
         assert!(check(&db.pool, "SELECT count(*) = 2 FROM approval_requests
             WHERE type='trash' AND status='approved' AND required_approvals=1").await);

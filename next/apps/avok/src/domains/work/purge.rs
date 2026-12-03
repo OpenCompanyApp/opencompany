@@ -304,6 +304,29 @@ pub(crate) async fn record_purge(
     represented: Option<&str>,
     approval: Option<&str>,
 ) -> Result<()> {
+    record_transition(
+        scope,
+        resource_type,
+        item,
+        actor,
+        represented,
+        approval,
+        "purged",
+    )
+    .await
+}
+
+/// Attribute a completed lifecycle transition to the original requester.
+/// The replay receipt and this audit entry share the primitive's transaction.
+pub(super) async fn record_transition(
+    scope: &WorkspaceScope,
+    resource_type: &str,
+    item: &str,
+    actor: Option<&str>,
+    represented: Option<&str>,
+    approval: Option<&str>,
+    transition: &str,
+) -> Result<()> {
     let details = json!({"approval_id":approval,"on_behalf_of_id":represented});
     AuthorizationLedger::record(
         scope,
@@ -311,9 +334,9 @@ pub(crate) async fn record_purge(
             workspace_id: scope.id().to_string(),
             sequence: 0,
             kind: EntryKind::SecurityChange,
-            action: "trash.purged".into(),
+            action: format!("trash.{transition}"),
             effect: Effect::Allow,
-            reason_code: "purged".into(),
+            reason_code: transition.into(),
             reason: None,
             actor_type: if actor.is_some() { "human" } else { "system" }.into(),
             actor_id: actor.map(str::to_owned),

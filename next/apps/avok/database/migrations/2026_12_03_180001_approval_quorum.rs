@@ -18,6 +18,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             ADD CONSTRAINT approval_requests_status_check
                 CHECK (status IN ('pending', 'partially_approved', 'approved', 'rejected', 'expired'));
 
+        -- Open PHP Company purge cards have no recorded decisions. Apply
+        -- the Avok quorum at adoption while retaining resolved history.
+        UPDATE public.approval_requests AS a SET required_approvals = 2
+        FROM public.workspaces AS w
+        WHERE a.workspace_id = w.id AND w.governance_preset = 'company'
+            AND a.type = 'purge' AND a.status = 'pending';
+
         CREATE TABLE public.approval_decisions (
             id uuid PRIMARY KEY,
             approval_id varchar(255) NOT NULL REFERENCES public.approval_requests(id) ON DELETE CASCADE,
@@ -34,7 +41,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         CREATE FUNCTION public.enforce_approval_quorum() RETURNS trigger
         LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
         BEGIN
-            IF OLD.required_approvals > 1 AND NEW.status = 'approved'
+            IF (OLD.required_approvals > 1 OR OLD.requires_admin_approval) AND NEW.status = 'approved'
                 AND OLD.status IS DISTINCT FROM NEW.status
                 AND NOT EXISTS (
                     SELECT 1 FROM public.approval_decisions
@@ -53,14 +60,31 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
         FOR EACH ROW EXECUTE FUNCTION public.enforce_approval_quorum();
 
         -- Preserve the original status and decision snapshot in live receipts.
-        UPDATE public.api_request_replays
-        SET body = body::jsonb || jsonb_build_object('required_approvals', 1, 'decisions', '[]'::jsonb, 'trash', NULL)
-        WHERE status = 201 AND body::jsonb ? 'can_resolve' AND body::jsonb ? 'purge' AND NOT body::jsonb ? 'required_approvals';
-        UPDATE public.api_request_replays
-        SET body = jsonb_set(body::jsonb, '{approval}', (body::jsonb->'approval')
-            || jsonb_build_object('required_approvals', 1, 'decisions', '[]'::jsonb, 'trash', NULL))
-        WHERE status = 202 AND (body::jsonb->'approval') ? 'purge'
-            AND NOT (body::jsonb->'approval') ? 'required_approvals';
+        WITH snapshots AS (
+            SELECT id, status, body::jsonb AS body,
+                CASE WHEN status = 202 THEN body::jsonb->'approval' ELSE body::jsonb END AS approval
+            FROM public.api_request_replays WHERE status IN (201, 202)
+        ), upgrades AS (
+            SELECT id, status, body, approval || jsonb_build_object(
+                'required_approvals', 1,
+                'trash', NULL,
+                'decisions', CASE WHEN approval->>'status' IN ('approved', 'rejected')
+                          AND approval->'responder'->>'id' IS NOT NULL
+                          AND approval->>'responded_at' IS NOT NULL
+                    THEN jsonb_build_array(jsonb_build_object(
+                        'actor', (approval->'responder') - 'status' - 'agent_type',
+                        'decision', approval->'status',
+                        'decided_at', approval->'responded_at'
+                    ))
+                    ELSE '[]'::jsonb END
+                ) AS approval
+            FROM snapshots WHERE approval ? 'can_resolve' AND approval ? 'purge'
+                AND NOT (approval ? 'required_approvals')
+        )
+        UPDATE public.api_request_replays AS r
+        SET body = CASE WHEN u.status = 202 THEN jsonb_set(u.body, '{approval}', u.approval)
+                       ELSE u.approval END
+        FROM upgrades AS u WHERE r.id = u.id;
         "#,
     )
     .unprepared()

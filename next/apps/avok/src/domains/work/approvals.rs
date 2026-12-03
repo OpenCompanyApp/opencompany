@@ -303,7 +303,7 @@ pub(crate) async fn resolve(
                     "A quorum approves only the recorded call.",
                 )));
             }
-            let admin = matches!(workspace.role(), Some(Role::Admin | Role::Owner));
+            let admin = workspace.role().is_some_and(Role::is_admin);
             let approved = prior
                 .iter()
                 .filter(|decision| decision.decision == "approved")
@@ -392,7 +392,8 @@ pub(crate) async fn resolve(
                 if status == "approved" && !purge::file_in_progress(&row) {
                     repository::complete_purge(scope, &mut row).await?;
                 }
-            } else if let Some(context) = Box::pin(imported_approvals::execute(scope, &row)).await?
+            } else if row.kind != "trash"
+                && let Some(context) = Box::pin(imported_approvals::execute(scope, &row)).await?
             {
                 repository::record_imported_outcome(scope, &mut row, context).await?;
             }

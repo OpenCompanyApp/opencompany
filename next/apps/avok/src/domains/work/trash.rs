@@ -48,6 +48,17 @@ pub(crate) enum Area {
 }
 
 impl Area {
+    fn resource(self) -> &'static str {
+        match self {
+            Self::Documents => "document",
+            Self::Files => "file",
+            Self::Tables => "table",
+            Self::TableRows => "table_row",
+            Self::ListItems => "list_item",
+            Self::Routines => "routine",
+        }
+    }
+
     fn path(self) -> &'static str {
         match self {
             Self::Documents => "documents",
@@ -409,6 +420,16 @@ pub(super) async fn apply_approved(scope: &WorkspaceScope, row: &RuntimeApproval
         }
     }
     target.apply(&workspace, &row.requester_id).await?;
+    purge::record_transition(
+        scope,
+        target.area.resource(),
+        target.id,
+        Some(&row.requester_id),
+        original.on_behalf_of_user_id.as_deref(),
+        Some(&row.id),
+        "moved_to_trash",
+    )
+    .await?;
     expire_overlapping(
         scope,
         &workspace,

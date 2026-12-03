@@ -1114,3 +1114,103 @@ async fn company_trash_proposals_cover_documents_files_lists_and_routines(app: A
             .assert_status(404);
     }
 }
+
+#[laravel::test]
+async fn company_exposure_keeps_an_admin_review_slot(app: Application) {
+    // An ordinary approver can go first. Another ordinary approver cannot
+    // fill the remaining slot or add a decision that would count later.
+    let workspace = company_fixture().await;
+    identity::actor_in_workspace("company-third", workspace, "approver")
+        .await
+        .unwrap();
+    let approval = Uuid::new_v4().to_string();
+    laravel::db::query!(
+        "INSERT INTO approval_requests
+            (id,workspace_id,requester_id,title,description,type,required_approvals,requires_admin_approval)
+         VALUES ({approval},{workspace},'company-requester','Exposure','', 'action',2,true)"
+    ).statement().await.unwrap();
+    let pending = json!({"decision_url":format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide")});
+    let first = decide_company(&app, &pending, "company-first", "approved", 200).await;
+    assert_eq!(first["status"], "partially_approved");
+    let denied = decide_company(&app, &pending, "company-third", "approved", 403).await;
+    assert_eq!(denied["code"], "approval_role_required");
+    let completed = decide_company(&app, &pending, "company-second", "approved", 200).await;
+    assert_eq!(completed["status"], "approved");
+    assert_eq!(completed["decisions"].as_array().unwrap().len(), 2);
+}
+
+#[laravel::test]
+async fn document_trash_sharing_is_checked_on_every_affected_record(app: Application) {
+    let workspace = company_fixture().await;
+    let folder = Uuid::new_v4().to_string();
+    let child = Uuid::new_v4().to_string();
+    let denied = "company-first";
+    laravel::db::query!(
+        "INSERT INTO documents (id,workspace_id,title,content,author_id,is_folder,parent_id)
+         VALUES ({folder},{workspace},'Proposed folder','','company-requester',true,NULL),
+                ({child},{workspace},'Private child','','company-requester',false,{folder})"
+    )
+    .statement()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "INSERT INTO document_permissions (id,document_id,user_id,role)
+         VALUES (gen_random_uuid()::text,{child},'company-second','viewer')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let base = format!("/api/v1/workspaces/{workspace}");
+    let pending = acting(
+        app.delete(format!("{base}/documents/{folder}")),
+        "company-requester",
+    )
+    .await;
+    openapi::assert_response(
+        &pending,
+        "delete",
+        "/workspaces/{workspace}/documents/{document}",
+        202,
+    );
+    let pending = pending.json();
+    assert_eq!(pending["approval"]["trash"]["item_count"], 2);
+    acting(app.get(pending["approval_url"].as_str().unwrap()), denied)
+        .await
+        .assert_status(404);
+    assert_eq!(
+        acting(app.get(format!("{base}/approvals?type=trash")), denied)
+            .await
+            .json()["data"],
+        json!([])
+    );
+    assert_eq!(
+        acting(app.get(format!("{base}/approvals/counts")), denied)
+            .await
+            .json()["pending"],
+        0
+    );
+    decide_company(&app, &pending, denied, "approved", 404).await;
+
+    laravel::db::query!(
+        "INSERT INTO document_permissions (id,document_id,user_id,role)
+         VALUES (gen_random_uuid()::text,{child},{denied},'viewer')"
+    )
+    .statement()
+    .await
+    .unwrap();
+    let result = decide_company(&app, &pending, denied, "approved", 200).await;
+    assert_eq!(result["status"], "approved");
+    assert!(result["details"].is_null());
+    let audit = laravel::db::query!(
+        "SELECT actor_id FROM authorization_ledger_entries
+         WHERE workspace_id={workspace} AND action='trash.moved_to_trash' AND resource_id={folder}"
+    )
+    .select_one()
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        audit.try_get::<String>("actor_id").unwrap(),
+        "company-requester"
+    );
+}
