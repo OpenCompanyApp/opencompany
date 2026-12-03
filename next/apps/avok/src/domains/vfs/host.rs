@@ -20,7 +20,9 @@ use vfs_shell::{
 use super::{
     Binding,
     audit::Audit,
-    mounts::{MountRegistry, ReadChunk, Write, entry, not_found, not_readable, not_writable},
+    mounts::{
+        ListChunk, MountRegistry, ReadChunk, Write, entry, not_found, not_readable, not_writable,
+    },
 };
 
 type Reply<T> = oneshot::Sender<Result<T, ShellError>>;
@@ -42,6 +44,7 @@ pub(super) enum Request {
     Write(String, Write, Option<String>, Reply<Applied>),
     Stat(String, Reply<Entry>),
     List(String, usize, Reply<Vec<Entry>>),
+    ListPage(String, usize, usize, Option<String>, Reply<ListChunk>),
     Read(String, usize, Reply<Content>),
     Search(String, LiteralSearch, Reply<Vec<Entry>>),
     Page(
@@ -139,30 +142,29 @@ impl Filesystem for Bridge {
             adapter: "avok-mount-list-v1",
             scope: &scope,
         };
-        let seen_before = if let Some(cursor) = cursor {
+        let (state, seen_before) = if let Some(cursor) = cursor {
             let payload = self.open_cursor(cursor)?;
-            let (_, offset) = payload.bind(&binding)?;
-            usize::try_from(offset).map_err(|_| bad_cursor())?
+            let (state, offset) = payload.bind(&binding)?;
+            (
+                state["keyset"].as_str().map(str::to_owned),
+                usize::try_from(offset).map_err(|_| bad_cursor())?,
+            )
         } else {
-            0
+            (None, 0)
         };
-        let through = seen_before.saturating_add(limits.entries);
-        if through > 10_000 {
-            return Err(ShellError::invalid(
-                "Narrow the path to continue this listing.",
-            ));
-        }
-        let mut entries =
-            self.call(|reply| Request::List(path.to_owned(), through.saturating_add(1), reply))?;
-        let next_cursor = if entries.len() > through {
-            entries.truncate(through);
-            let payload = CursorPayload::new(&binding, json!({}), through as u64)?;
-            Some(self.seal_cursor(&payload)?)
-        } else {
-            None
-        };
+        let page = self.call(|reply| {
+            Request::ListPage(path.into(), limits.entries, seen_before, state, reply)
+        })?;
+        let next_cursor = page
+            .next
+            .map(|state| {
+                let payload =
+                    CursorPayload::new(&binding, state, (seen_before + page.entries.len()) as u64)?;
+                self.seal_cursor(&payload)
+            })
+            .transpose()?;
         Ok(ListPage {
-            entries: entries.into_iter().skip(seen_before).collect(),
+            entries: page.entries,
             next_cursor,
             seen_before,
         })
@@ -745,6 +747,20 @@ impl Run<'_, '_> {
                 audit.record(actor, "list", &path, start, result.as_ref().map(|_| None))?;
                 let _ = reply.send(result);
             }
+            Request::ListPage(path, limit, seen, state, reply) => {
+                let result = match binding {
+                    Ok(()) => {
+                        bounded(
+                            deadline,
+                            list_page(actor, registry, &path, limit, seen, state.as_deref()),
+                        )
+                        .await
+                    }
+                    Err(error) => Err(error),
+                };
+                audit.record(actor, "list", &path, start, result.as_ref().map(|_| None))?;
+                let _ = reply.send(result);
+            }
             Request::Page(path, limits, state, reply) => {
                 let result = match binding {
                     Ok(()) => {
@@ -922,6 +938,39 @@ pub(super) async fn list(
     }
     let (mount, relative) = registry.resolve(path)?;
     mount.list(actor, path, relative, limit).await
+}
+
+/// Prefer the mount's stable keyset. Existing mounts retain their bounded
+/// prefix continuation and its previous token format.
+pub(super) async fn list_page(
+    actor: &Binding<'_>,
+    registry: &MountRegistry,
+    path: &str,
+    limit: usize,
+    seen: usize,
+    cursor: Option<&str>,
+) -> Result<ListChunk, ShellError> {
+    if path != "/" {
+        let (mount, relative) = registry.resolve(path)?;
+        if let Some(page) = mount
+            .list_page(actor, path, relative, limit, cursor)
+            .await?
+        {
+            return Ok(page);
+        }
+    }
+    let through = seen.saturating_add(limit);
+    if through > 10_000 {
+        return Err(ShellError::invalid(
+            "Narrow the path to continue this listing.",
+        ));
+    }
+    let entries = list(actor, registry, path, through + 1).await?;
+    let next = (entries.len() > through).then(|| json!({}));
+    Ok(ListChunk {
+        entries: entries.into_iter().skip(seen).take(limit).collect(),
+        next,
+    })
 }
 
 pub(super) async fn read(

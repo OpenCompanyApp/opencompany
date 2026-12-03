@@ -229,7 +229,6 @@ impl Mount for AgentsMount {
         match tail {
             "" => Ok(["identity", "memory", "notes", "todo.md"]
                 .into_iter()
-                .take(limit)
                 .map(|name| {
                     agent_entry(
                         &format!("{path}/{name}"),
@@ -242,6 +241,8 @@ impl Mount for AgentsMount {
                         },
                     )
                 })
+                .chain(self.home.then(super::approvals::pending_directory))
+                .take(limit)
                 .collect()),
             _ => Err(not_found(path)),
         }

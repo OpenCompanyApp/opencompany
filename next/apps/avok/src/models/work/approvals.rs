@@ -16,6 +16,51 @@ fn visible_approvals(scope: &WorkspaceScope, readable: &[String]) -> ScopedQuery
         .filter(super::visible(RuntimeApproval::channel_id, readable))
 }
 
+/// Agent approval views are additionally pinned to the original requester.
+fn requested_by(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    agent: &str,
+    pending: bool,
+) -> ScopedQuery<RuntimeApproval> {
+    let query = visible_approvals(scope, readable).filter(RuntimeApproval::requester_id.eq(agent));
+    if pending {
+        query.filter(RuntimeApproval::status.eq("pending"))
+    } else {
+        query
+    }
+}
+
+pub(crate) async fn find_requested(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    agent: &str,
+    pending: bool,
+    id: &str,
+) -> laravel::Result<Option<RuntimeApproval>> {
+    requested_by(scope, readable, agent, pending)
+        .filter(RuntimeApproval::id.eq(id))
+        .first()
+        .await
+}
+
+pub(crate) async fn page_requested(
+    scope: &WorkspaceScope,
+    readable: &[String],
+    agent: &str,
+    pending: bool,
+    limit: u64,
+    cursor: Option<&str>,
+) -> laravel::Result<CursorPaginator<RuntimeApproval>> {
+    requested_by(scope, readable, agent, pending)
+        .filter(RuntimeApproval::created_at.is_not_null())
+        .order_by(RuntimeApproval::created_at.expr().desc())
+        .order_by(RuntimeApproval::id.desc())
+        .cursor_paginate(limit)
+        .cursor(cursor)
+        .await
+}
+
 /// Match captions and workspace-visible requester names.
 async fn search(
     scope: &WorkspaceScope,

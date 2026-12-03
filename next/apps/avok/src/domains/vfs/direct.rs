@@ -211,28 +211,25 @@ impl DirectTool {
             let limit = integer(args, "limit", 100, 1000);
             let tokens = Tokens::new(actor, &self.encryption, &path, "avok-direct-list-v1");
             let cursor = args["cursor"].as_str();
-            let (_, seen) = tokens.open(cursor).map_err(shell_abort)?;
-            let end = seen.saturating_add(limit);
-            if end > 10_000 {
-                return Err(shell_abort(ShellError::invalid(
-                    "Narrow the path to continue this listing.",
-                )));
-            }
-            let listing = host::list(actor, mounts, &path, end + 1).await;
+            let (state, seen) = tokens.open(cursor).map_err(shell_abort)?;
+            let listing = host::list_page(
+                actor,
+                mounts,
+                &path,
+                limit,
+                seen,
+                state.as_ref().and_then(|state| state["keyset"].as_str()),
+            )
+            .await;
             audit.record(actor, "list", &path, start, listing.as_ref().map(|_| None))?;
-            let listing = listing.map_err(shell_abort)?;
-            let truncated = listing.len() > end;
-            let items: Vec<_> = listing
-                .into_iter()
-                .skip(seen)
-                .take(limit)
-                .map(entry_json)
-                .collect();
-            let next = if truncated {
-                Some(tokens.seal(json!({}), end).map_err(shell_abort)?)
-            } else {
-                None
-            };
+            let page = listing.map_err(shell_abort)?;
+            let items: Vec<_> = page.entries.into_iter().map(entry_json).collect();
+            let truncated = page.next.is_some();
+            let next = page
+                .next
+                .map(|state| tokens.seal(state, seen + items.len()))
+                .transpose()
+                .map_err(shell_abort)?;
             return Ok(json!({
                 "path": path, "items": items, "count": items.len(), "returned": items.len(),
                 "limit": limit, "cursor": cursor, "next_cursor": next, "truncated": truncated,

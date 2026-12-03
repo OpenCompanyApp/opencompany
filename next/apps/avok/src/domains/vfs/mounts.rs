@@ -58,6 +58,17 @@ pub(super) trait Mount: Send + Sync {
     ) -> Result<Option<ReadChunk>, ShellError> {
         Ok(None)
     }
+    /// Generated inventories can supply a stable, workspace-filtered keyset.
+    async fn list_page(
+        &self,
+        _: &Binding<'_>,
+        _: &str,
+        _: &str,
+        _: usize,
+        _: Option<&str>,
+    ) -> Result<Option<ListChunk>, ShellError> {
+        Ok(None)
+    }
     /// Stage a mutation in the invocation's private view. Reads must resolve
     /// against that view. The runner alone can publish the complete set after
     /// the program finishes. Adapters keep storage and external side effects
@@ -171,6 +182,54 @@ pub(super) struct ReadChunk {
     pub poll: Option<Value>,
 }
 
+pub(super) struct ListChunk {
+    pub entries: Vec<Entry>,
+    pub next: Option<Value>,
+}
+
+pub(super) fn pretty_json(path: &str, value: &Value) -> Result<Vec<u8>, ShellError> {
+    let mut buffer = Vec::new();
+    let mut serializer = serde_json::Serializer::with_formatter(
+        &mut buffer,
+        serde_json::ser::PrettyFormatter::with_indent(b"    "),
+    );
+    serde::Serialize::serialize(value, &mut serializer).map_err(|_| not_readable(path))?;
+    Ok(buffer)
+}
+
+pub(super) fn listing_content(
+    path: &str,
+    entries: Vec<Entry>,
+    ceiling: usize,
+) -> Result<Content, ShellError> {
+    let names = entries
+        .into_iter()
+        .map(|item| item.name)
+        .collect::<Vec<_>>()
+        .join("\n");
+    content(path, names.into_bytes(), None, ceiling)
+}
+
+pub(super) fn generated_entry(
+    path: &str,
+    kind: &str,
+    id: &str,
+    reason: &str,
+    tool: &str,
+    hint: &str,
+) -> Entry {
+    let mut item = entry(path, FileKind::File);
+    item.capabilities = vec!["read".into()];
+    item.metadata.extend([
+        ("backend_type".into(), json!(kind)),
+        ("backend_id".into(), json!(id)),
+        ("read_only_reason".into(), json!(reason)),
+        ("mutation_tool".into(), json!(tool)),
+        ("mutation_hint".into(), json!(hint)),
+    ]);
+    item
+}
+
 /// Per-run routing table. Prefixes end on a component boundary and duplicates
 /// are refused so a new area cannot silently replace an existing policy.
 #[derive(Clone, Default)]
@@ -214,16 +273,38 @@ impl MountRegistry {
     }
 
     pub(super) fn roots(&self) -> impl Iterator<Item = Entry> + '_ {
-        self.0.iter().filter_map(|(path, mount)| {
-            if path[1..].contains('/') {
-                return None;
-            }
-            let mut entry = entry(path, FileKind::Directory);
-            entry
-                .metadata
-                .insert("description".into(), json!(mount.description()));
-            Some(entry)
-        })
+        // The raw directory follows PHP registration order; shell ls sorts
+        // the selected page by name in both implementations.
+        const BUILTINS: &[&str] = &[
+            "/me",
+            "/agents",
+            "/docs",
+            "/files",
+            "/tables",
+            "/lists",
+            "/tasks",
+            "/channels",
+            "/tools",
+            "/routines",
+            "/approvals",
+            "/workspace",
+        ];
+        BUILTINS
+            .iter()
+            .filter_map(|path| self.0.get_key_value(path))
+            .chain(self.0.iter().filter(|(path, _)| !BUILTINS.contains(path)))
+            .filter_map(|(path, mount)| {
+                // /bin is an execution namespace, not a PHP data mount.
+                if *path == "/bin" || path[1..].contains('/') {
+                    return None;
+                }
+                let mut entry = entry(path, FileKind::Directory);
+                entry.alias = *path == "/me";
+                entry
+                    .metadata
+                    .insert("description".into(), json!(mount.description()));
+                Some(entry)
+            })
     }
 
     pub(super) async fn literal_candidates(
@@ -238,7 +319,7 @@ impl MountRegistry {
         let mut candidates = Vec::new();
         if path == "/" {
             search.max_depth -= 1;
-            for root in self.roots() {
+            for root in self.roots().filter(|root| !root.alias) {
                 let (mount, relative) = self.resolve(&root.path)?;
                 let hints = mount
                     .literal_candidates(actor, &root.path, relative, &search)
@@ -348,6 +429,10 @@ pub(super) fn content(
 
 /// PHP's friendly label collapses whitespace to dashes and strips punctuation.
 pub(super) fn slug(label: &str) -> String {
+    slug_or_empty(label).unwrap_or_else(|| "untitled".into())
+}
+
+pub(super) fn slug_or_empty(label: &str) -> Option<String> {
     let ascii = deunicode::deunicode(label);
     let mut name = String::new();
     let mut separator = false;
@@ -362,11 +447,7 @@ pub(super) fn slug(label: &str) -> String {
             separator = true;
         }
     }
-    if name.is_empty() {
-        "untitled".into()
-    } else {
-        name
-    }
+    (!name.is_empty()).then_some(name)
 }
 
 /// Stable disambiguation for names that have the same slug in a visible set.

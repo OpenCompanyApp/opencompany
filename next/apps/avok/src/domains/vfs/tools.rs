@@ -72,6 +72,14 @@ pub fn register_tools(
     mounts
         .register("/tasks", super::tasks::TasksMount)
         .map_err(|error| laravel::Error::msg(error.message))?;
+    mounts
+        .register("/routines", super::routines::RoutinesMount)
+        .map_err(|error| laravel::Error::msg(error.message))?;
+    for (path, pending) in [("/approvals", false), ("/me/pending", true)] {
+        mounts
+            .register(path, super::approvals::ApprovalsMount { pending })
+            .map_err(|error| laravel::Error::msg(error.message))?;
+    }
     // The change feed can stat every data mount. Register it last to keep
     // the registry it captures free of references back to the feed itself.
     let workspace = super::workspace::WorkspaceMount(mounts.clone());

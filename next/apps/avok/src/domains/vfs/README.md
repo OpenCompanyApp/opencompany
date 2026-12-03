@@ -1,8 +1,9 @@
 # Avok VFS mounts
 
 Register a prefix and an adapter in `register_tools`. Routing chooses the
-longest prefix on a path-component boundary. The root lists registered top-level
-prefixes. Paths without an adapter return `not_found`.
+longest prefix on a path-component boundary. The root lists top-level data
+mounts in PHP registration order. Shell commands remain available under `/bin`.
+Paths without an adapter return `not_found`.
 
 Each adapter receives a checked run binding. Use an area service that accepts
 the agent and represented human, and apply that service's permissions when
@@ -10,8 +11,10 @@ resolving IDs as well as friendly names. Mounts own virtual paths, formats,
 and record boundaries. The host owns encrypted continuations and operation
 events. Keep area storage queries in the existing repository.
 
-Add `/tasks`, `/approvals`, and `/routines` when their area services
-are available. Implement read projections first. The write interface is for
+`/routines` shows generated routine definitions. The routine read permission
+controls access to source and results, and edits use the Routines domain.
+`/approvals` and `/me/pending` show the requesting agent's visible Work records.
+Only a human can decide an approval through Work. The write interface is for
 database-only operations whose area writes, history, and events can roll back
 together. A mount that writes to external storage needs a staging contract
 before it can support dry-run.

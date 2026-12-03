@@ -8,6 +8,8 @@ mod bridge;
 mod check;
 #[path = "evals/driver.rs"]
 mod driver;
+#[path = "evals/generated_mounts.rs"]
+mod generated_mounts;
 #[path = "evals/world.rs"]
 mod world;
 
