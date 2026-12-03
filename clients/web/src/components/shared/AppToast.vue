@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import {
   ToastProvider,
   ToastRoot,
@@ -48,6 +49,9 @@ const colorMap = {
         >
           {{ toast.description }}
         </ToastDescription>
+        <RouterLink v-if="toast.link" :to="toast.link.to" class="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300" @click="dismiss(toast.id)">
+          {{ toast.link.label }}
+        </RouterLink>
       </div>
       <ToastClose class="shrink-0 p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors">
         <Icon name="ph:x" class="w-4 h-4 text-neutral-400 dark:text-neutral-500" />

@@ -7,8 +7,10 @@ use App\Domain\Files\Application\ManageWorkspaceFiles;
 use App\Domain\Files\Application\RedeemDownloadGrant;
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Trash\Application\PurgeArea;
+use App\Domain\Trash\Application\TrashArea;
 use App\Http\Api\V1\IdempotentReplay;
 use App\Http\Api\V1\PurgeResponse;
+use App\Http\Api\V1\TrashResponse;
 use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\FilesCalendar\CopyFileRequest;
@@ -79,11 +81,9 @@ class FileController
     }
 
     /** Move the file and its retained bytes to governed trash. */
-    public function destroy(EmptyRequest $request, string $workspace, string $file, WorkspaceFileTrash $trash): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $file, TrashResponse $trash): Response|JsonResponse
     {
-        $trash->delete($request->actor(), workspace(), $file);
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::Files, $file);
     }
 
     public function trash(CursorRequest $request, WorkspaceFileTrash $trash): CursorResourceCollection
@@ -135,6 +135,7 @@ class FileController
     {
         $model = $this->files->find(workspace(), $file, false);
         $this->authorization->authorize($request->actor(), 'workspace.read', workspace());
+
         return DownloadGrantResource::issue('api.v1.files.signed-download', $request->actor(), [
             'tenant' => $workspace,
             'file' => $file,

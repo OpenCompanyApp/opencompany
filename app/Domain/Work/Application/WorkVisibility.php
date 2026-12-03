@@ -2,12 +2,14 @@
 
 namespace App\Domain\Work\Application;
 
+use App\Domain\Authorization\Application\AuthorizationFacts;
 use App\Domain\Authorization\Application\AuthorizationScopes;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Models\AgentRunRecord;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
+use App\Models\Document;
 use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
@@ -26,6 +28,7 @@ class WorkVisibility
         private AuthorizationScopes $scopes,
         private AuthorizationService $authorization,
         private OnBehalfOf $onBehalfOf,
+        private AuthorizationFacts $facts,
     ) {}
 
     /** @return Builder<Task> */
@@ -48,7 +51,27 @@ class WorkVisibility
     /** @return Builder<ApprovalRequest> */
     public function approvals(User $actor, Workspace $workspace): Builder
     {
-        return $this->constrain(ApprovalRequest::query(), $actor, $workspace);
+        $query = $this->constrain(ApprovalRequest::query(), $actor, $workspace);
+        $proposals = (clone $query)->where('type', 'trash')->where('tool_execution_context->area', 'documents')
+            ->get(['id', 'tool_execution_context']);
+        if ($proposals->isEmpty()) {
+            return $query;
+        }
+
+        // A proposal can disclose a private document's title or the number
+        // of hidden descendants. Filter before search, counts and pagination,
+        // including after an approved document has moved into trash.
+        $idsFor = static fn (ApprovalRequest $approval): array => $approval->tool_execution_context['document_ids'] ?? [];
+        $documents = Document::forWorkspace($workspace)->withTrashed()
+            ->whereIn('id', $proposals->flatMap($idsFor)->unique())->get(['id', 'workspace_id', 'parent_id', 'author_id', 'is_system', 'is_folder']);
+        $readable = array_filter(
+            $this->authorization->decideMany($actor, 'document.read', $this->facts->documents($workspace, $documents), $workspace),
+            fn ($decision) => $decision->allowed(),
+        );
+        $hidden = $proposals->reject(fn (ApprovalRequest $approval) => $idsFor($approval) !== []
+            && array_diff($idsFor($approval), array_keys($readable)) === []);
+
+        return $query->whereKeyNot($hidden->modelKeys());
     }
 
     /** @return Builder<Channel> */

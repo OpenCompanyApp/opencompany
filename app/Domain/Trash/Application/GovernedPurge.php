@@ -3,7 +3,6 @@
 namespace App\Domain\Trash\Application;
 
 use App\Domain\Authorization\Application\AuthorizationDenied;
-use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Work\Application\ApprovalDecisions;
 use App\Events\WorkApprovalChanged;
@@ -25,15 +24,13 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final class GovernedPurge
 {
-    private const APPROVAL_HOURS = 24;
-
     private const FINISH_FILE = 'finish_file';
 
     public function __construct(
         private TrashPolicy $policy,
         private WorkspaceFileTrash $files,
         private DefinitionTrash $definitions,
-        private OnBehalfOf $onBehalfOf,
+        private TrashApprovals $approvals,
         private ApprovalDecisions $decisions,
     ) {}
 
@@ -46,7 +43,7 @@ final class GovernedPurge
     {
         $workspace = $this->policy->lockWorkspace($workspace->id);
         $root = $this->root($workspace, $area, $id);
-        $principal = $this->principal($this->onBehalfOf->currentPrincipalId());
+        $principal = $this->approvals->currentPrincipal();
         $decision = $this->policy->decidePurge($actor, $workspace, $area, $root, $principal);
         if ($decision->denied()) {
             return new AuthorizationDenied('trash.purge', $decision);
@@ -79,7 +76,7 @@ final class GovernedPurge
     /** Finish a direct file purge only after the non-restorable marker has committed. */
     public function finishDirectFile(User $actor, Workspace $workspace, string $id): void
     {
-        $principal = $this->principal($this->onBehalfOf->currentPrincipalId());
+        $principal = $this->approvals->currentPrincipal();
         DB::transaction(function () use ($actor, $workspace, $id, $principal): void {
             $workspace = $this->policy->lockWorkspace($workspace->id);
             $root = $this->files->query($workspace)->lockForUpdate()->find($id);
@@ -107,7 +104,7 @@ final class GovernedPurge
         $result = $this->decisions->underLock($approval, $responder, $visibleIn, function (Workspace $workspace, ApprovalRequest $locked, User $responder) use ($status, $scope): bool|string|AuthorizationDenied|ValidationException|ConflictHttpException {
             if ($locked->effectiveStatus() === 'expired') {
                 if ($locked->status === 'pending') {
-                    $this->expire($locked);
+                    $this->approvals->expire($locked);
                 }
 
                 return new ConflictHttpException('This approval has expired.');
@@ -132,7 +129,7 @@ final class GovernedPurge
 
             $area = $this->approvalArea($locked);
             $root = $this->approvedRoot($workspace, $area, $locked);
-            [$actor, $principal] = $this->originalIdentities($locked);
+            [$actor, $principal] = $this->approvals->originalIdentities($locked);
             $decision = $this->policy->decidePurge($actor, $workspace, $area, $root, $principal);
             if ($decision->denied()) {
                 // Commit the denial to the ledger without consuming the approval.
@@ -166,21 +163,6 @@ final class GovernedPurge
         return $result;
     }
 
-    /** Expire overdue approvals without acquiring any resource or storage lock. */
-    public function expireOverdueApprovals(): void
-    {
-        $overdue = ApprovalRequest::query()->where('type', 'purge')
-            ->where('status', 'pending')->where('expires_at', '<=', now());
-        foreach ($overdue->lazyById() as $candidate) {
-            DB::transaction(function () use ($overdue, $candidate): void {
-                $locked = (clone $overdue)->lockForUpdate()->find($candidate->id);
-                if ($locked !== null) {
-                    $this->expire($locked);
-                }
-            });
-        }
-    }
-
     /**
      * Recheck original identity and target before resuming the durable claim.
      * Concurrent retries either finish once or receive a conflict after commit.
@@ -197,7 +179,7 @@ final class GovernedPurge
             abort_unless($this->approvalArea($locked) === PurgeArea::Files, 409);
             $root = $this->approvedRoot($workspace, PurgeArea::Files, $locked);
             abort_unless($root instanceof WorkspaceFile && $root->purge_started_at !== null, 409);
-            [$actor, $principal] = $this->originalIdentities($locked);
+            [$actor, $principal] = $this->approvals->originalIdentities($locked);
             $decision = $this->policy->decidePurge($actor, $workspace, PurgeArea::Files, $root, $principal);
             if ($decision->denied()) {
                 return new AuthorizationDenied('trash.purge', $decision);
@@ -247,45 +229,15 @@ final class GovernedPurge
     private function createApproval(User $actor, Workspace $workspace, PurgeArea $area, DataTable|Routine|WorkspaceFile $root, ?User $principal, string $reason): ApprovalRequest
     {
         $name = $root instanceof WorkspaceFile ? ($root->metadata['trash']['original_name'] ?? $root->name) : $root->name;
-        $approval = ApprovalRequest::query()->create([
-            'id' => (string) Str::uuid(),
-            'workspace_id' => $workspace->id,
-            'type' => 'purge',
-            'title' => 'Permanently remove '.Str::limit($name, 220),
-            'description' => $reason,
-            'requester_id' => $actor->id,
-            'status' => 'pending',
-            'expires_at' => now()->addHours(self::APPROVAL_HOURS),
-            'tool_execution_context' => [
-                'area' => $area->value,
-                'item_id' => $root->id,
-                'item_name' => $name,
-                'item_count' => $root instanceof WorkspaceFile ? $this->files->purgeItemCount($workspace, $root) : 1,
-                'on_behalf_of_user_id' => $principal?->id,
-            ],
+        $approval = $this->approvals->create($actor, $workspace, 'purge', 'Permanently remove '.Str::limit($name, 220), $reason, $principal, [
+            'area' => $area->value,
+            'item_id' => $root->id,
+            'item_name' => $name,
+            'item_count' => $root instanceof WorkspaceFile ? $this->files->purgeItemCount($workspace, $root) : 1,
         ]);
         $root->forceFill(['purge_approval_id' => $approval->id])->save();
 
         return $approval;
-    }
-
-    /** @return array{User, User|null} Fresh identities from the approval, never the responder. */
-    private function originalIdentities(ApprovalRequest $approval): array
-    {
-        $actor = User::query()->findOrFail($approval->requester_id);
-
-        return [$actor, $this->principal($approval->tool_execution_context['on_behalf_of_user_id'] ?? null)];
-    }
-
-    private function principal(?string $id): ?User
-    {
-        if ($id === null) {
-            return null;
-        }
-        $principal = User::query()->find($id);
-        abort_if($principal === null || $principal->type === 'agent', 403, 'The original human principal is no longer available.');
-
-        return $principal;
     }
 
     private function approvalArea(ApprovalRequest $approval): PurgeArea
@@ -302,11 +254,5 @@ final class GovernedPurge
     {
         $approval->forceFill(['purge_completed_at' => now()])->save();
         safeBroadcast(new WorkApprovalChanged($approval), 'purge completion');
-    }
-
-    private function expire(ApprovalRequest $approval): void
-    {
-        $approval->forceFill(['status' => 'expired'])->save();
-        safeBroadcast(new WorkApprovalChanged($approval), 'purge approval expiry');
     }
 }

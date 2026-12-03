@@ -9,6 +9,7 @@ use App\Agents\Tools\ToolRegistry;
 use App\Domain\Authorization\Application\ApprovalResolutionDenied;
 use App\Domain\Authorization\Application\OnBehalfOf;
 use App\Domain\Trash\Application\GovernedPurge;
+use App\Domain\Trash\Application\GovernedTrash;
 use App\Domain\Vfs\Core\VfsError;
 use App\Domain\Vfs\Core\VfsTextPatch;
 use App\Domain\Vfs\Events\VfsOperationContext;
@@ -87,6 +88,9 @@ class ApprovalExecutionService
             throw new \InvalidArgumentException('Invalid scope for this approval decision.');
         }
 
+        if ($approval->type === 'trash') {
+            return app(GovernedTrash::class)->resolve($approval, $status, $responder, $scope, $visibleIn);
+        }
         if ($approval->type === 'purge') {
             return app(GovernedPurge::class)->resolve($approval, $status, $responder, $scope, $visibleIn);
         }

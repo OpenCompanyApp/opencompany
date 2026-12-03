@@ -13,7 +13,7 @@
             <div class="absolute inset-0 rounded-lg ring-2 ring-neutral-300 dark:ring-neutral-600" />
           </div>
           <div class="min-w-0 flex-1">
-            <p class="text-sm font-semibold">Approval Required</p>
+            <p class="text-sm font-semibold">{{ request.status === 'partially_approved' ? 'Partially approved' : 'Approval Required' }}</p>
             <p class="flex items-center gap-1.5 text-xs capitalize text-neutral-500 dark:text-neutral-300">
               <Icon :name="typeIcon" class="h-3 w-3" />
               {{ request.type }} request
@@ -27,6 +27,7 @@
             <span class="text-sm text-neutral-500 dark:text-neutral-300">Amount requested</span>
             <span class="text-lg font-bold text-neutral-900 dark:text-white">{{ currency.format(request.amount) }}</span>
           </div>
+          <ApprovalProgress :approval="request" class="mb-3" />
           <div v-if="request.can_resolve" class="mb-3 flex flex-wrap gap-2">
             <Button size="sm" :loading="processing === 'approved'" :disabled="processing !== null" @click="decide('approved')">Approve</Button>
             <Button size="sm" variant="secondary" :loading="processing === 'rejected'" :disabled="processing !== null" @click="decide('rejected')">Reject</Button>
@@ -41,6 +42,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ApiError } from '@/api/errors'
+import ApprovalProgress from '@/areas/work/ApprovalProgress.vue'
 import { useApprovalDecision } from '@/areas/work/mutations'
 import { workKeys } from '@/areas/work/queries'
 import Button from '@/components/shared/Button.vue'

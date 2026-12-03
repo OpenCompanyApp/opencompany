@@ -238,6 +238,15 @@ class ApprovalRequest extends Model
         return $this->belongsTo(User::class, 'requester_id');
     }
 
+    /** A recorded decision keeps its public human attribution after membership changes.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function decisionActor(): BelongsTo
+    {
+        return $this->respondedBy()->where('users.type', 'human');
+    }
+
     /** @return BelongsTo<User, $this> */
     public function respondedBy(): BelongsTo
     {

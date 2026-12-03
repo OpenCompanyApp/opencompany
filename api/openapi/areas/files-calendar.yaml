@@ -228,10 +228,16 @@ paths:
       tags:
         - Files
       x-error-codes: [approval_required, role_read_only]
-      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
+      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: ../shared.yaml#/components/parameters/Csrf
+        - {$ref: '../shared.yaml#/components/parameters/OptionalIdempotencyKey'}
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema: {$ref: './work.yaml#/components/schemas/WorkPendingTrash'}
         "204":
           description: Operation completed.
         "401":
@@ -242,6 +248,8 @@ paths:
           $ref: ../shared.yaml#/components/responses/Error
         "419":
           $ref: ../shared.yaml#/components/responses/Error
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
         "429":
           $ref: ../shared.yaml#/components/responses/RateLimited
         default:
@@ -303,7 +311,7 @@ paths:
       x-error-codes: [conflict, role_read_only, validation_failed]
       responses:
         "202":
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
           content:
             application/json:
               schema: {$ref: './work.yaml#/components/schemas/WorkPendingPurge'}

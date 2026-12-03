@@ -6,7 +6,7 @@ use App\Domain\Authorization\Application\AuthorizationDenied;
 use App\Domain\Trash\Application\GovernedPurge;
 use App\Domain\Trash\Application\PurgeArea;
 use App\Http\Requests\V1\EmptyRequest;
-use App\Http\Resources\V1\Trash\PendingPurgeResource;
+use App\Http\Resources\V1\Trash\PendingActionResource;
 use App\Models\ApprovalRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -19,10 +19,10 @@ final class PurgeResponse
     public function run(EmptyRequest $request, PurgeArea $area, string $id): Response|JsonResponse
     {
         $workspace = workspace();
-        $result = $this->replay->preparePurge($request, function () use ($request, $workspace, $area, $id): JsonResponse|Response|AuthorizationDenied|null {
+        $result = $this->replay->prepareTrashTransition($request, function () use ($request, $workspace, $area, $id): JsonResponse|Response|AuthorizationDenied|null {
             $approval = $this->purges->request($request->actor(), $workspace, $area, $id);
             if ($approval instanceof ApprovalRequest) {
-                return (new PendingPurgeResource($approval))->response()->setStatusCode(202);
+                return (new PendingActionResource($approval))->response()->setStatusCode(202);
             }
 
             return $approval === null && $area !== PurgeArea::Files ? response()->noContent() : $approval;

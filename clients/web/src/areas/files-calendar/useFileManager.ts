@@ -200,7 +200,8 @@ export function useFileManager() {
     const file = fileToDelete.value
     if (!file || deleteFile.isPending.value) return
     try {
-      await deleteFile.mutateAsync(file.id)
+      const { data } = await deleteFile.mutateAsync(file.id)
+      if (data) return
       if (previewFile.value?.id === file.id) previewFile.value = null
       selectedIds.delete(file.id)
       success('Moved to trash')

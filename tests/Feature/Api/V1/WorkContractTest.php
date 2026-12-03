@@ -4,12 +4,12 @@ namespace Tests\Feature\Api\V1;
 
 use App\Domain\Authorization\Application\ApprovalResolutionPolicy;
 use App\Events\WorkApprovalChanged;
-use App\Models\DirectMessage;
 use App\Events\WorkTaskChanged;
 use App\Jobs\AgentRespondJob;
 use App\Models\AgentRunRecord;
 use App\Models\ApprovalRequest;
 use App\Models\Channel;
+use App\Models\DirectMessage;
 use App\Models\Message;
 use App\Models\Task;
 use App\Models\User;
@@ -209,13 +209,14 @@ class WorkContractTest extends TestCase
         $this->callWork('POST', '/approvals', 422, $body + ['tool_execution_context' => ['op' => 'example']])
             ->assertJsonValidationErrors(['tool_execution_context']);
         $approval = $this->callWork('POST', '/approvals', 201, $body, headers: ['Idempotency-Key' => 'new-approval'])
-            ->assertJsonPath('can_resolve', true)->json('id');
+            ->assertJsonPath('can_resolve', true)->assertJsonPath('required_approvals', 1)->assertJsonPath('decisions', [])->json('id');
         $path = ['{approval}' => $approval];
         ApprovalRequest::findOrFail($approval)->update([
             'tool_execution_context' => ['vfs_approval' => ['subject' => 'files/report', 'approval_tool' => 'read']],
         ]);
         $this->callWork('GET', '/approvals?status=pending&type=access', 200)->assertJsonCount(2, 'data');
-        $this->callWork('GET', '/approvals/counts', 200)->assertJsonPath('pending', 2);
+        $this->callWork('GET', '/approvals/counts', 200)->assertJsonPath('pending', 2)->assertJsonPath('partially_approved', 0);
+        $this->callWork('GET', '/approvals?status=partially_approved', 200)->assertJsonCount(0, 'data');
         $this->callWork('GET', '/approvals/{approval}', 200, parameters: $path)
             ->assertJsonPath('scope', 'read')->assertJsonMissingPath('tool_execution_context')
             ->assertJsonPath('requester.agent_type', 'workspace_manager')->assertJsonMissingPath('requester.email');
@@ -229,7 +230,10 @@ class WorkContractTest extends TestCase
 
         WorkspaceMember::where('workspace_id', $this->workspace->id)->where('user_id', $human->id)->update(['role' => 'approver']);
         $this->callWork('POST', '/approvals/{approval}/decide', 200, ['decision' => 'rejected'], $path)
-            ->assertJsonPath('responder_id', $human->id)->assertJsonPath('can_resolve', false);
+            ->assertJsonPath('responder_id', $human->id)->assertJsonPath('can_resolve', false)
+            ->assertJsonCount(1, 'decisions')->assertJsonPath('decisions.0.decision', 'rejected')
+            ->assertJsonPath('decisions.0.actor.id', $human->id)
+            ->assertJsonPath('decisions.0.decided_at', ApprovalRequest::findOrFail($approval)->responded_at->utc()->toISOString());
         $this->callWork('POST', '/approvals/{approval}/decide', 409, ['decision' => 'approved'], $path);
     }
 

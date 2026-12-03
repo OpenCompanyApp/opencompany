@@ -115,15 +115,13 @@
                 <p v-if="approval.amount" class="text-sm font-medium text-neutral-700 dark:text-neutral-300 mt-1.5">
                   {{ formatCurrency(approval.amount) }}
                 </p>
-                <p v-if="approval.status !== 'pending' && approval.responder" class="text-xs text-neutral-400 dark:text-neutral-500 mt-1.5">
-                  {{ approval.status === 'approved' ? 'Approved' : 'Rejected' }} by {{ approval.responder.name }}
-                </p>
+                <ApprovalProgress :approval="approval" class="mt-1.5" />
               </div>
 
               <!-- Actions -->
               <div class="relative shrink-0">
                 <!-- can_resolve is the server policy hint (admin/approver, not the requester). -->
-                <div v-if="approval.status === 'pending' && approval.can_resolve" class="flex items-center gap-2">
+                <div v-if="isApprovalOpen(approval.status) && approval.can_resolve" class="flex items-center gap-2">
                   <button
                     type="button"
                     class="px-3 py-1.5 text-xs font-medium rounded-md bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors duration-150 disabled:opacity-50"
@@ -141,15 +139,18 @@
                     Reject
                   </button>
                 </div>
+                <span v-if="approval.status === 'partially_approved'" class="mt-1 inline-block rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  Partially approved
+                </span>
                 <span
-                  v-else-if="approval.status === 'pending'"
+                  v-else-if="approval.status === 'pending' && !approval.can_resolve"
                   class="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"
                 >
                   <Icon name="ph:hourglass" class="w-3.5 h-3.5" />
                   Awaiting an approver
                 </span>
                 <span
-                  v-else
+                  v-else-if="!isApprovalOpen(approval.status)"
                   :class="[
                     'inline-flex items-center gap-1 text-xs',
                     approval.status === 'approved' ? 'text-green-600 dark:text-green-400' : 'text-neutral-400 dark:text-neutral-500',
@@ -180,6 +181,8 @@ import DropdownMenu from '@/components/shared/DropdownMenu.vue'
 import { useToast } from '@/composables/useToast'
 import { useApprovals, useApprovalCounts } from './queries'
 import { useApprovalDecision } from './mutations'
+import ApprovalProgress from './ApprovalProgress.vue'
+import { isApprovalOpen } from './approvalStatus'
 import type { Approval } from './types'
 
 const statusFilter = ref<'all' | Approval['status']>('pending')
@@ -198,6 +201,7 @@ const filteredApprovals = computed(() => data.value?.pages.flatMap(page => page.
 const statusTabs = computed(() => [
   { label: 'All', value: 'all' as const, count: counts.value?.total ?? 0 },
   { label: 'Pending', value: 'pending' as const, dot: 'bg-amber-500', count: counts.value?.pending ?? 0 },
+  { label: 'Partially approved', value: 'partially_approved' as const, dot: 'bg-blue-500', count: counts.value?.partially_approved ?? 0 },
   { label: 'Approved', value: 'approved' as const, dot: 'bg-green-500', count: counts.value?.approved ?? 0 },
   { label: 'Rejected', value: 'rejected' as const, dot: 'bg-neutral-400', count: counts.value?.rejected ?? 0 },
   { label: 'Expired', value: 'expired' as const, dot: 'bg-neutral-400', count: counts.value?.expired ?? 0 },
@@ -209,6 +213,7 @@ const typeFilters = [
   { value: 'action' as const, label: 'Actions', icon: 'ph:lightning' },
   { value: 'spawn' as const, label: 'Spawns', icon: 'ph:robot' },
   { value: 'access' as const, label: 'Access', icon: 'ph:lock-key' },
+  { value: 'trash' as const, label: 'Trash proposals', icon: 'ph:trash' },
   { value: 'purge' as const, label: 'Purges', icon: 'ph:trash' },
 ]
 
@@ -226,7 +231,7 @@ const typeIcon = (type: string): string => {
     case 'action': return 'ph:lightning'
     case 'spawn': return 'ph:robot'
     case 'access': return 'ph:lock-key'
-    case 'purge': return 'ph:trash'
+    case 'trash': case 'purge': return 'ph:trash'
     case 'budget': return 'ph:currency-circle-dollar'
     default: return 'ph:question'
   }

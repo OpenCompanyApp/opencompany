@@ -2254,7 +2254,7 @@ paths:
           $ref: '#/components/schemas/Id'
     get:
       operationId: listChatApprovalCards
-      summary: List pending approval summaries for a readable chat channel
+      summary: List open approval summaries for a readable chat channel
       tags:
         - Chat
       parameters:
@@ -2262,7 +2262,7 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: The newest pending approval summaries. Decisions use the Work area.
+          description: The newest pending or partially approved requests. Decisions use the Work area.
           content:
             application/json:
               schema:
@@ -2506,9 +2506,17 @@ paths:
       summary: Move a document and its live subtree to trash
       tags:
         - Documents
+      description: Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Completed.
         '401':
@@ -2517,7 +2525,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -3273,10 +3285,17 @@ paths:
       x-error-codes:
         - approval_required
         - role_read_only
-      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
+      description: Moves a file or folder and its live descendants to one trash batch. Bytes are preserved. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Operation completed.
         '401':
@@ -3285,7 +3304,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -3377,7 +3400,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
           content:
             application/json:
               schema:
@@ -7495,9 +7518,17 @@ paths:
         - rate_limited
         - role_read_only
         - approval_required
+      description: Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed.
         '401':
@@ -7505,6 +7536,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '419':
           $ref: '#/components/responses/Error'
@@ -7598,7 +7631,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
           content:
             application/json:
               schema:
@@ -8209,9 +8242,17 @@ paths:
       summary: Move a table to trash
       tags:
         - Tables
+      description: Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Table moved to trash with its rows, views and columns.
         '401':
@@ -8220,7 +8261,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -8310,7 +8355,7 @@ paths:
         - validation_failed
       responses:
         '202':
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
           content:
             application/json:
               schema:
@@ -8763,10 +8808,17 @@ paths:
       summary: Delete a table row
       tags:
         - Tables
-      description: Move the row to trash.
+      description: Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Delete a table row.
         '401':
@@ -8775,7 +8827,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -9448,10 +9504,17 @@ paths:
       summary: Delete a list project or item
       tags:
         - Lists
-      description: Move the item and its live descendants to trash as a restorable batch.
+      description: Move the item and its live descendants to trash as a restorable batch. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/OptionalIdempotencyKey'
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkPendingTrash'
         '204':
           description: Delete a list project or item.
         '401':
@@ -9460,7 +9523,11 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
         '419':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/RateLimited'
@@ -10636,6 +10703,7 @@ paths:
             type: string
             enum:
               - pending
+              - partially_approved
               - approved
               - rejected
               - expired
@@ -10649,6 +10717,7 @@ paths:
               - spawn
               - access
               - purge
+              - trash
         - name: search
           in: query
           schema:
@@ -10769,12 +10838,20 @@ paths:
         required: true
     post:
       operationId: decideWorkApproval
-      summary: Approve or reject the recorded call
+      summary: Record one human approval decision
       tags:
         - Work
       security:
         - sessionCookie: []
-      description: Only an eligible human may resolve a request. The recorded tool, definition and arguments are immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
+      x-decision-quorum:
+        x-implementation: avok
+        description: Company purge, exposure widening and spend above the threshold require two approvers. Exposure widening requires an admin as one of the approvers. A trash proposal requires one approver.
+      x-error-codes:
+        - conflict
+        - approval_self_resolution_forbidden
+        - approval_agent_cannot_resolve
+        - approval_role_required
+      description: Records one eligible human's decision and returns the updated approval even when it is still open. Avok returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. PHP always uses required_approvals of 1. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
       parameters:
         - $ref: '#/components/parameters/Csrf'
       requestBody:
@@ -10785,7 +10862,7 @@ paths:
               $ref: '#/components/schemas/WorkApprovalDecision'
       responses:
         '200':
-          description: Operation completed.
+          description: Updated approval, including the recorded decision.
           content:
             application/json:
               schema:
@@ -11884,6 +11961,15 @@ components:
         pattern: ^[A-Za-z0-9._~-]+$
       description: |
         Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict.
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+        pattern: ^[A-Za-z0-9._~-]+$
+      description: Supply one key per intent to replay the original successful response for 24 hours.
     WorkspaceId:
       name: workspace
       in: path
@@ -15500,6 +15586,34 @@ components:
             $ref: '#/components/schemas/ChatResponseTask'
         meta:
           $ref: '#/components/schemas/CursorMeta'
+    WorkApprovalStatus:
+      type: string
+      enum:
+        - pending
+        - partially_approved
+        - approved
+        - rejected
+        - expired
+    WorkApprovalDecisions:
+      type: array
+      description: Recorded human decisions ordered by decided_at ascending.
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - actor
+          - decision
+          - decided_at
+        properties:
+          actor:
+            $ref: '#/components/schemas/PublicActor'
+          decision:
+            type: string
+            enum:
+              - approved
+              - rejected
+          decided_at:
+            $ref: '#/components/schemas/Timestamp'
     ChatApprovalCard:
       type: object
       additionalProperties: false
@@ -15512,7 +15626,17 @@ components:
         - amount
         - created_at
         - can_resolve
+        - status
+        - required_approvals
+        - decisions
       properties:
+        status:
+          $ref: '#/components/schemas/WorkApprovalStatus'
+        required_approvals:
+          type: integer
+          minimum: 1
+        decisions:
+          $ref: '#/components/schemas/WorkApprovalDecisions'
         can_resolve:
           type: boolean
         id:
@@ -15827,6 +15951,224 @@ components:
           $ref: '#/components/schemas/DocumentContentFormat'
         version:
           $ref: '#/components/schemas/DocumentVersionToken'
+    WorkActor:
+      allOf:
+        - $ref: '#/components/schemas/ActorFields'
+        - type: object
+          required:
+            - agent_type
+            - status
+          properties:
+            agent_type:
+              type:
+                - string
+                - 'null'
+            status:
+              type:
+                - string
+                - 'null'
+      unevaluatedProperties: false
+    WorkPurgeScope:
+      type: object
+      additionalProperties: false
+      required:
+        - area
+        - item_id
+        - item_name
+        - item_count
+        - completed_at
+        - can_retry
+      properties:
+        area:
+          type: string
+          enum:
+            - files
+            - tables
+            - routines
+        item_id:
+          $ref: '#/components/schemas/Id'
+        item_name:
+          type: string
+        item_count:
+          type: integer
+          minimum: 1
+          description: Number of trash items covered, including the contents of a trashed folder batch.
+        completed_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        can_retry:
+          type: boolean
+          description: Whether this viewer can finish an already approved file purge through the decision endpoint.
+    WorkTrashScope:
+      type: object
+      additionalProperties: false
+      required:
+        - area
+        - item_id
+        - item_name
+        - item_count
+        - location
+      properties:
+        area:
+          type: string
+          enum:
+            - documents
+            - files
+            - tables
+            - table_rows
+            - list_items
+            - routines
+        item_id:
+          $ref: '#/components/schemas/Id'
+        item_name:
+          type: string
+        item_count:
+          type: integer
+          minimum: 1
+        location:
+          type:
+            - string
+            - 'null'
+          description: The containing folder, project or table when applicable.
+    WorkApproval:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - status
+        - title
+        - description
+        - amount
+        - requester_id
+        - requester
+        - responder_id
+        - responder
+        - channel_id
+        - created_at
+        - responded_at
+        - source
+        - subject
+        - scope
+        - details
+        - can_resolve
+        - expires_at
+        - purge
+        - trash
+        - required_approvals
+        - decisions
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        type:
+          type: string
+          enum:
+            - budget
+            - action
+            - spawn
+            - access
+            - purge
+            - trash
+        status:
+          $ref: '#/components/schemas/WorkApprovalStatus'
+        required_approvals:
+          type: integer
+          minimum: 1
+        decisions:
+          $ref: '#/components/schemas/WorkApprovalDecisions'
+        title:
+          type: string
+        description:
+          type:
+            - string
+            - 'null'
+        amount:
+          type:
+            - number
+            - 'null'
+        requester_id:
+          $ref: '#/components/schemas/Id'
+        requester:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        responder_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        responder:
+          anyOf:
+            - $ref: '#/components/schemas/WorkActor'
+            - type: 'null'
+        channel_id:
+          anyOf:
+            - $ref: '#/components/schemas/Id'
+            - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        responded_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        source:
+          type:
+            - string
+            - 'null'
+        subject:
+          type:
+            - string
+            - 'null'
+        scope:
+          type:
+            - string
+            - 'null'
+        details:
+          type:
+            - string
+            - 'null'
+        can_resolve:
+          type: boolean
+        expires_at:
+          $ref: '#/components/schemas/NullableTimestamp'
+        purge:
+          anyOf:
+            - $ref: '#/components/schemas/WorkPurgeScope'
+            - type: 'null'
+        trash:
+          anyOf:
+            - $ref: '#/components/schemas/WorkTrashScope'
+            - type: 'null'
+    WorkPendingAction:
+      type: object
+      additionalProperties: false
+      required:
+        - approval
+        - approval_url
+        - decision_url
+        - approver_roles
+        - watch_channel
+      properties:
+        approval:
+          $ref: '#/components/schemas/WorkApproval'
+        approval_url:
+          type: string
+          format: uri-reference
+        decision_url:
+          type: string
+          format: uri-reference
+        approver_roles:
+          type: array
+          items:
+            type: string
+            enum:
+              - owner
+              - admin
+              - approver
+          description: Eligible human workspace roles, excluding the requester.
+        watch_channel:
+          type: string
+          description: Private approvals channel. On approval.updated, refresh approval_url.
+    WorkPendingTrash:
+      description: A proposal to move a live item or subtree to trash.
+      allOf:
+        - $ref: '#/components/schemas/WorkPendingAction'
     UpdateDocumentInput:
       type: object
       additionalProperties: false
@@ -16174,181 +16516,10 @@ components:
           anyOf:
             - type: string
             - type: 'null'
-    WorkActor:
-      allOf:
-        - $ref: '#/components/schemas/ActorFields'
-        - type: object
-          required:
-            - agent_type
-            - status
-          properties:
-            agent_type:
-              type:
-                - string
-                - 'null'
-            status:
-              type:
-                - string
-                - 'null'
-      unevaluatedProperties: false
-    WorkPurgeScope:
-      type: object
-      additionalProperties: false
-      required:
-        - area
-        - item_id
-        - item_name
-        - item_count
-        - completed_at
-        - can_retry
-      properties:
-        area:
-          type: string
-          enum:
-            - files
-            - tables
-            - routines
-        item_id:
-          $ref: '#/components/schemas/Id'
-        item_name:
-          type: string
-        item_count:
-          type: integer
-          minimum: 1
-          description: Number of trash items covered, including the contents of a trashed folder batch.
-        completed_at:
-          $ref: '#/components/schemas/NullableTimestamp'
-        can_retry:
-          type: boolean
-          description: Whether this viewer can finish an already approved file purge through the decision endpoint.
-    WorkApproval:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - type
-        - status
-        - title
-        - description
-        - amount
-        - requester_id
-        - requester
-        - responder_id
-        - responder
-        - channel_id
-        - created_at
-        - responded_at
-        - source
-        - subject
-        - scope
-        - details
-        - can_resolve
-        - expires_at
-        - purge
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        type:
-          type: string
-          enum:
-            - budget
-            - action
-            - spawn
-            - access
-            - purge
-        status:
-          type: string
-          enum:
-            - pending
-            - approved
-            - rejected
-            - expired
-        title:
-          type: string
-        description:
-          type:
-            - string
-            - 'null'
-        amount:
-          type:
-            - number
-            - 'null'
-        requester_id:
-          $ref: '#/components/schemas/Id'
-        requester:
-          anyOf:
-            - $ref: '#/components/schemas/WorkActor'
-            - type: 'null'
-        responder_id:
-          anyOf:
-            - $ref: '#/components/schemas/Id'
-            - type: 'null'
-        responder:
-          anyOf:
-            - $ref: '#/components/schemas/WorkActor'
-            - type: 'null'
-        channel_id:
-          anyOf:
-            - $ref: '#/components/schemas/Id'
-            - type: 'null'
-        created_at:
-          $ref: '#/components/schemas/NullableTimestamp'
-        responded_at:
-          $ref: '#/components/schemas/NullableTimestamp'
-        source:
-          type:
-            - string
-            - 'null'
-        subject:
-          type:
-            - string
-            - 'null'
-        scope:
-          type:
-            - string
-            - 'null'
-        details:
-          type:
-            - string
-            - 'null'
-        can_resolve:
-          type: boolean
-        expires_at:
-          $ref: '#/components/schemas/NullableTimestamp'
-        purge:
-          anyOf:
-            - $ref: '#/components/schemas/WorkPurgeScope'
-            - type: 'null'
     WorkPendingPurge:
-      type: object
-      additionalProperties: false
-      required:
-        - approval
-        - approval_url
-        - decision_url
-        - approver_roles
-        - watch_channel
-      properties:
-        approval:
-          $ref: '#/components/schemas/WorkApproval'
-        approval_url:
-          type: string
-          format: uri-reference
-        decision_url:
-          type: string
-          format: uri-reference
-        approver_roles:
-          type: array
-          items:
-            type: string
-            enum:
-              - owner
-              - admin
-              - approver
-          description: Eligible human workspace roles, excluding the requester.
-        watch_channel:
-          type: string
-          description: Private approvals channel. On approval.updated, refresh approval_url.
+      description: A request to permanently remove a trash entry.
+      allOf:
+        - $ref: '#/components/schemas/WorkPendingAction'
     CopyWorkspaceFileInput:
       type: object
       additionalProperties: false
@@ -21630,6 +21801,7 @@ components:
       required:
         - total
         - pending
+        - partially_approved
         - approved
         - rejected
         - expired
@@ -21638,6 +21810,9 @@ components:
           type: integer
           minimum: 0
         pending:
+          type: integer
+          minimum: 0
+        partially_approved:
           type: integer
           minimum: 0
         approved:

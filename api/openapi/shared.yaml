@@ -62,6 +62,11 @@ components:
         body, and stable response headers. The replay window is 24 hours unless the operation
         specifies a shorter window.
         A different payload or a request still claiming the same key may return 409 conflict.
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema: {type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._~-]+$'}
+      description: Supply one key per intent to replay the original successful response for 24 hours.
     WorkspaceId:
       name: workspace
       in: path

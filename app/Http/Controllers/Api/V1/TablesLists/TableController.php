@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
 use App\Domain\Trash\Application\DefinitionTrash;
+use App\Domain\Trash\Application\PurgeArea;
+use App\Domain\Trash\Application\TrashArea;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Api\V1\IdempotentReplay;
-use App\Http\Requests\V1\CursorRequest;
 use App\Http\Api\V1\PurgeResponse;
-use App\Domain\Trash\Application\PurgeArea;
+use App\Http\Api\V1\TrashResponse;
+use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\TableRequest;
 use App\Http\Resources\V1\CursorResourceCollection;
@@ -63,11 +65,9 @@ final class TableController extends AreaController
         return new TableResource($record);
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $table, DefinitionTrash $trash): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $table, TrashResponse $trash): Response|JsonResponse
     {
-        $trash->mutate($request->actor(), workspace(), DataTable::class, $table, 'delete');
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::Tables, $table);
     }
 
     public function trash(CursorRequest $request, DefinitionTrash $trash): CursorResourceCollection

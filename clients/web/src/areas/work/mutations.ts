@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
+import { workspaceKey } from '@/session/queries'
 import { useRuntime } from '@/session/runtime'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { trashKey } from '@/areas/trash/queries'
@@ -37,6 +38,9 @@ export function useApprovalDecision() {
     },
     onSuccess: ({ workspace, approval }) => {
       queries.setQueryData([...workKeys.approvals(workspace), 'detail', approval.id], approval)
+      if (approval.trash && approval.status === 'approved') {
+        return queries.invalidateQueries({ queryKey: workspaceKey(workspace) })
+      }
       return Promise.all([
         queries.invalidateQueries({ queryKey: workKeys.approvals(workspace) }),
         approval.purge && queries.invalidateQueries({ queryKey: trashKey(workspace) }),

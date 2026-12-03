@@ -1,3 +1,4 @@
+import { usePendingTrash } from '@/areas/trash/usePendingTrash'
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -15,6 +16,7 @@ type CodeExecutionInput = components['schemas']['ConsoleExecutionInput']
 /** Mutation variables carry the initiating workspace even if navigation changes before completion. */
 export function useRoutineMutations() {
     const { api, queries } = useRuntime()
+    const showPendingTrash = usePendingTrash()
     const invalidate = (_result: unknown, { workspace }: Workspace) =>
         queries.invalidateQueries({ queryKey: routinesKey(workspace) })
 
@@ -31,10 +33,13 @@ export function useRoutineMutations() {
         onSuccess: invalidate,
     })
     const remove = useMutation({
-        mutationFn: async (target: Target) => {
-            await api.DELETE('/workspaces/{workspace}/routines/{routine}', { params: { path: target } })
+        mutationFn: (target: Target) => api.DELETE('/workspaces/{workspace}/routines/{routine}', {
+            params: { path: target, header: intentHeaders() },
+        }),
+        onSuccess: ({ data }, target) => {
+            if (data) showPendingTrash(data, target.workspace)
+            else return invalidate(undefined, target)
         },
-        onSuccess: invalidate,
     })
     const run = useMutation({
         mutationFn: async (target: Target) => {

@@ -1,3 +1,4 @@
+import { usePendingTrash } from '@/areas/trash/usePendingTrash'
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
 import { ApiError } from '@/api/errors'
@@ -32,6 +33,7 @@ function documentSubtree(root: string, tree: DocumentSummary[]): Set<string> {
 }
 
 export function useDocumentMutations() {
+  const showPendingTrash = usePendingTrash()
   const { api, queries } = useRuntime()
   const invalidateLists = (workspace: string) => queries.invalidateQueries({ queryKey: docsKeys.lists(workspace) })
   const cacheDocument = (record: DocumentRecord, workspace: string) => {
@@ -69,10 +71,13 @@ export function useDocumentMutations() {
       },
     }),
     trash: useMutation({
-      mutationFn: async (path: DocumentTarget) => {
-        await api.DELETE('/workspaces/{workspace}/documents/{document}', { params: { path } })
-      },
-      onSuccess: (_, { workspace, document }) => {
+      mutationFn: (path: DocumentTarget) =>
+        api.DELETE('/workspaces/{workspace}/documents/{document}', { params: { path, header: intentHeaders() } }),
+      onSuccess: ({ data }, { workspace, document }) => {
+        if (data) {
+          showPendingTrash(data, workspace)
+          return
+        }
         const tree = queries.getQueryData<DocumentSummary[]>(docsKeys.list(workspace)) ?? []
         const removed = documentSubtree(document, tree)
         queries.setQueriesData<DocumentSummary[]>({ queryKey: docsKeys.lists(workspace) }, existing =>

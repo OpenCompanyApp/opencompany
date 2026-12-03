@@ -675,14 +675,14 @@ paths:
       - {name: channel, in: path, required: true, schema: {$ref: '../shared.yaml#/components/schemas/Id'}}
     get:
       operationId: listChatApprovalCards
-      summary: List pending approval summaries for a readable chat channel
+      summary: List open approval summaries for a readable chat channel
       tags: [Chat]
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Cursor'}
         - {$ref: '../shared.yaml#/components/parameters/Limit'}
       responses:
         '200':
-          description: The newest pending approval summaries. Decisions use the Work area.
+          description: The newest pending or partially approved requests. Decisions use the Work area.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ChatApprovalCardPage'}
@@ -1028,8 +1028,11 @@ components:
     ChatApprovalCard:
       type: object
       additionalProperties: false
-      required: [id, type, title, description, requester, amount, created_at, can_resolve]
+      required: [id, type, title, description, requester, amount, created_at, can_resolve, status, required_approvals, decisions]
       properties:
+        status: {$ref: './work.yaml#/components/schemas/WorkApprovalStatus'}
+        required_approvals: {type: integer, minimum: 1}
+        decisions: {$ref: './work.yaml#/components/schemas/WorkApprovalDecisions'}
         can_resolve: {type: boolean}
         id: {$ref: '../shared.yaml#/components/schemas/Id'}
         type: {type: string}

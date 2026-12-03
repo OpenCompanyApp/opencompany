@@ -1040,7 +1040,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List pending approval summaries for a readable chat channel */
+        /** List open approval summaries for a readable chat channel */
         get: operations["listChatApprovalCards"];
         put?: never;
         post?: never;
@@ -1129,7 +1129,10 @@ export interface paths {
         get: operations["getDocument"];
         put?: never;
         post?: never;
-        /** Move a document and its live subtree to trash */
+        /**
+         * Move a document and its live subtree to trash
+         * @description Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+         */
         delete: operations["trashDocument"];
         options?: never;
         head?: never;
@@ -1453,7 +1456,7 @@ export interface paths {
         post?: never;
         /**
          * Move a file or folder to trash
-         * @description Moves a file or folder and its live descendants to one trash batch. Bytes are preserved.
+         * @description Moves a file or folder and its live descendants to one trash batch. Bytes are preserved. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
          */
         delete: operations["trashWorkspaceFile"];
         options?: never;
@@ -3241,7 +3244,10 @@ export interface paths {
         get: operations["getRoutine"];
         put?: never;
         post?: never;
-        /** Move a routine to trash */
+        /**
+         * Move a routine to trash
+         * @description Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+         */
         delete: operations["deleteRoutine"];
         options?: never;
         head?: never;
@@ -3571,7 +3577,10 @@ export interface paths {
         get: operations["getTable"];
         put?: never;
         post?: never;
-        /** Move a table to trash */
+        /**
+         * Move a table to trash
+         * @description Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
+         */
         delete: operations["deleteTable"];
         options?: never;
         head?: never;
@@ -3795,7 +3804,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a table row
-         * @description Move the row to trash.
+         * @description Move the row to trash. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
          */
         delete: operations["deleteTableRow"];
         options?: never;
@@ -4045,7 +4054,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a list project or item
-         * @description Move the item and its live descendants to trash as a restorable batch.
+         * @description Move the item and its live descendants to trash as a restorable batch. Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
          */
         delete: operations["deleteListItem"];
         options?: never;
@@ -4585,8 +4594,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve or reject the recorded call
-         * @description Only an eligible human may resolve a request. The recorded tool, definition and arguments are immutable. A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
+         * Record one human approval decision
+         * @description Records one eligible human's decision and returns the updated approval even when it is still open. Avok returns partially_approved until the number of approvals reaches required_approvals. The first rejection resolves the request immediately. PHP always uses required_approvals of 1. A second decision by the same human returns 409 conflict. Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable. A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required. Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may repeat the approved decision to finish the same claim. A decision after completion returns conflict. After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always. Purge, exposure widening and structural actions cannot use always.
          */
         post: operations["decideWorkApproval"];
         delete?: never;
@@ -6219,7 +6228,19 @@ export interface components {
             data: components["schemas"]["ChatResponseTask"][];
             meta: components["schemas"]["CursorMeta"];
         };
+        /** @enum {string} */
+        WorkApprovalStatus: "pending" | "partially_approved" | "approved" | "rejected" | "expired";
+        /** @description Recorded human decisions ordered by decided_at ascending. */
+        WorkApprovalDecisions: {
+            actor: components["schemas"]["PublicActor"];
+            /** @enum {string} */
+            decision: "approved" | "rejected";
+            decided_at: components["schemas"]["Timestamp"];
+        }[];
         ChatApprovalCard: {
+            status: components["schemas"]["WorkApprovalStatus"];
+            required_approvals: number;
+            decisions: components["schemas"]["WorkApprovalDecisions"];
             can_resolve: boolean;
             id: components["schemas"]["Id"];
             type: string;
@@ -6324,6 +6345,69 @@ export interface components {
             content_format: components["schemas"]["DocumentContentFormat"];
             version: components["schemas"]["DocumentVersionToken"];
         };
+        WorkActor: components["schemas"]["ActorFields"] & {
+            agent_type: string | null;
+            status: string | null;
+        };
+        WorkPurgeScope: {
+            /** @enum {string} */
+            area: "files" | "tables" | "routines";
+            item_id: components["schemas"]["Id"];
+            item_name: string;
+            /** @description Number of trash items covered, including the contents of a trashed folder batch. */
+            item_count: number;
+            completed_at: components["schemas"]["NullableTimestamp"];
+            /** @description Whether this viewer can finish an already approved file purge through the decision endpoint. */
+            can_retry: boolean;
+        };
+        WorkTrashScope: {
+            /** @enum {string} */
+            area: "documents" | "files" | "tables" | "table_rows" | "list_items" | "routines";
+            item_id: components["schemas"]["Id"];
+            item_name: string;
+            item_count: number;
+            /** @description The containing folder, project or table when applicable. */
+            location: string | null;
+        };
+        WorkApproval: {
+            id: components["schemas"]["Id"];
+            /** @enum {string} */
+            type: "budget" | "action" | "spawn" | "access" | "purge" | "trash";
+            status: components["schemas"]["WorkApprovalStatus"];
+            required_approvals: number;
+            decisions: components["schemas"]["WorkApprovalDecisions"];
+            title: string;
+            description: string | null;
+            amount: number | null;
+            requester_id: components["schemas"]["Id"];
+            requester: components["schemas"]["WorkActor"] | null;
+            responder_id: components["schemas"]["Id"] | null;
+            responder: components["schemas"]["WorkActor"] | null;
+            channel_id: components["schemas"]["Id"] | null;
+            created_at: components["schemas"]["NullableTimestamp"];
+            responded_at: components["schemas"]["NullableTimestamp"];
+            source: string | null;
+            subject: string | null;
+            scope: string | null;
+            details: string | null;
+            can_resolve: boolean;
+            expires_at: components["schemas"]["NullableTimestamp"];
+            purge: components["schemas"]["WorkPurgeScope"] | null;
+            trash: components["schemas"]["WorkTrashScope"] | null;
+        };
+        WorkPendingAction: {
+            approval: components["schemas"]["WorkApproval"];
+            /** Format: uri-reference */
+            approval_url: string;
+            /** Format: uri-reference */
+            decision_url: string;
+            /** @description Eligible human workspace roles, excluding the requester. */
+            approver_roles: ("owner" | "admin" | "approver")[];
+            /** @description Private approvals channel. On approval.updated, refresh approval_url. */
+            watch_channel: string;
+        };
+        /** @description A proposal to move a live item or subtree to trash. */
+        WorkPendingTrash: components["schemas"]["WorkPendingAction"];
         UpdateDocumentInput: {
             title?: string;
             content?: string | null;
@@ -6435,56 +6519,8 @@ export interface components {
             folder_id?: components["schemas"]["Id"] | null;
             description?: string | null;
         };
-        WorkActor: components["schemas"]["ActorFields"] & {
-            agent_type: string | null;
-            status: string | null;
-        };
-        WorkPurgeScope: {
-            /** @enum {string} */
-            area: "files" | "tables" | "routines";
-            item_id: components["schemas"]["Id"];
-            item_name: string;
-            /** @description Number of trash items covered, including the contents of a trashed folder batch. */
-            item_count: number;
-            completed_at: components["schemas"]["NullableTimestamp"];
-            /** @description Whether this viewer can finish an already approved file purge through the decision endpoint. */
-            can_retry: boolean;
-        };
-        WorkApproval: {
-            id: components["schemas"]["Id"];
-            /** @enum {string} */
-            type: "budget" | "action" | "spawn" | "access" | "purge";
-            /** @enum {string} */
-            status: "pending" | "approved" | "rejected" | "expired";
-            title: string;
-            description: string | null;
-            amount: number | null;
-            requester_id: components["schemas"]["Id"];
-            requester: components["schemas"]["WorkActor"] | null;
-            responder_id: components["schemas"]["Id"] | null;
-            responder: components["schemas"]["WorkActor"] | null;
-            channel_id: components["schemas"]["Id"] | null;
-            created_at: components["schemas"]["NullableTimestamp"];
-            responded_at: components["schemas"]["NullableTimestamp"];
-            source: string | null;
-            subject: string | null;
-            scope: string | null;
-            details: string | null;
-            can_resolve: boolean;
-            expires_at: components["schemas"]["NullableTimestamp"];
-            purge: components["schemas"]["WorkPurgeScope"] | null;
-        };
-        WorkPendingPurge: {
-            approval: components["schemas"]["WorkApproval"];
-            /** Format: uri-reference */
-            approval_url: string;
-            /** Format: uri-reference */
-            decision_url: string;
-            /** @description Eligible human workspace roles, excluding the requester. */
-            approver_roles: ("owner" | "admin" | "approver")[];
-            /** @description Private approvals channel. On approval.updated, refresh approval_url. */
-            watch_channel: string;
-        };
+        /** @description A request to permanently remove a trash entry. */
+        WorkPendingPurge: components["schemas"]["WorkPendingAction"];
         CopyWorkspaceFileInput: {
             name?: string | null;
             folder_id?: components["schemas"]["Id"] | null;
@@ -8106,6 +8142,7 @@ export interface components {
         WorkApprovalCounts: {
             total: number;
             pending: number;
+            partially_approved: number;
             approved: number;
             rejected: number;
             expired: number;
@@ -8655,6 +8692,8 @@ export interface components {
         Csrf: string;
         /** @description Use one key per intent. Retry the same payload to replay the original successful status, body, and stable response headers. The replay window is 24 hours unless the operation specifies a shorter window. A different payload or a request still claiming the same key may return 409 conflict. */
         IdempotencyKey: string;
+        /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+        OptionalIdempotencyKey: string;
         /** @description Workspace ID from the caller's memberships. */
         WorkspaceId: components["schemas"]["Id"];
         /** @description Opaque cursor issued by this list and reused with the same filters and order. */
@@ -10650,7 +10689,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The newest pending approval summaries. Decisions use the Work area. */
+            /** @description The newest pending or partially approved requests. Decisions use the Work area. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10835,6 +10874,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -10845,6 +10886,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Completed. */
             204: {
                 headers: {
@@ -10855,7 +10905,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -11610,6 +11662,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -11620,6 +11674,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Operation completed. */
             204: {
                 headers: {
@@ -11630,7 +11693,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -11757,7 +11822,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -15597,6 +15662,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -15607,6 +15674,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed. */
             204: {
                 headers: {
@@ -15617,6 +15693,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
             422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
@@ -15743,7 +15820,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -16243,6 +16320,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -16253,6 +16332,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Table moved to trash with its rows, views and columns. */
             204: {
                 headers: {
@@ -16263,7 +16351,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -16388,7 +16478,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. */
+            /** @description The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -16810,6 +16900,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -16821,6 +16913,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Delete a table row. */
             204: {
                 headers: {
@@ -16831,7 +16932,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -17432,6 +17535,8 @@ export interface operations {
             header: {
                 /** @description URL-decoded value of the XSRF-TOKEN cookie for an unsafe same-origin request. */
                 "X-XSRF-TOKEN": components["parameters"]["Csrf"];
+                /** @description Supply one key per intent to replay the original successful response for 24 hours. */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
             };
             path: {
                 /** @description Workspace ID from the caller's memberships. */
@@ -17442,6 +17547,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPendingTrash"];
+                };
+            };
             /** @description Delete a list project or item. */
             204: {
                 headers: {
@@ -17452,7 +17566,9 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
             419: components["responses"]["Error"];
+            422: components["responses"]["Error"];
             429: components["responses"]["RateLimited"];
             default: components["responses"]["Error"];
         };
@@ -18638,8 +18754,8 @@ export interface operations {
                 /** @description Opaque cursor issued by this list and reused with the same filters and order. */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
-                status?: "pending" | "approved" | "rejected" | "expired";
-                type?: "budget" | "action" | "spawn" | "access" | "purge";
+                status?: "pending" | "partially_approved" | "approved" | "rejected" | "expired";
+                type?: "budget" | "action" | "spawn" | "access" | "purge" | "trash";
                 search?: string;
             };
             header?: never;
@@ -18778,7 +18894,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Operation completed. */
+            /** @description Updated approval, including the recorded decision. */
             200: {
                 headers: {
                     [name: string]: unknown;

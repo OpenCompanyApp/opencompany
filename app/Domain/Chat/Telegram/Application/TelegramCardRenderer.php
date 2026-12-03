@@ -278,7 +278,7 @@ class TelegramCardRenderer
      */
     public function commandCenterText(Workspace $workspace, TelegramConversation $conversation, bool $linked): string
     {
-        $pendingApprovals = ApprovalRequest::where('status', 'pending')
+        $pendingApprovals = ApprovalRequest::where('status', 'pending')->where('type', '!=', 'trash')
             ->where(function ($query) use ($workspace) {
                 $query->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
                     ->orWhereHas('requester', fn ($user) => $user->where('workspace_id', $workspace->id));
@@ -319,7 +319,7 @@ class TelegramCardRenderer
             ->limit(3)
             ->get();
         $queuedTasks = (clone $taskQuery)->where('status', Task::STATUS_PENDING)->count();
-        $pendingApprovals = ApprovalRequest::where('status', 'pending')
+        $pendingApprovals = ApprovalRequest::where('status', 'pending')->where('type', '!=', 'trash')
             ->where(function ($query) use ($workspace) {
                 $query->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
                     ->orWhereHas('requester', fn ($user) => $user->where('workspace_id', $workspace->id));
@@ -584,7 +584,7 @@ class TelegramCardRenderer
     public function approvalsText(Workspace $workspace): string
     {
         $approvals = ApprovalRequest::with('requester')
-            ->where('status', 'pending')
+            ->where('status', 'pending')->where('type', '!=', 'trash')
             ->where(function ($query) use ($workspace) {
                 $query->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
                     ->orWhereHas('requester', fn ($user) => $user->where('workspace_id', $workspace->id));
@@ -620,7 +620,7 @@ class TelegramCardRenderer
             ->whereIn('status', [Task::STATUS_PENDING, Task::STATUS_ACTIVE, Task::STATUS_PAUSED])
             ->count();
 
-        $pendingApprovals = ApprovalRequest::where('status', 'pending')
+        $pendingApprovals = ApprovalRequest::where('status', 'pending')->where('type', '!=', 'trash')
             ->where(function ($query) use ($workspace) {
                 $query->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
                     ->orWhereHas('requester', fn ($user) => $user->where('workspace_id', $workspace->id));
@@ -838,7 +838,7 @@ class TelegramCardRenderer
     public function dashboardText(Workspace $workspace): string
     {
         $status = app(WorkspaceStatusService::class)->gather($workspace->id);
-        $pendingApprovals = ApprovalRequest::where('status', 'pending')
+        $pendingApprovals = ApprovalRequest::where('status', 'pending')->where('type', '!=', 'trash')
             ->where(function ($query) use ($workspace) {
                 $query->whereHas('channel', fn ($channel) => $channel->where('workspace_id', $workspace->id))
                     ->orWhereHas('requester', fn ($user) => $user->where('workspace_id', $workspace->id));

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\V1\RoutinesDev;
 use App\Domain\Authorization\Application\AuthorizationService;
 use App\Domain\Routines\Application\ManageRoutines;
 use App\Domain\Trash\Application\DefinitionTrash;
-use App\Http\Api\V1\IdempotentReplay;
-use App\Http\Requests\V1\CursorRequest;
-use App\Http\Api\V1\PurgeResponse;
 use App\Domain\Trash\Application\PurgeArea;
+use App\Domain\Trash\Application\TrashArea;
+use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Api\V1\PurgeResponse;
+use App\Http\Api\V1\TrashResponse;
+use App\Http\Requests\V1\CursorRequest;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\RoutinesDev\BulkRoutineInput;
 use App\Http\Requests\V1\RoutinesDev\RoutineInput;
@@ -86,11 +88,9 @@ final class RoutineController
         return new RoutineResource($this->routines->update($routine, $input));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $routine, DefinitionTrash $trash): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $routine, TrashResponse $trash): Response|JsonResponse
     {
-        $trash->mutate($request->actor(), workspace(), Routine::class, $routine, 'delete');
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::Routines, $routine);
     }
 
     public function trash(CursorRequest $request, DefinitionTrash $trash): CursorResourceCollection
