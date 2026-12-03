@@ -90,6 +90,11 @@ pub(super) enum Write {
         bytes: Vec<u8>,
         version: Option<String>,
     },
+    Rendered {
+        bytes: Vec<u8>,
+        mime: String,
+        base: Option<String>,
+    },
     Patch {
         source: String,
         version: Option<String>,
@@ -123,6 +128,7 @@ impl Write {
     pub(super) fn operation(&self) -> &'static str {
         match self {
             Self::Overwrite { .. } | Self::Content { .. } => "write",
+            Self::Rendered { .. } => "render",
             Self::Patch { .. } | Self::Edits { .. } => "patch",
             Self::Directory => "mkdir",
             Self::Create | Self::Touch => "touch",

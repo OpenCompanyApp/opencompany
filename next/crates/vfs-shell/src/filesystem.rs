@@ -302,6 +302,19 @@ pub trait Filesystem {
         ))
     }
 
+    /// Stage a typed binary rendering through the host's governed file mount.
+    fn write_rendered(
+        &mut self,
+        _: &str,
+        _: Vec<u8>,
+        _: String,
+        _: Option<String>,
+    ) -> Result<MutationResult, ShellError> {
+        Err(ShellError::unsupported(
+            "This VFS has no render destination.",
+        ))
+    }
+
     /// Write or stage exact bytes after the shell/write gate passes. The mount still
     /// applies resource permissions and atomically checks the version.
     fn overwrite(

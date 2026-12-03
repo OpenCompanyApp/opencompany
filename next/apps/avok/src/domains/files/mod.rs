@@ -6,7 +6,9 @@ pub mod disks;
 pub(crate) mod trash;
 mod versions;
 
+pub(crate) use versions::stage_replacement;
 pub use versions::{replace_contents, version_contents};
+pub(crate) mod projections;
 
 use std::{collections::BTreeSet, future::Future};
 
@@ -274,20 +276,48 @@ pub async fn contents(
     object_bytes(scope, settings, file, path).await
 }
 
+/// Return only the bytes of an authorized file and enforce a smaller transport
+/// budget before allocating the body. Concurrent disk changes must still pass
+/// key validation and scope checks.
+pub(crate) async fn bounded_contents(
+    scope: &WorkspaceScope,
+    settings: &FileSettings,
+    file: &WorkspaceFile,
+    maximum: usize,
+) -> laravel::Result<Vec<u8>> {
+    let path = file
+        .storage_path
+        .as_deref()
+        .ok_or_else(|| laravel::abort(404))?;
+    read_object(scope, settings, file, path, maximum.min(MAX_UPLOAD_BYTES)).await
+}
+
 async fn object_bytes(
     scope: &WorkspaceScope,
     settings: &FileSettings,
     file: &WorkspaceFile,
     path: &str,
 ) -> laravel::Result<Vec<u8>> {
+    read_object(scope, settings, file, path, MAX_UPLOAD_BYTES).await
+}
+
+async fn read_object(
+    scope: &WorkspaceScope,
+    settings: &FileSettings,
+    file: &WorkspaceFile,
+    path: &str,
+    maximum: usize,
+) -> laravel::Result<Vec<u8>> {
     validate_key(scope, path)?;
     let disk = file_disk(scope, settings, file).await?;
-    disk.get_with_limit(path, MAX_UPLOAD_BYTES as u64)
+    disk.get_with_limit(path, maximum as u64)
         .await
         .map(|bytes| bytes.to_vec())
         .map_err(|error| {
             if error.downcast_ref::<storage::NotFound>().is_some() {
                 laravel::abort(404)
+            } else if error.downcast_ref::<storage::TooLarge>().is_some() {
+                laravel::abort(413)
             } else {
                 storage_failed()
             }
@@ -361,6 +391,17 @@ pub async fn upload(
     data: Upload<'_>,
     staged: &mut Option<StagedObject>,
 ) -> laravel::Result<WorkspaceFile> {
+    upload_as(scope, settings, data, staged, Uuid::new_v4().to_string()).await
+}
+
+/// Publish a file under the stable ID already assigned to its overlay draft.
+pub(crate) async fn upload_as(
+    scope: &WorkspaceScope,
+    settings: &FileSettings,
+    data: Upload<'_>,
+    staged: &mut Option<StagedObject>,
+    id: String,
+) -> laravel::Result<WorkspaceFile> {
     validate_name(data.name)?;
     if data.bytes.len() > settings.max_upload_bytes {
         return Err(problem(
@@ -396,6 +437,7 @@ pub async fn upload(
         let row = rows::insert_stored(
             scope,
             rows::NewStoredFile {
+                id,
                 owner: data.owner,
                 name: data.name,
                 parent: data.folder,

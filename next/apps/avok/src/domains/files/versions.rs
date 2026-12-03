@@ -50,6 +50,36 @@ pub async fn replace_contents(
     expected_hash: &str,
     bytes: &[u8],
 ) -> laravel::Result<WorkspaceFile> {
+    let mut staged = None;
+    let result = stage_replacement(
+        scope,
+        settings,
+        id,
+        actor,
+        expected_hash,
+        bytes,
+        &mut staged,
+    )
+    .await;
+    if result.is_err()
+        && let Some(object) = staged
+    {
+        object.discard().await;
+    }
+    result
+}
+
+/// Stage a replacement inside the caller's publication transaction. The
+/// caller retains the new immutable object for cleanup on outer rollback.
+pub(crate) async fn stage_replacement(
+    scope: &WorkspaceScope,
+    settings: &FileSettings,
+    id: &str,
+    actor: &str,
+    expected_hash: &str,
+    bytes: &[u8],
+    staged: &mut Option<StagedObject>,
+) -> laravel::Result<WorkspaceFile> {
     if bytes.len() > settings.max_upload_bytes {
         return Err(problem(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -57,8 +87,7 @@ pub async fn replace_contents(
             "The file exceeds the installation upload limit.",
         ));
     }
-    let mut staged = None;
-    let result = mutate(scope, || async {
+    mutate(scope, || async {
         let mut current = item(scope, id, Some(false)).await?;
         let path = current
             .storage_path
@@ -104,7 +133,7 @@ pub async fn replace_contents(
             number = number.saturating_add(1);
         }
         let new_path = format!("{}/files/{}", scope.id(), Uuid::new_v4());
-        staged = Some(StagedObject {
+        *staged = Some(StagedObject {
             disk: disk.clone(),
             path: new_path.clone(),
         });
@@ -116,11 +145,5 @@ pub async fn replace_contents(
         rows::record_version(scope, &file, number, actor).await?;
         Ok(file)
     })
-    .await;
-    if result.is_err()
-        && let Some(object) = staged
-    {
-        object.discard().await;
-    }
-    result
+    .await
 }

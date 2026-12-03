@@ -324,6 +324,9 @@ async fn pause_drains_before_resume_and_keeps_attempt(_app: Application) -> lara
 }
 
 mod loop_tests {
+    #[cfg(target_os = "linux")]
+    mod vfs_data;
+
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -670,8 +673,22 @@ mod loop_tests {
                  VALUES ('ruby-gated', 'runtime-agent', 'tool', 'vfs_write', 'allow', true)"
             ).statement().await?;
         }
+        laravel::storage::fake("local")?;
+        laravel::db::query!(
+            "INSERT INTO public.workspace_files (id, workspace_id, name, owner_id, is_folder)
+             VALUES ('ruby-files', {workspace}, 'Shared', 'runtime-human', true)"
+        )
+        .statement()
+        .await?;
+        laravel::db::query!(
+            "INSERT INTO agent_permissions (id, agent_id, scope_type, scope_key, permission)
+             VALUES ('ruby-files-grant', 'runtime-agent', 'file_folder', 'ruby-files', 'allow')"
+        )
+        .statement()
+        .await?;
         let source = if matches!(case, RubyCase::Foreign) {
             "app.vfs.write(path: '/docs/by-id/ruby-local-note', content: 'Staged', mode: 'append')
+             app.vfs.write(path: '/files/Shared/result.txt', content: 'Staged')
              begin
                app.vfs.write(path: '/docs/by-id/ruby-foreign-note', content: 'Bad', mode: 'overwrite')
              rescue
@@ -680,7 +697,10 @@ mod loop_tests {
         } else {
             "app.vfs.write(path: '/docs/by-id/ruby-local-note', content: 'Draft', mode: 'append')
              app.vfs.shell(command: \"printf Complete >> /docs/by-id/ruby-local-note\")
-             app.vfs.cat(path: '/docs/by-id/ruby-local-note')[:result][:content]"
+             app.vfs.write(path: '/files/Shared/result.txt', content: 'Draft')
+             app.vfs.shell(command: \"printf Complete >> /files/Shared/result.txt\")
+             [app.vfs.cat(path: '/docs/by-id/ruby-local-note')[:result][:content],
+              app.vfs.cat(path: '/files/Shared/result.txt')[:result][:content]]"
         };
         let provider = RubyProvider {
             source: source.into(),
@@ -736,7 +756,12 @@ mod loop_tests {
                     .as_array()
                     .unwrap()
                     .len(),
-                2
+                4
+            );
+            assert!(
+                app::domains::files::resolve_path(&scope, &["Shared", "result.txt"])
+                    .await
+                    .is_err()
             );
             let row = laravel::db::query!(
                 "SELECT content FROM documents WHERE workspace_id = {workspace} AND id = 'ruby-local-note'"
@@ -783,16 +808,28 @@ mod loop_tests {
         if matches!(case, RubyCase::Foreign) {
             assert_eq!(output["effect_status"], "aborted", "{output}");
             assert_eq!(output["callbacks"][0]["disposition"], "staged", "{output}");
-            assert!(output["callbacks"][1]["reason"].is_string(), "{output}");
+            assert_eq!(output["callbacks"][1]["disposition"], "staged", "{output}");
+            assert!(output["callbacks"][2]["reason"].is_string(), "{output}");
+            assert!(
+                app::domains::files::resolve_path(&scope, &["Shared", "result.txt"])
+                    .await
+                    .is_err()
+            );
             assert_eq!(row.try_get::<String>("local")?, "Original");
             assert_eq!(row.try_get::<i64>("sets")?, 0);
             assert_eq!(row.try_get::<i64>("denials")?, 1);
         } else {
             assert!(output["error"].is_null(), "{output}");
-            assert_eq!(output["callbacks"].as_array().unwrap().len(), 3);
+            assert_eq!(output["callbacks"].as_array().unwrap().len(), 6);
             let content = row.try_get::<String>("local")?;
             assert_eq!(content, "OriginalDraftComplete");
-            assert_eq!(output["result"], content);
+            assert_eq!(output["result"], json!([content, "DraftComplete"]));
+            let file = app::domains::files::resolve_path(&scope, &["Shared", "result.txt"]).await?;
+            let settings = laravel::resolve::<app::config::files::FileSettings>().await?;
+            assert_eq!(
+                app::domains::files::contents(&scope, &settings, &file).await?,
+                b"DraftComplete"
+            );
             assert_eq!(row.try_get::<i64>("sets")?, 1);
         }
         Ok(())

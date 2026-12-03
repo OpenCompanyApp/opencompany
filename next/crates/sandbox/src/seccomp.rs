@@ -16,7 +16,8 @@
 //!   company files nor leave anything behind;
 //! - no network: no `socket*`, `connect`, `bind`, `listen`, `accept*` or `sendto`;
 //! - no processes: no `execve*`, `fork`, `vfork`, `clone*`, so hostile input cannot start
-//!   a shell, and no signal to any other process (`kill` is refused and `tgkill` is
+//!   a shell. Trusted thread-enabled payloads can use only pthread's exact shared-
+//!   process flags. No signal to any other process (`kill` is refused and `tgkill` is
 //!   limited to the child's own process, which is what `abort` uses);
 //! - no `ptrace`, `process_vm_*`, `mount`, `setuid`/`setgid`, `bpf`, `perf_event_open`,
 //!   `userfaultfd`, `keyctl`, `io_uring_*` or module loading.
@@ -133,22 +134,70 @@ pub(crate) fn rules(self_pid: i32) -> io::Result<BTreeMap<i64, Vec<SeccompRule>>
 }
 
 /// Installs the filter on every thread of the calling process and verifies that it took.
-pub(crate) fn install(self_pid: i32) -> io::Result<()> {
+pub(crate) fn install(self_pid: i32, threads: bool) -> io::Result<()> {
     let arch = match std::env::consts::ARCH {
         "x86_64" => TargetArch::x86_64,
         "aarch64" => TargetArch::aarch64,
         other => return Err(io::Error::other(format!("no syscall filter for `{other}`"))),
     };
+    let mut allowlist = rules(self_pid)?;
+    if threads {
+        allow_threads(&mut allowlist, arch)?;
+    }
     let filter = SeccompFilter::new(
-        rules(self_pid)?,
+        allowlist,
         SeccompAction::Errno(libc::EPERM as u32),
         SeccompAction::Allow,
         arch,
     )
     .map_err(invalid)?;
-    let program: BpfProgram = filter.try_into().map_err(invalid)?;
-    seccompiler::apply_filter_all_threads(&program).map_err(invalid)?;
+    apply(filter)?;
     verify()
+}
+
+/// Allow glibc pthread creation without permitting fork, new namespaces, or
+/// a different process group. clone3's flags are behind a pointer that BPF
+/// cannot inspect. Install a mandatory ENOSYS filter first so glibc falls
+/// back to the inspectable syscall rather than widening the allowlist.
+fn allow_threads(
+    allowlist: &mut BTreeMap<i64, Vec<SeccompRule>>,
+    arch: TargetArch,
+) -> io::Result<()> {
+    let clone3_guard = SeccompFilter::new(
+        BTreeMap::from([(libc::SYS_clone3, Vec::new())]),
+        SeccompAction::Allow,
+        SeccompAction::Errno(libc::ENOSYS as u32),
+        arch,
+    )
+    .map_err(invalid)?;
+    apply(clone3_guard)?;
+
+    let flags = libc::CLONE_VM
+        | libc::CLONE_FS
+        | libc::CLONE_FILES
+        | libc::CLONE_SIGHAND
+        | libc::CLONE_THREAD
+        | libc::CLONE_SYSVSEM
+        | libc::CLONE_SETTLS
+        | libc::CLONE_PARENT_SETTID
+        | libc::CLONE_CHILD_CLEARTID;
+    let condition =
+        SeccompCondition::new(0, SeccompCmpArgLen::Qword, SeccompCmpOp::Eq, flags as u64)
+            .map_err(invalid)?;
+    allowlist.insert(
+        libc::SYS_clone,
+        vec![SeccompRule::new(vec![condition]).map_err(invalid)?],
+    );
+    // The guard remains active on all threads and always returns ENOSYS here.
+    allowlist.insert(libc::SYS_clone3, Vec::new());
+    // Rust installs an alternate signal stack in each new thread.
+    allowlist.insert(libc::SYS_sigaltstack, Vec::new());
+    Ok(())
+}
+
+fn apply(filter: SeccompFilter) -> io::Result<()> {
+    let program: BpfProgram = filter.try_into().map_err(invalid)?;
+    seccompiler::apply_filter_all_threads(&program).map_err(invalid)
 }
 
 /// Fail closed: open the root directory once and require `EPERM`. If this succeeds the

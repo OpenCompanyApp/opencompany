@@ -72,7 +72,7 @@ impl CatalogMount {
     }
 
     pub(super) fn bin(definitions: &[ToolDefinition]) -> Result<Self, ShellError> {
-        let files = definitions
+        let mut files: std::collections::BTreeMap<_, _> = definitions
             .iter()
             .map(|definition| (definition.name.clone(), Some(command_help(definition))))
             .chain(
@@ -88,6 +88,16 @@ impl CatalogMount {
                     }),
             )
             .collect();
+        for name in super::data_commands::NAMES {
+            let help = super::data_commands::help(name);
+            files.insert(
+                (*name).to_owned(),
+                Some(format!(
+                    "# {name}\n\n`{}`\n\n{}\n",
+                    help.usage, help.markdown
+                )),
+            );
+        }
         Ok(Self { files })
     }
 

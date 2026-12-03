@@ -119,13 +119,14 @@ fn serve(registry: &Registry) -> Result<i32, ChildFailure> {
     // `isolation::close_descriptors`. Everything after it is isolated before any
     // input is read.
     let descriptors_closed = isolation::close_descriptors().map_err(failed)?;
-    let report = isolation::enter(&limits, parent_pid, descriptors_closed).map_err(failed)?;
+    let report = isolation::enter(&limits, parent_pid, descriptors_closed, payload.threads)
+        .map_err(failed)?;
     let args: Value = serde_json::from_slice(&read_frame(MAX_HEADER_BYTES)?).map_err(|error| {
         ChildFailure::protocol(format!("arguments are not valid JSON: {error}"))
     })?;
     let input = read_frame(limits.max_input_bytes)?;
     let context = ChildContext { limits };
-    let outcome = run_payload(payload, &args, &input, &context);
+    let outcome = run_payload(payload.run, &args, &input, &context);
     let response = match outcome {
         Ok(result) => Response::ok(result, report),
         Err(error) => Response::failed(error, report),

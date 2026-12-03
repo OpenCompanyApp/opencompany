@@ -9,7 +9,7 @@ mod output;
 mod source;
 
 pub use datafusion::arrow;
-pub use engine::execute;
+pub use engine::{execute, execute_in_worker, referenced_tables};
 pub use output::{Format, Output, QueryResult, Truncation};
 pub use source::{FileFormat, Source, quote_identifier, table_name_for_path};
 

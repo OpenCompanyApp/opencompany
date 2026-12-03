@@ -56,8 +56,10 @@ impl CodeStage {
         operation: &Write,
         mode: ExecutionMode,
     ) -> Result<Value> {
-        if !matches!(path.split('/').nth(1), Some("docs" | "tables" | "lists"))
-            || !actor.context.checkpoint().await?
+        if !matches!(
+            path.split('/').nth(1),
+            Some("docs" | "tables" | "lists" | "files")
+        ) || !actor.context.checkpoint().await?
         {
             return Err(laravel::Error::new(403, not_writable(path)));
         }

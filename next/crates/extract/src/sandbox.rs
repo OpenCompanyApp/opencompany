@@ -18,7 +18,8 @@ use crate::kind::DocumentKind;
 use crate::model::{Extraction, ExtractionBody};
 use opencompany_sandbox::protocol::codes;
 use opencompany_sandbox::{
-    Limits, Registry, Sandbox, SandboxError, Worker, is_child_invocation, run_child,
+    ChildContext, Limits, PayloadError, Registry, Sandbox, SandboxError, Worker,
+    is_child_invocation, run_child,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -33,7 +34,7 @@ impl Extractor {
     /// An extractor that spawns `worker` as its sandbox child.
     pub fn new(worker: Worker) -> Self {
         Self {
-            sandbox: Sandbox::new(worker).with_payload(PAYLOAD, payload),
+            sandbox: Sandbox::new(worker).with_payload(PAYLOAD, child_only),
         }
     }
 
@@ -90,6 +91,15 @@ impl Extractor {
     }
 }
 
+/// Register the name for supervisor validation without retaining an in-process
+/// path to parsing. Executables attach the actual child entry separately.
+fn child_only(_: &Value, _: &[u8], _: &ChildContext) -> Result<Value, PayloadError> {
+    Err(PayloadError::new(
+        "worker",
+        "Extraction requires the sandbox child.",
+    ))
+}
+
 /// Extracts `bytes` with the running binary as its own sandbox child.
 ///
 /// The binary must route the hidden sandbox subcommand to [`run_sandbox_child`] from
@@ -111,6 +121,11 @@ pub fn is_sandbox_invocation() -> bool {
 /// Runs one extraction request as the sandbox child and exits. Never returns.
 pub fn run_sandbox_child() -> ! {
     let mut registry = Registry::new();
-    registry.register(PAYLOAD, payload);
+    register_payload(&mut registry);
     run_child(&registry)
+}
+
+/// Add extraction to a host binary that also handles other sandbox jobs.
+pub fn register_payload(registry: &mut Registry) {
+    registry.register(PAYLOAD, payload);
 }

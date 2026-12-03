@@ -19,6 +19,7 @@ pub struct CommandContext<'r, 'run> {
     pub(super) has_stdin: bool,
     pub(super) displaying: bool,
     pub(super) stage: (usize, usize),
+    pub(super) redirects: Option<&'r mut Vec<crate::Redirect>>,
 }
 
 impl CommandContext<'_, '_> {
@@ -30,6 +31,25 @@ impl CommandContext<'_, '_> {
     /// Byte-preserving pipe, heredoc, or file input.
     pub fn stdin(&self) -> &[u8] {
         self.stdin
+    }
+
+    /// Consume an unambiguous `> path` owned by this command. Typed binary
+    /// output can then preserve its media type at the governed write boundary.
+    /// Batch items and descriptor duplication cannot claim a redirect.
+    pub fn take_stdout_file(&mut self) -> Option<String> {
+        let redirects = self.redirects.as_mut()?;
+        let mut output = redirects
+            .iter()
+            .enumerate()
+            .filter(|(_, redirect)| redirect.stream != crate::Stream::Stdin);
+        let (index, redirect) = output.next()?;
+        if output.next().is_some()
+            || redirect.stream != crate::Stream::Stdout
+            || redirect.mode != crate::RedirectMode::Overwrite
+        {
+            return None;
+        }
+        Some(redirects.remove(index).path)
     }
 
     /// Shared persistent shell state.
@@ -45,6 +65,16 @@ impl CommandContext<'_, '_> {
     /// Byte, time and depth budgets for this invocation.
     pub fn limits(&self) -> crate::Limits {
         self.run.limits
+    }
+
+    /// Remaining stdout budget. Consumers in a pipe receive the full content
+    /// budget, while displayed formats can stop at a complete record.
+    pub fn stdout_budget(&self) -> usize {
+        if self.displaying {
+            self.run.display.remaining()
+        } else {
+            self.run.limits.content_bytes
+        }
     }
 
     /// Debit the same execution meter for app-provided compound operations.

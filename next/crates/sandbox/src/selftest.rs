@@ -40,6 +40,8 @@ pub const STDOUT_NOISE: &str = "selftest.stdout-noise";
 pub const STDOUT_RAW_FRAME: &str = "selftest.stdout-raw-frame";
 /// Tries the things the sandbox forbids and reports what happened.
 pub const CONFINE: &str = "selftest.confine";
+/// Repeat confinement checks with same-process threads enabled.
+pub const CONFINE_THREADED: &str = "selftest.confine-threaded";
 
 /// Registers every selftest payload.
 pub fn register(registry: &mut Registry) -> &mut Registry {
@@ -55,6 +57,7 @@ pub fn register(registry: &mut Registry) -> &mut Registry {
         .register(STDOUT_NOISE, stdout_noise)
         .register(STDOUT_RAW_FRAME, stdout_raw_frame)
         .register(CONFINE, confine)
+        .register_threaded(CONFINE_THREADED, confine)
 }
 
 fn u64_arg(args: &Value, name: &str, default: u64) -> u64 {

@@ -8,3 +8,6 @@ pub mod http;
 pub mod models;
 mod routes;
 pub mod testing;
+
+#[doc(hidden)]
+pub use domains::vfs::file_worker_protocol;

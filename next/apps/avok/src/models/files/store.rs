@@ -114,6 +114,34 @@ pub(crate) async fn items(
         .await
 }
 
+/// Read a bounded set of live children. The mount still applies its grant
+/// filter before returning entries or opening any object.
+pub(crate) async fn directory_after(
+    scope: &WorkspaceScope,
+    parent: Option<&str>,
+    after: Option<&str>,
+    limit: u64,
+) -> laravel::Result<Vec<WorkspaceFile>> {
+    let query = filtered_query(
+        scope,
+        Filters {
+            parent: Some(parent),
+            ..Default::default()
+        },
+        false,
+    );
+    let query = if let Some(after) = after {
+        query.filter(WorkspaceFile::id.gt(after))
+    } else {
+        query
+    };
+    query
+        .order_by(WorkspaceFile::id.asc())
+        .limit(limit)
+        .get()
+        .await
+}
+
 /// Return only the visible page and its neighboring cursors.
 pub(crate) async fn page_files(
     scope: &WorkspaceScope,
@@ -218,12 +246,13 @@ pub(crate) async fn used_bytes(scope: &WorkspaceScope) -> laravel::Result<i64> {
 /// Add a new metadata record. Caller has validated the slot and disk under lock.
 async fn insert_item(
     scope: &WorkspaceScope,
+    id: String,
     changes: ScopedChanges<WorkspaceFile>,
 ) -> laravel::Result<WorkspaceFile> {
     let now = Timestamp::now();
     WorkspaceScope::create(
         scope,
-        Uuid::new_v4().to_string(),
+        id,
         (),
         changes
             .set(WorkspaceFile::created_at, now)?
@@ -387,6 +416,7 @@ pub(crate) async fn insert_folder(
 ) -> laravel::Result<WorkspaceFile> {
     insert_item(
         scope,
+        Uuid::new_v4().to_string(),
         ScopedChanges::default()
             .set(WorkspaceFile::name, name)?
             .set(WorkspaceFile::owner_id, actor)?
@@ -399,6 +429,7 @@ pub(crate) async fn insert_folder(
 
 /// Private bytes that have already been written using a server-generated key.
 pub(crate) struct NewStoredFile<'a> {
+    pub id: String,
     pub owner: &'a str,
     pub name: &'a str,
     pub parent: Option<&'a str>,
@@ -416,6 +447,7 @@ pub(crate) async fn insert_stored(
 ) -> laravel::Result<WorkspaceFile> {
     insert_item(
         scope,
+        file.id,
         ScopedChanges::default()
             .set(WorkspaceFile::owner_id, file.owner)?
             .set(WorkspaceFile::name, file.name)?

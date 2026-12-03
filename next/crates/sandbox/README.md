@@ -52,6 +52,11 @@ The seccomp allowlist is in `src/seccomp.rs`, one line per syscall with its reas
 `tgkill` is allowed only against the child's own process (what `abort` needs), so a
 compromised parser cannot signal the supervisor.
 
+Render payloads registered with `Registry::register_threaded` can start POSIX
+threads with exactly the shared-process flags. The filter still rejects process
+creation, namespace flags, and all file, network and external signal operations.
+A separate filter rejects `clone3` so libc uses the inspectable `clone` arguments.
+
 ## Platform gaps
 
 - **Linux:** every layer above is enforced by the kernel. Tested in CI on x86_64;
