@@ -70,8 +70,10 @@ pub struct ToolContext<'a> {
 }
 
 impl<'a> ToolContext<'a> {
-    /// The runtime uses the persisted run to derive the effective identities.
-    pub(crate) fn for_run(
+    /// Bind an admitted run to its tool context, deriving the effective
+    /// human from the persisted run. Invocation still rechecks the lease
+    /// and workspace before authorizing any operation.
+    pub fn for_run(
         run: &'a AgentRun,
         scope: &'a WorkspaceScope,
         lease: Lease,
