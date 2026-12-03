@@ -240,6 +240,9 @@ fn parameters<'a>(
         .as_object()
         .into_iter()
         .flatten()
+        // Shell dry-run needs an independent overlay. Direct text edit
+        // previews are pure mount operations and can safely see drafts.
+        .filter(|(key, _)| definition.name != "vfs_exec" || key.as_str() != "dry_run")
         .map(|(key, _)| (snake_case(key), key.as_str()))
         .collect();
     if let Some(signature) = signature

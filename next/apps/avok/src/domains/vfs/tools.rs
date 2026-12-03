@@ -158,6 +158,13 @@ impl Tool for ShellTool {
                 "command is required, e.g. \"ls /\".",
             )));
         }
+        // A shell preview mutates its own private view and discards it. It
+        // cannot borrow a Code Mode journal that a later callback may publish.
+        if context.staged_vfs.is_some() && args["dry_run"] == true {
+            return Ok(failure(ShellError::unsupported(
+                "Shell previews require the standalone VFS tool.",
+            )));
+        }
         let actor = Binding::new(
             context,
             self.events,
