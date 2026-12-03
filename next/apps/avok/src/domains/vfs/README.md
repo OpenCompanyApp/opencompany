@@ -60,8 +60,10 @@ runtime slot of one Work approval. The card lists operation types and object
 IDs. Resumption only publishes the frozen set, and the final receipts record
 each applied or aborted item. The agent's shell does not run again.
 
-A Code Mode host can bind its filesystem adapter to the same VFS actor,
-stage through the same mounts, and freeze the typed journal when the guest
-exits. The journal and publisher are independent of shell syntax and session
-state. The mruby host still needs to connect its filesystem callbacks to
-that lifecycle.
+Code Mode binds each authorized callback to the same private view. Direct
+`app.vfs` helpers and `app.vfs.shell` see earlier drafts within the invocation.
+The runtime encrypts the completed result of each callback and pins it to the
+outer provider slot and callback position. A replacement Ruby guest can
+replay those results while the owning invocation retains the drafts. A callback
+failure discards the journal even when Ruby rescues it. Approved sets resume
+publication from the frozen journal without invoking Ruby again.

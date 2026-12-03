@@ -1,0 +1,8 @@
+{
+    "table_aggregate": "In the \"Deals\" table, what is the total amount of all deals in stage \"won\", and how many won deals are there? Use code to compute it exactly. Answer with the total and the count.",
+    "table_group_by_owner": "Using the \"Deals\" table, give me the open pipeline (stages \"proposal\" and \"negotiation\" only) summed per owner. Reply with one line per owner like \"Owner: amount\", highest first.",
+    "docs_search": "Which of our documents mention our refund policy (the word \"refund\")? List their exact titles.",
+    "create_followup_tasks": "For every deal in the \"Deals\" table that is in stage \"negotiation\" and owned by Sam, create a task titled exactly \"Follow up: <company>\" (one task per deal). Then tell me how many tasks you created.",
+    "update_table_row": "In the \"Signups\" table, the signup with email user13@example.com should have status \"churned\". Update that row (only that row) and confirm.",
+    "large_table_paging": "The \"Signups\" table is large. How many signups have status \"churned\"? Count all rows, not just the first page."
+}
