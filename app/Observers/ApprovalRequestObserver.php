@@ -12,6 +12,12 @@ class ApprovalRequestObserver
 {
     public function created(ApprovalRequest $approval): void
     {
+        // Work checks document sharing at read time. Legacy broadcasts to a
+        // Telegram room cannot do that for every recipient.
+        if ($approval->type === 'trash') {
+            return;
+        }
+
         // Set workspace context from the approval's channel so we query the correct Telegram integration
         $workspace = $approval->channel?->workspace;
         if ($workspace && ! app()->bound('currentWorkspace')) {

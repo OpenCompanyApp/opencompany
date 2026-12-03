@@ -51,6 +51,21 @@ final class TrashApprovals
         safeBroadcast(new WorkApprovalChanged($approval), 'trash approval expiry');
     }
 
+    /**
+     * A restore starts a fresh live lifecycle. Close competing proposals for
+     * the moved roots while they are locked, including individually proposed
+     * children of a folder. A same-second restore cannot revive a proposal.
+     */
+    public function expireOverlapping(Workspace $workspace, TrashSelection $selection): void
+    {
+        $pending = ApprovalRequest::forWorkspace($workspace)->where('type', 'trash')->where('status', 'pending')
+            ->where('tool_execution_context->area', $selection->area->value)
+            ->whereIn('tool_execution_context->item_id', $selection->itemIds());
+        foreach ($pending->lockForUpdate()->get() as $approval) {
+            $this->expire($approval);
+        }
+    }
+
     /** Expire overdue trash and purge approvals without acquiring resource or storage locks. */
     public function expireOverdue(): void
     {

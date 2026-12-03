@@ -97,7 +97,7 @@ test('a Company trash proposal links to review and leaves the table live', async
   await table.locator('..').getByRole('button').click()
   await page.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await page.getByRole('button', { name: 'Move to trash', exact: true }).click()
-  await expect(page.getByText('Trash pending approval')).toBeVisible()
+  await expect(page.getByText('Trash pending approval', { exact: true })).toBeVisible()
   await expect(table).toBeVisible()
   await page.getByRole('link', { name: 'View approval' }).click()
   await expect(page.getByRole('region', { name: 'Trash proposal scope' })).toContainText('Tables · 1 item')

@@ -163,6 +163,23 @@ final class GovernedTrashContractTest extends TestCase
         $this->assertEquals(['approval_id' => $id, 'on_behalf_of_id' => $principal->id], $event->payload);
     }
 
+    public function test_another_proposal_cannot_retrash_an_item_after_a_same_second_restore(): void
+    {
+        $this->freezeTime();
+        [$table, , $path] = $this->target('table');
+        $first = $this->deleteJson($this->url($path))->assertAccepted()->json('approval.id');
+        $this->actingAs(User::factory()->create());
+        $second = $this->deleteJson($this->url($path))->assertAccepted()->json('approval.id');
+        $this->decide($first, 'approved', 200);
+        $this->postJson($this->url($path.'/restore'))->assertNoContent();
+
+        $this->actingAs(User::factory()->create());
+        $this->decide($second, 'approved', 409);
+        $this->assertNotSoftDeleted($table);
+        $this->assertDatabaseHas('approval_requests', ['id' => $second, 'status' => 'expired']);
+        $this->assertSame(1, WorkspaceEvent::where('type', 'table.delete')->where('subject', $table->id)->count());
+    }
+
     public function test_document_proposals_inherit_sharing_from_every_affected_document(): void
     {
         [, , $path, , $child] = $this->target('document folder');

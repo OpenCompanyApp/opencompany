@@ -45,6 +45,7 @@ final class GovernedTrash
 
             if ($decision->allowed()) {
                 $selection->apply($workspace, $actor, $principal);
+                $this->approvals->expireOverlapping($workspace, $selection);
 
                 return null;
             }
@@ -63,9 +64,14 @@ final class GovernedTrash
         });
     }
 
-    /** Rejection and expiry only record the decision. Approval and the move commit together. */
+    /** Rejection and expiry leave the selection live. Approval and the move commit together. */
     public function resolve(ApprovalRequest $approval, string $status, ?User $responder, string $scope, ?Workspace $visibleIn): bool
     {
+        // Transports outside Work still inherit the current document sharing
+        // rules for human responders. The shared policy denies agents first.
+        if ($visibleIn === null && $responder?->type === 'human' && $approval->workspace_id !== null) {
+            $visibleIn = Workspace::query()->findOrFail($approval->workspace_id);
+        }
         $result = $this->decisions->underLock($approval, $responder, $visibleIn,
             function (Workspace $workspace, ApprovalRequest $locked, User $responder) use ($status, $scope): bool|AuthorizationDenied|ValidationException|ConflictHttpException {
                 if ($locked->effectiveStatus() === 'expired') {
@@ -82,43 +88,38 @@ final class GovernedTrash
                     return $this->decisions->invalidScope();
                 }
 
-                if ($status === 'approved') {
-                    $context = $locked->tool_execution_context;
-                    $area = TrashArea::from($context['area']);
-                    try {
-                        $selection = TrashSelection::lock($workspace, $area, $context['item_id'], $context['table_id']);
-                    } catch (ModelNotFoundException) {
-                        return new ConflictHttpException('This proposal no longer matches the live trash selection.');
-                    }
-                    if ($selection->context($context['table_id'])['selection_hash'] !== $context['selection_hash']) {
-                        return new ConflictHttpException('This proposal no longer matches the live trash selection.');
-                    }
-
-                    [$actor, $principal] = $this->approvals->originalIdentities($locked);
-                    try {
-                        $selection->authorizeDocuments($workspace, $actor, $principal);
-                    } catch (AuthorizationDenied $denied) {
-                        return $denied;
-                    }
-                    $decision = $this->policy->decideTransition($actor, $workspace, 'delete', $area->subjectType(), $selection->root, $principal);
-                    if ($decision->denied()) {
-                        return new AuthorizationDenied('trash.delete', $decision);
-                    }
+                if ($status === 'rejected') {
+                    return $this->claim($workspace, $locked, $status, $responder);
                 }
 
-                $claimed = $this->decisions->claim($workspace, $locked, $status, $responder, 'once', null);
-                if ($claimed === true) {
-                    if ($status === 'approved') {
-                        // Only the claim on this exact locked proposal can
-                        // satisfy the preset. The fresh decision above still
-                        // enforces all hard denials for both identities.
-                        $selection->apply($workspace, $actor, $principal, $locked);
-                    }
-
-                    safeBroadcast(new WorkApprovalChanged($locked), 'trash decision');
+                $context = $locked->tool_execution_context;
+                $area = TrashArea::from($context['area']);
+                try {
+                    $selection = TrashSelection::lock($workspace, $area, $context['item_id'], $context['table_id']);
+                } catch (ModelNotFoundException) {
+                    return new ConflictHttpException('This proposal no longer matches the live trash selection.');
+                }
+                if ($selection->context($context['table_id'])['selection_hash'] !== $context['selection_hash']) {
+                    return new ConflictHttpException('This proposal no longer matches the live trash selection.');
                 }
 
-                return $claimed;
+                [$actor, $principal] = $this->approvals->originalIdentities($locked);
+                try {
+                    $selection->authorizeDocuments($workspace, $actor, $principal);
+                } catch (AuthorizationDenied $denied) {
+                    return $denied;
+                }
+                $decision = $this->policy->decideTransition($actor, $workspace, 'delete', $area->subjectType(), $selection->root, $principal);
+                if ($decision->denied()) {
+                    return new AuthorizationDenied('trash.delete', $decision);
+                }
+
+                // Only this locked proposal can satisfy the gate. The fresh
+                // decision still enforces all hard denials for both identities.
+                return $this->claim($workspace, $locked, $status, $responder, function () use ($selection, $workspace, $actor, $principal, $locked): void {
+                    $selection->apply($workspace, $actor, $principal, $locked);
+                    $this->approvals->expireOverlapping($workspace, $selection);
+                });
             });
 
         if ($result instanceof AuthorizationDenied) {
@@ -127,5 +128,17 @@ final class GovernedTrash
         $approval->refresh();
 
         return $result;
+    }
+
+    /** Claim before applying the optional move, then publish the committed outcome. */
+    private function claim(Workspace $workspace, ApprovalRequest $approval, string $status, User $responder, ?\Closure $apply = null): bool|ValidationException|ConflictHttpException
+    {
+        $claimed = $this->decisions->claim($workspace, $approval, $status, $responder, 'once', null);
+        if ($claimed === true) {
+            $apply?->__invoke();
+            safeBroadcast(new WorkApprovalChanged($approval), 'trash decision');
+        }
+
+        return $claimed;
     }
 }

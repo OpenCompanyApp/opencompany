@@ -455,12 +455,18 @@ class FileSystemService
      * Release a newly written object if metadata creation fails, including
      * when a concurrent trash move made the destination folder unavailable.
      *
-     * @param  array<string, mixed>  $attributes
+     * @param  array{workspace_id: string, parent_id: string|null, ...}  $attributes
      */
     private function createStoredFile(Filesystem $disk, string $path, array $attributes): WorkspaceFile
     {
         try {
-            return WorkspaceFile::create($attributes);
+            return DB::transaction(function () use ($attributes): WorkspaceFile {
+                // Storage can take time. Lock and recheck the parent before
+                // publishing metadata in case an approval trashed it meanwhile.
+                $this->validateParentFolder($attributes['workspace_id'], $attributes['parent_id'], lock: true);
+
+                return WorkspaceFile::create($attributes);
+            });
         } catch (\Throwable $failure) {
             $disk->delete($path);
 
@@ -563,7 +569,7 @@ class FileSystemService
         return "{$workspaceId}/files/{$year}/{$month}/{$prefix}/{$uuid}.{$extension}";
     }
 
-    private function validateParentFolder(string $workspaceId, ?string $parentId): void
+    private function validateParentFolder(string $workspaceId, ?string $parentId, bool $lock = false): void
     {
         if ($parentId === null) {
             return;
@@ -574,6 +580,7 @@ class FileSystemService
         $parent = WorkspaceFile::where('workspace_id', $workspaceId)
             ->where('id', $parentId)
             ->where('is_folder', true)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
 
         if (! $parent) {

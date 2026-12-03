@@ -25,12 +25,12 @@ use Illuminate\Support\Str;
 final class TrashSelection
 {
     /**
-     * @param  Collection<int, Document|ListItem|WorkspaceFile>  $descendants
+     * @param  list<Document|ListItem|WorkspaceFile>  $descendants
      */
     private function __construct(
         public readonly TrashArea $area,
         public readonly DataTable|DataTableRow|Document|ListItem|Routine|WorkspaceFile $root,
-        private readonly Collection $descendants,
+        private readonly array $descendants,
         private readonly string $name,
         private readonly ?string $location,
     ) {}
@@ -79,7 +79,7 @@ final class TrashSelection
             default => $table?->name,
         };
 
-        return new self($area, $root, $tree, $name, $location);
+        return new self($area, $root, $tree->values()->all(), $name, $location);
     }
 
     /**
@@ -111,21 +111,25 @@ final class TrashSelection
      */
     public function context(?string $tableId): array
     {
-        $children = $this->descendants->mapWithKeys(fn (Model $child) => [(string) $child->getKey() => $child->getAttribute('parent_id')])->sortKeys();
+        $children = [];
+        foreach ($this->descendants as $child) {
+            $children[(string) $child->getKey()] = $child->getAttribute('parent_id');
+        }
+        ksort($children);
         $id = (string) $this->root->getKey();
 
         return [
             'area' => $this->area->value,
             'item_id' => $id,
             'item_name' => $this->name,
-            'item_count' => 1 + $children->count(),
+            'item_count' => 1 + count($children),
             'location' => $this->location,
             'table_id' => $tableId,
             'selection_hash' => hash('sha256', json_encode([
                 $this->area->value, $id, $tableId, $this->name, $this->location,
                 $this->root->getAttribute('parent_id'), $this->root->getRawOriginal('updated_at'), $children,
             ], JSON_THROW_ON_ERROR)),
-            'document_ids' => $this->root instanceof Document ? [$id, ...$children->keys()->map(strval(...))->values()->all()] : [],
+            'document_ids' => $this->root instanceof Document ? $this->itemIds() : [],
         ];
     }
 
@@ -134,8 +138,7 @@ final class TrashSelection
     {
         $root = $this->root;
         if ($root instanceof WorkspaceFile) {
-            $tree = new Collection([$root, ...$this->descendants->all()]);
-            app(WorkspaceFileTrash::class)->trashLockedTree($workspace, $root, $tree, $actor);
+            app(WorkspaceFileTrash::class)->trashLockedTree($workspace, $root, $this->itemIds(), $actor);
         } elseif ($root instanceof Document || $root instanceof ListItem) {
             $root->trashAsBatch((string) $actor->id);
         } else {
@@ -143,6 +146,12 @@ final class TrashSelection
         }
 
         app(TrashPolicy::class)->record($actor, $workspace, 'delete', $this->area->subjectType(), $root, $approval, $principal);
+    }
+
+    /** @return list<string> All roots of overlapping proposals consumed by this move. */
+    public function itemIds(): array
+    {
+        return [(string) $this->root->getKey(), ...array_map(fn (Model $child) => (string) $child->getKey(), $this->descendants)];
     }
 
     /** @template T of Document|ListItem

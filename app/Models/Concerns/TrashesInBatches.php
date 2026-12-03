@@ -32,8 +32,8 @@ use Illuminate\Support\Str;
  *   which trashAsBatch() does.
  *
  * Requires the SoftDeletes trait and `parent_id`, `deleted_by`,
- * `trash_batch_id` columns. Workspace scope: descendants are found through
- * `parent_id` only, which never crosses workspaces.
+ * `trash_batch_id` columns. Workspace scope: descendants must share both the
+ * parent and its workspace.
  */
 trait TrashesInBatches
 {
@@ -110,7 +110,7 @@ trait TrashesInBatches
         $this->syncOriginalAttributes(['trash_batch_id', 'deleted_by']);
 
         // Default scope excludes already-trashed children: they keep their own batch.
-        foreach (static::query()->where('parent_id', $this->getKey())->get() as $child) {
+        foreach (static::query()->where('workspace_id', $this->getAttribute('workspace_id'))->where('parent_id', $this->getKey())->get() as $child) {
             /** @var Model&self $child */
             $child->pendingTrashBatchId = $batchId;
             $child->pendingTrashedBy = $deletedBy;
@@ -126,7 +126,7 @@ trait TrashesInBatches
             return;
         }
 
-        foreach (static::onlyTrashed()->where('parent_id', $this->getKey())->where('trash_batch_id', $batchId)->get() as $child) {
+        foreach (static::onlyTrashed()->where('workspace_id', $this->getAttribute('workspace_id'))->where('parent_id', $this->getKey())->where('trash_batch_id', $batchId)->get() as $child) {
             $child->restore();
         }
     }

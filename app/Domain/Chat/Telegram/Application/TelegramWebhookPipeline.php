@@ -954,7 +954,7 @@ class TelegramWebhookPipeline
                     return;
                 }
 
-                $approval = ApprovalRequest::with('requester')->find($approvalId);
+                $approval = ApprovalRequest::with('requester')->where('type', '!=', 'trash')->find($approvalId);
                 if ($approval) {
                     $conversation = $message ? $this->resolveConversation($message, $setting, $workspace) : null;
                     if ($conversation) {
@@ -2029,7 +2029,7 @@ class TelegramWebhookPipeline
         array $message,
         TelegramInteraction $interaction
     ): void {
-        $approval = ApprovalRequest::with(['channel', 'requester'])->find($approvalId);
+        $approval = ApprovalRequest::with(['channel', 'requester'])->where('type', '!=', 'trash')->find($approvalId);
         if (! $approval || $approval->status !== 'pending') {
             $this->answerCallback($callbackQuery, 'This approval has already been decided.');
 
