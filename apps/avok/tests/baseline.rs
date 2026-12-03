@@ -4,12 +4,24 @@
 mod php_schema;
 mod support;
 
-use std::process::Output;
+use std::{collections::BTreeSet, process::Output};
 
 use laravel::db::sqlx::{self, PgPool};
 use php_schema::{PHP_HISTORY, load_php};
 use support::ScratchDatabase;
 
+const CATALOG: &str = include_str!("../database/baseline/catalog.sql");
+const PHP_FRAMEWORK_TABLES: &[&str] = &[
+    "cache",
+    "cache_locks",
+    "failed_jobs",
+    "job_batches",
+    "jobs",
+    "sessions",
+    "telescope_entries",
+    "telescope_entries_tags",
+    "telescope_monitoring",
+];
 const BASELINE: &str = "2026_12_02_000000_adopt_php_schema";
 
 fn assert_success(result: Output) {
@@ -137,12 +149,62 @@ async fn assert_scoped_file_versions(pool: &PgPool) {
         "SELECT NOT EXISTS (SELECT 1 FROM public.workspace_file_versions WHERE workspace_file_id = 'version-file')").await);
 }
 
+/// Compare object definitions while discounting physical column order. Adoption
+/// keeps the original positions of columns PHP or Avok added at different times.
+async fn catalog(pool: &PgPool) -> BTreeSet<(String, String, String, String)> {
+    let rows = sqlx::query_as::<_, (String, String, String, String)>(CATALOG)
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    rows.into_iter()
+        .map(|(category, namespace, relation, mut definition)| {
+            if category == "column" {
+                let mut fields: Vec<serde_json::Value> = serde_json::from_str(&definition).unwrap();
+                fields.remove(1);
+                definition = serde_json::to_string(&fields).unwrap();
+            }
+            (category, namespace, relation, definition)
+        })
+        .collect()
+}
+
+/// Only retired framework relations and rollback functions disappear.
+async fn assert_retired_php_writes(pool: &PgPool) {
+    for name in PHP_FRAMEWORK_TABLES {
+        assert!(
+            sqlx::query_scalar::<_, bool>("SELECT to_regclass($1) IS NULL")
+                .bind(format!("public.{name}"))
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+            "{name} still exists"
+        );
+    }
+    assert!(
+        scalar::<bool>(
+            pool,
+            "
+        SELECT to_regprocedure('public.allocate_php_workspace_event_position()') IS NULL
+           AND to_regprocedure('public.release_php_run_lease()') IS NULL
+           AND to_regprocedure('public.sync_rollback_document_tokens()') IS NULL
+           AND to_regprocedure('public.enforce_approval_quorum()') IS NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM pg_attribute
+               WHERE attrelid = 'public.documents'::regclass
+                 AND attname = 'revision' AND NOT attisdropped
+           )"
+        )
+        .await
+    );
+}
+
 #[tokio::test]
 async fn empty_installs_full_schema_and_records_one_baseline() {
     ScratchDatabase::run(|db| async move {
         assert_success(db.migrate());
         assert_success(db.migrate());
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_retired_php_writes(&db.pool).await;
         assert_approval_pin_schema(&db.pool).await;
         assert_scoped_file_versions(&db.pool).await;
         assert!(
@@ -172,7 +234,7 @@ async fn empty_installs_full_schema_and_records_one_baseline() {
 }
 
 #[tokio::test]
-async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
+async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_history() {
     ScratchDatabase::run(|db| async move {
         load_php(&db.pool).await;
         // The adopted grant already carries a PHP-issued pin. Only Avok adds
@@ -219,19 +281,28 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
                     '/other/location/bad.txt', 'old-human');
             UPDATE public.message_attachments
                 SET channel_id = 'staging-chat' WHERE id = 'legacy-upload';
+            INSERT INTO public.approval_requests
+                (id, workspace_id, requester_id, title, description, type, status, responded_by_id)
+            VALUES ('old-trash', '12345678-0000-0000-0000-000000000001', 'old-agent',
+                    'Trash', 'Old decision', 'trash', 'approved', 'old-human');
+            INSERT INTO public.work_request_replays (scope_hash, payload_hash, body, expires_at)
+                VALUES (repeat('b', 64), repeat('c', 64), '{"id":"old-task"}', '2030-01-01');
+            UPDATE public.workspace_files SET purge_approval_id = 'old-missing-approval'
+                WHERE id = 'old-file';
             "#,
         )
         .execute(&db.pool)
         .await
         .unwrap();
         let original_table =
-            scalar::<i64>(&db.pool, "SELECT 'public.sessions'::regclass::oid::bigint").await;
+            scalar::<i64>(&db.pool, "SELECT 'public.messages'::regclass::oid::bigint").await;
         assert_success(db.migrate());
         assert_eq!(
-            scalar::<i64>(&db.pool, "SELECT 'public.sessions'::regclass::oid::bigint").await,
+            scalar::<i64>(&db.pool, "SELECT 'public.messages'::regclass::oid::bigint").await,
             original_table
         );
         assert_eq!(baseline_count(&db.pool).await, 1);
+        assert_retired_php_writes(&db.pool).await;
         assert_approval_pin_schema(&db.pool).await;
         assert_eq!(
             scalar::<String>(&db.pool, "SELECT exact_call FROM public.policy_grants WHERE agent_id = 'old-agent'").await,
@@ -255,6 +326,28 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             "SELECT count(*) FROM public.chat_attachments WHERE id = 'unsupported-link'",
         ).await, 0);
 
+        // Preserve unimported uploads, prior decisions and replay receipts.
+        // Old dangling purge links keep their original historical values.
+        assert!(scalar::<bool>(&db.pool, "
+            SELECT EXISTS (SELECT 1 FROM public.message_attachments WHERE id = 'unsupported-link')
+               AND EXISTS (SELECT 1 FROM public.approval_requests WHERE id = 'old-trash'
+                            AND type = 'trash' AND status = 'approved' AND responded_by_id = 'old-human')
+               AND EXISTS (SELECT 1 FROM public.work_request_replays
+                            WHERE scope_hash = repeat('b', 64) AND body::jsonb->>'id' = 'old-task')
+               AND EXISTS (SELECT 1 FROM public.workspace_files WHERE id = 'old-file'
+                            AND purge_approval_id = 'old-missing-approval')
+        ").await);
+
+        let error = sqlx::query("UPDATE public.workspace_files
+            SET purge_approval_id = 'new-missing-approval' WHERE id = 'old-file'")
+            .execute(&db.pool)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.as_database_error().and_then(|error| error.constraint()),
+            Some("workspace_files_purge_approval_id_fkey")
+        );
+
         // A non-UUID legacy owner is repaired from the file without dropping the version.
         assert!(scalar::<bool>(&db.pool,
             "SELECT workspace_id = '12345678-0000-0000-0000-000000000001'::uuid
@@ -275,6 +368,41 @@ async fn exact_php_schema_is_adopted_without_replacing_tables_or_history() {
             r#"SELECT workspace_id = '12345678-0000-0000-0000-000000000001'
                 AND created_at = "timestamp" FROM public.messages WHERE id = 'legacy-write'"#,
         ).await);
+
+        // Routine cursors still derive from Avok's write timestamp, including
+        // the sentinel for undated imports.
+        sqlx::raw_sql(
+            "INSERT INTO public.tasks (id, workspace_id, title, requester_id, created_at)
+             VALUES ('12345678-0000-0000-0000-000000000010',
+                     '12345678-0000-0000-0000-000000000001', 'Routine history',
+                     'old-human', '2026-12-01 10:37:30')",
+        )
+        .execute(&db.pool)
+        .await
+        .unwrap();
+        assert!(scalar::<bool>(&db.pool, "
+            SELECT routine_history_at = '2026-12-01 10:37:30' FROM public.tasks").await);
+        sqlx::query("UPDATE public.tasks SET created_at = NULL")
+            .execute(&db.pool)
+            .await
+            .unwrap();
+        assert!(scalar::<bool>(&db.pool, "
+            SELECT routine_history_at = '1970-01-01' FROM public.tasks").await);
+
+        let adopted = catalog(&db.pool).await;
+        ScratchDatabase::run(move |fresh| async move {
+            assert_success(fresh.migrate());
+            let installed = catalog(&fresh.pool).await;
+            assert_eq!(
+                (
+                    adopted.difference(&installed).collect::<Vec<_>>(),
+                    installed.difference(&adopted).collect::<Vec<_>>(),
+                ),
+                (vec![], vec![]),
+                "fresh and adopted catalogs differ"
+            );
+        })
+        .await;
 
         assert_eq!(
             historical_count(&db.pool).await,

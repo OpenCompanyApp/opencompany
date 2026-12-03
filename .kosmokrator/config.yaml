@@ -1,5 +1,0 @@
-kosmokrator:
-  agent:
-    mode: plan
-  tools:
-    default_permission_mode: prometheus

@@ -1402,29 +1402,11 @@ pub(super) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> larav
     Ok(())
 }
 
-/// Read a legacy PHP Work receipt by a digest of its fully scoped request.
-/// The PHP table predates tenant columns. Hold PHP's matching replay lock so
-/// a request still finishing during cutover cannot race a duplicate mutation.
+/// Read an adopted PHP Work receipt by a digest of its fully scoped request.
+/// Avok's native replay transaction serializes retries before this lookup.
 pub(crate) async fn legacy_work_receipt(
     scope_hash: &str,
 ) -> laravel::Result<Option<(i16, String, String)>> {
-    let claim = db::query!(
-        "SELECT has_legacy, CASE WHEN has_legacy
-            THEN pg_try_advisory_xact_lock(hashtextextended({scope_hash}, 0)) ELSE false END AS acquired
-         FROM (SELECT to_regclass('public.work_request_replays') IS NOT NULL AS has_legacy) AS legacy_catalog"
-    )
-    .select_one()
-    .await?
-    .ok_or_else(|| laravel::Error::msg("Missing legacy Work receipt claim result."))?;
-    // Fresh Avok installations only have api_request_replays.
-    if !claim.try_get::<bool>("has_legacy")? {
-        return Ok(None);
-    }
-    if !claim.try_get::<bool>("acquired")? {
-        return Err(crate::domains::work::conflict(
-            "A request with this idempotency key is in progress.",
-        ));
-    }
     let receipt = db::query!(
         "SELECT status, payload_hash, body FROM public.work_request_replays
          WHERE scope_hash = {scope_hash} AND NOT encrypted_body AND expires_at > CURRENT_TIMESTAMP"

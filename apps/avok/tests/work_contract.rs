@@ -1240,22 +1240,7 @@ async fn php_receipt(path: &str, workspace: Uuid, key: &str, status: i16, body: 
 
 #[laravel::test]
 async fn php_purge_receipts_replay_before_and_after_the_shape_migration(app: Application) {
-    // The test app starts from Avok's native schema. Load the legacy
-    // table shape independently so the replay exercises the adoption path.
-    laravel::db::query!(
-        "CREATE TABLE work_request_replays (
-            scope_hash varchar(64) PRIMARY KEY,
-            payload_hash varchar(64) NOT NULL,
-            body text NOT NULL,
-            expires_at timestamp(0) NOT NULL,
-            status smallint NOT NULL DEFAULT 201,
-            headers json,
-            encrypted_body boolean NOT NULL DEFAULT false
-        )"
-    )
-    .unprepared()
-    .await
-    .unwrap();
+    // Seed old responses into the schema installed by Avok's migrations.
     let workspace = company_fixture().await;
     let (item, pending) = company_purge(&app, workspace).await;
     let path = format!("/api/v1/workspaces/{workspace}/tables/{item}/purge");

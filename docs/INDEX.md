@@ -74,6 +74,7 @@ Each is a plan, not an implementation claim.
 
 | Document | Class | What it covers |
 |---|---|---|
+| [Avok post-cutover schema inventory](architecture/avok-post-cutover-schema.md) | Active | Adopted tables, retired PHP framework state, and preserved legacy business data |
 | [2026-11-agent-landscape.md](research/2026-11-agent-landscape.md) | Historical (dated evidence) | November 2026 audit of OpenCompany plus open-source and commercial always-on agent landscape; evidence for the direction |
 | [grok-bot-opencompany-investigation-2026-08-17.md](architecture/grok-bot-opencompany-investigation-2026-08-17.md) | Historical (dated evidence) | Grok Bot shared-computer agent model compared with OpenCompany; evidence for the direction |
 | [cloudflare-os-opencompany-investigation-2026-08-09.md](architecture/cloudflare-os-opencompany-investigation-2026-08-09.md) | Historical | Cloudflare OS Gadget/Gatekeeper/Blueprint comparison; useful input to governance and MCP safety |
