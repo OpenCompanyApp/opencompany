@@ -1409,11 +1409,17 @@ pub(crate) async fn legacy_work_receipt(
     scope_hash: &str,
 ) -> laravel::Result<Option<(i16, String, String)>> {
     let claim = db::query!(
-        "SELECT pg_try_advisory_xact_lock(hashtextextended({scope_hash}, 0)) AS acquired"
+        "SELECT has_legacy, CASE WHEN has_legacy
+            THEN pg_try_advisory_xact_lock(hashtextextended({scope_hash}, 0)) ELSE false END AS acquired
+         FROM (SELECT to_regclass('public.work_request_replays') IS NOT NULL AS has_legacy) AS legacy_catalog"
     )
     .select_one()
     .await?
     .ok_or_else(|| laravel::Error::msg("Missing legacy Work receipt claim result."))?;
+    // Fresh Avok installations only have api_request_replays.
+    if !claim.try_get::<bool>("has_legacy")? {
+        return Ok(None);
+    }
     if !claim.try_get::<bool>("acquired")? {
         return Err(crate::domains::work::conflict(
             "A request with this idempotency key is in progress.",
