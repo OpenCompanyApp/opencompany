@@ -637,7 +637,9 @@ mod loop_tests {
     /// The normal agent turn registers real tools; the other workspace has
     /// its own document so a mistaken unscoped resolution would mutate it.
     async fn ruby_overlay(app: Application, case: RubyCase) -> laravel::Result<()> {
-        use app::domains::{code_mode, events::EventLog, vfs::register_tools};
+        use app::domains::{
+            code_mode, events::EventLog, runtime::worker::ProcessAgentRun, vfs::register_tools,
+        };
         use laravel::testing::MakesHttpRequests;
 
         if std::env::var_os("RUBY_ENGINE_BINARY").is_none() {
@@ -745,6 +747,7 @@ mod loop_tests {
                     .await?
             );
             let path = format!("/api/v1/workspaces/{workspace}/approvals/{approval}/decide");
+            let queue = laravel::queue::fake().only::<ProcessAgentRun>();
             app.post(&path)
                 .with_session(app::testing::acting_as("runtime-human"))
                 .with_session(json!({"_token": "ruby-xsrf"}))
@@ -752,6 +755,7 @@ mod loop_tests {
                 .json(json!({"decision": "approved"}))
                 .await
                 .assert_status(200);
+            queue.assert_pushed_times::<ProcessAgentRun>(1);
             let Admission::Acquired(lease) = runtime::admit(&scope, run).await? else {
                 panic!("approved admission")
             };
