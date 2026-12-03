@@ -15,7 +15,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote
 from urllib.request import HTTPCookieProcessor, Request, build_opener
-from uuid import UUID
+from uuid import UUID, uuid4
 
 BASE = "http://127.0.0.1:8000"
 EMAIL = "rollback@example.test"
@@ -33,8 +33,10 @@ class Api:
         self.request("/api/v1/auth/login", method="POST",
                      payload={"email": EMAIL, "password": password})
 
-    def request(self, path, *, method="GET", status=200, payload=None):
+    def request(self, path, *, method="GET", status=200, payload=None, idempotency_key=None):
         headers = {"Accept": "application/json", "Origin": BASE, "Referer": BASE + "/"}
+        if idempotency_key is not None:
+            headers["Idempotency-Key"] = idempotency_key
         data = None
         if payload is not None:
             token = next(cookie.value for cookie in self.cookies if cookie.name == "XSRF-TOKEN")
@@ -46,11 +48,17 @@ class Api:
                 body = response.read()
                 return json.loads(body) if body else None
         except HTTPError as error:
-            # Response bodies can contain internal application or configuration data.
-            raise RuntimeError(f"{method} {path}: expected HTTP {status}, got {error.code}") from None
+            detail = ""
+            with error:
+                # Only expose validation responses from these synthetic requests.
+                if error.code == 422:
+                    detail = ": " + error.read(8192).decode("utf-8", errors="replace")
+            raise RuntimeError(f"{method} {path}: expected HTTP {status}, got {error.code}{detail}") from None
 
     def post(self, path, **payload):
-        return self.request(path, method="POST", status=201, payload=payload)
+        # Every create in this rehearsal declares Idempotency-Key in OpenAPI.
+        return self.request(path, method="POST", status=201, payload=payload,
+                            idempotency_key=str(uuid4()))
 
     def patch(self, path, **payload):
         return self.request(path, method="PATCH", payload=payload)
@@ -191,9 +199,12 @@ def rehearse(image, binary, directory):
         message = api.post(messages, content="Message from Avok")["id"]
         document = api.post(documents, title="Avok document", content="Document from Avok",
                             content_format="markdown")["id"]
-        table = api.post(workspace + "/tables", name="Rollback CI")["id"]
+        table = api.post(workspace + "/tables", name="Rollback CI",
+                         columns=[{"name": "Marker", "type": "text"}])["id"]
         table_path = f"{workspace}/tables/{table}"
-        column = api.post(table_path + "/columns", name="Marker", type="text")["id"]
+        marker, = api.request(table_path + "/columns")["data"]
+        assert marker["name"] == "Marker", "Initial table column was not created"
+        column = marker["id"]
         row = api.post(table_path + "/rows", data={column: "Original value"})["id"]
         row_path = f"{table_path}/rows/{row}"
         api.patch(row_path, data={column: "Updated by Avok"})
