@@ -396,7 +396,7 @@ async function handleDeleteTable() {
   const tableId = props.tableId
   const workspace = route.params.ws
   const result = await actions.deleteTable(tableId).catch(() => undefined)
-  if (result && workspace === route.params.ws && tableId === props.tableId) await router.push({ name: 'tables' })
+  if (result && !result.data && workspace === route.params.ws && tableId === props.tableId) await router.push({ name: 'tables' })
 }
 
 async function handleDuplicateTable() {

@@ -97,17 +97,7 @@
             <p class="text-sm text-neutral-900 dark:text-white capitalize">{{ approval.source === 'vfs' ? 'VFS' : approval.source }}</p>
           </div>
 
-          <!-- Responded by -->
-          <div v-if="approval.responder" class="space-y-1">
-            <span class="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">{{ approval.status === 'approved' ? 'Approved by' : 'Rejected by' }}</span>
-            <p class="text-sm text-neutral-900 dark:text-white">{{ approval.responder.name }}</p>
-          </div>
 
-          <!-- Responded at -->
-          <div v-if="approval.responded_at" class="space-y-1">
-            <span class="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 uppercase tracking-wider">{{ approval.status === 'approved' ? 'Approved at' : 'Rejected at' }}</span>
-            <p class="text-sm text-neutral-900 dark:text-white">{{ formatTime(approval.responded_at) }}</p>
-          </div>
         </div>
 
         <!-- Description -->
@@ -128,13 +118,27 @@
           </ul>
         </div>
 
+        <ApprovalProgress :approval="approval" />
+
+        <section v-if="approval.trash" aria-label="Trash proposal scope" class="rounded-lg border border-neutral-200 dark:border-neutral-700 p-4 space-y-2">
+          <h2 class="text-sm font-semibold">Move to trash</h2>
+          <p class="text-sm"><strong>{{ approval.trash.item_name }}</strong></p>
+          <p class="text-sm text-neutral-500 dark:text-neutral-400">
+            {{ trashAreas[approval.trash.area] }}<template v-if="approval.trash.location"> / {{ approval.trash.location }}</template>
+            · {{ approval.trash.item_count }} {{ approval.trash.item_count === 1 ? 'item' : 'items' }}
+          </p>
+          <p v-if="isApprovalOpen(approval.status) && approval.expires_at" class="text-sm text-neutral-500 dark:text-neutral-400">
+            Expires {{ new Date(approval.expires_at).toLocaleString() }}
+          </p>
+        </section>
+
         <section v-if="approval.purge" aria-label="Purge scope" class="rounded-lg border border-neutral-200 dark:border-neutral-700 p-4 space-y-2">
           <h2 class="text-sm font-semibold">Permanent removal</h2>
           <p class="text-sm"><strong>{{ approval.purge.item_name }}</strong></p>
           <p class="text-sm text-neutral-500 dark:text-neutral-400">
             {{ purgeAreas[approval.purge.area] }} trash · {{ approval.purge.item_count }} {{ approval.purge.item_count === 1 ? 'item' : 'items' }}
           </p>
-          <p v-if="approval.status === 'pending' && approval.expires_at" class="text-sm text-neutral-500 dark:text-neutral-400">
+          <p v-if="isApprovalOpen(approval.status) && approval.expires_at" class="text-sm text-neutral-500 dark:text-neutral-400">
             Expires {{ new Date(approval.expires_at).toLocaleString() }}
           </p>
           <p v-if="approval.purge.completed_at" role="status" class="text-sm text-green-700 dark:text-green-400">Purge complete</p>
@@ -146,7 +150,7 @@
 
         <!-- Action bar -->
         <!-- can_resolve is the server policy hint (admin/approver, not the requester). -->
-        <div v-if="approval.status === 'pending' && approval.can_resolve" class="flex items-center gap-3 pt-2">
+        <div v-if="isApprovalOpen(approval.status) && approval.can_resolve" class="flex items-center gap-3 pt-2">
           <button
             type="button"
             class="px-4 py-2 text-sm font-medium rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50"
@@ -164,7 +168,7 @@
             Reject
           </button>
         </div>
-        <p v-else-if="approval.status === 'pending'" class="pt-2 text-sm text-neutral-500 dark:text-neutral-400">
+        <p v-else-if="isApprovalOpen(approval.status)" class="pt-2 text-sm text-neutral-500 dark:text-neutral-400">
           Only workspace admins and approvers can resolve this request, and never the person who requested it.
         </p>
       </div>
@@ -180,12 +184,15 @@ import Button from '@/components/shared/Button.vue'
 import { useToast } from '@/composables/useToast'
 import { useApproval } from './queries'
 import { useApprovalDecision } from './mutations'
+import ApprovalProgress from './ApprovalProgress.vue'
+import { isApprovalOpen } from './approvalStatus'
 
 const route = useRoute()
 const router = useRouter()
 const approvalId = computed(() => String(route.params.id))
 const { data: approval, isPending: loading, error, refetch } = useApproval(approvalId)
 const purgeAreas = { files: 'Files', tables: 'Tables', routines: 'Routines' }
+const trashAreas = { ...purgeAreas, documents: 'Documents', table_rows: 'Table rows', list_items: 'Lists' }
 const { mutateAsync } = useApprovalDecision()
 const toast = useToast()
 const processing = ref<string | null>(null)
@@ -194,6 +201,7 @@ const processing = ref<string | null>(null)
 const statusBadge = computed(() => {
   switch (approval.value?.status) {
     case 'pending': return 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400'
+    case 'partially_approved': return 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
     case 'approved': return 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
     case 'rejected': return 'bg-neutral-100 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'
     default: return 'bg-neutral-100 dark:bg-neutral-700 text-neutral-500'
@@ -203,6 +211,7 @@ const statusBadge = computed(() => {
 const statusDot = computed(() => {
   switch (approval.value?.status) {
     case 'pending': return 'bg-amber-500'
+    case 'partially_approved': return 'bg-blue-500'
     case 'approved': return 'bg-green-500'
     case 'rejected': return 'bg-neutral-400'
     default: return 'bg-neutral-400'
@@ -212,6 +221,7 @@ const statusDot = computed(() => {
 const statusLabel = computed(() => {
   switch (approval.value?.status) {
     case 'pending': return 'Pending'
+    case 'partially_approved': return 'Partially approved'
     case 'approved': return 'Approved'
     case 'rejected': return 'Rejected'
     case 'expired': return 'Expired'
@@ -225,7 +235,7 @@ const typeIcon = (type: string): string => {
     case 'action': return 'ph:lightning'
     case 'spawn': return 'ph:robot'
     case 'access': return 'ph:lock-key'
-    case 'purge': return 'ph:trash'
+    case 'trash': case 'purge': return 'ph:trash'
     case 'budget': return 'ph:currency-circle-dollar'
     case 'cost': return 'ph:currency-circle-dollar'
     default: return 'ph:question'

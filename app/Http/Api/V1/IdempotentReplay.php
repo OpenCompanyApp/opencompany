@@ -60,10 +60,11 @@ class IdempotentReplay
      * entry without writing a success receipt.
      *
      * @param  callable(): (JsonResponse|Response|AuthorizationDenied|null)  $prepare
+     * @param  array<string, mixed>|null  $payload
      */
-    public function preparePurge(V1Request $request, callable $prepare): JsonResponse|Response|null
+    public function prepareTrashTransition(V1Request $request, callable $prepare, ?array $payload = null): JsonResponse|Response|null
     {
-        $result = $this->process($request, (string) $request->actor()->id, workspace()->id, $request->validated(), $prepare, false, 1440);
+        $result = $this->process($request, (string) $request->actor()->id, workspace()->id, $payload ?? $request->validated(), $prepare, false, 1440);
         if ($result instanceof AuthorizationDenied) {
             throw $result;
         }

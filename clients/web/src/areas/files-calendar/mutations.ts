@@ -1,3 +1,4 @@
+import { usePendingTrash } from '@/areas/trash/usePendingTrash'
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
@@ -46,6 +47,7 @@ function useAreaMutations() {
 export function useFileMutations() {
   const { api, mutation } = useAreaMutations()
   const key = filesCalendarKeys.files
+  const showPendingTrash = usePendingTrash()
   return {
     createFolder: mutation(key, (workspace, body: Schemas['CreateFolderInput']) => api.POST('/workspaces/{workspace}/folders', {
       params: { path: { workspace }, header: intentHeaders() }, body,
@@ -58,9 +60,13 @@ export function useFileMutations() {
     renameFile: mutation(key, (workspace, { file, name }: { file: string; name: string }) => api.PATCH('/workspaces/{workspace}/files/{file}', {
       params: { path: { workspace, file } }, body: { name },
     })),
-    deleteFile: mutation(key, (workspace, file: string) => api.DELETE('/workspaces/{workspace}/files/{file}', {
-      params: { path: { workspace, file } },
-    })),
+    deleteFile: mutation(key, async (workspace, file: string) => {
+      const result = await api.DELETE('/workspaces/{workspace}/files/{file}', {
+        params: { path: { workspace, file }, header: intentHeaders() },
+      })
+      if (result.data) showPendingTrash(result.data, workspace)
+      return result
+    }),
   }
 }
 

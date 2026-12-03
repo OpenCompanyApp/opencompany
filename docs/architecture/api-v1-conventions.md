@@ -25,6 +25,8 @@ Tasks and approvals linked to a channel inherit `channel.read`. Standalone work 
 
 Check native UUID syntax before querying a UUID column. A malformed chat response task ID returns 404, like an absent or out-of-scope task. Telegram Mini App v1 details and commands resolve exact target IDs in the signed workspace. Prefix shortcuts belong to the legacy Telegram interface.
 
+For behavior available only in Avok on an operation served by both runtimes, put `x-implementation: avok` inside the extension that describes that behavior. For example, `x-decision-quorum` describes multi-approver decisions. The PHP route still implements the common request and response shape.
+
 ## Errors
 
 An API failure is a JSON object even without an `Accept` header. Clients branch on `code` and use the localized `message` for display. Validation identifies fields with an `errors` map. `next` and `trace_ref` are optional nullable strings for recovery actions and decision traces.

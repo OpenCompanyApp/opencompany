@@ -7,8 +7,8 @@ use App\Http\Resources\V1\Work\ApprovalResource;
 use App\Models\ApprovalRequest;
 use Illuminate\Http\Request;
 
-/** A parked purge and the Work endpoints and topic used to review it. */
-final class PendingPurgeResource extends V1Resource
+/** A parked trash or purge and the Work endpoints and topic used to review it. */
+final class PendingActionResource extends V1Resource
 {
     /** @return array<string, mixed> */
     public function toArray(Request $request): array

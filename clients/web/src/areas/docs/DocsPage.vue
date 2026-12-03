@@ -425,7 +425,8 @@ async function handleDeleteDocument(doc: DocumentItem) {
     : `Delete "${doc.title}"?`)) return
 
   try {
-    await documentsApi.trash.mutateAsync(target)
+    const { data } = await documentsApi.trash.mutateAsync(target)
+    if (data) return
     autosave.discard(target)
     if (workspaceId.value === target.workspace && !documents.value.some(item => item.id === selectedId.value)) {
       await router.replace({ query: { ...route.query, document: defaultDocument.value } })

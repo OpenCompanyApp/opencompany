@@ -494,7 +494,8 @@ async function handleDelete(routine: Routine) {
   const workspace = id.value
   if (!workspace || remove.isPending.value || !confirm(`Move "${routine.name}" to trash and pause its schedule?`)) return
   try {
-    await remove.mutateAsync({ workspace, routine: routine.id })
+    const { data } = await remove.mutateAsync({ workspace, routine: routine.id })
+    if (data) return
     if (workspace === id.value) selectedIds.value.delete(routine.id)
     success('Routine moved to trash')
   } catch (error) {

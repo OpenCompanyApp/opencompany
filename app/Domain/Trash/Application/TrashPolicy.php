@@ -54,21 +54,27 @@ final class TrashPolicy
      */
     public function decidePurge(User $actor, Workspace $workspace, PurgeArea $area, Model $root, ?User $principal): Decision
     {
-        $subject = ['type' => $area->subjectType(), 'id' => (string) $root->getKey(), 'workspace_id' => $workspace->id];
-        $decision = $this->authorization->decide($actor, 'workspace.write', $subject, ['trash_operation' => 'purge'], $principal, $workspace);
+        return $this->decideTransition($actor, $workspace, 'purge', $area->subjectType(), $root, $principal);
+    }
+
+    /**
+     * Evaluate the preset and hard denials on the exact workspace target.
+     * The engine intersects agent permissions. A delegated HTTP human must
+     * also keep the principal's independent workspace write capability.
+     */
+    public function decideTransition(User $actor, Workspace $workspace, string $operation, string $type, Model $root, ?User $principal): Decision
+    {
+        $subject = ['type' => $type, 'id' => (string) $root->getKey(), 'workspace_id' => $workspace->id];
+        $context = ['trash_operation' => $operation];
+        $decision = $this->authorization->decide($actor, 'workspace.write', $subject, $context, $principal, $workspace);
         if (! $decision->denied() && $principal !== null && ! $principal->is($actor)) {
-            return $this->authorizePrincipal($principal, $workspace, $subject, $decision);
+            $principalDecision = $this->authorization->decide($principal, 'workspace.write', $subject, $context, workspace: $workspace);
+            if ($principalDecision->denied()) {
+                return $principalDecision;
+            }
         }
 
         return $decision;
-    }
-
-    /** @param array{type: string, id: string, workspace_id: string} $subject */
-    private function authorizePrincipal(User $principal, Workspace $workspace, array $subject, Decision $actorDecision): Decision
-    {
-        $principalDecision = $this->authorization->decide($principal, 'workspace.write', $subject, ['trash_operation' => 'purge'], workspace: $workspace);
-
-        return $principalDecision->denied() ? $principalDecision : $actorDecision;
     }
 
     /**
@@ -98,14 +104,15 @@ final class TrashPolicy
             'on_behalf_of_id' => $principal?->id,
         ];
 
-        if ($operation === 'purge') {
+        if ($operation === 'purge' || ($operation === 'delete' && $approval !== null)) {
+            $outcome = $operation === 'purge' ? 'purged' : 'moved_to_trash';
             $this->ledger->recordChange(
                 (string) $workspace->id,
-                'trash.purged',
+                'trash.'.$outcome,
                 $identity,
                 ['type' => $type, 'id' => (string) $record->getKey()],
                 $details ?? [],
-                reasonCode: 'purged',
+                reasonCode: $outcome,
                 onBehalfOfId: $principal?->id,
             );
         }

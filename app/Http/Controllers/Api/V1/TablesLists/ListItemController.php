@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Domain\Trash\Application\TrashArea;
 use App\Domain\Work\Application\Lists\ManageLists;
 use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Api\V1\TrashResponse;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\ItemListRequest;
 use App\Http\Requests\V1\TablesLists\ItemRequest;
@@ -60,11 +62,9 @@ final class ListItemController extends AreaController
         return new ItemResource($record->load('collaboratorPivots'));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $item, ManageLists $lists): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $item, TrashResponse $trash): Response|JsonResponse
     {
-        $lists->trashItem(workspace(), ListItem::forWorkspace()->findOrFail($item), (string) $request->actor()->id);
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::ListItems, $item);
     }
 
     public function restore(EmptyRequest $request, string $workspace, string $item, ManageLists $lists): ItemResource

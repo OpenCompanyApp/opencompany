@@ -109,9 +109,16 @@ paths:
       summary: "Move a routine to trash"
       tags: ["Routines"]
       x-error-codes: ["unauthenticated", "forbidden", "not_found", "csrf_mismatch", "validation_failed", "rate_limited", "role_read_only", "approval_required"]
+      description: Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - {$ref: "../shared.yaml#/components/parameters/Csrf"}
+        - {$ref: '../shared.yaml#/components/parameters/OptionalIdempotencyKey'}
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema: {$ref: './work.yaml#/components/schemas/WorkPendingTrash'}
         '204':
           description: "Routine moved to trash and excluded from scheduling. Built-in routines return validation_failed."
         '401': {$ref: "../shared.yaml#/components/responses/Error"}
@@ -119,6 +126,7 @@ paths:
         '404': {$ref: "../shared.yaml#/components/responses/Error"}
         '419': {$ref: "../shared.yaml#/components/responses/Error"}
         '422': {$ref: "../shared.yaml#/components/responses/Error"}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: "../shared.yaml#/components/responses/RateLimited"}
         default: {$ref: "../shared.yaml#/components/responses/Error"}
   /workspaces/{workspace}/routines/trash:
@@ -177,7 +185,7 @@ paths:
       x-error-codes: [conflict, role_read_only, validation_failed]
       responses:
         "202":
-          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry.
+          description: The purge is parked on a Work approval. The same active approval can be returned for the trash entry. Under Company, Avok requires two approvals and PHP requires one.
           content:
             application/json:
               schema: {$ref: './work.yaml#/components/schemas/WorkPendingPurge'}

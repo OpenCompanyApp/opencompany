@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api\V1\TablesLists;
 
+use App\Domain\Trash\Application\TrashArea;
 use App\Domain\Work\Application\Tables\ManageTables;
 use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Api\V1\TrashResponse;
 use App\Http\Requests\V1\EmptyRequest;
 use App\Http\Requests\V1\TablesLists\BulkRowsRequest;
 use App\Http\Requests\V1\TablesLists\RowListRequest;
@@ -60,11 +62,9 @@ final class TableRowController extends AreaController
         return new RowResource($tables->updateRow($record, $request->validated('data'), ! $request->validated('replace', false), strict: true));
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $table, string $row): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $table, string $row, TrashResponse $trash): Response|JsonResponse
     {
-        TableController::find($table)->rows()->findOrFail($row)->delete();
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::TableRows, $row, $table);
     }
 
     public function restore(EmptyRequest $request, string $workspace, string $table, string $row): RowResource

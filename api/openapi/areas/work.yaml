@@ -484,10 +484,10 @@ paths:
       - $ref: ../shared.yaml#/components/parameters/Limit
       - name: status
         in: query
-        schema: {type: string, enum: [pending, approved, rejected, expired]}
+        schema: {type: string, enum: [pending, partially_approved, approved, rejected, expired]}
       - name: type
         in: query
-        schema: {type: string, enum: [budget, action, spawn, access, purge]}
+        schema: {type: string, enum: [budget, action, spawn, access, purge, trash]}
       - name: search
         in: query
         schema: {type: string, minLength: 1, maxLength: 255}
@@ -605,15 +605,24 @@ paths:
       required: true
     post:
       operationId: decideWorkApproval
-      summary: Approve or reject the recorded call
+      summary: Record one human approval decision
       tags:
       - Work
       security:
       - sessionCookie: []
+      x-decision-quorum:
+        x-implementation: avok
+        description: Company purge, exposure widening and spend above the threshold require two approvers.
+          Exposure widening requires an admin as one of the approvers. A trash proposal requires one approver.
+      x-error-codes: [conflict, approval_self_resolution_forbidden, approval_agent_cannot_resolve, approval_role_required]
       description: >-
-        Only an eligible human may resolve a request. The recorded tool, definition and arguments are immutable.
-        A self-resolution returns approval_self_resolution_forbidden. An ineligible member receives approval_role_required.
-        Expired and stale purge approvals return conflict. After a file storage failure, an eligible human may
+        Records one eligible human's decision and returns the updated approval even when it is still open.
+        Avok returns partially_approved until the number of approvals reaches required_approvals.
+        The first rejection resolves the request immediately. PHP always uses required_approvals of 1.
+        A second decision by the same human returns 409 conflict.
+        Agents receive 403 approval_agent_cannot_resolve. The recorded tool, definition and arguments are immutable.
+        A self-resolution returns 403 approval_self_resolution_forbidden. An ineligible member receives approval_role_required.
+        Expired approvals and stale trash or purge targets return conflict. After a file storage failure, an eligible human may
         repeat the approved decision to finish the same claim. A decision after completion returns conflict.
         After the Rust cutover, a native pinned call can retain an exact exception for its run, task, a limited time or always.
         Purge, exposure widening and structural actions cannot use always.
@@ -627,7 +636,7 @@ paths:
               $ref: '#/components/schemas/WorkApprovalDecision'
       responses:
         '200':
-          description: Operation completed.
+          description: Updated approval, including the recorded decision.
           content:
             application/json:
               schema:
@@ -1148,10 +1157,11 @@ components:
     WorkApprovalCounts:
       type: object
       additionalProperties: false
-      required: [total, pending, approved, rejected, expired]
+      required: [total, pending, partially_approved, approved, rejected, expired]
       properties:
         total: {type: integer, minimum: 0}
         pending: {type: integer, minimum: 0}
+        partially_approved: {type: integer, minimum: 0}
         approved: {type: integer, minimum: 0}
         rejected: {type: integer, minimum: 0}
         expired: {type: integer, minimum: 0}
@@ -1159,12 +1169,14 @@ components:
       type: object
       additionalProperties: false
       required: [id, type, status, title, description, amount, requester_id, requester, responder_id, responder, channel_id,
-        created_at, responded_at, source, subject, scope, details, can_resolve, expires_at, purge]
+        created_at, responded_at, source, subject, scope, details, can_resolve, expires_at, purge, trash, required_approvals, decisions]
       properties:
         id:
           $ref: ../shared.yaml#/components/schemas/Id
-        type: {type: string, enum: [budget, action, spawn, access, purge]}
-        status: {type: string, enum: [pending, approved, rejected, expired]}
+        type: {type: string, enum: [budget, action, spawn, access, purge, trash]}
+        status: {$ref: "#/components/schemas/WorkApprovalStatus"}
+        required_approvals: {type: integer, minimum: 1}
+        decisions: {$ref: "#/components/schemas/WorkApprovalDecisions"}
         title: {type: string}
         description: {type: [string, 'null']}
         amount: {type: [number, 'null']}
@@ -1198,6 +1210,36 @@ components:
           anyOf:
           - $ref: '#/components/schemas/WorkPurgeScope'
           - {type: 'null'}
+        trash:
+          anyOf:
+          - $ref: '#/components/schemas/WorkTrashScope'
+          - {type: 'null'}
+    WorkApprovalStatus:
+      type: string
+      enum: [pending, partially_approved, approved, rejected, expired]
+    WorkApprovalDecisions:
+      type: array
+      description: Recorded human decisions ordered by decided_at ascending.
+      items:
+        type: object
+        additionalProperties: false
+        required: [actor, decision, decided_at]
+        properties:
+          actor: {$ref: ../shared.yaml#/components/schemas/PublicActor}
+          decision: {type: string, enum: [approved, rejected]}
+          decided_at: {$ref: ../shared.yaml#/components/schemas/Timestamp}
+    WorkTrashScope:
+      type: object
+      additionalProperties: false
+      required: [area, item_id, item_name, item_count, location]
+      properties:
+        area: {type: string, enum: [documents, files, tables, table_rows, list_items, routines]}
+        item_id: {$ref: ../shared.yaml#/components/schemas/Id}
+        item_name: {type: string}
+        item_count: {type: integer, minimum: 1}
+        location:
+          type: [string, 'null']
+          description: The containing folder, project or table when applicable.
     WorkPurgeScope:
       type: object
       additionalProperties: false
@@ -1215,6 +1257,14 @@ components:
           type: boolean
           description: Whether this viewer can finish an already approved file purge through the decision endpoint.
     WorkPendingPurge:
+      description: A request to permanently remove a trash entry.
+      allOf:
+      - $ref: '#/components/schemas/WorkPendingAction'
+    WorkPendingTrash:
+      description: A proposal to move a live item or subtree to trash.
+      allOf:
+      - $ref: '#/components/schemas/WorkPendingAction'
+    WorkPendingAction:
       type: object
       additionalProperties: false
       required: [approval, approval_url, decision_url, approver_roles, watch_channel]

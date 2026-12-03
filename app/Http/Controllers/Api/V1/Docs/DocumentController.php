@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Docs;
 
 use App\Domain\Docs\Application\Documents;
 use App\Domain\Docs\Application\DocumentVersionMismatch;
+use App\Domain\Trash\Application\TrashArea;
 use App\Http\Api\V1\IdempotentReplay;
+use App\Http\Api\V1\TrashResponse;
 use App\Http\Requests\V1\Docs\CreateDocumentRequest;
 use App\Http\Requests\V1\Docs\ListDocumentsRequest;
 use App\Http\Requests\V1\Docs\SearchDocumentsRequest;
@@ -107,11 +109,9 @@ class DocumentController
         ]);
     }
 
-    public function destroy(EmptyRequest $request, string $workspace, string $document): Response
+    public function destroy(EmptyRequest $request, string $workspace, string $document, TrashResponse $trash): Response|JsonResponse
     {
-        $this->documents->trash($request->actor(), $document);
-
-        return response()->noContent();
+        return $trash->run($request, TrashArea::Documents, $document);
     }
 
     public function restore(EmptyRequest $request, string $workspace, string $document): DocumentResource

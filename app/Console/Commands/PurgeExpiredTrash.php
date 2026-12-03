@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Domain\Files\Application\WorkspaceFileTrash;
 use App\Domain\Trash\Application\DefinitionTrash;
-use App\Domain\Trash\Application\GovernedPurge;
+use App\Domain\Trash\Application\TrashApprovals;
 use App\Domain\Trash\Application\TrashPolicy;
 use App\Models\DataTable;
 use App\Models\Routine;
@@ -22,9 +22,9 @@ final class PurgeExpiredTrash extends Command
 
     protected $description = 'Purge workspace trash past its retention window where policy allows';
 
-    public function handle(TrashPolicy $policy, WorkspaceFileTrash $files, DefinitionTrash $definitions, GovernedPurge $purges): int
+    public function handle(TrashPolicy $policy, WorkspaceFileTrash $files, DefinitionTrash $definitions, TrashApprovals $approvals): int
     {
-        $purges->expireOverdueApprovals();
+        $approvals->expireOverdue();
         $failed = false;
         $cutoff = now()->subDays(TrashPolicy::RETENTION_DAYS);
         foreach (Workspace::query()->lazyById() as $workspace) {

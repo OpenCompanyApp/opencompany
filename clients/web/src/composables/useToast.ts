@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 
 export interface Toast {
   id: string
@@ -6,6 +7,7 @@ export interface Toast {
   description?: string
   type: 'success' | 'error' | 'info'
   duration: number
+  link?: { label: string; to: RouteLocationRaw }
 }
 
 const toasts = ref<Toast[]>([])
@@ -34,5 +36,8 @@ export function useToast() {
   const info = (title: string, description?: string) =>
     addToast({ title, description, type: 'info', duration: 4000 })
 
-  return { toasts, success, error, info, dismiss }
+  const infoWithLink = (title: string, label: string, to: RouteLocationRaw) =>
+    addToast({ title, link: { label, to }, type: 'info', duration: 10000 })
+
+  return { toasts, success, error, info, infoWithLink, dismiss }
 }

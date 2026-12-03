@@ -25,6 +25,7 @@ class ManageApprovals
 
         return $this->visibility->approvals($actor, $tenant)->with([
             'requester' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
+            'decisionActor',
             'respondedBy' => fn ($relation) => $this->actors->constrain($relation->getQuery(), $tenant),
         ])
             ->when($status !== null, fn ($query) => $query->whereRaw('('.self::EFFECTIVE_STATUS.') = ?', [now(), $status]))
@@ -35,7 +36,7 @@ class ManageApprovals
                 ->orWhereIn('requester_id', $this->actors->constrain(User::query(), $tenant)->whereLike('name', '%'.$search.'%')->select('users.id'))));
     }
 
-    /** @return array{total: int, pending: int, approved: int, rejected: int, expired: int} */
+    /** @return array{total: int, pending: int, partially_approved: int, approved: int, rejected: int, expired: int} */
     public function counts(User $actor): array
     {
         $byStatus = $this->visibility->approvals($actor, workspace())->selectRaw(self::EFFECTIVE_STATUS.' as effective_status, count(*) as count', [now()])
@@ -44,6 +45,7 @@ class ManageApprovals
         return [
             'total' => (int) $byStatus->sum(),
             'pending' => (int) ($byStatus['pending'] ?? 0),
+            'partially_approved' => 0,
             'approved' => (int) ($byStatus['approved'] ?? 0),
             'rejected' => (int) ($byStatus['rejected'] ?? 0),
             'expired' => (int) ($byStatus['expired'] ?? 0),
@@ -75,7 +77,7 @@ class ManageApprovals
      * Resolve both requested targets before creating an approval or serving a
      * request replay. A hidden channel and an unknown channel look alike.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array{User, Channel}
      */
     public function resolveCreateReferences(User $actor, array $data): array

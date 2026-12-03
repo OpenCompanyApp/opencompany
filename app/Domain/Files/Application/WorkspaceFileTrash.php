@@ -49,7 +49,7 @@ final class WorkspaceFileTrash
         return DB::transaction(function () use ($actor, $workspace, $id, $recursive): int {
             $this->policy->lockWorkspace($workspace->id);
             $root = WorkspaceFile::forWorkspace($workspace)->lockForUpdate()->findOrFail($id);
-            $tree = $this->tree($workspace, $root, live: true);
+            $tree = $this->liveTree($workspace, $root);
             abort_if(! $recursive && $tree->count() > 1, 409, 'Set recursive=true to move a non-empty folder to trash.');
             if ($actor->type === 'agent') {
                 foreach ($tree as $file) {
@@ -57,24 +57,39 @@ final class WorkspaceFileTrash
                 }
             }
 
-            // Preserve the original slot for restore. The suffix frees names on
-            // installations whose sibling uniqueness index includes trash rows.
-            $metadata = $root->metadata ?? [];
-            $metadata['trash'] = ['original_name' => $root->name, 'original_parent_id' => $root->parent_id];
-            $suffix = '.trashed-'.substr($root->id, -8);
-            WorkspaceFile::forWorkspace($workspace)->whereKey($id)->toBase()->update([
-                'name' => Str::substr($root->name, 0, 255 - strlen($suffix)).$suffix,
-                'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
-            ]);
-            WorkspaceFile::forWorkspace($workspace)->whereKey($tree->modelKeys())->toBase()->update([
-                'deleted_at' => now(),
-                'deleted_by' => $actor->id,
-                'trash_batch_id' => (string) Str::uuid(),
-            ]);
+            $this->trashLockedTree($workspace, $root, $tree, $actor);
             $this->policy->record($actor, $workspace, 'delete', 'file', $root);
 
             return $tree->count();
         });
+    }
+
+    /** @return Collection<int, WorkspaceFile> Exact live subtree for a locked root. */
+    public function liveTree(Workspace $workspace, WorkspaceFile $root): Collection
+    {
+        return $this->tree($workspace, $root, live: true);
+    }
+
+    /**
+     * Move the already authorized, locked selection to one batch. Keep the
+     * bytes and original slot for restore. The caller records the outcome.
+     *
+     * @param  Collection<int, WorkspaceFile>  $tree
+     */
+    public function trashLockedTree(Workspace $workspace, WorkspaceFile $root, Collection $tree, User $actor): void
+    {
+        $metadata = $root->metadata ?? [];
+        $metadata['trash'] = ['original_name' => $root->name, 'original_parent_id' => $root->parent_id];
+        $suffix = '.trashed-'.substr($root->id, -8);
+        WorkspaceFile::forWorkspace($workspace)->whereKey($root->id)->toBase()->update([
+            'name' => Str::substr($root->name, 0, 255 - strlen($suffix)).$suffix,
+            'metadata' => json_encode($metadata, JSON_THROW_ON_ERROR),
+        ]);
+        WorkspaceFile::forWorkspace($workspace)->whereKey($tree->modelKeys())->toBase()->update([
+            'deleted_at' => now(),
+            'deleted_by' => $actor->id,
+            'trash_batch_id' => (string) Str::uuid(),
+        ]);
     }
 
     /**

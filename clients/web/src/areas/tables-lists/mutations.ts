@@ -1,3 +1,4 @@
+import { usePendingTrash } from '@/areas/trash/usePendingTrash'
 import { toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from '@tanstack/vue-query'
 import { intentHeaders, requireData } from '@/api/client'
@@ -31,6 +32,7 @@ function useAreaActions(key: typeof tableKey) {
 
 export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
   const { api, run, pending } = useAreaActions(tableKey)
+  const showPendingTrash = usePendingTrash()
 
   function inTable<T>(operation: (path: { workspace: string; table: string }) => Promise<T>, ...scope: string[]) {
     const table = toValue(tableId)
@@ -46,9 +48,13 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
     updateTable: (body: Schema['TableUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}', { params: { path }, body },
     ))),
-    deleteTable: (table: string) => run(workspace => api.DELETE(
-      '/workspaces/{workspace}/tables/{table}', { params: { path: { workspace, table } } },
-    )),
+    deleteTable: (table: string) => run(async workspace => {
+      const result = await api.DELETE('/workspaces/{workspace}/tables/{table}', {
+        params: { path: { workspace, table }, header: intentHeaders() },
+      })
+      if (result.data) showPendingTrash(result.data, workspace)
+      return result
+    }),
     duplicateTable: () => {
       const table = toValue(tableId)
       if (!table) throw new Error('Select a table first.')
@@ -77,9 +83,13 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
     updateRow: (row: string, body: Schema['TableRowUpdate']) => inTable(async path => requireData(await api.PATCH(
       '/workspaces/{workspace}/tables/{table}/rows/{row}', { params: { path: { ...path, row } }, body },
     )), 'rows'),
-    deleteRow: (row: string) => inTable(path => api.DELETE(
-      '/workspaces/{workspace}/tables/{table}/rows/{row}', { params: { path: { ...path, row } } },
-    ), 'rows'),
+    deleteRow: (row: string) => inTable(async path => {
+      const result = await api.DELETE('/workspaces/{workspace}/tables/{table}/rows/{row}', {
+        params: { path: { ...path, row }, header: intentHeaders() },
+      })
+      if (result.data) showPendingTrash(result.data, path.workspace)
+      return result
+    }, 'rows'),
     restoreRow: (row: string) => inTable(async path => requireData(await api.POST(
       '/workspaces/{workspace}/tables/{table}/rows/{row}/restore', { params: { path: { ...path, row } } },
     )), 'rows'),
@@ -113,6 +123,7 @@ export function useTableActions(tableId?: MaybeRefOrGetter<string>) {
 
 export function useListActions() {
   const { api, run, pending } = useAreaActions(listKey)
+  const showPendingTrash = usePendingTrash()
 
   return {
     pending,
@@ -122,9 +133,13 @@ export function useListActions() {
     updateItem: (item: string, body: Schema['ListItemUpdate']) => run(async workspace => requireData(await api.PATCH(
       '/workspaces/{workspace}/list-items/{item}', { params: { path: { workspace, item } }, body },
     )), ['items']),
-    deleteItem: (item: string) => run(workspace => api.DELETE(
-      '/workspaces/{workspace}/list-items/{item}', { params: { path: { workspace, item } } },
-    ), ['items']),
+    deleteItem: (item: string) => run(async workspace => {
+      const result = await api.DELETE('/workspaces/{workspace}/list-items/{item}', {
+        params: { path: { workspace, item }, header: intentHeaders() },
+      })
+      if (result.data) showPendingTrash(result.data, workspace)
+      return result
+    }, ['items']),
     reorderItems: (positions: Schema['ListItemPositionChanges']['positions']) => run(workspace => api.PUT(
       '/workspaces/{workspace}/list-items/order', { params: { path: { workspace } }, body: { positions } },
     ), ['items']),

@@ -1028,8 +1028,11 @@ components:
     ChatApprovalCard:
       type: object
       additionalProperties: false
-      required: [id, type, title, description, requester, amount, created_at, can_resolve]
+      required: [id, type, title, description, requester, amount, created_at, can_resolve, status, required_approvals, decisions]
       properties:
+        status: {$ref: './work.yaml#/components/schemas/WorkApprovalStatus'}
+        required_approvals: {type: integer, minimum: 1}
+        decisions: {$ref: './work.yaml#/components/schemas/WorkApprovalDecisions'}
         can_resolve: {type: boolean}
         id: {$ref: '../shared.yaml#/components/schemas/Id'}
         type: {type: string}

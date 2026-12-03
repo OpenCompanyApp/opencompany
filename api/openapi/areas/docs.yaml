@@ -143,15 +143,24 @@ paths:
       x-error-codes: [role_read_only, system_document, document_editor_required]
       summary: Move a document and its live subtree to trash
       tags: [Documents]
+      description: Personal and Team apply immediately. Company creates a Work trash proposal requiring one approval.
       parameters:
         - {$ref: '../shared.yaml#/components/parameters/Csrf'}
+        - {$ref: '../shared.yaml#/components/parameters/OptionalIdempotencyKey'}
       responses:
+        '202':
+          description: Trash is proposed. Approval moves the selected items to trash. Rejection or expiry leaves them live.
+          content:
+            application/json:
+              schema: {$ref: './work.yaml#/components/schemas/WorkPendingTrash'}
         '204':
           description: Completed.
         '401': {$ref: '../shared.yaml#/components/responses/Error'}
         '403': {$ref: '../shared.yaml#/components/responses/Error'}
         '404': {$ref: '../shared.yaml#/components/responses/Error'}
         '419': {$ref: '../shared.yaml#/components/responses/Error'}
+        '409': {$ref: '../shared.yaml#/components/responses/Error'}
+        '422': {$ref: '../shared.yaml#/components/responses/Error'}
         '429': {$ref: '../shared.yaml#/components/responses/RateLimited'}
         default: {$ref: '../shared.yaml#/components/responses/Error'}
   /workspaces/{workspace}/documents/{document}/restore:
