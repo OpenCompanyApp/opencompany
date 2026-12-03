@@ -26,7 +26,8 @@ use super::{
     Binding,
     file_worker::{self, InputKind},
     mounts::{
-        Changed, Mount, Write, content, domain_error, entry, not_found, not_readable, not_writable,
+        Changed, Mount, Write, WriteMode, content, domain_error, entry, not_found, not_readable,
+        not_writable,
     },
     tables,
 };
@@ -305,6 +306,13 @@ fn file_entry(path: &str, row: &WorkspaceFile) -> Entry {
 /// Include the physical object and metadata version, so even a same-byte
 /// replacement or a moved folder cannot silently change a captured base.
 fn version(row: &WorkspaceFile) -> String {
+    // A draft has bytes and a hash but no storage key until publication.
+    if !row.is_folder
+        && row.storage_path.is_none()
+        && let Some(hash) = &row.content_hash
+    {
+        return hash.clone();
+    }
     files::content_hash(
         json!([
             row.id,
@@ -649,13 +657,102 @@ impl Mount for FilesMount {
         relative: &str,
         write: &Write,
     ) -> Result<Changed, ShellError> {
-        let Write::Rendered { bytes, mime, base } = write else {
-            return Err(not_writable(path));
-        };
         if actor.record_drafts.is_none() {
             return Err(not_writable(path));
         }
         let access = Access::for_actor(actor, path).await?;
-        drafts::stage(&access, path, relative, bytes, mime, base.as_deref()).await
+        match write {
+            Write::Rendered { bytes, mime, base } => {
+                drafts::stage(&access, path, relative, bytes, mime, base.as_deref()).await
+            }
+            Write::Content {
+                text,
+                version,
+                mode,
+            } if actor.context.staged_vfs.is_some() => {
+                stage_text(
+                    &access,
+                    path,
+                    relative,
+                    text,
+                    version.as_deref(),
+                    Some(mode),
+                )
+                .await
+            }
+            Write::Overwrite { bytes, version } if actor.context.staged_vfs.is_some() => {
+                let text = std::str::from_utf8(bytes)
+                    .map_err(|_| ShellError::invalid("A Files text write requires UTF-8."))?;
+                stage_text(&access, path, relative, text, version.as_deref(), None).await
+            }
+            _ => Err(not_writable(path)),
+        }
     }
+}
+
+/// Adapt text callbacks and shell redirects to the same byte journal as
+/// renders. Capture the visible version even when the caller supplied none.
+async fn stage_text(
+    access: &Access<'_, '_>,
+    path: &str,
+    relative: &str,
+    text: &str,
+    expected: Option<&str>,
+    mode: Option<&WriteMode>,
+) -> Result<Changed, ShellError> {
+    let actor = access.actor;
+    let staged = actor
+        .file_drafts
+        .lock()
+        .await
+        .virtual_file(path, actor.scope().id(), actor.agent);
+    let current = if let Some(row) = staged {
+        if !access.allows(row.clone(), path).await? {
+            return Err(denied(path));
+        }
+        Some(row)
+    } else {
+        match access.resolve(relative, path).await {
+            Ok(row) if row.is_folder => return Err(not_writable(path)),
+            Ok(row) => Some(row),
+            Err(error) if error.code == "not_found" => None,
+            Err(error) => return Err(error),
+        }
+    };
+    let base = current.as_ref().map(version);
+    if expected.is_some() && expected != base.as_deref()
+        || matches!(mode, Some(WriteMode::Create)) && current.is_some()
+    {
+        return Err(domain_error(path, laravel::abort(409)));
+    }
+    if matches!(mode, Some(WriteMode::Overwrite)) && current.is_none() {
+        return Err(not_found(path));
+    }
+    let mime = current
+        .as_ref()
+        .and_then(|row| row.mime_type.as_deref())
+        .unwrap_or("text/plain");
+    if !mime.starts_with("text/")
+        && !matches!(
+            mime,
+            "application/json" | "application/x-ndjson" | "application/xml"
+        )
+    {
+        return Err(not_writable(path));
+    }
+    let mut bytes = if let Some(row) = &current
+        && matches!(mode, Some(WriteMode::Append))
+    {
+        let settings = laravel::resolve::<FileSettings>()
+            .await
+            .map_err(|error| domain_error(path, error))?;
+        let limit = settings.max_upload_bytes.saturating_sub(text.len());
+        let bytes = read_bytes(actor, row, path, limit).await?;
+        std::str::from_utf8(&bytes).map_err(|_| not_writable(path))?;
+        bytes
+    } else {
+        Vec::new()
+    };
+    bytes.extend_from_slice(text.as_bytes());
+    drafts::stage(access, path, relative, &bytes, mime, base.as_deref()).await
 }

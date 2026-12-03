@@ -480,7 +480,10 @@ pub(super) async fn execute(
         action,
         standalone,
         tool_index: 0,
-        change_set_id: laravel::str::Uuid::new_v4(),
+        change_set_id: actor
+            .context
+            .staged_vfs
+            .map_or_else(laravel::str::Uuid::new_v4, |stage| stage.id),
         mutations: Vec::new(),
         write_failure: None,
     };
@@ -803,7 +806,11 @@ impl Run<'_, '_> {
             {
                 if execution.exit_code == 0 {
                     let mutations = std::mem::take(&mut self.mutations);
-                    changes = Some(actor.finish_staging(self.change_set_id, mutations).await);
+                    if let Some(stage) = actor.context.staged_vfs {
+                        stage.buffer(actor, "vfs_exec", "/", mutations).await;
+                    } else {
+                        changes = Some(actor.finish_staging(self.change_set_id, mutations).await);
+                    }
                 } else {
                     let error = ShellError::new(
                         "change_set_aborted",
@@ -965,14 +972,14 @@ pub(super) async fn apply_write(
     .await
 }
 
-struct WriteInput<'a> {
-    path: &'a str,
-    operation: &'a Write,
-    mode: ExecutionMode,
-    class: &'a str,
-    item_key: Option<String>,
-    audit_key: Option<String>,
-    change_set_id: Option<laravel::str::Uuid>,
+pub(super) struct WriteInput<'a> {
+    pub(super) path: &'a str,
+    pub(super) operation: &'a Write,
+    pub(super) mode: ExecutionMode,
+    pub(super) class: &'a str,
+    pub(super) item_key: Option<String>,
+    pub(super) audit_key: Option<String>,
+    pub(super) change_set_id: Option<laravel::str::Uuid>,
 }
 
 /// A direct tool call commits its one operation and audit together.
@@ -998,7 +1005,7 @@ async fn apply_single(
 }
 
 /// Obtain the same preview and audit evidence for a draft or direct write.
-async fn prepare_write(
+pub(super) async fn prepare_write(
     actor: &Binding<'_>,
     registry: &MountRegistry,
     input: WriteInput<'_>,

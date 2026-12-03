@@ -1320,7 +1320,7 @@ checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
 [[package]]
 name = "bowerbird-ruby-engine"
 version = "0.1.0"
-source = "git+https://github.com/OpenCompanyApp/bowerbird-ruby-engine?rev=60d1f5d5ce67b3fdd089b07b35907180ecfcee5f#60d1f5d5ce67b3fdd089b07b35907180ecfcee5f"
+source = "git+https://github.com/OpenCompanyApp/bowerbird-ruby-engine?rev=f1d8c3fb2f188860dd92e20c315108d76b7eb28f#f1d8c3fb2f188860dd92e20c315108d76b7eb28f"
 dependencies = [
  "cc",
  "libc",

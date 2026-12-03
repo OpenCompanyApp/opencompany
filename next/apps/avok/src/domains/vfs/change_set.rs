@@ -50,6 +50,7 @@ impl ChangeSet {
         mut self,
         actor: &Binding<'_>,
         events: EventLog,
+        outer_tool: &str,
         review_required: bool,
         approved: Option<RuntimeApproval>,
     ) -> Result<Publication> {
@@ -93,7 +94,7 @@ impl ChangeSet {
                 // This gate may have changed since the syntax preflight.
                 // Hard denies and actual delete class still apply to the set.
                 let outer_review = actor
-                    .check_domain_tool("vfs_exec", "/")
+                    .check_domain_tool(outer_tool, "/")
                     .await
                     .map_err(|error| laravel::Error::new(403, error))?;
                 let set_review = actor
