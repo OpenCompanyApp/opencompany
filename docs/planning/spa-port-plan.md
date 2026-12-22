@@ -396,6 +396,9 @@ Inertia pages and are deleted at cutover. Inertia is frozen, so the duplication 
 
 ### 3.4 Electron and Capacitor later
 
+> **Superseded 2026-12-22.** Desktop is a native Rune app and Capacitor is no longer planned. See
+> [Native clients](native-client.md). The PWA row still applies.
+
 The SPA builds unchanged; only the boot config differs:
 
 | Wrapper | Loads | Auth | Realtime | Notes |

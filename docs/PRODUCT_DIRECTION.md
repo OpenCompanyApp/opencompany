@@ -197,15 +197,19 @@ It is aimed at teams and companies, not individuals.
   - Web, mobile and desktop apps share one backend. Telegram and other channels stay server-side
     adapters.
   - Inertia is frozen: no new Inertia pages or page props.
-  - **Client and backend stack** (decided 2026-11-09):
+  - **Client and backend stack** (decided 2026-11-09; desktop and mobile changed 2026-12-22):
     - `/api/v1` is spec-first: the OpenAPI document is the contract, and new clients use a
       TypeScript client generated from it, which replaces Wayfinder for them over time.
     - The realtime stream has its own contract (cursors and resume) and is not tied to Reverb, so
       the gateway behind it can change.
-    - Desktop is Electron wrapping the same Vue SPA. Mobile starts as an installable PWA with Web
-      Push, then Capacitor wraps the same SPA for native push, notification actions and biometrics.
+    - **Desktop is a native Rune app** (Rust, GPU-drawn), replacing the earlier Electron plan. The
+      Vue SPA stays the complete client for browsers. Full design:
+      [Native clients](planning/native-client.md).
+    - Mobile starts as an installable PWA with Web Push. The native mobile app that follows is tested
+      with Rune on iOS first, with SwiftUI as the fallback. It replaces the earlier Capacitor plan.
     - A shared Rust client core on the `oc-api` crate (sync, stream, offline cache, auth,
-      approvals) serves `oc`, Electron and mobile.
+      approvals) serves `oc`, desktop and mobile. It contains no UI code.
+    - The server stays authoritative. Clients hold a cache, and one app can connect to several servers.
     - Later, a Rust backend gradually replaces PHP behind the unchanged `/api/v1` contract, one
       piece at a time; no big-bang rewrite. Phase 0 writes governance conformance vectors that
       both implementations must pass.
@@ -744,13 +748,14 @@ Phases may overlap. Phase 0 security work always takes priority over new surface
 | Reader-first modular company OS and Allbase lab ([plan](planning/modular-platform-and-allbase-lab.md)) | Replaced by add-on apps built only from core primitives (pillar 7). Reader is not the first product; Mail, Calendar and CRM are the first apps |
 | AI app builder positioning ([market research](market/ai-app-builder-market-research-2026-05-25.md)) | Not the product. Artifacts are a core primitive bound to governed workspace data, not a standalone app builder |
 | Lua scripting and the QuickJS branch | Retired. mruby is the only Code Mode runtime |
-| Embedded Chromium browser in the app | Replaced by the browser on the agent's computer |
+| Embedded Chromium browser in the app | Replaced by the browser on the agent's computer. The desktop app may embed a web engine only to show artifacts ([Native clients](planning/native-client.md#content-and-artifacts)) |
 | Positioning against Zapier, n8n, Make and Activepieces | Secondary. Primary competitors are Grok Bot and its clones, Paperclip, Multica and Plane agents. Activepieces is an optional connector |
 | Per-package PHP integrations ([integrations](planning/integrations.md), [integration refactor](planning/integration-refactor.md)) | Deleted. Replaced by deep connectors plus generic MCP, API manifests and skills (pillar 9) |
 | Automations and visual programming ([research](planning/visual-programming-research.md)) | Replaced by Routines authored in chat; no flow builder |
 | Bowerbird owning triggers and durable execution ([integration doc](architecture/bowerbird-durable-automation-integration.md)) | Superseded. OpenCompany owns events and routines natively. Bowerbird is a computer provider, and optionally later an executor for heavy pipeline routines behind the routine contract |
 | Agent behaviour modes (autonomous, supervised, strict) | Deleted. Replaced by the policy model with presets, gating by reversibility, and a per-agent autonomy slider that writes scoped grants (pillar 5) |
 | Inertia pages as the UI architecture | Frozen. API-first clients |
+| Electron desktop and Capacitor mobile (2026-11-09) | Replaced on 2026-12-22 by native clients on a shared Rust core, with Rune on the desktop ([Native clients](planning/native-client.md)) |
 
 ## Non-goals
 

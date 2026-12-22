@@ -13,7 +13,8 @@ Related: [Messenger UI](../planning/messenger-ui.md) ·
 [`oc` CLI and hosts](../planning/oc-cli-and-hosts.md) (accepted) ·
 [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) (accepted) ·
 [Artifacts and Forms](../planning/artifacts-and-forms.md) (accepted) ·
-[SPA port plan](../planning/spa-port-plan.md)
+[SPA port plan](../planning/spa-port-plan.md) ·
+[Native clients](../planning/native-client.md) (accepted)
 
 This document owns the shape of OpenCompany's API-first architecture: one Laravel backend serving
 web, mobile and desktop clients through a versioned public API, a realtime event stream and push.
@@ -242,7 +243,7 @@ client:
   (configurable per workspace), deep-linking into the client.
 - Approve/reject from a notification uses the same approval endpoint and eligibility checks.
 - Self-hosters configure push credentials or opt out. Mobile web (the PWA, Web Push) gets push
-  first; Capacitor adds native APNs/FCM push later (section 6).
+  first; the native mobile app adds APNs/FCM push later (section 6).
 
 ### 5. Web client
 
@@ -257,23 +258,23 @@ client:
 
 ### 6. Mobile and desktop
 
-Target stack (decided 2026-11-09):
+Target stack (decided 2026-11-09; desktop and mobile changed 2026-12-22). The design is owned by
+[Native clients](../planning/native-client.md):
 
-- **Desktop:** Electron wrapping the same Vue SPA, chosen over Tauri so one Chromium is tested
-  everywhere (system webviews differ, especially WebKitGTK on Linux). Native notifications, tray and
-  deep links; it can bundle `oc host` later.
-- **Mobile:** an installable PWA with Web Push first, then Capacitor wrapping the same SPA for
-  APNs/FCM, notification actions and biometric confirmation. High-risk approvals (spend, exposure)
-  need unlock or biometrics and are never approved from the lock screen. Native Swift or Kotlin only
-  if needed.
+- **Desktop:** a native [Rune](https://github.com/anomalyco/rune) app, replacing the earlier Electron
+  plan. Native notifications, tray and deep links.
+- **Mobile:** an installable PWA with Web Push first, then a native app for APNs/FCM, notification
+  actions and biometric confirmation. Rune on iOS is tested first, with SwiftUI as the fallback.
+  High-risk approvals (spend, exposure) need unlock or biometrics and are never approved from the
+  lock screen.
 - **Shared Rust client core:** extends the `oc-api` crate with sync, the event stream, an offline
-  cache, auth and approvals. `oc` uses it directly, Electron through a Node addon or sidecar, and
-  mobile through UniFFI.
+  cache, auth and approvals. It has no UI code. `oc` and the desktop app use it directly, and a
+  SwiftUI app would use it through UniFFI.
 - **Backend:** Avok implements the spec-first API and stream. The
   [Laravel for Rust cutover](../planning/laravel-rust-rewrite.md#cutover) replaces the earlier
   incremental backend plan. Avok uses language-neutral governance conformance vectors.
 
-Spikes (Phase 2: Electron desktop and PWA push) validate contracts before product work. Goals:
+The first desktop slice and a PWA push spike validate contracts before product work. Goals:
 OAuth+PKCE sign-in, list conversations, send and stream a message, answer an approval, receive a
 push, view the activity feed, open a computer panel read-only.
 
@@ -376,8 +377,8 @@ API feature tests include cross-workspace and non-member cases for each resource
    endpoint; Phase 3 signed/public publishing and the registry.
 9. **Object APIs for Phase 4:** change sets, Spaces, presence for every object, and the app manifest
    runtime.
-10. **Mobile and desktop spikes** (Electron, PWA push, then Capacitor); decide client repository
-    placement.
+10. **Native clients:** the first Rune desktop slice and PWA push, then the native mobile test
+    ([order of work](../planning/native-client.md#order-of-work)).
 
 Each step keeps the product usable.
 

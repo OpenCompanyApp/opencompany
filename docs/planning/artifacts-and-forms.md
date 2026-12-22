@@ -167,6 +167,8 @@ assets and requirements, never authority, data or history) are kept from the exi
 - **Self-hosters** configure `ARTIFACT_ORIGIN`. If they can't provide a second hostname, OpenCompany
   falls back to a `CSP: sandbox` header with an opaque-origin iframe, and documents the reduced
   isolation in Admin.
+- **Native clients** load the same origin in an embedded web engine, or open it in the browser, and
+  relay the same bridge. Pages are drawn natively ([Native clients](native-client.md#content-and-artifacts)).
 - **Default-deny CSP** comes from the manifest, plus `object-src 'none'` and no nested frames.
   Approved library presets (charts, maps, grid) are served from the user-content origin.
 - **Bridge.** The MCP Apps `ui/*` bridge (`tools/call`, `ui/message`, `ui/update-model-context`).
