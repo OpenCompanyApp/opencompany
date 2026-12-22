@@ -12,8 +12,8 @@ direction for the new client (2026-11-02), not implemented.
 
 > **Accepted direction, not implemented.** Source: [Product Direction](../PRODUCT_DIRECTION.md)
 > pillar 4 and [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md)
-> (sections 1, 4 and 6). Mockups: [sidebar](mockups/sidebar-2026-11.html) and
-> [primitives plus apps](mockups/apps-and-primitives-2026-11.html).
+> (sections 1, 4 and 6). Mockups: [sidebar](mockups/avok-ui-2026-12.html#home) and
+> [primitives plus apps](mockups/avok-ui-2026-12.html#blocks).
 
 **Why.** Today the tokens are applied twice: about 9.4k raw `neutral-*` classes and 5.8k
 hand-paired `dark:` classes, a documented palette that does not match `app.css`, and native

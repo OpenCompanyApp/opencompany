@@ -19,8 +19,8 @@ one page among many. Pages are Laravel + Inertia pages with Wayfinder-generated 
 
 **Target (accepted 2026-11-02, not implemented).** See
 [UI Structure and Agent Editing](planning/ui-structure-and-agent-editing.md), the
-[sidebar mockup](ui/mockups/sidebar-2026-11.html), the
-[primitives plus apps mockup](ui/mockups/apps-and-primitives-2026-11.html) and
+[sidebar mockup](ui/mockups/avok-ui-2026-12.html#home), the
+[primitives plus apps mockup](ui/mockups/avok-ui-2026-12.html#blocks) and
 [Messenger UI](planning/messenger-ui.md).
 
 - **Home** is the attention page and the default screen: needs you (approvals, questions,

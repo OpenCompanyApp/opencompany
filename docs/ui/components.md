@@ -1496,7 +1496,7 @@ Mount once near the app shell so all calls to `useToast()` share one viewport.
 > [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md); layout in
 > [layouts.md](layouts.md#target-one-rail-main-and-context-pane-accepted-not-implemented); tokens in
 > [design-system.md](design-system.md#target-token-design-system-new-client); mockups:
-> [sidebar](mockups/sidebar-2026-11.html), [primitives plus apps](mockups/apps-and-primitives-2026-11.html).
+> [sidebar](mockups/avok-ui-2026-12.html#home), [primitives plus apps](mockups/avok-ui-2026-12.html#blocks).
 > Today, chat uses `resources/js/Components/chat/assistant/*` and the inline
 > `resources/js/Components/chat/ApprovalCard.vue`; see [pages/chat.md](pages/chat.md).
 > Reusable from today: the TipTap editor setup, table view logic, the approval and diff viewers,

@@ -20,7 +20,7 @@ scenarios and as the source for product demos.
 - reversible internal writes form a change set that can be reverted per run;
 - external actions follow the governance preset.
 
-Mockup: [Leads clean-up flow](../ui/mockups/leads-cleanup-flow-2026-11.html), which shows a plan card,
+Mockup: [Leads clean-up flow](../ui/mockups/avok-ui-2026-12.html#chat), which shows a plan card,
 a staged change set in the context pane and an external-send approval card.
 
 ## User stories
@@ -145,7 +145,7 @@ avok mcp serve                                                 # your workspace 
 
 ## Walkthrough: client onboarding when a deal is won (story 10)
 
-Agency, Team preset. Swimlane: [client onboarding flow](../ui/mockups/client-onboarding-flow-2026-11.html).
+Agency, Team preset. Mockup: [the routine run](../ui/mockups/avok-ui-2026-12.html#run).
 This example shows the pillars working together:
 - record events start routines, and routines chain through the event log;
 - governed creation: a new Space is a proposal;
@@ -335,7 +335,8 @@ app.issues.comment(ctx.correlate, "Rollback requested (#{req["approval_url"]}); 
 ## CRM and Issues examples (stories 12–19)
 
 These scenarios exercise the **CRM app** (Phase 4) and the core **Issues** primitive (Linear-style).
-Mockup: [CRM and Issues flows](../ui/mockups/crm-issues-flows-2026-11.html).
+Mockups: [a deal](../ui/mockups/avok-ui-2026-12.html#deal) and
+[Issues](../ui/mockups/avok-ui-2026-12.html#issues).
 
 | # | Who | Story | What happens |
 |---|---|---|---|

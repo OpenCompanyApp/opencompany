@@ -326,7 +326,8 @@ connectors before deletion.
 |---|---|
 | 0 | Event envelope and log table in the squashed baseline; causality chain and depth limit; Connections model with vault, credential broker and generic OAuth broker; delete the package system; policy model |
 | 1 | Activity feed from the event log; routines created from chat; Automations migrated to Routines; rebuilt MCP client and directory; Google Drive storage mount |
-| 2 | Generic inbound webhooks; Gmail push and agent inbox; record-change events; script and hybrid routines; API manifests; skills and plugin import; Activepieces sidecar documented; agent connections: ACP runner on computers and hosts, Copilot coding agent via the GitHub connection |
+| 1b | Script routines with access to tables, issues and docs under the owner's access (moved forward 2026-12-22) |
+| 2 | Generic inbound webhooks; Gmail push and agent inbox; record-change events; hybrid routines; API manifests; skills and plugin import; Activepieces sidecar documented; agent connections: ACP runner on computers and hosts, Copilot coding agent via the GitHub connection |
 | 3 | Routine governance (budgets, quiet hours, read-only heartbeats, "notify only if new", follow-up caps); save a task as a routine; OneDrive/SharePoint; calendars; MCP-resources mount; Flysystem and rclone mounts; host local MCP bridge and host event source; Bowerbird deep connection and routine-to-pipeline graduation (Phases 3–4); agent connections: Cursor Cloud Agents once its API settles, Codex, Jules and Claude Code where APIs allow |
 | 5 | OpenCompany as an MCP server; MCP Apps rendered as messenger cards; A2A Agent Cards |
 
