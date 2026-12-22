@@ -29,7 +29,8 @@ The repository rename is tracked separately.
 |---|---|---|
 | 0 · Foundation (in progress) | Audit fixes and P0 security, land run control plane and VFS, mruby-only Code Mode, AGPL licensing, honest public copy, tests in CI, nuclear cleanup, Connections model with vault and credential broker, event log with causality chain, policy model, artifacts groundwork, `oc` groundwork, `.ocarchive` format design and no-telemetry CI check | This file; [artifacts-and-forms.md](planning/artifacts-and-forms.md); [connections-events-routines.md](planning/connections-events-routines.md); [governance-model.md](architecture/governance-model.md); [mruby plan](planning/mruby-only-code-mode-implementation.md) |
 | 1 · Messenger | New Vue 3 + Reka SPA client on the API and realtime stream: one rail, Home, three panes, inline approvals, typed run activity, mobile bottom bar; activity from the event log, routines from chat, rebuilt MCP client, Google Drive mount; Artifacts v1 (Pages and interactive artifacts with read bindings); `oc` v0 with `oc mcp serve`; object downloads and `oc export` | [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md), [messenger-ui.md](planning/messenger-ui.md), [api-first-client-split.md](architecture/api-first-client-split.md), [connections-events-routines.md](planning/connections-events-routines.md) |
-| 2 · Computer v1 | `ComputerProvider` with local Docker and boat, takeover, secure forms, VFS projection, Gmail and agent inbox, Mail app, webhooks, script/hybrid routines, API manifests, skills and plugin import, first hard-deny entries, compute cap; artifact endpoints and write bindings; Forms v1; Connected hosts v1 (`oc host`), `oc artifact dev`, `oc code run`; workspace archive export/import, `oc admin backup/restore`; agent connections (ACP runner, Copilot coding agent) | [computer-provider-contract.md](architecture/computer-provider-contract.md), [agent-primitives-catalog.md](planning/agent-primitives-catalog.md) |
+| 1b · Daily work | Right after the first desktop version: Issues v1 with an import from Linear, a simple CRM made of ordinary Tables, script routines with access to tables, issues and docs | [agent-native-work-apps.md](planning/agent-native-work-apps.md), [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md) |
+| 2 · Computer v1 | `ComputerProvider` with local Docker and boat, takeover, secure forms, VFS projection, Gmail and agent inbox, Mail app, webhooks, hybrid routines, API manifests, skills and plugin import, first hard-deny entries, compute cap; artifact endpoints and write bindings; Forms v1; Connected hosts v1 (`oc host`), `oc artifact dev`, `oc code run`; workspace archive export/import, `oc admin backup/restore`; agent connections (ACP runner, Copilot coding agent) | [computer-provider-contract.md](architecture/computer-provider-contract.md), [agent-primitives-catalog.md](planning/agent-primitives-catalog.md) |
 | 3 · Governance | Roles and approver policies, full hard-deny floor, budgets, replay and audit, password managers, scoped and non-blocking approvals, heartbeats/monitors/daily briefs, OneDrive/SharePoint and calendars, Calendar & Scheduling app; signed and public artifact publishing; Forms v2; host MCP bridge and event source, `oc mount`, bwrap sandbox, `oc` eval gate, `oc admin`; encrypted backups to customer storage, Git mirror, export governance, GDPR export; hosted agent connections (Cursor, Codex, Jules, Claude Code as APIs allow) | [governance-model.md](architecture/governance-model.md) |
 | 4 · Work apps and apps platform | Agent-native Tables, Issues and Docs with record-change events and triggers, change sets for every object, Spaces and anti-mess rules, app manifest runtime with CRM first; artifacts as app custom views, artifact-to-app packaging, templates; `oc app`, plugin tooling, `oc forms` | [agent-native-work-apps.md](planning/agent-native-work-apps.md), [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md) |
 | 5 · Cloud | Hosted Cloud on boat then Bowerbird, OpenCompany as MCP server, MCP Apps cards, A2A; custom domains, MCP Apps export of artifacts, Git export, payments in forms and artifacts; Cloud contexts in `oc`, Windows host support; Cloud exit guarantees, region choice, verified deletion | [opencompany-cloud.md](planning/opencompany-cloud.md) |
@@ -276,10 +277,9 @@ Scope:
 - **New client:** a Vue 3 + Reka UI single-page app with a token-based design system (semantic
   tokens, wrapper components, dark mode through tokens). Old Inertia pages are deleted as the new
   client reaches parity. Design: [ui-structure-and-agent-editing.md](planning/ui-structure-and-agent-editing.md);
-  mockups: [sidebar](ui/mockups/sidebar-2026-11.html) and
-  [primitives plus apps](ui/mockups/apps-and-primitives-2026-11.html).
-- **One 260px left rail:** Home, Pinned (per person), Agents (opening one starts a DM; status, and 🖥
-  for agents with a computer), People, Groups and channels, Apps, Spaces, and a footer with Team and
+  mockups: [sidebar](ui/mockups/avok-ui-2026-12.html#home) and
+  [primitives plus apps](ui/mockups/avok-ui-2026-12.html#blocks).
+- **One 260px left rail:** Home, Pinned (per person), Agents (opening one starts a DM; status), People, Groups and channels, Apps, Spaces, and a footer with Team and
   Admin. On mobile, a bottom bar with Home, Chats, Spaces and Team.
 - **Home** as the attention page: needs-you (approvals, questions, takeovers, sign-in requests),
   then results, then FYI. It replaces Dashboard, Activity and Workload, and is fed by the event log.
@@ -327,6 +327,28 @@ Scope:
   packs ([data-sovereignty.md](planning/data-sovereignty.md)).
 
 Exit criteria: a team can do a full day's work with agents from chat alone, including Drive files.
+
+## Phase 1b — Daily work
+
+Added by the owner on 2026-12-22. It pulls the parts of Phase 4 forward that let us use Avok as our own
+daily tool, because daily use shows what is missing. It starts after the first desktop version. Phase 0
+security work still comes first.
+
+- **Issues v1** (GIN-5652): number, status, priority, labels, assignee (person or agent), parent, due
+  date and comments, with list and board views. The Lists model is folded in first (GIN-1811).
+- **Projects and milestones** (GIN-5656), right after Issues v1 and part of Issues
+  ([decision and mockups](planning/agent-native-work-apps.md#decision-planning-lives-in-issues)). Cycles
+  (GIN-5657) and the roadmap view (GIN-5658) follow in Phase 4.
+- **Import from Linear** (GIN-5655), keeping old identifiers findable.
+- **Simple CRM** (GIN-5653): linked Companies, Contacts and Deals tables with a pipeline view and amounts
+  per currency. It uses ordinary Tables, so it does not wait for the app manifest runtime. The CRM app in
+  Phase 4 adopts these tables without data loss.
+- **Script routines with data access** (GIN-5654): a Ruby script that works in chat can run as a routine
+  with the same functions. Today a script routine can only read its own run context. A schedule is never
+  consent.
+- **Tables and Issues in the desktop app** (GIN-5645).
+
+Exit criteria: we run our own company on Avok, without a separate issue tracker or CRM.
 
 ## Phase 2 — Computer v1
 
@@ -477,6 +499,7 @@ Scope:
   sweep; governed creation (Spaces, Tables, fields, relations, schema changes and deletes are
   human-approved proposals).
 - **App manifest runtime:** add-on apps built only from the core primitives, with no own storage.
+  This phase adds what Phase 1b leaves out.
   Manifests declare record types, views from a fixed catalog, routine templates, an agent pack,
   required connections, roles and emitted events; app data appears under VFS `/apps/<app>/…`;
   uninstall archives; upgrades migrate the schema. **CRM** is the first schema-only app.
@@ -484,7 +507,7 @@ Scope:
 - **Artifacts in the apps platform:** artifacts as custom views and endpoints in app manifests (one
   manifest family), artifact-to-app packaging, and artifact templates.
 - **`oc app`**, plugin tooling and **`oc forms`**.
-- **Dogfooding:** Bowerbird planning moves from Linear into OpenCompany Issues. The Bowerbird deep
+- **Dogfooding** starts in Phase 1b. The Bowerbird deep
   connection and routine-to-pipeline graduation complete here if not done in Phase 3.
 - Finish document publishing and sharing controls on Space-level permissions, with guest sharing of
   a single object only as an explicit exception; access must be enforced (Phase 0 P0 item 3) before
@@ -597,7 +620,8 @@ These remain plans until code, tests, operator behavior, and user-facing surface
 
 The sequence is the phase order in [PRODUCT_DIRECTION.md](PRODUCT_DIRECTION.md): clear out the old
 systems and lay the Connections, event-log and policy foundations; ship the API-first messenger
-with routines and Drive; give agents their own computer and the first mailbox and generic
+with routines and Drive; make Avok our own daily tool with Issues, a simple CRM and Ruby routines; give
+agents their own computer and the first mailbox and generic
 connections; finish governance; make the work apps agent-native; then offer hosted Cloud.
 Self-hosting stays complete at every step, and the product must work fully for agents without a
 computer. Public claims follow [CURRENT_STATE.md](CURRENT_STATE.md), not this roadmap.

@@ -15,7 +15,7 @@ Start here:
   pillar 9 design for integrations, file sync, automations, triggers and proactive behaviour.
 - [UI Structure and Agent Editing](planning/ui-structure-and-agent-editing.md) — the accepted
   pillars 4 and 7 design: Home, the one rail, three panes, change sets, Spaces, core primitives and
-  add-on apps, with [mockups](ui/mockups/sidebar-2026-11.html).
+  add-on apps, with [mockups](ui/mockups/avok-ui-2026-12.html#home).
 - [Artifacts and Forms](planning/artifacts-and-forms.md) — the accepted pillar 7 design for agent-built
   Pages, interactive artifacts, the publishing ladder, and form views on any Table.
 - [`oc` CLI and hosts](planning/oc-cli-and-hosts.md) — the accepted pillars 2 and 10 design for the

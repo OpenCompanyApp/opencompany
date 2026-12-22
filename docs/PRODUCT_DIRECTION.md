@@ -64,6 +64,22 @@ offered on top.
 
 It is aimed at teams and companies, not individuals.
 
+**Everything in one app** (restated by the owner, 2026-12-22). A company should not need a separate
+messenger, issue tracker, CRM, wiki and automation tool, with agents bolted onto each:
+
+| Instead of | Avok has |
+|---|---|
+| A team messenger and a personal assistant bot | Chats with people and agents |
+| An issue tracker | Issues, assigned to a person or an agent |
+| A CRM or database app | Tables, with CRM as a ready-made app on top |
+| A wiki and a drive | Docs and Files |
+| Loose AI artifacts | Artifacts that live in a Space and use live data |
+| A workflow builder | Routines: written in chat, run by an agent, by Ruby, or by both |
+
+Because agents share one place, one agent can read a mail, update the deal, open an issue and write
+the summary, under one set of rules. The desktop app is native and quiet, and follows the
+[visual style](planning/ui-structure-and-agent-editing.md#7-visual-style).
+
 ## Why this direction
 
 - Between May and October 2026 every major lab shipped a persistent, named agent with its own cloud
@@ -165,7 +181,7 @@ It is aimed at teams and companies, not individuals.
   - **One left rail** (accepted 2026-11-02), with these sections:
     - Home;
     - Pinned (per person);
-    - Agents: opening one starts a DM, the rail shows its status, and 🖥 marks agents with a computer;
+    - Agents: opening one starts a DM, the rail shows its status;
     - People;
     - Groups and channels;
     - **Apps** (add-ons such as Mail and CRM);
@@ -173,8 +189,8 @@ It is aimed at teams and companies, not individuals.
     - a footer with Team and Admin.
 
     On mobile, a bottom bar holds Home, Chats, Spaces and Team. The mockups are
-    [the sidebar](ui/mockups/sidebar-2026-11.html) and
-    [primitives plus apps](ui/mockups/apps-and-primitives-2026-11.html).
+    [the sidebar](ui/mockups/avok-ui-2026-12.html#home) and
+    [primitives plus apps](ui/mockups/avok-ui-2026-12.html#blocks).
   - **Three panes:** rail | main | a resizable context pane.
     - **Chat-first:** the context pane shows the object being discussed, the agent's computer
       (watch, take over, hand back; only for agents that have one), the run (plan, activity and
@@ -354,7 +370,9 @@ OpenCompany avoids Notion's "everything is a page" sprawl by being structured by
   **Artifacts**, Routines, Agents and People. There is no generic "page" and no user-defined object
   kind. Docs are not containers. Artifacts are the only code-bearing primitive.
 - **Issues, Tables and Docs are agent-native.** Every record is mentionable, assignable to an agent,
-  and can emit events that trigger routines. Issues is core, not an add-on.
+  and can emit events that trigger routines. Issues is core, not an add-on. It includes projects,
+  milestones, sub-issues, cycles and a roadmap (decided 2026-12-22, see
+  [planning lives in Issues](planning/agent-native-work-apps.md#decision-planning-lives-in-issues)).
 - **One level of containers:** Workspace → **Spaces** (flat, never nested) → objects. Every Space has
   the same six tools: Issues, Tables, Docs, Files, Artifacts and Routines. Only Files keeps folders,
   because it mirrors real file systems and mounts.
@@ -420,7 +438,7 @@ OpenCompany avoids Notion's "everything is a page" sprawl by being structured by
     |---|---|---|---|
     | 1 | **Mail** | Shared and personal inboxes, threads, drafts; doubles as the agent inbox | Phase 2 |
     | 2 | **Calendar & Scheduling** | Calendars, booking links, meeting prep | Phase 3 |
-    | 3 | **CRM** | Companies, contacts, deals, pipeline, activity, enrichment, follow-ups | Phase 4 |
+    | 3 | **CRM** | Companies, contacts, deals, pipeline, activity, enrichment, follow-ups | Simple version on Tables in Phase 1b; the app in Phase 4 |
     | 4 | **Helpdesk** | Tickets from mail, forms and a chat widget; SLAs, macros; agent triage and drafted answers | Next after CRM |
     | 5 | **Requests & Approvals** | Purchase, time-off, access and expense requests, with policy-routed approvals and audit | Next |
     | 6 | **Knowledge Base** | Internal wiki plus a public help center published from Docs; stale-page sweeps | Next |
@@ -733,7 +751,8 @@ OpenCompany has no users yet, so it breaks compatibility freely:
 |---|---|---|
 | 0 · Foundation (in progress) | Part 1 audit fixes: P0 authorization and security, including the cross-workspace credential singleton bug and MCP isolation and SSRF. Land the run control plane and VFS. mruby-only Code Mode. AGPL licensing. Honest website. Tests in CI. Nuclear cleanup: migration squash, package-system deletion, Connections model with vault and credential broker, event log with causality chain, policy model replacing behaviour modes. Artifacts groundwork: user-content origin and sandbox proxy design, Code Mode bridge re-homed into the app, renderer outputs moved into Files with permissions. `oc` groundwork: device-flow OAuth, personal and host token types, OpenAPI generation. Data sovereignty groundwork: `.ocarchive` format designed with the squashed baseline schema; a no-telemetry and no-remote-flags check in CI | No known cross-workspace flaws; CI runs tests; one application license; website claims match `CURRENT_STATE.md`; package system gone; event log and Connections model in the baseline schema |
 | 1 · Messenger | API-first messenger client and realtime stream; activity feed from the event log; routines created from chat (Automations migrated to Routines); rebuilt MCP client; Google Drive storage mount as the flagship deep connector. Artifacts v1: Pages (blocks, live views, charts, diagrams, snapshots) and interactive artifacts at private, Space and workspace level with read bindings; artifact cards and live preview in the context pane; versions and stable URLs; `/artifacts` mount in the VFS. **`oc` v0**: login and contexts, Home, approvals, ask and chat TUI, work objects, `oc fs`, runs, `--json` and schema, `oc mcp serve`, Homebrew and install script. Object downloads in the new client and `oc export` | A team can do a full day's work with agents from chat alone, including Drive files |
-| 2 · Computer v1 | `ComputerProvider` with local Docker and boat; shell, files, browser, takeover viewer; secure forms; egress allowlist; VFS projection; idle stop and snapshots; Gmail and agent inbox; inbound webhooks; script and hybrid routines; API manifests; skills and plugin import. Ships with the money-movement and password-change hard-deny entries and a basic compute cap. Artifact mruby `endpoint` profile, write bindings through change sets, AI bridge with quotas, static bundles from computers. **Forms v1**: form view, page mode, internal and public submission, captcha, uploads, `form.submitted` events. **Connected hosts v1**: outbound `oc host` daemon with container sandbox, systemd service, Admin → Hosts, Raspberry Pi (aarch64) builds, SSH hosts over Tailscale or direct addresses; `oc artifact dev`, `oc code run`. Workspace archive export and import (`oc admin export/import`), artifact and form exports, `oc admin backup/restore` | An agent completes a browser-and-shell task on its own computer with takeover and approvals; VFS-only agents unaffected |
+| 1b · Daily work (added 2026-12-22) | Right after the first desktop version. Issues v1 with an import from Linear; a simple CRM made of ordinary Tables (companies, contacts, deals, pipeline); script routines that can use tables, issues and docs under the routine owner's access | We run our own company on Avok, without a separate issue tracker or CRM |
+| 2 · Computer v1 | `ComputerProvider` with local Docker and boat; shell, files, browser, takeover viewer; secure forms; egress allowlist; VFS projection; idle stop and snapshots; Gmail and agent inbox; inbound webhooks; hybrid routines; API manifests; skills and plugin import. Ships with the money-movement and password-change hard-deny entries and a basic compute cap. Artifact mruby `endpoint` profile, write bindings through change sets, AI bridge with quotas, static bundles from computers. **Forms v1**: form view, page mode, internal and public submission, captcha, uploads, `form.submitted` events. **Connected hosts v1**: outbound `oc host` daemon with container sandbox, systemd service, Admin → Hosts, Raspberry Pi (aarch64) builds, SSH hosts over Tailscale or direct addresses; `oc artifact dev`, `oc code run`. Workspace archive export and import (`oc admin export/import`), artifact and form exports, `oc admin backup/restore` | An agent completes a browser-and-shell task on its own computer with takeover and approvals; VFS-only agents unaffected |
 | 3 · Governance | Human roles and approver policies; full hard-deny floor; budgets that pause work; run replay and audit; 1Password, then Bitwarden/Vaultwarden; scoped and non-blocking approvals; heartbeats, monitors and daily briefs; save a task as a routine; OneDrive/SharePoint and calendars. Signed and public artifact publishing with published queries; published-surfaces registry, abuse controls and kill switch; artifact lifecycle sweeps. **Forms v2**: logic, partial saves, one-question mode, conversational intake, embeds, consent and retention. Host local MCP bridge and event source, `oc mount` (FUSE), bwrap sandbox, the `oc` agent-experience eval gate, `oc admin` for self-hosters. Scheduled encrypted backups to customer-owned storage, Git mirror, export governance gates, GDPR member export, backup verification | An admin can answer "who allowed what, at what cost" for any agent action |
 | 4 · Work apps and apps platform | Agent-native Tables, Issues and Docs: mentions, assignment, record-change events and triggers, change sets for every object. Spaces and the anti-mess rules. App manifest runtime with CRM as the first schema-only app; Mail (Phase 2) and Calendar (Phase 3) are delivered on the same manifest model. Artifacts as custom views in app manifests; artifact-to-app packaging; artifact templates. `oc app`, plugin tooling and `oc forms` | Agents run real workflows in Tables and Issues without connections; CRM installs from a manifest with no app-specific storage |
 | 5 · Cloud | Hosted OpenCompany Cloud with managed computers on boat (needs a partner agreement), moving to Bowerbird sandboxes; OpenCompany as an MCP server; MCP Apps cards; A2A. Custom domains, MCP Apps export of artifacts to Claude and ChatGPT, Git export, payments in forms and artifacts. Cloud contexts in `oc`; Windows host support. Cloud exit guarantees (free export, 90-day read-only window, Cloud-to-self-host migration), region choice, verified deletion; customer-managed keys later | Paying pilot workspaces on hosted Cloud; self-host parity maintained |

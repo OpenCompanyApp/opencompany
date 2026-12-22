@@ -90,6 +90,9 @@ Invariants:
   not enter the server build. It is AGPL-3.0-only like the rest of the application.
 - Follows the accepted UI structure: one left rail, Home, three panes and flat Spaces. Design tokens
   come from one shared source for the SPA and the desktop app.
+- **Look:** the [table mockup](../ui/mockups/avok-table-2026-12.html) is the reference, and the rules are in
+  [Visual style](ui-structure-and-agent-editing.md#7-visual-style). On Omarchy the app takes its colours,
+  font and corners from the desktop and follows a theme change while it is open.
 - Slow work runs in the core's background tasks. Rune runs app logic, layout and painting on one thread.
 - Self-hosted privacy rules apply. The app sends no telemetry, and update checks are visible and can
   be turned off. Package-managed installs leave updates to the package manager.
@@ -161,7 +164,7 @@ Phase 0 security work still comes first.
 1. **First slice, on Linux (Omarchy)** (GIN-1758). Sign in, chat with an agent, watch it change a CRM table live,
    then approve or undo. It also shows one interactive artifact inside the window.
 2. **Desktop v1.** Rail, Home, chats, approvals, run activity, notifications and tray. Tables and
-   Issues follow, with server-side filtering.
+   Issues follow in Phase 1b, with server-side filtering.
 3. **Artifacts.** Native Pages and previews, then the embedded engine per platform.
 4. **Packages.** Linux first, then signed macOS and Windows builds.
 5. **Mobile.** Test Rune on an iPhone against the same slice, then choose Rune or SwiftUI.

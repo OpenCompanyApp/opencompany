@@ -4,8 +4,10 @@ Status: **Accepted** (owner, 2026-11-02). Nothing here is implemented. The bindi
 [Product Direction](../PRODUCT_DIRECTION.md), pillars 4 and 7. Two amendments were accepted with it:
 the attention page is called **Home**, not Inbox, and optional **add-on apps** are built from the
 core primitives (see the appendix below).
-Mockups: [sidebar](../ui/mockups/sidebar-2026-11.html) and
-[primitives plus apps](../ui/mockups/apps-and-primitives-2026-11.html).
+Mockups: [sidebar](../ui/mockups/avok-ui-2026-12.html#home) and
+[primitives plus apps](../ui/mockups/avok-ui-2026-12.html#blocks).
+Visual style: accepted 2026-12-22, see [section 7](#7-visual-style); the
+[table mockup](../ui/mockups/avok-table-2026-12.html) is the reference.
 Verified: current UI read from code on 2026-11-02 (screenshots were not possible: the local app
 returned HTTP 500 during a concurrent migration change). Patterns researched on the web on 2026-11-02.
 Direction: [Product Direction](../PRODUCT_DIRECTION.md), pillars 3, 4, 7 and 9.
@@ -290,8 +292,55 @@ Recommended, given that there are no users and the direction is API-first:
   3. Agent panel on objects, Issues and Docs suggestion mode.
   4. Computer pane (Phase 2), Spaces and the anti-mess rules.
 
+## 7. Visual style
+
+Accepted by the owner on 2026-12-22. References: the
+[table mockup](../ui/mockups/avok-table-2026-12.html) and the
+[other screens](../ui/mockups/avok-ui-2026-12.html). They replace the November mockups, which were
+too busy. The rules hold for the desktop app and the web app.
+
+**Quiet by default**
+
+- **Colour means something.** The agent's colour marks what an agent changed. The accent marks the
+  selection, what needs you, and the one main action. Small tints mark a status. Everything else is
+  text on the background.
+- **Hairlines instead of boxes.** Rows and panes are divided by one thin line. A card is used only
+  when the reader must decide something or can undo something.
+- **One main button per view.** Other actions are outlined.
+- **One step at a time.** A chat shows the current state of a run (plan, working, done), not a stack
+  of cards for every stage.
+- **Few badges.** Only "needs you" gets a filled counter. Unread counts are plain numbers. An
+  agent's current task and its computer are shown on hover and on its page, not in the rail.
+- **Icons from one line set.** No emoji as interface icons, no coloured stripes on cards.
+- **Two text sizes and two weights** within a screen. Hierarchy comes from place and muted text.
+- Plain sentences: "Send 23 emails?" rather than labels joined with dots.
+
+**One layout, two skins.** Both clients share structure, wording and behaviour:
+
+| | Desktop (Rune) | Web |
+|---|---|---|
+| Colours | The Omarchy theme, live. Elsewhere, Avok's own light and dark | Avok light and dark |
+| Font | The desktop's font on Omarchy | Lexend |
+| Corners | The desktop's, square on Omarchy | Rounded |
+| Rows | Tighter | Taller |
+
+**The rail** collapses to icons when an object is open: Home, Chats, active agents, the Space's tools,
+Team and Admin. Groups in the full rail can be folded away.
+
+**Tables**
+
+- Columns have names and types, not letters. Agents, filters and forms refer to a field, not to a cell
+  address.
+- A formula belongs to a column.
+- The line above the grid shows the selected field and value, with the earlier value after a change.
+- Selecting amounts shows a sum per currency and one converted sum.
+- An agent's changes are tinted in the grid and listed beside it with the old value, and one button
+  reverts the run.
+
 ## Open questions
 
+- Whether the desktop app opens loose CSV files. Proposed: no. Avok imports CSV, so every table is
+  shared and governed.
 - Whether the new client lives in this repository (`clients/web`) or its own repository.
 - Collaboration engine for Docs (Yjs with Hocuspocus versus alternatives) and the canonical document
   format.
@@ -299,8 +348,7 @@ Recommended, given that there are no users and the direction is API-first:
 
 ## Appendix A: the sidebar (accepted)
 
-Mockup: [sidebar-2026-11.html](../ui/mockups/sidebar-2026-11.html), with the Apps section from
-[apps-and-primitives-2026-11.html](../ui/mockups/apps-and-primitives-2026-11.html). The rail is
+Mockup: [Home and the rail](../ui/mockups/avok-ui-2026-12.html#home). The full rail is
 260px and replaces today's 240px app sidebar plus the 320px conversation list. Sections, top to
 bottom:
 
@@ -318,6 +366,9 @@ bottom:
    app views such as Deals. Artifacts were added as a core primitive on 2026-11-02; see
    [Artifacts and Forms](artifacts-and-forms.md).
 9. **Footer:** Team, Admin, and the user menu.
+
+The [visual style](#7-visual-style) of 2026-12-22 simplifies these rows: the current task and the computer
+mark move to hover and the agent's page, and only "needs you" has a filled counter.
 
 Every section can be collapsed and reordered per user. Spaces the user isn't a member of are hidden.
 On mobile, a bottom bar holds Home, Chats, Spaces and Team.

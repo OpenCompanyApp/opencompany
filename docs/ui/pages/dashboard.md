@@ -8,7 +8,7 @@ Status: "Direction" below follows the locked direction (aligned 2026-11-02); eve
 
 **Superseded: replaced by [Home](../layouts.md#home).** Dashboard, Activity and Workload merge into Home, the attention page: needs you (approvals, questions, takeovers, sign-in requests), then results, then FYI, with the daily brief (pillar 4; [UI Structure and Agent Editing](../../planning/ui-structure-and-agent-editing.md)). The old Dashboard is deleted in the Phase 0 nuclear cleanup. The content below documents today's page only; do not extend it.
 
-See [UI Structure and Agent Editing](../../planning/ui-structure-and-agent-editing.md), [Messenger UI](../../planning/messenger-ui.md) and the [sidebar mockup](../mockups/sidebar-2026-11.html). API-first (pillar 4): Inertia is frozen (no new Inertia pages or page props); new UI is built in the new Vue 3 + Reka UI client on the versioned public API and realtime stream, and old pages are deleted as it reaches parity ([API-First Client Split](../../architecture/api-first-client-split.md)).
+See [UI Structure and Agent Editing](../../planning/ui-structure-and-agent-editing.md), [Messenger UI](../../planning/messenger-ui.md) and the [sidebar mockup](../mockups/avok-ui-2026-12.html#home). API-first (pillar 4): Inertia is frozen (no new Inertia pages or page props); new UI is built in the new Vue 3 + Reka UI client on the versioned public API and realtime stream, and old pages are deleted as it reaches parity ([API-First Client Split](../../architecture/api-first-client-split.md)).
 
 ---
 

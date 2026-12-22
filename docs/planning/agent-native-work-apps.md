@@ -2,9 +2,11 @@
 
 Status: Design — planned (Phase 4, "Work apps and apps platform"). No implementation claims. Records the Issues model decision that the direction delegates to this document.
 Verified: 2026-11-02 against docs/PRODUCT_DIRECTION.md; current-state statements checked against docs/CURRENT_STATE.md.
+Timing (2026-12-22): Issues v1, a simple CRM on ordinary Tables and script routines with data access move
+forward to [Phase 1b](../ROADMAP.md#phase-1b--daily-work). The rest of this document stays Phase 4.
 Owner doc: [Product Direction](../PRODUCT_DIRECTION.md) (pillar 7, Core primitives, add-on apps, and no mess).
 UI authority: [UI Structure and Agent Editing](ui-structure-and-agent-editing.md) (accepted; sections 2
-and 4, Appendix B) and the [primitives plus apps mockup](../ui/mockups/apps-and-primitives-2026-11.html).
+and 4, Appendix B) and the [primitives plus apps mockup](../ui/mockups/avok-ui-2026-12.html#blocks).
 Related: [Messenger UI](messenger-ui.md) ·
 [Artifacts and Forms](artifacts-and-forms.md) ·
 [Connections, Events and Routines](connections-events-routines.md) ·
@@ -86,6 +88,38 @@ the agent execution record.**
 
 Reason: list items already have the human work-item shape; `Task` is bound to the run control plane.
 Keeping them separate keeps human-owned status apart from machine-owned run state.
+
+### Decision: planning lives in Issues
+
+Decided by the owner on 2026-12-22. Projects, milestones, sub-issues, cycles and the roadmap are part of
+the Issues tool that every Space has. They are not an add-on app and not a seventh tool. A separate
+planning app would put an issue in one place and its project in another. Mockups:
+[projects](../ui/mockups/avok-planning-2026-12.html#projects),
+[a project with milestones](../ui/mockups/avok-planning-2026-12.html#project),
+[an issue with sub-issues](../ui/mockups/avok-planning-2026-12.html#issue),
+[the current cycle](../ui/mockups/avok-planning-2026-12.html#cycle) and
+[the roadmap](../ui/mockups/avok-planning-2026-12.html#roadmap).
+
+| In Linear | In OpenCompany |
+|---|---|
+| Team | Space |
+| Project | Project: lead, target date, optional brief (a Doc). It belongs to one Space and can include issues from others |
+| Milestone | An ordered, dated step in one project |
+| Sub-issue | An issue with a parent |
+| Cycle | Cycle, switched on per Space |
+| Roadmap | A view on project and milestone dates, for one Space or all of them. It stores nothing |
+| Initiative | None for now. The roadmap across all Spaces covers most of it |
+
+- Projects and milestones are part of Issues, not new core primitives. Users still can't define object
+  kinds.
+- Progress is counted from issues and never typed in. Sub-issues are not counted twice.
+- Access stays per Space. Someone who can't open a Space doesn't see its issues in a shared project, and
+  counts don't reveal them.
+- Agents plan with the same objects as people: they suggest sub-issues, write project updates and point
+  out dates that will slip. These are ordinary change sets that a person can revert.
+
+Order: sub-issues in Issues v1 (GIN-5652), then projects and milestones (GIN-5656), both in Phase 1b. Then
+cycles, estimates and "blocked by" (GIN-5657) and the roadmap (GIN-5658), in Phase 4.
 
 ### One concept per job
 
@@ -203,7 +237,7 @@ Bound to the work apps:
 
 - Routines target a Space, table, view, issue project or doc collection; authored in chat or saved from
   a task (Phase 3); never in a flow builder; listed under each Space's Routines tool.
-- Script and hybrid routines (mruby, Phase 2) do deterministic record plumbing and call the agent only
+- Script and hybrid routines (mruby; scripts in Phase 1b, hybrid in Phase 2) do deterministic record plumbing and call the agent only
   for judgment (for example Drive file intake → table row).
 - Monitors are event-triggered **read-only** routines; heartbeats are scheduled read-only routines that
   notify only if new; both propose changes (a change set awaiting review, a draft issue) rather than
@@ -266,7 +300,7 @@ Locked in pillar 7 of the [direction](../PRODUCT_DIRECTION.md) ("App catalog and
 |---|---|---|---|
 | 1 | **Mail** | Shared and personal inboxes, threads, drafts; doubles as the agent inbox | Phase 2 |
 | 2 | **Calendar & Scheduling** | Calendars, booking links, meeting prep | Phase 3 |
-| 3 | **CRM** | Companies, contacts, deals, pipeline, activity, enrichment, follow-ups | Phase 4 |
+| 3 | **CRM** | Companies, contacts, deals, pipeline, activity, enrichment, follow-ups | Simple version in Phase 1b; the app in Phase 4 |
 | 4 | **Helpdesk** | Tickets from mail, forms and a chat widget; SLAs, macros; agent triage and drafted answers | Next after CRM |
 | 5 | **Requests & Approvals** | Purchase, time-off, access and expense requests, with policy-routed approvals and audit | Next |
 | 6 | **Knowledge Base** | Internal wiki plus a public help center published from Docs; stale-page sweeps | Next |

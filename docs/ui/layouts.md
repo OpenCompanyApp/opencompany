@@ -4,7 +4,7 @@
 
 Status: "Today" sections describe the current Inertia pages. The [Target: One Rail, Main and Context Pane](#target-one-rail-main-and-context-pane-accepted-not-implemented) section is the accepted design (2026-11-02), not implemented. Navigation verified against `SidebarNav.vue` and `routes/web.php` on 2026-11-02.
 
-> **Direction (2026-11-02, accepted).** The locked [Product Direction](../PRODUCT_DIRECTION.md) (pillars 4 and 7) and [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) define the target shell: one 260px rail, a main pane and a resizable context pane, with **Home** as the attention page. Mockups: [sidebar mockup](mockups/sidebar-2026-11.html) and [primitives plus apps mockup](mockups/apps-and-primitives-2026-11.html). The shell below, with Dashboard as home and Chat as one of 13 equal destinations, is what exists **today**.
+> **Direction (2026-11-02, accepted).** The locked [Product Direction](../PRODUCT_DIRECTION.md) (pillars 4 and 7) and [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) define the target shell: one 260px rail, a main pane and a resizable context pane, with **Home** as the attention page. Mockups: [sidebar mockup](mockups/avok-ui-2026-12.html#home) and [primitives plus apps mockup](mockups/avok-ui-2026-12.html#blocks). The shell below, with Dashboard as home and Chat as one of 13 equal destinations, is what exists **today**.
 >
 > - **API-first now, Inertia frozen:** no new Inertia pages or page props. The target shell is a new Vue 3 + Reka UI single-page app on the versioned public API (OpenAPI) and the realtime stream ([API-First Client Split](../architecture/api-first-client-split.md)). Old Inertia pages are deleted as the new client reaches parity. The layouts below stay accurate for today's pages until then.
 > - **One concept per job:** Dashboard, Activity and Workload become Home; Lists folds into Issues; Tasks (agent runs) become runs inside threads and the agent profile; Automation becomes Routines; Org becomes Team; three file stores become one Files store; Integrations becomes Connections (Admin) plus Apps. Agent behaviour modes are deleted in favour of the policy model (pillar 5).
@@ -648,7 +648,7 @@ Some pages use custom `Transition` wrappers instead of the Slideover component f
 
 ## Target: One Rail, Main and Context Pane (accepted, not implemented)
 
-> **Accepted design, not implemented.** Source: [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) (section 3 and Appendix A) and [Product Direction](../PRODUCT_DIRECTION.md) pillar 4. Mockups: [sidebar mockup](mockups/sidebar-2026-11.html) and [primitives plus apps mockup](mockups/apps-and-primitives-2026-11.html). Built in the new Vue 3 + Reka UI client on the public API and realtime stream, never as Inertia pages. Component names are provisional; see [components.md](components.md#planned-components-new-client).
+> **Accepted design, not implemented.** Source: [UI Structure and Agent Editing](../planning/ui-structure-and-agent-editing.md) (section 3 and Appendix A) and [Product Direction](../PRODUCT_DIRECTION.md) pillar 4. Mockups: [sidebar mockup](mockups/avok-ui-2026-12.html#home) and [primitives plus apps mockup](mockups/avok-ui-2026-12.html#blocks). Built in the new Vue 3 + Reka UI client on the public API and realtime stream, never as Inertia pages. Component names are provisional; see [components.md](components.md#planned-components-new-client).
 
 ### The rail (260px)
 

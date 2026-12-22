@@ -5,8 +5,8 @@ Verified: 2026-11-02 against docs/PRODUCT_DIRECTION.md; current-state statements
 Owner doc: [Product Direction](../PRODUCT_DIRECTION.md) (pillar 4, Messenger-first and API-first).
 Layout authority: [UI Structure and Agent Editing](ui-structure-and-agent-editing.md) (accepted;
 Appendix A sidebar, Appendix B apps) and the mockups
-[sidebar](../ui/mockups/sidebar-2026-11.html) and
-[primitives plus apps](../ui/mockups/apps-and-primitives-2026-11.html).
+[sidebar](../ui/mockups/avok-ui-2026-12.html#home) and
+[primitives plus apps](../ui/mockups/avok-ui-2026-12.html#blocks).
 Related: [API-first client split](../architecture/api-first-client-split.md) ·
 [Connections, Events and Routines](connections-events-routines.md) ·
 [Agent Primitives Catalog](agent-primitives-catalog.md) ·
@@ -100,7 +100,7 @@ Following the build order in section 6 of the UI doc, Phase 1 ships step 1 and t
 
 ## Shell and navigation
 
-Owned by Appendix A of the UI doc and the [sidebar mockup](../ui/mockups/sidebar-2026-11.html).
+Owned by Appendix A of the UI doc and the [sidebar mockup](../ui/mockups/avok-ui-2026-12.html#home).
 Phase 1 implements it as specified:
 
 - **One 260px left rail**, top to bottom: workspace switcher, new chat, search (⌘K); **Home** with a
