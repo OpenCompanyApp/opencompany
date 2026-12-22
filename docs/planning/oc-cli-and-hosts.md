@@ -156,7 +156,8 @@ These follow the agent-first principles of Bowerbird's `bwb` CLI, and share the 
   - GitHub Releases with checksums and signatures;
   - `oc self-update`.
 - **Repository:** a separate `opencompany-cli` repository with a Cargo workspace (`oc` binary,
-  `oc-api` generated client, `oc-host` daemon, `oc-tui`).
+  `oc-api` generated client, `oc-host` daemon, `oc-tui`). The UI-free client core shared with the
+  [native clients](native-client.md#shared-client-core) lives here too.
 - **License: Apache-2.0**, under the SDK and client boundary in pillar 8, so the CLI and its crates
   can be embedded by third parties.
 - **Shared with Bowerbird:** put contexts, device-flow login, keychain storage, output and error

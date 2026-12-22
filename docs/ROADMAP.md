@@ -306,7 +306,11 @@ Scope:
 - Telegram stays the first external surface. Slack, X and others are later entry points into the
   same conversations, added only when live-hardened (former P2 item 3).
 - Open: whether the web client leaves this repository, Wayfinder versus a generated OpenAPI client,
-  the mobile and desktop stack, and whether mobile web gets push before native apps.
+  and whether the native mobile app uses Rune or SwiftUI.
+- **Native clients** ([native-client.md](planning/native-client.md), decided 2026-12-22): a Rune
+  desktop app on a Rust client core shared with `oc`. The first slice on Linux covers sign-in, chat, a
+  live CRM table change, approve or undo, and one embedded artifact. The SPA stays the complete
+  browser client, and mobile web gets push first.
 
 - **Artifacts v1** ([artifacts-and-forms.md](planning/artifacts-and-forms.md)): Pages (blocks, live views, charts, diagrams, scheduled
   snapshots) and interactive artifacts (sandboxed HTML UI on the user-content origin with the MCP

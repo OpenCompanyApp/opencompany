@@ -1,6 +1,6 @@
 # OpenCompany realtime stream v1
 
-`opencompany.stream/v1` is the workspace-scoped realtime contract for the SPA, Electron,
+`opencompany.stream/v1` is the workspace-scoped realtime contract for the SPA, desktop,
 mobile and `oc`. The workspace event log is the durable source. The gateway lives in the app binary and serves
 WebSocket and SSE. It uses the API authorization engine and exposes recovery through the versioned
 events API. This specifies the gateway for GIN-1755. The wire crate in this change is framework-free.
