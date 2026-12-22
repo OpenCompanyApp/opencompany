@@ -336,6 +336,9 @@ security work still comes first.
 
 - **Issues v1** (GIN-5652): number, status, priority, labels, assignee (person or agent), parent, due
   date and comments, with list and board views. The Lists model is folded in first (GIN-1811).
+- **Projects and milestones** (GIN-5656), right after Issues v1 and part of Issues
+  ([decision and mockups](planning/agent-native-work-apps.md#decision-planning-lives-in-issues)). Cycles
+  (GIN-5657) and the roadmap view (GIN-5658) follow in Phase 4.
 - **Import from Linear** (GIN-5655), keeping old identifiers findable.
 - **Simple CRM** (GIN-5653): linked Companies, Contacts and Deals tables with a pipeline view and amounts
   per currency. It uses ordinary Tables, so it does not wait for the app manifest runtime. The CRM app in

@@ -89,6 +89,38 @@ the agent execution record.**
 Reason: list items already have the human work-item shape; `Task` is bound to the run control plane.
 Keeping them separate keeps human-owned status apart from machine-owned run state.
 
+### Decision: planning lives in Issues
+
+Decided by the owner on 2026-12-22. Projects, milestones, sub-issues, cycles and the roadmap are part of
+the Issues tool that every Space has. They are not an add-on app and not a seventh tool. A separate
+planning app would put an issue in one place and its project in another. Mockups:
+[projects](../ui/mockups/avok-planning-2026-12.html#projects),
+[a project with milestones](../ui/mockups/avok-planning-2026-12.html#project),
+[an issue with sub-issues](../ui/mockups/avok-planning-2026-12.html#issue),
+[the current cycle](../ui/mockups/avok-planning-2026-12.html#cycle) and
+[the roadmap](../ui/mockups/avok-planning-2026-12.html#roadmap).
+
+| In Linear | In OpenCompany |
+|---|---|
+| Team | Space |
+| Project | Project: lead, target date, optional brief (a Doc). It belongs to one Space and can include issues from others |
+| Milestone | An ordered, dated step in one project |
+| Sub-issue | An issue with a parent |
+| Cycle | Cycle, switched on per Space |
+| Roadmap | A view on project and milestone dates, for one Space or all of them. It stores nothing |
+| Initiative | None for now. The roadmap across all Spaces covers most of it |
+
+- Projects and milestones are part of Issues, not new core primitives. Users still can't define object
+  kinds.
+- Progress is counted from issues and never typed in. Sub-issues are not counted twice.
+- Access stays per Space. Someone who can't open a Space doesn't see its issues in a shared project, and
+  counts don't reveal them.
+- Agents plan with the same objects as people: they suggest sub-issues, write project updates and point
+  out dates that will slip. These are ordinary change sets that a person can revert.
+
+Order: sub-issues in Issues v1 (GIN-5652), then projects and milestones (GIN-5656), both in Phase 1b. Then
+cycles, estimates and "blocked by" (GIN-5657) and the roadmap (GIN-5658), in Phase 4.
+
 ### One concept per job
 
 Owned by the direction and UI doc; recorded here for the work apps:

@@ -370,7 +370,9 @@ OpenCompany avoids Notion's "everything is a page" sprawl by being structured by
   **Artifacts**, Routines, Agents and People. There is no generic "page" and no user-defined object
   kind. Docs are not containers. Artifacts are the only code-bearing primitive.
 - **Issues, Tables and Docs are agent-native.** Every record is mentionable, assignable to an agent,
-  and can emit events that trigger routines. Issues is core, not an add-on.
+  and can emit events that trigger routines. Issues is core, not an add-on. It includes projects,
+  milestones, sub-issues, cycles and a roadmap (decided 2026-12-22, see
+  [planning lives in Issues](planning/agent-native-work-apps.md#decision-planning-lives-in-issues)).
 - **One level of containers:** Workspace → **Spaces** (flat, never nested) → objects. Every Space has
   the same six tools: Issues, Tables, Docs, Files, Artifacts and Routines. Only Files keeps folders,
   because it mirrors real file systems and mounts.
