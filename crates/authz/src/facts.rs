@@ -313,6 +313,9 @@ pub enum Context {
     DocumentRuntime {
         allowed_folders: Vec<String>,
         denied_folders: Vec<String>,
+        /// The workspace folder agents may write to without a grant. The
+        /// engine applies it only where the preset allows that default.
+        shared_folder: Option<String>,
     },
     ChannelManageMembers {
         target_in_workspace: bool,

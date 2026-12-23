@@ -1139,6 +1139,10 @@ mod loop_tests {
                 29 => {
                     let result = answers.expect("partway denial");
                     assert_eq!(result["error"]["code"], "permission_denied", "{result}");
+                    // The agent learns which rule refused it and where it may write.
+                    let message = result["error"]["message"].as_str().unwrap_or_default();
+                    assert!(message.contains("granted document folder"), "{result}");
+                    assert!(message.contains("/docs/knowledge."), "{result}");
                     let receipts = result["receipts"].as_array().expect("batch receipts");
                     assert_eq!(receipts[0]["error_code"], "change_set_aborted");
                     assert_eq!(receipts[1]["error_code"], "permission_denied");

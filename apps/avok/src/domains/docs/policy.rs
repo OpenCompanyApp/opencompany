@@ -96,6 +96,31 @@ impl Tree {
             .collect()
     }
 
+    /// Folders open for new documents whose parent is not. Everything below a
+    /// writable folder follows from it, so callers need only the top ones.
+    pub(super) fn outermost_writable(&self, caller: &Documents) -> Vec<String> {
+        let writable: BTreeSet<_> = self
+            .documents
+            .values()
+            .filter(|doc| {
+                doc.is_folder
+                    && doc.deleted_at.is_none()
+                    && caller.authorize(self, doc, "document.create").is_ok()
+            })
+            .map(|doc| doc.id.as_str())
+            .collect();
+        writable
+            .iter()
+            .filter(|id| {
+                self.documents[**id]
+                    .parent_id
+                    .as_deref()
+                    .is_none_or(|parent| !writable.contains(parent))
+            })
+            .map(|id| (*id).to_owned())
+            .collect()
+    }
+
     /// Resolve within a requested trash state, with identical failures for missing IDs.
     pub(super) fn find(&self, id: &str, trashed: Option<bool>) -> laravel::Result<&DocumentHeader> {
         self.documents

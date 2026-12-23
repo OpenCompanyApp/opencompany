@@ -352,6 +352,7 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
                 VALUES (repeat('b', 64), repeat('c', 64), '{"id":"old-task"}', '2030-01-01');
             UPDATE public.workspace_files SET purge_approval_id = 'old-missing-approval'
                 WHERE id = 'old-file';
+            UPDATE public.workspaces SET owner_id = 'old-human';
             "#,
         )
         .execute(&db.pool)
@@ -372,6 +373,12 @@ async fn exact_php_schema_is_adopted_without_replacing_business_tables_or_histor
             "a".repeat(64)
         );
         assert_scoped_file_versions(&db.pool).await;
+        // Agents of an adopted workspace get a folder to write in as well.
+        assert!(scalar::<bool>(
+            &db.pool,
+            "SELECT d.is_folder AND d.title = 'Shared' AND d.author_id = 'old-human' AND d.parent_id IS NULL
+             FROM public.workspaces w JOIN public.documents d ON d.id = w.shared_document_folder_id",
+        ).await);
         assert!(scalar::<bool>(
             &db.pool,
             "SELECT EXISTS (

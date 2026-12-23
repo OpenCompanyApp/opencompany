@@ -229,3 +229,138 @@ async fn vfs_agent_writes_require_folder_grants_and_the_represented_humans_acces
     assert!(service.read(&id).await.is_err());
     assert!(service.trash(&folder_id).await.is_err());
 }
+
+/// A new agent can hand over a document without anybody configuring it. The
+/// Company preset, an explicit grant and an explicit deny all turn that off.
+#[laravel::test]
+async fn agents_write_in_the_shared_folder_unless_the_workspace_says_otherwise(_app: Application) {
+    use app::domains::docs::{Create, Documents, Edit, Format, version_token};
+
+    let workspace = Uuid::new_v4();
+    let owner = "shared-folder-owner";
+    let agent = "shared-folder-agent";
+    let viewer = "shared-folder-viewer";
+    identity::actor_in_workspace(owner, workspace, "admin")
+        .await
+        .unwrap();
+    identity::actor_in_workspace(viewer, workspace, "viewer")
+        .await
+        .unwrap();
+    laravel::db::query!(
+        "INSERT INTO public.users (id, name, type, workspace_id) VALUES ({agent}, 'Agent', 'agent', {workspace})"
+    )
+    .insert()
+    .await
+    .unwrap();
+    let (shared, other) = (Uuid::new_v4().to_string(), Uuid::new_v4().to_string());
+    laravel::db::query!(
+        "INSERT INTO public.documents (id, workspace_id, title, content, author_id, is_folder)
+         VALUES ({shared}, {workspace}, 'Shared', '', {owner}, true),
+                ({other}, {workspace}, 'Handbook', '', {owner}, true)"
+    )
+    .insert()
+    .await
+    .unwrap();
+    laravel::db::query!(
+        "UPDATE public.workspaces SET shared_document_folder_id = {shared} WHERE id = {workspace}"
+    )
+    .update()
+    .await
+    .unwrap();
+
+    let scope = WorkspaceScope::new(workspace);
+    let input = |parent: Option<&str>, is_folder| Create {
+        title: "Agent notes".into(),
+        content: None,
+        content_format: Format::Markdown,
+        parent_id: parent.map(str::to_owned),
+        is_folder,
+        color: None,
+        icon: None,
+        viewer_ids: vec![],
+        editor_ids: vec![],
+    };
+    let docs = async || {
+        Documents::for_agent(&scope, agent, Some(owner))
+            .await
+            .unwrap()
+    };
+    let rename = || Edit {
+        title: Some("Renamed".into()),
+        ..Edit::default()
+    };
+
+    for preset in ["personal", "team"] {
+        laravel::db::query!(
+            "UPDATE public.workspaces SET governance_preset = {preset} WHERE id = {workspace}"
+        )
+        .update()
+        .await
+        .unwrap();
+        let docs = docs().await;
+        let folder = docs.create(input(Some(&shared), true)).await.unwrap();
+        let note = docs.create(input(Some(&folder.id), false)).await.unwrap();
+        let token = version_token(&note);
+        assert!(docs.edit(&note.id, rename(), Some(&token)).await.is_ok());
+        // The default opens one folder. It neither opens the rest of Docs for
+        // writing nor closes it for reading.
+        assert!(docs.create(input(None, false)).await.is_err());
+        assert!(docs.create(input(Some(&other), false)).await.is_err());
+        assert!(docs.read(&other).await.is_ok());
+        // Nor does it let an agent write for someone who may only read.
+        let limited = Documents::for_agent(&scope, agent, Some(viewer))
+            .await
+            .unwrap();
+        assert!(limited.read(&shared).await.is_ok());
+        assert!(limited.create(input(Some(&shared), false)).await.is_err());
+        // Every agent depends on the folder, so none of them can change it.
+        let token = version_token(&docs.read(&shared).await.unwrap());
+        assert!(docs.edit(&shared, rename(), Some(&token)).await.is_err());
+        assert!(docs.trash(&shared).await.is_err());
+    }
+
+    laravel::db::query!(
+        "UPDATE public.workspaces SET governance_preset = 'company' WHERE id = {workspace}"
+    )
+    .update()
+    .await
+    .unwrap();
+    let company = docs().await;
+    assert!(company.read(&shared).await.is_ok());
+    assert!(company.create(input(Some(&shared), false)).await.is_err());
+
+    laravel::db::query!(
+        "UPDATE public.workspaces SET governance_preset = 'team' WHERE id = {workspace}"
+    )
+    .update()
+    .await
+    .unwrap();
+    for (folder, permission) in [(&shared, "deny"), (&other, "allow")] {
+        let id = Uuid::new_v4().to_string();
+        laravel::db::query!(
+            "INSERT INTO public.agent_permissions (id, agent_id, scope_type, scope_key, permission)
+             VALUES ({id}, {agent}, 'folder', {folder}, {permission})"
+        )
+        .insert()
+        .await
+        .unwrap();
+        assert!(
+            docs()
+                .await
+                .create(input(Some(&shared), false))
+                .await
+                .is_err()
+        );
+        laravel::db::query!("DELETE FROM public.agent_permissions WHERE id = {id}")
+            .delete()
+            .await
+            .unwrap();
+    }
+    assert!(
+        docs()
+            .await
+            .create(input(Some(&shared), false))
+            .await
+            .is_ok()
+    );
+}

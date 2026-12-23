@@ -494,6 +494,180 @@
         "effect": "deny",
         "reason": "on_behalf_of_not_member"
       }
+    },
+    {
+      "name": "agent without folder grants creates in the shared folder",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "f1",
+          "workspace_id": "ws1",
+          "is_folder": true,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        },
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.create"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "preset_shared_folder"
+      }
+    },
+    {
+      "name": "agent without folder grants writes in the shared folder",
+      "facts": {
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "allow",
+        "reason": "preset_shared_folder"
+      }
+    },
+    {
+      "name": "agent cannot trash the shared folder itself",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "f1",
+          "workspace_id": "ws1",
+          "is_folder": true,
+          "is_system": false,
+          "author_id": "u-owner",
+          "chain": [
+            {
+              "id": "f1",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        },
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.delete"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_grant_required"
+      }
+    },
+    {
+      "name": "shared folder opens no other folder for writes",
+      "facts": {
+        "resource": {
+          "type": "document",
+          "id": "d1",
+          "workspace_id": "ws1",
+          "is_folder": false,
+          "is_system": false,
+          "author_id": "u-member",
+          "chain": [
+            {
+              "id": "d1",
+              "author_id": "u-member",
+              "shares": {}
+            },
+            {
+              "id": "f2",
+              "author_id": "u-owner",
+              "shares": {}
+            }
+          ]
+        },
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_grant_required"
+      }
+    },
+    {
+      "name": "a folder grant replaces the shared folder",
+      "facts": {
+        "context": {
+          "allowed_folders": [
+            "f2"
+          ],
+          "denied_folders": [],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
+    },
+    {
+      "name": "a denied shared folder stays closed",
+      "facts": {
+        "context": {
+          "allowed_folders": [],
+          "denied_folders": [
+            "f1"
+          ],
+          "shared_folder": "f1"
+        }
+      },
+      "request": {
+        "workspace": "ws1",
+        "actor": "a-ada",
+        "on_behalf_of": "u-member",
+        "action": "document.write"
+      },
+      "expect": {
+        "effect": "deny",
+        "reason": "document_folder_denied"
+      }
     }
   ]
 }

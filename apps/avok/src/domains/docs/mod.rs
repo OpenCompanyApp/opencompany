@@ -226,6 +226,12 @@ impl Documents {
         }))
     }
 
+    /// The outermost folders in which this caller may create documents.
+    pub(crate) async fn writable_folders(&self) -> laravel::Result<Vec<String>> {
+        let tree = Tree::scoped(&self.scope).await?;
+        Ok(tree.outermost_writable(self))
+    }
+
     /// Query the index with a snapshot of the caller's readable active documents.
     /// Recheck every offered result after provider work and merge literal matches.
     pub async fn search(&self, query: &str) -> laravel::Result<Vec<DocumentHeader>> {
