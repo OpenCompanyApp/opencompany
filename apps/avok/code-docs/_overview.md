@@ -7,7 +7,7 @@ This is not CRuby, Rails, Bundler, or a durable workflow engine.
 
 ## Discover, describe, validate, execute
 
-1. Use `code_list_docs` and `code_search_docs` to find permitted capabilities.
+1. Use `code_search_docs` to find permitted capabilities.
 2. Read the exact function contract with `code_read_doc` before writing a call.
 3. Use `code_exec` with `mode: "validate"` for compilation/profile admission.
    Validation never evaluates source or dispatches a tool. It is not proof that
@@ -95,4 +95,4 @@ Budget exhaustion cannot be rescued to extend execution. Split large work into
 bounded pages, preserve cursors explicitly, and return summaries rather than raw
 provider responses. Host configuration may tighten these ceilings.
 
-Read `errors`, `context`, `examples` and `web` for focused guides.
+Read `errors`, `context`, `examples` and `vfs` for focused guides.
