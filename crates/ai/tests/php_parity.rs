@@ -1,6 +1,6 @@
-//! PHP parity fixtures recorded by `tests/Feature/Conformance/AiParityConformanceTest.php`:
-//! the cost ledger and the prompt-cache decoration. The crate must reproduce the PHP
-//! values exactly so ledger rows stay comparable across the cutover.
+//! Fixtures recorded from the former PHP application: the cost ledger and the
+//! prompt-cache decoration. The crate must reproduce these values exactly so new
+//! ledger rows stay comparable with old ones.
 
 mod support;
 

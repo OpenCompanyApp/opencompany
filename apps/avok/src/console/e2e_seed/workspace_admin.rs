@@ -1,4 +1,4 @@
-//! Stable workspace-admin fixture shared with WorkspaceAdminSeeder in PHP.
+//! Workspace admin fixtures for the browser suite.
 
 use crate::models::{workspace_admin::settings, workspace_scope::WorkspaceScope};
 

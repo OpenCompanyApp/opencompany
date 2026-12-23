@@ -32,9 +32,8 @@
 //!
 //! # Conformance
 //!
-//! The fixtures under `tests/conformance/calendar/` are recorded from the PHP code by
-//! `tests/Feature/Conformance/CalendarConformanceTest.php` and replayed by this crate's
-//! integration tests unchanged.
+//! The fixtures under `tests/conformance/calendar/` were recorded from the former PHP
+//! application. This crate's integration tests replay them unchanged.
 
 #![deny(missing_docs)]
 

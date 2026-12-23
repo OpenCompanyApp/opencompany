@@ -1,12 +1,10 @@
 //! HTML named character references (`&name;`), as PHP decodes them.
 //!
 //! Generated from the WHATWG table at <https://html.spec.whatwg.org/entities.json>
-//! (sha256 of the source document `d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6`). Every entry is checked
-//! against PHP `html_entity_decode(ENT_QUOTES | ENT_HTML5)` by
-//! `tests/Feature/Conformance/WebConformanceTest.php`; the committed copy the test
-//! verifies is `tests/conformance/web/entities.json`. To regenerate, replace that
-//! file with the semicolon-terminated names of a newer WHATWG table, run the PHP test,
-//! then rewrite this array from it (sorted by name).
+//! (sha256 of the source document `d741d877ac77c4194c4ad526b5b4a19aef8dfe411ab840a466891cdbb9f362e6`).
+//! The recording in `tests/conformance/web/entities.json` was checked against PHP's
+//! `html_entity_decode(ENT_QUOTES | ENT_HTML5)`, and this crate's tests compare the array
+//! with it, sorted by name.
 
 /// `(name including the semicolon, replacement text)`, sorted by name.
 pub(crate) static NAMED: [(&str, &str); 2125] = [

@@ -1,4 +1,4 @@
-//! Routine fixtures shared with the PHP browser suite.
+//! Routine fixtures for the browser suite.
 
 use laravel::time::Timestamp;
 

@@ -671,7 +671,7 @@ pub(crate) async fn routine_channels(
         .collect())
 }
 
-/// Fixture data shared with the PHP SPA browser suite.
+/// Fixture data for the browser suite.
 pub(crate) async fn seed_list(scope: &WorkspaceScope, owner: &str, now: DateTime) -> Result<()> {
     let statuses = statuses(scope).await?;
     for (position, (name, slug, color, icon, done, default)) in [

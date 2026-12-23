@@ -1,6 +1,5 @@
-//! Narrow integrations seam for Telegram. The interim implementation reads
-//! the existing encrypted PHP settings until Integrations supplies the same
-//! scoped projection. Bot tokens and webhook secrets never enter jobs.
+//! Telegram's settings, read from the workspace's encrypted integration
+//! settings. Bot tokens and webhook secrets never enter jobs.
 
 use laravel::{config::Env, crypt::Encrypter, str::Uuid};
 use opencompany_channels::telegram::{Config, Telegram};

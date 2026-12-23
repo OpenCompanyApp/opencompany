@@ -408,8 +408,8 @@ pub(crate) async fn reserve_dispatch(scope: &WorkspaceScope, id: Uuid) -> larave
         .await
 }
 
-/// Return only explicitly published Rust runs eligible for recovery. A
-/// pre-cutover queue row belongs to PHP until a caller explicitly adopts it.
+/// Return only explicitly published runs eligible for recovery. Queue rows
+/// left by the former PHP application stay untouched until a caller adopts them.
 pub(crate) async fn dispatch_due(scope: &WorkspaceScope) -> laravel::Result<Vec<Uuid>> {
     let now = Timestamp::now().as_second();
     Ok(scope

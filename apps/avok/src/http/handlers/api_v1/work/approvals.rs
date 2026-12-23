@@ -41,8 +41,8 @@ use super::{Page, body, key, nullable_text, one_of, parse_query, text, valid_tex
 
 /// Types a caller may create. Purge approvals come only from the governed purge flow.
 const TYPES: &[&str] = &["budget", "action", "spawn", "access"];
-/// List filter types. `purge` and `expired` are valid filters from GIN-2863; they match
-/// nothing until governed purge (GIN-2873) creates such approvals.
+/// List filter types. Purge and trash approvals come only from their own governed flows,
+/// but callers can filter on them.
 const FILTER_TYPES: &[&str] = &["budget", "action", "spawn", "access", "purge", "trash"];
 const STATUSES: &[&str] = &[
     "pending",
@@ -215,8 +215,8 @@ pub(crate) async fn store_approval(
 
 /// Parse a time-limited exception's expiry as the shared `Timestamp` schema: an RFC 3339
 /// instant in UTC with a `Z` suffix. A missing, non-string or offset value is the same
-/// field error, because PHP (GIN-2877) and the shared conformance cases expect exactly
-/// this message. Offsets are rejected rather than normalised so both backends agree.
+/// field error, and the conformance cases pin its message. Offsets are rejected rather
+/// than normalised.
 /// Whether the instant lies in the future is checked later, under the workspace lock.
 fn utc_expiry(value: Option<&Value>) -> laravel::Result<Timestamp> {
     let rejected = || invalid("expires_at", "Enter an RFC 3339 expiry.");

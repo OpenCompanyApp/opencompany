@@ -1448,7 +1448,7 @@ pub(super) async fn prune_api_replays(cutoff: laravel::time::Timestamp) -> larav
     Ok(())
 }
 
-/// Read an adopted PHP Work receipt by a digest of its fully scoped request.
+/// Read a receipt of the former PHP application by a digest of its fully scoped request.
 /// Avok's native replay transaction serializes retries before this lookup.
 pub(crate) async fn legacy_work_receipt(
     scope_hash: &str,

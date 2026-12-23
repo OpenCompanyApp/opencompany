@@ -14,8 +14,8 @@ use url::Url;
 
 use crate::models::{integrations::settings::provider_settings, workspace_scope::WorkspaceScope};
 
-/// Installation defaults. Environment keys are kept here with the PHP
-/// configuration vocabulary so the catalog remains credential-free.
+/// Installation defaults. Environment keys are read here so the catalog
+/// remains credential-free.
 pub struct ProviderDefaults {
     brain: String,
     timeout: Duration,

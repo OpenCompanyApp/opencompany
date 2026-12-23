@@ -69,7 +69,7 @@ impl Area {
     }
 }
 
-/// Persisted selection and safe review metadata shared with the PHP proposal.
+/// Persisted selection and safe review metadata.
 #[derive(Deserialize, Serialize)]
 pub(crate) struct TrashTarget {
     area: Area,
@@ -208,8 +208,8 @@ impl Target<'_> {
             .chain(children.keys().cloned())
             .collect();
         let updated_at = updated_at.map(|at| at.to_string().replace('T', " "));
-        // Match PHP's selection binding so either backend can validate a card
-        // after cutover or rollback. PHP encodes an empty child map as [].
+        // Cards created before the move from PHP are still open, so keep the
+        // selection binding they were stored with: an empty child map is [].
         let children = if children.is_empty() {
             json!([])
         } else {
