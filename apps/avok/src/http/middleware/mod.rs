@@ -4,7 +4,7 @@ pub(crate) mod gateway;
 
 use std::{error::Error, net::IpAddr};
 
-use laravel::{config::Env, http::HeaderValue};
+use laravel::config::Env;
 use url::Url;
 
 mod api_throttle;
@@ -17,7 +17,6 @@ pub(crate) use matched_route::MatchedRoute;
 pub(crate) struct Ingress {
     pub(crate) hosts: Vec<String>,
     pub(crate) proxies: Vec<String>,
-    pub(crate) cors_origins: Vec<HeaderValue>,
 }
 
 impl Ingress {
@@ -56,19 +55,7 @@ impl Ingress {
         }) {
             return Err("TRUSTED_PROXIES must contain IP addresses, CIDRs, or *.".into());
         }
-        let cors_origins = list(env, "CORS_ALLOWED_ORIGINS")
-            .iter()
-            .map(|value| {
-                parse_origin(value, true)
-                    .and_then(|url| url.origin().ascii_serialization().parse().ok())
-                    .ok_or("CORS_ALLOWED_ORIGINS must contain exact HTTP(S) origins.")
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(Self {
-            hosts,
-            proxies,
-            cors_origins,
-        })
+        Ok(Self { hosts, proxies })
     }
 }
 
@@ -79,7 +66,8 @@ fn origin_host(value: &str, exact_origin: bool) -> Option<String> {
         .map(str::to_ascii_lowercase)
 }
 
-fn parse_origin(value: &str, exact_origin: bool) -> Option<Url> {
+/// Accept a plain HTTP(S) URL without credentials, query, fragment or wildcard.
+pub(crate) fn parse_origin(value: &str, exact_origin: bool) -> Option<Url> {
     let url = Url::parse(value).ok()?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none_or(|host| host.contains('*'))
@@ -94,7 +82,8 @@ fn parse_origin(value: &str, exact_origin: bool) -> Option<Url> {
     Some(url)
 }
 
-fn list(env: &Env, key: &str) -> Vec<String> {
+/// Split a comma-separated variable and leave out empty items.
+pub(crate) fn list(env: &Env, key: &str) -> Vec<String> {
     env.get::<String>(key)
         .unwrap_or_default()
         .split(',')

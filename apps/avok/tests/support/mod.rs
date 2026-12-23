@@ -105,9 +105,7 @@ impl ScratchDatabase {
             ("QUEUE_CONNECTION".into(), "sync".into()),
             ("APP_KEY".into(), Encrypter::generate_key(Cipher::Aes256Cbc)),
         ]);
-        app::app::configure(env)
-            .expect("scratch application")
-            .create()
+        app::configure(env).expect("scratch application").create()
     }
 
     /// Drive Laravel's actual CLI so tests cover migration registration, history

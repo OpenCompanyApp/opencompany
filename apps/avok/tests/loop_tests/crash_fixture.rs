@@ -83,7 +83,7 @@ assert read_frame()['ok']
             hex::encode(Sha256::digest(source)),
         ),
     ]);
-    app::app::configure(env)
+    app::configure(env)
         .expect("fixture application")
         .with_services(move |services| {
             services.instance(Arc::clone(&fixture));

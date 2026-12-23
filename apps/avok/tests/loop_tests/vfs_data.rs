@@ -25,10 +25,7 @@ fn vfs_data_app() -> Application {
         ("VFS_SQL_ROWS".into(), "2".into()),
         ("VFS_SQL_SOURCES".into(), "2".into()),
     ]);
-    app::app::configure(env)
-        .unwrap()
-        .refresh_database()
-        .create()
+    app::configure(env).unwrap().refresh_database().create()
 }
 
 /// A provider supplies only commands and records the actual guarded responses.

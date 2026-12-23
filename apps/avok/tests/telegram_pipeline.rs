@@ -108,7 +108,7 @@ async fn telegram_commands_use_the_normalized_paths() {
             "postgres://fixture@localhost/telegram_contract_test",
         ),
     ]);
-    let app = app::app::configure(env).unwrap().create();
+    let app = app::configure(env).unwrap().create();
     let workspace = uuid::Uuid::nil();
     for command in [
         "check-health",

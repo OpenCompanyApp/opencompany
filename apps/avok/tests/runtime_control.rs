@@ -1493,7 +1493,7 @@ mod loop_tests {
                 ("DB_WRITE_URL".into(), String::new()),
                 ("DB_READ_HOSTS".into(), String::new()),
             ]);
-            let app = app::app::configure(env).expect("scratch configuration").create();
+            let app = app::configure(env).expect("scratch configuration").create();
             app.scope(async || -> laravel::Result<()> {
                 let (scope, _, task, _) = fixtures().await?;
                 let workspace = scope.id();
