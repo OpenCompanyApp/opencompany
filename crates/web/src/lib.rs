@@ -1,12 +1,11 @@
 //! # `web`: search and fetch for OpenCompany agents
 //!
-//! A framework-free port of the PHP `App\Domain\Web` runtime: the provider
+//! A framework-free port of the former PHP web runtime: the provider
 //! contracts, every provider adapter, extraction, the workspace access policy,
 //! the cache key and usage record shapes, and the mode logic behind the
 //! `web_search` and `web_fetch` tools. Behaviour is pinned by the vectors in
-//! `tests/conformance/web/`, which the PHP application records through
-//! `tests/Feature/Conformance/WebConformanceTest.php` and this crate runs
-//! with documented security and compatibility corrections.
+//! `tests/conformance/web/`. The former PHP application recorded them, and
+//! this crate runs them with documented security and compatibility corrections.
 //!
 //! Storage, workspace identity and credentials stay in the application. The
 //! crate takes them as traits: [`storage::WorkspaceSettings`] for workspace settings,

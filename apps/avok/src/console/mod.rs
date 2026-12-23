@@ -1,4 +1,4 @@
-//! Application console entry points and future scheduled tasks.
+//! Application console entry points and scheduled tasks.
 
 use laravel::console::{Console, command};
 

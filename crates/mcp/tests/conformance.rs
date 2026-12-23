@@ -1,7 +1,6 @@
-//! The vectors recorded from PHP in `tests/conformance/mcp`, run unchanged.
+//! The vectors in `tests/conformance/mcp`, run unchanged.
 //!
-//! Each file is produced by `tests/Feature/Conformance/McpConformanceTest.php` and
-//! pins one pure adapter. Comparison is structural, with the one allowance the
+//! The former PHP application recorded them. Each file pins one pure adapter. Comparison is structural, with the one allowance the
 //! fixture README documents: PHP serialises an empty map as `[]`, so an empty array
 //! and an empty object are equal.
 //!

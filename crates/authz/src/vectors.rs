@@ -9,7 +9,7 @@ use crate::facts::{
     Actor, Context, Facts, GatewayOperation, MemberRole, Request, Resource, Workspace,
 };
 
-/// Shared PHP/Rust decision-vector format recognized by the conformance test.
+/// Decision vector format recognized by the conformance test.
 pub const FORMAT: &str = "opencompany.authz.vectors/v1";
 
 /// Decode one case, applying overrides before reading the action's context.
@@ -93,7 +93,7 @@ fn decode_context(action: &str, value: Value) -> serde_json::Result<Context> {
     })
 }
 
-/// Mirror the override semantics of the existing v1 PHP runner.
+/// Apply overrides with the semantics of the v1 vector format.
 fn merge(base: &mut Value, overrides: Value) {
     match (base, overrides) {
         (Value::Object(base), Value::Object(overrides)) if !overrides.is_empty() => {

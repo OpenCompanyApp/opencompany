@@ -9,7 +9,7 @@ use crate::models::{
 };
 
 /// Seed the Telegram identity, bot configuration and pending approval cards
-/// shared with PHP's AccountSeeder. The bot key is a local signing fixture
+/// for the browser suite. The bot key is a local signing fixture
 /// and the command makes no Telegram requests.
 pub(crate) async fn seed_telegram(
     scope: &WorkspaceScope,

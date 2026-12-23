@@ -1,8 +1,7 @@
-//! Runs the PHP conformance vectors through the public API.
+//! Runs the conformance vectors through the public API.
 //!
-//! The vectors in `tests/conformance/memory/` are recorded by
-//! `tests/Feature/Conformance/MemoryConformanceTest.php` and must pass here
-//! unchanged. Every value is compared exactly, except floats, which round-trip
+//! The former PHP application recorded the vectors in
+//! `tests/conformance/memory/`, and they must pass here unchanged. Every value is compared exactly, except floats, which round-trip
 //! through JSON and are compared with an absolute tolerance of `1e-12`.
 
 use std::{collections::BTreeMap, error::Error, fs, path::Path};

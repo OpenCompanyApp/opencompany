@@ -95,8 +95,8 @@ pub(crate) async fn replay_response<'a>(
     .await
 }
 
-/// Recover the original PHP response during cutover. The older receipt table
-/// had no tenant key. Its lookup binds the authenticated actor, authorized
+/// Replay a response stored by the former PHP application. Its receipt table
+/// has no tenant key. Its lookup binds the authenticated actor, authorized
 /// workspace, exact route and idempotency key before asking for a row.
 async fn php_approval_receipt(
     scope: &WorkspaceScope,

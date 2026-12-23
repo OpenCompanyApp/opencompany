@@ -1,8 +1,7 @@
-//! Replays the PHP-recorded calendar fixtures unchanged.
+//! Replays the recorded calendar fixtures unchanged.
 //!
-//! `tests/conformance/calendar/*.json` are produced by the PHP calendar code (see
-//! `tests/Feature/Conformance/CalendarConformanceTest.php` and the README next to the
-//! files). Every case is fed to this crate and its output must equal the recorded output
+//! The former PHP application recorded `tests/conformance/calendar/*.json` (see the
+//! README next to the files). Every case is fed to this crate and its output must equal the recorded output
 //! exactly: the same occurrences in the same order, the same ICS bytes, the same imported
 //! events. The fixtures are read as generic JSON so the crate itself stays JSON-free.
 

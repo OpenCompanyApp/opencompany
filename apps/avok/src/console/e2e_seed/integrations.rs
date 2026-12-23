@@ -1,4 +1,4 @@
-//! Stable MCP settings fixture shared with PHP's IntegrationsSeeder.
+//! MCP settings fixture for the browser suite.
 
 use crate::{domains::integrations::mcp::Mcp, http::auth::AuthorizedWorkspace};
 
