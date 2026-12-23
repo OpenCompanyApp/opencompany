@@ -4669,7 +4669,7 @@ export interface paths {
         put?: never;
         /**
          * Undo changes made by an agent run
-         * @description Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts.
+         * @description Each recorded change is undone only when the affected value still matches the value the run left. Intervening edits are returned as conflicts. Only the person the run acted for, the owner and admins may undo a run. Others receive 403 forbidden.
          */
         post: operations["revertWorkAgentRun"];
         delete?: never;
@@ -7996,6 +7996,8 @@ export interface components {
             finished_at: components["schemas"]["NullableTimestamp"];
             cancel_requested_at: components["schemas"]["NullableTimestamp"];
             heartbeat_at: components["schemas"]["NullableTimestamp"];
+            /** @description Recorded changes of this run that are not undone yet. Zero when the caller may not undo the run. */
+            undoable_changes: number;
         };
         WorkTaskDetail: {
             id: components["schemas"]["Id"];
@@ -8148,6 +8150,10 @@ export interface components {
                 subject_id: components["schemas"]["Id"];
                 /** @enum {string} */
                 operation: "created" | "updated" | "deleted" | "restored";
+                /** @description Name of the document or list item, or of the table that holds the row. Null when the subject is gone or the caller cannot read it. */
+                title: string | null;
+                /** @description Table that holds the row. Null for other subjects and when the table is gone. */
+                table_id: components["schemas"]["Id"] | null;
             }[];
         };
         WorkActorPage: {

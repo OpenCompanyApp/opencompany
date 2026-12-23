@@ -4,7 +4,7 @@ use super::{WorkAccess, approvals::redact, conflict, resolve_actor, timestamp};
 use crate::{
     domains::{chat::not_found, events::EventRoute},
     models::{
-        runtime::{self, AgentRun, RunKind, RunTask, ToolStep},
+        runtime::{self, RunKind, RunTask, ToolStep},
         work::tasks::{self as repository, TaskDraft},
         workspaces::participant,
     },
@@ -315,7 +315,10 @@ pub(crate) async fn detail(access: &WorkAccess<'_>, task: RunTask) -> laravel::R
     value["parent_task"] = parent;
     value["subtasks"] = json!(subtasks);
     value["steps"] = json!(steps.iter().map(step_resource).collect::<Vec<_>>());
-    value["run"] = json!(run.as_ref().map(run_resource));
+    value["run"] = match run {
+        Some(run) => super::runs::resource(access, &run).await?,
+        None => Value::Null,
+    };
     value["context"] = super::trace::context(task.context);
     value["result"] = super::trace::result(task.result);
     Ok(value)
@@ -328,16 +331,5 @@ pub(crate) fn step_resource(step: &ToolStep) -> Value {
         "status": step.status, "step_type": step.step_type, "metadata": super::trace::step(step.metadata.clone()),
         "created_at": timestamp(step.created_at), "updated_at": timestamp(step.updated_at),
         "started_at": timestamp(step.started_at), "completed_at": timestamp(step.completed_at),
-    })
-}
-
-/// Public run status excludes lease state, journal and represented principal.
-pub(crate) fn run_resource(run: &AgentRun) -> Value {
-    json!({
-        "id": run.id, "task_id": run.task_id, "agent_id": run.agent_id, "channel_id": run.channel_id,
-        "kind": run.kind, "status": run.status, "attempt_count": run.attempt_count, "max_attempts": run.max_attempts,
-        "created_at": timestamp(run.created_at), "updated_at": timestamp(run.updated_at),
-        "started_at": timestamp(run.started_at), "finished_at": timestamp(run.finished_at),
-        "cancel_requested_at": timestamp(run.cancel_requested_at), "heartbeat_at": timestamp(run.heartbeat_at),
     })
 }

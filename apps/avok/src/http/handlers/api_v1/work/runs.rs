@@ -13,7 +13,7 @@ use super::{Page, key, parse_query};
 use crate::{
     domains::{
         chat::not_found,
-        work::{WorkAccess, runs, tasks::run_resource},
+        work::{WorkAccess, runs},
     },
     http::{
         api_v1::CursorPage,
@@ -45,7 +45,7 @@ pub(crate) async fn index(
     let mut data = Vec::new();
     for row in page.into_items() {
         match runs::visible(&access, row.id).await {
-            Ok(row) => data.push(run_resource(&row)),
+            Ok(row) => data.push(runs::resource(&access, &row).await?),
             Err(error) if error.status() == laravel::http::StatusCode::NOT_FOUND => {}
             Err(error) => return Err(error),
         }
@@ -61,7 +61,8 @@ pub(crate) async fn show(
 ) -> laravel::Result<Json<Value>> {
     let access = WorkAccess::new(&workspace, &principal);
     let id = path.run.parse::<Uuid>().map_err(|_| not_found())?;
-    Ok(Json(run_resource(&runs::visible(&access, id).await?)))
+    let run = runs::visible(&access, id).await?;
+    Ok(Json(runs::resource(&access, &run).await?))
 }
 
 /// Replay the committed inverse results for the same human intent.
@@ -73,7 +74,7 @@ pub(crate) async fn revert(
 ) -> laravel::Result<Json<Value>> {
     let access = WorkAccess::new(&workspace, &principal);
     let id = path.run.parse::<Uuid>().map_err(|_| not_found())?;
-    runs::visible(&access, id).await?;
+    runs::revertible(&access, id).await?;
     let result = replay(
         access.scope(),
         principal.id(),
@@ -81,7 +82,7 @@ pub(crate) async fn revert(
         key(&headers)?,
         &serde_json::json!({}),
         200,
-        || Box::pin(async { runs::revert(&access, runs::visible(&access, id).await?).await }),
+        || Box::pin(async { runs::revert(&access, runs::revertible(&access, id).await?).await }),
     )
     .await?;
     Ok(Json(result))

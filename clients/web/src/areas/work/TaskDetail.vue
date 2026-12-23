@@ -163,6 +163,8 @@
           <p class="text-sm text-red-700 dark:text-red-400">{{ taskError }}</p>
         </div>
 
+        <RunUndo v-if="task.run" :key="task.run.id" :run="task.run" :has-subtasks="task.subtask_count > 0" />
+
         <!-- Routine Banner -->
         <div
           v-if="task.source === 'routine'"
@@ -664,6 +666,7 @@ import { isUnavailableResource } from '@/api/errors'
 import { useCurrentWorkspace } from '@/session/useCurrentWorkspace'
 import { navigateToArea } from '@/shell/nav'
 import ExecutionTrace from './components/ExecutionTrace.vue'
+import RunUndo from './components/RunUndo.vue'
 import { useSafeHighlight } from './useSafeHighlight'
 import { useTask } from './queries'
 import { useTaskTransition } from './mutations'

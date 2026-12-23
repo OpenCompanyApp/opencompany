@@ -771,7 +771,8 @@ paths:
       security:
       - sessionCookie: []
       description: Each recorded change is undone only when the affected value still matches the value the run left. Intervening
-        edits are returned as conflicts.
+        edits are returned as conflicts. Only the person the run acted for, the owner and admins may undo a run. Others
+        receive 403 forbidden.
       parameters:
       - {$ref: '../shared.yaml#/components/parameters/IdempotencyKey'}
       - $ref: ../shared.yaml#/components/parameters/Csrf
@@ -1112,7 +1113,7 @@ components:
       type: object
       additionalProperties: false
       required: [id, task_id, agent_id, channel_id, kind, status, attempt_count, max_attempts, created_at, updated_at,
-        started_at, finished_at, cancel_requested_at, heartbeat_at]
+        started_at, finished_at, cancel_requested_at, heartbeat_at, undoable_changes]
       properties:
         id:
           $ref: ../shared.yaml#/components/schemas/Id
@@ -1136,6 +1137,10 @@ components:
         finished_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         cancel_requested_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
         heartbeat_at: {$ref: '../shared.yaml#/components/schemas/NullableTimestamp'}
+        undoable_changes:
+          description: Recorded changes of this run that are not undone yet. Zero when the caller may not undo the run.
+          type: integer
+          minimum: 0
     WorkRunReversion:
       type: object
       additionalProperties: false
@@ -1147,12 +1152,21 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [subject_type, subject_id, operation]
+            required: [subject_type, subject_id, operation, title, table_id]
             properties:
               subject_type: {type: string}
               subject_id:
                 $ref: ../shared.yaml#/components/schemas/Id
               operation: {type: string, enum: [created, updated, deleted, restored]}
+              title:
+                description: Name of the document or list item, or of the table that holds the row. Null when the
+                  subject is gone or the caller cannot read it.
+                type: [string, 'null']
+              table_id:
+                description: Table that holds the row. Null for other subjects and when the table is gone.
+                anyOf:
+                - $ref: ../shared.yaml#/components/schemas/Id
+                - {type: 'null'}
     WorkApprovalCounts:
       type: object
       additionalProperties: false

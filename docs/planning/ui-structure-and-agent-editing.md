@@ -21,7 +21,7 @@ It has areas for chat, tasks, approvals, documents, files, tables, lists, calend
 activity, integrations and settings. Compared with this design it still lacks:
 
 - Home, Spaces, the context pane and one short rail;
-- review of an agent's changes in a table, issue or document, and a button to revert a run (the API can revert one);
+- review of an agent's changes in a table, issue or document (the task page can already undo a finished run);
 - relation and long-text columns, server-side filtering, and a grid that stays fast with thousands of rows;
 - collaborative editing of documents.
 

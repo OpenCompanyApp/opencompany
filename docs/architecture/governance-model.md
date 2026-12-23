@@ -336,7 +336,8 @@ produces a change set, whether made through the VFS, the API or mruby
 - **Human edits always win.** An agent never overwrites a value a human changed after the agent read
   it; the conflict surfaces in review. Enforced by version checks, not by prompt.
 - **Revert this run** undoes a run's change set at any time while the affected values are unchanged
-  since. Revert is attributed to the human and recorded.
+  since. The person the run acted for, the owner and admins may do it. Revert is attributed to the
+  human and recorded.
 - **Recheck on apply.** Applying a staged change set reruns the decision order against current state.
 - **Event log.** Change set planned, applied, staged, reviewed (per item, with reviewer), rejected and
   reverted are events with the run's causality chain; record history shows person-or-agent attribution
