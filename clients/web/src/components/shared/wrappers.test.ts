@@ -128,7 +128,8 @@ it('Popover exposes its open state and content', async () => {
     await popover.get('button').trigger('click')
     expect(popover.emitted('update:open')).toEqual([[true]])
     await popover.setProps({ open: true })
-    expect(popover.text()).toContain('Details')
+    // Reka loads the content component on first open.
+    await vi.waitFor(() => expect(popover.text()).toContain('Details'))
 })
 
 it('PresenceRow exposes the overflow count when more users are present', () => {

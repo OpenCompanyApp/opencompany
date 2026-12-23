@@ -121,9 +121,9 @@
 
         <!-- String list field -->
         <div v-else-if="field.type === 'string_list'">
-          <div v-if="(formValues[field.key] || []).length" class="space-y-1.5">
+          <div v-if="listItems(field.key).length" class="space-y-1.5">
             <div
-              v-for="(item, index) in formValues[field.key]"
+              v-for="(item, index) in listItems(field.key)"
               :key="item"
               class="flex items-center gap-2 px-3 py-1.5 bg-olympus-bg border border-olympus-border rounded-lg"
             >
@@ -400,6 +400,8 @@ const setDefaultAccount = async () => {
 }
 
 // String list helpers
+const listItems = (key: string): string[] => formValues[key] ?? []
+
 const addListItem = (key: string) => {
   const value = (listInputs[key] || '').trim().toLowerCase()
   if (value && !formValues[key]?.includes(value)) {

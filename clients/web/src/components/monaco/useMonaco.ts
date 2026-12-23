@@ -1,4 +1,4 @@
-import editorWorkerUrl from 'monaco-editor/esm/vs/editor/editor.worker?worker&url'
+import editorWorkerUrl from 'monaco-editor/editor/editor.worker?worker&url'
 
 let editorWorkerBlobUrl: string | null = null
 
@@ -30,10 +30,10 @@ self.MonacoEnvironment = {
 // Import the editor surface and contributions explicitly. The umbrella
 // `monaco-editor` entry registers every bundled language and makes Code Mode
 // users download dozens of irrelevant tokenizers.
-import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
-import 'monaco-editor/esm/vs/editor/editor.all.js'
-import 'monaco-editor/esm/vs/basic-languages/ruby/ruby.contribution.js'
-import 'monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js'
+import * as monaco from 'monaco-editor/editor'
+import 'monaco-editor/features/register.all'
+import 'monaco-editor/languages/definitions/ruby/register'
+import 'monaco-editor/languages/definitions/markdown/register'
 
 let initialized = false
 

@@ -4,23 +4,28 @@
     "private": true,
     "license": "AGPL-3.0-only",
     "type": "module",
+    "engines": {
+        "node": "^26.15.1"
+    },
     "scripts": {
         "build": "npm run build --workspace @opencompany/web",
         "dev": "npm run dev --workspace @opencompany/web",
-        "ngrok:prepare": "npm run build",
-        "ngrok:check-assets": "node scripts/check-ngrok-assets.mjs",
         "api:bundle": "node scripts/openapi/contract.mjs bundle",
         "api:lint": "node scripts/openapi/contract.mjs lint",
         "api:conformance": "node tests/conformance/api-v1/base.mjs"
     },
     "devDependencies": {
-        "@redocly/cli": "2.86.0",
-        "concurrently": "^9.0.1",
-        "playwright": "^1.60.0",
+        "@redocly/cli": "2.98.0",
         "yaml": "2.9.1"
     },
     "overrides": {
-        "dompurify": "^3.4.2"
+        "dompurify": "^3.5.2",
+        "lowlight": {
+            "highlight.js": "^11.13.0"
+        },
+        "openapi-typescript": {
+            "typescript": "^6.0.3"
+        }
     },
     "workspaces": [
         "clients/web"
